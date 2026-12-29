@@ -1,6 +1,6 @@
 import { Pace } from './render/pace.ts';
 import { readQuality } from './render/post/quality.ts';
-import { Vector3, WebGPURenderer, type InstancedBufferGeometry, type LOD, type Mesh, type Object3D } from 'three/webgpu';
+import { Vector3, WebGPURenderer, type InstancedBufferGeometry, type InstancedMesh, type LOD, type Mesh, type Object3D } from 'three/webgpu';
 import { Sim } from './sim/sim.ts';
 import { angDiff, clamp, DT, lerp } from './sim/math.ts';
 import type { SimEvent, V3 } from './sim/types.ts';
@@ -91,11 +91,16 @@ export class Game {
   /** Draws one frame with everything in the level showing. Lights stay as they are: which ones shine is part of every shader. */
   private whole() {
     const s = this.sim, scene = this.stage.scene;
-    // An effect not used yet has no count of its own, which WebGPU will not draw.
-    const kept: [Object3D, boolean, boolean][] = [], lods: LOD[] = [], endless: InstancedBufferGeometry[] = [], visit = (o: Object3D, seen: boolean) => { kept.push([o, o.visible, o.frustumCulled]); if ((o as LOD).isLOD && (o as LOD).autoUpdate) { lods.push(o as LOD); (o as LOD).autoUpdate = false; } const q = (o as Mesh).geometry as InstancedBufferGeometry | undefined; if (q?.instanceCount === Infinity) { endless.push(q); q.instanceCount = 1; } seen &&= o.visible; o.visible = (o as { isLight?: boolean }).isLight ? seen : true; o.frustumCulled = false; for (const c of o.children) visit(c, seen); }; visit(scene, true);
+    // What there is none of yet, an effect or the dead, is drawn as one. Otherwise only its shader is made, and many cards put off the last of that work until something is drawn with it: a second's stop at the first death.
+    const undo: (() => void)[] = [], put = <T extends object, K extends keyof T>(o: T, k: K, v: T[K]) => { const was = o[k]; if (was !== v) { o[k] = v; undo.push(() => { o[k] = was; }); } };
+    const visit = (o: Object3D, seen: boolean) => {
+      if ((o as LOD).isLOD) put(o as LOD, 'autoUpdate', false); const many = o as InstancedMesh, q = (o as Mesh).geometry as InstancedBufferGeometry | undefined;
+      if (many.isInstancedMesh && many.count === 0 && many.instanceMatrix.count > 0) put(many, 'count', 1); if (q?.isInstancedBufferGeometry && (q.instanceCount === 0 || q.instanceCount === Infinity)) put(q, 'instanceCount', 1); if (q?.drawRange.count === 0) put(q.drawRange, 'count', 3);
+      seen &&= o.visible; put(o, 'visible', (o as { isLight?: boolean }).isLight ? seen : true); put(o, 'frustumCulled', false); for (const c of o.children) visit(c, seen);
+    }; visit(scene, true);
     // three.js draws the scene once per screen refresh however often it is asked, so say that a new one has begun.
     (this.r as unknown as { _nodes: { nodeFrame: { update(): void } } })._nodes.nodeFrame.update();
-    try { this.steady.during(() => this.post.render(s, 0)); } finally { for (const [o, v, f] of kept) { o.visible = v; o.frustumCulled = f; } for (const o of lods) o.autoUpdate = true; for (const q of endless) q.instanceCount = Infinity; }
+    try { this.steady.during(() => this.post.render(s, 0)); } finally { for (const f of undo.reverse()) f(); }
   }
   private build(l: Level, seed: number) {
     if (this.sim) { this.director.dispose(); this.arms.dispose(); this.legion?.dispose(); this.men?.dispose(); this.fx.dispose(); this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
