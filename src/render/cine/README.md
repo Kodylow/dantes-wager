@@ -15,6 +15,7 @@
 |---|---|
 | `cut: 'dip'` | Through black, for a change of time or place. `'cut'` forces a straight cut |
 | `hand` | 0 a tripod, 1 the usual breath, 2 to 3 fear |
+| `roll` | `[from, to]` in radians: the picture lies over. `Math.PI` stands it on its head |
 | `key`, `rim` | Strength of the two lights. 0 leaves the figures to the place |
 | `side` | Which side of the picture the key comes from |
 | `path: 'line'` | Straight from `from` to `to`, however far round |

@@ -62,10 +62,11 @@ const scenes: Scene[] = [
   {
     id: 'dis-turn', canto: 'Canto XXXIV',
     teach: { point: 'They have passed the centre of the earth. From here down is up: without turning back, by going all the way through the worst there is, they have begun to climb.', source: 'Inferno 34.76-93, 34.106-111; the reading is ours.' },
+    // The world stands on its head while they climb, and is turned the right way up where they turn: down has become up.
     shots: [
-      { dur: 7.5, from: at(9, H + 7, HZ + 17), to: at(7, H + 5, HZ + 14), look: at(-0.5, H + 1.4, HZ + 1), fov: 46, cast: [virgil(-1.6, H, HZ + 1.6, 0.5), dante(0.4, H, HZ + 2.4, 0.4)], line: say('Dante', 'When we were come to where the thigh revolves exactly on the thickness of the haunch,', 76, 77) },
-      { dur: 6.5, from: at(-5.6, H + 0.8, HZ + 6.4), to: at(-5, H + 1, HZ + 5.8), look: at(-1, H + 1.6, HZ + 1.4), fov: 42, cast: [virgil(-1.6, H, HZ + 1.2, 0, 'reach'), dante(0.6, H, HZ + 2.6, 0.7)], line: say('Dante', 'The Guide, with labour and with hard-drawn breath, turned round his head where he had had his legs,', 78, 79) },
-      { dur: 6, from: at(3.2, H + 1.7, HZ + 5.6), to: at(2.9, H + 1.6, HZ + 5.2), look: at(0.4, H + 1.4, HZ + 2.4), lookTo: at(-1, H + 7, HZ - 2), fov: 44, cast: [virgil(-1.6, H, HZ + 1.2, 0, 'reach'), dante(0.6, H, HZ + 2.6, 0.2)], line: say('Dante', 'So that to Hell I thought we were returning.', 81) },
+      { dur: 7.5, from: at(9, H + 7, HZ + 17), to: at(7, H + 5, HZ + 14), look: at(-0.5, H + 1.4, HZ + 1), fov: 46, cast: [virgil(-1.6, H, HZ + 1.6, 0.5), dante(0.4, H, HZ + 2.4, 0.4)], film: { roll: [Math.PI, Math.PI] }, line: say('Dante', 'When we were come to where the thigh revolves exactly on the thickness of the haunch,', 76, 77) },
+      { dur: 6.5, from: at(-5.6, H + 0.8, HZ + 6.4), to: at(-5, H + 1, HZ + 5.8), look: at(-1, H + 1.6, HZ + 1.4), fov: 42, cast: [virgil(-1.6, H, HZ + 1.2, 0, 'reach'), dante(0.6, H, HZ + 2.6, 0.7)], film: { cut: 'cut', roll: [Math.PI, 0], hand: 2 }, line: say('Dante', 'The Guide, with labour and with hard-drawn breath, turned round his head where he had had his legs,', 78, 79) },
+      { dur: 6, from: at(3.2, H + 1.7, HZ + 5.6), to: at(2.9, H + 1.6, HZ + 5.2), look: at(0.4, H + 1.4, HZ + 2.4), lookTo: at(0.2, H + 1.9, HZ + 2), fov: 44, cast: [virgil(-1.6, H, HZ + 1.2, 0, 'reach'), dante(0.6, H, HZ + 2.6, 0.2)], line: say('Dante', 'So that to Hell I thought we were returning.', 81) },
       { dur: 6, from: at(3.6, H + 1.1, HZ + 6), to: at(3.1, H + 1.2, HZ + 5.5), look: at(-0.7, H + 1.4, HZ + 1.9), fov: 40, cast: [virgil(-1.6, H, HZ + 1.6, -2.2, 'point'), dante(0.6, H, HZ + 2.6, 0.9)], line: say('Virgil', 'Must we perforce depart from so much evil.', 84) },
     ],
   },

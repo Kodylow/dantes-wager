@@ -11,6 +11,8 @@ export interface Film {
   cut?: 'cut' | 'dip';
   /** Hand-held sway: 0 a tripod, 1 the usual breath, 2 to 3 fear. */
   hand?: number;
+  /** The picture lies over on its side, or stands on its head: radians at the start and at the end of the shot. Left level for those who asked for less motion. */
+  roll?: [number, number];
   /** `line` keeps the camera on the straight line between `from` and `to`. By default a move round one subject follows an arc. */
   path?: 'arc' | 'line';
   /** Strength of the lights that touch only the figures. 1 is usual, 0 leaves them to the place. */

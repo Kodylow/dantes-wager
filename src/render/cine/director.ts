@@ -2,7 +2,7 @@ import type { Object3D } from 'three/webgpu';
 import type { Sim } from '../../sim/sim.ts';
 import type { Cast, Line, Scene, Shot } from '../../story/types.ts';
 import type { V3 } from '../../sim/types.ts';
-import { angDiff, clamp } from '../../sim/math.ts';
+import { angDiff, clamp, lerp } from '../../sim/math.ts';
 import { makeFigure, type Rig } from '../characters.ts';
 import type { Rail } from '../camera.ts';
 import type { OnScreen } from '../props/types.ts';
@@ -142,7 +142,7 @@ export class Director {
     if (this.push) f.eye = mixV(f.eye, f.look, 0.09 * (1 - Math.exp(-this.push / 9)));
     let fov = s.fov ?? 42; const j = this.joined, k = j ? ease(this.t / T.join) : 1; if (j && k < 1) { f.eye = mixV(j.eye, f.eye, k); f.look = mixV(j.look, f.look, k); fov = j.fov + (fov - j.fov) * k; }
     const [a, b, c] = this.lift, tilt = u < 0.5 ? a + (b - a) * ease(u * 2) : b + (c - b) * ease(u * 2 - 1);
-    this.rail.film(f.eye, f.look, fov, this.clock, this.seed, tilt, s.film?.hand ?? 1); const [x, y, z, h] = this.force.shake(real); if (!this.rail.opts.reducedMotion) { const m = this.rail.cam; m.position.y += h; m.rotateX(x); m.rotateY(y); m.rotateZ(z); }
+    this.rail.film(f.eye, f.look, fov, this.clock, this.seed, tilt, s.film?.hand ?? 1); const [x, y, z, h] = this.force.shake(real); if (!this.rail.opts.reducedMotion) { const m = this.rail.cam, r = s.film?.roll; m.position.y += h; m.rotateX(x); m.rotateY(y); m.rotateZ(z + (r ? lerp(r[0], r[1], ease(clamp(u * 1.6 - 0.15, 0, 1))) : 0)); }
     for (const c of s.cast ?? []) {
       const m = this.troupe.get(c.who.toLowerCase())!, p = placeOf(c, u); m.turn += dt; m.p = p; m.yaw = m.turn < T.turn ? m.from + angDiff(c.yaw, m.from) * ease(m.turn / T.turn) : c.yaw;
       m.rig.root.position.set(p.x, p.y, p.z); m.rig.root.rotation.y = m.yaw; m.rig.pose(c.pose ?? 'stand', this.clock);
