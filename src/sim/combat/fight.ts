@@ -226,7 +226,9 @@ export class Fight {
 
   // --- the foes --------------------------------------------------------------
   /** Where a melee fighter waits: those who press stand close in front, the rest in a wider ring. */
-  private hold(e: Enemy) { const k = e.spawn.kind; return (k in FOES ? FOES[k as FoeId].keep : k === 'hound' ? T.hound.hold : k === 'brute' ? 3.6 : 3.2) + (e.rank > 1 ? T.ring.back : 0) - (e.eager ? 1.1 : 0); }
+  private hold(e: Enemy) { const k = e.spawn.kind; return (k in FOES ? FOES[k as FoeId].keep : k === 'hound' ? T.hound.hold : k === 'brute' ? 3.6 : 3.2) + (e.rank > 1 ? T.ring.back : 0) - (e.eager ? 1.1 : 0) + Math.max(-0.6, this.heart(e) * 1.6); }
+  /** What he holds in his hand: 1 it shrinks from it, -1 it is drawn to it. */
+  private heart(e: Enemy) { const m = this.s.player.hand ? this.s.rites.minds(e) : null; return m === 'fears' ? 1 : m === 'wants' ? -1 : 0; }
   /** Blows this foe could begin from here. The one it used last comes up less. */
   private pick(e: Enemy, d: number): string | null {
     const M = movesOf(e), P = this.s.player, r0 = T.enemy[e.spawn.kind].r, q = fwd(e.yaw), clear = [-r0, r0].every(o => this.s.world.ray({ x: e.p.x + q.z * o, y: e.p.y + T.step + 0.05, z: e.p.z - q.x * o }, { x: P.p.x + q.z * o, y: P.p.y + T.step + 0.05, z: P.p.z - q.x * o }) >= 1), ids = Object.keys(M).filter(k => M[k].weight > 0 && d >= M[k].near && d <= M[k].far && (clear || M[k].near < 3)), w = (k: string) => M[k].weight * (k === e.lastMove ? 0.3 : 1) * (M[k].tell === 'red' && this.s.ease < 1 ? 0.5 : 1); let r = this.s.rand() * ids.reduce((n, k) => n + w(k), 0);
@@ -240,6 +242,8 @@ export class Fight {
     const lands = m.hits[m.hits.length - 1]?.to ?? m.casts?.[m.casts.length - 1]?.at ?? 0.8; this.token = this.phrase > 0 ? R.beat : (lands + R.lull + s.rand() * R.vary) * (s.player.wrath > 0 ? R.wrath : 1);
   }
   /** Gives the turn to one fighter: the one that has waited longest among those the player can see. No more than two press at once, and no two blows land together. */
+  /** Who strikes next, and in how many seconds. Known only just before it begins. */
+  omen: { id: string; in: number } | null = null;
   private direct() {
     const s = this.s, P = s.player, R = T.rhythm, melee = s.enemies.filter(e => e.spawn.kind !== 'archer' && LIVE(e) && e.state !== 'idle');
     // Ranks: who is in front stays in front, unless someone has come clearly nearer.
@@ -248,23 +252,23 @@ export class Fight {
     const here = (e: Enemy) => angDiff(yawOf(e.p.x - P.p.x, e.p.z - P.p.z), s.gaze), near = melee.filter(e => e.rank < 2).sort((a, b) => here(a) - here(b)), far = melee.filter(e => e.rank > 1).sort((a, b) => here(a) - here(b)), half = Math.ceil(far.length / 2);
     if (near.length > 1) { near[0].place = -0.55; near[1].place = 0.55; } else if (near[0]) near[0].place = clamp(here(near[0]), -0.5, 0.5);
     far.forEach((e, i) => { e.place = i < half ? -1.55 - (half - 1 - i) * 0.5 : 1.55 + (i - half) * 0.5; }); if (far.length === 1 && here(far[0]) > 0) far[0].place = 1.55;
-    if (P.state === 'finish' || P.state === 'dead') return; if (this.token > 0) return; if (this.token < -1) this.phrase = 0;
+    this.omen = null; if (P.state === 'finish' || P.state === 'dead') return; if (this.token > R.omen) return; if (this.token < -1) this.phrase = 0;
     const busy = melee.filter(e => e.act && impact(e) < Infinity); if (busy.length > (this.phrase > 0 ? 1 : 0)) return;
     let best: Enemy | null = null, bs = Infinity;
     for (const e of melee) {
       const d = hdist(e.p, P.p); if (e.state !== 'chase' && e.state !== 'circle' || !s.rites.able(e) || Math.abs(e.p.y - P.p.y) >= 1.5 || d > this.hold(e) + (e.spawn.kind === 'brute' ? 7 : 1.6)) continue;
       if (Math.abs(angDiff(yawOf(e.p.x - P.p.x, e.p.z - P.p.z), s.gaze)) > R.view && this.token > -R.behind) continue;
-      const k = d * 0.3 - Math.min(8, s.time - e.last) + (e.rank > 1 ? 4 : 0); if (k < bs) { bs = k; best = e; }
+      const k = d * 0.3 - Math.min(8, s.time - e.last) + (e.rank > 1 ? 4 : 0) + this.heart(e) * 3; if (k < bs) { bs = k; best = e; }
     }
-    if (!best) return; const id = this.pick(best, hdist(best.p, P.p)); if (!id) { best.eager = true; return; }
+    if (!best) return; if (this.token > 0) { this.omen = { id: best.id, in: this.token }; return; } const id = this.pick(best, hdist(best.p, P.p)); if (!id) { best.eager = true; return; }
     const lands = movesOf(best)[id].hits.map(h => h.from); if (busy.some(o => { const m = actOf(o)!; return m.hits.slice(o.act!.n).some(h => lands.some(l => Math.abs(h.from - o.act!.t - l) < R.apart)); })) return;
     this.start(best, id);
   }
-  private floor(e: Enemy) { return this.s.world.ground(e.p.x, e.p.z, e.p.y + T.step, 0.05)?.y ?? -Infinity; }
+  private floor(e: Enemy) { return this.s.world.ground(e.p.x, e.p.z, e.p.y + T.step, 0.12)?.y ?? -Infinity; }
   /** Moves a foe sideways. Feet hold at an edge unless it has been hurled. 'wall': stopped by stone. */
   nudge(e: Enemy, x: number, z: number, over = false): 'ok' | 'wall' | 'edge' {
     const s = this.s, n = { ...e.p, x: e.p.x + x, z: e.p.z + z }, r = T.enemy[e.spawn.kind].r, wx = n.x, wz = n.z; s.world.push(n, r, 1.8, T.step); const hit = Math.hypot(n.x - wx, n.z - wz) > Math.hypot(x, z) * 0.6;
-    const g = s.world.ground(n.x, n.z, n.y + T.step + 0.02, 0.1), air = e.state === 'launch' || e.state === 'fall' || e.state === 'dead' && e.hurled === 2;
+    const g = s.world.ground(n.x, n.z, n.y + T.step + 0.02, 0.01), air = e.state === 'launch' || e.state === 'fall' || e.state === 'dead' && e.hurled === 2;
     if (g && g.y > e.p.y - (e.state === 'chase' ? T.stepDown : 0.6)) { e.p.x = n.x; e.p.z = n.z; if (!air) e.p.y = Math.max(g.y, e.p.y - 0.14); return hit ? 'wall' : 'ok'; }
     if (over || air) { e.p.x = n.x; e.p.z = n.z; return 'ok'; } return 'edge';
   }
@@ -296,7 +300,7 @@ export class Fight {
       if (e.pain) e.pain.t += DT; if (e.still > 0) { e.still--; continue; }
       if (e.state === 'dead') { e.t += DT; this.flung(e); if (e.hurled === 2 && e.t < 4) this.aloft(e); continue; } if (e.state === 'dormant' || e.state === 'held') continue;
       const K = T.enemy[e.spawn.kind], d = hdist(e.p, P.p), to = yawOf(P.p.x - e.p.x, P.p.z - e.p.z); e.calm += DT; if (e.calm > T.poise.rest && e.state !== 'broken') e.poise = Math.min(K.poise, e.poise + T.poise.back * K.poise * DT);
-      if (e.state !== 'launch' && e.state !== 'fall') { const g = this.floor(e), over = e.p.y - g; if (over > 0.01 && over < T.stepDown) e.p.y = Math.max(g, e.p.y - 0.14); else if (over > T.stepDown && e.state !== 'idle') { this.cease(e); e.act = null; e.state = 'fall'; e.vy = 0; e.from = e.p.y; } /* nothing under it any more */ }
+      if (e.state !== 'launch' && e.state !== 'fall') { const g = this.floor(e), over = e.p.y - g; if (over > 0.01 && over < T.stepDown) e.p.y = Math.max(g, e.p.y - 0.14); else if (over > T.stepDown && e.state !== 'idle' && e.state !== 'vault') { this.cease(e); e.act = null; e.state = 'fall'; e.vy = 0; e.from = e.p.y; } /* nothing under it any more */ }
       this.flung(e); if ((e.state as string) === 'dead') continue; e.speed = 0; const pace = s.rites.pace(e), walk = (yaw: number, sp: number) => { sp *= pace; const f = fwd(yaw), r = this.nudge(e, f.x * sp * DT, f.z * sp * DT); if (r !== 'edge') e.speed = sp; return r; };
       // Thrown down from its post with no way back up: the dark takes it, so that nobody has to go and look for the last one.
       const below = (e.state === 'chase' || e.state === 'circle') && e.spawn.kind !== 'archer' && P.p.y - e.p.y > T.slam.below; // it walks about under him and cannot come up
@@ -306,7 +310,8 @@ export class Fight {
       if (e.act) { this.act(e, d, to, walk); continue; } e.t -= DT;
       switch (e.state) {
         case 'launch': case 'fall': this.aloft(e); break;
-        case 'chase': case 'circle': this.stalk(e, d, to, K.speed, walk); break;
+        case 'vault': this.vaulting(e); break;
+        case 'chase': case 'circle': if (this.ledge(e, d, to)) break; this.stalk(e, d, to, K.speed, walk); break;
         case 'down': if (e.t <= 0) { e.state = 'recover'; e.t = T.rise; e.landed = true; e.pain = null; } break;
         case 'kneel': case 'broken': if (e.t <= 0) { e.poise = K.poise * 0.6; this.regroup(e); } break;
         default: if (e.t <= 0) this.regroup(e);
@@ -314,6 +319,28 @@ export class Fight {
     }
   }
   private regroup(e: Enemy) { e.state = 'chase'; e.taken = 0; e.lifted = 0; e.landed = false; e.guard = T.guard.hits; }
+  /** He stands on a ledge over it, or has dropped off one: it goes after him, once it has looked. */
+  private ledge(e: Enemy, d: number, to: number): boolean {
+    const s = this.s, P = s.player, V = T.vault; if (!V.kinds.includes(e.spawn.kind) || Math.abs(P.p.y - e.p.y) < 0.9 || d > 9) { e.eye = 0; return false; }
+    // Where he stands, or is about to: a hop does not save him.
+    const at = s.world.ground(P.p.x, P.p.z, P.p.y + 0.1, 0.1), dy = (at?.y ?? Infinity) - e.p.y; if (!at || P.p.y - at.y > 1.6 || Math.abs(dy) < 1 || dy > V.up || dy < -V.down) { e.eye = 0; return false; }
+    const f = fwd(to), r = T.enemy[e.spawn.kind].r; let q: V3 | null = null;
+    for (let l = 0.8; l <= V.reach && !q; l += 0.35) {
+      // Well onto it, not on the lip.
+      const x = e.p.x + f.x * l, z = e.p.z + f.z * l, y = Math.max(at.y, e.p.y) + 0.5, g = s.world.ground(x, z, y, 0.05), lip = s.world.ground(x - f.x * 0.3, z - f.z * 0.3, y, 0.05); if (!g || !lip || Math.abs(g.y - at.y) > 0.9 || Math.abs(lip.y - g.y) > 0.3) continue;
+      const n = { x, y: g.y, z }; s.world.push(n, r, 1.8, T.step); if (Math.hypot(n.x - x, n.z - z) < 0.05) q = n;
+    }
+    if (!q) { e.eye = 0; return false; } e.eye += DT; if (e.eye < V.wait) return false;
+    // Room over its head to go up, and nobody else in the air beside it.
+    const top = Math.max(q.y, e.p.y), roof = s.world.ground(e.p.x, e.p.z, top + 1.8, r * 0.5); if (roof && roof.y > e.p.y + T.step || this.live().some(o => o.state === 'vault' && hdist(o.p, e.p) < 2)) return false;
+    e.eye = 0; e.state = 'vault'; e.t = V.secs; e.vault = { from: { ...e.p }, to: q }; e.yaw = to; e.push.x = e.push.z = 0; return true;
+  }
+  /** Up and then over, or out and then down. */
+  private vaulting(e: Enemy) {
+    const v = e.vault; if (!v) { this.regroup(e); return; } const u = clamp(1 - e.t / T.vault.secs, 0, 1), up = v.to.y > v.from.y, h = up ? clamp((u - 0.35) / 0.65, 0, 1) : clamp(u / 0.6, 0, 1), y = up ? 1 - (1 - clamp(u / 0.7, 0, 1)) ** 2 : clamp((u - 0.25) / 0.75, 0, 1) ** 2;
+    e.p.x = v.from.x + (v.to.x - v.from.x) * h; e.p.z = v.from.z + (v.to.z - v.from.z) * h; e.p.y = v.from.y + (v.to.y - v.from.y) * y + (up ? 0.12 * Math.sin(Math.PI * u) : 0);
+    if (e.t <= 0) { e.p.y = v.to.y; e.vault = null; this.regroup(e); }
+  }
   /** Waiting for its turn: close in, then keep its place around the player. */
   private stalk(e: Enemy, d: number, to: number, sp: number, walk: (yaw: number, sp: number) => string) {
     const s = this.s, P = s.player; e.yaw = turn(e.yaw, to, 6.5 * DT); if (e.spawn.kind === 'archer') { s.aim(e, d, to, walk); return; }

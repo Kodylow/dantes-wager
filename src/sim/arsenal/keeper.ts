@@ -133,7 +133,11 @@ export class Rites implements Keeper {
     if (m.target === 'hero') { const P = s.player, from = { x: P.p.x - m.dir.x, y: P.p.y, z: P.p.z - m.dir.z }; if (P.state === 'parry' && P.t <= s.parryWindow && Math.abs(angDiff(yawOf(-m.dir.x, -m.dir.z), P.yaw)) < T.block.arc) { s.parried(from); this.home(m); return; } }
     if (this.struck(m.target, { ...cast, dmg: m.target === 'hero' ? cast.dmg * 0.7 : cast.dmg }, by, m.dir, false, 'matter')) { this.arsenal.cling(m.target, k, c.charge * q); }
     const e = m.target !== 'hero' && by === 'hero' ? this.foe(m.target) : null; if (e && cast.poise >= 20 && (k === 'earth' || k === 'ice')) { const x = this.arsenal.shatter(e.id); if (x) { s.emit({ t: 'shatter', p: { ...e.p }, target: e.id }); this.shards(e.p, 1.8, 'hero'); s.fight.wear(e, x.dmg, x.poise); } }
-    if (m.target !== 'hero' && by === 'hero') { const o = this.foe(m.target); if (o) s.fight.answer(o, k === own(o) ? 'return' : k); }
+    if (m.target !== 'hero' && by === 'hero') { const o = this.foe(m.target); if (o) s.fight.answer(o, k === own(o) ? 'return' : k); if (m.mass >= 1.8) this.splash(m, cast); }
+  }
+  /** Two measures or more do not stop at the body they meet: fire and water wash over whoever stands with it, ice and stone knock them aside. */
+  private splash(m: MatterEvent & { t: 'hit' }, c: Cast) {
+    for (const o of [...this.s.fight.live()]) { const x = o.p.x - m.p.x, z = o.p.z - m.p.z, d = Math.hypot(x, z); if (o.id === m.target || o.state === 'held' || o.state === 'kneel' || d > 1 + 0.6 * m.mass || Math.abs(o.p.y - m.p.y) > 2) continue; this.struck(o.id, { ...c, dmg: c.dmg * 0.4, poise: c.poise * 0.6, push: c.push * 0.7, react: 'stagger' }, 'hero', d > 0.1 ? { x: x / d, y: 0, z: z / d } : m.dir, false, 'matter'); this.arsenal.cling(o.id, m.kind as Element, c.charge * 0.8); }
   }
   /** Turned on the blade, it goes back to whoever threw it. */
   private home(m: MatterEvent & { t: 'hit' }) { const M = this.s.matter, b = M.bodies.find(x => x.id === m.body), e = this.foe(m.by ?? ''), P = this.s.player, a = { x: P.p.x, y: P.p.y + 1.2, z: P.p.z }; if (b) b.m = 0; const f = fwd(P.yaw); M.spawn(m.kind, m.mass, a, M.aim(m.kind, a, e ? { x: e.p.x, y: e.p.y + 1, z: e.p.z } : { x: a.x + f.x * 12, y: P.p.y, z: a.z + f.z * 12 }, m.speed * 1.2), 'hero'); }

@@ -60,6 +60,8 @@ export interface Enemy {
   rank: number; /** Where it wants to stand, as an angle from where the player looks. */ place: number; trod: string[]; /** Called to strike but out of reach: it steps in. */ eager: boolean;
   /** Going round something: -1 or 1 by which hand, 0 when the way is open; and how long it has been held up. */
   skirt: number; balk: number;
+  /** Leaping up or down a ledge after him: where from, where to, and since when. `eye`: how long it has had that ledge before it. */
+  vault: { from: V3; to: V3 } | null; eye: number;
   /** Blows taken in the present opening, when it last attacked, which way it circles, and how fast it is being driven back. */
   taken: number; last: number; side: number; push: { x: number; z: number };
 }
@@ -160,7 +162,7 @@ export class Sim {
     return { p: { ...this.cp.p }, vel: v(), yaw: this.cp.yaw, state: 'air', t: 0, hp: T.hp, ire: 20, wrath: 0, move: null, climb: null, combo: 0, attackHit: false, assisted: false, dive: null, stream: null, lean: 0, sinceHurt: 99, inWind: false, on: null, surface: null, sink: 0, cold: 0, act: null, fin: null, pain: null, lock: null, guard: T.block.most, still: 0, edge: 0, met: null, hand: null, sinceGuard: 99, sinceDodge: 99, plunge: false, weapon: this.player?.weapon ?? 'blade', ask: null, lastHit: null };
   }
   private freshEnemy(s: EnemySpawn): Enemy {
-    return { id: s.id, spawn: s, p: { ...s.p }, yaw: s.yaw, state: s.dormant ? 'dormant' : 'idle', t: 0, hp: T.enemy[s.kind].hp, seen: 0, speed: 0, leg: 0, struck: false, landed: false, guard: T.guard.hits, act: null, lastMove: '', pain: null, poise: T.enemy[s.kind].poise, calm: 99, mercy: 0, spared: false, still: 0, vy: 0, lifted: 0, from: 0, hurled: 0, rank: 9, place: 0, trod: [], eager: false, taken: 0, skirt: 0, balk: 0, last: -9, side: s.id.charCodeAt(s.id.length - 1) % 2 ? 1 : -1, push: { x: 0, z: 0 } };
+    return { id: s.id, spawn: s, p: { ...s.p }, yaw: s.yaw, state: s.dormant ? 'dormant' : 'idle', t: 0, hp: T.enemy[s.kind].hp, seen: 0, speed: 0, leg: 0, struck: false, landed: false, guard: T.guard.hits, act: null, lastMove: '', pain: null, poise: T.enemy[s.kind].poise, calm: 99, mercy: 0, spared: false, still: 0, vy: 0, lifted: 0, from: 0, hurled: 0, rank: 9, place: 0, trod: [], eager: false, taken: 0, skirt: 0, balk: 0, vault: null, eye: 0, last: -9, side: s.id.charCodeAt(s.id.length - 1) % 2 ? 1 : -1, push: { x: 0, z: 0 } };
   }
   emit(e: SimEvent) { this.events.push(e); }
   at(t: SimpleEvent) { this.emit({ t, p: { ...this.player.p } }); }
@@ -623,7 +625,7 @@ export class Sim {
     const clear = d < K.reach + 2 && this.world.ray({ ...e.p, y: e.p.y + 1.4 }, { ...P.p, y: P.p.y + 1.1 }) >= 1;
     const seen = this.shot < -T.rhythm.behind || Math.abs(angDiff(to + Math.PI, this.gaze)) < T.rhythm.view;
     e.state = 'chase'; const kick = d < 2 && dy < 1.2 && this.shot < 0.6; const blade = this.shot > -2 && this.enemies.some(o => o !== e && o.spawn.kind !== 'archer' && o.state === 'windup'); /* archers let a friend's blow go first */ if (kick || clear && this.shot <= 0 && seen && !blade) { this.fight.start(e, kick ? 'kick' : 'shot'); this.shot = 1.4 + this.rand() * 0.8; }
-    else if (d > K.reach || !clear) walk(e.yaw, K.speed); else if (d < 6) walk(to + Math.PI, 2.4);
+    else if (d > K.reach || !clear) walk(e.yaw, K.speed); else if (d < 6) { const b = fwd(to + Math.PI), g = this.world.ground(e.p.x + b.x * 0.6, e.p.z + b.z * 0.6, e.p.y + T.step, 0.1); if (g && g.y > e.p.y - 0.6) walk(to + Math.PI, 2.4); } // gives ground, but not off its own ledge
   }
   loose(e: Enemy) {
     const P = this.player, p = { ...e.p, y: e.p.y + 1.4 }, k = hdist(e.p, P.p) / T.arrow.speed * 0.5, moving = P.state === 'climb' ? v() : P.vel;
@@ -721,7 +723,8 @@ export class Sim {
       if (!x.on) continue; const S = x.siege, pool = this.enemies.filter(e => e.spawn.group === S.group); x.t += DT; x.next -= DT;
       if (x.t >= S.secs) { x.on = false; this.off.add(x.id); this.fired.add(x.id); for (const e of pool) if (e.state !== 'dead') e.state = 'dormant'; this.arrows = []; this.emit({ t: 'siege', p: { ...P.p }, id: x.id, phase: 'over' }); continue; }
       if (x.next > 0) continue;
-      const up = pool.filter(e => e.state !== 'dead' && e.state !== 'dormant').length; let n = Math.min(S.size, S.max - up); x.next = S.every; if (n <= 0) continue;
+      const up = pool.filter(e => e.state !== 'dead' && e.state !== 'dormant').length; let n = Math.min(S.size, Math.max(1, Math.round(S.max * Math.min(1, this.ease + 0.1))) - up); // fewer at once for whoever keeps falling here
+      x.next = S.every; if (n <= 0) continue;
       for (let i = 0; i < pool.length && n > 0; i++) {
         const e = pool[(i + x.wave * S.size) % pool.length]; if (e.state !== 'dormant' && !(e.state === 'dead' && e.t > 2)) continue;
         Object.assign(e, this.freshEnemy(e.spawn), { state: 'chase', seen: 1 }); this.emit({ t: 'alert', p: { ...e.p } }); n--;

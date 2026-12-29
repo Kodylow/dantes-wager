@@ -1,18 +1,20 @@
 import type { Input } from '../sim/types.ts';
 import { NO_INPUT } from '../sim/types.ts';
+import { angDiff } from '../sim/math.ts';
 
 /** Everything the player can bind, in menu order. */
-export const ACTIONS = ['forward', 'back', 'left', 'right', 'sprint', 'jump', 'attack', 'heavy', 'parry', 'dodge', 'lock', 'hand', 'ask1', 'ask2', 'ask3', 'ask4', 'arm', 'interact', 'sense', 'skip', 'pause'] as const;
+export const ACTIONS = ['forward', 'back', 'left', 'right', 'sprint', 'jump', 'attack', 'heavy', 'parry', 'dodge', 'lock', 'hand', 'interact', 'sense', 'arm', 'ask1', 'ask2', 'ask3', 'ask4', 'skip', 'pause'] as const;
 export type ControlAction = typeof ACTIONS[number];
-export const ACTION_NAMES: Record<ControlAction, string> = { forward: 'Forward', back: 'Back', left: 'Left', right: 'Right', sprint: 'Sprint and freerun', jump: 'Jump', attack: 'Strike', heavy: 'Heavy strike (hold)', parry: 'Parry (hold to guard)', dodge: 'Dodge or let go', lock: 'Fix on a foe', hand: 'Left hand (hold to take, let go to throw)', ask1: 'First prayer', ask2: 'Second prayer', ask3: 'Third prayer', ask4: 'Fourth prayer', arm: 'Change weapon', interact: 'Interact', sense: 'Sight', skip: 'Skip scene', pause: 'Pause' };
+export const ACTION_NAMES: Record<ControlAction, string> = { forward: 'Forward', back: 'Back', left: 'Left', right: 'Right', sprint: 'Sprint and freerun', jump: 'Jump', attack: 'Strike', heavy: 'Heavy strike (hold)', parry: 'Parry (hold to guard)', dodge: 'Dodge or let go', lock: 'Fix on a foe', hand: 'Take up and throw (hold)', interact: 'Interact', sense: 'Sight', arm: 'Next weapon', ask1: 'First prayer', ask2: 'Second prayer', ask3: 'Third prayer', ask4: 'Fourth prayer', skip: 'Skip scene', pause: 'Pause' };
 /** Codes are `KeyboardEvent.code`, `Mouse0` to `Mouse4`, or `Pad0` to `Pad16` (standard gamepad layout). */
 export type Bindings = Record<ControlAction, string[]>;
 /** Control and Tab are left out on purpose: Ctrl+W closes the tab and cannot be stopped. */
 export const DEFAULT_BINDINGS: Bindings = {
-  forward: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
-  sprint: ['ShiftLeft', 'ShiftRight', 'Pad5', 'Pad10'], jump: ['Space', 'Pad0'], attack: ['Mouse0', 'KeyJ', 'Pad2'], heavy: ['KeyF', 'KeyU', 'Pad7'], parry: ['Mouse2', 'KeyK', 'Pad4'], dodge: ['KeyC', 'KeyL', 'Pad1'],
-  lock: ['KeyR', 'Mouse1', 'Pad11'], hand: ['KeyQ', 'Pad6'], ask1: ['Digit1', 'Pad12'], ask2: ['Digit2', 'Pad15'], ask3: ['Digit3', 'Pad14'], ask4: ['Digit4'], arm: ['KeyX'],
-  interact: ['KeyE', 'Pad3'], sense: ['KeyV', 'Pad13'], skip: ['Enter', 'Pad1'], pause: ['KeyP', 'Pad9'],
+  forward: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], // and always the left stick
+  sprint: ['ShiftLeft', 'ShiftRight', 'Pad5'], jump: ['Space', 'Pad0'], attack: ['Mouse0', 'KeyJ', 'Pad2'], heavy: ['KeyF', 'KeyU', 'Pad7'], parry: ['Mouse2', 'KeyK', 'Pad4'], dodge: ['KeyC', 'KeyL', 'Pad1'],
+  lock: ['KeyR', 'Mouse1', 'Pad11'],
+  hand: ['KeyQ', 'KeyI', 'Pad6'], arm: ['KeyX', 'Pad8'], ask1: ['Digit1', 'Pad12'], ask2: ['Digit2', 'Pad15'], ask3: ['Digit3', 'Pad13'], ask4: ['Digit4', 'Pad14'],
+  interact: ['KeyE', 'Pad3'], sense: ['KeyV', 'Pad10'], skip: ['Enter', 'Pad1'], pause: ['KeyP', 'Pad9'],
 };
 export interface ControlOptions { /** 1 is normal. */ mouseSensitivity: number; padSensitivity: number; touchSensitivity: number; invertX: boolean; invertY: boolean; /** Stick dead zone, 0.05 to 0.4. */ deadzone: number; /** Tap sprint to keep running until you stop. */ toggleSprint: boolean }
 export const DEFAULT_OPTIONS: ControlOptions = { mouseSensitivity: 1, padSensitivity: 1, touchSensitivity: 1, invertX: false, invertY: false, deadzone: 0.14, toggleSprint: false };
@@ -23,15 +25,23 @@ const KEY = 'inferno.controls', isCode = (c: unknown): c is string => typeof c =
 const clash = (a: ControlAction, b: ControlAction) => a !== b && a !== 'skip' && b !== 'skip';
 
 /** Actions that came after people had begun to save their bindings. */
-const LATER = ['heavy', 'lock', 'hand', 'ask1', 'ask2', 'ask3', 'ask4', 'arm'] as const, SPARE = ['KeyF', 'KeyR', 'KeyT', 'KeyG', 'KeyV', 'Pad7', 'Pad11', 'Pad8'];
+const LATER = ['heavy', 'lock', 'hand', 'arm', 'ask1', 'ask2', 'ask3', 'ask4'] as const, SPARE = ['KeyF', 'KeyR', 'KeyT', 'KeyG', 'KeyV', 'KeyB', 'KeyN', 'KeyH', 'Pad7', 'Pad11', 'Pad8'];
 /** Give each new action its usual codes, but never one the player already uses for something else: then the first spare one instead. */
 function welcome(b: Bindings, saved: Record<string, unknown>) {
   if (LATER.every(a => Object.hasOwn(saved, a))) return;
   // Sprint used to sit on both right shoulder buttons. Whoever never changed that gets the trigger for the heavy blow, as a new player does.
   if (b.sprint.filter(c => c.startsWith('Pad')).join() === 'Pad5,Pad7,Pad10') b.sprint = b.sprint.filter(c => c !== 'Pad7');
-  const used = (c: string, but: string) => ACTIONS.some(a => a !== but && a !== 'skip' && b[a].includes(c));
+  // An action not saved yet still holds its usual codes here, and those are not the player's choice, so they do not count.
+  const news = new Set<string>(LATER.filter(a => !Object.hasOwn(saved, a))), used = (c: string, but: string) => ACTIONS.some(a => a !== but && a !== 'skip' && !news.has(a) && b[a].includes(c)), pads = (a: ControlAction) => b[a].filter(c => c.startsWith('Pad')).join();
+  // The hand took the place of the sight, and the prayers that of walking by the cross. Each device moves only if the player had never changed it there.
+  if (news.has('hand')) {
+    const wasPad = pads('sense') === 'Pad6', wasKey = b.sense.filter(c => !c.startsWith('Pad')).join() === 'KeyQ'; b.sense = b.sense.filter(c => !(wasPad && c === 'Pad6' || wasKey && c === 'KeyQ'));
+    if (wasPad) { if (pads('sprint') === 'Pad5,Pad10') b.sprint = b.sprint.filter(c => c !== 'Pad10'); const c = ['Pad10', 'Pad8'].find(c => !used(c, 'sense')); b.sense.push(c ?? 'Pad6'); }
+    if (wasKey) b.sense.unshift(['KeyV', 'KeyT', 'KeyG', 'KeyB', 'KeyN'].find(c => !used(c, 'sense')) ?? 'KeyQ');
+  }
+  if (news.has('ask1') && (['forward', 'back', 'left', 'right'] as const).every((a, i) => pads(a) === `Pad${12 + i}`)) for (const a of ['forward', 'back', 'left', 'right'] as const) b[a] = b[a].filter(c => !c.startsWith('Pad'));
   for (const a of LATER) if (!Object.hasOwn(saved, a)) {
-    const mine = DEFAULT_BINDINGS[a].filter(c => !used(c, a)); for (const pad of [false, true]) if (DEFAULT_BINDINGS[a].some(c => c.startsWith('Pad') === pad) && !mine.some(c => c.startsWith('Pad') === pad)) { const s = SPARE.find(c => c.startsWith('Pad') === pad && !used(c, a)); if (s) mine.push(s); } b[a] = mine;
+    const mine = DEFAULT_BINDINGS[a].filter(c => !used(c, a)); for (const pad of [false, true]) if (!mine.some(c => c.startsWith('Pad') === pad)) { const s = SPARE.find(c => c.startsWith('Pad') === pad && !used(c, a)); if (s) mine.push(s); } b[a] = mine; news.delete(a);
   }
 }
 
@@ -183,8 +193,15 @@ export class Controls {
   }
   private pads0: Gamepad | null = null;
 
+  private push = { on: false, a: 0, drift: 0, turned: 0 as number | null };
+  /** In a fight the view comes round by itself. A stick already held keeps the way it was pushed, however the view turns meanwhile; a new push, or a new angle, is taken from the picture as it is now. `turned`: how far the view has come round by itself in all, or null outside a fight. */
+  private steady(x: number, y: number, dt: number, turned: number | null) {
+    const p = this.push, on = Math.hypot(x, y) > 0.2, a = Math.atan2(x, y); if (!on || !p.on) p.drift = 0;
+    else { if (turned !== null && p.turned !== null) p.drift += turned - p.turned; p.drift = Math.max(-1.3, Math.min(1.3, p.drift * Math.exp(-Math.abs(angDiff(a, p.a)) * 2.5 - dt / (turned === null ? 0.4 : 3)))); }
+    p.on = on; p.a = a; p.turned = turned; return p.drift;
+  }
   /** The player's intent for this frame, turned from camera space into world space. `dt` is the time the game will move on by, `real` the time the hand had. They differ in slow motion. */
-  read(yaw: number, dt: number, real = dt): Input {
+  read(yaw: number, dt: number, real = dt, turned: number | null = null): Input {
     this.seen = now(); this.touch?.mode('play'); const O = this.options, i: Input = { ...NO_INPUT }, { g, fresh } = this.pads(); this.pads0 = g; let way = 0;
     if (fresh.length) this.use('pad');
     // Only new presses count, so the button that skipped a scene does not also dodge.
@@ -199,10 +216,10 @@ export class Controls {
     let sprint = k('sprint'); const t = this.touch?.stick; if (t && this.device === 'touch') { x += t.x; y -= t.y; sprint ||= Math.hypot(t.x, t.y) > 0.92; }
     const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
     if (O.toggleSprint) { if (sprint && !this.sprintWas) this.running = !this.running; if (m < 0.1) this.running = false; this.sprintWas = sprint; sprint = this.running; }
-    i.sprint = sprint; i.jump = k('jump'); i.attack = k('attack'); i.heavy = k('heavy'); i.lock = k('lock'); i.parry = k('parry'); i.dodge = k('dodge'); i.interact = k('interact'); i.sense = k('sense'); i.hand = k('hand'); i.arm = k('arm'); i.ask = k('ask1') ? 1 : k('ask2') ? 2 : k('ask3') ? 3 : k('ask4') ? 4 : 0;
+    i.sprint = sprint; i.jump = k('jump'); i.attack = k('attack'); i.heavy = k('heavy'); i.lock = k('lock'); i.parry = k('parry'); i.dodge = k('dodge'); i.interact = k('interact'); i.sense = k('sense'); i.hand = k('hand'); const a = [1, 2, 3, 4].find(n => k(`ask${n}` as ControlAction)); if (a) i.ask = a; if (k('arm')) i.arm = true;
     way ||= this.flick.hand(this.hand / (this.device === 'touch' ? O.touchSensitivity : O.mouseSensitivity), real); this.hand = 0; if (!this.fixed) this.swap = 0; else if (way) this.swap = way; i.swap = this.swap;
     const pause = k('pause'); if (pause && !this.pauseWas) this.onPause?.(); this.pauseWas = pause;
-    const s = Math.sin(yaw), c = Math.cos(yaw); i.mx = x * c - y * s; i.mz = -x * s - y * c; return i;
+    yaw -= this.steady(x, y, real, turned); const s = Math.sin(yaw), c = Math.cos(yaw); i.mx = x * c - y * s; i.mz = -x * s - y * c; return i;
   }
 }
 const PAD = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3', 'Up', 'Down', 'Left', 'Right', 'Home'];
