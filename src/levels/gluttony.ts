@@ -2,6 +2,7 @@ import type {} from '../sim/guardians/types.ts';
 import type { EnemyKind, Mood, Solid, Trigger, V3 } from '../sim/types.ts';
 import { at, Kit, level, zone } from './kit.ts';
 import { G } from './gluttony/plan.ts';
+import { HERE } from './springs.ts';
 
 /**
  * Inferno 6. A feast drowned: long tables, ovens and a granary sunk in filth under rain that never stops.
@@ -211,6 +212,7 @@ k.mire(zone(0, 0, mire.z, F.half * 2, 0.8, mire.d), { id: 'glut', slow: 0.34, si
 k.mire(zone(0, 0, mire.z, F.half * 2, 0.8, mire.d), { id: 'mire', slow: 0.55 });
 k.mire(zone(0, S.y, (S.near + S.far) / 2, S.half * 2, 0.8, S.near - S.far), { id: 'vanity', slow: 0.62, sink: 0 });  // shallow: only slow
 export default level(k, {
+  springs: HERE.gluttony,
   id: 'gluttony', title: 'The Cold Rain', canto: 'Canto VI', mood: RAIN, spawn: at(0, 12, 10), yaw: 0, killY: -62,
   winds: [
     { zone: zone(0, 0, r1.z, 40, 24, r1.d), dir: at(0, 0, -1), strength: 13, period: 60, on: 60, phase: 0 },

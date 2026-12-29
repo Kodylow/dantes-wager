@@ -1,4 +1,4 @@
-import { PointLight, Vector3, type Object3D, type Scene, type WebGPURenderer } from 'three/webgpu';
+import { Vector3, type Object3D, type PerspectiveCamera, type Scene, type WebGPURenderer } from 'three/webgpu';
 import type { Sim } from '../../sim/sim.ts';
 import type { Ail, Status } from '../../sim/combat/elements.ts';
 import type { SimEvent, V3 } from '../../sim/types.ts';
@@ -10,32 +10,38 @@ import { CastArt, type Hands, type Shown } from './casts.ts';
 import { Blaze } from './fire.ts';
 import { breeze, clock, tread } from './ground.ts';
 import { offscreen } from './gpu.ts';
+import { Haze, type Shimmer } from './haze.ts';
 import { Hearths } from './hearth.ts';
 import { MatterArt } from './matter.ts';
+import { Embers, Spindrift } from './motes.ts';
 export { grass, icesheet, pool, scorch, snowfield, type Rect } from './ground.ts';
 export { surfaceAt, liquidAt } from './field.ts';
 
 /** Put this on any object with `userData.fire` and it burns: width of its bed in metres, and strength 0 to 1. `great`: near enough, it is simulated in full. */
+/** A lamp a hand's breadth from a chest turns the whole body one flat red. Keep it as far off as a torch at arm's length. */
+function clearOf(sim: Sim, p: Vector3): Vector3 {
+  const off = (q: { x: number; y: number; z: number }, yaw: number) => { const dy = p.y - q.y; if (dy < -0.3 || dy > 2.6) return; let x = p.x - q.x, z = p.z - q.z, d = Math.hypot(x, z); if (d >= 1.3) return; if (d < 0.15) { x = -Math.sin(yaw); z = -Math.cos(yaw); d = 1; } p.x = q.x + x / d * 1.3; p.z = q.z + z / d * 1.3; };
+  for (const e of sim.enemies) if (e.state !== 'dormant' && e.state !== 'dead') off(e.p, e.yaw); off(sim.player.p, sim.player.yaw); return p;
+}
 export interface FireMark { size: number; power: number; great?: boolean; /** The spring it shows: it sinks as fire is taken from it, and dies when put out. */ spring?: string }
 /** For the renderer: fires that light the scene and shake the air. */
 export interface Fire { p: Vector3; colour: number; power: number; radius: number; flicker: number }
 type Ailing = { status?: Partial<Record<Status, Ail>> };
-const LAMPS = 3, HOT = 0xff7a2c;
+const LAMPS = 4, HOT = 0xff7a2c;
 
 /** The elements as the player meets them. Reads the sim, never writes it. */
 export class Elements {
   readonly fires: Fire[] = []; private scene: Scene; private r: WebGPURenderer; private hearths = new Hearths(); private art = new CastArt(); private loose = new MatterArt(this.art); private none: Shown[] = [];
   /** Casts to draw when the sim has none of its own yet: for previews. */ show: Shown[] | null = null;
-  private hands: Hands; private blaze: Blaze | null; private marks: { o: Object3D; f: FireMark; at: Vector3; seed: number }[] = []; private lamps: PointLight[] = []; private time = 0; private wind = new Vector3(); private stride = 1; private burning = false; private trailed = 0; private great: Object3D | null = null; private was = new Map<string, V3>();
+  private hands: Hands; private blaze: Blaze | null; private marks: { o: Object3D; f: FireMark; at: Vector3; seed: number }[] = []; /** The strongest fires near the player, flickering: the stage lights them. */ readonly glow = Array.from({ length: LAMPS }, () => ({ p: { x: 0, y: -50, z: 0 }, colour: HOT, power: 0, radius: 1 })); private haze = new Haze(); private embers = new Embers(); private spindrift: Spindrift | null = null; private hot: Shimmer[] = []; private time = 0; private wind = new Vector3(); private stride = 1; private burning = false; private trailed = 0; private great: Object3D | null = null; private was = new Map<string, V3>();
   constructor(scene: Scene, sim: Sim, r: WebGPURenderer) {
     this.scene = scene; this.r = r;
-    this.hands = { flame: h => this.hearths.put(h), stamp: q => field.stamp(q), lamp: (p, colour, power, radius) => this.fires.push({ p: new Vector3(p.x, p.y, p.z), colour, power, radius, flicker: colour === 0xffdf9a ? -1 : p.x }), floor: (x, z, y) => sim.world.ground(x, z, y + 1.2, 0.05)?.y ?? y };
+    this.hands = { flame: h => this.hearths.put(h), stamp: q => field.stamp(q), lamp: (p, colour, power, radius) => this.fires.push({ p: clearOf(sim, new Vector3(p.x, p.y, p.z)), colour, power, radius, flicker: colour === 0xffdf9a ? -1 : p.x }), floor: (x, z, y) => sim.world.ground(x, z, y + 1.2, 0.05)?.y ?? y };
     const q = readQuality(); this.blaze = q === 'low' ? null : new Blaze(q === 'high'); const beds: [number, number, number, number][] = []; scene.updateMatrixWorld(true);
     scene.traverse(o => { const f = o.userData.fire as FireMark | undefined; if (f) this.marks.push({ o, f, at: o.getWorldPosition(new Vector3()), seed: (Math.sin(this.marks.length * 12.9 + 1) * 43758.5) % 1 + 1 }); if (o.userData.bed) beds.push(o.userData.bed); });
     const w = sim.level.mood.weather, snow = beds.length > 0; field.reset({ beds: w === 'snow' ? undefined : beds, snow: snow || w === 'snow' ? 1 : 0, snowing: snow || w === 'snow' ? 0.012 : 0, cold: sim.level.colds.length || w === 'snow' ? 0.8 : 0, frost: sim.level.colds.length || w === 'snow' ? 0.35 : 0, wet: w === 'storm' ? 0.6 : 0, rain: w === 'storm' ? 0.5 : 0 });
-    // A fixed number of lamps: adding one later would rebuild every material in the level.
-    for (let i = 0; i < LAMPS; i++) { const l = new PointLight(HOT, 0, 26, 2); this.lamps.push(l); scene.add(l); }
-    scene.add(...this.hearths.meshes, ...this.art.objects, ...this.loose.objects); if (this.blaze) { this.blaze.mesh.visible = false; scene.add(this.blaze.mesh); }
+    if (snow || w === 'snow') { this.spindrift = new Spindrift(); scene.add(this.spindrift.mesh); }
+    scene.add(this.embers.mesh, ...this.hearths.meshes, ...this.art.objects, ...this.loose.objects); if (this.blaze) { this.blaze.mesh.visible = false; scene.add(this.blaze.mesh); }
   }
   stamp(s: Stamp) { field.stamp(s); }
   event(e: SimEvent, sim: Sim) {
@@ -93,9 +99,12 @@ export class Elements {
     for (const q of sim.ground.patches) { if (Math.abs(p.x - q.t.zone.c.x) > q.t.zone.h.x + 34 || Math.abs(p.z - q.t.zone.c.z) > q.t.zone.h.z + 34) continue; for (let i = 0; i < q.lit.length; i += 3) if (q.burning(i, now)) { const x = q.x0 + (i % q.w + 0.5) * CELL, z = q.z0 + (Math.floor(i / q.w) + 0.5) * CELL, k = `${Math.floor(x / 9)},${Math.floor(z / 9)}`, b = bins.get(k) ?? { x: 0, z: 0, y: q.y, n: 0 }; b.x += x; b.z += z; b.n++; bins.set(k, b); this.burning = true; } }
     for (const [k, b] of bins) this.fires.push({ p: new Vector3(b.x / b.n, b.y + 1.1, b.z / b.n), colour: HOT, power: Math.min(110, 14 + b.n * 2.4), radius: 26, flicker: k.length * 0.37 + b.y });
   }
+  /** How hot air and gusts bend the picture this frame, for `post.warp`. */
+  shimmer(cam: PerspectiveCamera, sim: Sim) { const e = cam.position; return this.haze.draw(this.r, cam, this.hot, p => sim.world.ray({ x: e.x, y: e.y, z: e.z }, { x: p.x, y: p.y + 0.5, z: p.z }) > 0.93); }
   private light() {
+    this.hot = this.fires.filter(f => f.colour !== 0xffdf9a && f.colour !== 0x4a5fa8 && f.power > 8).map(f => ({ p: f.p, size: Math.min(2.6, 0.45 + Math.sqrt(f.power) * 0.13), power: Math.min(1, f.power / 40), lift: 1.9 })); this.embers.update(this.hot); this.hot.push(...this.loose.shimmer());
     const eye = tread.value, best = this.fires.map(f => ({ f, k: f.power / (6 + f.p.distanceToSquared(eye)) })).sort((a, b) => b.k - a.k);
-    this.lamps.forEach((l, i) => { const f = best[i]?.f; if (!f) { l.intensity = 0; return; } const t = this.time * 9 + f.flicker * 50, wob = f.flicker < 0 ? 0 : Math.sin(t) * 0.09 + Math.sin(t * 2.3 + 1) * 0.07 + Math.sin(t * 0.41) * 0.1; l.position.copy(f.p).add(new Vector3(Math.sin(t * 0.7) * 0.09, wob * 0.5, Math.cos(t * 0.9) * 0.09)); l.color.setHex(f.colour); l.intensity = f.power * (1 + wob); l.distance = f.radius; });
+    this.glow.forEach((l, i) => { const f = best[i]?.f; if (!f) { l.power = 0; return; } const t = this.time * 9 + f.flicker * 50, wob = f.flicker < 0 ? 0 : Math.sin(t) * 0.09 + Math.sin(t * 2.3 + 1) * 0.07 + Math.sin(t * 0.41) * 0.1; l.p.x = f.p.x + Math.sin(t * 0.7) * 0.09; l.p.y = f.p.y + wob * 0.5; l.p.z = f.p.z + Math.cos(t * 0.9) * 0.09; l.colour = f.colour; l.power = f.power * (1 + wob); l.radius = f.radius; });
   }
-  dispose() { for (const o of [...this.hearths.meshes, ...this.art.objects, ...this.loose.objects, ...this.lamps, ...(this.blaze ? [this.blaze.mesh] : [])]) this.scene.remove(o); this.hearths.dispose(); this.art.dispose(); this.loose.dispose(); this.blaze?.dispose(); for (const l of this.lamps) l.dispose(); }
+  dispose() { for (const o of [this.embers.mesh, ...(this.spindrift ? [this.spindrift.mesh] : []), ...this.hearths.meshes, ...this.art.objects, ...this.loose.objects, ...(this.blaze ? [this.blaze.mesh] : [])]) this.scene.remove(o); this.hearths.dispose(); this.art.dispose(); this.loose.dispose(); this.blaze?.dispose(); this.haze.dispose(); }
 }

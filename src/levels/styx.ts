@@ -1,6 +1,7 @@
 import { v } from '../sim/math.ts';
 import type { EnemyKind, EnemySpawn, Mood, RouteMode } from '../sim/types.ts';
 import { at, Kit, level, zone } from './kit.ts';
+import { HERE, stands } from './springs.ts';
 
 /** The Styx (7.100 to 9.106). Ire is the level: rage above the water, sullenness beneath it, and at the gate of Dis
  *  an enemy no anger can beat. Water stands at y = 0. The road runs towards -Z.
@@ -242,7 +243,9 @@ k.prop('styx.world', 0, 0, 0);
 
 const MOOD: Mood = { sky: 0x131017, fog: 0x131017, fogDensity: 0.0095, key: 0x8a88a8, sun: 8.6, keyDir: v(-0.55, 0.8, 0.2), ambient: 0x7c80a6, accent: 0x4a2a24, weather: 'none' };
 const say = (text: string) => ({ do: 'hint' as const, text }), goal = (text: string) => ({ do: 'objective' as const, text }), save = { do: 'checkpoint' as const };
+k.solids.push(...stands('styx')); k.prop('braziers:styx', 0, 0, 0);
 export default level(k, {
+  springs: HERE.styx,
   id: 'styx', title: 'The Styx and the Walls of Dis', canto: 'Cantos VII–IX', mood: MOOD, spawn: at(0, 42, 60), yaw: 0, killY: -12, enemies,
   leaps: [
     { zone: zone(4, 39, -11.4, 9, 4, 1.8), to: at(4, 0.6, -30) },
