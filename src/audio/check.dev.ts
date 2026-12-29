@@ -5,6 +5,9 @@ import { ARENAS } from '../sim/guardians/arenas.ts';
 import { SCENES } from '../story/index.ts';
 import type { Scene } from '../story/types.ts';
 import { Audio } from './audio.ts';
+import { Bank } from './sfx/bank.ts';
+import { air, contact, type Contact, type Who } from './sfx/blows.ts';
+import { Mixer } from './sfx/mixer.ts';
 import { measure, wav } from './score/check.dev.ts';
 
 /** The whole mix, as a player hears it: the bot plays the level, unseen, and everything the game would sound is rendered offline. Driven by check.mjs. */
@@ -17,7 +20,7 @@ export async function play(id: string, from: number, sec: number, o: { solo?: st
   let n = 0; while (bot.i < from && n++ < 60 * 1500 && !sim.done) { if (sim.cutscene) { if (bot.i >= from - 1) break; sim.endCutscene(); } sim.step(bot.think()); }
   const c = new OfflineAudioContext(2, sec * SR, SR), a = new Audio(); a.level(level.id); a.start(c as unknown as AudioContext); const inside = a as unknown as { k: { music: { ready: Promise<void>; level(id: string): void }; mix: { bus: Record<string, GainNode>; wetBus: Record<string, GainNode>; play(n: string, o?: unknown): number } } }, k = inside.k;
   if (o.solo) for (const b of Object.keys(k.mix.bus)) if (b !== o.solo) { k.mix.bus[b].disconnect(); k.mix.wetBus[b].disconnect(); }
-  a.update(sim, 1 / 60); await k.music.ready; await new Promise(r => setTimeout(r, 4000)); const was = k.mix.play.bind(k.mix); let now = 0; k.mix.play = (name, x) => { log.push({ t: +now.toFixed(2), what: name }); return was(name, x); };
+  a.update(sim, 1 / 60); await k.music.ready; await (a as unknown as { bank: { record(c: BaseAudioContext): Promise<void> } }).bank.record(c); await new Promise(r => setTimeout(r, 4000)); const was = k.mix.play.bind(k.mix); let now = 0; k.mix.play = (name, x) => { log.push({ t: +now.toFixed(2), what: name }); return was(name, x); };
   let shot = -1, t = 0; const frame = 1 / 30;
   for (let u = 0; u < sec - 0.05; u += frame) void c.suspend(u).then(() => {
     now = u; if (sim.cutscene) { const s = SCENES[sim.cutscene]; if (!s) sim.endCutscene(); else { if (shot < 0) { shot = 0; t = 0; log.push({ t: now, what: 'SCENE ' + s.id }); if (s.shots[0].line) a.line(s.shots[0].line.who, s.shots[0].line.text); } t += frame; if (t >= s.shots[shot].dur) { t = 0; shot++; if (shot >= s.shots.length) { shot = -1; sim.endCutscene(); log.push({ t: now, what: 'SCENE ENDS' }); } else { const l = s.shots[shot].line; if (l) a.line(l.who, l.text); } } } }
@@ -26,4 +29,17 @@ export async function play(id: string, from: number, sec: number, o: { solo?: st
   }).catch(e => console.error(String(e?.stack ?? e))).then(() => c.resume());
   const b = await c.startRendering(); return { b, log };
 }
-Object.assign(window, { P: { play, measure, wav } });
+/** Blows alone, one after another, in a cave: `names` are the kinds below. `drawn` gives the older synthesised ones, for comparison. */
+export const REEL: Record<string, { lead: number; air: [Who, number]; hits: Contact[] }> = {
+  'light cut': { lead: 0.18, air: ['hero', 13], hits: [{ by: 'hero', on: 'umbra', react: 'flinch', dmg: 13 }] }, 'heavy': { lead: 0.44, air: ['hero', 34], hits: [{ by: 'hero', on: 'umbra', react: 'stagger', dmg: 34, stop: 0.15 }] }, 'gathered': { lead: 0.44, air: ['hero', 62], hits: [{ by: 'hero', on: 'umbra', react: 'down', dmg: 62, stop: 0.22 }] },
+  'turned': { lead: 0.18, air: ['hero', 13], hits: [{ by: 'hero', on: 'umbra', react: 'turned', dmg: 13 }] }, 'kill': { lead: 0.3, air: ['hero', 34], hits: [{ by: 'hero', on: 'umbra', react: 'down', dmg: 34, kill: true, stop: 0.2 }] }, 'broken': { lead: 0.4, air: ['hero', 34], hits: [{ by: 'hero', on: 'brute', react: 'broken', dmg: 34, stop: 0.18 }] },
+  'on a brute': { lead: 0.3, air: ['hero', 30], hits: [{ by: 'hero', on: 'brute', react: 'flinch', dmg: 30 }] }, 'on a hound': { lead: 0.2, air: ['hero', 14], hits: [{ by: 'hero', on: 'hound', react: 'flinch', dmg: 14 }] }, 'you are cut': { lead: 0.3, air: ['umbra', 14], hits: [{ by: 'umbra', on: 'hero', react: 'flinch', dmg: 14 }] }, 'you are crushed': { lead: 0.5, air: ['brute', 28], hits: [{ by: 'brute', on: 'hero', react: 'down', dmg: 28, stop: 0.15 }] },
+};
+export async function reel(names: string[], each: number, drawn = false) {
+  const sec = names.length * each + 1, c = new OfflineAudioContext(2, sec * SR, SR), bank = new Bank(false), mix = new Mixer(c, bank); mix.room({ t60: 1.6, pre: 0.02, damp: 0.4, wet: 0.25, early: 0.5 }, 3); if (!drawn) await bank.record(c); mix.update(0.01);
+  names.forEach((n, i) => { const { lead, air: [who, dmg], hits } = REEL[n], t = 0.2 + i * each;
+    if (!drawn) { mix.blow(air(who, dmg, lead, Math.random), { at: t }); for (const h of hits) mix.blow(contact(h, Math.random), { at: t + lead }); return; }
+    const h = hits[0], q = { at: t + lead }; mix.play(dmg > 25 ? 'swing_2' : 'swing_0', { at: t }); if (h.on === 'hero') mix.play('hurt', q); else if (h.kill) mix.play('kill', q); else mix.play(dmg > 20 ? 'hit_heavy' : 'hit', q); if (h.on === 'brute' && h.react !== 'broken') mix.play('clang', { ...q, db: -2 }); });
+  return { b: await c.startRendering() };
+}
+Object.assign(window, { P: { REEL, reel, play, measure, wav } });

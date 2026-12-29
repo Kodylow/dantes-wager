@@ -40,7 +40,7 @@ export function fire(): Object3D {
   const dist = cameraPosition.distance(e); spark.colorNode = vec3(2.2, 0.7, 0.16).mul(smoothstep(0.5, 0.1, k.sub(0.5).length())).mul(smoothstep(22, 12, dist)).mul(smoothstep(0.6, 2, dist)).mul(sin(t.mul(3).add(q.x.mul(50))).mul(0.35).add(0.65)); spark.fog = false;
   const sp = new Mesh(quads(560, 21), spark); sp.frustumCulled = false; g.add(sp);
 
-  for (const [x, y, z, power, reach] of [[2.5, 7, -140.5, 130, 34], [-14, 8, -157, 130, 30], [-17.5, 13, -301, 300, 30], [-2.5, 13, -301, 300, 30], [-10, 8.5, -286, 34, 26], [-231, 4.5, -278, 20, 26], [-262, -4, -300, 260, 60]]) { const l = new PointLight(0xff5a1c, power, reach, 1.7); l.position.set(x, y, z); g.add(l); }
+  for (const [x, y, z, power, reach] of [[2.5, 7, -140.5, 130, 34], [-14, 8, -157, 130, 30], [-17.5, 13, -301, 300, 30], [-2.5, 13, -301, 300, 30], [-10, 8.5, -286, 34, 26], [-231, 4.5, -278, 20, 26], [-138, 1.5, -262, 90, 24], [-262, -4, -300, 260, 60]]) { const l = new PointLight(0xff5a1c, power, reach, 1.7); l.position.set(x, y, z); g.add(l); }
   return g;
 }
 
@@ -76,7 +76,7 @@ const MOUTH_OUT = 8.6;
 export function breath(): Object3D {
   const g = new Group(), ticks: Tick[] = [], stand = new Bag();
   BREATHS.forEach((w, i) => {
-    const inward = i > 2 && w.dir.x > 0, on = uniform(0), run = uniform(0), n = quads(inward ? 130 : 170, 100 + i), m = glow(), c = corner(), s = seed(), dir = vec3(w.dir.x, 0, w.dir.z), across = vec3(w.dir.z, 0, w.dir.x).abs();
+    const inward = w.strength > 12, on = uniform(0), run = uniform(0), n = quads(inward ? 130 : 170, 100 + i), m = glow(), c = corner(), s = seed(), dir = vec3(w.dir.x, 0, w.dir.z), across = vec3(w.dir.z, 0, w.dir.x).abs();
     const L = w.dir.x ? w.zone.h.x * 2 : w.zone.h.z * 2, W = w.dir.x ? w.zone.h.z * 2 : w.zone.h.x * 2, u = fract(s.x.add(run.mul(s.w.mul(0.5).add(0.75)))), len = s.w.mul(1.6).add(0.9);
     const base = vec3(w.zone.c.x, w.zone.c.y - 2.6, w.zone.c.z).add(dir.mul(u.sub(0.5).mul(L))).add(across.mul(s.y.sub(0.5).mul(W))).add(vec3(0, s.z.sub(0.5).mul(7).add(sin(u.mul(7).add(s.y.mul(30))).mul(0.35)), 0));
     const view = cameraPosition.sub(base).normalize(), wide = cross(dir, view).normalize();

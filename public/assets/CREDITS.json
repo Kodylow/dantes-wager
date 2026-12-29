@@ -1,92 +1,162 @@
 [
- {
-  "file": "public/assets/places/arena/*",
-  "what": "paving",
-  "title": "Monastery Stone Floor",
-  "author": "Amal Kumar",
-  "url": "https://polyhaven.com/a/monastery_stone_floor",
-  "source": "Poly Haven",
-  "licence": "CC0-1.0",
-  "changes": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
- },
- {
-  "file": "public/assets/places/arena/*",
-  "what": "ash and dirt",
-  "title": "Burned Ground 01",
-  "author": "Rob Tuytel",
-  "url": "https://polyhaven.com/a/burned_ground_01",
-  "source": "Poly Haven",
-  "licence": "CC0-1.0",
-  "changes": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
- },
- {
-  "file": "public/assets/places/arena/*",
-  "what": "dressed stone",
-  "title": "Cracked Concrete",
-  "author": "Dimitrios Savva",
-  "url": "https://polyhaven.com/a/cracked_concrete",
-  "source": "Poly Haven",
-  "licence": "CC0-1.0",
-  "changes": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
- },
- {
-  "file": "public/assets/places/arena/*",
-  "what": "walls and towers",
-  "title": "Modular Fort 01",
-  "author": "Rico Cilliers",
-  "url": "https://polyhaven.com/a/modular_fort_01",
-  "source": "Poly Haven",
-  "licence": "CC0-1.0",
-  "changes": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
- },
- {
-  "file": "public/assets/places/arena/*",
-  "what": "rubble",
-  "title": "Rock Moss Set 01",
-  "author": "Kless Gyzen",
-  "url": "https://polyhaven.com/a/rock_moss_set_01",
-  "source": "Poly Haven",
-  "licence": "CC0-1.0",
-  "changes": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
- },
- {
-  "file": "public/assets/places/arena/*",
-  "what": "rock of the breach",
-  "title": "Namaqualand Cliff 02",
-  "author": "Dario Barresi, Rico Cilliers",
-  "url": "https://polyhaven.com/a/namaqualand_cliff_02",
-  "source": "Poly Haven",
-  "licence": "CC0-1.0",
-  "changes": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
- },
- {
-  "file": "public/assets/places/arena/*",
-  "what": "the chained queen",
-  "title": "Gothic Statue",
-  "author": "Benny Weimer",
-  "url": "https://polyhaven.com/a/gothic_statue",
-  "source": "Poly Haven",
-  "licence": "CC0-1.0",
-  "changes": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
- },
- {
-  "file": "public/assets/places/arena/*",
-  "what": "iron",
-  "title": "Rust Coarse 01",
-  "author": "Dimitrios Savva, Rico Cilliers",
-  "url": "https://polyhaven.com/a/rust_coarse_01",
-  "source": "Poly Haven",
-  "licence": "CC0-1.0",
-  "changes": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
- },
- {
-  "file": "public/assets/places/arena/*",
-  "what": "gate",
-  "title": "Large Iron Gate",
-  "author": "Josh Dean",
-  "url": "https://polyhaven.com/a/large_iron_gate",
-  "source": "Poly Haven",
-  "licence": "CC0-1.0",
-  "changes": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
- }
+  {
+    "file": "sound/takes.flac",
+    "title": "40 wet towel club/pound/hit/attack sounds",
+    "author": "qubodup",
+    "source": "https://opengameart.org/content/40-wet-towel-clubpoundhitattack-sounds",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "12 wet towel hitting/falling/punching floor sounds",
+    "author": "qubodup",
+    "source": "https://opengameart.org/content/12-wet-towel-hittingfallingpunching-floor-sounds",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "37 hits/punches",
+    "author": "Independent.nu",
+    "source": "https://opengameart.org/content/37-hitspunches",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "8 wet squish, slurp impacts",
+    "author": "Independent.nu",
+    "source": "https://opengameart.org/content/8-wet-squish-slurp-impacts",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "35 wooden cracks/hits/destructions",
+    "author": "Independent.nu",
+    "source": "https://opengameart.org/content/35-wooden-crackshitsdestructions",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Break pumpkin",
+    "author": "TinyWorlds",
+    "source": "https://opengameart.org/content/break-pumpkin",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "33 metal clang sounds (cast iron pans)",
+    "author": "bart",
+    "source": "https://opengameart.org/content/33-metal-clang-sounds-cast-iron-pans",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Fantasy weapons and apparel SFX library",
+    "author": "Vehicle (Jan Schupke)",
+    "source": "https://opengameart.org/content/fantasy-weapons-and-apparel-sfx-library",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "75 CC0 breaking, falling, hit SFX",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Swishes sound pack",
+    "author": "artisticdude",
+    "source": "https://opengameart.org/content/swishes-sound-pack",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "10 impact/shield blocks",
+    "author": "StarNinjas",
+    "source": "https://opengameart.org/content/10-impactshield-blocks",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "places/arena/*",
+    "title": "Monastery Stone Floor (paving)",
+    "author": "Amal Kumar",
+    "source": "https://polyhaven.com/a/monastery_stone_floor",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+  },
+  {
+    "file": "places/arena/*",
+    "title": "Burned Ground 01 (ash and dirt)",
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/burned_ground_01",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+  },
+  {
+    "file": "places/arena/*",
+    "title": "Cracked Concrete (dressed stone)",
+    "author": "Dimitrios Savva",
+    "source": "https://polyhaven.com/a/cracked_concrete",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+  },
+  {
+    "file": "places/arena/*",
+    "title": "Modular Fort 01 (walls and towers)",
+    "author": "Rico Cilliers",
+    "source": "https://polyhaven.com/a/modular_fort_01",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+  },
+  {
+    "file": "places/arena/*",
+    "title": "Rock Moss Set 01 (rubble)",
+    "author": "Kless Gyzen",
+    "source": "https://polyhaven.com/a/rock_moss_set_01",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+  },
+  {
+    "file": "places/arena/*",
+    "title": "Namaqualand Cliff 02 (rock of the breach)",
+    "author": "Dario Barresi, Rico Cilliers",
+    "source": "https://polyhaven.com/a/namaqualand_cliff_02",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+  },
+  {
+    "file": "places/arena/*",
+    "title": "Gothic Statue (the chained queen)",
+    "author": "Benny Weimer",
+    "source": "https://polyhaven.com/a/gothic_statue",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+  },
+  {
+    "file": "places/arena/*",
+    "title": "Rust Coarse 01 (iron)",
+    "author": "Dimitrios Savva, Rico Cilliers",
+    "source": "https://polyhaven.com/a/rust_coarse_01",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+  },
+  {
+    "file": "places/arena/*",
+    "title": "Large Iron Gate (gate)",
+    "author": "Josh Dean",
+    "source": "https://polyhaven.com/a/large_iron_gate",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+  }
 ]

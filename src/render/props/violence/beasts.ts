@@ -31,6 +31,8 @@ export function kings(): Group {
   add(sculpt([block([0, -45.75, 0], [3, 0.35, 2], 0.25), egg([0, -46.6, 0], [3.2, 1.3, 2.2], 0.5), ...[-0.8, -0.4, 0, 0.4, 0.8].map((q, i) => egg([3.3 - Math.abs(q) * 0.3, -46.2 - i * 0.06, q * 2.1], [0.6, 0.42 + i * 0.03, 0.4], 0.15)), limb([-2.4, -46.2, 0], [-3.6, -48.5, 0], 1.6, 1.5, 0.7)], 0.2, tone), -2, -287);
   return out;
 }
+/** A drowned head, its crown worn flat: 3.4 m across, origin at the top. It heaves up and sinks (12.103). */
+export const headGeo = () => sculpt([block([0, -0.5, 0], [1.7, 0.5, 1.7], 0.3), egg([0, -1.9, 0], [1.75, 2, 1.75], 0.4), egg([0, -2.3, 1.3], [0.5, 0.9, 0.7], 0.3), cut(egg([-0.7, -1.9, 1.75], [0.42, 0.3, 0.45]), 0.12), cut(egg([0.7, -1.9, 1.75], [0.42, 0.3, 0.45]), 0.12), limb([-1.2, -1.45, 1.35], [1.2, -1.45, 1.35], 0.26, 0.26, 0.2), limb([0, -3, 0], [0, -6, 0], 1.4, 1.7, 0.4)], 0.17, (_x, y) => { const k = 0.65 + Math.max(0, 1 + y * 0.3) * 0.45; return new Color(k, k, k); });
 const PALE = C(0x8a7466), DARK = C(0x3a2a24);
 /** A shade, seen from behind or from far off. Bare, bent, without a face. */
 const shadeBody = (lean: number): Lump[] => [limb([0, 0, 0], [0, 0.28, -lean * 0.3], 0.13, 0.12, 0.1), limb([0, 0.28, -lean * 0.3], [0, 0.55, -lean * 0.62], 0.13, 0.17, 0.12), egg([0, 0.5, -lean * 0.58], [0.21, 0.13, 0.12], 0.08), limb([0, 0.62, -lean * 0.7], [0, 0.74, -lean * 0.88], 0.055, 0.05, 0.05), egg([0, 0.86, -lean * 1.02], [0.09, 0.125, 0.11], 0.04)];
