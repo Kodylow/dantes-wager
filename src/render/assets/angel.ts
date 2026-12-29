@@ -10,9 +10,9 @@ const WIND = new Vector3();
 export class Angel {
   readonly rig: Rig; /** 0 not there to 1 wholly there. */ readonly here = uniform(1); /** 0 walking to 1 with the rod up, all wings open. */ readonly lift = uniform(0); /** Metres a second over the ground; 0 stands. */ pace = 1.5;
   private mixer: AnimationMixer; private walk: AnimationAction; private stand: AnimationAction; private still = 0; private own = 1; private wings: Wings | null = null;
-  static fits() { return ready('hero'); }
+  static fits() { return ready('robed'); }
   constructor(scale = 1.28) {
-    const rig = this.rig = makeRig('hero'), H = this.here, L = this.lift;
+    const rig = this.rig = makeRig('robed'), H = this.here, L = this.lift;
     const robe = new MeshBasicNodeMaterial({ fog: false }), side = normalWorld.dot(vec3(-0.45, 0.75, 0.48)).mul(0.5).add(0.5), rim = pow(normalWorld.dot(positionWorld.sub(cameraPosition).normalize()).abs().oneMinus(), 2.2);
     robe.colorNode = mix(color(0x5c5040), color(0xf2e6cd), side.mul(side)).mul(1.35).add(color(0xfff0d2).mul(rim).mul(1.6)).mul(L.mul(0.6).add(1)); robe.maskNode = interleavedGradientNoise(screenCoordinate.xy).lessThan(H.mul(1.02));
     rig.root.traverse((o: Object3D) => { const m = o as Mesh; if (m.isMesh) { m.material = robe; m.castShadow = false; } }); rig.root.scale.setScalar(scale);

@@ -56,7 +56,8 @@ To see any foe in any state: `PAGE=foes node tools/assets/look.mjs out.png "kind
 - `PAGE=winged node tools/assets/look.mjs out.png "cherub=1&body=cherub&yaw=20&tall=3&poses=0,.5,1,b.2,c"` shows them shut, open, beating and wrapped round.
 
 - One script for each named figure: `ferryman.py` (Charon), `farinata.py`, `glutton.py` (Ciacco: fat laid on the bare man, bone weights by rule), `phlegyas.py`, `lovers.py` (Paolo and Francesca, one still group with wind-blown cloth) `cavalcante.py` (dressed, blown and painted with the tools of `lovers.py`) and `bertran.py` (a headless body and the head it carries).
-- `grown.py`: figures grown by TRELLIS.2 on a rented card from pictures we made. `look` draws the raw figure with a ruler, to read off its joints for `WHO`; the build closes its skin, thins it, paints it, adds dirt, blood, rust and wear, and hangs it on our skeleton. Read its first lines for what the licences allow. Needs `pip install xatlas scikit-image`.
+- `grown.py`: figures grown by TRELLIS.2 on a rented card from pictures we made. See "A body from pictures" below.
+- `dante.py` dresses Dante: one build for each suit of armour (`SUITS` in `src/render/assets/index.ts`, `?suit=ember` in the address), with old gloves whose fingers close, a cloak in pleats, the sword and nine rings, and the laurel. `head.py` is his face, after Botticelli's portrait of about 1495; it is grown by itself and set in the hood. `HEAD=<head.npz>,<front.png>,<left.png> python3 dante.py <figure.npz> <front> <back> <cloth> <sources> <out.glb> strider`. `KEPT=1` reuses what was laid on the skin last time and halves the wait.
 - `wear.py`: ages the pictures of a finished body and leaves its shape and skeleton alone: dirt in the hollows, blood, fine scratches, rust, bare edges and baked shadow. `python3 wear.py <raw.glb> <out.glb> [dirt] [blood] [size]`. Dante is worn at .7 and .25.
 - After any change to `fiend.glb` or `fiend-far.glb`, run `node tools/horde/thin.mjs`, or the crowd is drawn as splinters.
 
@@ -69,3 +70,20 @@ Crowds who move are `Crowd` in `src/render/assets/crowd.ts`, or `filmed()` in th
 Running, turning, stopping, leaping, vaulting, climbing and dodging are not clips played one after another. `moves.py` asks Kimodo (Apache-2.0; what it makes is ours) for hundreds of takes along drawn paths: `python3 tools/assets/moves.py list`, then `make`, on a graphics card. `moveset.json` names the ones chosen, with the seconds that belong to the sim's own move; `python3 tools/assets/moveset.py <takes dir>` packs them into `anim/move.bin`. In the game `src/render/body/moves.ts` finds the moment most like how he stands and where he is going, `mover.ts` carries him from one to the next with his feet where they are, and `skin.ts` holds his feet to the ground (`tread`) and his hands to the stone (`clutch`). The sim is only read.
 - A path over 14 m makes Kimodo lose the ground: keep to 12. For vaults and leaps fix only the start and the end (`loose`), make 20 seeds, and pick by eye: fewer than half leave the ground. Holding the hips to a height bends him double.
 - `node tools/moves.mjs run,parkour,climb,jump,fight,roll --measure --leaps` says how far planted feet slide and names every joint that snaps in one frame. Without `--measure` it films them.
+
+## A body from pictures
+This is how every enemy, boss and named figure is made now. Needs `pip install bpy numpy pillow scipy xatlas scikit-image fast-simplification`.
+1. **Two pictures**, from before and from behind, drawn from our own words (Z-Image-Turbo, then FLUX.2 klein for the back). Plain grey, even light, standing straight, legs apart, arms well clear of the body, hands open and empty, nothing long hanging between them. A face that will be seen close is a picture and a figure of its own.
+2. **The figure**: TRELLIS.2 at 1536 from both, two or three seeds. Look at four sides of each. Common faults: two tails, a hole down the back, two bodies back to back.
+3. **Joints**: `python3 tools/assets/grown.py look <figure.npz> sheet.png` finds them, marks them on four views and prints them. Copy the line into `WHO` and mend what is off. A joint belongs in the middle of the limb, from the side as well.
+4. **Build**: `python3 tools/assets/grown.py <name> <figure.npz> raw.glb front.png back.png`, about two minutes. The pictures' own grain is laid back on the skin. `KEPT=1` tries other joints or weights without that wait.
+5. `sh tools/assets/pack.sh raw.glb public/assets/body/<name>.glb 2048`, a credit beside it, the name in `CreatureId` and `MOVES`, and its eyes in `EYES` (skin.ts).
+6. Look at it moving: `PAGE=foes node tools/assets/look.mjs out.png "kind=umbra&bring=<name>&poses=chase~4,attack@.4,stagger@.3,dead@.8&w=1600&h=600"`.
+
+In `WHO`: `size` makes him larger than the 2.1 m all else is read at, `tris` (26,000 for a foe, 3,000 for one far off), `light`, `dirt` and `gore` (0 to 1), `metal=0` where nothing is iron, `flap` (a loincloth between the legs), `hold` (a box that goes with one bone: a tail, a pouch), `robe` (cloth to the ankles, see `penitent`), `cut` (a box thrown away).
+What went wrong and why:
+- Black specks: Cycles strikes so fine a skin from the wrong side at every other point. `laid` replaces it.
+- Shreds under a coat: the figure has a second skin a few millimetres down. `bared` drops what no eye outside can see.
+- Cloth that tears when a knee comes up: it was half leg and half skirt. Let it follow one or the other, with a soft border.
+- Spikes: points of a hem or a sleeve that follow the wrong bone. Look at the T pose from four sides before anything else.
+- Black leaves or ribbons: their faces look the wrong way, and the game darkens the back of any cloth.

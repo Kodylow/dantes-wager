@@ -102,11 +102,14 @@ def finish(b, J, out, who, skin, hull=0, fists=False, shell=None, mend=None):
     for c in range(cols):
         for r in range(rowsn):
             u = (c / (cols - 1) * 2 - 1); n = f'Cape{c}_{r}'; names.append(n); parent[n] = 'Chest' if r == 0 else f'Cape{c}_{r - 1}'
+    for q in b.parts:   # a part may bring joints of its own
+        for n, (p, at) in q.get('joints', {}).items(): names.append(n); parent[n] = p; extra[n] = (p, at)
     W = []
     for q in b.parts:
         me = arrays(q['ob'])[0]; pts = np.array([v.co for v in me.vertices]); w = np.zeros((len(pts), len(names)), np.float32); w[:, :len(NAMES)] = nearest(bv, None, bw, pts, 24 if q['tag'] in ('skirt', 'hood', 'rag') else 10, .06 if q['tag'] in ('skirt', 'rag') else .02)
         if hull and q['tag'] == skin: w = apart(me, pts, w, names, J)
         if mend: w = mend(pts, w, names)
+        if 'weigh' in q: w = q['weigh'](pts, names)   # a part that knows its own bones
         if q['tag'] == 'hood':
             h = np.clip((pts[:, 2] - 1.47) / .1, 0, 1)[:, None]; w *= 1 - h; w[:, names.index('Head')] += h[:, 0]
         if q['tag'] == 'skirt':  # cloth over the thighs follows both of them and the hips
@@ -234,7 +237,7 @@ def brute(src, out):
     write(out, b, J, W, names, parent, extra, {'who': 'brute'})
 def bake_from(high, low, size, what, dist=.02):
     """What the fine sculpture shows (its relief, its shadowed hollows, its sharp edges), painted on the thin copy's texture."""
-    S = bpy.context.scene; S.render.engine = 'CYCLES'; S.cycles.device = 'CPU'; S.cycles.samples = {'NORMAL': 4, 'AO': 48, 'EMIT': 4, 'POS': 1, 'COAT': 1, 'RELIEF': 4}[what]; S.cycles.use_denoising = False; im = bpy.data.images.new('b' + what, size, size, float_buffer=True); im.colorspace_settings.name = 'Non-Color'
+    S = bpy.context.scene; S.render.engine = 'CYCLES'; S.cycles.device = 'CPU'; S.cycles.samples = {'NORMAL': 1, 'AO': 48, 'EMIT': 4, 'POS': 1, 'COAT': 1, 'RELIEF': 4}[what]; S.cycles.use_denoising = False; im = bpy.data.images.new('b' + what, size, size, float_buffer=True); im.colorspace_settings.name = 'Non-Color'
     m = bpy.data.materials.new('low'); m.use_nodes = True; t = m.node_tree.nodes.new('ShaderNodeTexImage'); t.image = im; m.node_tree.nodes.active = t; low.data.materials.clear(); low.data.materials.append(m)
     h = bpy.data.materials.new('high'); h.use_nodes = True; n = h.node_tree; e = n.nodes.new('ShaderNodeEmission'); g = n.nodes.new('ShaderNodeNewGeometry')
     if what == 'EMIT': n.links.new(g.outputs['Pointiness'], e.inputs[0]); n.links.new(e.outputs[0], n.nodes['Material Output'].inputs[0])
@@ -247,7 +250,9 @@ def bake_from(high, low, size, what, dist=.02):
     bpy.ops.object.select_all(action='DESELECT'); high.select_set(True); low.select_set(True); bpy.context.view_layer.objects.active = low
     bpy.ops.object.bake(type={'POS': 'EMIT', 'COAT': 'EMIT', 'RELIEF': 'NORMAL'}.get(what, what), use_selected_to_active=True, cage_extrusion=dist, max_ray_distance=dist * 2, margin=max(size // 128, 4))
     if what == 'COAT': n.links.new(old, out.inputs[0])
-    a = np.empty(size * size * 4, np.float32); im.pixels.foreach_get(a); return a.reshape(size, size, 4)[::-1, :, :3].copy()
+    a = np.empty(size * size * 4, np.float32); im.pixels.foreach_get(a); a = a.reshape(size, size, 4)[::-1, :, :3].copy()
+    if what == 'NORMAL': q = a[..., 2] < .5; a[q] = 1 - a[q]   # on so fine a skin Cycles loses count of which side it has struck, and every other point came out inside out
+    return a
 def unwrap(ob):
     bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.context.view_layer.objects.active = ob
     if not ob.data.uv_layers: ob.data.uv_layers.new()

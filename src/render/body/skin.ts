@@ -4,12 +4,13 @@
  *  A cue is shown by the clip of its own name or by the one `NAMED` gives for it. Walking and running are not cues: gait.ts says which recorded steps to lay together, and `stride` below does it.
  *  Everything is worked out in the body's own space, so the world is only asked for where feet are planted. */
 import { SADDLE } from './ridecuts.ts';
-import { BoxGeometry, type BufferGeometry, Color, DoubleSide, Euler, Float32BufferAttribute, Group, Matrix4, Mesh, MeshStandardNodeMaterial, Quaternion, SkinnedMesh, Sphere, Vector3, type AnimationClip, type MeshStandardMaterial, type Object3D } from 'three/webgpu';
-import { attribute, float, frontFacing, materialMetalness, normalGeometry, materialRoughness, mix, normalView, output, positionView, positionViewDirection, smoothstep, texture, time, uniform, uv, vec3, vec4 } from 'three/tsl';
+import { BoxGeometry, type BufferGeometry, Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, DoubleSide, Euler, Float32BufferAttribute, Group, Matrix4, Mesh, MeshStandardNodeMaterial, Quaternion, SkinnedMesh, Sphere, Vector3, type AnimationClip, type MeshStandardMaterial, type Object3D } from 'three/webgpu';
+import { attribute, float, normalMap, vec2, frontFacing, materialMetalness, normalGeometry, materialRoughness, mix, normalView, output, positionView, positionViewDirection, smoothstep, texture, time, uniform, uv, vec3, vec4 } from 'three/tsl';
 import { onlyIf, speck } from './speck.ts';
 import { afar, standIn, standIns, stood } from './shade.ts';
 import { BIG, bloodied, FIEND, FIGURE, bloodyWeapon, gore, TEE } from './sever.ts';
-import { clipIds, makeRig, marksOf, search, type BodyId, type Marks, type Rig, type WeaponId } from '../assets/index.ts';
+import { clipIds, makeRig, marksOf, search, type BodyId, type Marks, type Rig, type WeaponId, wearing } from '../assets/index.ts';
+import { signLight } from '../warrior/aura.ts';
 import type { Cue } from './cue.ts';
 import { ease } from './anim.ts';
 import { Wounds, type Jar } from './wound.ts';
@@ -34,7 +35,7 @@ const STILL = { roll: 0, gaze: 0 }, clamp = (x: number, a = 0, b = 1) => x < a ?
 const SIDES = ['Left', 'Right'] as const, FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
 const DEAD = { id: 'corpse-sword', base: 0.14, tip: 0.885 } as const, SWORD: Record<string, { id: WeaponId; base: number; tip: number }> = { fiend: { id: 'cleaver', base: 0.2, tip: 0.72 }, horned: { id: 'cleaver', base: 0.2, tip: 0.72 }, boar: { id: 'cleaver', base: 0.2, tip: 0.72 }, dog: { id: 'cleaver', base: 0.2, tip: 0.72 }, 'umbra-skull': DEAD, 'umbra-hood': DEAD, cherub: DEAD, homer: { id: 'sword', base: 0.12, tip: 0.83 }, brute: { id: 'axe', base: 0.95, tip: 1.5 }, hero: { id: 'sword', base: 0.12, tip: 0.83 }, umbra: { id: 'corpse-sword', base: 0.14, tip: 0.885 } };
 /** Between the eyes, and half the distance between them, in the body at rest. */
-const EYES: Record<string, [number, number, number, number] | null> = { hero: null, umbra: [0, 1.735, -0.13, 0.034], 'umbra-skull': [0, 1.737, -0.122, 0.04], 'umbra-hood': [0, 1.737, -0.122, 0.04], cherub: [0, 1.737, -0.122, 0.04], brute: [0, 2.275, -0.14, 0.045], horned: [0, 1.85, -0.285, 0.072], boar: [0, 1.765, -0.24, 0.078], dog: [0, 1.905, -0.17, 0.055], fiend: [0, 1.905, -0.17, 0.055] };
+const EYES: Record<string, [number, number, number, number] | null> = { hero: null, umbra: [0, 1.735, -0.13, 0.034], 'umbra-skull': [0, 1.737, -0.122, 0.04], 'umbra-hood': [0, 1.737, -0.122, 0.04], cherub: [0, 1.737, -0.122, 0.04], brute: [0, 2.17, -0.28, 0.14], horned: [0, 1.85, -0.285, 0.072], boar: [0, 1.765, -0.24, 0.078], dog: [0, 1.905, -0.17, 0.055], burnt: [0, 1.86, -0.185, 0.056], archer: [0.02, 1.86, -0.16, 0.062], fiend: [0, 1.905, -0.17, 0.055] };
 const X = new Vector3(1, 0, 0), UP = new Vector3(0, 1, 0), FWD = new Vector3(0, 0, 1), CYCLES = new Map<string, Cycle | null>();
 const a1 = new Vector3(), a2 = new Vector3(), a3 = new Vector3(), mid = new Vector3(), end = new Vector3(), pole = new Vector3(), GUST = new Vector3(), q1 = new Quaternion(), q2 = new Quaternion(), m4 = new Matrix4();
 
@@ -92,6 +93,23 @@ export function when(c: Cue, m: Marks, id = c.id): number {
 const HM = new Matrix4(), HV = new Vector3();
 export interface SkinLook extends Look { flash?: number; /** 0 to 1: how far fire has run down inside it, from the throat to the belly. It shows between the ribs. Below 0: burnt black, by so much. */ fire?: number; /** 0 to 1: how far ice has crept over it. */ frost?: number }
 const mats = new Map<string, MeshStandardNodeMaterial>();
+let threads: DataTexture | null = null;
+/** What the eye looks for at arm's length and no figure of this size can carry: the grain of leather (red, green: which way it leans) and the twill of wool (blue, alpha). Drawn here once, and tiles. */
+function grains(): DataTexture {
+  if (threads) return threads; const N = 256, h = [new Float32Array(N * N), new Float32Array(N * N)]; let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, cells = 22, at: [number, number][] = []; for (let i = 0; i < cells * cells; i++) at.push([rnd(), rnd()]);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const u = x / N * cells, v = y / N * cells, i = Math.floor(u), j = Math.floor(v); let a = 9, b = 9; for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) { const c = at[((j + q + cells) % cells) * cells + (i + p + cells) % cells], d = Math.hypot(i + p + c[0] - u, j + q + c[1] - v); if (d < a) { b = a; a = d; } else if (d < b) b = d; }
+    h[0][y * N + x] = Math.min(1, (b - a) * 2.6); const t = 32, w = (x / N * t + y / N * t) % 1, k = (x / N * t * 2 - y / N * t * 2 + 64) % 1; h[1][y * N + x] = Math.sin(w * Math.PI) ** 0.7 * (0.72 + 0.28 * Math.sin(k * Math.PI));
+  }
+  const out = new Uint8Array(N * N * 4), g = (f: Float32Array, x: number, y: number) => f[((y + N) % N) * N + (x + N) % N], put = (d: number) => Math.max(0, Math.min(255, Math.round(127.5 + d * 127.5)));
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) h.forEach((f, c) => { const o = (y * N + x) * 4 + c * 2; out[o] = put(g(f, x - 1, y) - g(f, x + 1, y)); out[o + 1] = put(g(f, x, y - 1) - g(f, x, y + 1)); });
+  threads = new DataTexture(out, N, N, RGBAFormat); threads.wrapS = threads.wrapT = RepeatWrapping; threads.minFilter = LinearMipmapLinearFilter; threads.magFilter = LinearFilter; threads.anisotropy = 8; threads.generateMipmaps = true; threads.needsUpdate = true; return threads;
+}
+/** Dante alone gets this: grain on his leather and a weave in his wool, which fade by themselves as he goes further off. Which is which is read from how rough each is. */
+function close(src: MeshStandardMaterial) {
+  const p = uv(), orm = texture(src.roughnessMap!, p), n = texture(src.normalMap!, p), t = texture(grains(), p.mul(vec2(2, 1)).mul(26)), fine = t.sub(0.5).mul(2), wool = smoothstep(0.68, 0.82, orm.g), soft = float(1).sub(smoothstep(0.2, 0.6, orm.b)), lean = mix(fine.xy.mul(0.55), fine.zw.mul(0.5), wool).mul(soft);
+  return { normal: normalMap(vec3(n.xy.add(lean.mul(0.5)), n.z)), rough: materialRoughness.add(lean.length().mul(0.16)).clamp(0.2, 1) };
+}
 /** 1 on the outside of him, almost nothing on his lining: the back of any cloth, and whatever within the hood faces inward or is not the hood's own red. No lamp may show it: they shine through cloth, and lit it reads as a pale mask. */
 function lining(g: ReturnType<typeof vec3>, c: ReturnType<typeof vec3>) {
   const inward = smoothstep(-0.25, 0.1, normalGeometry.dot(vec3(g.x, g.y.sub(1.68), g.z.add(0.01)).normalize())), red = smoothstep(1.25, 1.9, c.r.div(c.g.max(0.004)));
@@ -99,14 +117,14 @@ function lining(g: ReturnType<typeof vec3>, c: ReturnType<typeof vec3>) {
 }
 /** The sculptor's own surface, with what the game needs of it: it burns away, its eyes and edges light, and it flares when struck. */
 function skinMaterial(id: BodyId, src: MeshStandardMaterial, whole = false): MeshStandardNodeMaterial {
-  const key = whole ? `${id}/whole` : id, had = mats.get(key); if (had) return had; const m = new MeshStandardNodeMaterial({ side: DoubleSide }); m.map = src.map; m.normalMap = src.normalMap; m.normalScale.copy(src.normalScale); m.roughnessMap = src.roughnessMap; m.metalnessMap = src.metalnessMap; m.roughness = src.roughness; m.metalness = src.metalness; m.color.copy(src.color); m.alphaTest = whole ? 0 : src.alphaTest;
+  const dress = id === 'hero' ? wearing() : id, old = dress === 'pilgrim', key = whole ? `${dress}/whole` : dress, had = mats.get(key); if (had) return had; const m = new MeshStandardNodeMaterial({ side: DoubleSide }); m.map = src.map; m.normalMap = src.normalMap; m.normalScale.copy(src.normalScale); m.roughnessMap = src.roughnessMap; m.metalnessMap = src.metalnessMap; m.roughness = src.roughness; m.metalness = src.metalness; m.color.copy(src.color); m.alphaTest = whole ? 0 : src.alphaTest;
   const of = (o: Object3D | null | undefined) => o?.userData.look as SkinLook | undefined, grain = attribute<'vec3'>('grain', 'vec3'), glow = uniform(new Color()).onObjectUpdate(({ object }, self) => { const l = of(object); if (l) self.value.copy(l.glow); });
   const dis = uniform(0).onObjectUpdate(({ object }) => of(object)?.dissolve ?? 0), heat = uniform(0).onObjectUpdate(({ object }) => of(object)?.heat ?? 0), edge = uniform(0).onObjectUpdate(({ object }) => of(object)?.edge ?? 0);
-  const rise = uniform(0).onObjectUpdate(({ object }) => of(object)?.rise ?? 0), gone = dis.mul(1.05).mul(float(1).sub(rise)).add(dis.mul(2.6).sub(grain.y.mul(0.85)).clamp(0, 1.05).mul(rise)), /* Nothing is worked out for a body that is all there. */ left = onlyIf(dis.greaterThan(0), float(1), () => speck(grain.mul(vec3(9, 5, 9)).add(vec3(0, time.mul(-0.5), 0))).x.mul(0.62).add(speck(grain.mul(27)).y.mul(0.3)).add(0.5).clamp(0.02, 0.98).sub(gone)), cut = bloodied(grain, id === 'hero'), plain = src.map ? texture(src.map, uv()) : vec4(1), /* His tunic was painted pure red, with nothing else in it, and glowed beside a dyed cloak. */ vivid = plain.r.sub(plain.g.max(plain.b)), raw = id === 'hero' ? vec4(plain.rgb.mul(smoothstep(0.05, 0.16, vivid).mul(-0.68).add(1)).add(vec3(0, 0.004, 0.0035).mul(smoothstep(0.05, 0.16, vivid))), plain.a) : plain, skin = raw, lined = id === 'hero' ? lining(grain as never, plain.rgb as never) : float(1), here = left.greaterThan(0).and(cut.here); if (id !== 'hero') { m.maskShadowNode = here; m.maskNode = here.and(veiled()); }
+  const rise = uniform(0).onObjectUpdate(({ object }) => of(object)?.rise ?? 0), gone = dis.mul(1.05).mul(float(1).sub(rise)).add(dis.mul(2.6).sub(grain.y.mul(0.85)).clamp(0, 1.05).mul(rise)), /* Nothing is worked out for a body that is all there. */ left = onlyIf(dis.greaterThan(0), float(1), () => speck(grain.mul(vec3(9, 5, 9)).add(vec3(0, time.mul(-0.5), 0))).x.mul(0.62).add(speck(grain.mul(27)).y.mul(0.3)).add(0.5).clamp(0.02, 0.98).sub(gone)), cut = bloodied(grain, id === 'hero'), plain = src.map ? texture(src.map, uv()) : vec4(1), /* His tunic was painted pure red, with nothing else in it, and glowed beside a dyed cloak. */ vivid = plain.r.sub(plain.g.max(plain.b)), raw = old ? vec4(plain.rgb.mul(smoothstep(0.05, 0.16, vivid).mul(-0.68).add(1)).add(vec3(0, 0.004, 0.0035).mul(smoothstep(0.05, 0.16, vivid))), plain.a) : plain, skin = raw, lined = old ? lining(grain as never, plain.rgb as never) : id === 'hero' ? frontFacing.select(float(1), float(0.2)) : float(1), here = left.greaterThan(0).and(cut.here); if (id !== 'hero') { m.maskShadowNode = here; m.maskNode = here.and(veiled()); }
   const cold = uniform(0).onObjectUpdate(({ object }) => of(object)?.frost ?? 0), icy = id === 'hero' ? float(0) : onlyIf(cold.greaterThan(0), float(0), () => smoothstep(0, 0.16, cold.mul(1.3).sub(speck(grain.mul(vec3(7, 5, 7))).x.mul(0.5).add(speck(grain.mul(31)).y.mul(0.22)).add(0.5).clamp(0.02, 1.1)))), vein = id === 'hero' ? float(0) : onlyIf(cold.greaterThan(0), float(0), () => smoothstep(0.07, 0, speck(grain.mul(19)).x.abs()));
-  const char = id === 'hero' ? float(0) : uniform(0).onObjectUpdate(({ object }) => Math.max(0, -(of(object)?.fire ?? 0))), flesh = mix(cut.colour(skin.rgb.mul(uniform(src.color))), vec3(0.009, 0.007, 0.006), char.mul(0.94)); m.colorNode = vec4(mix(flesh, mix(flesh.mul(vec3(0.25, 0.4, 0.55)).add(vec3(0.16, 0.3, 0.4)), vec3(0.8, 0.93, 1), vein.mul(0.7)), icy.mul(0.92)), skin.a); m.roughnessNode = mix(cut.rough(materialRoughness), float(0.12), icy.mul(0.85)); m.metalnessNode = cut.metal(materialMetalness).mul(icy.mul(0.7).oneMinus());
+  const char = id === 'hero' ? float(0) : uniform(0).onObjectUpdate(({ object }) => Math.max(0, -(of(object)?.fire ?? 0))), flesh = mix(cut.colour(skin.rgb.mul(uniform(src.color))), vec3(0.009, 0.007, 0.006), char.mul(0.94)); m.colorNode = vec4(mix(flesh, mix(flesh.mul(vec3(0.25, 0.4, 0.55)).add(vec3(0.16, 0.3, 0.4)), vec3(0.8, 0.93, 1), vein.mul(0.7)), icy.mul(0.92)), skin.a); const near = id === 'hero' && !old ? close(src) : null; if (near) m.normalNode = near.normal; m.roughnessNode = mix(cut.rough(near ? near.rough : materialRoughness), float(0.12), icy.mul(0.85)); m.metalnessNode = cut.metal(materialMetalness).mul(icy.mul(0.7).oneMinus());
   const burn = smoothstep(0.12, 0.0, left).mul(smoothstep(0.0, 0.05, dis)), rim = float(1).sub(normalView.dot(positionViewDirection).abs()), thin = rim.pow(4), wide = rim.pow(2);
-  let light = glow.mul(burn.mul(1.6).add(thin.mul(edge).mul(0.05)).add(wide.mul(heat).mul(0.2))).add((id === 'hero' ? /* Among eighty of them the eye must find him at once. */ vec3(0.13, 0.085, 0.08) : vec3(0.0175, 0.019, 0.026)).mul(rim.pow(id === 'hero' ? 4 : 3)).mul(id === 'hero' ? smoothstep(2.2, 4.5, positionView.z.negate()) : float(1))).add(id === 'hero' ? /* And his red carries across a court. */ flesh.mul(smoothstep(2.5, 4.5, positionView.z.negate()).mul(smoothstep(0.02, 0.12, vivid)).mul(0.95)) : vec3(0)).add(cut.flash).add(vec3(0.16, 0.42, 0.62).mul(icy).mul(wide.mul(0.5).add(vein.mul(0.12))));
+  let light = glow.mul(burn.mul(1.6).add(thin.mul(edge).mul(0.05)).add(wide.mul(heat).mul(0.2))).add((id === 'hero' ? /* Among eighty of them the eye must find him at once. */ old ? vec3(0.13, 0.085, 0.08) : vec3(0.075, 0.066, 0.07) : vec3(0.0175, 0.019, 0.026)).mul(rim.pow(id === 'hero' ? 4 : 3)).mul(id === 'hero' ? smoothstep(2.2, 4.5, positionView.z.negate()) : float(1))).add(id === 'hero' ? /* And his red carries across a court. */ flesh.mul(smoothstep(2.5, 4.5, positionView.z.negate()).mul(smoothstep(0.02, 0.12, vivid)).mul(old ? 0.95 : 0.12)) : vec3(0)).add(cut.flash).add(vec3(0.16, 0.42, 0.62).mul(icy).mul(wide.mul(0.5).add(vein.mul(0.12))));
   const e = EYES[id]; if (e) { const big = id === 'brute' ? 0.7 : 1, p = vec3(grain.x.abs().sub(e[3]), grain.y.sub(e[1]), grain.z.sub(e[2])), d = p.mul(vec3(1, 1.5, 0.55)).length().mul(big); light = light.add(glow.mul(smoothstep(0.022, 0.004, d).mul(3.2).add(smoothstep(0.05, 0.0, d).mul(0.35)))); }
   if (id !== 'hero') {
     const fire = uniform(0).onObjectUpdate(({ object }) => of(object)?.fire ?? 0), tall = EYES[id]?.[1] ?? 1.62;
@@ -115,12 +133,12 @@ function skinMaterial(id: BodyId, src: MeshStandardMaterial, whole = false): Mes
       return vec3(7, 1.35, 0.13).mul(run).mul(between.add(0.035)).mul(beat);
     }));
   }
-  m.outputNode = vec4(output.rgb.mul(lined), FIGURE); m.emissiveNode = light; m.envMapIntensity = src.envMapIntensity; mats.set(key, m); return m;
+  m.outputNode = vec4(output.rgb.mul(lined), FIGURE); m.emissiveNode = near ? light.add(signLight().mul(float(1).sub(texture(src.roughnessMap!, uv()).r))) : light; m.envMapIntensity = src.envMapIntensity; mats.set(key, m); return m;
 }
 /** Only the torn hem of Dante's cloak has holes in it. All the rest of him is drawn with no test for holes: a card that must first ask whether a point is there at all cannot throw away the shirt behind the cloak, and works out every layer of him. */
-const TORN = { u: 0.74, v: 0.86 };
+const TORN = { pilgrim: [0.74, 1, 0.86], suit: [0.5, 0.75, 0.7] };
 function parted(g: BufferGeometry) {
-  if (g.groups.length || !g.index) return; const t = g.getAttribute('uv'), ix = g.index, solid: number[] = [], torn: number[] = [], holed = (i: number) => t.getX(i) > TORN.u && t.getY(i) > TORN.v;
+  if (g.groups.length || !g.index) return; const t = g.getAttribute('uv'), ix = g.index, solid: number[] = [], torn: number[] = [], [lo, hi, top] = TORN[wearing() === 'pilgrim' ? 'pilgrim' : 'suit'], holed = (i: number) => t.getX(i) > lo && t.getX(i) < hi && t.getY(i) > top;
   for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i), b = ix.getX(i + 1), c = ix.getX(i + 2); (holed(a) || holed(b) || holed(c) ? torn : solid).push(a, b, c); }
   g.setIndex([...solid, ...torn]); g.addGroup(0, solid.length, 0); if (torn.length) g.addGroup(solid.length, torn.length, 1);
 }
