@@ -33,7 +33,7 @@ interface Topple { o: Object3D; pivot: Group; near: number; x: number; z: number
 /** Everything that moves, and the light. Reads the sim, never writes to it. */
 export class Life {
   root = new Group(); private cam = new Vector3(0, 2, 18); private scene: Scene | null = null; private sun: DirectionalLight | null = null; private fill: HemisphereLight | AmbientLight | null = null;
-  private leo = leopard(); private leon = lion(); private she = wolf(); private grey = wolf(); private boulders = new Map<string, Mesh>(); private dome: Mesh; private mount: Mesh; private virgil = makeFigure('virgil'); private guide: Object3D; private star = new Group(); private topples: Topple[] = []; private last = new Vector3(0, 0, 14); private col = new Color(); private first = true;
+  private leo = leopard(); private leon = lion(); private she = wolf(); private grey = wolf(true); private boulders = new Map<string, Mesh>(); private dome: Mesh; private mount: Mesh; private virgil = makeFigure('virgil'); private guide: Object3D; private star = new Group(); private topples: Topple[] = []; private last = new Vector3(0, 0, 14); private col = new Color(); private first = true;
   private leoX = 0; private blow: object | null = null; private spring: { from: Vector3; to: Vector3; t: number; dur: number } | null = null; private gap = 99; private clock = 0; private guideP = new Vector3(0, 0, 36);
   private land: Land; private shot: OnScreen | null = null;
   constructor(land: Land, rand: () => number) {
@@ -76,7 +76,7 @@ export class Life {
     for (const c of this.land.crowns) { const open = sim.hidden.has(c.id), a = c.dead.rotation; a.z = open ? Math.min(1.9, a.z + (0.15 + a.z * 2.4) * dt) : 0; c.dead.visible = a.z < 1.85 && near(c.dead.position.x, c.dead.position.z, 110); c.beam.visible = open && near(86, -260, 110); c.leak.visible = !open && near(86, -250, 80) && this.cam.y < 45; }
   }
   private air(f: { x: number; y: number; z: number }, s: { fled: boolean; met: boolean }, dt: number) {
-    const base = AIR.find(q => q[0](f.x, f.y, f.z, s))![1], k = 0.9, fear = Math.max(0, Math.min(1, (17 - this.gap) / 13)), a = fear ? { ...base, d: base.d + fear * 0.02, sun: base.sun * (1 - fear * 0.6), fill: base.fill * (1 - fear * 0.45) } : base; /* the light goes as she gains */ U.dawn.value = damp(U.dawn.value, a.dawn, k, dt); U.dusk.value = damp(U.dusk.value, a.dusk ?? 0, k, dt); this.land.cull(this.cam.x, this.cam.z, Math.min(170, (f.x > 20 && f.z < -175 && f.z > -440 ? 1.3 : 1.62) / a.d));
+    const base = AIR.find(q => q[0](f.x, f.y, f.z, s))![1], k = 0.9, fear = Math.max(0, Math.min(1, (17 - this.gap) / 13)), a = fear ? { ...base, d: base.d + fear * 0.02, sun: base.sun * (1 - fear * 0.6), fill: base.fill * (1 - fear * 0.45) } : base; /* the light goes as she gains */ U.dawn.value = damp(U.dawn.value, a.dawn, k, dt); U.dusk.value = damp(U.dusk.value, a.dusk ?? 0, k, dt); this.land.cull(this.cam.x, this.cam.z, Math.min(170, (f.x > 20 && f.z < -175 && f.z > -440 ? 1.22 : 1.62) / a.d));
     if (!this.scene) return; const g = this.scene.fog as FogExp2 | null; if (g) { g.color.lerp(this.col.setHex(a.fog), 1 - Math.exp(-dt * k)); g.density = damp(g.density, a.d, k, dt); }
     if (!this.sun) for (const o of this.scene.children) if ((o as Mesh).isMesh && [-10, -8, -6].includes(o.renderOrder)) o.visible = false; // the walls and vault of the pit: the wood stands under the open sky
     if (!this.sun) this.scene.traverse(o => { if (o instanceof DirectionalLight) this.sun ??= o; if (o instanceof HemisphereLight) this.fill ??= o; }); if (this.sun) this.sun.intensity = damp(this.sun.intensity, a.sun * 2.1, k, dt); if (this.fill) this.fill.intensity = damp(this.fill.intensity, a.fill * 2.6, k, dt);
@@ -115,15 +115,12 @@ export class Life {
     if (s.on('ahead')) { const q = (this.shot?.shot ?? 0) + (this.shot?.u ?? 0), z = -239 - q * 6.5, w = (-236 - z) / 18; r.scale.setScalar(4.6); r.position.set(-49.3 - 4.2 * w, Math.min(25.5, 21.8 + 3.6 * w), z); r.rotation.y = 0.23; W.update('prowl', dt, t, 0.5); return; }
     if (s.met || s.on('virgil')) { r.position.set(-44, 13, 23.2); r.rotation.y = -1.37; r.visible = !s.seen('refusal'); W.update('stand', dt, t, 0, -0.3); return; }
     // Cut off, she stands across the gap; then she is ahead, coming on by degrees (1.59).
-    const walk = sim.movers.find(m => m.id === 'she-walk')!, c = sim.chases.find(q => q.on);
-    if (!c && (walk.on || sim.fired.has('wolf'))) {
-      const x = walk.on ? walk.c.x : -62, y = walk.on ? walk.c.y - 1.5 : 29.1, z = walk.on ? walk.c.z : -318, go = walk.on && Math.hypot(walk.vel.x, walk.vel.z) > 0.4; r.scale.setScalar(4.6); r.position.set(x, y, z); r.rotation.y = go ? Math.atan2(-walk.vel.x, -walk.vel.z) : Math.atan2(-(f.x - x), -(f.z - z));
-      if (walk.on) this.gap = Math.max(4, Math.hypot(f.x - x, f.z - z) - 4); W.update(go ? 'prowl' : 'crouch', dt, t, go ? 0.8 : 0); return;
-    }
+    const c = sim.chases.find(q => q.on);
+    if (!c && sim.fired.has('wolf')) { r.scale.setScalar(4.6); r.position.set(-62, 29.1, -318); r.rotation.y = Math.atan2(-(f.x + 62), -(f.z + 318)); W.update('crouch', dt, t, 0); return; }
     if (!c) { r.visible = false; return; }
     this.gap = c.u - c.s; r.scale.setScalar(4.2); const jump = Math.hypot(r.position.x - c.p.x, r.position.z - c.p.z) > 14, turn = Math.atan2(Math.sin(c.yaw - r.rotation.y), Math.cos(c.yaw - r.rotation.y));
     if (jump) { r.position.set(c.p.x, c.p.y, c.p.z); r.rotation.y = c.yaw; } else { r.position.x = damp(r.position.x, c.p.x, 14, dt); r.position.z = damp(r.position.z, c.p.z, 14, dt); r.position.y = damp(r.position.y, c.p.y, 7, dt); r.rotation.y += turn * (1 - Math.exp(-dt * 6)); }
-    W.update('run', dt, t, 1.9);
+    const slow = c.id === 'wolf-ahead' || c.id === 'wolf-up'; W.update(slow ? 'prowl' : 'run', dt, t, slow ? 0.6 : 1.9);
   }
   /** Trees stand until the flight reaches them, then come down in front of the player. */
   private fall(f: { x: number; y: number; z: number }, dt: number, fled: boolean, jump: boolean) {

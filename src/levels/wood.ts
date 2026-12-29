@@ -4,7 +4,16 @@ import { WoodKit } from './wood/build.ts';
 
 /** The Dark Wood. One rule: the bright hill is always in sight and never reached.
  *  Three honest attempts, each turned back by a beast, then the flight that ends where the level began.
- *  Going out is -Z along x = 0, over to x = 86, up the cliff at x = 4; the flight comes home down x = -50. */
+ *  Going out is -Z along x = 0, over to x = 86, up the cliff at x = 4; the flight comes home down x = -50.
+ *
+ *  NEEDS
+ *  Beasts: leopard 2.3 m long (crouch, prowl, spring, walk a log), lion 4 m (stand, roar, charge, skid into a wall), she-wolf 4.5 m (prowl, run, come on slowly).
+ *  Trees: ancient oak trunks 3 to 7 m through and 40 m tall, broken climbable boles with flat crowns, fallen trunks 10 to 25 m, buttress roots a man can walk on, dead pale boughs that fall.
+ *  Ground and rock: leaf litter, thorn wall 15 m high in panels that can die or be smashed, layered cliff with handholds, boulder 2.6 m that rolls.
+ *  Figures: Greyhound in stone on a plinth, four shades of the war for Italy.
+ *  Element, the star of this level: WIND YOU CAN SEE, in the ravine (x 75 to 97, z -339 to -404) and out of the lion's court. It is his breath. For 1.8 s in every 6 it must
+ *  tear leaves and dust down the trench at knee height, bend cloak and thorns before it arrives, break round the stones, and leave dead still air behind it.
+ *  Light: a shaft let in by hand in the glade that is seen to reach the thorns and burn them back. */
 const k = new WoodKit(), enemies: EnemySpawn[] = [], triggers: Trigger[] = [];
 const umbra = (id: string, group: string, x: number, y: number, z: number, yaw = 0, o: Partial<EnemySpawn> = {}) => enemies.push({ id, kind: 'umbra', p: at(x, y, z), yaw, group, ...o });
 const hound = (id: string, group: string, x: number, y: number, z: number, yaw = 0, o: Partial<EnemySpawn> = {}) => enemies.push({ id, kind: 'hound', p: at(x, y, z), yaw, group, ...o });
@@ -63,7 +72,7 @@ k.put('rock', 29, 13, -186, 5, 5, 20); k.put('giant', 28.6, 40, -192, 5, 5, 48);
 k.log(31.2, -185.6, 41.2, -184.4, 13, 0.9); k.put('giant', 36.4, 40, -189, 2.6, 2.6, 48); k.go('run', 32, 13, -185.5, 0.7); k.go('run', 40.6, 13, -184.5, 0.7);
 k.put('rock', 43.4, 13, -184, 5, 5, 20); k.put('giant', 41.8, 40, -190, 4, 4, 48); k.go('run', 43.6, 13, -184);
 k.log(45.6, -185.8, 49.2, -201.4, 12.7, 1.8); k.put('stump', 51.2, 12.9, -192.6, 2.8, 2.8, 20);
-k.mover(k.put('hidden', 49.1, 14.5, -200.6, 1.2, 1.2, 1.8, { id: 'leopard-body' }), [at(0, 0, 0), at(-3, 0, 13)], { id: 'leopard-walk', mode: 'pingpong', speed: 5.2, pause: 1.3, off: true, hit: { damage: 14, knock: 3 } });
+k.mover(k.put('hidden', 49.1, 16.2, -200.6, 1.7, 1.7, 3.5, { id: 'leopard-body' }), [at(0, 0, 0), at(-3, 0, 13)], { id: 'leopard-walk', mode: 'pingpong', speed: 5.2, pause: 0.9, off: true, hit: { damage: 14, knock: 3 } });
 k.go('run', 45.9, 13, -185.2, 0.8); k.go('run', 51.2, 12.9, -192.6, 0.8); k.go('run', 48.9, 12.7, -200.2, 1);
 k.put('rock', 49.5, 12.2, -204, 5, 6, 20); k.go('run', 49, 12.2, -204);
 k.go('leap', 63, -8, -207, 7);
@@ -124,7 +133,7 @@ k.put('floor', 86, 7, -371.5, 22, 66, 3);
 k.put('bank', 75, 24, -348.5, 4, 19, 20); k.put('bank', 75, 24, -371, 4, 17, 20); k.put('bank', 75, 24, -394.7, 4, 18.6, 20); k.put('bank', 97, 24, -371.5, 4, 65, 20);
 k.put('bank', 75, 17, -360.2, 3.6, 5, 13); k.put('bank', 75, 17, -382.4, 3.6, 6.4, 13);
 // The high road: up a dead tree to the rim, out of his breath and quick, but a leap wide in places and watched from across the way.
-k.tree(80, 7, 23.8, -342.6, 4); k.log(75.4, -376.5, 97, -383, 24.3, 1.5); k.thicket(75, 24, -388, 4, 5, 6);
+k.tree(79.3, 7, 23.8, -342.6, 4.4); k.log(75.4, -376.5, 97, -383, 24.3, 1.5); k.thicket(75, 24, -388, 4, 5, 6);
 archer('r1', 'r', 97, 24, -358, 1.57);
 // Off the far side of the high road, over nothing: the way to those Italy was bought with.
 k.put('rock', 103, 24.2, -370, 3, 3, 26); k.put('rock', 107.5, 24.6, -376, 3, 3, 28);
@@ -145,17 +154,18 @@ const LION: string[] = [];
 /** One charge: from his rock, down, through the spot where you stand, into what is behind you, and up onto the next rock. */
 const charge = (n: number, wall: string, path: [number, number, number][], extra: Trigger['actions'] = []) => {
   const [o, , spot] = path as [[number, number, number], unknown, [number, number, number]], speed = 13, pause = 0.75, id = `charge-${n}`; let t = pause;
-  k.mover(k.put('hidden', o[0], o[1] + 3, o[2], 2.6, 2.6, 3, { id: `lion-${n}` }), path.map(p => at(p[0] - o[0], p[1] - o[1], p[2] - o[2])), { id, mode: 'once', speed, pause, off: true, hit: { damage: 26, knock: 9 } }); LION.push(id);
+  k.mover(k.put('hidden', o[0], o[1] + 3, o[2], 3.4, 3.4, 3, { id: `lion-${n}` }), path.map(p => at(p[0] - o[0], p[1] - o[1], p[2] - o[2])), { id, mode: 'once', speed, pause, off: true, hit: { damage: 26, knock: 9 } }); LION.push(id);
   for (let i = 1; i < 4; i++) t += Math.hypot(path[i]![0] - path[i - 1]![0], path[i]![1] - path[i - 1]![1], path[i]![2] - path[i - 1]![2]) / speed + (i < 3 ? pause : 0);
-  triggers.push({ id: `bait-${n}`, zone: zone(spot[0], spot[1] + 1.5, spot[2], 3.6, 4, 3.6), after: n > 1 ? `down-${n - 1}` : 'wood.lion', interact: 'Stand before him', actions: [{ do: 'switch', id, on: true }, { do: 'hint', text: 'Now get out of his way' }] });
+  k.put('stone', spot[0], spot[1] + 0.14, spot[2], 3.4, 3.4, 0.8, { yaw: n });   // a pale worn slab: this is where he looks
+  triggers.push({ id: `bait-${n}`, zone: zone(spot[0], spot[1] + 1.5, spot[2], 3, 4, 3), after: n > 1 ? `down-${n - 1}` : 'wood.lion', interact: 'Stand before him', actions: [{ do: 'switch', id, on: true }, { do: 'hint', text: 'He cannot turn. Step to the side, not back.' }] });
   triggers.push({ id: `broke-${n}`, after: `bait-${n}`, delay: t, actions: [{ do: 'switch', id: wall, on: false }] });
   triggers.push({ id: `down-${n}`, after: `broke-${n}`, delay: 2.6, actions: [{ do: 'checkpoint' }, ...extra] });
 };
 hound('e1', 'e', 66, 20, -408, 3.1, { dormant: true });
-charge(1, 'wall-1', [[86, 27, -438.6], [84.5, 20, -431.5], [78, 20, -426.6], [72.6, 20, -422.8], [65, 20, -424], [65, 26, -439]]);
-charge(2, 'wall-2', [[65, 26, -439], [65, 20, -432.6], [60.4, 20, -425], [57.4, 20, -419.6], [60, 20, -410], [63, 26, -401]], [{ do: 'spawn', group: 'e' }]);
-charge(3, 'wall-3', [[63, 26, -401], [64.5, 20, -406.4], [60.4, 20, -413.6], [57.4, 20, -418.6], [62, 20, -409], [63, 26, -401]], [{ do: 'switch', id: 'lion', on: true }, { do: 'objective', text: 'Go where he cannot follow' }, { do: 'hint', text: 'When he roars, the wind goes with you. Leap.' }]);
-k.mover(k.put('hidden', 63, 29, -401, 2.6, 2.6, 3, { id: 'lion-body' }), [at(0, 0, 0), at(-1, -6, -8), at(-1.5, -6, -30), at(3, -6, -24), at(0.5, -6, -7)], { id: 'lion', mode: 'loop', speed: 12, pause: 1.3, off: true, hit: { damage: 26, knock: 9 } });
+charge(1, 'wall-1', [[86, 27, -438.6], [84.5, 20, -431.5], [78, 20, -426.6], [74.8, 20, -424.2], [65, 20, -424], [65, 26, -439]]);
+charge(2, 'wall-2', [[65, 26, -439], [65, 20, -432.6], [60.4, 20, -425], [59.6, 20, -422], [60, 20, -410], [63, 26, -401]], [{ do: 'spawn', group: 'e' }]);
+charge(3, 'wall-3', [[63, 26, -401], [64.5, 20, -406.4], [60.4, 20, -413.6], [59.6, 20, -416.2], [62, 20, -409], [63, 26, -401]], [{ do: 'switch', id: 'lion', on: true }, { do: 'objective', text: 'Go where he cannot follow' }, { do: 'hint', text: 'When he roars, the wind goes with you. Leap.' }]);
+k.mover(k.put('hidden', 63, 29, -401, 2.6, 2.6, 3, { id: 'lion-body' }), [at(0, 0, 0), at(-1, -6, -8), at(-4.6, -6, -17), at(-1.5, -6, -30), at(3, -6, -24), at(-4.2, -6, -14), at(0.5, -6, -7)], { id: 'lion', mode: 'loop', speed: 12, pause: 1.3, off: true, hit: { damage: 26, knock: 9 } });
 k.go('run', 84, 20, -417); k.go('interact', 78, 20, -426.6); k.go('run', 81, 20, -418, 1.6); k.wait(81, 20, -418, 'down-1');
 k.go('run', 70.5, 20, -423, 1.6); k.go('run', 66, 20, -422, 1.4); k.go('interact', 60.4, 20, -425); k.go('run', 66, 20, -419, 1.4); k.wait(66, 20, -419, 'down-2');
 k.go('interact', 60.4, 20, -413.6); k.go('run', 66, 20, -421, 1.4); k.wait(66, 20, -421, 'down-3');
@@ -201,10 +211,9 @@ k.log(-62, -312.5, -62, -290, 29.2, 3, 34, 'fall2'); k.go('run', -62, 29.2, -309
 k.run(-62, 29, -293.5, -57, 26, -271, W); k.go('run', -60.2, 27.9, -284, 2.3); k.go('run', -57.6, 26.2, -274, 2);
 k.put('slope', -54.5, 25.7, -262.6, 17, 17.6, 8); k.put('bank', -43.8, 33, -262.6, 4, 20, 16); k.put('bank', -65.4, 33, -270.6, 5, 5, 16); k.put('bank', -64.6, 33, -253.6, 5, 6, 16);
 k.slope(-53.5, 25.4, -254, -47, 17, -212, 9); k.put('bank', -56, 30, -232, 4, 40, 18, { yaw: 0.15 }); k.put('bank', -44.4, 30, -234, 4, 40, 18, { yaw: 0.15 }); k.put('rock', -46, 28, -206, 18, 10, 24); // her road
-k.mover(k.put('hidden', -49.3, 24.8, -236, 3, 3, 3, { id: 'she-body' }), [at(0, 0, 0), at(-4.2, 3.6, -18), at(-5.5, 3.9, -25.5)], { id: 'she-walk', mode: 'once', speed: 2.7, ease: false, off: true, hit: { damage: 60, knock: 10 } });
 k.log(-61.5, -263, -73.5, -260.5, 25.6, 1.9); k.go('run', -61.8, 25.7, -263, 1); k.go('run', -72.6, 25.6, -260.7, 1);
 k.put('slope', -78, 25.2, -258.6, 11, 11, 8); k.put('bank', -86, 33, -262, 5, 18, 16); k.put('bank', -79, 33, -266, 14, 4, 16); k.go('run', -78.4, 25.2, -257.4, 2);
-k.run(-78.5, 25, -253, -86, 18.5, -214, W); k.root(-82, 23, -236, 13, 0.9, 0.2); k.go('run', -82.2, 22.4, -230, 2.3); k.go('run', -85.8, 18.6, -215.4, 2.3);
+k.run(-78.5, 25, -253, -86, 18.5, -214, W); k.root(-82, 23, -236, 13, 0.9, 0.2); k.go('run', -82.2, 21.4, -230, 2.3); k.go('run', -85.8, 18.6, -215.4, 2.3);
 k.run(-86.4, 14.6, -208.6, -82, 12, -172, W); k.root(-84.6, 13.6, -191, 13); k.go('run', -86, 14.4, -205.6, 2.3); k.go('run', -82.2, 12, -173.4, 2.3);
 k.put('stump', -81, 11.9, -166.4, 2.8, 2.8, 12); k.go('run', -81, 11.9, -166.4, 1.2); k.put('stump', -77.6, 11.5, -161.6, 2.8, 2.8, 12); k.go('run', -77.6, 11.5, -161.6, 1.2); k.put('stump', -75.6, 11.1, -155.8, 2.8, 2.8, 12); k.go('run', -75.6, 11.1, -155.8, 1.2);
 k.run(-73.6, 10.8, -150.4, -63.5, 9, -138, W); k.go('run', -72, 10.6, -148.4, 2); k.go('run', -64.6, 9.2, -139.3, 2);
@@ -219,7 +228,10 @@ k.go('run', -45, 5.2, 4, 2.3); k.go('run', -35, 5, 12, 2.3); k.go('run', -24, 0,
 const LANE = ([[17, 76, -592], [7, 72, -570], [-9.5, 68.6, -567], [-30, 63, -535], [-33, 59.4, -529], [-41, 57, -490], [-51, 47.5, -445], [-54, 47.5, -426], [-52, 42, -385], [-60, 32, -340], [-62, 29, -310], [-62, 29, -293], [-57, 26, -271], [-56, 25.7, -263], [-73, 25.4, -260.6], [-78.5, 25.2, -256], [-86, 18.5, -214], [-86.4, 14.6, -208.6], [-82, 12, -172], [-75.6, 11, -156], [-63.5, 9, -138], [-58.5, 7, -134.5], [-62, 6.4, -100], [-61, 6.4, -80], [-55, 5.6, -40], [-45, 5.2, 4], [-35, 5, 12]] as [number, number, number][]).map(p => at(...p));
 const TURN = LANE.findIndex(p => p.x === -57 && p.z === -271);
 k.chase('wolf', LANE.slice(0, TURN), { speed: 5.4, lead: 21, slack: 23, reach: 3.6 });
-k.chase('wolf-again', LANE.slice(TURN), { speed: 5.1, lead: 21, slack: 23, reach: 3.6 });
+// In front, by degrees: she walks, and whoever waits for her is hers. The only way is aside.
+k.chase('wolf-ahead', [at(-49.3, 21.8, -236), at(-53.5, 25.4, -254), at(-55.5, 25.7, -262.6), at(-73, 25.4, -260.6), at(-80, 25.2, -256)], { speed: 2.6, lead: 30, slack: 60, reach: 3.6 });
+k.chase('wolf-up', [at(-56, 25.7, -262.6), at(-57, 26, -271), at(-60.4, 28.2, -285), at(-62, 29.2, -297)], { speed: 3.4, lead: 40, slack: 60, reach: 3.6 });   // for whoever hangs back
+k.chase('wolf-again', LANE.slice(TURN + 1), { speed: 5.1, lead: 26, slack: 26, reach: 3.6 });
 
 // --- VII. Dusk: the clearing again, and the deep and savage way ----------------------------------
 k.go('run', -8, 0, 15);
@@ -244,8 +256,8 @@ cp('cp-canopy', 0, 9, -62.5, 5, 5);
 cp('cp-1', -5, -2, -102, 26, 12, undefined, [{ do: 'hint', text: 'Something lean has your scent. Strike with the left button. Turn its leap with the right, or jump it.' }]);
 cp('cp-shelf', 0, 6, -184, 34, 5, undefined, [{ do: 'hint', text: 'A shade turns your cuts from in front. Parry as its blade falls, then answer.' }]);
 triggers.push({ id: 'leopard', zone: zone(0, 14.5, -202, 34, 4, 8), actions: [{ do: 'cutscene', id: 'wood.leopard' }] });
-triggers.push({ id: 'leopard-after', after: 'wood.leopard', actions: [{ do: 'checkpoint' }, ...['eye1', 'eye2', 'eye3', 'eye4'].map(id => ({ do: 'strikes' as const, id, on: true })), { do: 'objective', text: 'Slip past her, to the right' }, { do: 'hint', text: 'She springs at whoever waits in the open. Rest only where a trunk hides you.' }] });
-cp('cp-hide1', 29, 13, -185, 5, 4); cp('cp-hide2', 43.4, 13, -183.6, 5, 4.4, undefined, [{ do: 'switch', id: 'leopard-walk', on: true }, { do: 'hint', text: 'She has the log. Let her come, and go behind her: there is a stump beside the way.' }]);
+triggers.push({ id: 'leopard-after', after: 'wood.leopard', actions: [{ do: 'checkpoint' }, ...['eye1', 'eye2', 'eye3', 'eye4'].map(id => ({ do: 'strikes' as const, id, on: true })), { do: 'objective', text: 'Slip past her, to the right' }, { do: 'hint', text: 'She springs where she sees you. Keep moving in the open, and rest only behind a trunk.' }] });
+cp('cp-hide1', 29, 13, -185, 5, 4); cp('cp-hide2', 43.4, 13, -183.6, 5, 4.4, undefined, [{ do: 'switch', id: 'leopard-walk', on: true }, { do: 'objective', text: 'Go behind her, over the log' }, { do: 'hint', text: 'She has the log. Let her come, and go behind her: there is a stump beside the way.' }]);
 say('h-dive2', 49.5, 12.2, -204, 5, 6, 'The wood lies below. Jump.');
 cp('cp-sunk', 64, -8, -208, 16, 14, undefined, [{ do: 'objective', text: 'Find another way to the hill' }]);
 const LIGHT = 'Let the light down from three crowns, in any order';
@@ -258,11 +270,11 @@ crown('breath', 109.4, 15, -236, 'Light falls on the thorns, and a wall of them 
 triggers.push({ id: 'star', zone: zone(99.5, 41.5, -266, 6, 4, 6), actions: [{ do: 'cutscene', id: 'wood.star' }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'hint', text: 'Jump, on the side of the hill. The leaves are deep.' }] });
 cp('cp-ravine', 87, 10, -308, 30, 6, undefined, [{ do: 'objective', text: 'Up the ravine, to the hill' }]);
 triggers.push({ id: 'hound', zone: zone(109, 26.5, -397, 9, 4, 6), actions: [{ do: 'cutscene', id: 'wood.hound' }, { do: 'heal' }, { do: 'checkpoint' }] });
-say('h-high', 80, 23.8, -342.6, 5, 5, 'Out of the wind. The rim is quicker, if you can keep it.');
+say('h-high', 79.3, 23.8, -342.6, 5, 5, 'Up here his breath cannot reach you.');
 say('h-breath', 86, 10, -336, 18, 6, 'Something breathes down the ravine. Leap when it draws in.');
 cp('cp-ravine2', 86, 12.2, -366, 18, 7);
 triggers.push({ id: 'court', zone: zone(86, 21.5, -415, 34, 4, 14), actions: [{ do: 'cutscene', id: 'wood.lion' }] });
-triggers.push({ id: 'lion-after', after: 'wood.lion', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Get out of the court, by the west' }, { do: 'hint', text: 'He cannot be fought. But he comes straight, and he cannot turn. Put the thorns behind you.' }] });
+triggers.push({ id: 'lion-after', after: 'wood.lion', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Stand before the lion, with the thorns behind you' }, { do: 'hint', text: 'He cannot be fought. But he comes straight, and he cannot turn. Stand on the pale stone.' }] });
 cp('cp-rest', 20, 18, -426, 18, 20, undefined, [{ do: 'switch', id: 'lion', on: false }, { do: 'heal' }, { do: 'objective', text: 'The hill. Once more' }]);
 cp('cp-wall', -4, 41, -459, 10, 6); cp('cp-wall2', 17, 52, -472, 12, 8);
 cp('cp-shoulder', 6, 64, -487, 40, 10);
@@ -275,8 +287,9 @@ triggers.push({ id: 'wolf-after', after: 'wood.wolf', actions: [{ do: 'checkpoin
 cp('cp-f1', -54, 46, -420, 12, 8, 'wood.wolf'); cp('cp-f2', -62, 29.5, -320, 12, 8, 'wood.wolf'); cp('cp-f3', -83, 21, -225, 14, 8, 'again'); cp('cp-f4', -86, 14.4, -204, 14, 8, 'wood.wolf');
 triggers.push({ id: 'cut-off', after: 'wolf', zone: zone(-61.2, 30.4, -288, 16, 6, 8), actions: [{ do: 'strikes', id: 'fall', on: false }, { do: 'switch', id: 'fall2', on: false }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Home, while it is quiet' }] });
 triggers.push({ id: 'ahead', after: 'cut-off', zone: zone(-59, 28, -277.5, 18, 7, 9), actions: [{ do: 'cutscene', id: 'wood.ahead' }] });
-triggers.push({ id: 'ahead-after', after: 'wood.ahead', actions: [{ do: 'checkpoint' }, { do: 'switch', id: 'she-walk', on: true }, { do: 'objective', text: 'She is before you. Turn aside' }, { do: 'hint', text: 'A log lies over the drop, to the right.' }] });
-triggers.push({ id: 'again', after: 'wood.ahead', zone: zone(-77, 27, -259, 9, 5, 12), actions: [{ do: 'switch', id: 'she-walk', on: false }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'switch', id: 'wolf-again', on: true }, { do: 'strikes', id: 'fall', on: true }, { do: 'objective', text: 'Run' }] }); cp('cp-f5', -58, 6, -58, 12, 6, 'wood.wolf');
+triggers.push({ id: 'ahead-after', after: 'wood.ahead', actions: [{ do: 'checkpoint' }, { do: 'switch', id: 'wolf-ahead', on: true }, { do: 'objective', text: 'She is before you. Turn aside' }, { do: 'hint', text: 'A log lies over the drop, to the right.' }] });
+triggers.push({ id: 'hang-back', after: 'wolf-ahead', actions: [{ do: 'switch', id: 'wolf-up', on: true }] });
+triggers.push({ id: 'again', after: 'ahead-after', zone: zone(-77, 27, -259, 9, 5, 12), actions: [{ do: 'switch', id: 'wolf-ahead', on: false }, { do: 'switch', id: 'wolf-up', on: false }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'switch', id: 'wolf-again', on: true }, { do: 'strikes', id: 'fall', on: true }, { do: 'objective', text: 'Run' }] }); cp('cp-f5', -58, 6, -58, 12, 6, 'wood.wolf');
 triggers.push({ id: 'virgil', zone: zone(-10, 1.5, 13, 34, 4, 26), after: 'wood.wolf', actions: [{ do: 'switch', id: 'wolf-again', on: false }, { do: 'strikes', id: 'fall', on: false }, { do: 'cutscene', id: 'wood.virgil' }] });
 triggers.push({ id: 'virgil-after', after: 'wood.virgil', actions: [{ do: 'switch', id: 'gate-mouth', on: false }, { do: 'verb', verb: 'sprint', on: false }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Follow him' }] });
 triggers.push({ id: 'refuse', zone: zone(0, -3, 66, 14, 8, 8), after: 'wood.virgil', actions: [{ do: 'cutscene', id: 'wood.refusal' }] });
@@ -297,13 +310,13 @@ export default level(k, {
     { zone: zone(99.5, 41, -267.7, 4.4, 3, 1.2), to: at(92, -8, -277) }],
   winds: [
     { zone: zone(86, 13, -371, 22, 18, 66), dir: at(0, 0, 1), strength: 12, period: 6, on: 1.8, phase: 0 },
-    { zone: zone(48, 24, -420, 52, 22, 34), dir: at(-1, 0, 0), strength: 12, period: 5.5, on: 3, phase: 0 },
+    { zone: zone(39.6, 24, -420, 35.2, 22, 34), dir: at(-1, 0, 0), strength: 12, period: 5.5, on: 3, phase: 0 },
   ],
   strikes: [
-    { id: 'eye1', every: 2.6, warn: 0.95, radius: 1.8, damage: 14, zone: zone(10.5, 14.5, -201, 11, 4, 9) },
-    { id: 'eye2', every: 2.1, warn: 0.95, radius: 1.8, damage: 14, zone: zone(21.6, 14.5, -196, 9.6, 4, 12) },
-    { id: 'eye3', every: 1.1, warn: 0.95, radius: 1.8, damage: 14, zone: zone(33.4, 14.5, -185.5, 3.2, 4, 4) },
-    { id: 'eye4', every: 1.1, warn: 0.95, radius: 1.8, damage: 14, zone: zone(39.4, 14.5, -184.6, 3, 4, 4) },
+    { id: 'eye1', every: 1.6, warn: 0.95, radius: 1.8, damage: 14, zone: zone(10.5, 14.5, -201, 11, 4, 9) },
+    { id: 'eye2', every: 1.1, warn: 0.95, radius: 1.8, damage: 14, zone: zone(21.6, 14.5, -196, 9.6, 4, 12) },
+    { id: 'eye3', every: 0.7, warn: 0.95, radius: 1.8, damage: 14, zone: zone(33.4, 14.5, -185.5, 3.2, 4, 4) },
+    { id: 'eye4', every: 0.7, warn: 0.95, radius: 1.8, damage: 14, zone: zone(39.4, 14.5, -184.6, 3, 4, 4) },
     { id: 'fall', every: 3.4, warn: 1.1, radius: 2.5, damage: 24, zone: zone(-38, 45, -280, 120, 78, 620) },
   ],
 });
