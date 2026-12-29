@@ -105,7 +105,7 @@ export const flood = () => once('flood', () => { const m = new MeshStandardNodeM
 export const grain = () => once('grain', () => {
   const m = new MeshStandardNodeMaterial(), p = positionWorld.xz, slip = vec3(p.x.mul(0.8), time.mul(0.05), p.y.mul(0.8)), h = (dx: number, dz: number) => mx_noise_float(slip.add(vec3(dx, 0, dz)).mul(1.1)).mul(0.5).add(mx_noise_float(slip.add(vec3(dx, 0, dz)).mul(vec3(3, 1, 9))).mul(0.12)), o = h(0, 0), e = 0.1;
   const speck = mx_noise_float(vec3(p.x.mul(26), 0, p.y.mul(26))), rot = smoothstep(0.1, 0.5, mx_noise_float(vec3(p.x.mul(0.45), 7, p.y.mul(0.45))));
-  m.normalNode = transformNormalToView(normalize(normalWorld.add(vec3(o.sub(h(e, 0)).mul(2.6).add(speck.mul(0.22)), 0, o.sub(h(0, e)).mul(2.6))))); m.colorNode = mix(mix(color(0x4a3515), color(0xa8823f), speck.mul(0.5).add(o.mul(0.6)).add(0.5)), color(0x4b4a3a), rot.mul(0.7)); m.roughnessNode = float(0.92); return m;
+  m.normalNode = transformNormalToView(normalize(normalWorld.add(vec3(o.sub(h(e, 0)).mul(2.6).add(speck.mul(0.22)), 0, o.sub(h(0, e)).mul(2.6))))); m.colorNode = mix(mix(color(0x2c2315), color(0x7d6538), speck.mul(0.6).add(o.mul(0.6)).add(0.5)), color(0x2e2a1c), rot.mul(0.6)); m.roughnessNode = float(0.92); return m;
 });
 export const pour = () => once('pour', () => {
   const m = new MeshStandardNodeMaterial({ transparent: true, side: DoubleSide, depthWrite: false, roughness: 0.9 }), a = positionWorld.x.add(positionWorld.z), s = mx_noise_float(vec3(a.mul(5), positionWorld.y.mul(0.35).add(time.mul(4.2)), 2)).add(mx_noise_float(vec3(a.mul(19), positionWorld.y.mul(1.4).add(time.mul(12)), 8)).mul(0.6));
