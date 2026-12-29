@@ -10,7 +10,7 @@ const start = (x: number, y: number, z: number, on: string[] = []) => { const s 
 const run = (s: Sim, seconds: number, f: (t: number) => Partial<Input>) => { for (let t = 0; t < seconds; t += DT) s.step({ ...NO_INPUT, ...f(t) }); return s; };
 
 describe('violence', () => {
-  it('is finished by the bot on 20 of 20 seeds', () => { for (let i = 1; i <= 20; i++) { const r = play(new Sim(level, i), EXPERT, i); expect(r.ok, JSON.stringify(r)).toBe(true); } }, 120_000);
+  it.each([1, 5, 9, 13, 17])('is finished by the bot on 20 of 20 seeds, four from %i', a => { for (let i = a; i < a + 4; i++) { const r = play(new Sim(level, i), EXPERT, i); expect(r.ok, JSON.stringify(r)).toBe(true); } }, 120_000);
   it('does not trap a novice', () => { for (let i = 1; i <= 6; i++) { const r = play(new Sim(level, i), NOVICE, i); expect(r.ok, JSON.stringify(r)).toBe(true); expect(r.deaths).toBeLessThan(6); } }, 120_000);
   it('has Nessus wait to be called, wait again behind the quay, and then carry you over (12.93-99)', () => {
     const at = (x: number, y: number, z: number, fired: string[] = []) => { const s = new Sim({ ...level, spawn: { x, y, z }, enemies: [], strikes: [] }); fired.forEach(f => s.fired.add(f)); return s; }, wait = (s: Sim, secs: number) => { for (let t = 0; t < secs; t += DT) { while (s.cutscene) s.endCutscene(); s.step(NO_INPUT); } return s; };
