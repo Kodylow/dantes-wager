@@ -8,8 +8,7 @@ const [id] = levelsFrom(process.argv[2]), n = LEVELS[id].route.length, at = flag
 const srv = await createServer({ server: { port: whole('port', 5520), hmr: false, watch: null }, logLevel: 'error' }); await srv.listen();
 const browser = await pw.chromium.launch({ headless: software || process.platform === 'linux', channel, args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', ...(software ? ['--use-webgpu-adapter=swiftshader', '--use-gl=angle', '--use-angle=swiftshader'] : [])] });
 const page = await browser.newPage({ viewport: software ? { width: 320, height: 180 } : { width: 1920, height: 1080 } }), errors = []; page.setDefaultTimeout(600000); page.on('pageerror', e => errors.push(String(e.stack ?? e).slice(0, 400)));
-await page.addInitScript(() => localStorage.setItem('inferno.quality', 'high')); await page.goto(`${srv.resolvedUrls.local[0]}?test&warm&level=${id}${api === 'webgl' ? '&gl' : ''}`);
-await page.waitForFunction(() => window.__g && !window.__g.stage.loading && !window.__g.opening);
+await page.addInitScript(() => localStorage.setItem('inferno.quality', 'high')); const load = async () => { await page.goto(`${srv.resolvedUrls.local[0]}?test&warm&level=${id}${api === 'webgl' ? '&gl' : ''}`); await page.waitForFunction(() => window.__g && !window.__g.stage.loading && !window.__g.opening); };
 
 /** In the page. */
 const weigh = async ([brief, moving]) => {
@@ -29,14 +28,14 @@ const weigh = async ([brief, moving]) => {
   // In play, the clear and glowing things count even while they are off: a blow turns them on.
   const groups = new Map(), seen = new Set(); scene.traverseVisible(o => seen.add(o)); scene.traverse(o => { if (!o.isMesh && !o.isPoints && !o.isLine) return; const m = Array.isArray(o.material) ? o.material[0] : o.material; if (!seen.has(o) && !(moving && m.transparent)) return; const k = (o.name || m.name || o.parent?.name)?.replace(/[\d.]+$/, '') || `${o.type}, drawn at ${o.renderOrder}`; (groups.get(k) ?? groups.set(k, []).get(k)).push(o); });
   for (const [k, l] of groups) parts.set(`draw: ${k}`, () => { const was = l.map(o => o.layers.mask); l.forEach(o => { o.layers.mask = 0; }); return () => l.forEach((o, i) => { o.layers.mask = was[i]; }); });
-  const mid = l => [...l].sort((a, b) => a - b)[l.length >> 1], rounds = brief ? 1 : 5, rows = []; for (let k = 0; k < (brief ? 1 : 4); k++) await batch();
-  const whole = []; for (const [name, leave] of parts) {
+  const mid = l => [...l].sort((a, b) => a - b)[l.length >> 1], rounds = brief ? 1 : moving ? 3 : 5, rows = []; for (let k = 0; k < (brief ? 1 : 4); k++) await batch();
+  const whole = []; for (const [name, leave] of parts) { if (g.opening || g.sim.done) break; /* The bot played on to the end of the level: what follows would time an empty screen. */
     const all = [], less = []; for (let k = 0; k < rounds; k++) { all.push(await batch()); const back = leave(); await batch(); less.push(await batch()); back(); await batch(); } whole.push(...all);
     rows.push({ name, saves: +(mid(all.map(x => x[0])) - mid(less.map(x => x[0]))).toFixed(2), cpu: +(mid(all.map(x => x[1])) - mid(less.map(x => x[1]))).toFixed(2) }); await new Promise(requestAnimationFrame);
   }
   return { frame: +mid(whole.map(x => x[0])).toFixed(2), cpu: +mid(whole.map(x => x[1])).toFixed(2), rows: rows.sort((a, b) => b.saves - a.saves) };
 };
-const said = []; for (const i of at) { if (!(await page.evaluate(playTo, [i, false])).ok) { errors.push(`the bot could not reach point ${i}`); break; } for (const moving of [false, true]) { const r = await page.evaluate(weigh, [software, moving]); said.push({ point: i, moving, ...r }); console.log(`${id} ${i}, ${moving ? 'in play' : 'held still'}: ${r.frame} ms a frame, ${r.cpu} of it CPU\n${r.rows.slice(0, 16).map(x => `  ${String(x.saves).padStart(6)}  ${String(x.cpu).padStart(6)}  ${x.name}`).join('\n')}`); } }
+const said = []; for (const i of at) { await load(); if (!(await page.evaluate(playTo, [i, false])).ok) { errors.push(`the bot could not reach point ${i}`); break; } for (const moving of [false, true]) { const r = await page.evaluate(weigh, [software, moving]); said.push({ point: i, moving, ...r }); console.log(`${id} ${i}, ${moving ? 'in play' : 'held still'}: ${r.frame} ms a frame, ${r.cpu} of it CPU\n${r.rows.slice(0, 16).map(x => `  ${String(x.saves).padStart(6)}  ${String(x.cpu).padStart(6)}  ${x.name}`).join('\n')}`); } }
 mkdirSync(out, { recursive: true }); writeFileSync(`${out}/parts.json`, JSON.stringify({ level: id, api, points: said, errors }, null, 1));
 writeFileSync(`${out}/parts.md`, `# What each part costs: ${id}, ${api}\n${software ? 'Drawn in software: these numbers say nothing about the game.' : 'Milliseconds a frame saved by leaving the part out, on the card and on the processor.'}\n${said.map(p => `\n**Point ${p.point}, ${p.moving ? 'in play' : 'held still'}: ${p.frame} ms a frame, ${p.cpu} ms CPU**\n\n| Part | Saves | CPU |\n| --- | --- | --- |\n${p.rows.filter((x, i) => i < 20 || x.name.startsWith('nothing')).map(x => `| ${x.name} | ${x.saves} | ${x.cpu} |`).join('\n')}\n`).join('')}`);
 for (const e of errors) console.log(`  ! ${e}`); if (errors.length) process.exitCode = 1; await browser.close(); await srv.close();
