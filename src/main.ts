@@ -54,6 +54,7 @@ function settings(): Group[] {
 const host: Host = {
   cantos: () => [...ORDER, ...(preview ? ['slaughter', 'arena-nimrod', 'arena-asterion', 'arena', 'proving', 'elements', 'gym'] : [])].map(id => ({ id, tier: ORDER.indexOf(id), title: id === 'gym' ? 'Training ground' : LEVELS[id].title, canto: LEVELS[id].canto, open: preview || ORDER.indexOf(id) <= Math.max(0, prefs.reached) })), here: () => g.id, objective: () => g.sim.objective, started: () => !g.sim.done && (prefs.reached > 0 || g.sim.tick > 0 || g.resumed), finished: () => prefs.finished, still, settings, rivals: () => g.sim?.rivals.list.length ? roll(g.sim.rivals.list, id => LEVELS[id]?.title ?? id) : null,
   binder: typeof g.ctl.listen === 'function' ? { codes: a => g.ctl.bindings[a], listen: () => g.ctl.listen(), bind: (a, c, r) => g.ctl.bind(a, c, r), unbind: (a, c) => g.ctl.unbind(a, c), reset: () => g.ctl.reset() } : null,
+  shelf: { book: g.book, title: id => LEVELS[id]?.title ?? id, canto: id => LEVELS[id]?.canto ?? '', open: id => preview || ORDER.indexOf(id) <= Math.max(0, prefs.reached), rest: () => !g.sim.inCombat || g.sim.done, worn: () => { g.dress(); g.shelve(); }, tried: g.tried, learned: c => { g.book.learn(c); g.shelve(); } },
   resume: () => play(), gauge: () => measure(), home: () => behind('Returning', async () => { await upon(whence); menus.title(); }),
   story: () => { const s = readSave(); return s && s.level !== g.id ? s.level : null; }, follow: () => { const s = readSave(); if (s) begin(s.level, s.kept); },
   begin: id => begin(id),
@@ -81,6 +82,7 @@ function grab() {
 function play(take = true) { menus.close(); g.ctl.release?.(); g.ctl.lookX = g.ctl.lookY = 0; g.ctl.skip = false; hud.halted = false; g.paused = false; g.audio.start(); if (take) grab(); }
 function pause() { if (g.paused || menus.page) return; if (document.pointerLockElement) document.exitPointerLock(); menus.pause(); }
 g.onEnd = () => { if (g.saves) writeSave({ level: 'wood', kept: null }); g.paused = true; hud.halted = true; if (!test) set({ finished: true }); if (document.pointerLockElement) document.exitPointerLock(); hud.cover(true); setTimeout(() => { menus.end(); hud.cover(false); }, still() ? 100 : 1400); };
+if (!test) g.onWritten = (level, was, next) => { reaching = true; const n = ORDER.indexOf(next); if (n > prefs.reached) set({ reached: n }); if (document.pointerLockElement) document.exitPointerLock(); menus.written(level, was, next); };
 g.ctl.onPause = pause; hud.onBack = pause;
 
 g.warms = !test || q.has('warm'); g.fits = !test || q.has('fits');

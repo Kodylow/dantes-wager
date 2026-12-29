@@ -23,6 +23,7 @@ import { Flight } from './flight.ts';
 import { Rites } from './arsenal/keeper.ts';
 import { Warrior, type Forms } from './warrior/index.ts';
 import type { ArmsMove, PowerId, WeaponId } from './arsenal/types.ts';
+import { Boons } from './book/boons.ts';
 
 export interface Player {
   p: V3; vel: V3; yaw: number; state: PlayerState; t: number; hp: number; ire: number; wrath: number;
@@ -136,6 +137,7 @@ export class Sim {
   /** Elements, prayers and what clings to bodies. `sim.arsenal.live`, `arsenal.of(id)`, `arsenal.grace`. */
   rites: Rites; /** The arms he has won, what they do at a distance, and the measure of his blows. */ readonly warrior: Warrior;
   get arsenal() { return this.rites.arsenal; }
+  /** The gifts of the three Ladies that he wears. See docs/LOOP.md. */ readonly boons = new Boons(this);
   /** What the hand takes from and gives to. */
   source: Source;
   rand: () => number;
@@ -244,7 +246,7 @@ export class Sim {
   choose(scene: string, option: string) { this.choices[scene] = option; }
   get checkpoint(): V3 { return this.cp.p; }
   /** Advance exactly one 1/60 s tick. Returns the events it produced. */
-  step(inp: Input): SimEvent[] { this.advance(inp); this.guardians.tick(inp); return this.events; }
+  step(inp: Input): SimEvent[] { this.advance(inp); this.guardians.tick(inp); if (!this.cutscene && !this.done) this.boons.tick(); return this.events; }
   private advance(inp: Input): SimEvent[] {
     this.events = []; this.tick++; this.sensing = inp.sense && !this.cutscene && this.player.state !== 'dead' && this.can('sense');
     for (const b of BTNS) {
@@ -729,7 +731,7 @@ export class Sim {
   hurt(dmg: number, from: V3 | null, cause: DeathCause = 'blow', by?: string, h?: Pick<Hit, 'react' | 'way' | 'push' | 'stop'>, mv?: { move: string; n: number }): boolean {
     const P = this.player;
     if (this.untouchable) return false; if (cause !== 'fall') dmg *= this.aid.hurt;
-    if (by) { if (this.mercy > 0) return false; this.mercy = T.mercy; this.fight.shaken(by); if (P.wrath > 0) dmg *= T.band.wrathHurt; dmg = Math.min(P.hp, dmg * this.ease); }
+    if (by) { if (this.mercy > 0) return false; this.mercy = T.mercy; this.fight.shaken(by); if (P.wrath > 0) dmg *= T.band.wrathHurt; dmg = Math.min(P.hp, dmg * this.ease); if (cause === 'blow') dmg = this.boons.soften(dmg); }
     const kept = cause === 'blow' && dmg >= P.hp && P.hp >= T.last.least && !P.last.spent; if (kept) { P.last = { spent: true, quiet: 0, kills: 0 }; dmg = P.hp - 1; }
     P.hp -= dmg; P.sinceHurt = 0; if (this.level.ire) this.addIre(T.ire.hurt); if (h) P.still = h.stop; else this.hitstop = T.stop.hurt; this.emit(by ? { t: 'hurt', p: { ...P.p }, by, dmg, ...mv, ...(h ? { react: h.react, way: h.way, stop: h.stop, side: from ? sideOf(from, P.p, P.yaw) : 'front' as Side } : {}) } : { t: 'hurt', p: { ...P.p } });
     if (kept) { this.mercy = T.last.safe; this.at('last'); }
