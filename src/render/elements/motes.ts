@@ -21,8 +21,8 @@ export class Embers {
     const f = F.element(s.x.mul(FIRES).floor().toInt()), age = clock.mul(s.y.mul(0.28).add(0.22)).add(s.z.mul(7)).fract(), life = varying(age), size = f.w, lit = varying(size);
     const path = (t: N): N => { const turn = s.z.mul(40).add(t.mul(s.w.mul(9).add(5))), out = t.mul(1.1).add(0.18).mul(size), up = t.mul(s.w.mul(2.2).add(2.2)).mul(size.add(0.5)); return f.xyz.add(vec3(turn.cos().mul(out).mul(0.55).add(s.w.sub(0.5).mul(size)), up, turn.mul(0.83).sin().mul(out).mul(0.55).add(s.y.sub(0.5).mul(size)))).add(vec3(breeze.x, 0, breeze.y).mul(t.mul(t)).mul(0.9)); };
     m.positionNode = Fn(() => { const a = path(age).toVar(), way = path(age.add(0.012)).sub(a).toVar(), far = cameraPosition.distance(a), l = way.length().max(1e-4);
-      // A hair, never a bar: a hand's breadth at the most, a few millimetres thick at the head and nothing at the tail, however near the eye.
-      const thin = far.mul(0.0011).max(0.003).mul(s.w.mul(0.8).add(0.6)).mul(positionGeometry.x.add(0.5).max(0).pow(0.7)).mul(select(size.greaterThan(0.01).and(far.greaterThan(0.5)), 2, 0)); return streak(a, way.div(l).mul(l.clamp(0.02, 0.085)), thin); })();
+      // A hair, never a bar: a hand's breadth at the most, two dots of the screen thick at the head and nothing at the tail, however near the eye.
+      const thin = far.mul(0.0011).mul(s.w.mul(0.8).add(0.6)).mul(positionGeometry.x.add(0.5).max(0).pow(0.7)).mul(select(size.greaterThan(0.01).and(far.greaterThan(0.5)), 2, 0)); return streak(a, way.div(l).mul(l.clamp(0.02, 0.085).min(far.mul(0.035))), thin); })();
     m.colorNode = Fn(() => { const head = uv().x, k = ramp(1, 0.25, life).mul(ramp(0, 0.05, life)).mul(ramp(1, 0.2, uv().y.sub(0.5).abs().mul(2))).mul(head.mul(head)).mul(ramp(1, 0.86, head)).mul(clock.mul(17).add(life.mul(60)).sin().mul(0.3).add(0.7)).mul(ramp(0, 0.1, lit)).toVar(); return vec4(mix(vec3(6, 1.5, 0.2), vec3(9, 5.5, 2.4), head.pow(6)).mul(k), k.mul(0.15)); })();
     this.mesh = drawn(g, m, 21); this.mesh.name = m.name = 'el:embers';
   }
