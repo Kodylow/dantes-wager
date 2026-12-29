@@ -1,0 +1,29 @@
+<!doctype html><title>noise</title><canvas id="c" width="64" height="64"></canvas>
+<script type="module">
+import * as W from 'three/webgpu'; import * as T from 'three/tsl'; import { bake, curved, mx_noise_float as now } from '/src/render/noise.ts';
+const { Fn, vec2, vec3, vec4, uvec2, uvec4, ivec3, float, floor, fract, dot, mix, uv, texture, texture3D, uniform } = T;
+const bytes = (wide, fine) => { const [v, a, b, c] = curved(wide, fine), n = wide * fine, d = new Uint8Array(n ** 3 * 4); [v, a, b, c].forEach((q, k) => q.forEach((x, i) => { d[i * 4 + k] = Math.max(0, Math.min(255, Math.round((x + 1) * 127.5))); })); const t = new W.Data3DTexture(d, n, n, n); t.format = W.RGBAFormat; return t; };
+const half = (wide, fine) => { const q = curved(wide, fine), n = wide * fine, d = new Uint16Array(n ** 3 * 4); q.forEach((v, k) => v.forEach((x, i) => { d[i * 4 + k] = W.DataUtils.toHalfFloat(x); })); const t = new W.Data3DTexture(d, n, n, n); t.type = W.HalfFloatType; t.format = W.RGBAFormat; return t; };
+const set = t => { t.minFilter = t.magFilter = W.LinearFilter; t.wrapS = t.wrapT = t.wrapR = W.RepeatWrapping; t.needsUpdate = true; return texture3D(t); };
+const vol = (t, wide, fine, byte) => { const X = set(t); return p => { const q = vec3(p), s0 = X.sample(q.div(wide)).level(0), s = byte ? s0.mul(2).sub(1) : s0, t = fract(q.mul(fine).sub(0.5)); return s.x.sub(dot(t.mul(t.oneMinus()), s.yzw).mul(0.5)); }; };
+const lean = Fn(([p]) => {
+  const i = floor(p).toVar(), f = p.sub(i).toVar(), g = f.sub(1).toVar(), w = f.mul(f).mul(f).mul(f.mul(f.mul(6).sub(15)).add(10)).toVar(), I = T.uvec3(ivec3(i)).toVar();
+  const xy = uvec4(I.x, I.x.add(1), I.x, I.x.add(1)).mul(T.uint(0x9E3779B1)).add(uvec4(I.y, I.y, I.y.add(1), I.y.add(1)).mul(T.uint(0x85EBCA77))).toVar();
+  const X = vec4(f.x, g.x, f.x, g.x), Y = vec4(f.y, f.y, g.y, g.y);
+  const face = (z, dz) => { const h = xy.add(z.mul(T.uint(0xC2B2AE3D))).toVar(); h.assign(h.bitXor(h.shiftRight(T.uint(15))).mul(T.uint(0x2C1B3C6D))); h.assign(h.bitXor(h.shiftRight(T.uint(12)))); const s = k => vec4(h.shiftRight(T.uint(k)).bitAnd(T.uint(1))).mul(2).sub(1); return s(3).mul(X).add(s(9).mul(Y)).add(s(17).mul(dz)); };
+  const e = mix(face(I.z, f.z), face(I.z.add(1), g.z), w.z).toVar(), r = mix(e.xy, e.zw, w.y).toVar(); return mix(r.x, r.y, w.x).mul(0.8);
+});
+const KINDS = { nothing: () => float(0.1), three: p => T.mx_noise_float(p), now, 'half 48': vol(half(12, 4), 12, 4), 'byte 96': vol(bytes(24, 4), 24, 4, true), 'byte 48': vol(bytes(12, 4), 12, 4, true), 'byte 32': vol(bytes(8, 4), 8, 4, true), lean: p => lean(vec3(p)) };
+const api = new URLSearchParams(location.search).get('api'), r = new W.WebGPURenderer({ canvas: document.getElementById('c'), forceWebGL: api === 'webgl' }); await r.init();
+const gpu = r.backend.device, gl = gpu ? null : r.getContext(), px = new Uint8Array(4), done = () => gpu ? gpu.queue.onSubmittedWorkDone() : (gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null), gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px), Promise.resolve());
+window.trial = async brief => {
+  const S = brief ? [64, 36] : [1920, 1080], rt = new W.RenderTarget(...S, { type: W.HalfFloatType, depthBuffer: false }), wide = uniform(8), quads = {}, out = {};
+  for (const [k, f] of Object.entries(KINDS)) { const m = new W.NodeMaterial(), u = uv().sub(0.5), p = vec3(u.x.mul(wide).mul(1.78), u.y.mul(wide), u.x.add(u.y).mul(wide).mul(0.31)).toVar(); let s = float(0); for (let i = 0; i < 12; i++) s = s.add(f(p.mul(0.33 * 1.45 ** i).add(i * 3.7)).mul(0.1)); m.fragmentNode = vec4(s, s, s, 1); quads[k] = new W.QuadMesh(m); }
+  const F = brief ? 1 : 12, time = async q => { r.setRenderTarget(rt); const a = performance.now(); for (let i = 0; i < F; i++) q.render(r); r.setRenderTarget(null); await done(); return (performance.now() - a) / F; };
+  for (const w of [4, 30, 250]) { wide.value = w; const l = Object.fromEntries(Object.keys(quads).map(k => [k, []])); for (let n = 0; n < (brief ? 1 : 9); n++) for (const k in quads) { await time(quads[k]); l[k].push(await time(quads[k])); } out[w] = Object.fromEntries(Object.entries(l).map(([k, v]) => [k, +v.sort((a, b) => a - b)[v.length >> 1].toFixed(2)])); }
+  // How the lean one is spread, for matching its strength to three's.
+  const at = async f => { const m = new W.NodeMaterial(); m.fragmentNode = vec4(f(vec3(uv().mul(60), 2.3)), 0, 0, 1); const t = new W.RenderTarget(256, 256, { type: W.FloatType, depthBuffer: false }), q = new W.QuadMesh(m); r.setRenderTarget(t); q.render(r); r.setRenderTarget(null); const d = await r.readRenderTargetPixelsAsync(t, 0, 0, 256, 256); let s = 0, a = 0, hi = 0; for (let i = 0; i < d.length; i += 4) { s += d[i] ** 2; a += d[i]; hi = Math.max(hi, Math.abs(d[i])); } const n = d.length / 4; return [+(a / n).toFixed(3), +Math.sqrt(s / n).toFixed(3), +hi.toFixed(2)]; };
+  out.spread = {}; for (const k in KINDS) out.spread[k] = await at(KINDS[k]); return { gpu: !!gpu, ...out };
+};
+window.ready = true;
+</script>
