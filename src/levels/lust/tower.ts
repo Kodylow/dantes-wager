@@ -1,6 +1,7 @@
 import type { V3 } from '../../sim/types.ts';
 import { at, zone } from '../kit.ts';
 import { AXIS, SUMMIT, type Plan } from './plan.ts';
+import { storm } from './gale.ts';
 /** 4. The tower: three setbacks, a fight on the crown, then a throw and a last climb into silence. */
 export function tower(p: Plan, end: V3) {
   const { k, enemies, triggers, winds } = p, X = AXIS.x, Z = AXIS.z, m = { skin: 'masonry' };
@@ -41,9 +42,10 @@ export function tower(p: Plan, end: V3) {
   k.slab(KX + 6.7, 12, KZ - 1.6, 4, 7, 8, { id: 'pulpit', ...m });
   // No hand can climb the pulpit. When the brute falls, a stair of stone comes up beside it, clear of the keep so that every face of it can be climbed.
   k.slab(KX + 7.5, 12, KZ + 3.4, 2, 3, 8, { id: 'rungs4', climb: true, off: true, ...m });
-  k.go('run', KX + 11, 4, KZ + 4); k.go('climb', KX + 7.5, 12, KZ + 3.4); k.go('run', KX + 6.4, 12, KZ); p.check('cp-pulpit', KX + 6.7, 12, KZ - 1.4, 2.6, 4, [{ do: 'hint', text: 'Let it lift you. Lean toward the ledge' }]);
-  winds.push({ zone: zone(KX + 7.5, 17, KZ - 1.6, 5.2, 11, 7), dir: at(0, 1, 0), strength: 27, period: 4.5, on: 2.2, phase: 1 });
-  k.go('run', KX + 3.4, 24, KZ - 0.6, 1.2); p.check('cp-shoulder', KX + 3.4, 24, KZ, 2, 7);
+  k.go('run', KX + 11, 4, KZ + 4); k.go('climb', KX + 7.5, 12, KZ + 3.4); k.go('run', KX + 6.4, 12, KZ); p.check('cp-pulpit', KX + 6.7, 12, KZ - 1.4, 2.6, 4, [{ do: 'objective', text: 'Three souls hang in the storm. Ride to each, and strike down their keepers' }, { do: 'hint', text: 'Jump into the wind and it will carry you. Lean to steer. Jump again to leap out' }]);
+  // Out into the storm itself, and back only when its keepers are gone.
+  storm(p);
+  p.check('cp-shoulder', KX + 3.4, 24, KZ, 2, 7, [{ do: 'objective', text: 'Climb to the silence' }]);
   // Out from the keep on the gust to a broken limb of it, up on a second throw, and back on a third wind, higher.
   k.slab(KX + 2.5, 24, KZ - 7.5, 6, 5, 3, { id: 'sill', ...m }); k.go('run', KX + 3, 24, KZ - 7);
   k.slab(KX + 16.5, 23.4, KZ - 8, 4.2, 6, 60, { id: 'limb' }); k.slab(KX + 20.4, 35.6, KZ - 8, 4, 6, 72, { id: 'limb2', skin: 'ice' });
