@@ -2,6 +2,7 @@ import { ARMS, type ArmsMoveId } from '../arsenal/weapons.ts';
 import { FOES } from '../arsenal/foes.ts';
 import type { FoeId } from '../arsenal/types.ts';
 import type { Lost } from '../types.ts';
+import { LONG } from './executions/index.ts';
 /** Every blow in the game, as data. Seconds and metres. The sim plays these; the renderer finds a clip by the same id and bends its time to fit, so contact on screen is contact in the sim. */
 
 /** The way a blade travels, seen by whoever holds it. */
@@ -95,7 +96,7 @@ export const FINISH = {
   wall: { dur: 1.6, kill: 0.95, gap: 1.1, stops: [{ at: 0.4, ticks: 7 }, { at: 0.95, ticks: 12 }] },
   ledge: { dur: 1.5, kill: 0.85, gap: 1.1, stops: [{ at: 0.85, ticks: 8 }] },
   great: { dur: 2.6, kill: 1.95, gap: 1.8, stops: [{ at: 0.6, ticks: 8 }, { at: 1.3, ticks: 8 }, { at: 1.95, ticks: 14 }] },
-  ...QUICK,
+  ...QUICK, ...LONG,
 } as const satisfies Record<string, Finisher>;
 export type FinishId = keyof typeof FINISH;
 export const quickOf = (id: FinishId): Quick | null => (id in QUICK ? QUICK[id as QuickId] : null);

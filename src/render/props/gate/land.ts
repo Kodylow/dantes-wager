@@ -6,6 +6,7 @@ import { GYRE } from '../../../levels/gate/gyre.ts';
 import { RING, ring } from './crowd.ts';
 import { matter } from './matter.ts';
 import { fbm, finish, merge, noise, sheet, tube } from './shape.ts';
+import { mx_fractal_noise_float as fbmN } from '../../noise.ts';
 
 const [A, B] = PLAN.lanes, ZM = (A.z1 + B.z0) / 2, RAD = (A.z0 + A.z1 - B.z0 - B.z1) / 4;
 const wheels = (x: number, z: number) => Math.hypot(x - GYRE.x, z - GYRE.z);
@@ -62,7 +63,7 @@ export function canyon(): Group {
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /** "That air for ever black": a lid of slow turning cloud, lightest at the horizon where the fog is. No stars. */
 export function lid(time: unknown, flash: unknown, fog: number): Mesh {
-  const { positionGeometry: P, mx_fractal_noise_float: fbmN, vec3, mix, smoothstep, sin, cos } = TSL as unknown as Record<string, any>, t = time as any, a = P.y.mul(3).add(t.mul(0.012)), q = vec3(P.x.mul(cos(a)).sub(P.z.mul(sin(a))), P.y.mul(3.2), P.x.mul(sin(a)).add(P.z.mul(cos(a)))), n = fbmN(q.mul(2.6).add(fbmN(q.mul(1.3), 2).mul(0.9)), 5);
+  const { positionGeometry: P, vec3, mix, smoothstep, sin, cos } = TSL as unknown as Record<string, any>, t = time as any, a = P.y.mul(3).add(t.mul(0.012)), q = vec3(P.x.mul(cos(a)).sub(P.z.mul(sin(a))), P.y.mul(3.2), P.x.mul(sin(a)).add(P.z.mul(cos(a)))), n = fbmN(q.mul(2.6).add(fbmN(q.mul(1.3), 2).mul(0.9)), 5);
   const m = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false }), c = (h: number) => vec3((h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255).pow(2.2), up = smoothstep(0.0, 0.55, P.y);
   // Far over the river, something below the horizon is burning. It is where the whole poem is going.
   const below = smoothstep(0.26, 0.05, P.y).mul(smoothstep(-0.03, 0.14, P.y)).mul(smoothstep(0.35, 0.98, P.z.negate())).mul(n.mul(0.9).add(0.75).clamp(0, 1.4));

@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Group, LatheGeometry, Mesh, MeshStandardNodeMaterial, Vector2 } from 'three/webgpu';
-import { float, mix, mx_noise_float, positionLocal, smoothstep, vec3 } from 'three/tsl';
+import { float, mix, positionLocal, smoothstep, vec3 } from 'three/tsl';
+import { mx_noise_float } from '../noise.ts';
 
 /** The spear of Achilles: Chiron cut the ash on Pelion. Origin at the grip, the point along -Z. 2.55 m, butt 0.95 m behind the hand. */
 export const SPEAR = { tip: 1.6, butt: 0.95 } as const;

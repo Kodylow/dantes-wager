@@ -4,6 +4,7 @@
 import type { GuardianSpec } from '../sim/guardians/types.ts';
 import type { Mood, Mover, Strikes } from '../sim/types.ts';
 import { at, Kit, level, zone } from './kit.ts';
+import { NOW_AND_THEN } from '../sim/rivals/rivals.ts';
 import { FALL, FIELD, FORD, HEDGES, KINDLE, KINGS, LEES, P, PURSES, QUAY, RING, TRUNKS, WALLS, WEEPERS, Y } from './violence/places.ts';
 import { HERE, stands } from './springs.ts';
 
@@ -141,7 +142,7 @@ const fire = (id: string, every: number, warn: number, radius: number, z0: numbe
 k.solids.push(...stands('violence')); k.prop('braziers:violence', 0, 0, 0);
 export default level(k, {
   springs: HERE.violence,
-  id: 'violence', title: 'Blood, Thorn and Fire', canto: 'Cantos XII–XVII', mood: MOOD, spawn: at(0, 0, 5), yaw: 0, killY: -190,
+  id: 'violence', rivals: NOW_AND_THEN, title: 'Blood, Thorn and Fire', canto: 'Cantos XII–XVII', mood: MOOD, spawn: at(0, 0, 5), yaw: 0, killY: -190,
   guardians: GUARDIANS,
   strikes: [
     { id: 'stones', what: 'weight', every: 1.3, warn: 1, radius: 2.1, damage: 15, zone: zone(0, -18, -118, 60, 50, 100) },

@@ -1,7 +1,8 @@
 import { AdditiveBlending, ClampToEdgeWrapping, Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace, TextureLoader, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Vector4, type Texture, type Material } from 'three/webgpu';
 import * as TSL from 'three/tsl';
-import { attribute, cameraPosition, color, cross, float, fract, mix, mx_noise_float, normalize, normalWorld, positionGeometry, positionLocal, positionWorld, sin, smoothstep, step, time, transformNormalToView, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, color, cross, float, fract, mix, normalize, normalWorld, positionGeometry, positionLocal, positionWorld, sin, smoothstep, step, time, transformNormalToView, vec3 } from 'three/tsl';
 import { G } from '../../../levels/gluttony/plan.ts';
+import { mx_noise_float } from '../../noise.ts';
 
 /* Everything here is wet. Stone is near-black where water runs, and pale only where hail has settled on top, so the tops you can stand on are the brightest thing in the dark. */
 const n1 = (k: number) => mx_noise_float(positionWorld.mul(k));
@@ -35,12 +36,12 @@ export const toView = (n: N): N => T.transformNormalToView(n.normalize());
 
 const wet = (key: string, dark: number, light: number, frost: number, rough = 0.62) => once(key, () => {
   const m = new MeshStandardNodeMaterial(), wood = key === 'wood', S = scanned(`gluttony/${wood ? 'wood' : key === 'rock' ? 'strata' : key === 'coursed' ? 'blocks' : 'face'}`, wood ? 1.3 : key === 'rock' ? 8.5 : key === 'coursed' ? 5.2 : 2.6, key === 'rock' ? 2.4 : key === 'coursed' ? 1.9 : key === 'bone' || key === 'pelt' ? 0.5 : 1.6, key === 'rock' ? 'gluttony/face' : undefined), W: N = positionWorld, up: N = S.normal.y;
-  const grain: N = T.mx_noise_float(W.mul(0.35)).mul(0.5).add(0.5), run: N = T.smoothstep(0.1, 0.6, T.mx_noise_float(T.vec3(W.x.mul(2.2), W.y.mul(0.16), W.z.mul(2.2)))).mul(up.abs().oneMinus().max(0));
-  const lie = hailed(T.smoothstep(0.72, 0.97, T.normalWorldGeometry.y).mul(T.smoothstep(-0.25, 0.5, T.mx_noise_float(W.mul(vec3(0.55, 0, 0.55))).add(T.mx_noise_float(W.mul(vec3(2.1, 0, 2.1))).mul(0.45)))).mul(frost));
+  const grain: N = mx_noise_float(W.mul(0.35)).mul(0.5).add(0.5), run: N = T.smoothstep(0.1, 0.6, mx_noise_float(T.vec3(W.x.mul(2.2), W.y.mul(0.16), W.z.mul(2.2)))).mul(up.abs().oneMinus().max(0));
+  const lie = hailed(T.smoothstep(0.72, 0.97, T.normalWorldGeometry.y).mul(T.smoothstep(-0.25, 0.5, mx_noise_float(W.mul(vec3(0.55, 0, 0.55))).add(mx_noise_float(W.mul(vec3(2.1, 0, 2.1))).mul(0.45)))).mul(frost));
   // Filth climbs whatever stands in it, and dries paler above the line it has reached.
-  const line: N = T.smoothstep(1.15, 0.1, W.y.add(T.mx_noise_float(W.mul(0.9)).mul(0.5))).mul(T.step(-0.6, W.y)).mul(T.smoothstep(-279, -278, W.z)), soaked: N = run.mul(0.5).add(line.mul(0.55)).min(0.85);
+  const line: N = T.smoothstep(1.15, 0.1, W.y.add(mx_noise_float(W.mul(0.9)).mul(0.5))).mul(T.step(-0.6, W.y)).mul(T.smoothstep(-279, -278, W.z)), soaked: N = run.mul(0.5).add(line.mul(0.55)).min(0.85);
   const stone: N = T.mix(T.color(dark), T.color(light), grain.mul(0.75).add(0.12)).mul(S.tone.clamp(key === 'rock' ? 0.4 : 0.15, key === 'rock' ? 1.7 : 2.4)).mul(attribute('tint', 'float')).mul(T.mix(T.vec3(1), T.vec3(0.42, 0.37, 0.27), line)).mul(run.mul(0.45).oneMinus());
-  const spilt: N = key === 'marble' ? T.smoothstep(0.02, 0.3, T.mx_noise_float(W.mul(vec3(1.1, 0, 1.1)).add(3)).add(T.mx_noise_float(W.mul(vec3(4.3, 0, 4.3))).mul(0.35))).mul(T.smoothstep(0.5, 0.9, T.normalWorldGeometry.y)).mul(T.step(-101, W.z)) : float(0);
+  const spilt: N = key === 'marble' ? T.smoothstep(0.02, 0.3, mx_noise_float(W.mul(vec3(1.1, 0, 1.1)).add(3)).add(mx_noise_float(W.mul(vec3(4.3, 0, 4.3))).mul(0.35))).mul(T.smoothstep(0.5, 0.9, T.normalWorldGeometry.y)).mul(T.step(-101, W.z)) : float(0);
   m.colorNode = T.mix(T.mix(stone, T.vec3(0.03, 0.009, 0.009), spilt.mul(0.85)), lie.colour, lie.cover.mul(spilt.mul(0.7).oneMinus())); m.normalNode = toView(S.normal.add(T.vec3(lie.lean.x, 0, lie.lean.y).mul(lie.cover))); m.roughnessNode = T.mix(T.mix(S.rough.mul(rough / 0.62).clamp(0.3, 1), 0.2, soaked.add(spilt.mul(0.6)).min(0.9)), 0.42, lie.cover); m.metalnessNode = float(0); return m;
 });
 export const rock = () => wet('rock', 0x141919, 0x4b5352, 0.75);
@@ -53,8 +54,8 @@ export const wood = () => wet('wood', 0x120d0a, 0x3a2c20, 0.6);
 export const bone = () => wet('bone', 0x4a4536, 0x99917a, 0.3, 0.8);
 /** Table linen and wall hangings: coarse weave, sodden through, spotted with what was spilt. The folds are in the vertices. */
 export const cloth = () => once('cloth', () => {
-  const m = new MeshStandardNodeMaterial({ side: DoubleSide }), W: N = positionWorld, u: N = W.x.add(W.z), t: N = attribute('tint', 'float'), stain: N = T.smoothstep(-0.05, 0.4, T.mx_noise_float(W.mul(1.3)).add(T.mx_noise_float(W.mul(5)).mul(0.4))), slub: N = T.mx_noise_float(T.vec3(u.mul(2), W.y.mul(38), 3)).mul(0.5).add(T.mx_noise_float(T.vec3(u.mul(38), W.y.mul(2), 3)).mul(0.5));
-  m.colorNode = T.mix(T.vec3(0.115, 0.082, 0.058), T.vec3(0.04, 0.012, 0.01), stain).mul(slub.mul(0.16).add(1)).mul(0.9).mul(t.mul(t)).mul(T.mix(0.45, 1, T.smoothstep(0.1, 1.3, W.y))); m.roughnessNode = T.mix(0.42, 0.85, T.smoothstep(-0.2, 0.3, T.mx_noise_float(W.mul(0.8)))); return m;
+  const m = new MeshStandardNodeMaterial({ side: DoubleSide }), W: N = positionWorld, u: N = W.x.add(W.z), t: N = attribute('tint', 'float'), stain: N = T.smoothstep(-0.05, 0.4, mx_noise_float(W.mul(1.3)).add(mx_noise_float(W.mul(5)).mul(0.4))), slub: N = mx_noise_float(T.vec3(u.mul(2), W.y.mul(38), 3)).mul(0.5).add(mx_noise_float(T.vec3(u.mul(38), W.y.mul(2), 3)).mul(0.5));
+  m.colorNode = T.mix(T.vec3(0.115, 0.082, 0.058), T.vec3(0.04, 0.012, 0.01), stain).mul(slub.mul(0.16).add(1)).mul(0.9).mul(t.mul(t)).mul(T.mix(0.45, 1, T.smoothstep(0.1, 1.3, W.y))); m.roughnessNode = T.mix(0.42, 0.85, T.smoothstep(-0.2, 0.3, mx_noise_float(W.mul(0.8)))); return m;
 });
 export const iron = () => once('iron', () => { const m = new MeshStandardNodeMaterial(), S = scanned('arena/iron', 0.9, 1.2), k: N = T.smoothstep(-0.15, 0.45, n1(2)); m.colorNode = T.mix(T.color(0x1a1614), T.color(0x4b2f20), k).mul(S.tone.clamp(0.2, 2.2)); m.normalNode = toView(S.normal); m.roughnessNode = S.rough.mul(0.75).clamp(0.25, 0.9); m.metalnessNode = k.mul(0.6).oneMinus(); return m; });
 export const pelt = () => wet('pelt', 0x080807, 0x211d19, 0.25, 0.9);
@@ -131,7 +132,7 @@ export const unseen = () => once('unseen', () => { const m = new MeshBasicNodeMa
 /** One of the scans heaped on the tables. The nearer it is to being food, the further it has rotted; what was brass is brass still. `ao` is baked in the vertices. */
 export const feast = () => once('feast', () => {
   const m = new MeshStandardNodeMaterial(), u: N = T.uv(), c: N = T.texture(shot('gluttony/feast-c', true), u).rgb, b: N = T.texture(shot('gluttony/feast-n', false), u), ao: N = T.attribute('color', 'vec4').r, cell: N = u.x.mul(4).floor().add(u.y.mul(4).floor().mul(4)), W: N = positionWorld;
-  const brass: N = T.step(6.5, cell).mul(T.step(cell, 10.5)).add(T.step(13.5, cell).mul(T.step(cell, 14.5))), food: N = T.step(cell, 4.5).add(T.step(12.5, cell).mul(brass.oneMinus())), a: N = T.mx_noise_float(W.mul(4.5)), f: N = T.mx_noise_float(W.mul(17)), rot: N = T.smoothstep(-0.5, 0.15, a.add(f.mul(0.35))).mul(food), mould: N = T.smoothstep(0.12, 0.34, a.mul(0.8).add(f.mul(0.55))).mul(food), up: N = normalWorld.y;
+  const brass: N = T.step(6.5, cell).mul(T.step(cell, 10.5)).add(T.step(13.5, cell).mul(T.step(cell, 14.5))), food: N = T.step(cell, 4.5).add(T.step(12.5, cell).mul(brass.oneMinus())), a: N = mx_noise_float(W.mul(4.5)), f: N = mx_noise_float(W.mul(17)), rot: N = T.smoothstep(-0.5, 0.15, a.add(f.mul(0.35))).mul(food), mould: N = T.smoothstep(0.12, 0.34, a.mul(0.8).add(f.mul(0.55))).mul(food), up: N = normalWorld.y;
   const lie = hailed(T.smoothstep(0.55, 0.95, up).mul(ao).mul(0.62)), bn: N = T.vec3(b.xy.mul(2).sub(1).mul(T.vec2(1.3, 1.3)), 1).normalize();
   const flesh: N = T.mix(c, T.vec3(T.luminance(c)).mul(T.vec3(0.36, 0.25, 0.13)), rot.mul(0.88)), base: N = T.mix(flesh, T.vec3(0.3, 0.34, 0.27).mul(f.mul(0.4).add(0.8)), mould.mul(0.8)).mul(T.mix(0.75, 0.5, brass));
   m.colorNode = T.mix(base, lie.colour, lie.cover).mul(ao.mul(0.8).add(0.2)); m.normalNode = T.normalMap(bn.mul(0.5).add(0.5)); m.roughnessNode = T.mix(T.mix(b.z.mul(0.7), 0.42, rot), 0.95, mould).clamp(0.2, 1); m.metalnessNode = brass.mul(0.8).mul(lie.cover.oneMinus()); return m;
@@ -152,7 +153,7 @@ const onFoot = (p: N): N => T.vec2(p.x.add(G.field.half).div(G.field.half * 2), 
 export const mud = (foot: DataTexture, at: N, tread: (p: N) => N, ripple: (p: N) => N, clock: N) => {
   const m = new MeshStandardNodeMaterial(), F = G.field, C = shot('gluttony/mud-c', true), B = shot('gluttony/mud-n', false), size = 4.6;
   const foots = (p: N): N => T.texture(foot, onFoot(p)).x, turn = (p: N): N => T.vec2(p.x.mul(0.819).sub(p.y.mul(0.574)), p.x.mul(0.574).add(p.y.mul(0.819)));
-  const waves = (p: N): N => T.mx_noise_float(p.mul(0.16)).mul(0.13).add(T.mx_noise_float(p.mul(0.47)).mul(0.07)), clods = (p: N): N => T.texture(C, p.div(size)).a.mul(0.6).add(T.texture(C, turn(p).div(size * 2.3)).a.mul(0.55)).sub(0.58), bank = (p: N): N => T.smoothstep(0.55, 1, foots(p));
+  const waves = (p: N): N => mx_noise_float(p.mul(0.16)).mul(0.13).add(mx_noise_float(p.mul(0.47)).mul(0.07)), clods = (p: N): N => T.texture(C, p.div(size)).a.mul(0.6).add(T.texture(C, turn(p).div(size * 2.3)).a.mul(0.55)).sub(0.58), bank = (p: N): N => T.smoothstep(0.55, 1, foots(p));
   /** The mud itself, and the level water has reached. Water stands a little higher where feet have gone. */
   const body = (p: N): N => waves(p).add(clods(p).mul(0.2)).add(bank(p).mul(0.16)).sub(tread(p).oneMinus().mul(0.13)).add(0.03), LEVEL = 0.015;
   const spread: N = T.positionGeometry.xz.mul(56).add(at).clamp(T.vec2(-F.half, F.far + 1), T.vec2(F.half, F.near - 1));
@@ -163,15 +164,15 @@ export const mud = (foot: DataTexture, at: N, tread: (p: N) => N, ripple: (p: N)
   const ring = (k: number, o: number): N => { const q: N = p.mul(k).add(o), c: N = q.floor(), r1: N = T.hash(c.x.mul(57.3).add(c.y.mul(113.7)).add(o)), t: N = T.fract(clock.mul(1.7).add(r1)), r2: N = T.hash(c.x.mul(17.1).add(c.y.mul(91.3)).add(clock.mul(1.7).add(r1).floor().mul(7.7))), d: N = q.sub(c).sub(T.vec2(r2, T.hash(r2.mul(971))).mul(0.5).add(0.25)), l: N = d.length().max(0.001), z: N = l.sub(t.mul(0.42)); return d.div(l).mul(T.sin(z.mul(46)).mul(T.smoothstep(0.09, 0, z.abs())).mul(t.oneMinus())); };
   const rings: N = ring(2.3, 0).add(ring(3.7, 5.3)).mul(0.5).mul(T.smoothstep(16, 4, far)), swell: N = T.vec2(ripple(p.add(T.vec2(0.08, 0))).sub(ripple(p.sub(T.vec2(0.08, 0)))), ripple(p.add(T.vec2(0, 0.08))).sub(ripple(p.sub(T.vec2(0, 0.08))))).div(0.16);
   const pool: N = T.smoothstep(0.012, -0.012, h.sub(LEVEL)).toVar(), damp: N = T.smoothstep(0.13, 0.0, h), deep: N = T.smoothstep(0, 0.12, T.float(LEVEL).sub(h));
-  const drift: N = T.smoothstep(0.15, 0.75, T.mx_noise_float(p.mul(0.33).add(7)).mul(0.55).add(foots(p).mul(0.75)).add(T.mx_noise_float(p.mul(1.6)).mul(0.25)).add(h.mul(1.4))).mul(pool.oneMinus()).mul(T.smoothstep(0.55, 1, tread(p)).mul(0.8).add(0.2)), lie = hailed(drift);
-  const c: N = T.texture(C, p.div(size)).rgb.mul(0.62).add(T.texture(C, turn(p).div(size * 2.3)).rgb.mul(0.38)), dirt: N = c.mul(T.mix(T.vec3(1.05, 0.98, 0.84), T.vec3(0.42, 0.38, 0.3), damp)).mul(T.mx_noise_float(p.mul(0.09)).mul(0.35).add(0.95)), scum: N = T.smoothstep(0.1, 0.4, T.mx_noise_float(T.vec3(p.mul(0.9), clock.mul(0.03))).add(T.mx_noise_float(p.mul(4.5)).mul(0.4))).mul(pool);
+  const drift: N = T.smoothstep(0.15, 0.75, mx_noise_float(p.mul(0.33).add(7)).mul(0.55).add(foots(p).mul(0.75)).add(mx_noise_float(p.mul(1.6)).mul(0.25)).add(h.mul(1.4))).mul(pool.oneMinus()).mul(T.smoothstep(0.55, 1, tread(p)).mul(0.8).add(0.2)), lie = hailed(drift);
+  const c: N = T.texture(C, p.div(size)).rgb.mul(0.62).add(T.texture(C, turn(p).div(size * 2.3)).rgb.mul(0.38)), dirt: N = c.mul(T.mix(T.vec3(1.05, 0.98, 0.84), T.vec3(0.42, 0.38, 0.3), damp)).mul(mx_noise_float(p.mul(0.09)).mul(0.35).add(0.95)), scum: N = T.smoothstep(0.1, 0.4, mx_noise_float(T.vec3(p.mul(0.9), clock.mul(0.03))).add(mx_noise_float(p.mul(4.5)).mul(0.4))).mul(pool);
   const touch: N = T.smoothstep(0.75, 1, foots(p)).mul(0.6).oneMinus(); m.colorNode = T.mix(T.mix(T.mix(dirt, T.vec3(0.012, 0.012, 0.008), pool.mul(deep.mul(0.45).add(0.5))), T.vec3(0.075, 0.072, 0.045), scum.mul(0.6)), lie.colour, lie.cover).mul(touch);
   const land: N = T.vec3(gx.negate().add(fine.x), 1, gz.negate().add(fine.y)), water: N = T.vec3(rings.x.mul(0.35).sub(swell.x), 1, rings.y.mul(0.35).sub(swell.y)), slope: N = T.mix(land, water, pool).add(T.vec3(lie.lean.x, 0, lie.lean.y).mul(lie.cover));
   m.normalNode = toView(slope); m.roughnessNode = T.mix(T.mix(T.mix(n1s.z, 0.26, damp.mul(0.85)), 0.13, pool.mul(scum.mul(0.5).oneMinus())), 0.42, lie.cover); m.envMapIntensity = 1.35; return m;
 };
 /** The cellar's floor: a season of spilt wine over the same mud, gone to vinegar. */
 export const wine = () => once('wine', () => {
-  const m = new MeshStandardNodeMaterial(), p: N = positionWorld.xz, C = shot('gluttony/mud-c', true), a: N = T.texture(C, p.div(3.4)), b: N = T.texture(shot('gluttony/mud-n', false), p.div(3.4)), h: N = a.a.mul(0.5).add(T.mx_noise_float(p.mul(0.55)).mul(0.45)), pool: N = T.smoothstep(0.27, 0.2, h), sway: N = T.vec2(T.mx_noise_float(T.vec3(p.mul(2.2), time.mul(0.5))), T.mx_noise_float(T.vec3(p.mul(2.2).add(9), time.mul(0.5)))).mul(0.05);
+  const m = new MeshStandardNodeMaterial(), p: N = positionWorld.xz, C = shot('gluttony/mud-c', true), a: N = T.texture(C, p.div(3.4)), b: N = T.texture(shot('gluttony/mud-n', false), p.div(3.4)), h: N = a.a.mul(0.5).add(mx_noise_float(p.mul(0.55)).mul(0.45)), pool: N = T.smoothstep(0.27, 0.2, h), sway: N = T.vec2(mx_noise_float(T.vec3(p.mul(2.2), time.mul(0.5))), mx_noise_float(T.vec3(p.mul(2.2).add(9), time.mul(0.5)))).mul(0.05);
   m.colorNode = T.mix(a.rgb.mul(T.mix(T.vec3(0.5, 0.26, 0.2), T.vec3(1, 0.85, 0.7), T.smoothstep(0.25, 0.6, h))), T.vec3(0.05, 0.004, 0.006), pool); const s: N = T.mix(b.xy.mul(2).sub(1).mul(1.2), sway, pool); m.normalNode = toView(T.vec3(s.x, 1, s.y)); m.roughnessNode = T.mix(b.z.mul(0.6), 0.07, pool); m.envMapIntensity = 1.4; return m;
 });
 /** Hail that falls, strikes whatever is there, and bounces twice before it lies still. One quad a stone; it lives in a box about the camera. */

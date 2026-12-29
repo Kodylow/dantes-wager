@@ -8,6 +8,7 @@ import type { Cue } from './cue.ts';
 import { blender, ease } from './cue.ts';
 import { MID, SEA, WEST } from '../../../levels/styx.ts';
 import type { Tick } from '../types.ts';
+import { Angel } from '../../assets/angel.ts';
 
 const figure = (h: number, col: number, hands: [Vector3, Vector3], o = {}) => { const b = new Soup(); draped(b, h, col, hands, o); return b.geometry(true); };
 
@@ -31,6 +32,8 @@ export function actors(r: () => number, cue: Cue): Group {
   halo.position.y = 1.2; halo.scale.setScalar(8); halo.renderOrder = 4; ring.position.y = 0.05; glow.position.set(0, 2.2, 0.3); sent.add(body, new Mesh(rod.geometry(), graceMat), halo, ring, glow); sent.visible = false; shore.add(sent);
   // "With soles unwet" (9.81).
   const feet = [-1, 1].map(s => { const b = new Soup(); blob(b, V(0, 0.045, -0.05), 0.05, 0.045, 0.13, 0xffffff, 1, 10, 0.08); b.bar(V(0, 0.05, 0.03), V(0, 0.3, 0.05), 0.045, 0.05, 0xffffff, 1, 8); const m = new Mesh(b.geometry(true), graceMat); m.position.x = s * 0.12; sent.add(m); return m; });
+  // A sculpted body with wings where one has loaded; the drawn one stands in for it.
+  const angel = Angel.fits() ? new Angel(1.12) : null; const drawn = sent.children.filter(o => o instanceof Mesh && o !== ring); if (angel) sent.add(angel.rig.root);
   // The ruined souls who scatter before him like frogs before the snake (9.76–80).
   const R = Array.from({ length: 125 }, (): [number, number, number, number, number] => { const a = r() * 6.28, d = 3.5 + Math.sqrt(r()) * 22; return [-114.5 + Math.cos(a) * d, 0, -249 + Math.sin(a) * d, 0, 1 + r() * 0.3]; }).filter(([x, , z]) => x < -97 && Math.hypot(x + 131, z + 263) > 4), frogs = many(shade(3), shades(0.22, 3.2), R), dummy = new Object3D(); shore.add(frogs); frogs.frustumCulled = false;
   // Filippo Argenti, "one full of mire" (8.32).
@@ -38,7 +41,7 @@ export function actors(r: () => number, cue: Cue): Group {
   /** Where he is in each shot of the scene: from, to. */
   const walk: ([Vector3, Vector3] | null)[] = [null, [V(-126, 0, -204), V(-122, 0, -218)], null, [V(-118, 0, -240), V(-111.6, 0, -256)], [V(-109.4, 0, -259), V(-107.3, 0, -263.4)], [V(-90.6, 3, -264.4), V(-85, 3, -270)], [V(-84, 3, -311), V(-84, 3, -319.4)], [V(-84, 3, -319.6), V(-84, 3, -319.6)], null];
 
-  const between = blender();
+  let shotWas = -1; const between = blender();
   g.userData.tick = ((t, dt, sim) => {
     // The deck is where the simulation has it, blended between ticks just as the player's body is.
     const lag = between(dt, sim), m = sim.movers.find(o => o.id.startsWith('run:'))!, blend = cue.id ? 1 : lag, aside = cue.id ? 0 : m.prev.x + (m.c.x - m.prev.x) * blend - 12, run = cue.id === 'styx.argenti' ? -MID : cue.id === 'styx.phlegyas' ? 0 : m.prev.z + (m.c.z - m.prev.z) * blend + 236;
@@ -53,6 +56,7 @@ export function actors(r: () => number, cue: Cue): Group {
     if (!w) { dial.lamp.value.set(0, -50, 0); return; }
     // Walks at one pace through each shot, except at the gate, where he arrives and stands.
     const u = cue.shot === 6 ? Math.min(1, cue.u / 0.3) : cue.u; sent.position.lerpVectors(w[0], w[1], u); const y = Math.atan2(w[0].x - w[1].x, w[0].z - w[1].z) || 0; sent.rotation.y = cue.shot === 7 ? 0 : y; body.position.y = 0.1 + (u < 1 ? Math.abs(Math.sin(t * 3.4)) * 0.03 : 0); feet.forEach((f, i) => { const p = u < 1 ? Math.sin(t * 3.4 + i * Math.PI) : 0; f.position.z = -0.14 - p * 0.2; f.position.y = u < 1 ? Math.max(0, Math.cos(t * 3.4 + i * Math.PI)) * 0.07 : 0; });
+    if (angel) { const L = angel.lift; angel.pace = u < 1 && cue.shot !== 7 ? 1.5 : 0; const up = cue.shot === 6 && u >= 1 || cue.shot === 7 ? 1 : 0; if (cue.shot !== shotWas) { shotWas = cue.shot; if (cue.shot !== 7) L.value = 0; } L.value += (up - L.value) * (1 - Math.exp(-dt * 1.6)); angel.update(dt); /* Close on his feet he is the drawn one, who goes barefoot. */ const bare = cue.shot === 4; angel.rig.root.visible = !bare; for (const o of drawn) o.visible = bare; }
     ring.visible = w[0].y === 0; ring.rotation.y = -sent.rotation.y; dial.lamp.value.set(sent.position.x - WEST, sent.position.y + 1.3, sent.position.z - SEA);
   }) satisfies Tick;
   return g;

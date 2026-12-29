@@ -2,8 +2,8 @@ import type { Rnd } from '../sfx/dsp.ts';
 import { MOTIF, type Mode, type Roots } from './theory.ts';
 
 export type Inst = 'choir_u' | 'choir_o' | 'choir_a' | 'choir_ice' | 'strings' | 'organ' | 'brass' | 'trem' | 'solo' | 'reed' | 'bell' | 'bell_major' | 'glass' | 'harp' | 'doum' | 'tak' | 'taiko' | 'anvil' | 'tam' | 'wing';
-/** bed: drone. song: the motif. pad: harmony. toll: bells. pulse: drum. drive: string ostinato. blaze: organ and full choir. war: brass and the great drums, only when it is worst. fury: wrath only. */
-export const LAYERS = ['bed', 'song', 'pad', 'toll', 'pulse', 'drive', 'blaze', 'war', 'fury'] as const;
+/** bed: drone. song: the motif. pad: harmony. toll: bells. pulse: drum. drive: string ostinato. blaze: organ and full choir. war: brass and the great drums, only when it is worst. fury: wrath only. rage: a killing streak, and nothing else, brings it in. */
+export const LAYERS = ['bed', 'song', 'pad', 'toll', 'pulse', 'drive', 'blaze', 'war', 'fury', 'rage'] as const;
 export type Layer = typeof LAYERS[number];
 export interface Note { /** Beats from the start of the line. */ t: number; d: number; m: number; v: number; i: Inst; l: Layer; pan?: number; /** Semitones slid by the end. */ bend?: number; /** Seconds. */ att?: number; rel?: number; /** Low-pass opening from the first Hz to the second over the note: how brass gets louder. */ cut?: [number, number] }
 export interface Line { beats: number; notes: Note[] }
