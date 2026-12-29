@@ -1,7 +1,7 @@
 """Carves Lucifer and the ice of Judecca (level `dis`) out of scanned sculpture, as fields, and works out the light that does not move. Game axes: Y up, he faces +Z, metres.
 Not called dis.py, because Python has a module of that name.
 
-Run: node tools/places/judecca.ts dis.json; python3 -I tools/places/judecca.py <sources> <dis.json> <out dir> <him|head|ice|rift|pit|far|dead> ..."""
+Run: node tools/places/judecca.ts dis.json; python3 -I tools/places/judecca.py <sources> <dis.json> <out dir> <him|head|ice|rift|pit|cave|shaft|far|dead> ..."""
 import bpy, sys, json, math, os
 import numpy as np
 from mathutils import Vector
@@ -34,10 +34,10 @@ def smooth(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2
 class Grid:
     def __init__(s, lo, hi, cell): s.lo = np.array(lo, float); s.cell = cell; s.ax = [np.arange(a, b + cell, cell) for a, b in zip(lo, hi)]; s.x, s.y, s.z = (a.astype('f4') for a in np.meshgrid(*s.ax, indexing='ij', sparse=True)); s.shape = tuple(len(a) for a in s.ax)
     def at(s, F, p): return map_coordinates(F, ((p - s.lo) / s.cell).T, order=1, mode='nearest')
-    def skin(s, F, whole=False):
+    def skin(s, F, whole=0):
         v, f, _, _ = marching_cubes(F, 0, spacing=(s.cell,) * 3)
         if whole:   # drop the crumbs
-            _, c = connected_components(coo_matrix((np.ones(len(f) * 2), (np.r_[f[:, 0], f[:, 1]], np.r_[f[:, 1], f[:, 2]])), shape=(len(v),) * 2), directed=False); n = np.bincount(c); f = f[n[c[f[:, 0]]] > 4000]; u, i = np.unique(f, return_inverse=True); v = v[u]; f = i.reshape(-1, 3)
+            _, c = connected_components(coo_matrix((np.ones(len(f) * 2), (np.r_[f[:, 0], f[:, 1]], np.r_[f[:, 1], f[:, 2]])), shape=(len(v),) * 2), directed=False); n = np.bincount(c); f = f[n[c[f[:, 0]]] > whole]; u, i = np.unique(f, return_inverse=True); v = v[u]; f = i.reshape(-1, 3)
         return v + s.lo, f
 # ---- scans
 def scan(i, keep=None):
@@ -112,7 +112,7 @@ def him():
     on = (x < -36.6) & (x > -63.6) & (z > -11) & (z < 9.2); q = np.maximum(np.maximum(np.abs(x + 50) - 11.5, np.abs(z + 1) - 8), 0 * y); box = np.sqrt(np.maximum(np.abs(x + 50) - 11.5, 0) ** 2 + np.maximum(np.abs(z + 1) - 8, 0) ** 2 + np.maximum(np.abs(y - 28) - 10, 0) ** 2) - 2.2
     d = smin(d, ball(x, y, z, (-51, 27, -1), (19, 16, 17)), 5); d = smin(d, box, 2.5); d = np.where((np.abs(x + 50) < 24) & (np.abs(z + 1) < 22), np.maximum(d, y - 40.05), d)
     weather = 0.6 * fbm(x, y, z, .16, 4) + 1.0 * np.maximum(0, fbm(x, y, z, (.09, .05, .09), 4, True) - .35); free = np.where(best < 26, side, 1.); free = np.where(on | (np.abs(x + 50) < 15) & (np.abs(z + 1) < 12) & (y > 37), 0, free); free = np.where((z > 160) & (x < -14), 0.15, free); d = d + weather * free
-    d = np.maximum(d, np.maximum(y - 71, -2.4 - y)); vv, ff = g.skin(d.astype('f4'), True); vv, ff = thin(vv, ff, 165000); nn = normals(vv, ff); return g, d, vv, ff, nn
+    d = np.maximum(d, np.maximum(y - 71, -2.4 - y)); vv, ff = g.skin(d.astype('f4'), 4000); vv, ff = thin(vv, ff, 165000); nn = normals(vv, ff); return g, d, vv, ff, nn
 def finish(name, g, d, v, f, n, eps=.45):
     sky, sun = rays(v, n, f, eps=eps); keep(name, v, n, f, np.stack([sky, sun, 0.5 + cavity(g, d, v) * 0.9, np.ones(len(v))], 1))
 
@@ -126,7 +126,7 @@ def head():
         e = smin(e, ball(lx, ly, lz, (0, 2, -4), (15, 20, 12)), 2)
         maw = ball(lx, ly, lz, (0, -8.6, 13), (5.6, 4.4, 9)); e = -smin(-e, maw, 1.2); out = smin(out, e, 3.0); tint.append((yaw, off))
     out = smin(out, limb(x, y, z, (0, -36, -5), (0, -8, -4), 13.5, 13), 5); out = out + 0.28 * np.maximum(0, fbm(x, y, z, (.3, .16, .3), 4, True) - .3) + .1 * fbm(x, y, z, .7, 3)
-    vv, ff = g.skin(out.astype('f4'), True); vv, ff = thin(vv, ff, 100000); nn = normals(vv, ff); finish('head', g, out, vv, ff, nn, .3)
+    vv, ff = g.skin(out.astype('f4'), 4000); vv, ff = thin(vv, ff, 100000); nn = normals(vv, ff); finish('head', g, out, vv, ff, nn, .3); vv, ff = thin(vv, ff, 24000); finish('headfar', g, out, vv, ff, normals(vv, ff), .3)   # and as he is seen across the lake
 
 # ---- the ice
 def boxes(): return [s for s in L['solids'] if s['m'] == 'ice' and s['c'][1] + s['h'][1] > 0.9 and not (246 < s['c'][2] < 263.4 and s['c'][1] - s['h'][1] < -3 and abs(s['c'][0]) < 39) and not (s['h'][0] > 40 and s['c'][1] + s['h'][1] < .1)]
@@ -207,7 +207,7 @@ def rift():
             q = R.random(6); xx = (np.floor(q[0] * 9) / 9 * 2 - 1) * 38 + (q[1] - .3) * 6; l = .8 + q[2] ** 2 * 3.6; a = (xx, -.9 - q[3] * .8, zz - e * (.75 + q[4] * .5)); tip = (xx + (q[5] - .5) * .3, a[1] - l, a[2] + e * .15); m = .9
             sl = tuple(slice(max(0, int((min(u, w) - m - o) / g.cell)), max(0, int((max(u, w) + m - o) / g.cell) + 2)) for u, w, o in zip(a, tip, g.lo)); X, Y, Z = np.meshgrid(*(g.ax[k][sl[k]] for k in range(3)), indexing='ij')
             if X.size: F[sl] = smin(F[sl], limb(X, Y, Z, a, tip, .34 + l * .07, .1).astype('f4'), .45)
-    vv, ff = g.skin(F, True); m = vv[ff].mean(1); deep = np.min([np.where(e > 0, zz - m[:, 2], m[:, 2] - zz) + np.where((zz - m[:, 2]) * e > -.5, 0, 99) for zz, e in cuts], axis=0); inside = (deep > 2.4) & (deep < 9)
+    vv, ff = g.skin(F, 4000); m = vv[ff].mean(1); deep = np.min([np.where(e > 0, zz - m[:, 2], m[:, 2] - zz) + np.where((zz - m[:, 2]) * e > -.5, 0, 99) for zz, e in cuts], axis=0); inside = (deep > 2.4) & (deep < 9)
     ff = ff[~(inside & (m[:, 1] > -.12) & (m[:, 1] < .2) | (m[:, 1] < -17.2) | (np.abs(m[:, 0]) > 43.5) | (deep > 5.2) & (deep < 6.6) & (m[:, 1] < -.1))]; u, ff = np.unique(ff, return_inverse=True); vv, ff = vv[u], ff.reshape(-1, 3)
     vv, ff = thin(vv, ff, 100000); shine(g, F, vv, ff, 'rift', 199, 40)
 def shine(g, F, vv, ff, name, z0, step):
@@ -225,6 +225,65 @@ def pit():
     M = len(n0); i = np.arange(M - 1)[:, None]; c = np.arange(W)[None]; f = lambda a, b: ((i + a) * W + (c + b) % W).ravel(); t = np.concatenate([np.stack([f(0, 0), f(0, 1), f(1, 0)], 1), np.stack([f(0, 1), f(1, 1), f(1, 0)], 1)]); n = normals(v, t)
     if (n * v)[:, [0, 2]].sum() > 0: t = t[:, ::-1]; n = -n
     sky, sun = rays(v, n, t, 28, 60, .3); o = out; soft = gaussian_filter(o, 3, mode='wrap'); keep('pit', v, n, t, np.stack([np.clip(sky * 1.5, .1, 1), np.full(len(v), .35), np.clip(.2 + (soft - o).ravel() * .5, 0, 1), np.clip(.5 + (soft - o).ravel() * .6, 0, 1)], 1))
+def stone(g, F, vv, ff, name, lamp, step, far=70):
+    """Baked for rock: open sky, whether the far lamp of the place reaches it, hollows, edges."""
+    nn = normals(vv, ff); t = BVHTree.FromPolygons([Vector(p) for p in vv], [tuple(map(int, q)) for q in ff]); H = halton(24); r = np.sqrt(H[:, 0]); h = np.stack([r * np.cos(6.28318 * H[:, 1]), r * np.sin(6.28318 * H[:, 1]), np.sqrt(1 - H[:, 0])], 1); sky = np.zeros(len(vv), 'f4'); sun = np.zeros(len(vv), 'f4')
+    for i in range(len(vv)):
+        m = Vector(nn[i]); a = Vector((0, 1, 0)) if abs(m.y) < .9 else Vector((1, 0, 0)); b = m.cross(a).normalized(); c = b.cross(m); o = Vector(vv[i]) + m * .3; k = 0.
+        for x, y, z in h: d = t.ray_cast(o, b * x + c * y + m * z, 16)[3]; k += 1 if d is None else (d / 16) ** .5
+        sky[i] = k / 24; hit = 0
+        for j in ((0, 0, 0), (3, 1, 0), (-2, 2, 2), (0, -2, -3)): d = Vector(lamp) + Vector(j) - o; l = d.length; hit += t.ray_cast(o, d / l, min(l, far))[0] is None
+        sun[i] = hit / 4
+    cav = cavity(g, F, vv, 1.4); C = np.stack([sky, sun, np.clip(.5 + cav * .9, 0, 1), np.clip(.5 - cavity(g, F, vv, .7) * 1.6, 0, 1)], 1); q = np.floor((vv[ff].mean(1)[:, 2] + 100) / step).astype(int)
+    for b in range(q.max() + 1):
+        t2 = ff[q == b]
+        if len(t2): u, inv = np.unique(t2, return_inverse=True); keep(f'{name}{b}', vv[u], nn[u], inv.reshape(-1, 3), C[u])
+def cracked(X, Y, Z, f, o):
+    """Stone that has split along planes: flat from one crack to the next, and never two cracks alike."""
+    w = 1.6 * fbm(X, Y, Z, .07, 2); return noise(np.floor(X * f + w) * 7.3 + o, np.floor(Y * f * .7 + .6 * w + .3 * noise(X, Y, Z, .2)) * 5.9, np.floor(Z * f - w) * 6.7, 1.37)
+def spike(F, g, a, b, r0, r1, k):
+    m = r0 + k + .8; sl = tuple(slice(max(0, int((min(u, w) - m - o) / g.cell)), max(0, int((max(u, w) + m - o) / g.cell) + 2)) for u, w, o in zip(a, b, g.lo)); X, Y, Z = np.meshgrid(*(g.ax[i][sl[i]] for i in range(3)), indexing='ij')
+    if X.size: F[sl] = smin(F[sl], (limb(X, Y, Z, a, b, r0, r1) + .22 * fbm(X, Y * .25, Z, .9, 2) * r0).astype('f4'), k)
+def cave():
+    """"Not any palace corridor ... but dungeon natural, with floor uneven and unease of light" (34.97-99). One mass of split rock: the vault, the floor broken open round him, the chasm behind him, and all that is climbed."""
+    g = Grid((-70, -80, -86), (106, 78, 86), .6); F = np.empty(g.shape, 'f4'); R = np.random.default_rng(12); FY = -46.
+    for i in range(0, g.shape[0], 24):
+        X, Y, Z = g.x[i:i + 24], g.y, g.z; X, Y, Z = np.broadcast_arrays(X, Y, Z); rho = np.hypot(X - 15, Z); s = np.clip((Y + 41) / 116, 0, .9995); low = smooth(-26, -40, Y); R0 = 80 * (1 - s * s) ** .275
+        big = 5.5 * fbm(X, Y * .55, Z, .045, 3) + 4.8 * cracked(X, Y, Z, .085, 0) + 2.4 * cracked(X, Y, Z, .21, 4) + 1.2 * fbm(X, Y * .3, Z, .11, 3, True) + .35 * fbm(X, Y, Z, .5, 3); bed = 1.5 * noise(0 * X, Y + 3 * noise(X, 0 * Y, Z, .03), 0 * Z, (.1, .16, .1))   # beds of rock, one standing out above another
+        out = big + bed; out = out * (1 - .55 * low) + 2.2 * low; wall = R0 + out - rho
+        chasm = np.maximum(np.maximum(-30 - X, X - 18), Z + 36) + .7 * cracked(X, Y, Z, .3, 7) + .5 * fbm(X, Y * .5, Z, .3, 3); hole = np.maximum(np.abs(X) - 45.6, np.abs(Z) - 35.6) + .6 * cracked(X, Y, Z, .35, 2) * smooth(-46, -47.5, Y); gap = np.minimum(hole, chasm)
+        yb = FY - 3 - 3.5 * (.5 + .5 * fbm(X, Y * 0, Z, .12, 4, True)) - 1.4 * cracked(X, 0 * Y, Z, .2, 3); yb = yb - 40 * smooth(9, 2, chasm) * (Z < -30)
+        door = 8.8 + .7 * cracked(X, Y, Z, .3, 5) + .8 * fbm(X, Y, Z, .3, 3) - np.hypot(Y + 39.6, Z - 48); door = np.where(X > 66, np.minimum(door, (X - 66) * .6), -9); rock = np.maximum(np.maximum(wall, door), yb - Y)
+        yf = FY - .02 + .13 * fbm(X, 0 * Y, Z, .35, 4) + .1 * cracked(X, 0 * Y, Z, .33, 9) + 3.2 * smooth(76.6, 82, rho) * (1 + .5 * fbm(X, 0 * Y, Z, .3, 3)) * np.where((X > 62) & (np.abs(Z - 48) < 16), 0, 1); floor = np.maximum(np.maximum(Y - yf, -gap), yb - Y); F[i:i + 24] = smin(rock, floor, .9)
+    jobs = []; door = lambda x, z: math.hypot(x - 79, z - 48) < 15; void = lambda x, z: -33 < x < 21 and z < -33 or abs(x) < 47 and abs(z) < 37
+    boxes = [b for b in L['rock'] if b['c'][0] < 100 and b['c'][1] + b['h'][1] > -52]
+    broken(F, g, [(b['c'], b['h'], b['yaw'], 0, 0, False) for b in boxes], .7)
+    for i in range(260):   # what has come down from the wall
+        t = R.random() * 6.283; r = R.random(7); sz = .5 + r[0] ** 2.5 * 2.6; q = 77.6 + sz + R.random() * 2.5; x, z = 15 + math.cos(t) * q, math.sin(t) * q   # nobody can walk there
+        if not door(x, z) and not void(x, z): jobs.append(((x, FY + (q - 77) * .5 + sz * .2, z), (sz, sz * (.5 + r[1] * .4), sz * (.6 + r[2] * .4)), r[3] * 6.28, (r[4] - .5) * 1.1, (r[5] - .5) * 1.1, False))
+    for b in boxes:        # and what has split from everything that stands
+        c, h, yaw = b['c'], b['h'], b['yaw']; cs, sn = math.cos(yaw), math.sin(yaw)
+        if c[1] + h[1] < FY + 2.5 or c[1] < -52: continue
+        for i in range(int((h[0] + h[2]) * 1.3)):
+            f = i % 4; r = R.random(7); u = r[0] * 2 - 1; sz = .16 + r[1] ** 2 * .42; lx, lz = [(u * h[0], h[2] + sz * .3), (u * h[0], -h[2] - sz * .3), (h[0] + sz * .3, u * h[2]), (-h[0] - sz * .3, u * h[2])][f]; x, z = c[0] + lx * cs + lz * sn, c[2] - lx * sn + lz * cs
+            if not void(x, z): jobs.append(((x, FY + sz * .3, z), (sz * 1.3, sz, sz), r[2] * 6.28, (r[3] - .5), (r[4] - .5), False))
+    broken(F, g, jobs)
+    for i in range(120):   # stone that drips from the vault, in families
+        fam = i // 6; q = np.random.default_rng(100 + fam).random(2); r = R.random(5); t = q[0] * 6.283 + (r[0] - .5) * .22; rr = 80 * (.35 + .6 * q[1] ** .6) + (r[1] - .5) * 9; x, z = 15 + math.cos(t) * rr, math.sin(t) * rr; s = math.sqrt(max(0, 1 - (min(rr, 79) / 80) ** (1 / .275))); y = -41 + 116 * s + 5; l = 9 + r[2] ** 2 * 22
+        if y > -14: spike(F, g, (x, y, z), (x + (r[3] - .5), y - 5 - l, z), 1 + l * .075, .14, 1.6)
+    for i in range(46):    # and stands where it dripped
+        t = R.random() * 6.283; r = R.random(3); q = 78.6 + r[0] * 2.5; x, z = 15 + math.cos(t) * q, math.sin(t) * q; l = 3 + r[1] ** 2 * 9
+        if not door(x, z) and not void(x, z): spike(F, g, (x, FY - 1, z), (x, FY + l, z), .7 + l * .12, .2, 1.1)
+    v, f = g.skin(F, 700); m = v[f].mean(1); f = f[~((m[:, 0] > 104) | (m[:, 1] < -78.5))]; u, f = np.unique(f, return_inverse=True); v, f = thin(v[u], f.reshape(-1, 3), 190000); stone(g, F, v, f, 'cave', (48, 2, 62), 46)
+def shaft():
+    """"That tomb", which a stream has gnawed (34.128-132): a well fluted by water, and the stair of split stone that climbs it."""
+    g = Grid((92, -51, 11), (164, 72, 85), .46); F = np.empty(g.shape, 'f4'); T = np.array(L['tomb']); R = np.random.default_rng(3)
+    for i in range(0, g.shape[0], 32):
+        X, Y, Z = np.broadcast_arrays(g.x[i:i + 32], g.y, g.z); px, pz = X - 128, Z - 48; rho = np.hypot(px, pz); a = np.arctan2(pz, px); r0 = np.interp(Y, np.arange(121) - 48., T); lip = smooth(60, 68, Y)
+        ux, uz = px / np.maximum(rho, .1), pz / np.maximum(rho, .1); flute = 1.9 * (.5 + .5 * fbm(ux * 27 + .06 * Y, Y * .05, uz * 27, .21, 4, True)) + 1.3 * (.5 + .5 * cracked(X, Y, Z, .2, 1)) + .7 * cracked(X, Y, Z, .5, 6) + .5 * fbm(X, Y * .5, Z, .5, 3) + 1.1 * noise(0 * X, Y + 2 * noise(X, 0 * Y, Z, .06), 0 * Z, (.1, .23, .1))
+        wall = r0 + .3 + flute * (1 - .75 * lip) - rho; door = 8.8 + .6 * cracked(X, Y, Z, .3, 5) - np.hypot(Y + 39.6, Z - 48); door = np.where(X < 112, door, -9); F[i:i + 32] = np.minimum(np.maximum(wall, door), Y + 47.6 + .5 * fbm(X, 0 * Y, Z, .3, 3))
+    broken(F, g, [(b['c'], b['h'], b['yaw'], 0, 0, False) for b in L['rock'] if b['c'][0] > 92], .62)
+    v, f = g.skin(F, 700); m = v[f].mean(1); f = f[~((m[:, 0] < 102.5) & (m[:, 1] < -30) | (m[:, 1] > 69.5) | (m[:, 1] < -48.5))]; u, f = np.unique(f, return_inverse=True); v, f = thin(v[u], f.reshape(-1, 3), 150000); stone(g, F, v, f, 'shaft', (128, 66, 48), 200, 110)
 def far():
     """The wall of the pit, hung with frozen falls. Never nearer than 260 m."""
     a = np.linspace(0, 2 * np.pi, 361)[:-1]; h = np.linspace(0, 1, 61) ** 1.1; A, H = np.meshgrid(a, h, indexing='ij'); X, Z = np.sin(A), np.cos(A); r = 330 + 60 * fbm(X * 3, 0 * H, Z * 3, 1.0, 3) + 70 * H; y = -8 + 330 * H; px, pz = X * r, Z * r

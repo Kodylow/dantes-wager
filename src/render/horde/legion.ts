@@ -2,6 +2,7 @@
  *  A body that Dante has in his hands is a full figure until it is done with. */
 import { BufferAttribute, Group, Matrix4, Object3D, Quaternion, Vector3, type Light, type Mesh, type MeshStandardMaterial, type MeshStandardNodeMaterial, type Scene, type SkinnedMesh } from 'three/webgpu';
 import { lights } from 'three/tsl';
+import type { Way } from '../../sim/combat/moves.ts';
 import type { Enemy, Sim } from '../../sim/sim.ts';
 import type { Lost, V3 } from '../../sim/types.ts';
 import { angDiff, clamp, hdist } from '../../sim/math.ts';
@@ -27,8 +28,10 @@ const NEAR = 15, NEAR_M = 9, LITTER = 110, WANT = /^(umbra|fiend)\//, hash = (s:
 const STAND_IN: [RegExp, string, number?][] = [[/\/(held|kneel|spared)$/, 'broken'], [/\/down\//, 'down'], [/\/land$/, 'down', 0.45], [/\/fall$/, 'launch'], [/\/getup/, 'getup'], [/\/block$/, 'flinchF'], [/death\/(thrown|air|lying|asleep)/, 'deathB']];
 /** The bone at each cut, and the one behind it: that way it spurts. */
 const STUMP: Record<Lost, [string, string]> = { head: ['Neck1', 'Chest'], armL: ['LeftShoulder', 'Chest'], armR: ['RightShoulder', 'Chest'], legL: ['LeftLeg', 'Spine2'], legR: ['RightLeg', 'Spine2'], half: ['Spine1', 'Hips'] };
+/** Where each kind of blow opens a whole body: a bone, and metres above it. */ const HIT: Record<Way, [string, number]> = { left: ['Chest', 0.05], right: ['Chest', 0.05], up: ['Chest', -0.12], down: ['Neck1', 0], thrust: ['Spine2', 0], round: ['Spine1', 0.05] };
+/** How far blood has run from the wound at the moment of death, and in the end. Metres. */ const SOAK = [0.16, 0.62] as const;
 class One {
-  read = new FoeReader(); clip = ''; t = 0; was = 0; now = 0; fade = 0; over = 0.1; phase = Math.random(); gait = ''; x = 0; z = 0; vx = 0; vz = 0; seen = false; wet = 0; flash = 0; hp = 0; root = new Object3D(); row = -1; wreck = -1; lying = 0; actor: Actor | null = null; size: number; seed: number; e: Enemy; dt = 0; shown = false; live = false; tilt = 0; /** Seconds it goes on bleeding, where it last left a smear, and whether it lies in its own blood. */ bleed = 0; scare = 0; sx = 0; sz = 0; pooled = false; /** He died in a long finisher: it has bled him, and he lies as it left him. */ told = false;
+  read = new FoeReader(); clip = ''; t = 0; was = 0; now = 0; fade = 0; over = 0.1; phase = Math.random(); gait = ''; x = 0; z = 0; vx = 0; vz = 0; seen = false; wet = 0; flash = 0; hp = 0; root = new Object3D(); row = -1; wreck = -1; lying = 0; actor: Actor | null = null; size: number; seed: number; e: Enemy; dt = 0; shown = false; live = false; tilt = 0; /** Seconds it goes on bleeding, where it last left a smear, and whether it lies in its own blood. */ bleed = 0; scare = 0; sx = 0; sz = 0; pooled = false; /** Where he was opened, at rest. */ hx = 0; hy = 0; hz = 0; run = 0; /** He died in a long finisher: it has bled him, and he lies as it left him. */ told = false;
   constructor(e: Enemy) { this.e = e; this.seed = hash(e.id); this.size = 0.9 + 0.3 * hash(e.id + 'h') ** 1.5; this.phase = hash(e.id + 'p'); this.hp = e.hp; }
 }
 export class Legion {
@@ -77,7 +80,7 @@ export class Legion {
   /** What it is doing now, as a moment of a recording. */
   private act(o: One) {
     const e = o.e, p = o.root.position, dt = o.dt; if (!o.seen) { o.x = p.x; o.z = p.z; o.seen = true; o.vx = o.vz = 0; } if (dt > 0) { const k = 1 - Math.exp(-dt * 14), dx = (p.x - o.x) / dt, dz = (p.z - o.z) / dt; if (Math.hypot(dx, dz) < 24) { o.vx += (dx - o.vx) * k; o.vz += (dz - o.vz) * k; } } o.x = p.x; o.z = p.z;
-    if (e.hp < o.hp) { this.cut(o, 14, 1); o.flash = 1; o.wet = Math.min(0.12, o.wet + 0.06); /* The living stay the colour of ash: red is his. */ } o.hp = e.hp; o.flash = Math.max(0, o.flash - Math.max(dt, 0.008) * 9);
+    if (e.hp < o.hp) { this.cut(o, 14, 1); o.flash = 1; o.wet = Math.min(0.12, o.wet + 0.06); this.wound(o); o.run = 0.13; /* The living stay the colour of ash: red is his. */ } o.hp = e.hp; o.flash = Math.max(0, o.flash - Math.max(dt, 0.008) * 9);
     if (e.state === 'vault' && e.vault) { const u = clamp(1 - e.t / (e.vault.secs ?? 0.62), 0, 1), c = this.first('fiend/leap', 'umbra/leap', 'umbra/high'), m = marksOf(c); o.read.read(e, dt, null); this.show(o, c, (m?.hit[0] ?? this.F.row.get(c)!.dur * 0.6) * (0.35 + 0.65 * u), dt, 0.12); return; }
     // Those who saw it throw their arms over their heads.
     if (e.state === 'recover' && !e.act && this.F.row.has('umbra/fear') && (o.scare > 0 || this.sim.horde.shaken(e))) { o.read.read(e, dt, null); o.scare += dt; this.show(o, 'umbra/fear', o.scare * 1.25, dt, 0.09); return; } o.scare = 0;
@@ -94,6 +97,12 @@ export class Legion {
     if (o.actor) { const by = new Map(o.actor.body.skeleton.bones.map(b => [b.name, b])); o.actor.root.updateMatrixWorld(true); F.names.forEach((name, i) => { const b = by.get(name); if (b) b.matrixWorld.toArray(out, i * 16); }); return out; }
     for (let i = 0; i < n; i++) { const A = read(F.data, (a * F.wide + i * 3) * 4, this.m), B = read(F.data, ((a + 1) * F.wide + i * 3) * 4, tmp); for (let k = 0; k < 16; k++) A.elements[k] += (B.elements[k]! - A.elements[k]!) * f; A.multiply(F.binds[i]!).premultiply(this.w).toArray(out, i * 16); } return out;
   }
+  /** Where the blow went in: on the side it came from, as high as its kind strikes, or where something was taken off. On the body as sculpted, which faces -Z as he does in the game. */
+  private wound(o: One) {
+    const F = this.F, b = o.e.blow, l = o.e.lost[0], [name, up] = l ? [STUMP[l][0], 0] : HIT[b?.way ?? 'thrust'], r = this.rest[F.names.indexOf(name)]!, yaw = o.root.rotation.y, x = -(b?.x ?? 0), z = -(b?.z ?? 0), m = Math.hypot(x, z), c = Math.cos(yaw), s = Math.sin(yaw), side = b?.way === 'left' ? 0.09 : b?.way === 'right' ? -0.09 : 0;
+    // Into his own frame: the turn the shader gives him, undone.
+    const X = m ? (x * c - z * s) / m : 0, Z = m ? (z * c + x * s) / m : 1, deep = l ? 0 : 0.13; o.hx = r.x + X * deep + side; o.hy = r.y + up + (hash(o.e.id) - 0.5) * 0.16; o.hz = r.z + Z * deep;
+  }
   /** Opened by a blow: `n` drops the way the blow went. */
   private cut(o: One, n: number, k: number) { const b = o.e.blow, x = b?.x ?? 0, z = b?.z ?? 0, m = Math.hypot(x, z) || 1, v = 2.2 + k * 2.4, p = o.root.position; this.gore.gush({ x: p.x, y: p.y + 1.28 * o.size, z: p.z }, { x: x / m * v, y: 1.2 + k, z: z / m * v }, n, 1.4 + k); }
   /** Where a bone of a fallen body is now. */
@@ -109,7 +118,7 @@ export class Legion {
   private drop(o: One) {
     const e = o.e; if (!this.free.length) { let k = this.laid.findIndex(l => l.wreck < 0 || this.wreck!.asleep(l.wreck)); if (k < 0) k = 0; this.lift(this.laid.splice(k, 1)[0]!); } o.row = this.free.pop()!; this.laid.push(o); const bones = this.stand(o);
     const hard = clamp((e.blow?.force ?? 1) / 4, 0.3, 1.6), torn = e.lost.length; if (!o.told) this.cut(o, torn ? 60 : 26, hard + (torn ? 0.6 : 0)); if (e.blow && !o.told) this.gore.wall({ x: o.root.position.x, y: o.root.position.y + 1.2, z: o.root.position.z }, e.blow.x, e.blow.z, torn ? 1.5 : 0.9); o.bleed = torn ? 1.7 : 0; o.pooled = false; o.sx = o.root.position.x; o.sz = o.root.position.z;
-    const up = e.vy > 0 ? e.vy : 0; if (this.wreck) { o.wreck = this.wreck.fall({ bones, vel: { x: e.push.x * 0.75 + o.vx * 0.3, y: up, z: e.push.z * 0.75 + o.vz * 0.3 }, blow: o.told ? null : e.blow && { ...e.blow, force: clamp(2 + e.blow.force * 2, 3, 13) }, lost: e.lost, size: o.size }); }
+    const up = e.vy > 0 ? e.vy : 0; if (this.wreck) { o.wreck = this.wreck.fall({ bones, vel: { x: e.push.x * 0.75 + o.vx * 0.3, y: up, z: e.push.z * 0.75 + o.vz * 0.3 }, /* One who keeps his limbs is thrown the harder: every blow must show. */ blow: o.told ? null : e.blow && { ...e.blow, force: torn ? clamp(2 + e.blow.force * 2, 3, 13) : clamp(4 + e.blow.force * 2.5, 6, 15) }, lost: e.lost, size: o.size }); }
     const F = this.F, inv = new Matrix4(), b = new Matrix4(); if (o.wreck < 0) for (let i = 0; i < F.names.length; i++) { b.fromArray(bones, i * 16); inv.fromArray(F.inverses, i * 16); rows(b.multiply(inv), this.down, (o.row * F.wide + i * 3) * 4); }
   }
   private lift(o: One) { if (o.wreck >= 0) this.wreck?.drop(o.wreck); this.free.push(o.row); o.row = o.wreck = -1; this.all.delete(o.e.id); }
@@ -128,19 +137,19 @@ export class Legion {
     for (const o of this.all.values()) {
       const e = o.e; if (o.row >= 0) continue; if (e.state === 'dormant' || !o.live && !o.shown) { o.seen = false; o.clip = ''; continue; }
       const held = e.state === 'held' && ready('fiend') || !!o.actor && e.state === 'dead' && (e.t < 0.3 && s.player.fin?.foe === e.id || SHOW.owns(s, e.id)); if (held && SHOW.owns(s, e.id)) o.told = true; if (held) { this.figure(o); if (o.actor) { o.read.read(e, o.dt, DUEL.bout); o.live = false; o.shown = true; continue; } }
-      if (e.state === 'dead') { if (o.live || o.shown) { o.wet = 0.38 + 0.16 * o.seed; this.drop(o); this.gone(o); } continue; } this.gone(o); if (o.live) this.act(o); o.shown = true; live.push([hdist(o.root.position, eye), o]); o.live = false;
+      if (e.state === 'dead') { if (o.live || o.shown) { o.wet = 0.12 + 0.1 * o.seed; this.wound(o); this.drop(o); this.gone(o); } continue; } this.gone(o); if (o.live) this.act(o); o.shown = true; live.push([hdist(o.root.position, eye), o]); o.live = false;
     }
     const bars = hidden ? null : SHOW.crowd(s); live.sort((a, b) => a[0] - b[0]); live.forEach(([d, o], i) => { const L = this.look(o, shards(o.e.lost)[0]!), arm = this.armed(o, false), h = i < NEAR && d < NEAR_M + 4 ? this.near : this.far; if (this.unseen(o.root.position.x, o.root.position.z, eye) || bars?.(o.root.position)) return; const k = bars ? 0 : this.through(o.root.position, eye); L.gone = -k; if (k > 0.02 && this.veil.n < 8) { this.veil.put(L); this.shade.put(L); if (k < 0.3) arm?.put(L); return; } h.put(L); arm?.put(L); this.shade.put(L); });
     if (this.wreck) { const P = s.player; this.wreck.hero(P.p, P.vel); this.great(dt); this.wreck.update(dt); if (this.scenery) { const S = s.horde.smashed; for (; this.smashed < S.length; this.smashed++) { const b = S[this.smashed]!; this.scenery.smash(b.i, b.p, b.v); } this.scenery.update(dt); } }
     let moved = false; for (const o of this.laid) {
-      if (o.wreck >= 0 && !(o.lying > 0.5 && this.wreck!.asleep(o.wreck))) { this.wreck!.pose(o.wreck, this.down, o.row * this.F.wide * 4); moved = true; } if (o.wreck < 0 && !o.lying) moved = true; o.lying += dt; if (dt > 0 && (o.bleed > 0 || !o.pooled || o.wreck >= 0 && !this.wreck!.asleep(o.wreck))) this.leak(o, dt); const L = this.look(o, shards(o.e.lost)[0]!); L.x = L.y = L.z = L.yaw = L.mix = 0; L.size = 1; L.a = L.b = o.row; L.gone = Math.min(1, o.lying);
+      if (o.wreck >= 0 && !(o.lying > 0.5 && this.wreck!.asleep(o.wreck))) { this.wreck!.pose(o.wreck, this.down, o.row * this.F.wide * 4); moved = true; } if (o.wreck < 0 && !o.lying) moved = true; o.lying += dt; o.run = SOAK[0] + (SOAK[1] - SOAK[0]) * (1 - Math.exp(-o.lying * 1.6)); if (dt > 0 && (o.bleed > 0 || !o.pooled || o.wreck >= 0 && !this.wreck!.asleep(o.wreck))) this.leak(o, dt); const L = this.look(o, shards(o.e.lost)[0]!); L.x = L.y = L.z = L.yaw = L.mix = 0; L.size = 1; L.a = L.b = o.row; L.gone = Math.min(1, o.lying);
       for (const q of shards(o.e.lost)) { L.shard = q; this.dead.put(L); } if (!o.e.lost.includes('armR')) { L.shard = shards(o.e.lost)[0]!; this.armed(o, true)?.put(L); }
     }
     for (const k of this.knocks) if (k.on === 'world' && k.speed > 4) this.gore.gush({ x: k.x, y: k.y + 0.1, z: k.z }, { x: 0, y: 1.6, z: 0 }, Math.min(12, Math.round(k.speed)), 2); this.gore.update(dt);
     if (moved) this.bones.needsUpdate = true; for (const h of H) h.end();
   }
-  private L: Look = { x: 0, y: 0, z: 0, size: 1, yaw: 0, a: 0, b: 0, mix: 0, shard: { mask: 0, piece: -1 }, wet: 0, seed: 0, flash: 0, char: 0, frost: 0, gone: 0 };
-  private look(o: One, shard: Shard): Look { const L = this.L, p = o.root.position, a = this.sim.arsenal.ails.get(o.e.id); L.x = p.x; L.y = p.y; L.z = p.z; L.size = o.size; L.yaw = o.root.rotation.y; L.a = o.now; L.b = o.was; L.mix = o.over > 0 ? o.fade / o.over : 0; L.mix = L.mix * L.mix * (3 - 2 * L.mix); L.shard = shard; L.wet = o.wet; L.seed = o.seed; L.flash = o.flash; if (a?.has('burning')) o.tilt = Math.min(1, o.tilt + 0.02); L.char = o.tilt; L.frost = a?.has('frozen') ? 1 : 0; L.gone = 0; return L; }
+  private L: Look = { x: 0, y: 0, z: 0, size: 1, yaw: 0, a: 0, b: 0, mix: 0, shard: { mask: 0, piece: -1 }, wet: 0, seed: 0, flash: 0, char: 0, frost: 0, gone: 0, hx: 0, hy: 0, hz: 0, run: 0 };
+  private look(o: One, shard: Shard): Look { const L = this.L, p = o.root.position, a = this.sim.arsenal.ails.get(o.e.id); L.x = p.x; L.y = p.y; L.z = p.z; L.size = o.size; L.yaw = o.root.rotation.y; L.a = o.now; L.b = o.was; L.mix = o.over > 0 ? o.fade / o.over : 0; L.mix = L.mix * L.mix * (3 - 2 * L.mix); L.shard = shard; L.wet = o.wet; L.seed = o.seed; L.flash = o.flash; if (a?.has('burning')) o.tilt = Math.min(1, o.tilt + 0.02); L.char = o.tilt; L.frost = a?.has('frozen') ? 1 : 0; L.gone = 0; L.hx = o.hx; L.hy = o.hy; L.hz = o.hz; L.run = o.run; return L; }
   /** When something great goes through them, the dead are thrown with the living. */
   private great(dt: number) {
     const W = this.wreck!; for (const d of this.sim.rites.dooms.live) { const x = -Math.sin(d.yaw), z = -Math.cos(d.yaw);

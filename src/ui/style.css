@@ -149,7 +149,7 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 .toll .drip { display: block; height: 2px; width: 132px; margin: 4px 0 0 auto; background: #d8321f; transform-origin: 100% 50%; will-change: transform } .toll.ebb .drip { background: #8d5145 } .toll p { white-space: nowrap; transform-origin: 100% 50%; font-size: 27px; font-style: italic; letter-spacing: .03em; color: #ffe3c4; margin-top: 7px !important; opacity: 0; transition: opacity .5s } .toll p.on { opacity: 1; transition-duration: .06s }
 .toll.struck .num { animation: chisel .2s cubic-bezier(.1, .8, .3, 1) } @keyframes chisel { 0% { transform: scale(1.42) rotate(-2.5deg) } 45% { transform: scale(.95) rotate(.6deg) } 100% { transform: none } } .toll.struck .flash { animation: flash .2s ease-out } @keyframes flash { from { opacity: .85 } }
 .toll[data-tier='2'] .num { --k: 1.12 } .toll[data-tier='3'] .num { --k: 1.26 } .toll:is([data-tier='2'], [data-tier='3']) .shade { text-shadow: 0 1px 0 #ffd9a0, 0 -2px 0 #0a0706, 0 0 28px #b3180ecc }
-.toll.step p { animation: toll-step .5s cubic-bezier(.1, .9, .3, 1) } @keyframes toll-step { from { transform: scale(1.55); color: #fff } }
+.toll.step p { animation: toll-step .5s cubic-bezier(.1, .9, .3, 1) } @keyframes toll-step { from { transform: scale(1.55); color: #fff } } .toll.step .drip { animation: slash .45s ease-out } @keyframes slash { from { transform: scale(3.6, 2) } }
 .toll.lost .num { transform: translateY(12px); opacity: .5 } .toll.lost .blood { visibility: hidden }
 /* What the hand may do now */
 .lesson { position: absolute; bottom: 4.5%; width: 100%; text-align: center; font-size: 21px } .lesson span { margin: 0 1.1em 0 .45em } .lesson em { margin-right: .45em; color: #d9ccb4 }

@@ -26,7 +26,12 @@ For each level, in WebGPU and in WebGL, the bot plays to four route points. At e
 
 **How smooth is a real fight?** `node tools/gpu/live.mjs slaughter` lets the bot fight for 40 seconds in real time, with the picture shrunk when the card falls behind, as a player has it. It lists the slowest frames and what went on in each: the rules, the horde, the effects, the drawing, shaders being built, or a card that has not caught up. The table's `card` is how long a frame took to come back, with those queued before it. The label `card slaughter` runs it on machines that have never opened the game.
 
+`--turns` shows the interface, hides it, and hides the kill count by turns in the one fight. On three shared Macs in December 2026 the interface halved the frame rate, because marks that change in every frame had blurred shadows (`filter`) that the browser made anew each time. Move and fade what changes; do not blur, clip or repaint it.
+
 **Where does the processor's time go?** `node tools/gpu/profile.mjs slaughter` lets the bot play on in real frames and weighs every function, in milliseconds a frame. The `card ...` label runs it too. A scene held still costs the processor little; only this shows what a moving fight adds.
 
 ## What each way of making noise costs
 `node tools/gpu/noise.mjs` times `src/render/noise.ts` against three.js's own. On GitHub's Apple chip, twelve readings for each pixel at 1080p take 8.0 ms with three's at any distance. A stored volume without the fade took 0.9 ms near and 56 ms far; Perlin's noise without a volume or a branch took 6.6. With a small volume that goes quiet where it cannot be seen it is 1.5 at any distance.
+
+## What reading the scanned stone costs
+`node tools/gpu/scans.mjs` times `readScan` in `src/render/skins/scans.ts` against reading all three planes everywhere. On GitHub's Apple chip, four layers over a 1080p picture took 2.9, 13.7 and 6.6 ms (near, middle, far) with every plane read. Leaving out the planes that carry almost nothing takes 1.0, 1.4 and 1.0 on a face that points one way, and saves nothing beyond the near distance on one that points three ways. Telling the card how the picture shrinks (`grad`) so that the branch is strictly correct took 2.6 to 3.4, and up to 15 on a corner.
