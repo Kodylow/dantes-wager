@@ -4,8 +4,8 @@ import { MeshStandardNodeMaterial } from 'three/webgpu';
 import type { Tick } from '../types.ts';
 import { JOUST } from '../../../levels/avarice.ts';
 import { BOWL } from '../../../levels/avarice/layout.ts';
-import { skin } from '../../materials.ts';
-import { boulder, join, box, put, pusher, mat, DULL, type Rand } from './geo.ts';
+import { scanned } from './place.ts';
+import { boulder, join, box, put, pusher, mat, type Rand } from './geo.ts';
 
 const D = Math.PI / 180, clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 /** Both colours of soul: the hoarders are tonsured and pale, the squanderers rust-dark (7.39, 7.57). */
@@ -23,9 +23,9 @@ class Crowd {
     this.r = r; this.side = side;
     for (let i = 0; i < count; i++) this.w.push({ off: i / count * span, dr: i ? (rand() - 0.5) * width : 0, size: size * (i ? 0.62 + rand() * 0.45 : 1), spin: rand() * 6 });
     const geo = join([boulder(1, size > 5 ? 6 : 4, side * 7.3), ...Array.from({ length: 3 }, (_, i) => put(box(0.5, 0.34, 0.4), Math.cos(i * 2.1) * 0.86, Math.sin(i * 2.1) * 0.86, (i - 1) * 0.4, 0, 0, i * 2.1))]);
-    this.stones = new InstancedMesh(geo, DULL(), count); this.stones.castShadow = this.stones.receiveShadow = true; this.stones.frustumCulled = false;
+    this.stones = new InstancedMesh(geo, scanned('cliff', 0.36, [0.8, 0.74, 0.7]), count); this.stones.castShadow = this.stones.receiveShadow = true; this.stones.frustumCulled = false;
     // Hoops and staples: these are weights that somebody once wanted to keep.
-    this.hoops = new InstancedMesh(join([0, 1.25, 2.3].flatMap((a, i) => [put(new TorusGeometry(1.1, 0.035, 4, 26), 0, 0, 0, a, 0.3 * i), put(box(0.16, 0.2, 0.1), Math.cos(a) * 1.12, 0, -Math.sin(a) * 1.12, a)])), skin('iron'), count); this.hoops.instanceMatrix = this.stones.instanceMatrix;  this.hoops.frustumCulled = false; this.root.add(this.hoops);
+    this.hoops = new InstancedMesh(join([0, 1.25, 2.3].flatMap((a, i) => [put(new TorusGeometry(1.1, 0.035, 4, 26), 0, 0, 0, a, 0.3 * i), put(box(0.16, 0.2, 0.1), Math.cos(a) * 1.12, 0, -Math.sin(a) * 1.12, a)])), scanned('iron'), count); this.hoops.instanceMatrix = this.stones.instanceMatrix;  this.hoops.frustumCulled = false; this.root.add(this.hoops);
     const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), poses: Matrix4[] = [];
     // Souls stand behind their weight, that is, further from the front.
     this.w.forEach(w => { const n = Math.round(w.size * w.size * 1.9 + w.size * 7 + 4); for (let j = 0; j < n; j++) { const back = w.off + (w.size * 0.95 + 0.2 + Math.floor(j / Math.max(2, w.size * 2.1)) * 0.75 + rand() * 0.3) / r / D, rr = r + w.dr + (rand() - 0.5) * w.size * 2, a = -back * D * side, s = 0.94 + rand() * 0.16;
@@ -52,7 +52,7 @@ export function crowds(rand: Rand): Object3D {
   const lamp = new PointLight(0xff9a3a, 1500, 120, 1.45); lamp.position.set(0, 26, 0); root.add(lamp);
   // The heap in the north: weights jammed there by every meeting before this one.
   const jammed: BufferGeometry[] = []; for (const [a, r, y, k] of [[175.4, 81.5, 41, 5.4], [186, 81.8, 42, 5.6], [178, 84, 49, 4.6], [191.6, 82, 40, 4.4], [170.8, 83.5, 47, 3.8], [184, 84, 52, 4], [172, 79.5, 38.6, 3]] as const) { const [x, z] = [r * Math.sin(a * D), r * Math.cos(a * D)]; jammed.push(put(boulder(k, 5, a), x, y, z)); }
-  const heap = new Mesh(join(jammed), DULL()); heap.castShadow = heap.receiveShadow = true; root.add(heap);
+  const heap = new Mesh(join(jammed), scanned('cliff', 0.36, [0.8, 0.74, 0.7])); heap.castShadow = heap.receiveShadow = true; root.add(heap);
   // Where the two mountains meet: dust, thrown up and hanging.
   const dust = Array.from({ length: 18 }, (_, i) => { const m = new MeshBasicNodeMaterial({ color: 0x7a5230, transparent: true, opacity: 0, depthWrite: false }), o = new Mesh(new SphereGeometry(1, 12, 9), m), s = i % 2 ? 1 : -1; o.visible = false; root.add(o); return { o, m, a: s * (0.06 + rand() * 0.1), r: 73 + rand() * 13, v: 4 + rand() * 9, k: rand() * 0.3 }; });
   let front = 96, jam = 0, since = -1;

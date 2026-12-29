@@ -37,6 +37,5 @@ const mats = new Map<string, MeshStandardNodeMaterial>();
 export function mat(key: string, make: () => MeshStandardNodeMaterial) { let m = mats.get(key); if (!m) mats.set(key, m = make()); return m; }
 /** There is no sky to reflect down here, so gold carries a little light of its own. */
 export const GOLD = () => mat('gold', () => new MeshStandardNodeMaterial({ color: 0xc08a2e, roughness: 0.42, metalness: 0.45, emissive: 0x3a2205, emissiveIntensity: 0.9 }));
-export const DULL = () => mat('dull', () => new MeshStandardNodeMaterial({ color: 0x6e5229, roughness: 0.75, metalness: 0.25, emissive: 0x140b02 }));
 export const PALE = () => mat('pale', () => new MeshStandardNodeMaterial({ color: 0x8d8478, roughness: 1 }));
 export const CLOTH = () => mat('cloth', () => new MeshStandardNodeMaterial({ color: 0x6a4312, roughness: 0.95, side: 2 }));

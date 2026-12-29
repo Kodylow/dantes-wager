@@ -57,7 +57,7 @@ export class Elements {
   update(sim: Sim, dt: number) {
     const P = sim.player, p = P.p; this.time += dt; clock.value = this.time % 1000; const w = sim.windAt(p); this.wind.lerp(new Vector3(w.x + 1.1, 0, w.z + 0.35), 1 - Math.exp(-dt * 2.5)); breeze.value.set(this.wind.x, this.wind.z); tread.value.set(p.x, p.y, p.z);
     if (sim.cutscene === null && dt > 0) this.wade(sim, dt);
-    this.fires.length = 0; this.hearths.begin(); const near = this.marks.map(m => ({ m, d: m.at.distanceToSquared(tread.value) })).filter(x => x.d < 75 * 75).sort((a, b) => a.d - b.d);
+    this.fires.length = 0; this.hearths.begin(); const near = this.marks.map(m => ({ m, d: m.at.distanceToSquared(tread.value) })).filter(x => x.d < (75 + x.m.f.size * 45) ** 2).sort((a, b) => a.d - b.d);
     const star = this.blaze ? near.find(x => x.m.f.great && x.d < 32 * 32)?.m ?? null : null; if (this.blaze) this.kindle(star, sim, dt);
     for (const { m } of near) { if (m !== star) this.hearths.put({ x: m.at.x, y: m.at.y, z: m.at.z, size: m.f.size, power: m.f.power, seed: m.seed }); this.fires.push({ p: m.at.clone().add(new Vector3(0, m.f.size * 0.9, 0)), colour: HOT, power: m.f.power * m.f.size ** 1.5 * 34, radius: 14 + m.f.size * 8, flicker: m.seed }); }
     const live = this.show ?? (sim as { casts?: Shown[] }).casts ?? (sim as { arsenal?: { live: readonly Shown[] } }).arsenal?.live ?? this.none, ids = new Set<number>(); this.art.begin(); for (const o of live) { ids.add(o.id); this.art.cast(o, this.hands, dt); }

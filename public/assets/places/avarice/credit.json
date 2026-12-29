@@ -1,0 +1,53 @@
+{
+  "sources": [
+    {
+      "title": "Dark Rock 02",
+      "author": "Amal Kumar",
+      "url": "https://polyhaven.com/a/dark_rock_02",
+      "licence": "CC0-1.0"
+    },
+    {
+      "title": "Medieval Blocks 03",
+      "author": "Rob Tuytel",
+      "url": "https://polyhaven.com/a/medieval_blocks_03",
+      "licence": "CC0-1.0"
+    },
+    {
+      "title": "Medieval Blocks 05",
+      "author": "Rob Tuytel",
+      "url": "https://polyhaven.com/a/medieval_blocks_05",
+      "licence": "CC0-1.0"
+    },
+    {
+      "title": "Large Sandstone Blocks 01",
+      "author": "Rob Tuytel",
+      "url": "https://polyhaven.com/a/large_sandstone_blocks_01",
+      "licence": "CC0-1.0"
+    },
+    {
+      "title": "Rock Face 04",
+      "author": "Dimitrios Savva",
+      "url": "https://polyhaven.com/a/rock_face_04",
+      "licence": "CC0-1.0"
+    },
+    {
+      "title": "Medieval Wood",
+      "author": "Rob Tuytel",
+      "url": "https://polyhaven.com/a/medieval_wood",
+      "licence": "CC0-1.0"
+    },
+    {
+      "title": "Rusty Metal 04",
+      "author": "Amal Kumar",
+      "url": "https://polyhaven.com/a/rusty_metal_04",
+      "licence": "CC0-1.0"
+    },
+    {
+      "title": "Namaqualand Cliff 01",
+      "author": "Jenelle van Heerden and Rico Cilliers",
+      "url": "https://polyhaven.com/a/namaqualand_cliff_01",
+      "licence": "CC0-1.0"
+    }
+  ],
+  "changes": "Built into the fourth circle in Blender by tools/places/avarice.py, with baked light; textures repacked by tools/places/avarice_pack.py. The field of coin is our own, made by tools/places/coins.py."
+}
