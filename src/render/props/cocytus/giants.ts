@@ -1,49 +1,39 @@
-import { type BufferGeometry, CatmullRomCurve3, Color, DynamicDrawUsage, Euler, Group, InstancedMesh, type Material, Matrix4, Mesh, PlaneGeometry, Quaternion, TubeGeometry, Vector3 } from 'three/webgpu';
+import { BufferAttribute, type BufferGeometry, CatmullRomCurve3, Color, DynamicDrawUsage, Euler, Group, InstancedMesh, type Material, Matrix4, Mesh, type Object3D, PlaneGeometry, Quaternion, TubeGeometry, Vector3 } from 'three/webgpu';
 import { DoubleSide, MeshBasicNodeMaterial } from 'three/webgpu';
-import { color as tint, positionWorld as pw, smoothstep as ss, uv } from 'three/tsl';
+import { smoothstep as ss, uv } from 'three/tsl';
 import type { Tick } from '../types.ts';
 import type { V3 } from '../../../sim/types.ts';
 import { ANTAEUS, BRIAREUS, EPHIALTES, LAKE, NIMROD, PALM, polar, RIM, SET_DOWN, STOOP_PATH, yawAt } from '../../../levels/cocytus/plan.ts';
 import { MAST, STOOP } from '../../../story/cocytus.ts';
 import { add, block, cut, egg, fbm, type Field, join, limb, noise, type Part, skinField } from './sculpt.ts';
-import { giant, horn, iron } from './matter.ts';
+import { giant, horn, iron, locks } from './matter.ts';
+import { unpack, type Part as Packed } from '../lust/souls.ts';
+import { coarse } from '../lust/sculpt.ts';
+import { ghost } from '../lust/stone.ts';
+import { UNSEEN } from '../../arena/place.ts';
 
 type P3 = [number, number, number];
 const clamp = (x: number) => Math.max(0, Math.min(1, x)), ease = (x: number) => { x = clamp(x); return x * x * (3 - 2 * x); };
 /** Weathered hide: slow swells, then pits. */
 export const hide = (f: Field, big = 0.16, fine = 0.06): Field => (x, y, z) => { const d = f(x, y, z); return d > 1.2 ? d : d + big * fbm(x * 0.5, y * 0.9, z * 0.5, 2) + fine * noise(x * 2.1, y * 2.6, z * 2.1); };
-/** Locks of hair and beard, combed out from a root line. Hair hides the face: we never look a giant in the eye. */
-const locks = (n: number, root: (t: number) => P3, tip: (t: number) => P3, r: number, seed: number): Part[] => Array.from({ length: n }, (_, i) => { const t = n > 1 ? i / (n - 1) : 0.5, a = root(t), b = tip(t), j = noise(i * 3.7, seed, 0.5) * 0.45; return add(limb(a, [b[0] + j, b[1] + j, b[2] + j * 0.4], r, r * 0.35), 0.22); });
-const skull = (bow = 0): Part[] => [
-  add(egg([0, 18.3, -0.1], [2.05, 2.5, 2.35]), 0.5), add(egg([0, 16.7, 0.9 + bow], [1.55, 1.5, 1.5]), 0.8), add(egg([0, 18.75, 2], [1.75, 0.42, 0.62]), 0.35), add(limb([0, 18.6, 2.25], [0, 17.35, 2.95], 0.3, 0.46), 0.3),
-  add(egg([1.05, 17.6, 1.75], [0.7, 0.6, 0.6]), 0.4), add(egg([-1.05, 17.6, 1.75], [0.7, 0.6, 0.6]), 0.4), cut(egg([0.82, 18.12, 2.5], [0.52, 0.34, 0.6]), 0.25), cut(egg([-0.82, 18.12, 2.5], [0.52, 0.34, 0.6]), 0.25), cut(egg([0, 16.75, 2.75], [0.75, 0.2, 0.7]), 0.2),
-];
-const mane = (seed: number, len: number): Part[] => [
-  ...locks(9, t => [(t - 0.5) * 2.6, 16.3 - Math.sin(t * Math.PI) * 0.3, 1.3 + Math.sin(t * Math.PI) * 0.9], t => [(t - 0.5) * 3.4, 15.4 - len * (0.5 + Math.sin(t * Math.PI) * 0.6), 1.2 + len * 0.35 + Math.sin(t * Math.PI) * 1.1], 0.62, seed),
-  ...locks(12, t => { const a = Math.PI * (0.02 + t * 0.96); return [Math.cos(a) * 1.85, 19.4, -Math.sin(a) * 2.1 + 0.5]; }, t => { const a = Math.PI * (0.02 + t * 0.96); return [Math.cos(a) * 3.1, 13.9 - Math.sin(a), -Math.sin(a) * 3 + 0.4]; }, 0.85, seed + 9),
-];
-const trunk = (s = 1): Part[] => [
-  add(egg([0, -4, 0], [5.1, 4.2, 3.7])), add(egg([0, 2, 0.2], [4.7 * s, 6.4, 3.4]), 2), add(egg([0, 8.4, 0], [6, 5.3, 4.1]), 2), add(egg([2.55, 9.5, 2.7], [2.75, 1.9, 1.5]), 0.8), add(egg([-2.55, 9.5, 2.7], [2.75, 1.9, 1.5]), 0.8),
-  add(limb([4.9, 12.2, -0.4], [1, 14.6, -0.3], 1.35, 1.5), 1.2), add(limb([-4.9, 12.2, -0.4], [-1, 14.6, -0.3], 1.35, 1.5), 1.2), add(limb([0, 12, -0.2], [0, 16, 0.3], 2, 1.8), 1), add(egg([6.3, 11, 0], [2.5, 2.4, 2.4]), 1), add(egg([-6.3, 11, 0], [2.5, 2.4, 2.4]), 1),
-  cut(limb([0, 9.8, 4.7], [0, -1, 4], 0.34, 0.26), 0.7), ...[4.4, 2.2, 0].flatMap(y => [cut(limb([0.4, y, 4], [3, y + 0.5, 3.1], 0.2, 0.12), 0.6), cut(limb([-0.4, y, 4], [-3, y + 0.5, 3.1], 0.2, 0.12), 0.6)]),
-  ...[7.2, 6, 4.8].flatMap(y => [cut(limb([4, y + 0.8, 3], [5.9, y - 0.2, 0.6], 0.18), 0.5), cut(limb([-4, y + 0.8, 3], [-5.9, y - 0.2, 0.6], 0.18), 0.5)]),
-];
-const armDown = (s: number): Part[] => [add(limb([s * 6.7, 10.6, 0], [s * 7.9, 3.4, 0], 1.95, 1.45), 0.9), add(egg([s * 7.5, 6.6, 0.7], [1.5, 2.4, 1.4]), 0.8), add(limb([s * 7.9, 3.4, 0], [s * 7.3, -5.5, 1.6], 1.55, 0.95), 0.6), add(egg([s * 7.2, -7, 1.9], [1.1, 1.8, 1.3]), 0.5)];
 const cache = new Map<string, BufferGeometry>(); const once = (k: string, f: () => BufferGeometry) => { let g = cache.get(k); if (!g) cache.set(k, g = f()); return g; };
-export const solid = (g: BufferGeometry, m: Material = giant) => { const o = new Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; };
+/** Their hide wants to know how open each spot is; what is sculpted here says so in its colour. */
+const skinned = (g: BufferGeometry) => { if (!g.hasAttribute('aSkin')) { const c = g.getAttribute('color'), k = new Float32Array(c.count * 2); for (let i = 0; i < c.count; i++) k[i * 2] = c.getX(i); g.setAttribute('aSkin', new BufferAttribute(k, 2)); } return g; };
+export const solid = (g: BufferGeometry, m: Material = giant) => { if (m === giant) skinned(g); const o = new Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; };
 
-const legs = () => once('legs', () => skinField(hide(join([-1, 1].flatMap(s => [add(limb([s * 2.7, -5, 0], [s * 3.2, -17, 0.9], 2.9, 2), 0.8), add(egg([s * 3.2, -17, 1.6], [1.9, 2.1, 1.7]), 0.8), add(limb([s * 3.2, -17, 0.9], [s * 3.4, -28, 0], 2.1, 1.35), 0.8), add(egg([s * 3.6, -21, -0.9], [1.7, 3.4, 1.5]), 0.8)])), 0.2), [-7, -29, -4], [7, -5, 5], 0.72));
-const body = (id: string, extra: Part[], bow = 0) => once('body' + id, () => skinField(hide(join([...trunk(), ...extra])), [-11, -9.5, -6], [11, 16, 7], 0.37));
-const headOf = (id: string, seed: number, len: number, bow = 0) => once('head' + id, () => skinField(hide(join([add(limb([0, 13, -0.2], [0, 16, 0.3], 1.9, 1.7)), ...skull(bow), ...mane(seed, len)]), 0.06, 0.05), [-5.2, 7, -5], [5.2, 21.8, 6.4], 0.2, 0.9));
+type Piece = 'bust' | 'head' | 'hair' | 'crop' | 'legs' | 'upper' | 'fore' | 'far';
+/** The body of an old giant in pieces, made by tools/places/giants.py. Hair hides the face: we never look a giant in the eye. */
+const url = (p: string) => new URL(`assets/places/cocytus/${p}`, new URL(import.meta.env.BASE_URL, document.baseURI)).href; let got: Promise<Record<Piece, BufferGeometry>> | undefined;
+export const pieces = () => got ??= (async () => { const [info, bin] = await Promise.all([fetch(url('giants.json')).then(r => r.json() as Promise<Record<Piece, Packed & { span: number }>>), fetch(url('giants.bin')).then(r => r.arrayBuffer())]); return Object.fromEntries(Object.entries(info).map(([k, p]) => [k, unpack(bin, p, p.span)])) as Record<Piece, BufferGeometry>; })();
+/** Hangs pieces of him on `to`. What throws his shadow is a plainer shape a little inside him, that only the sun sees. */
+const wear = (to: Object3D, names: Piece[], fit?: (v: Vector3) => void) => { void pieces().then(all => { for (const k of names) { const shape = fit ? once('fit' + k, () => { const g = all[k].clone(), P = g.getAttribute('position'), v = new Vector3(); for (let i = 0; i < P.count; i++) { fit(v.fromBufferAttribute(P, i)); P.setXYZ(i, v.x, v.y, v.z); } g.computeVertexNormals(); return g; }) : all[k], o = new Mesh(shape, k === 'hair' || k === 'crop' ? locks : giant); o.receiveShadow = true; const s = new Mesh(once('shade' + k + !!fit, () => coarse(shape, 0.55, 0.12)), ghost); s.castShadow = true; s.layers.set(UNSEEN); to.add(o, s); } }); return to; };
 
 /** Two bones that always reach their target. Geometry runs along +Y from the joint. */
-const UPPER = 9, FORE = 8.6;
+const UPPER = 8.48, FORE = 7.94;
 export class Arm {
-  root = new Group(); hand = new Group(); private up: Mesh; private fore: Mesh; private s: Vector3; private pole: Vector3;
+  root = new Group(); hand = new Group(); private up = wear(new Group(), ['upper']); private fore = wear(new Group(), ['fore']); private s: Vector3; private pole: Vector3;
   constructor(s: P3, pole: P3) {
     this.s = new Vector3(...s); this.pole = new Vector3(...pole).normalize();
-    this.up = solid(once('upper', () => skinField(hide(join([add(limb([0, 0, 0], [0, UPPER, 0], 2.05, 1.5)), add(egg([0, 4, 0.7], [1.55, 2.8, 1.5]), 0.9), add(egg([0, 4.6, -0.7], [1.4, 2.8, 1.3]), 0.9), add(egg([0, UPPER, 0], [1.6, 1.5, 1.6]), 0.6)])), [-3, -2.6, -3], [3, UPPER + 2, 3], 0.32)));
-    this.fore = solid(once('fore', () => skinField(hide(join([add(limb([0, 0, 0], [0, FORE, 0], 1.55, 0.95)), add(egg([0, 2.4, 0.4], [1.7, 2.6, 1.6]), 0.8)])), [-2.6, -2, -2.6], [2.6, FORE + 1.4, 2.6], 0.3)));
     this.root.add(this.up, this.fore, this.hand);
   }
   reach(t: Vector3, shoulder?: Vector3) {
@@ -63,8 +53,8 @@ function chain(paths: Vector3[][], size = 1): InstancedMesh {
 
 // ---- Nimrod: he has one word left, and it is a horn ---------------------------------------------------------------------
 function nimrod(ticks: Tick[]) {
-  const g = new Group(); g.add(solid(body('n', armDown(1))), solid(headOf('n', 3, 5)), solid(legs()));
-  const arm = new Arm([-6.6, 11, 0.4], [-1, -0.7, 0.2]); g.add(arm.root);
+  const g = new Group(); wear(g, ['bust', 'head', 'hair', 'legs']);
+  const arm = new Arm([-6.14, 11, -0.78], [-1, -0.7, 0.2]); g.add(arm.root);
   const c = new CatmullRomCurve3([[0, 0, 0], [-0.6, -1.2, 1], [-1.6, -2.2, 2.6], [-2.6, -1.9, 4.6], [-3.4, -0.4, 6.4], [-3.8, 1.6, 7.6]].map(p => new Vector3(...(p as P3)))), tube = new TubeGeometry(c, 28, 1, 14, false), pos = tube.attributes.position;
   for (let i = 0; i <= 28; i++) { const o = c.getPointAt(i / 28), r = 0.22 + (i / 28) ** 1.6 * 1.7 + (i % 7 === 0 ? 0.08 : 0); for (let j = 0; j <= 14; j++) { const n = i * 15 + j, v = new Vector3().fromBufferAttribute(pos, n).sub(o).multiplyScalar(r).add(o); pos.setXYZ(n, v.x, v.y, v.z); } } tube.computeVertexNormals(); tube.setAttribute('color', tube.attributes.normal.clone()); (tube.attributes.color.array as Float32Array).fill(0.9);
   const hornMesh = solid(tube, horn); (hornMesh.material as Material).side = DoubleSide; const fist = solid(once('fist', () => skinField(hide(join([add(egg([0, 0, 0], [1.25, 1.35, 1.2])), ...[-0.7, -0.2, 0.3, 0.8].map(y => add(limb([-0.8, y, 0.9], [0.8, y, 1], 0.36), 0.2))]), 0.05, 0.03), [-2, -2, -2], [2, 2, 2], 0.2))); arm.hand.add(fist); g.add(hornMesh);
@@ -88,8 +78,9 @@ function ephialtes(ticks: Tick[]) {
     add(egg([2.6, 10.6, r(106.7)], [2.6, 1.7, 1.15]), 0.7), add(egg([-2.6, 10.6, r(106.7)], [2.6, 1.7, 1.15]), 0.7), add(limb([-6.8, 11, -1.4], [-7, 3, -3.6], 2, 1.5), 0.9), add(limb([0, 12, -1.4], [0, 15.4, -1.1], 2.1, 1.9), 0.9),
     cut(limb([0, 12.6, r(108)], [0, 9.4, r(108)], 0.4), 0.7),
   ];
-  g.add(solid(once('eph', () => skinField(hide(join(parts), 0.13, 0.06), [-10.4, -11, -6.5], [10.4, 16, 8.4], 0.3))), solid(legs()));
-  const h = solid(headOf('e', 17, 1.7)); h.position.set(0, -0.2, -2); g.add(h);
+  g.add(solid(once('eph', () => skinField(hide(join(parts), 0.13, 0.06), [-10.4, -11, -6.5], [10.4, 16, 8.4], 0.3)))); wear(g, ['legs']);
+  // A foot must find the crown of his head and a hand the front of it where the level has them, so his hair is beaten flat there with ice.
+  const flat = (v: number, from: number, k: number) => v < from ? v : from + (v - from) * k, h = wear(new Group(), ['head', 'crop'], v => { v.set(v.x, flat(v.y - 1.6, 20.3, 0.12), flat(v.z - 2.4, 1.2, 0.2)); }); g.add(h);
   // "about with chains, that held him so begirt … as far as the fifth gyre" (31.88–90): five turns, each a handhold.
   const gyre = (y: number, hx: number, z0: number, z1: number, tilt: number) => { const p: Vector3[] = []; for (let i = 0; i <= 32; i++) { const a = i / 32 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), q = 1 / Math.pow(Math.abs(c) ** 5 + Math.abs(s) ** 5, 0.2); p.push(new Vector3(c * q * hx, y + c * tilt, (z0 + z1) / 2 + s * q * (z1 - z0) / 2)); } return p; };
   const bound = chain([gyre(-1.2, 7, -5, 6.5, 0.5), gyre(2.3, 7.7, -4.6, 6.6, -0.5), gyre(7, 7, -4.2, 4.5, 0.35), gyre(8.4, 7.1, -4.2, 4.5, -0.35), gyre(11.2, 9.1, -4, 3.2, 0.55)]); g.add(bound);
@@ -106,8 +97,8 @@ const PATH = [HOME, ...STOOP_PATH.map(([x, y, r]) => new Vector3(x, y, r - ANTAE
 /** How far along the stoop a hand is, as leg and fraction. */
 const along = (p: Vector3): number => { let best = 0, near = Infinity; for (let i = 0; i < PATH.length - 1; i++) { const d = PATH[i + 1].clone().sub(PATH[i]), t = clamp(p.clone().sub(PATH[i]).dot(d) / d.lengthSq()), m = PATH[i].clone().addScaledVector(d, t).distanceTo(p); if (m < near) { near = m; best = i + t; } } return best; };
 function antaeus(ticks: Tick[]) {
-  const g = new Group(), waist = new Group(), core = new Group(); g.add(solid(legs()), waist); waist.add(core); core.position.y = 4;
-  const head = new Group(), hm = solid(headOf('a', 41, 3.8)); head.position.y = 14; hm.position.y = -14; head.add(hm); core.add(solid(body('a', [...armDown(1), add(egg([0, 11, -3], [5, 3, 2]), 1)])), head);
+  const g = new Group(), waist = new Group(), core = new Group(); g.add(wear(new Group(), ['legs']), waist); waist.add(core); core.position.y = 4;
+  const head = new Group(), hm = wear(new Group(), ['head', 'hair']); head.position.y = 14; hm.position.y = -14; head.add(hm); core.add(wear(new Group(), ['bust']), head);
   const arm = new Arm([0, 0, 0], [-0.9, 0.2, -0.5]); g.add(arm.root);
   const palm = solid(once('palm', () => skinField(hide(join([add(block([0, -0.85, 0], [3.35, 0.85, 3.3], 0.75)), add(limb([-4.6, -0.9, 0], [-2.8, -0.9, 0], 1.05, 1.5), 1.2), add(egg([-1.6, -0.7, 2.7], [1.9, 0.95, 1.3]), 0.6), add(limb([-2, -0.8, 3.1], [0, -0.75, 4.5], 0.9, 0.7), 0.7), add(limb([0, -0.75, 4.5], [1.7, -0.6, 4.9], 0.7, 0.5), 0.3), cut(limb([-2, 0.35, 1.6], [2.4, 0.35, 2.2], 0.36, 0.2), 0.3), cut(limb([-2.2, 0.4, -0.8], [2.8, 0.36, 0.2], 0.4, 0.22), 0.3)]), 0.05, 0.03), [-6, -3, -4.4], [4.4, 1.6, 6.4], 0.19, 0.8)));
   const finger = once('finger', () => skinField(hide(join([add(limb([0, 0, 0], [2.3, 0, 0], 0.78, 0.7)), add(limb([2.3, 0, 0], [3.9, 0.85, 0], 0.7, 0.62), 0.25), add(limb([3.9, 0.85, 0], [4.7, 1.9, 0], 0.62, 0.45), 0.25), add(egg([2.3, 0.05, 0], [0.8, 0.8, 0.8]), 0.2)]), 0.04, 0.03), [-1.2, -1.4, -1.2], [5.8, 3, 1.2], 0.17, 0.6));
@@ -120,20 +111,18 @@ function antaeus(ticks: Tick[]) {
     else if (m && !free) { hand = toLocal({ x: m.c.x, y: m.c.y + 0.8, z: m.c.z }); want = scene?.id === 'cocytus-antaeus' ? (scene.shot === 2 ? scene.u * 0.6 : scene.shot === STOOP.lean ? 0.6 : 0) : m.on ? 0.5 : 0; }
     const at = along(hand), i = Math.min(END - 1, Math.floor(at)), pose = POSE[i].map((v, j) => v + (POSE[i + 1][j] - v) * (at - i)), live = at / END, breath = Math.sin(time * 0.55);
     waist.position.y = -4 + pose[2]; waist.rotation.set(pose[0] + breath * 0.008, 0, pose[1], 'ZXY'); head.rotation.set(0.2 + (live < 0.3 ? 0.12 : -0.3), -0.12 + breath * 0.02, live > 0.3 ? -0.5 : 0);
-    waist.updateMatrix(); const s = new Vector3(-6.4, 15, 0.4).applyMatrix4(waist.matrix); arm.hand.position.copy(hand); arm.reach(hand.clone().add(new Vector3(-4.7, -0.8, 0)), s);
+    waist.updateMatrix(); const s = new Vector3(-6.14, 15, -0.78).applyMatrix4(waist.matrix); arm.hand.position.copy(hand); arm.reach(hand.clone().add(new Vector3(-4.7, -0.8, 0)), s);
     curl += (want - curl) * (1 - Math.exp(-dt * 3)); fingers.forEach((f, j) => { f.rotation.z = 0.1 + curl * (1 + j * 0.06) + breath * 0.012; });
   });
   return g;
 }
 
-const farGeo = () => once('far', () => { const f = join([...trunk().filter(p => !p.cut), ...armDown(1), ...armDown(-1), ...skull().filter(p => !p.cut), ...mane(5, 4), ...[-1, 1].map(s => add(limb([s * 2.7, -5, 0], [s * 3.3, -28, 0], 2.9, 1.6), 0.8))]); return skinField(f, [-11, -29, -6], [11, 22, 7], 0.9); });
 /** The others, "around the bank": too far off to be anything but towers. */
-function crowd() {
-  const geo = farGeo();
+function crowd(geo: BufferGeometry) {
   const spots = [[192, 1.05], [224, 1.12], [262, 0.95], [304, 1.08]], m = new InstancedMesh(geo, giant, spots.length);
   spots.forEach(([a, s], i) => { const p = polar(a, 103); m.setMatrixAt(i, new Matrix4().compose(new Vector3(p.x, -1, p.z), new Quaternion().setFromEuler(new Euler(0, yawAt(a) + Math.sin(i * 5) * 0.4, 0)), new Vector3(s, s, s))); });
-  // Briareus, whom Dante asks to see and is not shown (31.97-105): an outline that never gets nearer than the fog.
-  const mat = new MeshBasicNodeMaterial(); mat.fog = false; mat.colorNode = tint(0x25313b).mul(ss(-34, 24, pw.y).mul(0.2).oneMinus()); const b = new Mesh(geo, mat), p = polar(BRIAREUS.a, BRIAREUS.r); b.position.set(p.x, 0, p.z); b.rotation.y = yawAt(BRIAREUS.a) + 0.35; b.scale.setScalar(1.35);
+  // Briareus, whom Dante asks to see and is not shown (31.97-105): half as big again as the rest, and never nearer than the murk.
+  const b = new Mesh(geo, giant), p = polar(BRIAREUS.a, BRIAREUS.r); b.position.set(p.x, 0, p.z); b.rotation.y = yawAt(BRIAREUS.a) + 0.35; b.scale.setScalar(1.35);
   const g = new Group(); g.add(m, b); return g;
 }
 
@@ -152,7 +141,7 @@ export function giants(): Group {
   const all = new Group(), ticks: Tick[] = [];
   const place = (o: Group, g: { a: number; r: number }) => { const p = polar(g.a, g.r), w = new Group(); w.position.set(p.x, 0, p.z); w.rotation.y = yawAt(g.a); w.add(o); all.add(w);
     // Seen from the middle of the lake they are shapes in the fog again, and cost no more than that.
-    const dim = new Mesh(farGeo(), giant); w.add(dim); ticks.push((_t, _dt, sim, scene) => { const P = sim.player.p, far = !scene && P.y < LAKE + 20 && Math.hypot(P.x - p.x, P.z - p.z) > 62; o.visible = !far; dim.visible = far; }); };
-  place(nimrod(ticks), NIMROD); place(ephialtes(ticks), EPHIALTES); place(antaeus(ticks), ANTAEUS); all.add(crowd(), breath(ticks));
+    const dim = wear(new Group(), ['far']); w.add(dim); ticks.push((_t, _dt, sim, scene) => { const P = sim.player.p, far = !scene && P.y < LAKE + 20 && Math.hypot(P.x - p.x, P.z - p.z) > 62; o.visible = !far; dim.visible = far; }); };
+  place(nimrod(ticks), NIMROD); place(ephialtes(ticks), EPHIALTES); place(antaeus(ticks), ANTAEUS); all.add(breath(ticks)); all.userData.ready = pieces().then(p => { all.add(crowd(p.far)); });
   all.userData.tick = ((t, dt, sim, scene) => { for (const f of ticks) f(t, dt, sim, scene); }) as Tick; return all;
 }
