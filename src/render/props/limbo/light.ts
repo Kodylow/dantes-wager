@@ -1,7 +1,8 @@
 /** The one fire in the first circle, and what it falls on: the meadow, the stream, the air. */
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Object3D, PlaneGeometry, PointLight, RingGeometry, Sprite, SpriteNodeMaterial, type Scene } from 'three/webgpu';
 import { abs, cameraPosition, dot, exp, float, instanceIndex, length, mix, mx_noise_float, normalWorld, normalize, positionGeometry, positionLocal, positionWorld, pow, sin, smoothstep, time, uniform, uv, vec3 } from 'three/tsl';
-import { DAIS, EMPTY, H, ORGAN, pol, SEAT } from '../../../levels/limbo/castle.ts';
+import { DAIS, EMPTY, H, pol, SEAT } from '../../../levels/limbo/castle.ts';
+import { ORPHEUS } from '../../../levels/limbo/descent.ts';
 import type { Tick } from '../types.ts';
 import { Mass, rgb, shade, type Rand } from './mass.ts';
 import { stoneMat } from './stone.ts';
@@ -18,6 +19,8 @@ export function fire(rand: Rand) {
   on('others', 1.6, 0.5); m.box(0, 0.24, 0, 1.15, 0.24, 0.34, shade(P, 0.9), 'y'); on('others', 2.2, -1.9); m.tube([[0, 0, 0], [0.32, 0.7, 0], [0.3, 1.1, 0], [0, 1.8, 0]], 0.03, 0.03, 5, B);
   on('makers', 1.5, 0); m.lathe(0, 0, [[0.4, 0], [0.4, 0.15], [0.14, 0.25], [0.12, 1]], 12, shade(P, 0.9)); for (const e of [0, 1, 2]) { const q: number[][] = []; for (let i = 0; i <= 28; i++) { const u = i / 28 * Math.PI * 2, x = Math.cos(u) * 0.62, v = Math.sin(u) * 0.62; q.push(e === 0 ? [x, 1.62, v] : e === 1 ? [x, 1.62 + v, 0] : [x * 0.5, 1.62 + v, x * 0.86]); } m.tube(q, 0.028, 0.028, 5, B); }
   on('family', 1.4, 0); m.box(0, 0.12, 0, 1.3, 0.12, 0.9, shade(P, 0.8), 'y'); m.box(0, 0.42, 0.1, 0.55, 0.3, 0.45, P, 'y'); m.box(0, 1.15, 0.52, 0.55, 1.05, 0.1, shade(P, 0.9), 'y'); for (const q of [-1, 1]) m.box(q * 0.55, 0.86, 0.1, 0.08, 0.16, 0.45, P, 'y');
+  // Orpheus: a lyre with its strings gone, and one arm of it.
+  { const p = pol(ORPHEUS.a, ORPHEUS.r, 1.1); m.at(p.x, ORPHEUS.y, p.z, 0.7).lathe(0, 0, [[0.34, 0], [0.38, 0.12], [0.2, 0.24], [0, 0.26]], 14, B); m.tube([[0.2, 0.16, 0], [0.52, 0.4, 0], [0.46, 0.9, 0], [0.62, 1.15, 0]], 0.045, 0.03, 6, B); m.tube([[-0.2, 0.16, 0], [-0.42, 0.32, 0], [-0.44, 0.46, 0]], 0.045, 0.04, 6, B); }
   // The post the balance hangs from.
   { const p = pol(DAIS.makers - 5.2 / SEAT.r * 180 / Math.PI, SEAT.r), o = pol(DAIS.makers - 5.2 / SEAT.r * 180 / Math.PI, SEAT.r + 4); m.at(0, 0, 0).tube([[o.x, y, o.z], [o.x, y + 10, o.z], [o.x + (p.x - o.x) * 0.3, y + 11.4, o.z + (p.z - o.z) * 0.3], [p.x, y + 11.6, p.z]], 0.24, 0.12, 7, B); }
   // A place left empty: a wide seat, worn, nobody on it, and the grass has not grown back (4.55-61).
@@ -33,8 +36,11 @@ export function fire(rand: Rand) {
   flame(2.3, 9, 3.4, 1.4, 0); flame(1.5, 7, 3.5, 2.4, 0.5); flame(0.8, 4.2, 3.6, 5, 1);
   // Embers. They rise a little way and go out.
   { const n = 160, im = new InstancedMesh(new PlaneGeometry(0.07, 0.07), new MeshBasicNodeMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false }), n), mat = im.material as MeshBasicNodeMaterial, i = float(instanceIndex), life = time.mul(0.11).add(i.mul(0.618)).fract(), q = i.mul(2.4); mat.positionNode = positionLocal.add(vec3(sin(q.add(life.mul(5))).mul(life.mul(6).add(0.8)), life.mul(24).add(y + 5), sin(q.mul(1.7).add(life.mul(4))).mul(life.mul(6).add(0.8)))); mat.colorNode = vec3(1, 0.5, 0.16).mul(3); mat.opacityNode = float(1).sub(life).mul(smoothstep(0, 0.06, life)); im.frustumCulled = false; const o = new Object3D(); for (let j = 0; j < n; j++) { o.updateMatrix(); im.setMatrixAt(j, o.matrix); } g.add(im); }
-  g.userData.tick = (t: number) => { const f = 1 + Math.sin(t * 7.3) * 0.025 + Math.sin(t * 13.1 + 1) * 0.02 + Math.sin(t * 2.1) * 0.03; lamp.intensity = 95 * f * (1 + open.value * 3.2); lamp.position.y = y + 9 + open.value * 62; flick.value = f; };
-  return g;
+  let far = 0; const tick: Tick = (t, dt, sim) => {
+    // Once you have turned to go, the light does not follow: what reaches you fails wall by wall, until it is one small fire a long way up.
+    const r = Math.hypot(sim.player.p.x, sim.player.p.z), want = sim.fired.has('lofty') ? Math.min(1, Math.max(0, (r - 48) / 95)) * 0.72 : 0; far += (want - far) * Math.min(1, dt * 0.8);
+    const f = 1 + Math.sin(t * 7.3) * 0.025 + Math.sin(t * 13.1 + 1) * 0.02 + Math.sin(t * 2.1) * 0.03; lamp.intensity = 95 * f * (1 - far) * (1 + open.value * 3.2); lamp.position.y = y + 9 + open.value * 62; flick.value = f; };
+  g.userData.tick = tick; return g;
 }
 
 /** "A meadow of fresh verdure": the only living colour in the first circle. */
@@ -54,11 +60,18 @@ export function meadow(rand: Rand) {
  * Driven by the sim's own wind, so what you see is exactly what will carry you.
  */
 export function sigh(rand: Rand) {
-  const g = new Group(), n = 130, power = uniform(0), run = uniform(0), L = 56, mat = new MeshBasicNodeMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }), i = float(instanceIndex), seat = i.mul(0.618).fract(), x = seat.mul(L).add(run.mul(i.mul(0.377).fract().mul(0.5).add(0.75))).mod(L).sub(L / 2);
-  const p = positionGeometry; mat.positionNode = vec3(x.add(p.x.mul(power.mul(4).add(0.15))), i.mul(0.733).fract().mul(11).sub(1.5).add(sin(x.mul(0.22).add(i)).mul(0.5)).add(p.y), i.mul(0.271).fract().mul(13).sub(6.5).add(sin(x.mul(0.15).add(i.mul(2))).mul(0.6)));
-  mat.colorNode = vec3(0.75, 0.72, 0.7); mat.opacityNode = power.mul(0.42).mul(float(1).sub(abs(p.x).mul(2))).mul(float(1).sub(smoothstep(L / 2 - 8, L / 2, abs(x))));
-  const o = new InstancedMesh(new PlaneGeometry(1, 0.035, 4, 1), mat, n), d = new Object3D(); for (let j = 0; j < n; j++) o.setMatrixAt(j, d.matrix); o.frustumCulled = false; void rand; const c = pol(ORGAN.a, ORGAN.r, -3.5); o.position.set(c.x, ORGAN.y[0], c.z); o.rotation.y = ORGAN.a * Math.PI / 180; g.add(o);
-  const tick: Tick = (_t, dt, sim) => { const w = sim.level.winds[0]; if (!w) return; const q = (sim.time + w.phase) % w.period, want = q < w.on ? 1 : q > w.period - 1 ? (q - w.period + 1) * 0.3 : 0; power.value += (want - power.value) * Math.min(1, dt * 7); run.value += dt * (0.6 + power.value * 13); };
+  const g = new Group(); void rand;
+  const blow = (index: number, n: number, L: number, H0: number, W: number) => {
+    const power = uniform(0), run = uniform(0), mat = new MeshBasicNodeMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }), i = float(instanceIndex), seat = i.mul(0.618).fract(), x = seat.mul(L).add(run.mul(i.mul(0.377).fract().mul(0.5).add(0.75))).mod(L).sub(L / 2);
+    const p = positionGeometry; mat.positionNode = vec3(x.add(p.x.mul(power.mul(4).add(0.15))), i.mul(0.733).fract().sub(0.5).mul(H0).add(sin(x.mul(0.22).add(i)).mul(0.5)).add(p.y), i.mul(0.271).fract().sub(0.5).mul(W).add(sin(x.mul(0.15).add(i.mul(2))).mul(0.6)));
+    mat.colorNode = vec3(0.75, 0.72, 0.7); mat.opacityNode = power.mul(0.42).mul(float(1).sub(abs(p.x).mul(2))).mul(float(1).sub(smoothstep(L / 2 - L / 7, L / 2, abs(x))));
+    const o = new InstancedMesh(new PlaneGeometry(1, 0.035, 4, 1), mat, n), d = new Object3D(); for (let j = 0; j < n; j++) o.setMatrixAt(j, d.matrix); o.frustumCulled = false; g.add(o);
+    return (dt: number, sim: Parameters<Tick>[2]) => {
+      const w = sim.level.winds[index]; if (!w) return; const c = w.zone.c; o.position.set(c.x, c.y, c.z); o.rotation.y = Math.atan2(-w.dir.z, w.dir.x);
+      const q = (sim.time + w.phase) % w.period, want = q < w.on ? 1 : q > w.period - 1 ? (q - w.period + 1) * 0.3 : 0; power.value += (want - power.value) * Math.min(1, dt * 7); run.value += dt * (0.6 + power.value * 13); o.visible = Math.hypot(sim.player.p.x - c.x, sim.player.p.z - c.z) < 75;
+    };
+  };
+  const all = [blow(0, 130, 56, 11, 13), blow(1, 60, 24, 9, 12), blow(2, 70, 34, 20, 8)]; const tick: Tick = (_t, dt, sim) => { for (const f of all) f(dt, sim); };
   g.userData.tick = tick; return g;
 }
 
@@ -83,7 +96,8 @@ export function air(_rand: Rand) {
   const mat = new SpriteNodeMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false }), p = uv().sub(0.5).mul(2), m = length(p), n = mx_noise_float(vec3(p.mul(2.2), time.mul(0.05))).mul(0.25).add(0.9), gone = smoothstep(30, 120, length(vec3(0, H[7] + 8, 0).sub(cameraPosition)));
   mat.colorNode = vec3(1, 0.5, 0.17); mat.opacityNode = exp(m.mul(-5)).mul(0.55).add(exp(m.mul(-2.2)).mul(0.16)).mul(float(1).sub(smoothstep(0.35, 1, m))).mul(n).mul(gone).mul(float(1).sub(smoothstep(66, 90, cameraPosition.y)));
   const halo = new Sprite(mat); halo.position.set(0, H[7] + 8, 0); halo.scale.setScalar(260); halo.frustumCulled = false; g.add(halo);
-  const tick: Tick = (_t, _dt, _sim, scene) => {
+  const tick: Tick = (_t, _dt, sim, scene) => {
+    const r0 = Math.hypot(sim.player.p.x, sim.player.p.z), gone = sim.fired.has('lofty') ? Math.min(1, Math.max(0, (r0 - 48) / 95)) : 0; halo.scale.setScalar(260 * (1 - 0.72 * gone));
     let r: Object3D = g; while (r.parent) r = r.parent; const s = r as Scene, fog = s.fog as { density?: number; color?: Color } | null; if (!s.isScene) return;
     // The last shot of the summit is taken from further off than the cliffs of the shared sky stand, and is meant to have nothing round it.
     const alone = scene?.id === 'limbo.lofty' && scene.shot === FAR; if (alone !== bare) { bare = alone; for (const o of s.children) if (o.renderOrder < 0) o.visible = !alone; }

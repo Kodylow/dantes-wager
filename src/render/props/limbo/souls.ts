@@ -2,6 +2,7 @@
 import { BufferGeometry, Group, InstancedMesh, MeshStandardNodeMaterial, Object3D } from 'three/webgpu';
 import { float, instanceIndex, mix, positionGeometry, positionLocal, positionWorld, mx_noise_float, sin, smoothstep, time, vec3, vertexColor } from 'three/tsl';
 import { APART, H, LAST, SEAT, DAIS, looks, pol, STAIR } from '../../../levels/limbo/castle.ts';
+import { ORPHEUS } from '../../../levels/limbo/descent.ts';
 import { Mass, rgb, shade, type Rand, type RGB } from './mass.ts';
 
 const CLOTH = rgb(0x8f919b);
@@ -47,6 +48,7 @@ export function souls(rand: Rand) {
   place('makers', 1.4, -1.1, -1.2); place('makers', 1.5, 1.1, 1.3); place('makers', 0.5, -1.7, -0.9, 'bowed'); place('makers', 0.6, 1.9, 1.1); place('makers', 2.1, 0.3, 2.9);
   place('family', 1.5, 0, 0, 'seated', 1.12, 0.26); place('family', 0.9, -1.35, -2.1); place('family', 0.9, 1.35, 2.1); place('family', 1.2, -2.5, -1.9, 'seated'); place('family', 1.2, 2.6, 1.2, 'stand'); place('family', -0.1, -2.7, -2.4, 'seated');
   for (const [a, r, n] of [[20, 7.5, 4], [84, 21.8, 3], [112, 22, 3], [160, 22, 3], [235, 14, 4], [282, 8, 3], [346, 21.8, 3], [100, 7.5, 3]]) for (let i = 0; i < n; i++) { const q = i / n * Math.PI * 2 + rand(), p = pol(a, r), x = p.x + Math.sin(q) * (0.9 + rand() * 0.4), z = p.z + Math.cos(q) * (0.9 + rand() * 0.4); put(x, S, z, q, rand() < 0.75 ? 'stand' : 'seated'); }
+  { const p = pol(ORPHEUS.a, ORPHEUS.r + 0.4, -0.3); put(p.x, ORPHEUS.y, p.z, ORPHEUS.a * Math.PI / 180 + Math.PI, 'seated', 1.05); }
   { const p = pol(APART.a, APART.r + 1.9, -0.9); put(p.x, APART.y, p.z, APART.a * Math.PI / 180 + Math.PI, 'seated', 1.05); } void LAST;
   const o = new Object3D(), mat = soulMat(1); const close = (s: Spot) => s.y > 50 || s.z > 226 && Math.abs(s.x) < 16 || s.z > 0 && Math.abs(s.x) < 6;
   for (const k of ['stand', 'bowed', 'child', 'seated'] as Kind[]) for (const fine of [true, false]) { const list = spots.filter(s => s.k === k && close(s) === fine); if (!list.length) continue; const im = new InstancedMesh(robe(k, rand, CLOTH, fine), mat, list.length); list.forEach((s, i) => { o.position.set(s.x, s.y - 0.02, s.z); o.rotation.y = s.yaw; o.scale.set(s.s, s.s * (0.97 + rand() * 0.07), s.s); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.castShadow = im.receiveShadow = false; im.frustumCulled = false; g.add(im); }

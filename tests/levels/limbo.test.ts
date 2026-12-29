@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import limbo from '../../src/levels/limbo.ts';
-import { APART, BALCONY, COMPANIES, DAIS, H, HEAVEN, LAST, LEGS, SEAT, looks, LETTERS, pol, R, secret, SPURS, wallTop } from '../../src/levels/limbo/castle.ts';
+import { APART, BALCONY, COMPANIES, DAIS, DOWN, H, HEAVEN, LAST, LEGS, SEAT, looks, LETTERS, pol, R, secret, SPURS, wallTop } from '../../src/levels/limbo/castle.ts';
+import { LAST_LINE, LIDS, orpheus, PERCH } from '../../src/levels/limbo/descent.ts';
 import { SCENES } from '../../src/story/index.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { Bot, EXPERT, play } from '../../src/bot/bot.ts';
@@ -10,13 +11,14 @@ const upTo = (id: string, extra: Level['triggers'] = []): Level['triggers'] => [
 describe('limbo', () => {
   it('is finished on 20 of 20 seeds without a death', () => { for (let s = 1; s <= 20; s++) { const r = play(new Sim(limbo, s), EXPERT, s); expect(r.ok && r.deaths === 0, JSON.stringify(r)).toBe(true); } }, 120_000);
   it('is finished wherever the sighs and the planets are in their rounds', () => {
+    // Planets and beads each start anywhere. Those that work together (benches, voices, sinking heavens) keep their distance and shift as one, as they do in the game.
     for (let q = 0; q < 24; q++) {
-      const l: Level = { ...limbo, winds: limbo.winds.map(w => ({ ...w, phase: q * 0.37 % 4.4 })), movers: limbo.movers.map((m, i) => ({ ...m, phase: (m.phase ?? 0) + q * 1.31 + i * q * 0.77 })) }, m = new Sim(l, 1), b = new Bot(m, EXPERT, 1);
+      const l: Level = { ...limbo, winds: limbo.winds.map(w => ({ ...w, phase: q * 0.37 % 4.4 })), movers: limbo.movers.map((m, i) => ({ ...m, phase: (m.phase ?? 0) + q * 1.31 + (/^(rise|fall|sink|turns)/.test(m.id) ? 0 : i * q * 0.77) })) }, m = new Sim(l, 1), b = new Bot(m, EXPERT, 1);
       // Springing on the very tick a sigh dies drops you eleven metres to the court. Whoever falls there goes back to the first pipe, as a person would: once is allowed.
       const first = limbo.route.findIndex(p => p.mode === 'gust') - 2; let falls = 0;
       while (!m.done && m.time < 420 && b.stuck < 14) {
         if (m.cutscene) { m.endCutscene(); continue; }
-        for (const e of m.step(b.think())) { if (e.t === 'land' && limbo.route[b.i]?.mode === 'gust' && m.player.p.y < H[5] + 1) { falls++; b.i = first; } }
+        for (const e of m.step(b.think())) { if (e.t === 'land' && limbo.route[b.i]?.mode === 'gust' && b.i < first + 6 && m.player.p.y < H[5] + 1) { falls++; b.i = first; } }
         expect(m.player.state, `${q} at ${b.i}`).not.toBe('dead');
       }
       expect(m.done && falls <= 1, `${q} ${falls} falls, stopped at ${b.i}`).toBe(true);
@@ -61,5 +63,17 @@ describe('limbo', () => {
     const on = (c: keyof typeof DAIS): Level['route'] => [{ mode: 'ride', p: pol(DAIS[c], HEAVEN.r, 0, SEAT.y - 0.3), r: 0.5, on: 'heaven0' }, { mode: 'run', p: pol(DAIS[c], SEAT.r, 0, SEAT.y) }];
     let ok = 0; for (let q = 0; q < 12; q++) { const l = inside([...limbo.route.slice(...LEGS.family), ...on('heroes'), ...on('others'), ...on('makers'), ...limbo.route.slice(...LEGS.end)]); if (play(new Sim({ ...l, movers: l.movers.map(m => ({ ...m, phase: (m.phase ?? 0) + q * 2.3 })) }, 1), EXPERT, 1, 300).ok) ok++; } expect(ok).toBeGreaterThanOrEqual(9);
   }, 60_000);
-  it('plays every scene it owns', () => { const used = new Set(limbo.triggers.flatMap(t => t.actions).flatMap(a => a.do === 'cutscene' ? [a.id] : [])); for (const id of Object.keys(SCENES).filter(i => i.startsWith('limbo.'))) expect(used.has(id), id).toBe(true); expect(used.size).toBe(11); expect(SCENES['limbo.lofty'].shots).toHaveLength(4); });
+  const alone = (route: Level['route'], to = route.at(-1)!.p, shift = 0): Level => ({ ...limbo, spawn: { ...route[0].p, y: route[0].p.y + 0.1 }, route, winds: limbo.winds.map(w => ({ ...w, phase: w.phase + shift })), triggers: [{ id: 'there', zone: { c: { ...to, y: to.y + 0.8 }, h: { x: 2.2, y: 1.2, z: 2.2 } }, actions: [{ do: 'next', level: 'end' }] }] });
+  it('hides Orpheus where only someone who waits for still air can climb', () => { let ok = 0; for (let q = 0; q < 12; q++) if (play(new Sim(alone(orpheus.route, undefined, q * 0.37), 1), EXPERT, 1, 100).ok) ok++; expect(ok).toBeGreaterThanOrEqual(6); expect(ok).toBeLessThan(12); });
+  it('gives anyone who falls on the way back a way out of that court', () => {
+    const go = (mode: 'run' | 'climb', r: number, t: number, y: number) => ({ mode, p: pol(DOWN, r, t, y) });
+    const out: Level['route'][] = [
+      [go('run', 80.5, 4, H[4]), go('climb', PERCH.r, 0, PERCH.y), go('run', R[4] - 1.5, 0, wallTop(4))],
+      [go('run', 101, 4, H[3]), go('climb', LIDS[1].r, 0, LIDS[1].to), go('run', R[3] - 1.5, 0, wallTop(3))],
+      [go('run', 116, -2, H[2]), go('run', 119, -6, H[2]), go('climb', 123, -6, wallTop(2)), go('run', R[2] - 1.5, -6, wallTop(2))],
+      [go('run', 137, 3, H[1]), go('climb', LAST_LINE[4].r, LAST_LINE[4].t, LAST_LINE[4].y), go('run', R[1] - 1.5, 0, wallTop(1))],
+    ];
+    out.forEach((o, i) => { const q = play(new Sim(alone(o), 1), EXPERT, 1, 60); expect(q.ok, `${i} ${JSON.stringify(q)}`).toBe(true); });
+  });
+  it('plays every scene it owns', () => { const used = new Set(limbo.triggers.flatMap(t => t.actions).flatMap(a => a.do === 'cutscene' ? [a.id] : [])); for (const id of Object.keys(SCENES).filter(i => i.startsWith('limbo.'))) expect(used.has(id), id).toBe(true); expect(used.size).toBe(12); expect(SCENES['limbo.lofty'].shots).toHaveLength(4); });
 });

@@ -1,5 +1,6 @@
 import { at } from '../levels/kit.ts';
 import { APART, BALCONY, DAIS, EMPTY, H, LAST, pol, SEAT, STAIR } from '../levels/limbo/castle.ts';
+import { ORPHEUS } from '../levels/limbo/descent.ts';
 import type { Cast, Scene } from './types.ts';
 
 const V = 'Virgil', D = 'Dante';
@@ -103,10 +104,20 @@ const scenes: Scene[] = [
     ],
   },
   {
+    id: 'limbo.orpheus', canto: '4.139-141',
+    teach: { point: 'Orpheus went down alive, as Dante does, and lost what he came for by looking back.', source: 'Inferno 4.140; Ovid, Metamorphoses 10' },
+    shots: [
+      { dur: 6.5, from: pol(ORPHEUS.a, ORPHEUS.r + 6, 5, ORPHEUS.y + 2.6), to: pol(ORPHEUS.a, ORPHEUS.r + 5.4, 4, ORPHEUS.y + 2), look: pol(ORPHEUS.a, ORPHEUS.r, 0, ORPHEUS.y + 0.9), fov: 38, line: { who: D, text: 'and Orpheus saw I,', ref: [4, 140, 140] } },
+      { dur: 7, from: pol(ORPHEUS.a, ORPHEUS.r - 2.4, -1.6, ORPHEUS.y + 1.9), to: pol(ORPHEUS.a, ORPHEUS.r - 3, -1.8, ORPHEUS.y + 2.3), look: pol(ORPHEUS.a, ORPHEUS.r + 12, 3, ORPHEUS.y - 3), fov: 46 },
+    ],
+  },
+  {
     id: 'limbo.leave', canto: '4.149-151',
     teach: { point: 'The way on begins where the light ends.', source: 'Inferno 4.150-151' },
     shots: [
-      { dur: 8, from: at(STAIR.x + 5.5, 1.5, 206), to: at(STAIR.x + 4.5, 1.7, 204), look: at(STAIR.x, 2.4, 192), lookTo: at(STAIR.x + 1, 3, 180), fov: 46, line: { who: D, text: 'Another way my sapient Guide conducts me Forth from the quiet to the air that trembles;', ref: [4, 149, 150] }, cast: [virgil(STAIR.x + 0.8, 0, 197, 0, 'stand', at(STAIR.x + 0.6, 0, 195.6)), dante(STAIR.x - 0.8, 0, 200, 0, 'stand', at(STAIR.x - 0.6, 0, 198.2))] },
+      { dur: 6, from: at(STAIR.x + 5.5, 1.5, 206), to: at(STAIR.x + 4.5, 1.7, 204), look: at(STAIR.x, 2.4, 192), lookTo: at(STAIR.x + 1, 3, 180), fov: 46, line: { who: D, text: 'Another way my sapient Guide conducts me', ref: [4, 149, 149] }, cast: [virgil(STAIR.x + 0.8, 0, 197, 0, 'stand', at(STAIR.x + 0.6, 0, 195.6)), dante(STAIR.x - 0.8, 0, 200, 0, 'stand', at(STAIR.x - 0.6, 0, 198.2))] },
+      // The one look back: seven walls, and a light no wider than a hand held out.
+      { dur: 7, from: at(STAIR.x - 10, 1.3, 232), to: at(STAIR.x - 10.6, 1.6, 236), look: at(-20, 9, 170), lookTo: at(-18, 16, 170), fov: 52, line: { who: D, text: 'Forth from the quiet to the air that trembles;', ref: [4, 150, 150] }, cast: [dante(STAIR.x - 8.6, 0, 226, 0)] },
       { dur: 7.5, from: at(STAIR.x + 0.4, 3.4, 198), to: at(STAIR.x, -0.6, 191), look: at(STAIR.x, -2.6, 185), lookTo: at(STAIR.x, -2.9, 182), fov: 44, line: { who: D, text: 'And to a place I come where nothing shines.', ref: [4, 151, 151] }, cast: [virgil(STAIR.x, -4, 186.2, 0, 'stand', at(STAIR.x, -4, 184.4))] },
     ],
   },
