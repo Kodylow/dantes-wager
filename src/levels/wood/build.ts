@@ -1,15 +1,15 @@
-import type { Solid } from '../../sim/types.ts';
+import type { Mover, Solid, V3 } from '../../sim/types.ts';
 import { Kit } from '../kit.ts';
 
 /** What a solid looks like. The level draws its own matter; see src/render/props/wood. */
-export type Form = 'ground' | 'slope' | 'water' | 'floor' | 'rock' | 'cliff' | 'bank' | 'stone' | 'trunk' | 'stump' | 'log' | 'root' | 'thicket' | 'giant' | 'hidden';
+export type Form = 'ground' | 'slope' | 'water' | 'floor' | 'rock' | 'cliff' | 'bank' | 'stone' | 'trunk' | 'stump' | 'log' | 'root' | 'thicket' | 'giant' | 'bough' | 'hidden';
 /** A slope is stepped underfoot and drawn as one natural incline. */
 export interface Ramp { a: [number, number, number]; b: [number, number, number]; w: number; h: number; form: Form }
 /** A log that is upright until the player comes within `near` metres, then topples into its solid's place. */
 export interface Falls { id: string; near: number }
 
 /** What each form sounds like underfoot. */
-const SKIN: Partial<Record<Form, string>> = { ground: 'earth', slope: 'earth', hidden: 'earth', trunk: 'bark', stump: 'bark', log: 'bark', root: 'bark', thicket: 'bark', giant: 'bark' };
+const SKIN: Partial<Record<Form, string>> = { ground: 'earth', slope: 'earth', hidden: 'earth', trunk: 'bark', stump: 'bark', log: 'bark', root: 'bark', thicket: 'bark', giant: 'bark', bough: 'bark' };
 
 export class WoodKit extends Kit {
   forms: { s: Solid; form: Form }[] = []; falls: Falls[] = []; ramps: Ramp[] = [];
@@ -35,6 +35,8 @@ export class WoodKit extends Kit {
   log(x0: number, z0: number, x1: number, z1: number, y: number, w = 2.4, near = 0, id?: string) {
     const s = this.put('log', (x0 + x1) / 2, y, (z0 + z1) / 2, w, Math.hypot(x1 - x0, z1 - z0), w * 0.9, { yaw: Math.atan2(x1 - x0, z1 - z0), id }); if (near) this.falls.push({ id: s.id, near }); return s;
   }
+  /** A great bough that breathes: a platform that moves along `path` (offsets from here) and rests at each end. */
+  bough(id: string, x: number, top: number, z: number, w: number, d: number, path: V3[], o: Partial<Omit<Mover, 'id' | 'solid' | 'path'>> = {}): Mover { return this.mover(this.put('bough', x, top, z, w, d, 1.2, { id }), path, { id: `${id}-way`, pause: 1.6, speed: 2.6, ...o }); }
   /** Low root across the way, for vaulting. */
   root(x: number, base: number, z: number, w: number, h = 0.9, yaw = 0) { return this.put('root', x, base + h, z, w, 0.7, h + 0.4, { yaw }); }
   thicket(x: number, base: number, z: number, w: number, d: number, h: number, id?: string) { return this.put('thicket', x, base + h, z, w, d, h + 1, { id }); }

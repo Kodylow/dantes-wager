@@ -4,6 +4,7 @@ Plays every level as five kinds of person, photographs it, and says where it goe
 ```
 node tools/lab/run.ts lust            # five players, 20 expert seeds and 10 of each other
 node tools/lab/pictures.mjs lust      # draw calls four ways at 12 route points, a sheet of pictures, every cutscene shot
+node tools/lab/pace.ts lust           # seconds in each beat, the longest quiet stretch, what there is to do
 node tools/lab/report.ts lust         # writes shots/lab/index.html, report.md, problems.json
 ```
 Each takes `lust,dis` or `all`. In parallel, give each its own `--out` (and `--port` for pictures), and point `report.ts --in` at the folder.
@@ -12,7 +13,7 @@ Each takes `lust,dis` or `all`. In parallel, give each its own `--out` (and `--p
 |---|---|
 | expert | the route, cleanly; must finish on every seed |
 | novice | misses half the parries, notices a coming blow 0.15 s late |
-| sprinter | runs past every fight, and goes back only for one that locks the way |
+| sprinter | runs past every fight unless there is nowhere to run (a boat, a place it must hold), and goes back only for one that locks the way |
 | wanderer | strays, drops off ledges under 4 m, stands still to look |
 | masher | the route, with random buttons |
 
@@ -24,5 +25,9 @@ A problem found by a bot carries a command that replays that exact run with a ti
 On GitHub, a pull request that touches one level plays that level; a shared change plays all of them. The table is in the run's summary, and `playtest-report` holds the page.
 
 When a run ends stuck, the lab goes back to that moment and tries to walk to each nearby route point already passed. "Trapped" means none could be reached, so a person would have to reload. "Could get back" means only the bot was lost.
+
+**Pacing** is for lengthening a level without padding it. A beat is the time spent under one line of objective. "Nothing new" means no scene, objective, hint, first sight of a group of enemies, guardian's beat, power given or taken, siege or chase that this player had not met before. The bots skip scenes, whose length is given apart, and never stop to look, so a person takes longer. A door or a bridge that opens is not counted as new, because the lab cannot tell it from a switch nobody sees.
+
+A run is "lost" after five minutes outside a fight without a new route point or a new beat from a guardian.
 
 Limits: a level the bot cannot see how to play looks broken; frame rate is not measured, because the browser here draws in software; nothing can say it is fun.
