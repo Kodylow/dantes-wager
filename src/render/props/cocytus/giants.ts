@@ -1,9 +1,9 @@
 import { type BufferGeometry, CatmullRomCurve3, Color, DynamicDrawUsage, Euler, Group, InstancedMesh, type Material, Matrix4, Mesh, PlaneGeometry, Quaternion, TubeGeometry, Vector3 } from 'three/webgpu';
 import { MeshBasicNodeMaterial, DoubleSide } from 'three/webgpu';
-import { smoothstep as ss, uv } from 'three/tsl';
+import { color as tint, positionWorld as pw, smoothstep as ss, uv } from 'three/tsl';
 import type { OnScreen, Tick } from '../types.ts';
 import type { V3 } from '../../../sim/types.ts';
-import { ANTAEUS, EPHIALTES, LAKE, local, NIMROD, PALM, polar, RIM, SET_DOWN, yawAt } from '../../../levels/cocytus/plan.ts';
+import { ANTAEUS, BRIAREUS, EPHIALTES, LAKE, local, NIMROD, PALM, polar, RIM, SET_DOWN, yawAt } from '../../../levels/cocytus/plan.ts';
 import { STOOP } from '../../../story/cocytus.ts';
 import { add, block, cut, egg, fbm, type Field, join, limb, noise, type Part, skinField } from './sculpt.ts';
 import { giant, horn, iron } from './matter.ts';
@@ -130,8 +130,11 @@ function antaeus(ticks: Tick[]) {
 /** The others, "around the bank": too far off to be anything but towers. */
 function crowd() {
   const geo = once('far', () => { const f = join([...trunk().filter(p => !p.cut), ...armDown(1), ...armDown(-1), ...skull().filter(p => !p.cut), ...mane(5, 4), ...[-1, 1].map(s => add(limb([s * 2.7, -5, 0], [s * 3.3, -28, 0], 2.9, 1.6), 0.8))]); return skinField(f, [-11, -29, -6], [11, 22, 7], 0.9); });
-  const spots = [[192, 1.05], [224, 1.12], [262, 0.95], [304, 1.08], [331, 1]], m = new InstancedMesh(geo, giant, spots.length);
-  spots.forEach(([a, s], i) => { const p = polar(a, 103); m.setMatrixAt(i, new Matrix4().compose(new Vector3(p.x, -1, p.z), new Quaternion().setFromEuler(new Euler(0, yawAt(a) + Math.sin(i * 5) * 0.4, 0)), new Vector3(s, s, s))); }); return m;
+  const spots = [[192, 1.05], [224, 1.12], [262, 0.95], [304, 1.08]], m = new InstancedMesh(geo, giant, spots.length);
+  spots.forEach(([a, s], i) => { const p = polar(a, 103); m.setMatrixAt(i, new Matrix4().compose(new Vector3(p.x, -1, p.z), new Quaternion().setFromEuler(new Euler(0, yawAt(a) + Math.sin(i * 5) * 0.4, 0)), new Vector3(s, s, s))); });
+  // Briareus, whom Dante asks to see and is not shown (31.97-105): an outline that never gets nearer than the fog.
+  const mat = new MeshBasicNodeMaterial(); mat.fog = false; mat.colorNode = tint(0x25313b).mul(ss(-34, 24, pw.y).mul(0.2).oneMinus()); const b = new Mesh(geo, mat), p = polar(BRIAREUS.a, BRIAREUS.r); b.position.set(p.x, 0, p.z); b.rotation.y = yawAt(BRIAREUS.a) + 0.35; b.scale.setScalar(1.35);
+  const g = new Group(); g.add(m, b); return g;
 }
 
 /** The horn's breath made visible: frost torn sideways along the rim while the gust blows. */

@@ -1,6 +1,6 @@
 import type { V3 } from '../sim/types.ts';
 import type { Cast, Line, Pose, Scene, Shot } from './types.ts';
-import { ALBERIGO, ANTAEUS, BOCCA, BROTHERS, EPHIALTES, HOLE, LAKE as L, local, MEW, PALM, polar, SET_DOWN } from '../levels/cocytus/plan.ts';
+import { ALBERIGO, ANTAEUS, BOCCA, BRIAREUS, BROTHERS, EPHIALTES, HOLE, LAKE as L, local, MEW, PALM, polar, SET_DOWN } from '../levels/cocytus/plan.ts';
 
 const at = (x: number, y: number, z: number): V3 => ({ x, y, z });
 const say = (who: string, c: number, a: number, b: number, text: string): Line => ({ who, text, ref: [c, a, b] });
@@ -33,12 +33,12 @@ const nimrod: Scene = {
 };
 
 // --- the crown of Ephialtes, for those who climb it ---
-const c = EPHIALTES.a, cD = local(c, -0.4, 104.6, 20.6), cV = local(c, 0.9, 104, 20.6), far = local(c, 60, -60, 6);
+const c = EPHIALTES.a, cD = local(c, -0.4, 104.6, 20.6), cV = local(c, 0.9, 104, 20.6), far = polar(BRIAREUS.a, BRIAREUS.r);
 const briareus: Scene = {
   id: 'cocytus-briareus', canto: 'Canto XXXI', teach: { point: 'Dante asks to see the greatest of the giants and is refused. From the height of pride there is only more dark.', source: 'Inferno 31.97–105' },
   shots: [
     shot(8, local(c, -2.6, 108, 22.8), local(c, -2, 107.4, 22.9), local(c, 0.6, 100, 21.4), local(c, 0.6, 100, 21.4), { fov: 46, cast: [cast('dante', cD, far), cast('virgil', cV, far)], line: say('Dante', 31, 97, 99, 'If possible, I should wish That of the measureless Briareus These eyes of mine might have experience.') }),
-    shot(9, local(c, 2, 103, 23), local(c, 3, 98, 23.6), local(c, 40, 20, 8), local(c, 46, 10, 6), { fov: 34, line: say('Virgil', 31, 103, 105, 'Much farther yon is he whom thou wouldst see, And he is bound, and fashioned like to this one, Save that he seems in aspect more ferocious.') }),
+    shot(9, local(c, 2, 103, 23), local(c, 3, 98, 23.6), { ...polar(BRIAREUS.a, BRIAREUS.r), y: 12 }, { ...polar(BRIAREUS.a, BRIAREUS.r), y: 13 }, { fov: 24, line: say('Virgil', 31, 103, 105, 'Much farther yon is he whom thou wouldst see, And he is bound, and fashioned like to this one, Save that he seems in aspect more ferocious.') }),
     shot(5, local(c, 0.4, 112, 21.4), local(c, 0.4, 114, 21.2), local(c, 0.2, 104, 21.6), local(c, 0.2, 104, 21.6), { fov: 38, cast: [cast('dante', cD, far), cast('virgil', cV, far)] }),
   ],
 };

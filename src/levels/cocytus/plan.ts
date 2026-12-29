@@ -4,7 +4,7 @@ import { Kit } from '../kit.ts';
 /** Shared measurements for Cocytus, used by the level, its scenes and its set dressing.
  *  The well is a ring round the world origin. `a` is degrees round it: 0 is where Dante arrives (+Z), growing to his left (31.83). */
 export const RIM = 110, LAKE = -34;
-export const NIMROD = { a: 0, r: 102 }, EPHIALTES = { a: 55, r: 105 }, ANTAEUS = { a: 98, r: 95 };
+export const NIMROD = { a: 0, r: 102 }, EPHIALTES = { a: 55, r: 105 }, ANTAEUS = { a: 98, r: 95 }, BRIAREUS = { a: 334, r: 103 };
 /** Where the hand rests on the rim, and where it sets you down. */
 export const PALM = { a: 98, r: 106.4, y: 0.5 }, SET_DOWN = { a: 109, r: 92 };
 export const HOLE = { a: 243, r: 66 }, ALBERIGO = { a: 298, r: 33 }, BOCCA = { a: 214, r: 58.5 }, BROTHERS = { a: 87, r: 87 };

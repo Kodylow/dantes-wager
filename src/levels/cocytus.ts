@@ -46,7 +46,7 @@ k.part(E, 14, 17, 111, 113.6, -0.9, 0.3); k.part(E, 9, 11.8, 111, 113.6, -0.4, 0
 const eph = (x: number, r: number, y: number, mode: 'run' | 'climb' | 'leap' = 'run') => { const p = local(E, x, r); k.go(mode, p.x, y, p.z); };
 eph(15.5, 112.4, 0.3); eph(10.4, 112.4, 0.8);
 k.part(E, 0.5, 7, 109, 114, -1, 1); eph(4.6, 112.7, 1);                       // the apron of the margin
-k.part(E, -6.4, 6.4, 106, 111.2, -30, 5.6, { climb: true }); eph(4.4, 110.4, 5.6, 'climb');   // the arm pinioned in front (31.87)
+k.part(E, -6.4, 6.4, 106, 110.9, -30, 1); k.part(E, -6.4, 6.4, 106, 111.2, 1, 5.6, { climb: true }); eph(4.4, 110.4, 5.6, 'climb');   // the arm pinioned in front (31.87)
 eph(-3.6, 110.4, 5.6);
 k.part(E, -6, 6, 103, 109.4, 0, 9.4, { climb: true }); eph(-3.8, 108.7, 9.4, 'climb');        // the chain's upper gyres
 eph(4.2, 108.7, 9.4);
@@ -100,7 +100,7 @@ k.arc(186, 66, L + 5.6, 6, 9, { m: 'ice', climb: true, h: 7 }); k.to('climb', 18
 for (const [a, r, y] of [[193.6, 68, 5.2], [200.4, 64.6, 5.8], [207.4, 67.4, 5]]) { k.arc(a, r, L + y, 3.6, 4, { m: 'ice', h: y + 1 }); k.to('run', a, r, L + y); }
 k.arc(215, 68, L + 5.6, 5, 5, { m: 'ice', climb: true, h: 7 }); k.to('run', 215, 68, L + 5.6);
 k.arc(222.6, 65, L + 5, 3.6, 4, { m: 'ice', h: 6 }); k.to('run', 222.6, 65, L + 5);
-k.arc(231, 66, L + 5.4, 5, 26, { m: 'ice', h: 7 }); k.to('run', 231, 66, L + 5.4);
+k.arc(231, 66, L + 5.4, 5, 26, { m: 'ice', climb: true, h: 7 }); k.to('run', 231, 66, L + 5.4);
 foe('d1', 'brute', polar(196, 60, L), 0, 'antenora', { patrol: [polar(192, 60, L), polar(208, 60, L)] }); foe('d2', 'brute', polar(210, 74, L), 0, 'antenora', { patrol: [polar(222, 73.5, L), polar(196, 74, L)] }); foe('d3', 'umbra', polar(204, 71.5, L), 0, 'antenora', { patrol: [polar(203, 60, L), polar(204, 73, L)] });
 for (const [a, r] of [[190, 73], [198, 57], [202, 76], [206, 58], [211, 62.5], [217, 74.6], [219, 58.5], [225, 71], [226, 60], [237, 58], [238.6, 73], [249, 74], [252, 60.5]]) head(a, r);
 k.to('run', 235.4, 66, L);
