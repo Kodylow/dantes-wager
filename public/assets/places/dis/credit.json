@@ -67,5 +67,5 @@
    "licence": "CC0-1.0"
   }
  ],
- "changes": "The scans were turned into distance fields, joined, folded and worn into one body, three faces and the dead, and their light baked (tools/places/judecca.py). The pictures were reduced to heights and slopes (tools/places/judecca_pack.py). The ice, the lake and the wall of the pit are ours."
+ "changes": "The scans were turned into distance fields, joined, folded and worn into one body, three faces and the dead, and their light baked (tools/places/judecca.py). The pictures were reduced to heights and slopes (tools/places/judecca_pack.py). The ice, the lake, the wall of the pit, the cave and the shaft are ours."
 }

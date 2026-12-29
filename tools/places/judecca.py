@@ -126,7 +126,7 @@ def head():
         e = smin(e, ball(lx, ly, lz, (0, 2, -4), (15, 20, 12)), 2)
         maw = ball(lx, ly, lz, (0, -8.6, 13), (5.6, 4.4, 9)); e = -smin(-e, maw, 1.2); out = smin(out, e, 3.0); tint.append((yaw, off))
     out = smin(out, limb(x, y, z, (0, -36, -5), (0, -8, -4), 13.5, 13), 5); out = out + 0.28 * np.maximum(0, fbm(x, y, z, (.3, .16, .3), 4, True) - .3) + .1 * fbm(x, y, z, .7, 3)
-    vv, ff = g.skin(out.astype('f4'), 4000); vv, ff = thin(vv, ff, 100000); nn = normals(vv, ff); finish('head', g, out, vv, ff, nn, .3)
+    vv, ff = g.skin(out.astype('f4'), 4000); vv, ff = thin(vv, ff, 100000); nn = normals(vv, ff); finish('head', g, out, vv, ff, nn, .3); vv, ff = thin(vv, ff, 24000); finish('headfar', g, out, vv, ff, normals(vv, ff), .3)   # and as he is seen across the lake
 
 # ---- the ice
 def boxes(): return [s for s in L['solids'] if s['m'] == 'ice' and s['c'][1] + s['h'][1] > 0.9 and not (246 < s['c'][2] < 263.4 and s['c'][1] - s['h'][1] < -3 and abs(s['c'][0]) < 39) and not (s['h'][0] > 40 and s['c'][1] + s['h'][1] < .1)]
