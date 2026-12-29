@@ -24,6 +24,8 @@ const weigh = async ([brief, moving, only]) => {
     parts.set('work: ground survey (CPU)', () => swap(field, 'survey', none)); parts.set('work: small fires', () => swap(e.hearths, 'step', none)); if (e.blaze) parts.set('work: great fire', () => swap(e.blaze, 'step', none));
     parts.set('work: matter and casts (CPU)', () => swap(e.loose, 'draw', none));
   }
+  // What is done to the finished picture. Each keeps the last thing it drew, so only its own cost goes.
+  (g.post.parts ?? []).forEach((q, i) => { if (i && q.updateBefore) parts.set(`after: ${i} ${q.constructor.name}${q.name ? ` ${q.name}` : ''}`, () => swap(q, 'updateBefore', none)); }); parts.set('after: all of it, and the picture drawn plain', () => swap(g.post.rp, 'render', () => g.r.render(scene, g.post.cam)));
   parts.set('work: shadows', () => swap(g.stage.sun.shadow, 'autoUpdate', false));
   // The final image, and what the surfaces cost: the same scene with one plain material on everything, and with a quarter of the pixels.
   const { SETTINGS } = await import('/src/render/post/quality.ts'), H = { ...SETTINGS.high }, redo = o => { Object.assign(SETTINGS.high, H, o); g.post.setQuality('low'); g.post.setQuality('high'); }, set = o => () => { redo(o); return () => redo({}); };

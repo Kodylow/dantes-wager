@@ -10,7 +10,8 @@ export type BeatKind = 'start' | 'catch' | 'crack' | 'take' | 'stab' | 'pierce' 
 export interface Beat {
   at: number; kind: BeatKind; /** Sim ticks for which both are held. */ ticks: number;
   /** Share of full speed, and for how many of the game's own seconds from here. */ slow?: readonly [number, number];
-  /** What is taken off at this moment. The sim gives the body these when `at` is `kill`. */ lost?: readonly Lost[];
+  /** What the second foe loses, if this is when it dies. */ lost2?: readonly Lost[];
+  /** What is taken off at this moment. The sim gives the body these when `at` is `kill`; before that they come off a man who still lives. */ lost?: readonly Lost[];
   /** Where it happens: a bone of one of them, or the point of a sword. */ on?: string;
   /** Which way the blood goes, on the stage. */ way?: P3;
 }
@@ -27,6 +28,8 @@ export interface Verdict { says: readonly string[]; blow?: number; after?: true 
 export interface Execution {
   dur: number; kill: number; gap: number; stops: readonly { at: number; ticks: number }[]; beats: readonly Beat[]; shots: readonly Shot[]; verdict?: Verdict;
   /** Where the hero has got to, on the stage, and degrees he has turned to his left. */ end: P3;
+  /** How far behind the foe's starting place the stone, or the drop, must be. The sim slides the foe a little so that it is. */ wall?: number; edge?: number;
+  /** Another foe held through it: where on the stage and which way it is turned, degrees to its left from facing him, and when it dies. It plays `finish/<id>/foe2`. */ second?: { at: P3; dies: number };
   on: readonly FoeKind[]; /** Clear floor needed about the foe, in metres. */ room: number; /** All of these, or it is not offered. `behind` and `lying` are never offered to those that do not ask for them. */ when?: readonly When[]; /** The streak must stand at least so high, 0 to 3. */ tier?: number;
 }
 /** The stops are the beats that have `ticks`. */

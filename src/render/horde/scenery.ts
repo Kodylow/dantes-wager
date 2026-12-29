@@ -1,4 +1,5 @@
 import { BufferGeometry, Euler, Float32BufferAttribute, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshStandardNodeMaterial, Quaternion, ShapeUtils, SRGBColorSpace, TextureLoader, Vector2, Vector3, type MeshStandardMaterial, type Object3D, type Scene, type Texture } from 'three/webgpu';
+import { grain } from './grain.ts';
 import * as TSL from 'three/tsl';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -6,7 +7,6 @@ import type { Prop, PropKind } from '../../sim/horde/horde.ts';
 import type { V3 } from '../../sim/types.ts';
 import { readScan, type Scanned } from '../skins/scans.ts';
 import type { Piece, Wreck } from './wreck.ts';
-import { mx_noise_float } from '../noise.ts';
 // TSL's published types do not follow long chains; see post/nodes.ts.
 type N = any; const { attribute, color, float, max, mix, positionLocal, select, smoothstep, texture, uv, vec3 } = TSL as unknown as Record<keyof typeof TSL, N>, TBN = (TSL as unknown as { TBNViewMatrix: N }).TBNViewMatrix;
 
@@ -112,7 +112,7 @@ function stoneMould(): { g: BufferGeometry; mid: P2[]; size: P2[] } {
 // ---- what they are made of ----
 /** A scan on the piece's own surface, laid by its uv in metres, under the colour each part was given. `which` picks one of several shapes that share a draw call. */
 function stuff(scan: Scanned, o: { base: number; worn: number; size: number; deep: number; rough: number; metal?: number; rust?: number; painted?: boolean }): MeshStandardNodeMaterial {
-  const m = new MeshStandardNodeMaterial(), mine = attribute('mine', 'vec4'), turned = mine.x.greaterThan(7.5), way = select(turned, -1, 1), t = uv().mul(way).add(mine.yz), slow = mx_noise_float(vec3(t.mul(5), mine.y.mul(9))).mul(0.5).add(0.5), q = readScan(scan, vec3(t, 0), vec3(0, 0, 1), slow, o.size);
+  const m = new MeshStandardNodeMaterial(), mine = attribute('mine', 'vec4'), turned = mine.x.greaterThan(7.5), way = select(turned, -1, 1), t = uv().mul(way).add(mine.yz), slow = grain(vec3(t.mul(5), mine.y.mul(9)) as N) as N, q = readScan(scan, vec3(t, 0), vec3(0, 0, 1), slow, o.size);
   const lum = q.c.dot(vec3(0.3, 0.59, 0.11)), base = mix(color(o.base), color(o.worn), smoothstep(0.35, 0.8, slow)), rust = o.rust ? smoothstep(0.42, 0.7, slow.add(lum.sub(1).mul(-0.35))).mul(o.rust) : float(0);
   m.positionNode = select(attribute('which', 'float').sub(select(turned, mine.x.sub(8), mine.x)).abs().lessThan(0.5), positionLocal, vec3(0, -900, 0)); m.colorNode = mix(base, color(0x54270f), rust).mul(mix(vec3(lum), q.c, 0.45)).mul(attribute('tone', 'vec3')).mul(mine.w);
   if (o.painted) { // Black bands and a running zigzag, worn thin.
@@ -203,7 +203,7 @@ export class Scenery {
   static load(): Promise<void> { return asked ??= pour(); }
   /** What burst since the last `update`. */
   readonly bursts: Burst[] = [];
-  private things: Thing[] = []; private meshes = new Map<Mould, InstancedMesh>(); private chips: { thing: Thing; list: Chip[] }[] = []; private live = new Set<Chunk>(); private flying: Chip[] = []; private scene: Scene; private wreck: Wreck; private seven = new Float64Array(7); private r = rng(99); private pending: Burst[] = [];
+  private things: Thing[] = []; readonly meshes = new Map<Mould, InstancedMesh>(); private chips: { thing: Thing; list: Chip[] }[] = []; private live = new Set<Chunk>(); private flying: Chip[] = []; private scene: Scene; private wreck: Wreck; private seven = new Float64Array(7); private r = rng(99); private pending: Burst[] = [];
   constructor(scene: Scene, wreck: Wreck, places: Place[]) {
     if (!casts) throw new Error('scenery: await Scenery.load() first'); this.scene = scene; this.wreck = wreck; const rows = new Map<Mould, Bit[]>(), give = (b: Bit) => { const l = rows.get(b.mould) ?? []; rows.set(b.mould, l); b.row = l.length; l.push(b); };
     places.forEach((place, i) => {

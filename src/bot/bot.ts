@@ -80,7 +80,10 @@ export class Bot {
       if (blows && lip(1.7)) inp.jump = this.n % 10 === 0;
     } else if (P.state === 'air') this.lull = false;
     inp.sprint = d > 2.2 || dy > 0.5 || (next !== undefined && wp.mode === 'climb');
-    if (this.stuck > 1.5 || dy > 1.1 && d < 2.5) inp.jump = this.n % 30 < 2;
+    // The brink of a great leap that leads away from where he is going: he steps back from it, and goes down another side.
+    const leap = this.stuck > 0.3 && P.state === 'ground' ? s.level.leaps.find(l => inZone(P.p, l.zone) && hdist(l.to, wp.p) > d + 4) : undefined;
+    if (leap) { const x = P.p.x - leap.to.x, z = P.p.z - leap.to.z, l = Math.hypot(x, z) || 1; inp.mx = x / l; inp.mz = z / l; inp.sprint = inp.jump = false; }
+    else if (this.stuck > 1.5 || dy > 1.1 && d < 2.5) inp.jump = this.n % 30 < 2;
     this.footing(inp);
     if (P.state === 'ground' && this.scorched(inp.mx, inp.mz)) this.hold(inp);
     if (P.state === 'ground') this.dodgeWeights(inp);
