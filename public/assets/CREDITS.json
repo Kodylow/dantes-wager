@@ -1,5 +1,13 @@
 [
   {
+    "file": "places/heresy/*",
+    "title": "Cracked Concrete (relief of the carved tombs)",
+    "author": "Dimitrios Savva",
+    "source": "https://polyhaven.com/a/cracked_concrete",
+    "licence": "CC0-1.0",
+    "changed": "Its relief laid on tombs we carved, broke and lit in Blender with tools/places/heresy.py"
+  },
+  {
     "file": "places/arena/*",
     "title": "Monastery Stone Floor (paving)",
     "author": "Amal Kumar",
