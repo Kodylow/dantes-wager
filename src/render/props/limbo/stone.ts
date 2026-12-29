@@ -1,6 +1,6 @@
 /** The castle itself, drawn from the same blocks the player stands on. */
 import { Group, Mesh, MeshStandardNodeMaterial } from 'three/webgpu';
-import { float, length, mix, mx_noise_float, output, positionLocal, positionWorld, smoothstep, vertexColor, vec3, vec4 } from 'three/tsl';
+import { float, length, mix, mx_noise_float, normalView, output, positionLocal, positionViewDirection, positionWorld, smoothstep, time, vertexColor, vec3, vec4 } from 'three/tsl';
 import { H, LIP, looks, ORBIT, ORGAN, pol, R, ROSTRA, STAIR, STAR, SUN, wallTop, type Look } from '../../../levels/limbo/castle.ts';
 import { Mass, rgb, shade, type Rand, type RGB } from './mass.ts';
 import { open } from './view.ts';
@@ -19,6 +19,9 @@ export const stoneMat = (at: typeof positionWorld = positionWorld) => {
 };
 const bronzeMat = () => { const m = new MeshStandardNodeMaterial({ roughness: 0.42, metalness: 0.55 }); m.colorNode = vertexColor().rgb.mul(mx_noise_float(positionWorld.mul(1.7)).mul(0.35).add(0.9)); return m; };
 const lampMat = () => { const m = new MeshStandardNodeMaterial({ color: 0, roughness: 1 }); m.emissiveNode = vertexColor().rgb.mul(3.2); return m; };
+
+/** The Sun: dull at the limb and mottled, a lamp that is only a lamp. */
+const sunMat = () => { const m = new MeshStandardNodeMaterial({ color: 0, roughness: 1 }), n = mx_noise_float(positionLocal.mul(1.3).add(vec3(0, time.mul(0.12), 0))).mul(0.5).add(0.5), f = normalView.dot(positionViewDirection).clamp(0, 1); m.emissiveNode = mix(vec3(0.42, 0.09, 0.015), vec3(1.7, 0.85, 0.24), f.mul(f).mul(mix(float(0.45), float(1.1), n))); return m; };
 
 /** Blind arches in each wall segment: how many, by ring. The first wall is left blank for the letters. */
 const ARCHES = [0, 0, 2, 1, 4, 5, 3, 1];
@@ -50,7 +53,7 @@ export function castle(rand: Rand) {
         const pitch = W / Math.max(1, n), aw = Math.min(pitch * 0.32, 3.4), spring = Math.min(crest - aw - 1.6, foot + (crest - foot) * 0.62), arch = (x: number) => { const i = Math.floor((x + hx) / pitch); return x + hx - (i + 0.5) * pitch; };
         const inside = (x: number, y: number) => { if (!n) return false; const u = Math.abs(arch(x)); return u < aw && (y < spring || Math.hypot(u, y - spring) < aw); };
         sides(w => {
-          face.ashlar(-w / 2, w / 2, foot, crest, 0, 2.9, 1.42, rand, c, (x, y) => { if (y < foot + 1.6) return { d: 0.14, k: 0.8 }; if (inside(x, y)) return { d: -0.03, k: 0.28 }; return null; });
+          face.ashlar(-w / 2, w / 2, foot, crest, 0, 3.2, 1.6, rand, c, (x, y) => { if (y < foot + 1.6) return { d: 0.14, k: 0.8 }; if (inside(x, y)) return { d: -0.03, k: 0.28 }; return null; });
           for (let i = 0; i < n; i++) { const cx = -w / 2 + (i + 0.5) * w / n, N = 9; for (let j = 0; j < N; j++) { const p = (q: number, r: number, z: number) => [cx + Math.cos(q) * r, spring + Math.sin(q) * r, z], q0 = Math.PI * (j + 0.05) / N, q1 = Math.PI * (j + 0.95) / N, r0 = aw - 0.35, r1 = aw + 0.75, z = 0.3 + (j === 4 ? 0.12 : 0), k = shade(PALE, 0.6 + rand() * 0.25); face.quad(p(q1, r0, z), p(q0, r0, z), p(q0, r1, z), p(q1, r1, z), k); face.quad(p(q0, r1, 0), p(q1, r1, 0), p(q1, r1, z), p(q0, r1, z), k); face.quad(p(q1, r0, 0), p(q0, r0, 0), p(q0, r0, z), p(q1, r0, z), shade(k, 0.6)); }
             for (const e of [-1, 1]) { face.box(cx + e * (aw + 0.2), (foot + spring) / 2, 0.12, 0.42, (spring - foot) / 2, 0.14, shade(PALE, 0.55), 'zy'); face.box(cx + e * (aw + 0.2), spring - 0.1, 0.2, 0.6, 0.18, 0.24, shade(PALE, 0.7), 'z'); } }
           // Corner buttress, stepping back as it rises.
@@ -187,7 +190,7 @@ export function castle(rand: Rand) {
 
   const g = new Group(), stone = stoneMat(), add = (m: Mass, mat: MeshStandardNodeMaterial, cast: boolean, smooth = false) => { const o = new Mesh(m.build(smooth), mat); o.castShadow = cast; o.receiveShadow = true; o.frustumCulled = false; g.add(o); };
   add(back, stone, true); add(face, stone, false); add(bronze, bronzeMat(), true, true); add(round, stone, true, true); add(lamp, lampMat(), false, true);
-  const own = stoneMat(positionLocal), glow = lampMat(), parts = turning.map(t => {
+  const own = stoneMat(positionLocal), glow = sunMat(), parts = turning.map(t => {
     const o = new Group(); for (const [m, mat, smooth] of [[t.flat, own, false], [t.round, own, true], [t.lamp, glow, true]] as const) if (m.triangles) { const q = new Mesh(m.build(smooth), mat); q.castShadow = mat === own; q.receiveShadow = true; o.add(q); }
     g.add(o); return { ...t, o };
   });

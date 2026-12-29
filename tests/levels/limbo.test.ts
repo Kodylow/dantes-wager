@@ -9,6 +9,12 @@ import { NO_INPUT, type Level } from '../../src/sim/types.ts';
 const upTo = (id: string, extra: Level['triggers'] = []): Level['triggers'] => [...limbo.triggers.filter(t => t.id === id), ...extra];
 describe('limbo', () => {
   it('is finished on 20 of 20 seeds without a death', () => { for (let s = 1; s <= 20; s++) { const r = play(new Sim(limbo, s), EXPERT, s); expect(r.ok && r.deaths === 0, JSON.stringify(r)).toBe(true); } }, 120_000);
+  it('is finished wherever the sighs and the planets are in their rounds', () => {
+    for (let q = 0; q < 24; q++) {
+      const l: Level = { ...limbo, winds: limbo.winds.map(w => ({ ...w, phase: q * 0.37 % 4.4 })), movers: limbo.movers.map((m, i) => ({ ...m, phase: (m.phase ?? 0) + q * 1.31 + i * q * 0.77 })) }, r = play(new Sim(l, 1), EXPERT, 1);
+      expect(r.ok && r.deaths === 0, `${q} ${JSON.stringify(r)}`).toBe(true);
+    }
+  }, 120_000);
   it('has no enemies and no anger', () => { expect(limbo.enemies).toHaveLength(0); expect(limbo.ire).toBe(false); });
   it('needs the wind: the organ cannot be crossed in still air', () => { const r = play(new Sim({ ...limbo, winds: [] }, 1), EXPERT, 1, 400); expect(r.ok).toBe(false); }, 60_000);
   it('has a secret that can be climbed to', () => {
