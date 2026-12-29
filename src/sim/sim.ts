@@ -150,7 +150,7 @@ export class Sim {
       this.movers.push(st); this.tracks.set(m.solid, { track, m: st }); this.world.place(m.solid, c);
     }
     this.ground = new Ground(level.tinder, seed);
-    this.matter = new Matter({ world: this.world, ground: this.ground, windAt: p => this.windAt(p), cold: p => level.colds.some(z => this.isOn(z.id) && inZone(p, z.zone) && !z.warm.some(w => inZone(p, w))), marks: () => { const P = this.player, safe = P.state === 'dead' || P.state === 'move' || P.state === 'dive' || P.state === 'dodge' && P.t > T.iFrom && P.t < T.iTo; return [{ id: 'hero', p: P.p, r: T.radius, h: T.height, safe }, ...this.fight.live().map(e => ({ id: e.id, p: e.p, r: T.enemy[e.spawn.kind].r, h: T.height }))]; } }, level.springs, seed);
+    this.matter = new Matter({ world: this.world, ground: this.ground, windAt: p => this.windAt(p), cold: p => level.colds.some(z => this.isOn(z.id) && inZone(p, z.zone) && !z.warm.some(w => inZone(p, w))), marks: () => { const P = this.player, safe = P.state === 'dead' || P.state === 'move' || P.state === 'dive' || P.state === 'dodge' && P.t > T.iFrom && P.t < T.iTo; return [{ id: 'hero', p: P.p, r: T.radius, h: T.height, safe }, ...this.fight.live().map(e => ({ id: e.id, p: e.p, r: T.enemy[e.spawn.kind].r, h: T.height }))]; } }, level.springs, seed, level.water);
     this.rites = new Rites(this); this.source = this.rites;
     this.hazards = level.hazards.map(h => ({ id: h.id, hazard: h, phase: 'rest', left: 0 })); this.burn(false);
     this.sieges = level.sieges.map(x => ({ id: x.id, siege: x, on: false, t: 0, wave: 0, next: 0 }));
@@ -367,7 +367,7 @@ export class Sim {
       if (heavy || light) { this.buf.heavy = this.buf.attack = 0; const sneak = P.state === 'ground' ? this.takedown() : null; if (sneak) this.pounce(sneak); else this.fight.begin(heavy, dx, dz, inp.sprint); if ((P.state as PlayerState) === 'move') return; }
     }
     if (P.state === 'ground') {
-      const f = this.surfaceAt(P.p), ice = f?.kind === 'ice', slow = (f ? f.slow ?? (f.kind === 'mire' ? T.mire.slow : f.kind === 'river' ? T.river.slow : 1) : 1) * (1 - P.cold * T.cold.slow) * (1 - P.sink * 0.6) * (P.hand ? T.hand.pace : 1) * this.rites.arsenal.slow('hero');
+      const f = this.surfaceAt(P.p), ice = f?.kind === 'ice', slow = (f ? f.slow ?? (f.kind === 'mire' ? T.mire.slow : f.kind === 'river' ? T.river.slow : 1) : 1) * (1 - P.cold * T.cold.slow) * (1 - P.sink * 0.6) * (P.hand ? T.hand.pace : 1) * (1 - Math.min(0.5, (this.matter.current(P.p)?.deep ?? 0) * 0.7)) * this.rites.arsenal.slow('hero');
       const held = inp.sprint ? undefined : this.fight.foe(P.lock), sp = (inp.sprint ? T.sprint : held ? T.lock.walk : T.walk) * slow, acc = (ice ? dx || dz ? T.ice.accel : T.ice.brake : T.accel) * DT;
       P.vel.x = approach(P.vel.x, dx * sp * mag, acc); P.vel.z = approach(P.vel.z, dz * sp * mag, acc);
       if (held) P.yaw = turn(P.yaw, yawOf(held.p.x - P.p.x, held.p.z - P.p.z), T.turn * DT); else if (dx || dz) P.yaw = turn(P.yaw, yawOf(dx, dz), T.turn * DT);
@@ -405,7 +405,7 @@ export class Sim {
   private integrate() {
     const P = this.player, grounded = P.state !== 'air', prevY = P.p.y;
     if (grounded) {
-      const w = this.windAt(P.p), f = this.surfaceAt(P.p), flow = f?.kind === 'river' ? f.flow : undefined; P.inWind = !!(w.x || w.z);
+      const w = this.windAt(P.p), f = this.surfaceAt(P.p), run = this.matter.current(P.p), flow = f?.kind === 'river' ? f.flow : run ? { x: run.x * Math.min(0.6, run.deep), z: run.z * Math.min(0.6, run.deep) } : undefined; P.inWind = !!(w.x || w.z);
       // Feet hold at a brink: wind on the ground hampers, but never carries anyone over a deadly edge.
       if (P.inWind) { const l = Math.hypot(w.x, w.z), g = this.world.ground(P.p.x + w.x / l * 0.5, P.p.z + w.z / l * 0.5, P.p.y + T.step, 0.05); if (!g || g.y < P.p.y - 5) w.x = w.z = 0; }
       P.p.x += (P.vel.x + w.x * 0.12 + (flow?.x ?? 0)) * DT; P.p.z += (P.vel.z + w.z * 0.12 + (flow?.z ?? 0)) * DT;

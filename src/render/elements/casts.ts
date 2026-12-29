@@ -4,7 +4,7 @@ import type { V3 } from '../../sim/types.ts';
 import { fwd, rng } from '../../sim/math.ts';
 import { drawn, glaze, strip } from '../fx/env.ts';
 import { noiseTexture } from '../fx/noise.ts';
-import { skin } from '../materials.ts';
+import { broken, STONES, stoneSkin } from './stone.ts';
 import { tsl, type N } from '../post/nodes.ts';
 import type { Stamp } from './field.ts';
 import { clock } from './ground.ts';
@@ -22,20 +22,21 @@ export interface Hands { flame(h: Hearth): void; stamp(s: Stamp): void; lamp(p: 
 const ROCKS = 220;
 /** Jagged stones of one stuff in one draw. Some are placed by hand each frame; loose ones fall, bounce and lie until they sink away. */
 class Rubble {
-  readonly mesh: InstancedMesh; private n = 0; private m = new Matrix4(); private q = new Quaternion(); private p = new Vector3(); private s = new Vector3(); private axis = new Vector3();
-  private loose: { p: Vector3; v: Vector3; q: Quaternion; spin: Vector3; s: Vector3; t: number; life: number; floor: number }[] = []; private rand = rng(4001);
-  constructor(material: Material, ice: boolean) { this.mesh = new InstancedMesh(shard(ice), material, ROCKS); this.mesh.name = ice ? 'el:shards' : 'el:rubble'; this.mesh.instanceMatrix.setUsage(DynamicDrawUsage); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.count = 0; }
-  begin() { this.n = 0; }
-  put(x: number, y: number, z: number, sx: number, sy: number, sz: number, yaw: number, lean = 0, roll = 0) { if (this.n >= ROCKS) return; this.q.setFromAxisAngle(this.axis.set(0, 1, 0), yaw); if (lean) this.q.multiply(Q.setFromAxisAngle(this.axis.set(1, 0, 0), lean)); if (roll) this.q.multiply(Q.setFromAxisAngle(this.axis.set(0, 0, 1), roll)); this.m.compose(this.p.set(x, y, z), this.q, this.s.set(sx, sy, sz)); this.mesh.setMatrixAt(this.n++, this.m); }
+  readonly meshes: InstancedMesh[]; private n: number[]; private m = new Matrix4(); private q = new Quaternion(); private p = new Vector3(); private s = new Vector3(); private axis = new Vector3();
+  private loose: { p: Vector3; v: Vector3; q: Quaternion; spin: Vector3; s: Vector3; t: number; life: number; floor: number; shape: number }[] = []; private rand = rng(4001);
+  constructor(material: Material, shapes: BufferGeometry[], name: string) { this.n = shapes.map(() => 0); this.meshes = shapes.map((g, i) => { const m = new InstancedMesh(g, material, ROCKS); m.name = `${name}${i || ''}`; m.instanceMatrix.setUsage(DynamicDrawUsage); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; return m; }); }
+  private set(shape: number) { const k = Math.abs(shape) % this.meshes.length; if (this.n[k] < ROCKS) this.meshes[k].setMatrixAt(this.n[k]++, this.m); }
+  begin() { this.n.fill(0); }
+  put(x: number, y: number, z: number, sx: number, sy: number, sz: number, yaw: number, lean = 0, roll = 0, shape = 0) { this.q.setFromAxisAngle(this.axis.set(0, 1, 0), yaw); if (lean) this.q.multiply(Q.setFromAxisAngle(this.axis.set(1, 0, 0), lean)); if (roll) this.q.multiply(Q.setFromAxisAngle(this.axis.set(0, 0, 1), roll)); this.m.compose(this.p.set(x, y, z), this.q, this.s.set(sx, sy, sz)); this.set(shape); }
   fling(at: V3, n: number, size: number, speed: number, floor: number, spread = 0.6, dir: V3 = { x: 0, y: 0, z: 0 }) {
-    const r = this.rand; for (let i = 0; i < n; i++) { if (this.loose.length > ROCKS - 60) this.loose.shift(); const a = r() * 6.283, v = speed * (0.3 + r() * 0.8), k = size * (0.3 + r() * r() * 1.3); this.loose.push({ p: new Vector3(at.x + Math.cos(a) * spread * r(), at.y + r() * spread, at.z + Math.sin(a) * spread * r()), v: new Vector3(Math.cos(a) * v * 0.7 + dir.x, v * (0.6 + r() * 0.7) + dir.y, Math.sin(a) * v * 0.7 + dir.z), q: new Quaternion().setFromAxisAngle(new Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize(), r() * 6), spin: new Vector3(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(16), s: new Vector3(k * (0.7 + r() * 0.7), k * (0.5 + r() * 0.6), k * (0.7 + r() * 0.7)), t: 0, life: 4 + r() * 3, floor }); }
+    const r = this.rand; for (let i = 0; i < n; i++) { if (this.loose.length > ROCKS - 60) this.loose.shift(); const a = r() * 6.283, v = speed * (0.3 + r() * 0.8), k = size * (0.3 + r() * r() * 1.3); this.loose.push({ p: new Vector3(at.x + Math.cos(a) * spread * r(), at.y + r() * spread, at.z + Math.sin(a) * spread * r()), v: new Vector3(Math.cos(a) * v * 0.7 + dir.x, v * (0.6 + r() * 0.7) + dir.y, Math.sin(a) * v * 0.7 + dir.z), q: new Quaternion().setFromAxisAngle(new Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize(), r() * 6), spin: new Vector3(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(16), s: new Vector3(k * (0.7 + r() * 0.7), k * (0.5 + r() * 0.6), k * (0.7 + r() * 0.7)), t: 0, life: 4 + r() * 3, floor, shape: this.loose.length }); }
   }
   end(dt: number) {
     this.loose = this.loose.filter(o => (o.t += dt) < o.life); for (const o of this.loose) {
       const low = o.floor + o.s.y * 0.35; o.v.y -= 19 * dt; o.p.addScaledVector(o.v, dt); if (o.p.y < low && o.v.y < 0) { o.p.y = low; o.v.y = o.v.y < -1.5 ? -o.v.y * 0.32 : 0; o.v.x *= 0.62; o.v.z *= 0.62; o.spin.multiplyScalar(0.5); }
-      const w = o.spin.length() * dt; if (w > 1e-4) o.q.premultiply(Q.setFromAxisAngle(this.axis.copy(o.spin).normalize(), w)); if (this.n < ROCKS) { const sink = Math.max(0, o.t - o.life + 1); this.m.compose(this.p.copy(o.p).setY(o.p.y - sink * o.s.y), o.q, o.s); this.mesh.setMatrixAt(this.n++, this.m); }
+      const w = o.spin.length() * dt; if (w > 1e-4) o.q.premultiply(Q.setFromAxisAngle(this.axis.copy(o.spin).normalize(), w)); { const sink = Math.max(0, o.t - o.life + 1); this.m.compose(this.p.copy(o.p).setY(o.p.y - sink * o.s.y), o.q, o.s); this.set(o.shape); }
     }
-    this.mesh.count = this.n; this.mesh.visible = this.n > 0; this.mesh.instanceMatrix.needsUpdate = true;
+    this.meshes.forEach((m, i) => { m.count = this.n[i]; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; });
   }
 }
 const Q = new Quaternion();
@@ -45,10 +46,10 @@ export function crystal(): Material {
   if (clear) return clear; const m = clear = new MeshPhysicalNodeMaterial(), eye = normalize(cameraPosition.sub(positionWorld)), n = tsl.normalWorld, rim = n.dot(eye).abs().oneMinus().pow(2.2), flaw = texture(noiseTexture(), positionWorld.xy.add(positionWorld.zy.mul(0.7)).mul(0.55)), white = ramp(0.55, 0.95, flaw.b).mul(0.6).add(ramp(0.6, 0.9, flaw.r).mul(0.35)).toVar();
   m.name = 'el:crystal'; m.colorNode = vec4(mix(vec3(0.05, 0.17, 0.24), vec3(0.75, 0.88, 0.94), white), 1); m.roughnessNode = mix(float(0.05), float(0.5), white); m.emissiveNode = vec3(0.1, 0.3, 0.42).mul(rim.mul(1.2).add(0.05)); m.metalnessNode = float(0); m.ior = 1.31; m.envMapIntensity = 1.8; m.transparent = true; m.opacityNode = rim.add(white).add(0.52).clamp(0, 0.96); return m;
 }
-/** A split stone, or a splinter of ice, one metre high and standing on its foot. */
-function shard(ice: boolean): BufferGeometry {
-  const g = new IcosahedronGeometry(0.5, ice ? 0 : 1).toNonIndexed(), p = g.getAttribute('position'), seen = new Map<string, number>(), r = rng(ice ? 5 : 11);
-  for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map(v => v.toFixed(3)).join(); let j = seen.get(k); if (j === undefined) seen.set(k, j = 0.78 + r() * 0.44); const y = p.getY(i) + 0.5, taper = ice ? 1.05 - y * 0.95 : 1.12 - y * 0.12; p.setXYZ(i, p.getX(i) * j * taper, y * (ice ? 1 : 0.8 + j * 0.2), p.getZ(i) * j * taper); }
+/** A splinter of ice, one metre high and standing on its foot. */
+function shard(): BufferGeometry {
+  const g = new IcosahedronGeometry(0.5, 0).toNonIndexed(), p = g.getAttribute('position'), seen = new Map<string, number>(), r = rng(5);
+  for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map(v => v.toFixed(3)).join(); let j = seen.get(k); if (j === undefined) seen.set(k, j = 0.78 + r() * 0.44); const y = p.getY(i) + 0.5, taper = 1.05 - y * 0.95; p.setXYZ(i, p.getX(i) * j * taper, y, p.getZ(i) * j * taper); }
   g.computeVertexNormals(); return g;
 }
 
@@ -99,8 +100,8 @@ export function edge(o: Shown): number { if (o.r !== undefined) return o.r; cons
 
 /** Draws everything let go in a fight, and what it does to bodies. At most four draws, whatever is in the air. */
 export class CastArt {
-  readonly rocks = new Rubble(skin('rock'), false); readonly ice = new Rubble(crystal(), true); readonly sheets = new Sheets(); private seen = new Map<number, { o: Shown; mark: number }>(); after: { stuff: keyof typeof STUFF; kind: keyof typeof KIND; p: V3; yaw: number; r: number; h: number; t: number; life: number; power: number }[] = [];
-  readonly objects: Object3D[] = [this.rocks.mesh, this.ice.mesh, this.sheets.mesh]; private bodies = new Map<string, { frozen: number }>();
+  readonly rocks = new Rubble(stoneSkin(), Array.from({ length: STONES }, (_, i) => broken(i)), 'el:rubble'); readonly ice = new Rubble(crystal(), [shard()], 'el:shards'); readonly sheets = new Sheets(); private seen = new Map<number, { o: Shown; mark: number }>(); after: { stuff: keyof typeof STUFF; kind: keyof typeof KIND; p: V3; yaw: number; r: number; h: number; t: number; life: number; power: number }[] = [];
+  readonly objects: Object3D[] = [...this.rocks.meshes, ...this.ice.meshes, this.sheets.mesh]; private bodies = new Map<string, { frozen: number }>();
   begin() { this.rocks.begin(); this.ice.begin(); this.sheets.begin(); }
   /** One live cast, this frame. */
   cast(o: Shown, H: Hands, dt: number) {
@@ -174,5 +175,5 @@ export class CastArt {
     this.spikes = this.spikes.filter(s => (s.t += dt) < 2.6); for (const s of this.spikes) { const k = Math.min(1, s.t * 14) * Math.min(1, (2.6 - s.t) * 3); this.ice.put(s.x, s.y - 0.1, s.z, s.s * 0.34, s.s * k, s.s * 0.34, s.yaw, 0.3 * Math.sin(s.yaw * 3), 0.3 * Math.cos(s.yaw * 5)); }
     this.rocks.end(dt); this.ice.end(dt); this.sheets.end();
   }
-  dispose() { this.rocks.mesh.dispose(); this.ice.mesh.dispose(); this.sheets.mesh.geometry.dispose(); (this.sheets.mesh.material as Material).dispose(); }
+  dispose() { for (const m of [...this.rocks.meshes, ...this.ice.meshes]) m.dispose(); this.sheets.mesh.geometry.dispose(); (this.sheets.mesh.material as Material).dispose(); }
 }
