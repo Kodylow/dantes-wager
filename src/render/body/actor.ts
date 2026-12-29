@@ -171,7 +171,10 @@ export class Actor {
   private heave(dx: number, dz: number, dt: number, st: string) {
     if (this.fresh || this.def.skin !== 'hero') { this.mx = this.mz = this.mvx = this.mvz = this.owx = this.owz = 0; return; } if (dt <= 0) return; const vx = dx / dt, vz = dz / dt, gx = vx - this.owx, gz = vz - this.owz, g = Math.hypot(gx, gz); this.owx = vx; this.owz = vz;
     if (st === 'attack' && g > 2.5 && g < 40) { const q = gx * vx + gz * vz > 0 ? 1 : 0.4; this.mvx -= gx * q; this.mvz -= gz * q; }
-    const W = HEAVE, e = Math.exp(-W * dt), ax = this.mvx + W * this.mx, az = this.mvz + W * this.mz; this.mx = (this.mx + ax * dt) * e; this.mz = (this.mz + az * dt) * e; this.mvx = (this.mvx - W * ax * dt) * e; this.mvz = (this.mvz - W * az * dt) * e; const m = Math.hypot(this.mx, this.mz); if (m > 0.36) { this.mx *= 0.36 / m; this.mz *= 0.36 / m; }
+    const W = HEAVE, e = Math.exp(-W * dt), ax = this.mvx + W * this.mx, az = this.mvz + W * this.mz; this.mx = (this.mx + ax * dt) * e; this.mz = (this.mz + az * dt) * e; this.mvx = (this.mvx - W * ax * dt) * e; this.mvz = (this.mvz - W * az * dt) * e; const m = Math.hypot(this.mx, this.mz), c = this.cue; let most = 0.36;
+    // Where the steel meets the foe he is where the game has him, or it only grazes: tools/cuts.mjs.
+    if (st === 'attack' && c) for (const h of c.hits) { const to = h - c.t - 0.02; most = Math.min(most, 0.36 * clamp(to > 0 ? to / 0.09 : (-to - 0.1) / 0.09)); }
+    if (m > most) { const q = most / m; this.mx *= q; this.mz *= q; this.mvx *= q; this.mvz *= q; }
   }
   private ride = 0; private hx = 0; private hy = 0; private hz = 0; private wait: Wait | null = null; private trot = false; private pace = 0;
   /** A foe in the hand hangs by the throat, or by the belt if it is too tall for that, at the end of the hero's arm, wherever between them the sim keeps it. */
