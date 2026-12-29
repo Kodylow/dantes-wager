@@ -21,6 +21,11 @@ describe('dis', () => {
   it('bars the way past the centre until he has turned, and keeps the cave from catching anyone on the way down', () => {
     const s = new GuardedSim(dis, 1), turned = dis.triggers.find(t => t.id === 'turned')!; expect(turned.after).toBe('lucifer.turned');
     expect(s.world.ray({ x: 3, y: CENTRE + 2, z: 31 }, { x: 11, y: CENTRE + 2, z: 31 })).toBeLessThan(1); expect(s.world.ground(-50, 0, -40)).toBeNull();
-    for (const a of turned.actions) if (a.do === 'switch') expect(a.on).toBe(a.id !== 'bar');
+    for (const a of turned.actions) if (a.do === 'switch') expect(a.on, a.id).toBe(a.id !== 'bar' && !a.id.startsWith('a:'));
+  });
+  it('lets the slow road over the spines be finished as well as the quick one on the rim', () => {
+    const p = (mode: 'run' | 'climb', x: number, y: number, z: number) => ({ mode, p: { x, y, z }, r: 1.5 }), rim = dis.route.findIndex(q => q.p.x === 11.4 && q.p.z === 33), knee = dis.route.findIndex(q => q.p.x === -49 && q.p.z === 23); expect(rim).toBeGreaterThan(0); expect(knee).toBeGreaterThan(rim);
+    const over = [p('run', 16, -46, 50), p('run', 8.6, -45.2, 58), p('climb', 4, -41, 58), p('run', -0.6, -43.5, 58), p('run', -4, -46, 58), p('run', -18, -46, 56), p('run', -34.8, -45.2, 50.3), p('climb', -38, -38.5, 47), p('run', -41.2, -42.25, 43.7), p('run', -43.6, -46, 41.3), p('run', -50, -46, 32)];
+    const r = trial({ ...dis, route: [...dis.route.slice(0, rim), ...over, ...dis.route.slice(knee)] }, 1); expect(r.ok, JSON.stringify(r)).toBe(true);
   });
 });
