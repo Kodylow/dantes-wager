@@ -9,7 +9,7 @@ const S = Math.PI;                                                   // facing +
 const y5 = dikeTop(5), y6 = ditch(6).floor;
 
 const arrival: Shot[] = [
-  { dur: 7, from: v(-14, 44, 38), to: v(-6, 30, 24), look: v(0, -20, -120), lookTo: v(0, -14, -90), fov: 50, line: q(N, 18, 1, 3, 'There is a place in Hell called Malebolge, wholly of stone and of an iron colour, as is the circle that around it turns.') },
+  { dur: 7, from: v(-14, 44, 38), to: v(-6, 30, 24), look: v(0, -20, -120), lookTo: v(0, -14, -90), fov: 50, line: q(N, 18, 1, 3, 'There is a place in Hell called Malebolge, wholly of stone and of an iron colour,') },
   { dur: 6.5, from: v(16, 9, 10), to: v(8, 5, 6), look: v(0, -12, -80), fov: 40, line: q(N, 18, 4, 5, 'Right in the middle of the field malign there yawns a well exceeding wide and deep') },
   { dur: 6.5, from: v(5, 1.1, 38), to: v(4, 1.6, 36.5), look: v(-0.5, 1.7, 26), fov: 36, line: q(N, 18, 19, 21, 'Within this place, down shaken from the back of Geryon, we found us'), cast: [{ who: V, p: v(-1.4, 0, 28), yaw: 0, to: v(-1.6, 0, 25) }, { who: D, p: v(0.4, 0, 31.5), yaw: 0, to: v(0.2, 0, 29) }] },
 ];
@@ -19,13 +19,13 @@ const pity: Shot[] = [
   { dur: 7, from: v(px + 9, py - 8, pz - 4), to: v(px + 6, py - 9.5, pz - 7), look: v(px + 22, ditch(4).floor + 1, pz - 8), fov: 38, line: q(N, 20, 7, 9, 'And people saw I through the circular valley, silent and weeping') },
   { dur: 6.5, from: v(px + 4.4, py + 1.5, pz + 5.4), to: v(px + 3.4, py + 1.4, pz + 4.6), look: v(px + 0.9, py + 1.1, pz + 1), fov: 34, line: q(D, 20, 25, 26, 'Truly I wept, leaning upon a peak of the hard crag'), cast: [{ who: D, p: v(px + 0.9, py, pz + 0.95), yaw: 0, pose: 'weep' }, { who: V, p: v(px - 2.2, py, pz + 3.4), yaw: -0.8 }] },
   { dur: 5, from: v(px - 1.2, py + 2.1, pz + 6.2), to: v(px - 0.9, py + 2, pz + 5.6), look: v(px + 0.3, py + 1.5, pz + 1.5), fov: 38, line: q(V, 20, 27, 27, 'Art thou, too, of the other fools?'), cast: [{ who: D, p: v(px + 0.9, py, pz + 0.95), yaw: 0, pose: 'weep' }, { who: V, p: v(px - 0.8, py, pz + 3.1), yaw: -0.7 }] },
-  { dur: 8, from: v(px + 7.5, py + 0.5, pz + 8), to: v(px + 6.4, py + 0.6, pz + 7), look: v(px, py + 3.2, pz + 1.6), fov: 40, line: q(V, 20, 28, 30, 'Here pity lives when it is wholly dead; who is a greater reprobate than he who feels compassion at the doom divine?'), cast: [{ who: D, p: v(px + 0.9, py, pz + 0.95), yaw: S, pose: 'stand' }, { who: V, p: v(px - 0.8, py, pz + 3.1), yaw: -0.7, pose: 'point' }] },
-  { dur: 4, from: v(px + 1.6, py + 1.9, pz + 4.6), look: v(px + 14, py - 9, pz - 14), lookTo: v(px + 8, py - 1, pz - 26), fov: 44, line: q(V, 20, 31, 31, 'Lift up, lift up thy head') },
+  { dur: 8, from: v(px + 7.5, py + 0.5, pz + 8), to: v(px + 6.4, py + 0.6, pz + 7), look: v(px, py + 3.2, pz + 1.6), fov: 40, line: q(V, 20, 28, 28, 'Here pity lives when it is wholly dead'), cast: [{ who: D, p: v(px + 0.9, py, pz + 0.95), yaw: S, pose: 'stand' }, { who: V, p: v(px - 0.8, py, pz + 3.1), yaw: -0.7, pose: 'point' }] },
+  { dur: 4, from: v(px + 1.6, py + 1.9, pz + 4.6), look: v(px + 20, ditch(4).floor + 1, pz - 9), lookTo: v(px + 24, ditch(4).floor + 5, pz - 8), fov: 40, line: q(V, 20, 31, 31, 'Lift up, lift up thy head') },
 ];
 
 const malacoda: Shot[] = [
   { dur: 5, from: v(-6.4, -13, -192), to: v(-6.2, -14.4, -196), look: v(-6, -20, -212), fov: 40, line: q(V, 21, 23, 23, 'Beware, beware!'), cast: [{ who: V, p: v(-6, y5, -213.6), yaw: 0 }, { who: D, p: v(-4.6, -16.4, -203), yaw: 0, pose: 'kneel' }] },
-  { dur: 5.5, from: v(-12, y5 + 0.6, -213.5), to: v(-11, y5 + 0.7, -214.2), look: v(-5, y5 + 2, -220), fov: 44, line: q(N, 21, 70, 71, 'They issued from beneath the little bridge, and turned against him all their grappling-irons'), cast: [{ who: V, p: v(-6, y5, -214), yaw: 0 }] },
+  { dur: 5.5, from: v(-4.6, y5 + 3.2, -208.6), to: v(-4.9, y5 + 2.8, -209.6), look: v(-6.6, y5 + 1.6, -219), fov: 46, line: q(N, 21, 70, 71, 'They issued from beneath the little bridge, and turned against him all their grappling-irons'), cast: [{ who: V, p: v(-6, y5, -214), yaw: 0 }] },
   { dur: 5, from: v(-3.6, y5 + 1.7, -211.6), to: v(-4, y5 + 1.7, -212.2), look: v(-6.6, y5 + 1.9, -219), fov: 36, line: q(V, 21, 72, 72, 'Be none of you malignant!'), cast: [{ who: V, p: v(-6, y5, -214.4), yaw: 0, pose: 'point' }] },
   { dur: 7, from: v(-11, y5 + 1.4, -214.5), to: v(-10.4, y5 + 1.4, -215), look: v(-6.2, y5 + 2, -219.4), fov: 38, line: q('malacoda', 21, 106, 108, 'You can no farther go forward upon this crag, because is lying all shattered, at the bottom, the sixth arch.'), cast: [{ who: V, p: v(-6, y5, -214.4), yaw: 0 }] },
   { dur: 6, from: v(4, y5 + 3.6, -211), to: v(2, y5 + 3.2, -212), look: v(-14, y5 + 1.2, -220), fov: 42, line: q('malacoda', 21, 125, 126, 'Let these be safe as far as the next crag, that all unbroken passes o’er the dens.'), cast: [{ who: V, p: v(-6, y5, -214.4), yaw: 0 }, { who: D, p: v(-5, y5, -213.2), yaw: 0 }] },
@@ -34,7 +34,7 @@ const malacoda: Shot[] = [
 ];
 
 const sport: Shot[] = [
-  { dur: 5, from: v(-56, y5 + 2.2, -213.5), to: v(-57.5, y5 + 1.8, -215), look: v(-62, y5 - 2, -236), fov: 46, line: q(N, 21, 108, 108, 'All shattered, at the bottom, the sixth arch'), cast: [{ who: D, p: v(-60, y5, -224.6), yaw: 0 }, { who: V, p: v(-61.6, y5, -224.2), yaw: 0 }] },
+  { dur: 5, from: v(-52, y5 + 5.4, -219), to: v(-53, y5 + 4.8, -220.5), look: v(-61, y5 - 2.6, -236), fov: 50, line: q(N, 21, 108, 108, 'All shattered, at the bottom, the sixth arch'), cast: [{ who: D, p: v(-59.4, y5, -229.6), yaw: 0 }, { who: V, p: v(-61.2, y5, -228.6), yaw: 0 }] },
   { dur: 5, from: v(-49, y5 - 1, -211), to: v(-50, y5 - 3, -209), look: v(-58, y5 - 6, -198), fov: 44, line: q(N, 22, 140, 141, 'And both of them fell in the middle of the boiling pond.') },
   { dur: 5, from: v(-62.6, y5 + 1.5, -221.5), to: v(-62.2, y5 + 1.6, -221), look: v(-59, y5 + 1.6, -217.6), fov: 34, line: q(D, 23, 22, 24, 'Of Malebranche I am in dread; we have them now behind us'), cast: [{ who: D, p: v(-60, y5, -218.8), yaw: S * 0.6 }, { who: V, p: v(-61.2, y5, -217.8), yaw: 0 }] },
   { dur: 4, from: v(-64, y5 + 0.5, -219), to: v(-66, y5 + 0.4, -219), look: v(-40, y5 + 5, -218), fov: 52, line: q(D, 23, 24, 24, 'I so imagine them, I already feel them.'), cast: [{ who: D, p: v(-58, y5, -219.6), yaw: S / 2, to: v(-62, y5, -219.6) }] },
@@ -57,8 +57,8 @@ const friars: Shot[] = [
 
 const gx = -329.4, gy = dikeTop(7) + 24, gz = -329;
 const guido: Shot[] = [
-  { dur: 6, from: v(gx + 9, gy + 3, gz + 8), to: v(gx + 7, gy + 2.4, gz + 6), look: v(gx, gy + 1.4, gz), fov: 40, line: q('guido', 27, 61, 63, 'If I believed that my reply were made to one who to the world would e’er return, this flame without more flickering would stand still'), cast: [{ who: D, p: v(gx - 1.3, gy, gz + 2), yaw: -0.55, pose: 'stand' }] },
-  { dur: 7, from: v(gx + 3.4, gy + 0.6, gz + 4), to: v(gx + 3, gy + 0.7, gz + 3.4), look: v(gx, gy + 1.5, gz), fov: 34, line: q('guido', 27, 64, 66, 'But inasmuch as never from this depth did any one return, if I hear true, without the fear of infamy I answer'), cast: [{ who: D, p: v(gx - 1.3, gy, gz + 2), yaw: -0.55, pose: 'stand' }] },
+  { dur: 6, from: v(gx + 9, gy + 3, gz + 8), to: v(gx + 7, gy + 2.4, gz + 6), look: v(gx, gy + 1.4, gz), fov: 40, line: q('guido', 27, 61, 63, 'If I believed that my reply were made to one who to the world would e’er return'), cast: [{ who: D, p: v(gx - 1.3, gy, gz + 2), yaw: -0.55, pose: 'stand' }] },
+  { dur: 7, from: v(gx + 3.4, gy + 0.6, gz + 4), to: v(gx + 3, gy + 0.7, gz + 3.4), look: v(gx, gy + 1.5, gz), fov: 34, line: q('guido', 27, 64, 66, 'never from this depth did any one return, if I hear true'), cast: [{ who: D, p: v(gx - 1.3, gy, gz + 2), yaw: -0.55, pose: 'stand' }] },
   { dur: 6.5, from: v(gx + 12, gy + 5, gz + 15), to: v(gx + 16, gy + 8, gz + 20), look: v(gx, gy + 1, gz), fov: 46, line: { who: N, text: 'He told you, because he was sure that you would never get out.', ours: true } },
 ];
 
@@ -85,7 +85,8 @@ export const descent: Scene[] = [
   ...pities,
   { id: 'malebolge-malacoda', canto: 'XXI', teach: { point: 'The best lie is mostly true. The sixth arch is broken, just as Malacoda says; there is no other whole one, and that he leaves out.', source: 'Inferno 21.106-126, exposed at 23.133-141' }, shots: malacoda },
   { id: 'malebolge-sport', canto: 'XXII–XXIII', teach: { point: 'The deceivers are deceived: the trickster outwits them and they turn on each other, and then on you.', source: 'Inferno 22.133-144; 23.13-24' }, shots: sport },
-  { id: 'malebolge-slide', canto: 'XXIII', teach: { point: 'Reason has argued and commanded until now. Here it simply loves: Virgil carries Dante as a mother carries her child out of a fire.', source: 'Inferno 23.37-57' }, shots: slide },
+  { id: 'malebolge-slide', canto: 'XXIII', shots: slide.slice(0, 2), teach: { point: 'Virgil does not reason or command here. He picks Dante up and goes.', source: 'Inferno 23.34-45' } },
+  { id: 'malebolge-rim', canto: 'XXIII', teach: { point: 'Reason has argued and commanded until now. Here it simply loves: Virgil carries Dante as a mother carries her child out of a fire.', source: 'Inferno 23.37-57' }, shots: slide.slice(2) },
   { id: 'malebolge-friars', canto: 'XXIII', teach: { point: 'Hypocrisy is gold outside and lead within. It takes a hypocrite to explain to Virgil that devils lie.', source: 'Inferno 23.58-67, 23.139-144' }, shots: friars },
   { id: 'malebolge-guido', canto: 'XXVII', teach: { point: 'Guido tells the truth only because he thinks it can never cost him anything.', source: 'Inferno 27.61-66' }, shots: guido },
   { id: 'malebolge-shame', canto: 'XXX', teach: { point: 'Watching the wicked insult each other is a pleasure too, and a low one. Virgil is angrier here than anywhere.', source: 'Inferno 30.130-148. "Angrier than anywhere" is our reading' }, shots: shame },

@@ -12,7 +12,7 @@ const THROW: [number, number, number][] = [[0x5a6a86, 0.5, 0], [0x76701c, 0.95, 
 const throws = uniformArray(THROW.map(([c, k]) => { const q = new Color(c); return new Vector4(q.r * k, q.g * k, q.b * k, 0); })), beds = uniformArray(THROW.map(([, , h], i) => dikeTop(i) - DEPTH + h));
 export const DANTE = uniform(new Vector3(0, -999, 0)), SENSE = uniform(0);
 /** How present a false stone is to someone standing where the player stands. Sense strips it bare. */
-const present = (near: any) => smoothstep(2.6, 4.6, near).mul(SENSE.oneMinus());
+const present = (near: any) => smoothstep(0.9, 2.1, near).mul(SENSE.oneMinus());
 const made = new Map<string, MeshStandardNodeMaterial>();
 /** Iron-coloured stone (18.2), cut like a Doré plate: strata, cracks, coursed blocks, and hatching in the shade. */
 /** `lie`: the same stone, not there. */

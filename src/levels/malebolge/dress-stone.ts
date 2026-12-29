@@ -13,7 +13,7 @@ function closeEnds(k: Build) {
     for (const e of [-1, 1]) {
       const x = s.c.x + e * (s.h.x + deep / 2 - 0.1);
       if (k.solids.some(q => q !== s && !q.id.startsWith('end') && q.h.x < 40 && Math.abs(q.c.x - x) < q.h.x + 6 && Math.abs(q.c.z - s.c.z) < 6 && Math.abs(q.c.y + q.h.y - top) < 1.5 && (q.c.x - s.c.x) * e > s.h.x)) continue;     // the road goes on here
-      for (let i = 0; i < cuts; i++, n++) { const w = len / cuts, h = bed ? 12.2 + r(n) * 2 : 12.5 + r(n) * 6; k.slab(x + e * r(n + 50) * 0.8, top + h, z0 - (i + 0.5) * w, deep + r(n + 90) * 1.5, w + 0.3, h + (bed ? 3 : 26), { id: `end${n}` }); }
+      for (let i = 0; i < cuts; i++, n++) { const w = len / cuts, h = bed ? 33 + r(n) * 3 : 12.5 + r(n) * 6; k.slab(x + e * r(n + 50) * 0.8, top + h, z0 - (i + 0.5) * w, deep + r(n + 90) * 1.5, w + 0.3, h + (bed ? 3 : 26), { id: `end${n}` }); }
     }
   }
 }

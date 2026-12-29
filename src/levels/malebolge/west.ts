@@ -7,7 +7,7 @@ export function west(k: Build) {
   // --- 6. Hypocrites: quiet, slow, golden. No fight here. ---
   const f = ditch(6), g = f.floor; k.bed(f, null);
   k.slab(-292, dikeTop(5), f.za + 1, 132, 2, 24);                                                                    // the bank they slid down
-  k.go('run', -300, g, -243); k.go('run', -314, g, -241); k.scene('malebolge-friars', -314, g, -241, 6, 8);
+  k.go('run', -300, g, -243); k.go('run', -314, g, -241); k.scene('malebolge-friars', -317, g, -241, 10, 30);
   // "The ruin, that sidelong slopes and at the bottom rises" (23.137-138).
   k.slab(-321, g + 1, -243, 5, 6, 3); k.go('run', -321, g + 1, -243);
   k.slab(-326, g + 2.1, -244, 5, 6, 4); k.go('run', -326, g + 2.1, -244);
@@ -18,19 +18,19 @@ export function west(k: Build) {
   k.go('run', -314, dikeTop(6), -262);
 
   // --- 7. Thieves: down into the dark, and what you stood on is taken. ---
-  const h = ditch(7), q = h.floor; k.go('run', -314, dikeTop(6), -263); k.street(6, -314, 1, 'hw', 'way');
+  const h = ditch(7), q = h.floor; k.go('run', -314, dikeTop(6), -263); k.street(6, -314, 1, 'l', 'way');
   k.dx = SHIFT[7]; k.bed({ ...h, x0: h.x0 - k.dx, x1: h.x1 - k.dx }, [-264, -338]);
   k.go('run', -300, dikeTop(6), -266);
   k.step(-300, -29, -273.5, 4, 4, 18); k.step(-306, -34, -277, 4, 4, 14); k.step(-302, -39, -282, 4, 4, 8);
   k.go('run', -296, q, -286);
   for (const [x, z, hh] of [[-288, -279, 5], [-284, -292, 7], [-308, -294, 6], [-276, -284, 4], [-314, -284, 8]]) k.slab(x, q + hh, z, 2.4, 2.4, hh + 1, { climb: true, skin: 'marble' });
   k.foe('thief1', 'umbra', -290, q, -287, 'thieves'); k.foe('thief2', 'umbra', -281, q, -288, 'thieves'); k.foe('thief3', 'umbra', -293, q, -294, 'thieves2', { dormant: true }); k.foe('thief4', 'umbra', -280, q, -281, 'thieves2', { dormant: true });
-  k.triggers.push({ id: 'thieves2', cleared: 'thieves', actions: [{ do: 'spawn', group: 'thieves2' }] }, { id: 't-thieves', cleared: 'thieves2', actions: [{ do: 'cutscene', id: 'malebolge-thieves' }] });
+  k.triggers.push({ id: 'thieves2', cleared: 'thieves', actions: [{ do: 'spawn', group: 'thieves2' }] }, { id: 't-thieves', zone: zone(-292, dikeTop(7) + 2, -302, 132, 6, 5), actions: [{ do: 'cutscene', id: 'malebolge-thieves' }] });
   // NEEDS: hounds, dressed as serpents.
   k.go('fight', -289, q, -286); k.go('run', -272, q, -287);
   k.up(-270, q + 6.5, -294, 6, 5, 8, 'rock'); k.step(-277, q + 7, -296, 4, 4, 9); k.lie(-277, q + 11, -298, 4, 3); k.up(-284, q + 13, -297, 5, 5, 15, 'rock'); k.up(-284, dikeTop(7), -299.6, 5, 1, 16);
   k.dx = 0; k.dike(7, dikeZ(7), -358, -226);
-  k.go('run', -258, dikeTop(7), -305); k.street(7, -258, -1, 'wa.w', 'way');
+  k.go('run', -258, dikeTop(7), -305); k.street(7, -258, -1, 'tw', 'way');
 
   // --- 8. Evil counsellors: a valley of flames under broken spires. The city at its tallest. ---
   const e = ditch(8), r = dikeTop(7); k.bed(e, [-262, -336]);
@@ -51,7 +51,7 @@ export function west(k: Build) {
   k.dike(8, dikeZ(8), -358, -226);
 
   // --- 9. Sowers of discord: one floor, one swordsman, everything in two. ---
-  const s = ditch(9), u = dikeTop(8) - 2; k.go('run', -298, dikeTop(8), -352); k.street(8, -298, -1, 'wa', 'way');
+  const s = ditch(9), u = dikeTop(8) - 2; k.go('run', -298, dikeTop(8), -352); k.street(8, -298, -1, 's', 'way');
   k.dx = SHIFT[9]; k.bed({ ...s, x0: s.x0 - k.dx, x1: s.x1 - k.dx }, [-250, -262]);
   k.go('run', -300, dikeTop(8), -355);
   k.slab(-300, u, -373, 32, 24, 14, { skin: 'masonry' }); k.go('run', -300, u, -364);
@@ -59,15 +59,15 @@ export function west(k: Build) {
   k.foe('sword', 'brute', -300, u, -380, 'discord'); k.foe('discord1', 'umbra', -305, u, -377, 'discord'); k.foe('discord2', 'umbra', -295, u, -377, 'discord');
   k.foe('half1', 'umbra', -305, u, -381, 'halves', { dormant: true }); k.foe('half2', 'umbra', -295, u, -381, 'halves', { dormant: true });
   k.triggers.push({ id: 'halves', cleared: 'discord', actions: [{ do: 'spawn', group: 'halves' }, { do: 'objective', text: 'What was one is two' }] });
-  k.triggers.push({ id: 't-bertran', cleared: 'halves', actions: [{ do: 'cutscene', id: 'malebolge-bertran' }, { do: 'checkpoint' }] });
+  k.triggers.push({ id: 't-bertran', zone: zone(-292, dikeTop(9) + 2, -390, 132, 6, 5), actions: [{ do: 'cutscene', id: 'malebolge-bertran' }] });
   k.go('fight', -300, u, -373); k.go('run', -300, u, -383);
   k.dx = 0; k.dike(9, dikeZ(9), -358, -226);
-  k.go('run', -326, dikeTop(9), -395); k.street(9, -326, 1, 'whw', 'way');
+  k.go('run', -326, dikeTop(9), -395); k.street(9, -326, 1, 'Lw', 'way');
 
   // --- 10. Falsifiers: everything has a counterfeit, and now the plain one is the lie. ---
   const p = ditch(10), w = p.floor; k.dx = SHIFT[10]; k.bed({ ...p, x0: p.x0 - k.dx, x1: p.x1 - k.dx }, [-284, -338]);
   k.go('run', -306, dikeTop(9), -399);
-  k.step(-306, -41, -405.5, 4, 4, 18, 'marble'); k.lie(-312, -41, -406.5, 4, 4, true); k.step(-300, -46, -409, 4, 4, 14, 'marble'); k.step(-305, -51, -413.5, 4, 4, 8, 'marble');
+  k.step(-306, -41, -405.5, 4, 4, 18, 'marble'); k.lie(-312, -41, -406.5, 4, 4, true); k.slab(-311, -46, -406.5, 9, 5, 14); k.step(-300, -46, -409, 4, 4, 14, 'marble'); k.step(-305, -51, -413.5, 4, 4, 8, 'marble');
   k.go('run', -300, w, -419);
   for (const [x, z] of [[-318, -414], [-290, -424], [-322, -424], [-286, -411]]) k.slab(x, w + 1.2, z, 4, 3, 2, { skin: 'earth' });
   k.foe('false1', 'umbra', -288, w, -417, 'falsifiers'); k.foe('false2', 'umbra', -282, w, -421, 'falsifiers');
@@ -90,5 +90,5 @@ export function west(k: Build) {
 
   k.rest('cp6', -300, dikeTop(6), dikeZ(6), 'Down among the thieves', 132); k.rest('cp7', -300, dikeTop(7), dikeZ(7), 'Climb above the valley of flames', 132);
   k.rest('cp8', -300, dikeTop(8), dikeZ(8), 'Cross the ninth ditch', 132); k.rest('cp9', -300, dikeTop(9), dikeZ(9), 'The last ditch', 132); k.rest('cp10', -300, dikeTop(10), -438, 'Find the way down to the well', 120, 8);
-  k.hint('h-ten', -270, w, -418, 'Here the honest-looking stone is the false coin. Trust nothing for its looks.', 14, 10);
+  k.hint('h-ten', -324, dikeTop(9), -395, 'Here the honest-looking stone is the false coin. Trust nothing for its looks.', 14, 10);
 }

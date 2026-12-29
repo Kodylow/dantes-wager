@@ -29,6 +29,9 @@ describe('malebolge', () => {
     for (const n of [1, 3, 4, 7, 8, 9, 10]) { const d = DITCHES[n - 1], rib = malebolge.solids.find(s => s.climb && s.h.x === 2 && Math.abs(s.c.z - (d.zb + 0.5)) < 0.01)!, x = rib.c.x;
       const r = walk(go([x, d.floor, d.zb + 6], [x, d.inner, d.zb - 0.5, 'climb'], [x, d.inner, d.zb - 4])); expect(r.ok, `ditch ${n} ${JSON.stringify(r)}`).toBe(true); }
   });
+  it('has a way on from the three places where the playtest lab gave up', () => {
+    for (const r of [go([-10, -28, -98], [-18, -28, -112], [-26, -28, -116], [-26, -20, -121.5, 'climb'], [-26, -12, -123.5, 'climb']), go([-274, -44, -281], [-262, -44, -286], [-245, -44, -287], [-242, -37.5, -294, 'climb']), go([-290, -40, -229], [-300, -40, -243], [-321, -39, -243])]) { const o = walk(r); expect(o.ok, JSON.stringify(o)).toBe(true); }
+  });
   it('has a second road over the first ditch', () => expect(walk(go([0, 1.6, -14], [4.5, -1, -21], [8, -2.4, -26.5], [6, -3.4, -32], [6, -4, -40]))).toMatchObject({ ok: true }));
   it('hides Guido behind an honest climb', () => { const r = dikeTop(7); expect(walk(go([-309, r + 8.4, -323.5], [-313, r + 7, -329], [-318.6, r + 13, -334, 'climb'], [-324, r + 14, -330], [-329.4, r + 24, -329, 'climb']))).toMatchObject({ ok: true }); });
   it('gives the Malebranche the ground they ask for', () => {

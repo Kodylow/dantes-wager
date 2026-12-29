@@ -11,7 +11,7 @@ export function killingFloor(): Object3D {
     const k = new MeshStandardNodeMaterial({ transparent: true, depthWrite: false, roughness: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), p = positionWorld.xz, n = mx_noise_float(vec3(p.x.mul(0.22), p.y.mul(0.22), 3)).add(mx_noise_float(vec3(p.x.mul(0.9), p.y.mul(0.5), 7)).mul(0.5)), u = uv().sub(0.5);
     // Drag marks run in arcs around the middle, where he works.
     const r = u.mul(vec2(31.6, 23.6)).length(), arcs = mx_noise_float(vec3(r.mul(2.4), atan(u.y, u.x).mul(1.2), 1)), jag = mx_noise_float(vec3(p.x.mul(0.6), 0, 5)).mul(1.4).add(mx_noise_float(vec3(p.x.mul(3), 0, 9)).mul(0.22)), cut = smoothstep(0.2, 0.06, u.y.mul(23.6).add(jag).abs());
-    k.colorNode = mix(mix(vec3(0.21, 0.045, 0.022), vec3(0.09, 0.018, 0.014), smoothstep(-0.2, 0.6, arcs)), vec3(0.004, 0.002, 0.002), cut); k.opacityNode = smoothstep(-0.35, 0.45, n.add(arcs.mul(0.35))).mul(0.82).mul(smoothstep(0.5, 0.42, u.x.abs())).mul(smoothstep(0.5, 0.42, u.y.abs())).max(cut); return k;
+    k.colorNode = mix(mix(vec3(0.13, 0.075, 0.045), vec3(0.05, 0.03, 0.022), smoothstep(-0.2, 0.6, arcs)), vec3(0.004, 0.002, 0.002), cut); k.opacityNode = smoothstep(-0.35, 0.45, n.add(arcs.mul(0.35))).mul(0.82).mul(smoothstep(0.5, 0.42, u.x.abs())).mul(smoothstep(0.5, 0.42, u.y.abs())).max(cut); return k;
   })); m.receiveShadow = true; m.renderOrder = 1; return m;
 }
 /** The falchion that divides them again each round (28.37-42), standing in the stone, tall as a house. Origin: where it enters. */

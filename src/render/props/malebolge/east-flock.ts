@@ -15,8 +15,8 @@ interface Goal { x: number; y: number; z: number; air: number; yaw?: number; fac
 interface Fly { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; air: number; roll: number; ph: number; arm: number; lean: number; stride: number; hit: number; strike: Strike | null }
 type Phase = 'lurk' | 'parade' | 'escort' | 'sport' | 'hunt' | 'halt' | 'rim';
 /** Lengths of the shots these entrances were timed to. If a shot is recut, its action stretches with it. */
-const CUES: Record<string, number[]> = { 'malebolge-malacoda': [5, 5.5, 5, 7, 6, 6, 4.5], 'malebolge-sport': [5, 5, 5, 4], 'malebolge-slide': [3.6, 5.4, 6, 6.5] };
-const cue = (id: string, shot: number, u: number) => { const c = CUES[id]; return c.slice(0, shot).reduce((a, b) => a + b, 0) + u * (c[shot] ?? 4); };
+const CUES: Record<string, number[]> = { 'malebolge-malacoda': [5, 5.5, 5, 7, 6, 6, 4.5], 'malebolge-sport': [5, 5, 5, 4], 'malebolge-slide': [3.6, 5.4], 'malebolge-rim': [6, 6.5] };
+const cue = (id: string, shot: number, u: number) => { const c = CUES[id]; return (id === 'malebolge-rim' ? 9 : 0) + c.slice(0, shot).reduce((a, b) => a + b, 0) + u * (c[shot] ?? 4); };
 const turnTo = (a: number, b: number, k: number) => { const d = Math.atan2(Math.sin(b - a), Math.cos(b - a)); return a + d * k; };
 const heading = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x)), ease = (u: number) => u * u * (3 - 2 * u);
@@ -107,7 +107,7 @@ export function flock(): Object3D {
   const tick: Tick = (time, dt, sim, scene) => {
     dt = Math.min(dt, 0.05);
     const saw = (id: string) => sim.seenScenes.has(id), cut = scene && CUES[scene.id] ? scene : null, P = sim.player;
-    const next: Phase = cut ? (cut.id === 'malebolge-malacoda' ? 'parade' : cut.id === 'malebolge-sport' ? 'sport' : 'halt') : saw('malebolge-slide') ? 'rim' : saw('malebolge-sport') ? 'hunt' : saw('malebolge-malacoda') ? 'escort' : 'lurk';
+    const next: Phase = cut ? (cut.id === 'malebolge-malacoda' ? 'parade' : cut.id === 'malebolge-sport' ? 'sport' : 'halt') : saw('malebolge-slide') ? (saw('malebolge-rim') ? 'rim' : 'halt') : saw('malebolge-sport') ? 'hunt' : saw('malebolge-malacoda') ? 'escort' : 'lurk';
     if (P.vel.x < -2) dirX += (-1 - dirX) * dt * 2; else if (P.vel.x > 2) dirX += (1 - dirX) * dt * 2; heroX = P.p.x; heroZ = P.p.z;
     // Once the guardian wakes he brings his own ten; this company keeps only the scenes.
     const g = (sim as unknown as { guardians?: { spec: { kind: string } }[] }).guardians;

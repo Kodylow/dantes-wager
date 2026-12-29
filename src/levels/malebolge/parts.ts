@@ -31,8 +31,10 @@ export class Build extends Kit {
     let a = x0; for (const [c, w] of [...cuts].sort((p, q) => p[0] - q[0])) { this.slab((a + c - w / 2) / 2, dikeTop(n), z, c - w / 2 - a, 14, 26); a = c + w / 2; }
     this.slab((a + x1) / 2, dikeTop(n), z, x1 - a, 14, 26);
   }
-  /** Ruined street along a dike, from x in direction s. Roofs carry the route; lanes run under them on both sides.
-   *  Modules: w low wall, h two houses with a gap between their roofs, a an arch of stepping lintels, . open ground. Returns where it ended. */
+  /** Ruined street along a dike, from x in direction s. Each letter is one idea, and each dike has its own (docs: the ditch ahead decides).
+   *  . open ground; w low wall; a arch of lintels; h two houses, roofs above and a lane below; b a tower that is only a ladder from behind;
+   *  p a trench crossed on pillar tops (the dike must be cut there); l roofs joined by a fair lie; L the same with the lie plain and the truth fair;
+   *  t a watchtower with a brute asleep under it; s three walls, each open at the other end. Returns where it ended. */
   street(n: number, x: number, s: 1 | -1, plan: string, foes?: string) {
     const y = dikeTop(n), z = FIRST - n * 44 + 7; let q = x, i = 0;
     const X = (d: number) => q + s * d;
@@ -51,6 +53,34 @@ export class Build extends Kit {
         this.slab(X(3), y + 1, z + 2, 3, 3, 2, { skin: 'masonry' }); this.go('run', X(3), y + 1, z + 2);
         this.slab(X(8.5), y + 2, z - 1, 2.6, 2.6, 3, { skin: 'masonry' }); this.go('run', X(8.5), y + 2, z - 1);
         this.slab(X(14), y + 2.8, z + 1, 2.6, 2.6, 4, { skin: 'masonry' }); this.go('run', X(14), y + 2.8, z + 1); this.go('run', X(18.5), y, z); q = X(19);
+      } else if (m === 'b') {
+        this.slab(X(4), y + 6.4, z, 0.7, 5, 6.4, { skin: 'marble' }); this.slab(X(5.9), y + 6.4, z, 3, 5, 6.4, { climb: true, skin: 'masonry' });
+        this.slab(X(13.6), y + 5.2, z, 1.2, 14, 6, { skin: 'masonry' }); this.slab(X(17.6), y + 2.4, z - 2, 3, 4, 3, { skin: 'masonry' });
+        this.go('run', X(3), y, z + 5); this.go('run', X(9.6), y, z + 4); this.go('run', X(9.8), y, z); this.go('climb', X(6), y + 6.4, z); this.go('run', X(13.6), y + 5.2, z); this.go('run', X(17.6), y + 2.4, z - 2); this.go('run', X(22), y, z);
+        if (foes) { this.foe(id + 'a', 'umbra', X(25), y, z + 2, id); this.foe(id + 'b', 'umbra', X(27), y, z - 3, id); this.go('fight', X(24.5), y, z); }
+        q = X(28);
+      } else if (m === 'p') {
+        this.slab(X(13), y - 7, z, 24, 14, 2, { skin: 'earth' }); this.slab(X(1.6), y, z, 1, 14, 8, { climb: true }); this.slab(X(24.4), y, z, 1, 14, 8, { climb: true });
+        this.go('run', X(1), y, z);
+        for (const [d, h, o, w] of [[5, 0.6, 1, 2.2], [10, 1.4, -2, 2], [15, 1.8, 1.5, 2], [20, 0.8, -1, 2.2]]) { this.slab(X(d), y + h, z + o, w, w, h + 8, { climb: true, skin: 'masonry' }); this.go('run', X(d), y + h, z + o); }
+        this.go('run', X(26), y, z); q = X(26);
+      } else if (m === 'l' || m === 'L') {
+        const plain = m === 'L', real = plain ? 'marble' : 'masonry';
+        this.go('run', X(1), y, z); this.slab(X(5.5), y + 5.2, z, 6, 8, 6.2, { climb: true, skin: 'masonry' }); this.go('climb', X(5), y + 5.2, z);
+        this.lie(X(12.6), y + 5, z + 1.5, 3, 3, plain); this.slab(X(12.2), y + 4.4, z - 4, 2.6, 2.6, 5.4, { skin: real }); this.go('run', X(7.4), y + 5.2, z - 2.6); this.go('run', X(12.2), y + 4.4, z - 4);
+        this.slab(X(19), y + 4.6, z, 6, 8, 5.6, { climb: true, skin: 'masonry' }); this.go('run', X(19), y + 4.6, z - 1.5);
+        this.lie(X(26), y + 4.2, z - 2.5, 3, 3, plain); this.slab(X(25.6), y + 2.6, z + 2.6, 2.8, 2.8, 3.6, { skin: real }); this.go('run', X(20.8), y + 4.6, z + 2); this.go('run', X(25.6), y + 2.6, z + 2.6); this.go('run', X(30), y, z);
+        if (foes) this.foe(id + 'a', 'umbra', X(13), y, z + 3, id, { patrol: [at(X(13), y, z + 5), at(X(13), y, z - 1)] });
+        q = X(32);
+      } else if (m === 't') {
+        this.go('run', X(1), y, z); this.slab(X(6), y + 9, z, 5, 5, 10, { climb: true, skin: 'masonry' }); this.go('climb', X(6), y + 9, z);
+        this.slab(X(13.6), y + 5, z - 2.5, 3.4, 4, 6, { skin: 'masonry' }); this.go('run', X(13.6), y + 5, z - 2.5);
+        if (foes) { this.foe(id + 'a', 'brute', X(17), y, z - 2.5, id, { yaw: s > 0 ? -Math.PI / 2 : Math.PI / 2 }); }
+        this.go('run', X(18.6), y, z + 1); if (foes) this.go('fight', X(20), y, z); q = X(24);
+      } else if (m === 's') {
+        for (let j = 0; j < 3; j++) { const e = j % 2 ? -1 : 1, d = 3 + j * 7; this.slab(X(d), y + 5.2, z - e * 2, 1, 10, 6.2, { skin: 'masonry' }); this.go('run', X(d - 2), y, z + e * 5); this.go('run', X(d + 2), y, z + e * 5); }
+        if (foes) { this.foe(id + 'a', 'umbra', X(13.5), y, z - 4, id); this.go('fight', X(13), y, z - 1); }
+        this.go('run', X(19.5), y, z + 5); q = X(20);
       }
     }
     return q;

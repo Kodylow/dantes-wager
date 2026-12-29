@@ -32,7 +32,7 @@ export function east(k: Build) {
   k.dx = 0; k.dike(2, dikeZ(2), -58, 58);
   k.slab(22, -4.6, -56, 3, 3, 14); k.slab(27, -5.5, -62, 3, 3, 14); k.slab(29, -6.6, -68, 3, 3, 14); k.lie(29, -6.8, -74.2);  // a second road that flatters, and then does not arrive
   void b; k.dx = 0;
-  k.go('run', 30, -8, -84); k.street(2, 28, -1, 'whw', 'way');
+  k.go('run', 30, -8, -84); k.street(2, 28, -1, 'hw', 'way');
 
   // --- 3. Simonists: down among the burning feet. ---
   const c = ditch(3); k.bed(c, [24, -26]);
@@ -45,7 +45,7 @@ export function east(k: Build) {
   // NEEDS: fire on a rhythm from the round holes.
   k.up(-26, c.floor + 8, -121.5, 6, 3, 8, 'rock'); k.up(-26, -12, -123.5, 6, 1, 16);
   k.dike(3, dikeZ(3), -58, 58);
-  k.go('run', -26, -12, -129); k.street(3, -26, 1, 'whw.', 'way');
+  k.go('run', -26, -12, -129); k.street(3, -26, 1, 'bw', 'way');
 
   // --- 4. Diviners: they look behind them, and so must you. ---
   const d = ditch(4); k.dx = SHIFT[4]; k.bed({ ...d, x0: d.x0 - k.dx, x1: d.x1 - k.dx }, [-50, -60]);
@@ -54,16 +54,16 @@ export function east(k: Build) {
   k.slab(-20, -3, -147.6, 5, 0.6, 9, { skin: 'marble' }); k.tower(-20, -12, -149.2, 5, 2.6, 9);                     // smooth to those who come, a ladder to those who turn
   k.go('run', -16, -12, -153.4); k.go('run', -20, -12, -153.4); k.go('climb', -20, -3, -149);
   k.step(-13, -3.4, -151); k.step(-10, -4.4, -157); k.step(-12, -8.6, -162.4, 3, 3);
-  k.scene('malebolge-pity', -17, -12, -148, 6, 5, { chose: { scene: 'lust-francesca', option: null } });
-  for (const option of ['same', 'weep', 'more']) k.scene('malebolge-pity-' + option, -17, -12, -148, 6, 5, { chose: { scene: 'lust-francesca', option } });
+  k.scene('malebolge-pity', -20, -12, -150, 16, 14, { chose: { scene: 'lust-francesca', option: null } });
+  for (const option of ['same', 'weep', 'more']) k.scene('malebolge-pity-' + option, -20, -12, -150, 16, 14, { chose: { scene: 'lust-francesca', option } });
   k.lie(-20, -12.4, -160.6, 3.4, 3.4);
-  k.dx = 0; k.dike(4, dikeZ(4), -58, 58);
-  k.go('run', 33, -16, -172); k.street(4, 32, -1, 'aw', 'way');
+  k.dx = 0; k.dike(4, dikeZ(4), -58, 58, [[19, 24]]);
+  k.go('run', 33, -16, -172); k.street(4, 32, -1, 'p', 'way');
 
   k.rest('cp1', 0, dikeTop(1), dikeZ(1), 'Go down from ditch to ditch, toward the well', 116);
   k.rest('cp2', 0, dikeTop(2), dikeZ(2), undefined, 116); k.rest('cp3b', -10, c.floor, -107, 'Climb out of the third ditch', 16, 14);
   k.rest('cp3', 0, dikeTop(3), dikeZ(3), 'Cross the valley of the diviners', 116); k.rest('cp4', 0, dikeTop(4), dikeZ(4), 'Cross the black ditch', 116);
-  k.hint('h-lie', 36, -4, -46, 'Some of this stone is not there. What is too fair, distrust.');
+  k.hint('h-lie', 36, -4, -46, 'Some of this stone is not there. Hold Q: sense shows what is so.');
   k.hint('h-font', -10, -8, -90, 'Leap for the font');
   k.hint('h-back', 24, -12, -152, 'Nothing lies ahead. Look behind you.', 12, 6);
 }
