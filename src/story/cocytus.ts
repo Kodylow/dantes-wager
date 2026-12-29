@@ -83,8 +83,9 @@ const bocca: Scene = {
   id: 'cocytus-bocca', canto: 'Canto XXXII', teach: { point: 'Fame was the bribe that moved Antaeus. Here it is the one thing a soul begs to be spared.', source: 'Inferno 32.76–111' },
   shots: [
     shot(6, ice(BOCCA.a + 4, BOCCA.r - 1.8, 1.1), ice(BOCCA.a + 3.4, BOCCA.r - 1.6, 1), k0, k0, { fov: 40, cast: [cast('dante', kD, k0, 'kneel'), cast('virgil', kV, k0)], line: say('Bocca', 32, 79, 79, 'Why dost thou trample me?') }),
-    shot(7, ice(BOCCA.a - 1.8, BOCCA.r + 0.2, 1.9), ice(BOCCA.a - 1.6, BOCCA.r + 0.2, 1.6), ice(BOCCA.a + 0.8, BOCCA.r + 0.3, 0.8), k0, { fov: 40, cast: [cast('dante', kD, k0, 'reach')], line: say('Dante', 32, 98, 99, 'It must needs be thou name thyself, Or not a hair remain upon thee here.') }),
+    shot(7, ice(BOCCA.a + 2.2, BOCCA.r - 2, 0.5), ice(BOCCA.a + 1.8, BOCCA.r - 1.7, 0.5), ice(BOCCA.a, BOCCA.r, 0.7), k0, { fov: 38, cast: [cast('dante', kD, k0, 'kneel')], line: say('Dante', 32, 98, 99, 'It must needs be thou name thyself, Or not a hair remain upon thee here.') }),
     shot(7, ice(BOCCA.a - 1.4, BOCCA.r - 1.9, 0.8), ice(BOCCA.a - 1.2, BOCCA.r - 1.7, 0.75), k0, k0, { fov: 32, cast: [cast('dante', kD, k0, 'kneel')], line: say('Bocca', 32, 100, 101, 'Though thou strip off my hair, I will not tell thee who I am, nor show thee,') }),
+    shot(6, ice(BOCCA.a + 3.6, BOCCA.r - 1.7, 1.5), ice(BOCCA.a + 3.1, BOCCA.r - 1.5, 1.4), k0, k0, { fov: 38, cast: [cast('dante', kD, k0, 'kneel')], line: say('Dante', 32, 103, 104, 'I had his hair in hand already twisted, And more than one shock of it had pulled out,') }),
     shot(5, ice(BOCCA.a + 12, BOCCA.r - 3, 2.2), ice(BOCCA.a + 11, BOCCA.r - 2.6, 2), ice(BOCCA.a + 1, BOCCA.r, 0.6), ice(BOCCA.a + 1, BOCCA.r, 0.6), { fov: 36, cast: [cast('dante', kD, k0, 'kneel'), cast('virgil', kV, k0)], line: say('Another in the ice', 32, 106, 106, 'What doth ail thee, Bocca?') }),
   ],
   choice: { prompt: 'Another traitor has given you his name.', options: [{ id: 'tell', text: 'Carry it up into the world', ire: 45, note: 'What Dante does (32.110–111).' }, { id: 'keep', text: 'Leave it under the ice', ire: 16, note: 'What Bocca asked for.' }] },

@@ -18,6 +18,6 @@ const swing = (t: number, d: number) => { const u = t % (2 * d); return u < d ? 
 export function air(e: Enemy, secs: number, lead: Enemy['act'] = e.act): { id: string; t: number; dur: number } | null {
   const w = e.wing; if (!w?.up) return null; const seed = w.foot * 5;
   if (e.spawn.breed === 'clasped') return lead?.id === 'whirl' ? { id: 'air/whirl', t: lead.t, dur: 2.5 } : { id: 'air/clasp', t: swing(secs + seed, 2.4), dur: 2.4 };
-  if (e.act?.id === 'swoop') return { id: 'air/swoop', t: e.act.t, dur: 1.62 }; if (e.act?.id === 'missile') return { id: 'air/missile', t: e.act.t, dur: 1.02 };
+  if (e.act?.id === 'gaff' || e.act?.id === 'pincer') { const d = e.act.id === 'gaff' ? 1.7 : 1.9; return { id: 'air/swoop', t: e.act.t * 1.62 / d, dur: 1.62 }; } if (e.act?.id === 'swoop') return { id: 'air/swoop', t: e.act.t, dur: 1.62 }; if (e.act?.id === 'missile') return { id: 'air/missile', t: e.act.t, dur: 1.02 };
   return w.mode === 'grip' ? { id: 'air/grip', t: w.t, dur: 1.2 } : { id: 'air/ride', t: swing(secs + seed, 3), dur: 3 };
 }

@@ -26,3 +26,14 @@ export function ward(s: Sim, inp: Input, n: number, will: (key: string) => boole
 }
 /** Seconds until the front of a wave or a ring reaches `d` metres. */
 function arrives(o: Out, d: number) { const k = o.cast.shape; if (k.kind === 'wave') return (d - T.radius) / k.speed - o.t; if (k.kind !== 'ring') return Infinity; const u = Math.min(1, Math.max(0, (d - T.radius) / k.r)); return k.secs * (1 - Math.sqrt(1 - u)) - o.t; }
+
+/** In the yard he does what he is asked, with the keys he is told to use. */
+export function pupil(s: Sim, inp: Input, n: number) {
+  const P = s.player, S = s.step1, want = S?.did[0] ?? '', tap = n % 2 === 0, G = s.calling.going, A = P.act, near = s.fight.target(0, 0, 3.2);
+  if (want !== 'doom') inp.judge = false; if (want.startsWith('hit')) inp.sprint = false;
+  if (G && want === 'special:answer') { const i = s.calling.slots.indexOf(G.id); inp.ask = G.open >= 0 && !G.answered && tap ? i + 1 : 0; inp.attack = inp.heavy = false; return; }
+  if (want === 'hit:rise' || want === 'hit:wheel') { const at = want === 'hit:rise' ? 'light1' : 'light2'; if (A?.id === at) { inp.attack = false; inp.heavy = A.met && A.t > 0.26 && tap; } else if (P.state === 'ground' || A) { inp.heavy = false; if (near) inp.attack = tap; } }
+  if (want.startsWith('special')) { const i = s.calling.slots.findIndex(id => !!id && s.calling.able(id) && id === 'rise'); if (i >= 0 && !G && near && P.state === 'ground') { inp.ask = tap ? i + 1 : 0; inp.attack = inp.heavy = false; } }
+  if (want === 'doom' && P.state === 'ground' && near) inp.judge = tap;
+  if (want === 'spear:called' || want === 'hooked') { const w = want === 'hooked' ? 'chain' : 'spear'; if (P.weapon !== w) { inp.arm = tap; return; } if (!s.fight.target(0, 0, 3.4) && s.fight.live().some(e => hdist(e.p, P.p) < 11) || s.warrior.spear.phase !== 'hand') { inp.mx = inp.mz = 0; inp.dodge = inp.heavy = false; inp.parry = true; inp.attack = P.state === 'guard' && P.t > 0.3 && n % 8 === 0; } }
+}

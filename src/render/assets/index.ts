@@ -30,7 +30,7 @@ export const CAST: Record<string, CreatureId[]> = {
   lust: ['lovers', 'shade-far', 'shade-mid', 'shade-dot'],
   limbo: ['homer', 'horace', 'ovid', 'lucan', 'throng'],
   gate: ['charon', 'shade-far', 'shade-mid', 'shade-dot'],
-  malebolge: [...DEVILS, 'bertran', 'bertran-head', 'shade-far', 'shade-mid', 'shade-dot', 'throng'],
+  malebolge: [...DEVILS, 'bertran', 'bertran-head', 'shade', 'shade-far', 'shade-mid', 'shade-dot', 'throng'],
   avarice: ['shade-far', 'shade-mid', 'shade-dot', 'throng'],
   cocytus: ['shade', 'shade-far', 'shade-mid', 'shade-dot'],
 };
@@ -76,7 +76,7 @@ const work = (ids: string[], weapons: string[], sets: string[]) => [...ids.map(b
 /** Fetches creatures and their clips outside a level's loading screen: for a test page, or a scene that comes late. */
 export const bring = async (ids: CreatureId[]): Promise<void> => { await Promise.all(work(ids, armsOf(ids), movesOf(ids))); };
 async function bodies(level: Level | undefined, progress: (share: number) => void): Promise<void> {
-  const cast: CreatureId[] = [...CAST[level?.id ?? ''] ?? [], ...(GUIDED.has(level?.id ?? '') ? ['virgil'] as const : []), ...(level?.id === 'violence' || level?.enemies.some(e => e.kind === 'hound') ? ['hound'] as const : []), ...(level?.enemies.some(e => e.kind === 'cherub') ? ['cherub', 'cherub-faces', 'wings'] as const : level?.sent ? ['wings'] as const : [])], all = work([...Object.keys(BODIES), ...cast], [...new Set([...Object.values(BODIES), ...armsOf(cast)])], [...new Set([...SETS, ...(level?.rivals ? ['rival-brute', 'rival-umbra'] : []), ...movesOf(cast)])]); let n = 0;
+  const cast: CreatureId[] = [...CAST[level?.id ?? ''] ?? [], ...(GUIDED.has(level?.id ?? '') ? ['virgil'] as const : []), ...(level?.id === 'violence' || level?.enemies.some(e => e.kind === 'hound') ? ['hound'] as const : []), ...(level?.enemies.some(e => e.kind === 'cherub') ? ['cherub', 'cherub-faces', 'wings'] as const : level?.sent ? ['wings'] as const : [])], all = work([...Object.keys(BODIES), ...cast], [...new Set([...Object.values(BODIES), ...armsOf(cast)])], [...new Set([...SETS, ...(level?.rivals ? ['rival-brute', 'rival-umbra'] : []), ...(GUIDED.has(level?.id ?? '') ? ['damned'] : []), ...movesOf(cast)])]); let n = 0;
   await Promise.all(all.map(w => w.then(() => progress(++n / all.length))));
 }
 export const ready = (b: BodyId | CreatureId) => got.has(`body/${b}.glb`) && clips.size > 0;
