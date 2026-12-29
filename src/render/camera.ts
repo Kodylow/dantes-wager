@@ -90,7 +90,7 @@ class Probe {
       const bodies = sim.guardians.all.flatMap(g => g.solids), moving = new Set([...sim.level.movers?.map(m => m.solid) ?? [], ...bodies.map(b => b.id)]);
       // What was already seen moving is still moving: forget that and its forecast is lost for some frames.
       const known = new Map(w === this.src ? this.reachable.filter(o => o.was).map(o => [o.s.id, o]) : []); this.src = w; this.far = far; this.ox = p.x; this.oy = p.y; this.oz = p.z;
-      this.reachable = [...sim.level.solids, ...bodies, ...flames(sim)].filter(s => moving.has(s.id) || Math.hypot(p.x - s.c.x, p.z - s.c.z) < R + Math.hypot(s.h.x, s.h.z) && Math.abs(p.y - s.c.y) < R + s.h.y)
+      this.reachable = [...sim.level.solids, ...bodies, ...sim.horde.piers, ...flames(sim)].filter(s => moving.has(s.id) || Math.hypot(p.x - s.c.x, p.z - s.c.z) < R + Math.hypot(s.h.x, s.h.z) && Math.abs(p.y - s.c.y) < R + s.h.y)
         .map(s => ({ s: moving.has(s.id) ? w.solid(s.id) ?? s : s, cos: Math.cos(s.yaw), sin: Math.sin(s.yaw), was: moving.has(s.id) ? { ...(known.get(s.id)?.was ?? (w.solid(s.id) ?? s).c) } : null, v: known.get(s.id)?.v ?? { x: 0, y: 0, z: 0 } }));
     }
     // The boom, its lead and the moment it looks ahead stay within this of the player.
