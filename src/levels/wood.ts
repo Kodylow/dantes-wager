@@ -11,6 +11,7 @@ import { WoodKit } from './wood/build.ts';
  *  Trees: ancient oak trunks 3 to 7 m through and 40 m tall, broken climbable boles with flat crowns, fallen trunks 10 to 25 m, buttress roots a man can walk on, dead pale boughs that fall.
  *  Ground and rock: leaf litter, thorn wall 15 m high in panels that can die or be smashed, layered cliff with handholds, boulder 2.6 m that rolls.
  *  Figures: Greyhound in stone on a plinth, four shades of the war for Italy.
+ *  Effect: a `strike` here is a leopard landing, eye1 to eye4: torn leaves and claw marks, not a burst of light.
  *  Element, the star of this level: WIND YOU CAN SEE, in the ravine (x 75 to 97, z -339 to -404) and out of the lion's court. It is his breath. For 1.8 s in every 6 it must
  *  tear leaves and dust down the trench at knee height, bend cloak and thorns before it arrives, break round the stones, and leave dead still air behind it.
  *  Light: a shaft let in by hand in the glade that is seen to reach the thorns and burn them back. */
