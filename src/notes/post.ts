@@ -20,7 +20,7 @@ export class Post {
   private blobs = new Map<string, Pictures>(); private store: Promise<Store | null>; private shelf: Promise<Shelf | null>; private keep: Keep; private busy: Promise<void> | null = null; private tries = 0; private timer: ReturnType<typeof setTimeout> | undefined;
   /** Called whenever something was sent, or could not be. */ onChange: () => void = () => {};
   constructor(store: Promise<Store | null>, shelf: Promise<Shelf | null>, keep: Keep) { this.store = store; this.shelf = shelf; this.keep = keep; let was: string | null = null; try { was = keep.getItem(KEY); } catch { /* blocked */ } this.waiting = parseNotes(was); if (this.waiting.length) void this.flush(); }
-  add(n: Note, pictures: Pictures) { this.waiting.push(n); this.blobs.set(n.id, pictures); this.save(); this.tries = 0; return (this.busy ?? Promise.resolve()).then(() => this.flush()); }
+  add(n: Note, pictures: Pictures) { this.waiting.push(JSON.parse(JSON.stringify(n)) as Note); this.blobs.set(n.id, pictures); this.save(); this.tries = 0; return (this.busy ?? Promise.resolve()).then(() => this.flush()); }
   /** Everything not sent, in words, for copying by hand. */
   written() { return JSON.stringify(this.waiting, null, 1); }
   private save() { try { this.keep.setItem(KEY, JSON.stringify(this.waiting)); } catch { /* full or blocked: it lasts for this visit */ } }

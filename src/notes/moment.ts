@@ -1,6 +1,7 @@
 /** Remembers the last seconds of play, so that a note can say what led up to it: a fault is mostly over by the time a hand has reached the key. */
 import type { Game } from '../game.ts';
 import { machine } from '../gauge.ts';
+import { readSave } from '../save.ts';
 import type { SimEvent, V3 } from '../sim/types.ts';
 import type { Pictures } from './post.ts';
 
@@ -21,7 +22,7 @@ export class Moment {
   constructor(g: Game) {
     this.g = g; this.strip.width = STRIP.across * STRIP.w; this.strip.height = STRIP.down * STRIP.h;
     const load = g.load.bind(g), event = g.hud.event.bind(g.hud);
-    g.load = async (id, seed = 1) => { await load(id, seed); this.seed = seed; this.began = performance.now(); this.frames = []; this.trail = []; this.events = []; this.shots = 0; };
+    g.load = async (id, seed = 1, kept: unknown = null) => { await load(id, seed, kept); this.seed = seed; this.began = performance.now(); this.frames = []; this.trail = []; this.events = []; this.shots = 0; };
     g.hud.event = e => { if (e.t !== 'step') { this.events.push({ tick: g.sim.tick, ...brief(e) }); if (this.events.length > EVENTS) this.events.shift(); } event(e); };
     const note = (what: unknown) => { this.errors.push({ at: new Date().toISOString(), level: g.id, what: String((what as Error)?.stack ?? what).slice(0, 600) }); if (this.errors.length > ERRORS) this.errors.shift(); };
     addEventListener('error', e => note(e.error ?? e.message)); addEventListener('unhandledrejection', e => note(e.reason)); const say = console.error; console.error = (...a: unknown[]) => { note(a.map(x => (x as Error)?.stack ?? x).join(' ')); say(...a); };
@@ -45,7 +46,7 @@ export class Moment {
     const g = this.g, s = g.sim, P = s.player, cam = g.rail.cam, film = g.director.onScreen, i = g.r.info, away = (p: V3) => Math.hypot(p.x - P.p.x, p.y - P.p.y, p.z - P.p.z), o = g.ctl.options;
     return {
       level: g.id, title: s.level.title, canto: s.level.canto, menu: page, scene: s.cutscene ? { id: s.cutscene, shot: film?.shot ?? null, through: film ? r2(film.u) : null } : null, objective: s.objective, route: nearestRoute(s.level.route, P.p), checkpoint: at3(s.checkpoint),
-      sim: { seed: this.seed, tick: s.tick, seconds: r2(s.time), deaths: s.deaths, cause: s.cause, choices: { ...s.choices } }, minutesHere: r2((performance.now() - this.began) / 60000),
+      sim: { seed: this.seed, tick: s.tick, seconds: r2(s.time), deaths: s.deaths, cause: s.cause, choices: { ...s.choices }, resumed: g.resumed }, /* where he last saved, to take the game up from there: Game.load(level, seed, kept) */ save: readSave(), minutesHere: r2((performance.now() - this.began) / 60000),
       dante: { p: at3(P.p), yaw: r2(P.yaw), state: P.state, t: r2(P.t), hp: r2(P.hp), ire: r2(P.ire), weapon: P.weapon, act: P.act?.id ?? null, finisher: P.fin?.id ?? null, lock: P.lock, on: P.on?.id ?? null, cold: r2(P.cold), sink: r2(P.sink) },
       camera: { p: at3(cam.position), yaw: r2(g.rail.yaw), fov: cam.fov },
       foes: s.enemies.filter(e => e.state !== 'dormant').sort((a, b) => away(a.p) - away(b.p)).slice(0, 14).map(e => ({ id: e.id, kind: e.spawn.kind, state: e.state, move: e.act?.id ?? null, hp: r2(e.hp), p: at3(e.p), metres: r2(away(e.p)) })), foesAwake: s.enemies.filter(e => e.state !== 'dormant' && e.state !== 'dead').length,
