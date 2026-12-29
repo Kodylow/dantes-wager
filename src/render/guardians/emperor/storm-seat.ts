@@ -1,6 +1,7 @@
 /** Where Dante truly is on Lucifer, tick by tick. The rules give him a seat; the picture has teeth that come together, a finger that closes and hair that hangs a yard off, and he stands on those and holds them. Writes SADDLE for his body to read (`render/body/emperorcuts.ts`). */
 import { Quaternion, Vector3, type BufferAttribute, type Mesh, type Object3D } from 'three/webgpu';
 import { RIDES, type Emperor } from '../../../sim/guardians/emperor.ts';
+import { turned } from '../../../sim/guardians/emperor/lens.ts';
 import type { Carry } from '../../../sim/guardians/types.ts';
 import type { Sim } from '../../../sim/sim.ts';
 import { RIDE_CUTS, SADDLE } from '../../body/ridecuts.ts';
@@ -60,13 +61,13 @@ export class Seat {
     const id = c.id, n = R && !R.go ? R.n : 0; if (id !== this.step) { this.step = id; this.n = 0; this.since = 9; } if (n !== this.n) { this.since = n > this.n ? 0 : 9; this.n = n; } else this.since += dt; const o = this.carry; o.id = id; o.t = c.t; o.dur = c.dur; o.waits = c.waits;
     if (c.waits && RIDE_CUTS[`${id}@${n}`]) { const m = RIDE_CUTS[o.id = `${id}@${n}`].m; o.waits = false; o.dur = m.dur; o.t = n ? this.since : c.t; } S.now = o; const B = R ? RIDES[R.id][R.step] : null, u = R?.go ? R.t : 0;
     // The turn follows his strength and not the clock: each heave carries him on, and he sinks back a little from it.
-    if (id === 'turn-roll') { this.roll += (g.roll - this.roll) * (1 - Math.exp(-dt * 9)); o.dur = 1; o.waits = false; o.t = Math.min(1, this.roll + (c.waits ? 0.03 * Math.exp(-this.since * 5) : 0)); } else if (id !== 'turn-silence') this.roll = 0;
+    if (id === 'turn-roll') { this.roll += (turned(g) - this.roll) * (1 - Math.exp(-dt * 9)); o.dur = 1; o.waits = false; o.t = Math.min(1, this.roll + (c.waits ? 0.03 * Math.exp(-this.since * 5) : 0)); } else if (id !== 'turn-silence') this.roll = 0;
     const me = g.mine(P.p), aim = this.f; let k = 0;
     if (R?.id === 'jaws' && this.head) {
       const T = AT[id]; if (T) { let K = T.keys, t = u; if (id === 'jaws-judas-climb' && !R.go) { K = this.rungs; const from = RUNGS[Math.max(0, Math.min(3, n - 1))], to = RUNGS[Math.min(3, n)]; for (let i = 0; i < 6; i++) { K[0][i] = from[i]; K[1][i] = to[i]; } K[1][0] = 0.4; t = this.since; } else if (id === 'jaws-judas-climb') { K[0][2] = -6.9; } k = this.feet(T.i, K, t); this.hold(id, T.i, u, c, n); }
     } else if (R?.id === 'lift') { k = this.lift(id, me, u, c, n, dt); }
     else if (R?.id === 'bone' && this.free) { const F = (this.free.userData.now as { p: Vector3; q: Quaternion }[])[1], top = mix(2.75, 2.15, sm(g.hand.bare / 0.4)); aim.set(0, top, 0).applyQuaternion(F.q).add(F.p); aim.x = mix(aim.x, me.x, 0.5); aim.z = mix(aim.z, me.z, 0.5); k = R.step === 0 ? sm((u - 0.3) / 0.25) : R.step === 7 ? 1 - sm(u / 0.25) : 1; }
-    else if (g.phase === 'descent' || R?.id === 'turn') { aim.set(me.x - (R ? 0.85 : 0.5), me.y, me.z); k = 1; }
+    else if (g.phase === 'descent' || R?.id === 'turn') { aim.set(me.x - (R ? 1.5 : 0.5), me.y, me.z); k = 1; }
     // The wing's bone is thicker than his seat on it.
     const over = R?.id !== 'jaws' ? 0 : R.step === 4 ? sm((u - 0.7) / 0.6) : R.step === 5 ? 1 : R.step === 6 ? 1 - sm(u / 0.5) : 0;
     if (k > 0) { const dx = (aim.x - me.x) * k, dy = (aim.y - me.y) * k, dz = (aim.z - me.z) * k, y = P.yaw - g.spec.yaw, s = Math.sin(y), q = Math.cos(y); A.x = dx * q - dz * s; A.y = dy; A.z = dx * s + dz * q; } A.y = (A.y ?? 0) + 1.85 * over; if (R?.id === 'lift' && R.step > 1) S.bare = true; void B;
@@ -83,7 +84,7 @@ export class Seat {
   /** Under the claw of the longest finger, on the slope of the palm. */
   private lift(id: string, me: { x: number; y: number; z: number }, u: number, c: Carry, n: number, dt: number) {
     if (id !== 'lift-pry' && !(id === 'lift-rise' && u > 2.6) && id !== 'lift-leap') return 0; const now = this.hand?.userData.now as { p: Vector3; q: Quaternion }[] | undefined; if (!now) return 0; const P = now[1], last = now[2 + 4 + 3], way = this.p.set(0, 0, 1).applyQuaternion(last.q), up = this.x.set(0, -1, 0).applyQuaternion(P.q), tip = this.a.copy(last.p).addScaledVector(way, 2).addScaledVector(up, -0.75), l = this.c.copy(tip).sub(P.p), high = l.dot(up); void n; void dt;
-    this.f.copy(tip).addScaledVector(up, 1.95 - high); /* The finger goes up out of his hands and he stays where he was. */ if (id === 'lift-leap' || id === 'lift-pry' && !c.waits && u > 0.3) this.f.copy(this.gone); else this.gone.copy(this.f); SADDLE.slope = up.z / up.y; this.finger = tip.y - this.f.y; void me;
+    this.f.copy(tip).addScaledVector(up, 1.95 - high); /* The finger goes up out of his hands and he stays where he was. */ if (id === 'lift-leap' || id === 'lift-pry' && !c.waits) this.f.copy(this.gone); else this.gone.copy(this.f); SADDLE.slope = up.z / up.y; this.finger = tip.y - this.f.y; void me;
     if (id === 'lift-pry' && u < 0.36) { const w = tip, k = this.finger < 2.6 ? 1 : 0; w.x -= 0.3; this.grab('l', w, k, 0.3); w.x += 0.6; this.grab('r', w, k, 0.3); }
     return id === 'lift-rise' ? sm((u - 2.6) / 0.9) : id === 'lift-leap' ? 1 - sm(u / 0.5) : 1;
   }

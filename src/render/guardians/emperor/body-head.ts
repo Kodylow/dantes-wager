@@ -53,7 +53,7 @@ export class Heads {
       over: ({ c, rough, glow, p }) => {
         const m = this.maw(p), h = this.hueOf(p), on = (blow.element(0) as N).x.mul(h.x).add((blow.element(1) as N).x.mul(h.y)), n = fog(p.xy.mul(0.13).add(told.time.mul(vec2(0, 0.35)))).r, flesh = mix(vec3(0.05, 0.012, 0.012), vec3(0.016, 0.012, 0.016), h.z).mul(fog(p.xz.mul(0.4)).g.mul(0.9).add(0.4));
         const wept = this.wept(p); c.assign(mix(c, c.mul(0.35).add(vec3(0.01, 0.02, 0.024)), wept)); rough.assign(mix(rough, float(0.13), wept)); c.assign(mix(c, flesh, m)); rough.assign(mix(rough, float(0.2), m)); glow.addAssign(mix(vec3(2.6, 0.32, 0.05), vec3(1.5, 1.15, 0.42), h.y).mul(m.pow(3)).mul(on).mul(n.mul(0.5))); c.mulAssign((blow.element(2) as N).x.mul(h.z).mul(0.85).oneMinus());
-        const in_ = tsl.frontFacing.select(0, 1); c.assign(mix(c, mix(vec3(0.02, 0.006, 0.006), vec3(0.055, 0.016, 0.014), fog(p.xy.mul(0.07).add(p.zz.mul(0.05))).r), in_)); rough.assign(mix(rough, float(0.75), in_)); glow.mulAssign(float(in_).oneMinus());
+        const in_ = tsl.frontFacing.select(0, 1); c.assign(mix(c, mix(vec3(0.006, 0.002, 0.002), vec3(0.02, 0.006, 0.005), fog(p.xy.mul(0.07).add(p.zz.mul(0.05))).r), in_)); rough.assign(mix(rough, float(0.75), in_)); glow.mulAssign(float(in_).oneMinus());
         // Sealed, the place on his brow is a burnt hollow that gives no light back.
         const burnt = ramp(12, 6, length(p.sub(vec3(0, 20, 13)))).mul((this.cut as N).oneMinus()).mul(h.x); c.mulAssign(burnt.mul(0.86).oneMinus()); rough.assign(mix(rough, float(0.95), burnt));
         // The older scar shows on his brow from afar, as a hair of light.
@@ -104,7 +104,7 @@ function eyeballs(z: (x: number, y: number) => number) {
     // An almond whose upper line hangs and whose outer corner has dropped with weeping.
     const slit = (t: number, k: number) => { const x = Math.cos(t) * 1.92, up = Math.sin(t); return [x + Math.cos(t) * (k - 1) * 0.95, Math.sign(up) * Math.abs(up) ** 1.15 * ((up > 0 ? 0.68 : 1.02) + (k - 1) * 1.75) + up * (k - 1) * 0.2 - 0.17 * x * e - 0.08 + 0.05 * noise(x * 2, up * 2, i * 3 + e)]; };
     s.sheet(26, 13, (u, v, to) => { const a = u * TAU, b = v * Math.PI * 0.5; to.set(Math.sin(b) * Math.cos(a), Math.sin(b) * Math.sin(a), Math.cos(b)).multiplyScalar(R).add(C); out(i, to); }, say(1), false);
-    s.sheet(44, 11, (u, v, to) => {
+    s.sheet(36, 11, (u, v, to) => {
       const t = u * TAU, k = v < 0.14 ? 1.85 - v / 0.14 * 0.2 : v < 0.74 ? mixn(1.65, 1, (v - 0.14) / 0.6) : 1 + 0.02 * (v - 0.74), [x, y] = slit(t, k), skin = z(C.x + x, C.y + y) - 0.16, ball = on(...(slit(t, 1) as [number, number])), w = cl((v - 0.14) / 0.6), up = Math.sin(t);
       // Folds in the lid, a bag under the eye.
       const lid = mixn(skin + 0.12, ball + 0.34, sm(w) ** 1.3) + (0.26 * Math.sin(w * Math.PI) * (up < 0 ? 1.2 : 0.8) + 0.1 * Math.sin(w * 11 + up)) * sm(w * 4) * sm((1 - w) * 5) + 0.07 * noise(x * 2, y * 3, i + e) * (1 - w); to.set(C.x + x, C.y + y, v < 0.14 ? mixn(skin - 0.5, skin + 0.12, v / 0.14) : v < 0.74 ? lid : mixn(ball + 0.34, ball - 0.12, (v - 0.74) / 0.26)); out(i, to); }, { aEye: (_u, v) => [c.x, c.y, c.z, 0.5 * sm((v - 0.6) / 0.16)], aFace: [f.x, f.y, f.z, i] }, true);

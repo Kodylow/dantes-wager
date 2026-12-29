@@ -8,6 +8,8 @@ import { E, ROAD } from './plan.ts';
 /** Where the camera would stand. On the lake it is low behind Dante, with a long lens, so that he fills the sky; on his body it goes far enough out for a man to be a speck on a mountain, and comes back. */
 const S = (u: number) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, mix = (a: V3, b: V3, k: number) => v(lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.z, b.z, k)), off = (a: V3, x: number, y: number, z: number) => v(a.x + x, a.y + y, a.z + z);
 const elbow = ROAD.reduce((a, s) => s.p.y < a.p.y ? s : a).i;
+/** How far round he has gone about the hair, 0 to 1. His strength brings him a third of the way; the rest is the weight of what turns, and slow. */
+export const turned = (g: Emperor) => { const R = g.ride; return R?.id !== 'turn' || !R.step ? 0 : R.step === 1 ? R.go ? 0.32 + 0.68 * S((R.t - 0.1) / (RIDES.turn[1].dur - 0.5)) : 0.32 * R.n / (RIDES.turn[1].n ?? 8) : 1; };
 /** `at`: where Dante is, in the world. */
 export function lens(g: Emperor, at: V3): CameraHint | null {
   if (g.phase === 'sleep' || g.won) return null;
@@ -24,7 +26,7 @@ export function lens(g: Emperor, at: V3): CameraHint | null {
     if (R.id === 'lift') {
       const dur = RIDES.lift[1].dur, feet = off(d, -1.9, 0.75, 4.6), out = S((R.t - 0.1) / 1.7), wide = R.step === 1 && R.t < dur - 1.35;
       // Straight back off the ends of the fingers first, then round and up: never through the arm.
-      if (R.step === 0 || wide) { const k = R.step ? out : 0, a = mix(feet, off(E.laid, 18, 13, 5), S(k * 2)), eye = mix(a, v(30, 52, 142), S(k * 2 - 1) * 0.5 + 0.5 * k * k); return shot(eye, mix(mix(off(d, 0, 1, 0), face, 0.035), mix(v(-7, 72, 26), d, 0.5), k), lerp(58, 50, k), 3, k < 0.3); }
+      if (R.step === 0 || wide) { const k = R.step ? out : 0, a = mix(feet, off(E.laid, 18, 13, 5), S(k * 2)), eye = mix(a, v(8, 56, 188), S(k * 2 - 1) * 0.5 + 0.5 * k * k); return shot(eye, mix(mix(off(d, 0, 1, 0), face, 0.035), mix(v(-7, 72, 26), d, 0.5), k), lerp(58, 50, k), 3, k < 0.3); }
       return shot(off(d, -3.4, 1.1, 6.2), mix(off(d, 0, 1, 0), face, R.step === 1 ? 0.22 : 0.3), 58, 31, true);
     }
     if (R.id === 'jaws') {
@@ -46,9 +48,9 @@ export function lens(g: Emperor, at: V3): CameraHint | null {
       if (s < 13) return shot(from(d, red, 3, lerp(-1.1, -1.5, push), lerp(1.8, 1.2, push)), off(d, -0.1, 1.5, -0.4), 54, 7, true);
       return s === 13 ? shot(from(d, red, lerp(2.8, 4.4, S(t / 2.6)), lerp(1.4, 2.4, S(t / 2.6)), lerp(0.4, 1, push)), off(d, 0, 1.5, 0), 58, 71, true) : shot(from(d, red, 7, 3.4, lerp(0.2, 2.8, S(go / 0.9))), off(d, 0, 1, 0), 54, 71, true);
     }
-    // Where the thigh turns on the haunch (34.76-81): the horizon goes over once, slowly, and what it comes to rest on is the sky.
-    // Then it goes in to the one point of light at the bottom, that is now overhead, until there is nothing else.
-    const to = R.step === 2 ? S(R.t / 2.1) : 0, star = v(E.flank.x - 0.8, E.hip - 4, E.flank.z); return shot(mix(off(d, 7, -0.2, 2), v(star.x + 1.5, star.y + 0.25, star.z + 0.3), to), mix(off(d, 0, 0.2, 0), star, S(to * 1.6)), 58, 9, true, Math.PI * S(g.roll));
+    // Where the thigh turns on the haunch (34.76-81): back until the hip and the ground and the sky are all in it, and then all of it goes over, once, about him. He comes out of it upright, and what was under him is overhead.
+    const u = turned(g), wide = Math.sin(Math.PI * u) ** 0.7, to = R.step === 2 ? S(R.t / 2.4) : 0, eye = off(d, lerp(5.4, 17, wide), lerp(-0.8, -5, wide), lerp(3.4, 15.5, wide));
+    return shot(mix(eye, off(d, 4.6, 2.3, 2.9), to), off(d, 0, lerp(lerp(0.6, 0.2, u), -1.7, to), 0), lerp(62, 58, to), R.step ? 91 : 9, true, Math.PI * u);
   }
   switch (g.phase) {
     case 'mill': return { look: level(0, 0, 0.03), dist: 9.6, height: 0.2, fov: lerp(62, 50, S(g.pt / K.mill)) };
@@ -58,8 +60,9 @@ export function lens(g: Emperor, at: V3): CameraHint | null {
       const behind = g.embers.some(e => e.p.z > d.z - 1 && e.p.z < d.z + 12 && Math.abs(e.p.x - d.x) < 4);
       // The hand is down: over the back of it to Dante, wherever he has got to, and beyond him the face. To the side the arm does not come from.
 if (a?.kind === 'slam' && a.hit) {
-        // Off to the side that neither arm comes from, and higher than the hand is thick; the fingers point at the shore, so never straight before them.
-        const h = g.hand.p, left = h.x > -4, m = mix(h, d, 0.45), x = left ? -0.93 : 0.72, z = left ? 0.36 : 0.7, r = 14.5 + 0.35 * Math.max(0, hdist(h, d) - 6); return shot(v(m.x + x * r, 8.4, m.z + z * r), mix(v(m.x, 1, m.z), v(0, 60, 14), 0.075), 78, 8);
+        // Outside of Dante as he stands at the edge of the hand, and between that and the shore: the hand beside him, the face over them both. Never where the hand is, for it is where he is not.
+        const h = g.hand, fx = Math.sin(h.yaw), fz = Math.cos(h.yaw), k = clamp((d.x - h.p.x) * fx + (d.z - h.p.z) * fz, -4, 16), nx = d.x - h.p.x - fx * k, nz = d.z - h.p.z - fz * k, n = Math.hypot(nx, nz) || 1, w = Math.hypot(d.x, d.z - 14) || 1, ex = nx / n * 0.9 + d.x / w, ez = nz / n * 0.9 + (d.z - 14) / w, l = Math.hypot(ex, ez) || 1, /* Between his two hands there is only the way up. */ up = S((14 - Math.abs(d.x + ex / l * 8.5 + 32)) / 5) * S((186 - d.z - ez / l * 8.5) / 5), far = lerp(8.5, 4.5, up);
+        return shot(v(d.x + ex / l * far, lerp(3.7, 11.5, up), d.z + ez / l * far), mix(mix(off(d, 0, 1.3, 0), v(h.p.x + fx * 4, 2.6, h.p.z + fz * 4), 0.18), v(0, 78, 14), 0.03), 76, 8);
       }
       // Under the hand as it comes: the lens goes to the ice and looks up at it.
       if (a?.kind === 'slam') { const k = S(a.t / 0.4); return { look: level(g.hand.p.x * lerp(0.25, 0.4, k), 30, lerp(0.05, 0.08, k)), dist: lerp(8.8, 7.2, k), height: behind ? 3 : lerp(0.4, 0.1, k), fov: lerp(76, 88, k) }; }
@@ -72,7 +75,11 @@ if (a?.kind === 'slam' && a.hit) {
       const down = mix(off(ahead, 9, -13, 6), off(a?.at ?? ahead, 0, -8, 0), claw), up = level(lerp(-16, a?.at.x ?? 0, claw), lerp(-6, a?.at.z ?? 0, claw), 0.23); return { dist: lerp(10.5, 9.4, on), height: lerp(2.6, 0.5, on), fov: lerp(68, 76, on), look: mix(g.world(down), up, on) };
     }
     case 'wound': return { dist: 8, height: 0.5, fov: 70, look: g.world(v(E.brow.c.x, E.brow.c.y + g.heave + 3, E.brow.c.z)) };
-    case 'descent': { const t = 1 - S((g.pt - 2.5) / 2); return shot(off(d, 7.6, 5 + 0.8 * t, 0.8), off(d, -0.6 + 1.2 * t, -2.6 - 2.2 * t, 0), 66 + 6 * t, 10, true); } // It looks down first, at what is under him.
+    case 'descent': {
+      // It looks down first, at what is under him; then it falls with him, close, the wider the faster. When the hand comes it stands to one side and sees it over him.
+      const D = g.drop, t = 1 - S((g.pt - 2.5) / 2), fast = clamp(-D.vy / 22, 0, 1), n = D.snatch, up = n >= 0 && n < 9 ? S(n / 0.25) * (1 - S((n - 1.35) / 0.4)) : 0;
+      return shot(mix(off(d, 5.4 + 1.6 * t, 3.3 + 1.6 * t, 1.6), off(d, 6.2, -1.6, 6.4), up), mix(off(d, -0.4 + t, -1.6 - 2.8 * t, 0), off(d, 0, 3.2, 0), up), lerp(68, 84, Math.max(fast, up * 0.8)), 10, true);
+    }
   }
   return null;
 }

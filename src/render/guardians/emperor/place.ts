@@ -7,7 +7,7 @@ import { Flank } from './place-flank.ts';
 import { Lake } from './place-lake.ts';
 import { carving, going, halo, lid, Rim } from './place-rim.ts';
 import { Stars } from './place-stars.ts';
-import { dark, now, swell, tone, torn } from './place-stuff.ts';
+import { dark, now, swell, tone, torn, falls } from './place-stuff.ts';
 
 /** The key of each hour: the depth of the ice, what is white, the air before the far walls, the light behind him, the light that comes from him. The fog and the lamps are the storm's; these are chosen to stand in it. */
 type Key = Record<'deep' | 'white' | 'air' | 'halo' | 'heart', [number, number, number]> & { /** Milk in the ice, for the hours that bleach it. */ milk?: [number, number, number]; /** Its blue gone to bone, 0 to 1. */ bleach?: number };
@@ -34,6 +34,6 @@ export function emperorPlace(_g: Emperor, _sim: Sim): EmperorPart {
     // The lake tears as the arm comes up out of it, and stays torn.
     rip = ripped ? Math.min(1, rip + dt / 2.2) : 0; torn.value = p === 'wound' || down ? 1 : rip * rip * (3 - 2 * rip); swell.value = down ? 1 : Math.max(0, Math.min(1, (p === 'wound' ? 14 + g.heave : g.heave) / 38)); lid.value = down ? turning ? g.drop.y + 6 : g.drop.lid : 200; going.value = down ? 1 : 0; fallen.value = down && !turning ? g.drop.y : 999;
     const K = keyOf(g), q = 1 - Math.exp(-dt * 1.8), to = (v: Vector3, a: [number, number, number], k = 1) => { v.x += (a[0] * k - v.x) * q; v.y += (a[1] * k - v.y) * q; v.z += (a[2] * k - v.z) * q; }; to(tone.deep.value, K.deep); to(tone.white.value, K.white); to(tone.air.value, K.air); tone.bleach.value += ((K.bleach ?? 0) - tone.bleach.value) * q; to(tone.milk.value, K.milk ?? [0, 0, 0]); to(halo.value, K.halo); to(tone.heart.value, K.heart, p === 'wound' ? g.light : 1); to(mist.value, K.air, 1.3); if (down || won) tone.heart.value.set(0, 0, 0); tone.high.value = p === 'wound' ? 100 + g.heave : p === 'beast' ? 30 : 70;
-    top.visible = !won && !down; rim.wave.visible = swell.value > 0.02; deep.hole.visible = torn.value > 0; deep.bits.visible = torn.value > 0 && !won && !turning; rim.blades.visible = !won; flank.way.visible = down; flank.under.visible = won || down && g.drop.y < -30; lake.update(g, dt); stars.update(g, dt); flank.update(me.x, me.y, me.z, g.drop);
+    falls.value.set(me.x, me.y + 1, me.z, down && !turning ? 1 : 0); top.visible = !won && !down; rim.wave.visible = swell.value > 0.02; deep.hole.visible = torn.value > 0; deep.bits.visible = torn.value > 0 && !won && !turning; rim.blades.visible = !won; flank.way.visible = down; flank.under.visible = won || down && g.drop.y < -30; lake.update(g, dt); stars.update(g, dt); flank.update(me.x, me.y, me.z, g.drop);
   } };
 }

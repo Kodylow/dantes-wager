@@ -19,10 +19,10 @@ export const K = {
   /** On the brow: frost for a blow, seconds of peace that end it, metres he rises for each blow. */
   brow: { frost: 0.11, thaw: 0.07, peace: 5, /** Blows it takes before letting go means anything. */ least: 7, rise: 4, slap: 3.4, tell: 1.15, r: 3, dmg: 24 },
   /** Down his side: speeds falling and holding, the ice that closes above, and the wind. */
-  fall: { fast: 22, slow: 3.6, gain: 34, side: 10, lid: 8.4, lead: 26, /** His hand comes down after Dante once: where, seconds from the first sign to the close, and what it takes. It gets whoever is holding on. */ snatch: { at: -8, tell: 1.15, dmg: 26 }, still: 2.1, open: 0.9, blow: 1.5, dmg: 18 },
+  fall: { fast: 22, slow: 3.6, gain: 34, side: 10, lid: 8.4, lead: 26, near: 11, /** His hand comes down after Dante once: where, seconds from the first sign to the close, and what it takes. It gets whoever is holding on. */ snatch: { at: -8, tell: 1.15, dmg: 26 }, still: 2.1, open: 0.9, blow: 1.5, dmg: 18 },
 } as const;
 /** Half the breadth and length of his hand as it lies on the ice, and how far its middle is before the palm. */
-const PALM = { x: 6.3, z: 11.5, on: 5.5 };
+const PALM = { x: 7.4, z: 11.5, on: 5.5 };
 export const FACES: Face[] = ['pale', 'red', 'black'];
 export type Phase = 'sleep' | 'mill' | 'gales' | 'eyes' | 'beast' | 'wound' | 'descent' | 'won';
 export type ActKind = 'slam' | 'sweep' | 'wings' | 'spit' | 'stars' | 'claw' | 'shake' | 'pluck';
@@ -157,7 +157,7 @@ export class Emperor extends Being<EmperorSpec> {
   }
   /** The ice answers each beat: floes ride up in rows, to stand behind; and in the black wind some go under. */
   private split(h: Host) {
-    const row = clamp(rowOf(this.mine(h.player.p).z), 0, E.floe.rows - 1), black = this.faces.includes('black'); for (const f of FLOES) { const s = this.floes.get(f.id)!, odd = (f.i + f.row + this.gales) % 2 === 0; s.will = (f.row === row + 1 || f.row === row + 3) && odd ? 1 : black && f.row >= row && f.row <= row + 2 && !odd && f.row !== row ? -1 : 0; if (s.will) h.cue(s.will > 0 ? 'floe-rises' : 'floe-sinks', this.world(f.p)); }
+    const row = clamp(rowOf(this.mine(h.player.p).z), 0, E.floe.rows - 1), black = this.faces.includes('black'); for (const f of FLOES) { const s = this.floes.get(f.id)!, odd = (f.i + f.row + this.gales) % 2 === 0; s.will = (f.row === row + 1 || f.row === row + 3) && odd ? 1 : black && f.row >= row - 2 && f.row <= row + 3 && !odd && f.row !== row ? -1 : 0; if (s.will) h.cue(s.will > 0 ? 'floe-rises' : 'floe-sinks', this.world(f.p)); }
   }
   private ice(h: Host) {
     for (const f of FLOES) { const s = this.floes.get(f.id)!, up = s.will > 0 && this.beat !== 'still' ? 1 : 0, sunk = s.will < 0 && this.beat === 'blow' ? 1 : 0, u = clamp(s.up + clamp(up - s.up, -DT / 0.9, DT / 0.8), 0, 1), d = clamp(s.sunk + clamp(sunk - s.sunk, -DT / 0.8, DT / 0.7), 0, 1); if (u === s.up && d === s.sunk) continue; s.up = u; s.sunk = d; const o = this.solids.find(q => q.id === `${this.spec.id}.${f.id}`); if (o) h.move(o, this.world(v(f.p.x, smooth(u) * E.floe.lift - smooth(d) * 9 - E.floe.thick / 2, f.p.z))); }
@@ -190,7 +190,7 @@ export class Emperor extends Being<EmperorSpec> {
     const a = this.act!; a.t += DT; const X = h.untouchable, end = (rest: number = K.lull) => { this.act = null; this.lull = rest; this.renew(h); };
     switch (a.kind) {
       case 'slam': {
-        const S = K.slam; if (a.t < S.aim) { if (a.t < S.aim - 0.4) a.at = v(clamp(P.x, -34, 36), 0, clamp(P.z, E.court.z0 + 4, E.court.z1 - 4)); this.reach(v(a.at.x, 17, a.at.z), 7, 0.9); return; }
+        const S = K.slam; if (a.t < S.aim) { if (a.t < S.aim - 0.4) /* Not on to his own other hand, that lies in the ice at the left. */ a.at = v(clamp(P.x, P.z > 122 ? -14 : -30, 36), 0, clamp(P.z, E.court.z0 + 4, E.court.z1 - 4)); this.reach(v(a.at.x, 17, a.at.z), 7, 0.9); return; }
         if (!a.hit) { this.reach(v(a.at.x, 0.6, a.at.z), 34, 0.9); if (a.t < S.aim + S.fall) return; a.hit = true; h.cue('slam', this.world(a.at)); h.crush(this.world(a.at), S.r); this.crack(h, a.at); if (hdist(P, a.at) < S.r && P.y < 3 && !X) h.hurt(S.dmg, this.world(a.at)); if (a.more > 0) { a.more--; a.hit = false; a.t = 0.25; h.cue('slam-tell', this.world(P)); return; } a.stuck = !this.healed || a.n === 0; this.inWindow = 0; { const F = this.fromHand(P); if (a.stuck && F.d < 0.4 && P.y < 3) { const o = this.world(F.out(PALM.x + 0.5)); h.player.p.x = o.x; h.player.p.z = o.z; } } this.renew(h); if (!this.healed) this.once(h, 'hand', 'Cut his hand open'); return; }
         this.reach(v(a.at.x, 0.6, a.at.z), 20, 0.8);
         if (a.stuck && h.blow && this.fromHand(this.mine(h.blow.p)).d < 2.4) { const k = Math.min(h.blow.heavy ? 2 : 1, K.window - this.inWindow); if (k > 0) { this.inWindow += k; this.cuts += k; h.cue('cut', h.blow.p, this.cuts / K.open); a.t = Math.min(a.t, S.aim + S.fall + S.stuck - 0.5); if (this.healed) this.once(h, 'vain', 'The cut is ice before it can bleed'); else if (this.cuts >= K.open) { h.cue('opened', this.world(this.hand.p)); h.say('hint', '{interact} Get on his hand'); a.t = S.aim + S.fall + S.stuck - K.linger; } } }
@@ -248,7 +248,7 @@ export class Emperor extends Being<EmperorSpec> {
   flank(y: number, x: number): V3 { return v(E.flank.x + 1.2 * Math.sin(y * 0.09), y, E.flank.z + x); }
   private descend(h: Host, inp: Input) {
     const F = K.fall, D = this.drop, done = this.flap(h, F.still, F.open, F.blow); void done; this.faces = FACES; D.held = inp.parry || inp.interact; D.struck = Math.max(0, D.struck - DT);
-    const want = D.held ? -F.slow : -F.fast; D.vy += clamp(want - D.vy, -F.gain * DT, F.gain * 2.4 * DT); const was = D.y; D.y += D.vy * DT; D.lid -= F.lid * Math.min(1, this.pt / 2.5) * DT;
+    const want = D.held ? -F.slow : -F.fast; D.vy += clamp(want - D.vy, -F.gain * DT, F.gain * 2.4 * DT); const was = D.y; D.y += D.vy * DT; D.lid -= Math.max(F.lid, (D.lid - D.y - F.near) * 4) * Math.min(1, this.pt / 2.5) * DT; /* It never lets him get far ahead. */
     // The stick is across his side: right of the screen, seen from behind Dante, is towards his back.
     const m = this.mine(v(this.spec.p.x + inp.mx, 0, this.spec.p.z + inp.mz)); D.x = clamp(D.x + m.z * F.side * (D.held ? 0.55 : 1) * DT, -E.flank.half, E.flank.half);
     if (this.pt < 0.1) this.once(h, 'down', '{parry} Hold the hair. Let go to fall');
@@ -272,7 +272,7 @@ export class Emperor extends Being<EmperorSpec> {
       const cas = v(-11, 78, 9), wing = v(-6, 74 + 9 * Math.sin(this.pt * 2.1), -30), bru = v(12, 78, 8), jud = v(2, 73, 17), eye = v(3, 88, 16), top = v(E.brow.c.x, E.brow.c.y + 0.05, E.brow.c.z + 3), s = R.step;
       const path: [V3, V3, number][] = [[R.from, cas, 14], [cas, v(-13, 80, 8), 1], [v(-13, 80, 8), cas, 0], [cas, v(-14, 82, 4), 1], [v(-14, 82, 4), wing, 8], [wing, wing, 0], [wing, bru, 9], [bru, v(14, 80, 7), 1], [v(14, 80, 7), bru, 1], [bru, v(9, 76, 13), 0], [v(9, 76, 13), jud, 2], [jud, v(3, 80, 17.5), 0], [v(3, 80, 17.5), v(4, 81, 17), 1], [v(4, 81, 17), eye, 0], [eye, top, 3]], [a, b, up] = path[s]; return { p: hop(a, b, up), yaw: Math.atan2(b.x === a.x && b.z === a.z ? 0 : -(E.heads.x - b.x) * -1, 1) };
     }
-    this.roll = R.step === 0 ? 0 : R.step === 1 ? (R.go ? lerp(0.75, 1, smooth(u)) : 0.75 * R.n / 8) : 1; return { p: v(E.flank.x, E.hip, E.flank.z + lerp(this.drop.x, 0, this.roll)), yaw: Math.PI / 2 + Math.PI * this.roll };
+    this.roll = R.step === 0 ? 0 : R.step === 1 ? (R.go ? lerp(0.75, 1, smooth(u)) : 0.75 * R.n / 8) : 1; return { p: v(E.flank.x, E.hip, E.flank.z + lerp(this.drop.x, 0, this.roll)), yaw: Math.PI / 2 };
   }
   private riding(h: Host, inp: Input) {
     const R = this.ride!, L = RIDES[R.id], B = L[R.step]; void inp;
@@ -311,7 +311,7 @@ export class Emperor extends Being<EmperorSpec> {
     if (this.won) return null; const inp: Input = { ...NO_INPUT }, P = this.mine(h.player.p), a = this.act, beat = n % 14 < 3, late = (1 - skill) * 0.55, run = (q: V3, sprint = true) => { const d = this.dir(q.x - P.x, q.z - P.z), l = Math.hypot(d.x, d.z) || 1; inp.mx = d.x / l; inp.mz = d.z / l; inp.sprint = sprint; return inp; };
     if (this.stiff) { inp.attack = n % (skill > 0.7 ? 10 : 18) < 3; return inp; }
     if (this.ride) { const R = this.ride, B = RIDES[R.id][R.step]; if (!B.ask || R.go) return inp; if (B.fuse) { inp[B.ask] = R.wait > B.fuse - 0.45 + late * 0.75 && n % 6 < 3; return inp; } if (R.wait > 0.12 + late) inp[B.ask] = n % (skill > 0.7 ? 10 : 16) < 3; return inp; }
-    if (this.phase === 'sleep' || this.phase === 'mill') return this.phase === 'sleep' || P.z > 257 ? run(v(P.x, 0, P.z - 6), false) : inp;
+    if (this.phase === 'sleep' || this.phase === 'mill') return this.phase === 'sleep' || P.z > 281 ? run(v(P.x, 0, P.z - 6), false) : inp;
     if (this.phase === 'gales') {
       const c = this.beat === 'still' ? K.beat.still - this.clock : 0;
       if (this.beat !== 'still') { const up = FLOES.filter(f => this.floes.get(f.id)!.will > 0 && f.p.z < P.z + 2).map(f => v(clamp(P.x, f.p.x - 5, f.p.x + 5), 0, f.p.z + E.floe.d / 2 + 1.4)).sort((x, y) => hdist(x, P) - hdist(y, P))[0]; if (this.beat === 'blow' && this.lee(h) && late < 0.4) return inp; if (up && hdist(up, P) > 0.8) { run(up, hdist(up, P) > 3); if (this.beat === 'blow' && hdist(up, P) > 5) inp.parry = true; return inp; } inp.parry = this.beat === 'blow'; return inp; }
