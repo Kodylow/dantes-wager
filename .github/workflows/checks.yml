@@ -64,7 +64,7 @@ jobs:
         run: node tools/seen.mjs slaughter --secs 60 --seed 2 --hold 97,95 && node tools/seen.mjs slaughter --secs 60 --seed 4 --hold 97,95
       - name: Both men in the picture, in every long finisher
         if: ${{ !cancelled() && matrix.level == 'slaughter' }}
-        run: node tools/framed.mjs all --hold 97 --log
+        run: node tools/framed.mjs all --hold 97 --log && node tools/framed.mjs cast --level violence --spot 2.5,-46,-263.5,45 --hold 97 --log
       - name: Pictures and draw calls
         if: ${{ !cancelled() }}
         run: node tools/lab/pictures.mjs "$LEVEL"
