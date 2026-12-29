@@ -26,7 +26,7 @@ interface Said { bone: Object3D; base: number; tip: number }
 interface Fist { root: Object3D; grip: Object3D; sword: Said }
 const fistOf = (root: Object3D): Fist | null => { const grip = root.getObjectByName('RightGrip'), sword = root.userData.blade as Said | undefined; return grip && sword ? { root, grip, sword } : null; };
 /** Blows whose chain is worked out beforehand; once it is let go, it is let go. */
-const LED = { ring1: 1, ring2: 1, ring3: 1, mill: 1, crash: 1, peel: 1 };
+const LED = { ring1: 1, ring2: 1, ring3: 1, mill: 1, crash: 1, peel: 1, airring1: 1, airring2: 1, airring3: 1, aircrash: 1 };
 const at = new Vector3(), HAND: V3 = { x: 0, y: 0, z: 0 };
 
 /** Puts the other weapons in the hands that carry them, and fire in the bodies that are made of it. It only reads the sim, and touches bodies from outside: it hides the sword they were made with and hangs its own thing on the same grip. */
