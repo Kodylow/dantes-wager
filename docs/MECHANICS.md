@@ -37,6 +37,7 @@ Build to the *safe* column (exported as `SAFE`; tests prove it). The *measured* 
 | Same, landing 3 m lower | 6 | 8.6 |
 | Leap onto a climbable face | 6 | 8.2 |
 | Jump with no sprint and no aim (full cold) | 2 | above 2.5 |
+| Jump and air dash, edge to edge, level | do not build for it: a secret at most | 8.3. A gap that must stop him needs 9 |
 | Walked up without a pause | 0.4 | 0.45 |
 | Hopped or vaulted at a sprint | 1.2 | 1.25 |
 | Mantled at a sprint | 2.5 | 2.6 |
@@ -48,6 +49,7 @@ Build to the *safe* column (exported as `SAFE`; tests prove it). The *measured* 
 | Deeper than that | a `leaps` dive | any height |
 
 - The aimed leap looks 1.8 to 7.4 m ahead, within about 35° of the stick, up to 8 m down. Offer one obvious target, or the player will be sent to the wrong one.
+- `node tools/lab/practice.ts <level>` says how long the walk back from each death is, whether anything can hurt whoever has just risen, and whether each new thing is met alone. See `docs/PRACTICE.md`.
 - Leave 1.6 m of headroom over every ledge, and make landings at least 1.5 m across.
 - Sprinting at a drop deeper than 5 m with nowhere to leap stops the player at the edge. Walking does not. Ice does not.
 

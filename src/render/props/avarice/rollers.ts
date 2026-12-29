@@ -1,7 +1,8 @@
 import { type BufferGeometry, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, Quaternion, TorusGeometry, Vector3, type Object3D } from 'three/webgpu';
 import { DAM, WHEEL } from '../../../levels/avarice.ts';
 import type { MoverState } from '../../../sim/sim.ts';
-import { GILT, scanned } from './place.ts';
+import { UNSEEN } from '../../arena/place.ts';
+import { GILT, scanned, unseen } from './place.ts';
 import type { Tick } from '../types.ts';
 import { Many, paceOf } from '../../assets/crowd.ts';
 import { HEAVE, MISER } from './crowds.ts';
@@ -11,18 +12,20 @@ import { boulder, box, join, put, WEIGHT, worn, type Rand } from './geo.ts';
 export function rollers(rand: Rand): Object3D {
   const root = new Group(), MEN = 7, FRONT = 16, m = new Matrix4(), q = new Quaternion(), p = new Vector3(), s = new Vector3(), ax = new Vector3();
   const stoneGeo = worn(7, 3.1, 0.16), hoopGeo = join([0, 1.25, 2.3].map((a, i) => put(new TorusGeometry(1.06, 0.045, 4, 24), 0, 0, 0, a, 0.3 * i)));
-  let stones: InstancedMesh, hoops: InstancedMesh, men: Many, round: MoverState[] = [], pushed: MoverState[] = []; const turned: Quaternion[] = [], heading: number[] = [], stride: number[] = [];
+  let stones: InstancedMesh, casters: InstancedMesh, hoops: InstancedMesh, men: Many, round: MoverState[] = [], pushed: MoverState[] = []; const turned: Quaternion[] = [], heading: number[] = [], stride: number[] = [];
   const front = new InstancedMesh(stoneGeo, WEIGHT(2), FRONT); front.castShadow = true; front.frustumCulled = false; front.visible = false; root.add(front);
   const wave = Array.from({ length: FRONT }, (_, i) => ({ back: 1.5 + (i % 8) * 1.5 + rand() * 2, r: (i % 5 - 2) * 2.6 + rand(), size: 1.3 + rand() * 1.8, hop: 1.5 + rand() * 2.6, k: rand() * 6 }));
-  const tick: Tick = (time, dt, sim) => {
+  const tick: Tick = (time, dt, sim, scene) => {
     if (!stones) {
       round = sim.movers.filter(o => sim.world.solid(o.solid)!.skin === 'weight'); pushed = sim.movers.filter(o => { const w = sim.world.solid(o.solid)!; return w.skin === 'weight' || w.skin === 'iron'; });
-      stones = new InstancedMesh(stoneGeo, WEIGHT(2), round.length); hoops = new InstancedMesh(hoopGeo, scanned('iron'), round.length); hoops.instanceMatrix = stones.instanceMatrix; stones.castShadow = stones.receiveShadow = true;
+      stones = new InstancedMesh(stoneGeo, WEIGHT(2), round.length); hoops = new InstancedMesh(hoopGeo, scanned('iron'), round.length); hoops.instanceMatrix = stones.instanceMatrix; stones.receiveShadow = true;
+      casters = new InstancedMesh(stoneGeo, unseen(), round.length); casters.castShadow = true; casters.layers.set(UNSEEN); casters.frustumCulled = false; root.add(casters);
       men = new Many(Array.from({ length: pushed.length * MEN }, () => ({ x: 0, y: 0, z: 0, clip: HEAVE, size: 0, rate: 0 })), { ...MISER, shadow: true }); root.add(men.root); for (const o of [stones, hoops]) { o.frustumCulled = false; root.add(o); } round.forEach(() => turned.push(new Quaternion())); pushed.forEach(() => { heading.push(0); stride.push(0); });
     }
+    stones.visible = hoops.visible = !scene?.id.startsWith('avarice-plutus'); let cast = 0; const P = sim.player.p, reach = scene ? 90 : 42;
     round.forEach((o, i) => {
       const r = sim.world.solid(o.solid)!.h.y, v = Math.hypot(o.vel.x, o.vel.z); if (v > 0.01) { ax.set(o.vel.z / v, 0, -o.vel.x / v); turned[i].premultiply(q.setFromAxisAngle(ax, v * dt / r)); }
-      stones.setMatrixAt(i, m.compose(p.set(o.c.x, o.c.y, o.c.z), turned[i], s.setScalar(sim.hidden.has(o.solid) ? 0 : r * 1.02)));
+      stones.setMatrixAt(i, m.compose(p.set(o.c.x, o.c.y, o.c.z), turned[i], s.setScalar(sim.hidden.has(o.solid) ? 0 : r * 1.02))); if (Math.hypot(o.c.x - P.x, o.c.z - P.z) < reach + r) casters.setMatrixAt(cast++, m);
     });
     pushed.forEach((o, i) => {
       const w = sim.world.solid(o.solid)!, v = Math.hypot(o.vel.x, o.vel.z), narrow = w.skin === 'iron' && w.h.x < 2.25; if (v > 0.2) heading[i] = Math.atan2(-o.vel.z, o.vel.x);
@@ -32,7 +35,7 @@ export function rollers(rand: Rand): Object3D {
         men.move(i * MEN + j, { x: o.c.x - cx * back - cz * side, y: o.c.y - w.h.y, z: o.c.z - cz * back + cx * side, yaw: a - Math.PI / 2, at: stride[i] + j * 0.37, size: j < n ? 0.94 + (i * 5 + j * 3) % 7 * 0.02 : 0 });
       }
     });
-    stones.instanceMatrix.needsUpdate = true; men.live(time);
+    stones.instanceMatrix.needsUpdate = casters.instanceMatrix.needsUpdate = true; casters.count = cast; men.live(time);
     // What runs behind you on the high road: the crowd's own weights, let go and bounding from pier to pier.
     const c = sim.chases[0]; front.visible = !!c?.on; if (c?.on) {
       const a0 = Math.atan2(c.p.x, c.p.z), R = Math.hypot(c.p.x, c.p.z);

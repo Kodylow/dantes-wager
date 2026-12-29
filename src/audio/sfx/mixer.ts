@@ -11,6 +11,8 @@ const BASE: Record<Bus, number> = { foley: 0, sfx: 0, blow: -2, amb: 0, music: -
 const TALK: Record<Bus, number> = { foley: -9, sfx: -8, blow: -8, amb: -7, music: -2.5, voice: 0 };
 /** And while Dante passes sentence. The blows give up nothing, for the last of them ends it. */
 const VERDICT: Record<Bus, number> = { foley: -8, sfx: -11, blow: 0, amb: -10, music: -9, voice: 0 };
+/** And over the dead, when he says it under his breath: then the blows too, and slowly. */
+const PRAYER: Record<Bus, number> = { foley: -10, sfx: -16, blow: -15, amb: -10, music: -13, voice: 0 };
 /** dB given up for an instant so a parry or a death owns the moment. */
 const STUN: Record<Bus, number> = { foley: -7, sfx: -3, blow: 0, amb: -10, music: -6, voice: 0 };
 
@@ -23,7 +25,7 @@ const resample = (b: AudioBuffer, sr: number) => { const o = new OfflineAudioCon
 
 /** Buses, room, ducking, limiter. Everything audible passes through here. */
 export class Mixer {
-  ctx: BaseAudioContext; bank: Bank; bus = {} as Record<Bus, GainNode>; /** The same buses on their way into the room, so ducking and pausing take the echo down too. */ wetBus = {} as Record<Bus, GainNode>; send: GainNode; ear: V3 = { x: 0, y: 0, z: 0 }; yaw = 0; talk: false | 'scene' | 'verdict' = false; paused = false; sense = false; /** 0..1, how much of the place itself is heard. The story hushes it. */ air = 1; /** dB the music steps back while something is listened for. */ quiet = 0;
+  ctx: BaseAudioContext; bank: Bank; bus = {} as Record<Bus, GainNode>; /** The same buses on their way into the room, so ducking and pausing take the echo down too. */ wetBus = {} as Record<Bus, GainNode>; send: GainNode; ear: V3 = { x: 0, y: 0, z: 0 }; yaw = 0; talk: false | 'scene' | 'verdict' | 'prayer' = false; paused = false; sense = false; /** 0..1, how much of the place itself is heard. The story hushes it. */ air = 1; /** dB the music steps back while something is listened for. */ quiet = 0;
   /** Set by the owner to ask whether stone stands between the ear and a point. */
   blocked: ((p: V3) => boolean) | null = null;
   private sum: GainNode; private vol: GainNode; private rooms: { c: ConvolverNode; g: GainNode }[] = []; private stunT = 0; private live = 0; private wet = 0.2; private cur: Partial<Record<Bus, number>> = {};
@@ -52,8 +54,8 @@ export class Mixer {
   update(dt: number) {
     this.stunT = Math.max(0, this.stunT - dt); const t = this.ctx.currentTime, alone = t < this.gap.until;
     for (const b of Object.keys(BASE) as Bus[]) {
-      const want = BASE[b] + (this.talk ? (this.talk === 'scene' ? TALK : VERDICT)[b] : 0) + (this.stunT > 0 ? STUN[b] : 0) - (alone && b !== 'blow' && b !== 'voice' ? this.gap.db : 0) + (this.paused ? -16 : 0) + (this.sense && b !== 'sfx' && b !== 'blow' ? -6 : 0) - (b === 'music' ? this.quiet : 0) + (b === 'amb' ? 20 * Math.log10(Math.max(0.01, this.air)) : 0); if (this.cur[b] === want) continue;
-      const down = want < (this.cur[b] ?? 0); this.cur[b] = want; const tau = down ? alone ? 0.004 : this.stunT > 0 ? 0.012 : 0.09 : t - this.gap.until < 0.1 ? 0.09 : 0.35; for (const g of [this.bus[b], this.wetBus[b]]) g.gain.setTargetAtTime(db(want), t, tau);
+      const want = BASE[b] + (this.talk ? { scene: TALK, verdict: VERDICT, prayer: PRAYER }[this.talk][b] : 0) + (this.stunT > 0 ? STUN[b] : 0) - (alone && b !== 'blow' && b !== 'voice' ? this.gap.db : 0) + (this.paused ? -16 : 0) + (this.sense && b !== 'sfx' && b !== 'blow' ? -6 : 0) - (b === 'music' ? this.quiet : 0) + (b === 'amb' ? 20 * Math.log10(Math.max(0.01, this.air)) : 0); if (this.cur[b] === want) continue;
+      const down = want < (this.cur[b] ?? 0); this.cur[b] = want; const tau = down ? alone ? 0.004 : this.stunT > 0 ? 0.012 : this.talk === 'prayer' ? 0.16 : 0.09 : t - this.gap.until < 0.1 ? 0.09 : 0.35; for (const g of [this.bus[b], this.wetBus[b]]) g.gain.setTargetAtTime(db(want), t, tau);
     }
   }
   /** One-shot. With `p` it is placed in the world: panned, thinned by distance, duller behind you or behind stone, and wetter far off. */
