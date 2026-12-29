@@ -14,6 +14,7 @@ const CAST: [RegExp, Colour][] = [
 const unknown = (who: string): Colour => { const h = hash(who); return C(82 * 2 ** ((h % 12) / 12), [a, o, e][h % 3], [u, m][(h >> 4) & 1], 0.6, 0.45, 0.6); };
 /** Lines by one speaker move among these steps, like slow chant. */
 const STEPS = [0, 0, 2, 3, -2, 5];
+const near = (f: number, final: number) => { const m = 69 + 12 * Math.log2(f / 440); let best = Infinity, at = m; for (let o = -3; o < 5; o++) for (const x of [0, 5, 7, 10]) { const y = final + 12 * o + x, d = Math.abs(y - m); if (d < best) { best = d; at = y; } } return 440 * 2 ** ((at - 69) / 12); };
 /** Seconds a reader needs. */
 export const reading = (text: string) => Math.min(7, Math.max(1.6, 0.6 + text.length * 0.052));
 
@@ -21,8 +22,9 @@ export class Voices {
   private m: Mixer; private cur: { g: GainNode; stop: number; kill: () => void } | null = null; until = 0;
   constructor(m: Mixer) { this.m = m; }
   hush(fade = 0.2) { const c = this.cur; if (!c) return; this.cur = null; const t = this.m.ctx.currentTime; if (t < c.stop) { c.g.gain.cancelAndHoldAtTime?.(t); c.g.gain.setTargetAtTime(0, t, fade); } c.kill(); this.until = t; }
-  say(who: string, text: string) {
-    this.hush(); const key = who.toLowerCase(), k = CAST.find(([r]) => r.test(key))?.[1] ?? unknown(key), c = this.m.ctx, t = c.currentTime + 0.05, dur = reading(text), f0 = k.f * 2 ** (STEPS[hash(text) % STEPS.length] / 12), end = t + dur + 0.9;
+  /** `final` is the MIDI note the music stands on. Every speaker is moved, by three semitones at most, onto its first, fourth, fifth or lower seventh, so that a voice never argues with the score. */
+  say(who: string, text: string, final = 38) {
+    this.hush(); const key = who.toLowerCase(), k = CAST.find(([r]) => r.test(key))?.[1] ?? unknown(key), c = this.m.ctx, t = c.currentTime + 0.05, dur = reading(text), f0 = near(k.f * 2 ** (STEPS[hash(text) % STEPS.length] / 12), final), end = t + dur + 0.9;
     const mix = c.createGain(), out = c.createGain(), wet = c.createGain(), srcs: AudioScheduledSourceNode[] = [], nodes: AudioNode[] = [mix, out, wet]; out.connect(this.m.bus.voice); out.connect(wet).connect(this.m.wetBus.voice); wet.gain.value = k.wet * 0.4;
     // Low voices put many harmonics under each vowel and would drown the high ones.
     const level = db(7) * Math.min(1.15, Math.max(0.55, (f0 / 135) ** 0.55)); out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(level, t + 0.45); out.gain.linearRampToValueAtTime(level * 0.6, t + dur * 0.7); out.gain.linearRampToValueAtTime(0, end);

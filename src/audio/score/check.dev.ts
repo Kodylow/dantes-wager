@@ -1,17 +1,33 @@
 import { Music } from '../music.ts';
-import { compose, type Note, scoreOf } from './scores.ts';
+import type { Note } from './craft.ts';
+import { compose, scoreOf } from './scores.ts';
+import type { Scene } from '../../story/types.ts';
+import { SCENES } from '../../story/index.ts';
+import { score } from './scenes.ts';
+import { want } from './instruments.ts';
 import { Biquad, type Buf } from '../sfx/dsp.ts';
 
 /** `held` leaves out struck instruments, whose attacks are meant, so that any edge left over is a click. */
 /** Ears for someone who cannot hear: render a level offline, then measure it. Driven by check.mjs. */
 interface Cue { t: number; intensity: number; wrath?: boolean; cutscene?: boolean; level?: string; /** The page hangs: nobody calls update. */ stall?: boolean }
 const SR = 48000;
+/** An error while the render is paused must be heard, and must not leave it paused for ever. */
+const lost = (e: unknown) => console.error(String(e));
 
 export async function render(id: string, sec: number, cues: Cue[], held = false) {
-  const c = new OfflineAudioContext(2, sec * SR, SR), m = new Music(c as unknown as AudioContext, c.destination); if (held) { const raw = m as unknown as { note: (r: unknown, x: Note, t: number) => void }, note = raw.note.bind(m); raw.note = (r, x, t) => { if (!/doum|tak|bell|glass|wing/.test(x.i)) note(r, x, t); }; } m.level(id); await m.ready;
+  const c = new OfflineAudioContext(2, sec * SR, SR), m = new Music(c as unknown as AudioContext, c.destination); if (held) { const raw = m as unknown as { note: (x: Note, ...rest: unknown[]) => void }, note = raw.note.bind(m); raw.note = (x, ...rest) => { if (!/doum|tak|bell|glass|wing|harp|taiko|anvil|tam/.test(x.i)) note(x, ...rest); }; } m.level(id); await m.ready;
   let count = 0; const make = c.createBufferSource.bind(c); c.createBufferSource = () => { count++; return make(); };
-  const step = 0.05, seen = new Set<Cue>(); for (let t = 0; t < sec - 0.1; t += step) void c.suspend(t).then(async () => { const q = cues.findLast(x => t >= x.t) ?? cues[0]; if (q.level && !seen.has(q)) { seen.add(q); m.level(q.level); await m.ready; } if (!q.stall) m.update({ intensity: q.intensity, wrath: !!q.wrath, cutscene: !!q.cutscene }, step); return c.resume(); });
+  const step = 0.05, seen = new Set<Cue>(); for (let t = 0; t < sec - 0.1; t += step) void c.suspend(t).then(async () => { const q = cues.findLast(x => t >= x.t) ?? cues[0]; if (q.level && !seen.has(q)) { seen.add(q); m.level(q.level); await m.ready; } if (!q.stall) m.update({ intensity: q.intensity, wrath: !!q.wrath, cutscene: !!q.cutscene }, step); }).catch(lost).then(() => c.resume());
   const w = performance.now(), b = await c.startRendering(); return { b, load: (performance.now() - w) / 1000 / sec, notes: count / sec };
+}
+
+/** A cutscene's music alone, cut as the game cuts it. `skip` jumps on after that many seconds of each shot. */
+export async function film(s: Scene, level: string, skip = 0) {
+  const T = scoreOf(level).tonic, cuts: number[] = []; let t = 0.5; for (const x of s.shots) { cuts.push(t); t += skip ? Math.min(skip, x.dur) : x.dur; } const sec = t + (s.choice ? 6 : 3); if (s.choice) cuts.push(t);
+  for (let i = 0; i <= s.shots.length; i++) await Promise.all(score(s, i, T).map(x => want(x.i, x.m)));
+  const c = new OfflineAudioContext(2, sec * SR, SR), m = new Music(c as unknown as AudioContext, c.destination); m.level(level); await m.ready; let i = -1, over = false;
+  for (let u = 0; u < sec - 0.1; u += 0.05) void c.suspend(u).then(async () => { if (u >= cuts[i + 1]) { i++; m.scene(s, i); await 0; await 0; } if (!s.choice && u >= t && !over) { over = true; m.scene(null); } m.update({ intensity: 0, wrath: false, cutscene: !over }, 0.05); }).catch(lost).then(() => c.resume());
+  return { b: await c.startRendering(), cuts, load: 0, notes: 0 };
 }
 
 function fft(re: Float64Array, im: Float64Array) { const n = re.length; for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
@@ -43,4 +59,4 @@ export async function ruler() {
   return out;
 }
 export const wav = (b: AudioBuffer) => { const n = b.length, o = new Int16Array(n * 2), L = b.getChannelData(0), R = b.getChannelData(1); for (let i = 0; i < n; i++) { o[2 * i] = Math.max(-1, Math.min(1, L[i])) * 32767; o[2 * i + 1] = Math.max(-1, Math.min(1, R[i])) * 32767; } let s = ''; const u = new Uint8Array(o.buffer); for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
-Object.assign(window, { M: { render, measure, ruler, compose, scoreOf, wav } });
+Object.assign(window, { M: { render, measure, ruler, compose, scoreOf, wav, film, SCENES } });
