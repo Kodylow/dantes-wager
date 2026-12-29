@@ -196,7 +196,7 @@ export class Actor {
     switch (st) {
       case 'air': this.air(o, p, hsp); grounded = false; floor = -1e6; break;
       case 'climb': this.climb(o, p, dt); grounded = false; floor = -1e6; break;
-      case 'dive': this.dive(o, p); grounded = false; floor = -1e6; break;
+      case 'fly': case 'dive': this.dive(o, p); grounded = false; floor = -1e6; break;
       case 'move': grounded = false; floor = -1e6; if (p.move!.kind === 'takedown') { DOWN.at(u, o); attach(this.k, o); } else if (p.move!.kind === 'mantle' || p.move!.kind === 'wallrun') this.mantle(o, p, u); else this.vault(o, p, u); break;
       case 'dodge': if (this.dir.z < -0.45) { this.roll(o, clamp(p.t / T.dodgeDur)); grounded = false; } else this.evade(o, clamp(p.t / T.dodgeDur), dt); break;
       case 'attack': { CUTS[p.combo].at(p.t, o); attach(this.k, o); this.feet.step(o, w, this.vx, this.vz, dt, STEPS[p.combo], false); break; }
@@ -226,10 +226,11 @@ export class Actor {
     if (fall) { o[13] += fall * (0.15 + fl * 0.12); o[16] += fall * (0.15 - fl * 0.12); o[12] -= 0.1 * fall; o[15] += 0.1 * fall; o[20] += fl * 0.12 * fall; o[23] -= fl * 0.12 * fall; o[3] -= 0.2 * fall; } o[33] = o[34] = 0.15; attach(this.k, o); if (this.fight > 0) { o[30] = 0.3 * this.w.cos; o[31] = -0.1; o[32] = 0.9; }
   }
   private dive(o: Pose, p: Player) {
-    const t = p.t, d = p.move!.dur, end = clamp((t - (d - 0.36)) / 0.36), a = ease(t / 0.4), b = ease((t - 0.2) / Math.max(0.3, d - 0.6)), tk = ease(end * 1.6); write(o, REST); o[1] = 0.95;
+    const t = p.t, d = p.move?.dur ?? 1e6 /* riding the wind: the swan, held */, end = clamp((t - (d - 0.36)) / 0.36), a = ease(t / 0.4), b = ease((t - 0.2) / Math.max(0.3, d - 0.6)), tk = ease(end * 1.6); write(o, REST); o[1] = 0.95;
     // Swan out, tip over, then a last tuck so the feet come round to meet the ground.
     o[3] = -(a * 1.15 + b * 1.35) * (1 - ease(end)) - Math.PI * 2 * ease(end); o[6] = mix(0.28 * a, -0.7, tk); o[9] = mix(0.4 * a, -0.4, tk); const wob = Math.sin(this.time * 9) * 0.03;
     for (let i = 0; i < 2; i++) { const s = side(i), h = P.hand[i], f = P.foot[i]; o[h] = s * mix(mix(0.3, 0.66, a), 0.17, tk); o[h + 1] = mix(mix(1.3, 1.56 + wob * s, a), 0.86, tk); o[h + 2] = mix(mix(-0.1, 0.06, a), -0.42, tk); o[f] = s * mix(0.06, 0.1, tk); o[f + 1] = mix(mix(0.25, 0.1, a), 0.52, tk); o[f + 2] = mix(0.1 + 0.05 * i * a, -0.3, tk); o[P.fpitch[i]] = mix(1.3 * a, 0.2, tk); o[P.curl[i]] = mix(0.05, 0.6, tk); }
+    if (p.state === 'fly') o[5] = -p.lean * 0.5;
     attach(this.k, o, 3, true); this.spinFeet(o);
   }
   /** Feet follow the hips when the whole body turns over. */
