@@ -1,6 +1,7 @@
 import type { V3 } from '../sim/types.ts';
 import type { Cast, Line, Scene } from './types.ts';
 import '../levels/lust.ts';
+import { ISLES, on, type Isle } from '../levels/lust/gale.ts';
 import { SECRET } from '../levels/lust/rim.ts';
 import { AXIS, MINOS, SUMMIT } from '../levels/lust/plan.ts';
 const V = (x: number, y: number, z: number): V3 => ({ x, y, z });
@@ -57,6 +58,40 @@ const semiramis: Scene = {
   ],
 };
 
+// The stones in the storm. Each soul stands at the outer end of her own, turned from us, and the storm goes by behind.
+const at = (q: Isle) => (out: number, side: number, up = 0): V3 => on(q, out, side, up), outward = (q: Isle) => q.deg * Math.PI / 180 + Math.PI;
+/** Dante where he landed, Virgil at his side, and the one who was carried here. */
+const met = (q: Isle, who: string, p: V3, pose?: Cast['pose']): Cast[] => { const f = at(q), y = outward(q); return [{ who: 'dante', p: f(2.6, -0.7), yaw: y }, { who: 'virgil', p: f(2.2, 1), yaw: y, pose: 'point' }, { who, p, yaw: y + 0.5, pose }]; };
+const dd = at(ISLES.dido), cl = at(ISLES.cleopatra), he = at(ISLES.helen), ac = at(ISLES.achilles);
+const dido: Scene = {
+  id: 'lust-dido', canto: 'Canto V', teach: { point: 'A promise to the dead is still a promise. Dante names the broken faith beside the love.', source: 'Inferno 5.61–62' },
+  shots: [
+    { dur: 6, from: dd(-3, -6, 5), to: dd(-2, -5, 4), look: dd(7, 1, 0.6), fov: 52, cast: met(ISLES.dido, 'dido', dd(8.2, 2.3), 'weep'), line: say('virgil', 61, 61, 'The next is she who killed herself for love,') },
+    { dur: 5.5, from: dd(4.4, 0.6, 1.5), to: dd(5, 0.9, 1.4), look: dd(8.3, 2, 0.9), fov: 42, cast: met(ISLES.dido, 'dido', dd(8.2, 2.3), 'weep'), line: say('virgil', 62, 62, 'And broke faith with the ashes of Sichaeus;') },
+  ],
+};
+const cleopatra: Scene = {
+  id: 'lust-cleopatra', canto: 'Canto V', teach: { point: 'Three words, and no story. A queen of Egypt is given less room than the wind.', source: 'Inferno 5.63' },
+  shots: [
+    { dur: 4, from: cl(-7, 9, 6), to: cl(-5.4, 7.4, 5.4), look: cl(7, 0, 0.9), fov: 56, cast: met(ISLES.cleopatra, 'cleopatra', cl(13.6, 0, 2.4)) },
+    { dur: 5, from: cl(4.4, -2.6, 1.2), to: cl(5.4, -2, 1.4), look: cl(13.6, 0, 3.7), fov: 36, cast: met(ISLES.cleopatra, 'cleopatra', cl(13.6, 0, 2.4)), line: say('virgil', 63, 63, 'Then Cleopatra the voluptuous.') },
+  ],
+};
+const helen: Scene = {
+  id: 'lust-helen', canto: 'Canto V', teach: { point: 'The seasons are ruthless, not she. The line lets the reader ask who was to blame.', source: 'Inferno 5.64–65' },
+  shots: [
+    { dur: 7, from: he(-7, -9, 2), to: he(-6, -7, 4), look: he(6, 0, 6), lookTo: he(7, 0, 8), fov: 56, cast: met(ISLES.helen, 'helen', he(5.2, -1, 9)), line: say('dante', 64, 65, 'Helen I saw, for whom so many ruthless Seasons revolved; and saw the great Achilles,') },
+    { dur: 4.5, from: he(1, 2, 10.6), to: he(1.6, 1.4, 10.8), look: he(5.4, -1, 10.1), fov: 40, cast: met(ISLES.helen, 'helen', he(5.2, -1, 9)) },
+  ],
+};
+const achilles: Scene = {
+  id: 'lust-achilles', canto: 'Canto V', teach: { point: 'The strongest of the Greeks is here too. Strength of arm was no defence.', source: 'Inferno 5.65–66' },
+  shots: [
+    { dur: 4, from: ac(-4, -8, 5), to: ac(-3, -6, 4), look: ac(9, 0, 0.8), fov: 52, cast: met(ISLES.achilles, 'achilles', ac(12.8, 1.6)) },
+    { dur: 5.5, from: ac(7, -3, 1.2), to: ac(8, -2.4, 1.2), look: ac(12.8, 1.6, 1.2), fov: 38, cast: met(ISLES.achilles, 'achilles', ac(12.8, 1.6)), line: say('dante', 66, 66, 'Who at the last hour combated with Love.') },
+  ],
+};
+
 // The silence. Dante at S. The two hang a little above the stone, always from behind or as one dark shape.
 const S = SUMMIT, s = (x: number, y: number, z: number) => V(S.x + x, S.y + y, S.z + z);
 const D: Cast = { who: 'dante', p: s(0, 0, 0), yaw: 0.9 }, G: Cast = { who: 'virgil', p: s(2.4, 0, 1.6), yaw: 0.9 };
@@ -67,7 +102,6 @@ const francesca: Scene = {
   id: 'lust-francesca', canto: 'Canto V', teach: { point: 'She tells it beautifully, and in each of her three great lines it is Love that acts.', source: `Inferno 5.100–106; ${PREVIEW}` },
   shots: [
     { dur: 5, from: s(9, 9, 15), to: s(8, 7, 13), look: s(-3, 0.5, -5), fov: 58, cast: [D, G] },
-    { dur: 8, from: s(-6, 1.6, 5), to: s(-5, 1.6, 5.6), look: s(4, 3.6, -6), lookTo: s(3, 2.6, -8), fov: 54, cast: [D, { ...G, pose: 'point' }], line: say('dante', 64, 66, 'Helen I saw, for whom so many ruthless Seasons revolved; and saw the great Achilles, Who at the last hour combated with Love.') },
     { dur: 7.5, from: s(5, 1.5, 4.6), to: s(4.2, 1.5, 4), look: s(-5, 4, -8), lookTo: s(-5, 2.6, -7), fov: 54, cast: [D, { ...G, pose: 'point' }], line: say('dante', 67, 69, 'Paris I saw, Tristan; and more than a thousand Shades did he name and point out with his finger, Whom Love had separated from our life.') },
     { dur: 5.5, from: s(-2.8, 1.3, 1.6), to: s(-2.4, 1.3, 1.4), look: s(0.2, 1.2, -0.2), fov: 38, cast: [bowed, G], line: say('dante', 72, 72, 'Pity prevailed, and I was nigh bewildered.') },
     { dur: 7, from: s(3.4, 1.9, 3), to: s(2.8, 1.9, 2.6), look: s(-7, 3, -5.4), fov: 40, cast: [D, ...pair(s(3.4, 1.9, 3), -9.5, 4.4, -7.6)], line: say('dante', 73, 75, 'O Poet, willingly Speak would I to those two, who go together, And seem upon the wind to be so light.') },
@@ -108,5 +142,5 @@ const settle = (c: Scene): Scene => ({ ...c, shots: c.shots.map(q => {
   if (!q.line) return q; const low = (l: V3, f: V3) => ({ ...l, y: l.y - 0.17 * Math.tan((q.fov ?? 42) * Math.PI / 360) * Math.hypot(l.x - f.x, l.y - f.y, l.z - f.z) });
   return { ...q, look: low(q.look, q.from), lookTo: low(q.lookTo ?? q.look, q.to ?? q.from) };
 }) });
-const scenes: Scene[] = [minos, judged, storm, semiramis, francesca, book].map(settle);
+const scenes: Scene[] = [minos, judged, storm, semiramis, dido, cleopatra, helen, achilles, francesca, book].map(settle);
 export default scenes;
