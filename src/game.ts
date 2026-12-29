@@ -125,7 +125,7 @@ export class Game {
   /** One display frame. */
   frame(dt: number) {
     if (this.opening || !this.sim) return;
-    dt = Math.min(dt, 0.1); const s = this.sim, film = this.director; let run = dt; /** The game's own seconds in this frame. */ this.r.info.reset();
+    dt = Math.min(dt, 0.067); const s = this.sim, film = this.director; let run = dt; /** The game's own seconds in this frame. */ this.r.info.reset();
     if (!this.paused && !this.stage.loading) {
       if (s.cutscene) this.play(dt);
       else {
