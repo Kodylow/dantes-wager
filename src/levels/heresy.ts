@@ -40,10 +40,10 @@ export default level(PLAN, {
     // "Two several times I scattered them" / "If they were banished, they returned on all sides, the first time and the second" (10.48-50).
     // Two captains with their men through the gate; then from both flanks, with a bow behind them; then from every side at once, hounds first.
     foe('f0', -10, -264, 'first', 'elite'), foe('f1', -14, -263, 'first', 'elite'), foe('f2', -6, -263, 'first'), foe('f3', -17, -265, 'first'), foe('f4', -3, -265, 'first'),
-    foe('s1', -29, -279, 'second'), foe('s2', -30, -283, 'second'), foe('s3', -29, -287, 'second'), foe('s4', 9, -279, 'second'), foe('s5', 10, -283, 'second'), foe('s6', 9, -287, 'second'), { id: 's7', kind: 'archer', p: at(-24, 2, -270), yaw: -2.3, group: 'second', dormant: true },
+    foe('s1', -29, -279, 'second'), foe('s2', -30, -283, 'second'), foe('s3', -29, -287, 'second'), foe('s4', 9, -279, 'second'), foe('s5', 10, -283, 'second'), foe('s6', 9, -287, 'second'), { id: 's7', kind: 'archer', p: at(-20, 2, -267), yaw: -2.3, group: 'second', dormant: true },
     { id: 'r1', kind: 'hound', p: at(-29, 2, -293), yaw: -1.9, group: 'third', dormant: true, rank: 'common' }, { id: 'r2', kind: 'hound', p: at(9, 2, -293), yaw: 1.9, group: 'third', dormant: true, rank: 'common' },
     foe('r3', -30, -276, 'third'), foe('r4', 10, -276, 'third'), foe('r5', -15, -263, 'third'), foe('r6', -5, -263, 'third'), foe('r7', -22, -264, 'third'), foe('r8', 2, -264, 'third'), foe('r0', -10, -263, 'third', 'elite'),
-    umbra('t1', -141, 24.6, -302, -1.57, 'sects'), umbra('t2', -141, 24.6, -310, -1.57, 'sects'),
+    umbra('t1', -141, 24.6, -302, -1.57, 'sects'), umbra('t2', -141, 24.6, -310, -1.57, 'sects', { rank: 'common' }),
     { id: 'u1', kind: 'archer', p: at(-94.5, 26, -347.5), yaw: 1.57, group: 'thousand', dormant: true }, umbra('u2', -98, 26, -343, 1.57, 'thousand', { dormant: true }),
     { id: 'u3', kind: 'hound', p: at(-96, 26, -339), yaw: 1.57, group: 'thousand', dormant: true }, 
     // Throw the name at him and one more shadow answers it. Never needed to go on.
@@ -79,9 +79,9 @@ export default level(PLAN, {
     { id: 'all', after: 'heresy.farinata', chose: { scene: 'heresy.farinata', option: 'all' }, actions: [{ do: 'hint', text: '“Whereat he raised his brows a little upward”' }] },
     // Between the waves the court is empty and still, just long enough to believe in it.
     { id: 'once', cleared: 'first', actions: [{ do: 'heal' }, { do: 'objective', text: 'Scattered, once' }] },
-    { id: 'second', after: 'once', delay: 2.4, actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'They return. Both flanks' }, { do: 'hint', text: 'Hold {hand} by a brazier to take its fire. Let go to throw it, or strike and it leaves the blade' }, { do: 'spawn', group: 'second' }] },
+    { id: 'second', after: 'once', delay: 1.9, actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'They return. Both flanks' }, { do: 'hint', text: 'Hold {hand} by a brazier to take its fire. Let go to throw it, or strike and it leaves the blade' }, { do: 'spawn', group: 'second' }] },
     { id: 'twice', cleared: 'second', actions: [{ do: 'heal' }, { do: 'objective', text: 'Scattered, twice' }] },
-    { id: 'third', after: 'twice', delay: 3, actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'They return on every side' }, { do: 'spawn', group: 'third' }] },
+    { id: 'third', after: 'twice', delay: 2.3, actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'They return on every side' }, { do: 'spawn', group: 'third' }] },
     // The loud part is over: a breath of nothing before anyone speaks.
     { id: 'quiet', cleared: 'third', actions: [{ do: 'heal' }, { do: 'objective', text: '' }] },
     { id: 'stand', after: 'quiet', delay: 1.8, actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'He has not moved. Go back to him' }] },
