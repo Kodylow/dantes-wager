@@ -1,0 +1,39 @@
+import type { Sim } from '../../sim/sim.ts';
+import type { GuardianKind } from '../../sim/guardians/types.ts';
+
+/** What should be playing, read from the story so far. Pure, and looked up afresh every frame, so that dying, reloading or skipping always lands on the right music. */
+export interface Want { /** A key of SCORES. */ score: string; /** Least intensity: a chase is a chase even with nobody near. */ floor: number; /** How much of the place itself is heard: wind, fire, far voices. */ air: number }
+/** From the moment `from` has happened until `until` has. Both are ids of triggers, scenes or guardian flags. Later entries win. */
+interface Passage { from: string; until?: string; score?: string; floor?: number; air?: number }
+
+const STORY: Record<string, Passage[]> = {
+  wood: [{ from: 'wood.lion', until: 'cp-rest', floor: 0.7 }, { from: 'wood.wolf', until: 'virgil', score: 'wolf', floor: 0.9 }, { from: 'wood.virgil', air: 0.5 }],
+  gate: [{ from: 'enter', until: 'west', score: 'banner', floor: 0.55 }, { from: 'ride', until: 'shore', score: 'banner', floor: 0.75 }, { from: 'aboard', until: 'answer', score: 'charon', floor: 0.6 }],
+  // Seven walls, and each adds a voice. Then the summit takes them away again.
+  limbo: [{ from: 'g1', floor: 0.12 }, { from: 'c2', floor: 0.2 }, { from: 'c3', floor: 0.27 }, { from: 'c4', floor: 0.34 }, { from: 'c5', floor: 0.42 }, { from: 'c6', floor: 0.52 }, { from: 'limbo.summit', floor: 0, air: 0.6 }],
+  lust: [{ from: 'hush', until: 'cp-land', score: 'lull', air: 0.05 }],
+  gluttony: [{ from: 'gluttony-wakes-no-more', until: 'trumpet', air: 0.3 }],
+  avarice: [{ from: 'avarice-plutus', until: 'avarice-plutus-falls', score: 'plutus', floor: 0.75 }, { from: 'cp11', until: 'clash', floor: 0.7 }],
+  styx: [{ from: 'aboard', until: 'quay', score: 'phlegyas', floor: 0.65 }, { from: 'styx.refused', until: 'styx.furies', score: 'siege', floor: 0.75 }, { from: 'styx.furies', until: 'eyes', score: 'furies', floor: 0.95 }, { from: 'eyes', air: 0.1 }],
+  heresy: [{ from: 'court', until: 'heresy.farinata', air: 0.3 }, { from: 'heresy.farinata', until: 'stand', score: 'pride', floor: 0.55 }, { from: 'closing', until: 'bank', floor: 0.8 }],
+  violence: [{ from: 'violence.minotaur', until: 'foot', score: 'minotaur', floor: 0.8 }, { from: 'violence.pier', until: 'confine', air: 0.7 }, { from: 'violence.cord', until: 'violence.mount', air: 0.4 }, { from: 'violence.mount', until: 'violence.landed', score: 'geryon', floor: 0.35 }],
+  malebolge: [{ from: 'malebolge-malacoda', until: 'malebolge-sport', score: 'escort', floor: 0.3 }, { from: 'malebolge-sport', until: 'malebolge-slide', score: 'malebranche', floor: 0.92 }],
+  cocytus: [{ from: 'cocytus-nimrod', until: 'cocytus-antaeus', score: 'giants', floor: 0.4 }, { from: 'cocytus-ugolino', air: 0.5 }],
+};
+/** A guardian brings his music wherever he is put. Least intensity, awake. */
+const GUARD: Partial<Record<GuardianKind, [string, number]>> = { cerberus: ['cerberus', 0.7], minotaur: ['minotaur', 0.75], malebranche: ['escort', 0.3], geryon: ['geryon', 0.35] };
+/** Scores a level may turn to, so their instruments can be built while it is still quiet. */
+export const scoresOf = (id: string, kinds: GuardianKind[] = []) => [...new Set([...(STORY[id] ?? []).flatMap(p => p.score ?? []), ...kinds.flatMap(k => k === 'malebranche' ? ['escort', 'malebranche'] : GUARD[k]?.[0] ?? []), ...(id === 'dis' ? ['ascend'] : [])])];
+/** Every id the music listens for, for checking against the levels. */
+export const heard = (id: string) => [...new Set((STORY[id] ?? []).flatMap(p => p.until ? [p.from, p.until] : [p.from]))];
+/** Each passage that has an end: what starts it, and what stops it. */
+export const ends = (id: string) => (STORY[id] ?? []).flatMap(p => p.until ? [[p.from, p.until] as const] : []);
+
+export function direct(s: Sim): Want {
+  const id = s.level.id, has = (x: string) => s.fired.has(x) || s.seenScenes.has(x), w: Want = { score: id, floor: 0, air: 1 };
+  for (const p of STORY[id] ?? []) if (has(p.from) && !(p.until && has(p.until))) { w.score = p.score ?? w.score; w.floor = p.floor ?? w.floor; w.air = p.air ?? w.air; }
+  const g = s.guardians.active, k = g && GUARD[g.spec.kind]; if (g && k) { [w.score, w.floor] = k; if (g.spec.kind === 'malebranche' && has(`${g.spec.id}.betrayed`)) { w.score = 'malebranche'; w.floor = 0.92; } if (g.spec.kind === 'cerberus' && has(`${g.spec.id}.fed2`)) w.floor = 0.92; }
+  // "Turned round his head where he had had his legs" (34.79): from that moment the tune is upside down too, and it gathers as you climb.
+  for (const l of s.guardians.all) if (l.spec.kind === 'lucifer' && (l as unknown as { turned: boolean }).turned) { const top = s.level.route.at(-1)?.p.y ?? 0, y0 = l.spec.turn.world ? l.spec.turn.zone.c.y : l.spec.turn.to.y, u = top > y0 + 1 ? (s.player.p.y - y0) / (top - y0) : 0; w.score = 'ascend'; w.floor = 0.92 * Math.min(1, Math.max(0, u)) ** 1.2; w.air = 0.6; }
+  return w;
+}
