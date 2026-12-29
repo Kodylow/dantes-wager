@@ -12,6 +12,7 @@ import { FoeReader } from '../body/cue.ts';
 import { DUEL } from '../body/scene.ts';
 import { named, when } from '../body/skin.ts';
 import type { Rig } from '../characters.ts';
+import type { Burst, Scenery } from './scenery.ts';
 import type { Knock, Wreck } from './wreck.ts';
 import { film, read, rows, sheet, skinOf, type Film } from './film.ts';
 import { Host, shards, type Look, type Shard } from './host.ts';
@@ -24,7 +25,7 @@ class One {
   constructor(e: Enemy) { this.e = e; this.seed = hash(e.id); this.size = 0.95 + 0.17 * hash(e.id + 'h'); this.phase = hash(e.id + 'p'); this.hp = e.hp; }
 }
 export class Legion {
-  private scene: Scene; private sim: Sim; private F: Film; private all = new Map<string, One>(); private near: Host; private shade: Host; private far: Host; private arms: Host; private dead: Host; private deadArms: Host; private bones: ReturnType<typeof sheet>; private down: Float32Array; private free: number[] = []; private laid: One[] = []; private wreck: Wreck | null = null; private over = false; private pushed = new Set<number>(); private actors: Actor[] = []; private box = new Group();
+  private scene: Scene; private sim: Sim; private F: Film; private all = new Map<string, One>(); private near: Host; private shade: Host; private far: Host; private arms: Host; private dead: Host; private deadArms: Host; private bones: ReturnType<typeof sheet>; private down: Float32Array; private free: number[] = []; private laid: One[] = []; private wreck: Wreck | null = null; private scenery: Scenery | null = null; private smashed = 0; private over = false; private pushed = new Set<number>(); private actors: Actor[] = []; private box = new Group();
   static fits(sim: Sim) { return !!sim.level.horde && ready('fiend-far'); }
   constructor(scene: Scene, sim: Sim) {
     this.scene = scene; this.sim = sim; const close = ready('fiend') ? 'fiend' : 'fiend-far', a = skinOf(close), b = skinOf('fiend-far'), F = this.F = film('fiend-far', c => WANT.test(c)), rig = makeRig('fiend-far'), w = rig.hold('Right', 'cleaver')!; let steel!: Mesh; w.traverse(o => { if ((o as Mesh).isMesh) steel = o as Mesh; });
@@ -34,8 +35,10 @@ export class Legion {
   }
   /** Settled once the dead can tumble. */ readonly coming: Promise<void>;
   /** Hard contacts of the dead in the last frame, for the ear. */ get knocks(): readonly Knock[] { return this.wreck?.knocks ?? []; }
+  /** What stood about and burst in the last frame, for dust and noise. */ get bursts(): readonly Burst[] { return this.scenery?.bursts ?? []; }
   /** What tumbles the dead is a megabyte of its own and comes a moment later. Until then they fall as statues do. */
-  private async tumble() { const m = await import('./wreck.ts'); await m.Wreck.load(); if (!this.over) this.wreck = new m.Wreck(this.sim.level.solids, { names: this.F.names, parents: this.F.parents, inverses: this.F.inverses }, { most: 48 }); }
+  private async tumble() { const m = await import('./wreck.ts'); await m.Wreck.load(); if (!this.over) this.wreck = new m.Wreck(this.sim.level.solids, { names: this.F.names, parents: this.F.parents, inverses: this.F.inverses }, { most: 48 });
+    const things = this.sim.level.horde?.things; if (!things?.length || this.over) return; const q = await import('./scenery.ts'); await q.Scenery.load(); if (!this.over) this.scenery = new q.Scenery(this.scene, this.wreck!, things); }
   /** Null for a foe that is not one of the many. The game moves `root` and calls `enemy`, as for any figure. */
   rig(e: Enemy): Rig | null { if (!e.common || e.spawn.kind !== 'umbra') return null; const o = new One(e); this.all.set(e.id, o); return { root: o.root, enemy: (q, dt) => { o.e = q; o.dt = dt; o.live = true; }, pose: () => {} }; }
 
@@ -83,7 +86,7 @@ export class Legion {
       if (e.state === 'dead') { if (o.live || o.shown) { o.wet = 0.38 + 0.16 * o.seed; this.drop(o); this.gone(o); } continue; } this.gone(o); if (o.live) this.act(o); o.shown = true; live.push([hdist(o.root.position, eye), o]); o.live = false;
     }
     live.sort((a, b) => a[0] - b[0]); live.forEach(([d, o], i) => { const L = this.look(o, shards(o.e.lost)[0]!), h = i < NEAR && d < NEAR_M + 4 ? this.near : this.far; h.put(L); if (h === this.near) this.shade.put(L); this.arms.put(L); });
-    if (this.wreck) { const P = s.player; this.wreck.hero(P.p, P.vel); this.great(dt); this.wreck.update(dt); }
+    if (this.wreck) { const P = s.player; this.wreck.hero(P.p, P.vel); this.great(dt); this.wreck.update(dt); if (this.scenery) { const S = s.horde.smashed; for (; this.smashed < S.length; this.smashed++) { const b = S[this.smashed]!; this.scenery.smash(b.i, b.p, b.v); } this.scenery.update(dt); } }
     let moved = false; for (const o of this.laid) {
       if (o.wreck >= 0 && !(o.lying > 0.5 && this.wreck!.asleep(o.wreck))) { this.wreck!.pose(o.wreck, this.down, o.row * this.F.wide * 4); moved = true; } if (o.wreck < 0 && !o.lying) moved = true; o.lying += dt; const L = this.look(o, shards(o.e.lost)[0]!); L.x = L.y = L.z = L.yaw = L.mix = 0; L.size = 1; L.a = L.b = o.row; L.gone = Math.min(1, o.lying);
       for (const q of shards(o.e.lost)) { L.shard = q; this.dead.put(L); } if (!o.e.lost.includes('armR')) { L.shard = shards(o.e.lost)[0]!; this.deadArms.put(L); }
@@ -98,5 +101,5 @@ export class Legion {
       if (d.kind === 'earth' || d.kind === 'ice') { const n = d.id * 8 + d.phase; if (d.phase > 0 && !this.pushed.has(n)) { this.pushed.add(n); W.shove(d.at, d.kind === 'earth' ? 8.5 : 5.5, { x: 0, y: 0, z: 0 }, d.kind === 'earth' ? 7 : 5); } continue; }
       if (d.over) continue; const v = d.kind === 'wind' ? 16 : d.kind === 'water' ? 11 : 6, k = Math.min(1, dt * 5); for (const side of d.kind === 'wind' ? [-0.6, 0, 0.6] : [-0.4, 0, 0.4]) W.shove({ x: d.from.x + (x + z * side) * d.r, y: d.from.y + 0.4, z: d.from.z + (z - x * side) * d.r }, 3.2, { x: x * v * k, y: 0, z: z * v * k }, (d.kind === 'wind' ? 6 : 3) * k); }
   }
-  dispose() { this.over = true; this.scene.remove(this.box); for (const h of [this.near, this.shade, this.far, this.arms, this.dead, this.deadArms]) h.dispose(); for (const a of this.actors) this.scene.remove(a.root); this.wreck?.dispose(); this.bones.dispose(); }
+  dispose() { this.over = true; this.scene.remove(this.box); for (const h of [this.near, this.shade, this.far, this.arms, this.dead, this.deadArms]) h.dispose(); for (const a of this.actors) this.scene.remove(a.root); this.scenery?.dispose(); this.wreck?.dispose(); this.bones.dispose(); }
 }

@@ -13,20 +13,27 @@ export const HORDE = {
   /** Behind the camera's shoulder they keep clear, or they would hide him. */ blind: 2.45, near: 6.5,
   /** Leaps over the front rank. `from`, `to`: at what distance; `rest`: seconds between two; `arc`: metres above the straight line. */ leap: { near: 3.6, far: 8, rest: [0.9, 1.6], arc: 1.5, secs: 0.72 },
   /** What the death of a neighbour does to the heart, how fast it mends, and how many of them may run at once. */ fear: { kill: 0.13, awe: 0.3, wrath: 0.9, far: 7, mend: 0.07, share: 0.4, few: 6, secs: [1.6, 1.6] },
-  /** A flying body takes others down: from what speed, how many. */ bowl: { speed: 5.5, most: 4, dmg: 7 },
+  /** A flying body takes others down: from what speed, how many, and how many metres it knocks them at most. */ bowl: { speed: 5.5, most: 4, dmg: 7, push: 2.6 },
+  /** From what speed a flying body breaks what it flies into. One of the many does not live through it. */ crash: 4,
 } as const;
 /** What one of them has in it. */
 interface Mind { heart: number; fear: number; rout: number; pace: number; hand: number; look: number; leapt: boolean }
 /** A place they come from: over a wall, up out of a pit. `from`: where one is first seen; `to`: where it lands. `wide`: metres to each side, along `along`. */
 export interface Mouth { from: V3; to: V3; wide: number; along: { x: number; z: number } }
 /** A level fought by a horde. They wake as others die: `start` at first, one more for every `grow` killed, never more than `most`. `beats`: groups that come once so many are dead. */
-export interface HordeSpec { group: string; start: number; most: number; grow: number; mouths: Mouth[]; beats?: { at: number; group: string }[] }
+export interface HordeSpec { group: string; start: number; most: number; grow: number; mouths: Mouth[]; beats?: { at: number; group: string }[]; /** What stands there to be broken. */ things?: Prop[] }
+export type PropKind = 'rack' | 'barrel' | 'cart' | 'cage' | 'urn' | 'slab' | 'stake' | 'barricade';
+/** Something that stands until a body goes through it. Nobody is stopped by it, but the many go round it while it stands. `y` is the ground, but for a cage: there it is the hook its chain hangs from. */
+export interface Prop { kind: PropKind; x: number; y: number; z: number; yaw: number; size?: number }
+/** Half its length, how thick it is to each side, and how tall. A cage hangs over their heads. */
+const PROP: Record<PropKind, { l: number; r: number; h: number } | null> = { rack: { l: 0.95, r: 0.4, h: 1.7 }, barrel: { l: 0, r: 0.38, h: 1 }, cart: { l: 0.6, r: 0.7, h: 1.2 }, cage: null, urn: { l: 0, r: 0.35, h: 0.9 }, slab: { l: 0.6, r: 0.42, h: 0.5 }, stake: { l: 0, r: 0.2, h: 1.7 }, barricade: { l: 0.95, r: 0.5, h: 1.3 } };
 
 export class Horde {
   private s: Sim; private minds = new Map<string, Mind>(); private cells = new Map<number, Enemy[]>(); private wait = 2.5; private rest = 1; private pour = 0; private mouth = 0; private called = new Set<string>(); private met = false;
   /** The surge now running: its bearing from him, and seconds left. */ wave: { a: number; t: number } = { a: 0, t: 0 };
+  /** What has been broken, in order: which of `things`, where it was struck and how fast. */ readonly smashed: { i: number; p: V3; v: V3 }[] = []; private things: { o: Prop; whole: boolean }[];
   /** How many of the many are awake, and how many are running from him. */ awake = 0; routed = 0; dead = 0;
-  constructor(s: Sim) { this.s = s; }
+  constructor(s: Sim) { this.s = s; this.things = (s.level.horde?.things ?? []).map(o => ({ o, whole: true })); }
   reset() { this.minds.clear(); this.wait = 2.5; this.rest = 1; this.pour = 0; this.wave.t = 0; this.called.clear(); this.met = false; }
   mind(e: Enemy): Mind { let m = this.minds.get(e.id); if (!m) { const r = () => this.s.rand(); this.minds.set(e.id, m = { heart: 0.35 + r() * 0.65, fear: 0, rout: 0, pace: 0.86 + r() * 0.3, hand: r() < 0.5 ? -1 : 1, look: r() * 0.4, leapt: false }); } return m; }
   /** Running for its life: it takes no turn. */
@@ -42,7 +49,7 @@ export class Horde {
   tick() {
     const s = this.s, P = s.player, H = HORDE, spec = s.level.horde; for (const c of this.cells.values()) c.length = 0; this.awake = this.routed = 0;
     for (const e of s.enemies) { if (!LIVE(e) || e.state === 'held') continue; const k = this.key(e.p.x, e.p.z), c = this.cells.get(k); if (c) c.push(e); else this.cells.set(k, [e]); if (e.common) { this.awake++; if (this.flees(e)) this.routed++; } }
-    if (spec) this.fill(spec); if (!this.awake || P.state === 'dead') return;
+    if (this.things.length) this.trample(); if (spec) this.fill(spec); if (!this.awake || P.state === 'dead') return;
     if (this.wave.t > 0) this.wave.t -= DT; else if ((this.wait -= DT) <= 0 && this.awake > 5) { // Whichever side is thickest comes on.
       let best = 0, n = -1; for (let k = 0; k < 5; k++) { const a = (k - 2) * 0.75; let c = s.rand() * 3; for (const e of s.enemies) if (e.common && LIVE(e) && hdist(e.p, P.p) < 10 && Math.abs(angDiff(this.at(e), a)) < H.wide) c++; if (c > n) { n = c; best = a; } }
       this.wave = { a: best, t: H.lasts }; this.wait = H.every[0] + s.rand() * H.every[1]; s.emit({ t: 'surge', p: { x: P.p.x + fwd(s.gaze + best).x * 4, y: P.p.y, z: P.p.z + fwd(s.gaze + best).z * 4 }, n: Math.round(n) });
@@ -89,6 +96,7 @@ export class Horde {
       if (ax * out.x + az * out.z > 0.55) ahead++; const t = -(ax * side.x + az * side.z); if (t > 0.2) left++; else if (t < -0.2) right++;
     }
     if (ahead && gap > -0.3) { if (M.look <= 0) { M.look = 0.45; if (left !== right) M.hand = left < right ? 1 : -1; } slip = M.hand * (gap > 1 ? 2.6 : 1.5); radial *= 0.45; if (gap > 0.6 && gap < 6 && this.jump(e, d, out)) return; }
+    for (const t of this.things) if (t.whole) { const c = this.off(t.o, e.p); if (!c || c.d > 0.75) continue; const k = (0.75 - c.d) * 9; x += c.x * k - c.z * M.hand * 1.6; z += c.z * k + c.x * M.hand * 1.6; }
     // Not between him and whoever is watching over his shoulder.
     const a = this.at(e); if (Math.abs(a) > H.blind && d < H.near) { slip = (a > 0 ? -1 : 1) * 3.6; radial = Math.max(radial * 0.3, -1); }
     x += -out.x * radial + side.x * slip; z += -out.z * radial + side.z * slip; const v = Math.min(fast, Math.hypot(x, z)), way = yawOf(x, z); e.state = Math.abs(gap) < 0.6 ? 'circle' : 'chase';
@@ -106,6 +114,25 @@ export class Horde {
     this.rest = L.rest[0] + s.rand() * L.rest[1]; this.mind(e).leapt = true; e.yaw = yawOf(-out.x, -out.z); this.leap(e, to, L.arc, L.secs); return true;
   }
 
+  // --- what stands about ------------------------------------------------------
+  /** How far a point is from a thing, over the ground, and which way out. Null where it stands above or below. */
+  private off(o: Prop, p: V3): { d: number; x: number; z: number } | null {
+    const S = PROP[o.kind], k = o.size ?? 1; if (!S || p.y > o.y + S.h * k || p.y < o.y - 1.6) return null; const ax = Math.cos(o.yaw), az = -Math.sin(o.yaw), u = clamp((p.x - o.x) * ax + (p.z - o.z) * az, -S.l * k, S.l * k), x = p.x - o.x - ax * u, z = p.z - o.z - az * u, q = Math.hypot(x, z);
+    return q < 0.01 ? { d: -S.r * k, x: -az, z: ax } : { d: q - S.r * k, x: x / q, z: z / q };
+  }
+  private smash(i: number, p: V3, v: V3) { this.things[i]!.whole = false; this.smashed.push({ i, p: { x: p.x, y: p.y + 0.9, z: p.z }, v }); }
+  /** He, the giants, and the wrath of God go straight through. */
+  private trample() {
+    const s = this.s, P = s.player, sp = Math.hypot(P.vel.x, P.vel.z); this.things.forEach((t, i) => { if (!t.whole) return; const at = (p: V3) => this.off(t.o, p)?.d ?? 99;
+      if (sp > 1.5 && at(P.p) < 0.4) { this.smash(i, P.p, { x: P.vel.x * 1.15, y: 1, z: P.vel.z * 1.15 }); return; }
+      for (const d of s.rites.dooms.live) if (!d.over && hdist(d.kind === 'earth' || d.kind === 'ice' ? d.at : { x: d.from.x - Math.sin(d.yaw) * d.r, y: 0, z: d.from.z - Math.cos(d.yaw) * d.r }, t.o) < 3.2 && (d.phase > 0 || d.kind !== 'earth' && d.kind !== 'ice')) { const f = fwd(d.yaw), k = d.kind === 'wind' ? 13 : 8; this.smash(i, t.o, { x: f.x * k, y: d.kind === 'earth' ? 6 : 3, z: f.z * k }); return; }
+      for (const e of s.enemies) if (!e.common && LIVE(e) && e.state !== 'vault' && at(e.p) < T.enemy[e.spawn.kind].r) { const f = fwd(e.yaw); this.smash(i, e.p, { x: f.x * 5, y: 1.5, z: f.z * 5 }); return; } });
+  }
+  /** A body that flies at `sp` goes through whatever is in its way. True if it struck something. */
+  crash(e: Enemy, sp: number): boolean {
+    if (sp < HORDE.crash) return false; for (let i = 0; i < this.things.length; i++) { const t = this.things[i]!; if (!t.whole || (this.off(t.o, e.p)?.d ?? 99) > 0.4) continue; this.smash(i, e.p, { x: e.push.x * 0.9, y: 1.2, z: e.push.z * 0.9 }); e.push.x *= 0.75; e.push.z *= 0.75; return true; } return false;
+  }
+
   // --- the heart --------------------------------------------------------------
   /** Something terrible at `p`. Those who see it are afraid, and some of them run. */
   dread(p: V3, much: number, far: number = HORDE.fear.far) {
@@ -116,6 +143,6 @@ export class Horde {
   /** A body flying through them takes them off their feet. */
   bowl(e: Enemy, sp: number) {
     const s = this.s, B = HORDE.bowl; if (sp < B.speed || e.trod.length >= B.most) return; const f = { x: e.push.x / sp, z: e.push.z / sp };
-    for (const o of this.round(e.p, 1, [])) { if (o === e || !o.common || helpless(o) || e.trod.includes(o.id) || e.trod.length >= B.most) continue; e.trod.push(o.id); s.emit({ t: 'slam', p: { ...o.p }, target: o.id, on: 'foe', speed: sp }); s.fight.smite(o, { dmg: B.dmg, poise: 30, react: 'down', push: sp * 0.28 }, f); e.push.x *= 0.8; e.push.z *= 0.8; }
+    for (const o of this.round(e.p, 1, [])) { if (o === e || !o.common || helpless(o) || e.trod.includes(o.id) || e.trod.length >= B.most) continue; e.trod.push(o.id); s.emit({ t: 'slam', p: { ...o.p }, target: o.id, on: 'foe', speed: sp }); s.fight.smite(o, { dmg: B.dmg, poise: 30, react: 'down', push: Math.min(B.push, sp * 0.2) }, f); e.push.x *= 0.8; e.push.z *= 0.8; }
   }
 }

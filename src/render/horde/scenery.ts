@@ -2,6 +2,7 @@ import { BufferGeometry, Euler, Float32BufferAttribute, InstancedBufferAttribute
 import * as TSL from 'three/tsl';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import type { Prop, PropKind } from '../../sim/horde/horde.ts';
 import type { V3 } from '../../sim/types.ts';
 import { readScan, type Scanned } from '../skins/scans.ts';
 import type { Piece, Wreck } from './wreck.ts';
@@ -9,9 +10,9 @@ import type { Piece, Wreck } from './wreck.ts';
 type N = any; const { attribute, color, float, max, mix, mx_noise_float, positionLocal, select, smoothstep, texture, uv, vec3 } = TSL as unknown as Record<keyof typeof TSL, N>, TBN = (TSL as unknown as { TBNViewMatrix: N }).TBNViewMatrix;
 
 /** Things that stand in an arena until somebody goes through them. Every one is built of the pieces it breaks into, fitted along the cracks, so that nothing is swapped when it goes. */
-export type Kind = 'rack' | 'barrel' | 'cart' | 'cage' | 'urn' | 'slab' | 'stake' | 'barricade';
+export type Kind = PropKind;
 /** `y` is the ground, but for a cage: there it is the hook its chain hangs from, and the floor is found below. */
-export interface Place { kind: Kind; x: number; y: number; z: number; yaw: number; size?: number }
+export type Place = Prop;
 /** One thing that has just burst: for dust, sound and shaking. */
 export interface Burst extends V3 { kind: Kind; speed: number; v: V3 }
 
@@ -221,6 +222,8 @@ export class Scenery {
   private apart(t: Thing, p: V3): number { const s = t.place.size ?? 1, c = this.world(t, t.box.c), x = p.x - c.x, z = p.z - c.z, k = Math.cos(t.place.yaw), n = Math.sin(t.place.yaw), out = (a: number, h: number) => Math.max(0, Math.abs(a) - h * s); return Math.hypot(out(x * k - z * n, t.box.h.x), out(p.y - c.y, t.box.h.y), out(x * n + z * k, t.box.h.z)); }
   /** Whatever stands within `r` of `p` breaks and flies along `v`. Says how many did. */
   strike(p: V3, r: number, v: V3): number { let n = 0; for (const t of this.things) if (t.state === 'whole' && this.apart(t, p) < r) { this.hit(t, p, v); n++; } return n; }
+  /** Breaks the one at `i` of the list it was built from, if it still stands. */
+  smash(i: number, p: V3, v: V3): void { const t = this.things[i]; if (t?.state === 'whole') this.hit(t, p, v); }
   private hit(t: Thing, p: V3, v: V3): void {
     if (t.place.kind !== 'cage') { this.burst(t, p, v, t.m); return; }
     // A cage is torn off its chain, flies whole, and breaks where it lands.
