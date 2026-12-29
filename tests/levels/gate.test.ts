@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import gate, { PLAN, SECRET } from '../../src/levels/gate.ts';
+import { CHOIR, GYRE, polar } from '../../src/levels/gate/gyre.ts';
+import { STOPS } from '../../src/levels/gate/barge.ts';
+import gate, { PLAN, SECRET, YARDS } from '../../src/levels/gate.ts';
 import { INSCRIPTION } from '../../src/levels/gate/inscription.ts';
 import { Sim } from '../../src/sim/sim.ts';
-import { EXPERT, NOVICE, play } from '../../src/bot/bot.ts';
+import { Bot, EXPERT, NOVICE, play } from '../../src/bot/bot.ts';
 import { NO_INPUT, type Level, type RoutePoint } from '../../src/sim/types.ts';
 import { at } from '../../src/levels/kit.ts';
 import poem from '../../content/poem/longfellow.json';
@@ -32,9 +34,49 @@ describe('gate', () => {
     const S = PLAN.stragglers, hp = (x: number, z: number) => { const s = new Sim(stretch([x, S.y, z], 0, [], { p: at(0, 900, 0), mode: 'run' }, { strikes: gate.strikes, triggers: gate.triggers.filter(t => t.id === 'against').map(t => ({ ...t, zone: undefined, actions: t.actions.filter(a => a.do === 'strikes') })) })); while (s.time < 6) s.step(NO_INPUT); return s.player.hp; };
     for (const [x, z] of S.stones) expect(hp(x - 1.5, z)).toBe(100); expect(hp(-90, -220)).toBeLessThan(100);
   });
+  // The wheels. `out` and `spill` are the current; every break in either road needs it.
+  describe.each([['outer 45', 34, 54, 54, 54], ['outer 144', 134, 54, 154, 54], ['outer 225', 214, 54, 236, 54], ['inner 189', 208, 27, 172, 27], ['spill in', 256, 46, 256, 32], ['spill out', 332, 34, 332, 46]] as const)('wheel gap %s', (_n, a0, r0, a1, r1) => {
+    const p = polar(a0, r0), q = polar(a1, r1), end: RoutePoint = { p: q, mode: 'gust' }, l = stretch([p.x, p.y, p.z], Math.atan2(p.x - q.x, p.z - q.z), [end], end);
+    it('opens with the current', () => expect(play(new Sim(l), EXPERT, 1, 30)).toMatchObject({ ok: true, deaths: 0 }));
+    it('is shut without it', () => expect(play(new Sim({ ...l, winds: [], route: [{ ...end, mode: 'run' }] }), EXPERT, 1, 30).ok).toBe(false));
+  });
+  it('needs all three chains to climb out of the wheels, in any order', () => {
+    const top = at(GYRE.x + 2, -22, GYRE.z), i0 = gate.route.findIndex(r => r.p.y === -41 && r.mode === 'climb'), i1 = gate.route.findIndex(r => r.p.y === -22), route = [{ p: at(GYRE.x + 10.8, GYRE.y, GYRE.z + 10.8), mode: 'run' as const }, ...gate.route.slice(i0 - 1, i1 + 1)];
+    for (const on of [[1, 2, 3], [3, 1, 2], [2, 3], [1, 3], [1, 2]]) {
+      const l = stretch([GYRE.x - 10.8, GYRE.y, GYRE.z + 10.8], 0, route, { p: top, mode: 'climb' }); l.triggers = [...l.triggers, { id: 'loose', actions: on.map(n => ({ do: 'switch' as const, id: `net${n}`, on: true })) }];
+      const s = new Sim(l); expect(play(s, EXPERT, 1, 60).ok, on.join()).toBe(on.length === 3);
+    }
+  });
+  it('lets the low road reach the first chain too', () => {
+    const go = (mode: RoutePoint['mode'], a: number, r: number, y: number = GYRE.y): RoutePoint => ({ p: polar(a, r, y), mode }), p = polar(24, 54), end = go('run', 97, 67, -28);
+    expect(play(new Sim(stretch([p.x, p.y, p.z], 0, [go('gust', 55, 54), go('run', 74, 58), go('climb', 75, 66, -28), go('run', 86, 67, -28.6), end], end)), EXPERT, 1, 60).ok).toBe(true);
+  });
+  it('has a hard secret over the wheel, shut in still air, with a way back', () => {
+    const p = polar(86, 67, -28.6), e = CHOIR[CHOIR.length - 1], l = stretch([p.x, p.y, p.z], Math.PI, CHOIR, e);
+    expect(play(new Sim(l), EXPERT, 1, 60).ok).toBe(true); expect(play(new Sim({ ...l, winds: [], route: CHOIR.map(c => ({ ...c, mode: c.mode === 'gust' ? 'run' : c.mode })) }), EXPERT, 1, 60).ok).toBe(false);
+    const s = new Sim({ ...gate, spawn: e.p, enemies: [], strikes: [], triggers: [] }); for (let i = 0; i < 400; i++) s.step({ ...NO_INPUT, jump: i > 20 && i < 24 }); expect(s.deaths).toBe(0); expect(s.player.p.y).toBeCloseTo(-28, 0);
+  });
   it('has a secret that can be climbed to', () => { const e = SECRET[SECRET.length - 1]; expect(play(new Sim(stretch([-10, -44, -140], Math.PI / 2, SECRET, e)), EXPERT, 1, 60).ok).toBe(true); });
-  it('lets the ferryman be answered only once the deck is held', () => {
-    const held = new Set(['crew3']), only = (keep: boolean) => { const s = new Sim({ ...gate, spawn: at(-60, PLAN.boat.castle, -376) }); if (keep) for (const e of s.enemies) if (held.has(e.spawn.group)) { e.state = 'dead'; e.hp = 0; } return s; };
-    for (const keep of [false, true]) { const s = only(keep); for (let i = 0; i < 200; i++) { if (s.cutscene) s.endCutscene(); s.step({ ...NO_INPUT, interact: i % 20 < 2 }); } expect(s.seenScenes.has('gate.swoon')).toBe(keep); }
+  // The barge. It is a real thing on a real river: these start from the leap aboard.
+  const aboard = (over: Partial<Level> = {}): Level => ({ ...gate, spawn: at(-60, PLAN.boat.deck, -332), route: gate.route.slice(gate.route.findIndex(r => r.mode === 'leap' && r.p.z < -300) + 1), ...over });
+  const hull = (s: Sim) => s.movers.find(m => m.id === 'sail0')!;
+  it('carries the player over the river, and stops where the story stops it', () => {
+    const s = new Sim(aboard(), 1), b = new Bot(s, EXPERT, 1), home = hull(s).c.z, rest: number[] = []; let still = 0;
+    while (!s.done && s.time < 400) { if (s.cutscene) s.endCutscene(); s.step(b.think()); const m = hull(s); still = m.on ? 0 : still + 1; if (still === 3) rest.push(m.c.z - home); }
+    expect(s.done).toBe(true); expect(rest.map(z => Math.round(z))).toEqual([...STOPS]); expect(s.player.p.z).toBeLessThan(-600);
+  });
+  it('never sails without both chains loosed and both boardings beaten', () => {
+    for (const skip of ['chainW', 'chainE']) { const s = new Sim(aboard({ triggers: gate.triggers.map(t => t.id === skip ? { ...t, interact: undefined, after: 'never' } : t) }), 1), b = new Bot(s, EXPERT, 1); while (!s.done && s.time < 200) s.step(b.think()); expect(s.fired.has('fouled'), skip).toBe(true); expect(s.fired.has('free'), skip).toBe(false); }
+  });
+  it('is as far across after a death as it was at the checkpoint', () => {
+    const s = new Sim(aboard(), 1), b = new Bot(s, EXPERT, 1), dz = () => hull(s).c.z; while (!s.fired.has('cast')) s.step(b.think()); const at0 = dz(); for (let i = 0; i < 400; i++) s.step(NO_INPUT); expect(dz()).toBeLessThan(at0 - 10);
+    s.kill('fall'); let back = 0; for (let i = 0; i < 400 && !back; i++) { s.step(NO_INPUT); if (s.player.state === 'ground') back = dz(); } expect(back).toBeGreaterThan(at0 - 4); expect(s.player.p.y).toBeCloseTo(PLAN.boat.deck, 1);
+  });
+  it('cannot reach the lantern without the wind', () => {
+    const z = -351.5 + STOPS[2], end: RoutePoint = { p: at(-55.8, -41.6, z), mode: 'gust' }, l = (o: Partial<Level>, mode: 'gust' | 'run') => { const x = stretch([-68, PLAN.boat.mast, z], -Math.PI / 2, [{ ...end, mode }], end, o); return { ...x, triggers: x.triggers, movers: gate.movers.map(m => m.id.startsWith('sail') ? { ...m, off: false, mode: 'once' as const, path: [at(0, 0, STOPS[2]), at(0, 0, STOPS[2] - 0.01)] } : m), solids: gate.solids.map(q => q.id === YARDS.stub ? { ...q, off: false } : q.id === YARDS.lashed ? { ...q, off: true } : q) }; };
+    expect(play(new Sim(l({}, 'gust')), EXPERT, 1, 30).ok).toBe(true); expect(play(new Sim(l({ winds: [] }, 'run')), EXPERT, 1, 30).ok).toBe(false);
+  });
+  it('lets the ferryman be answered only in mid-river, once his deckhand is down', () => {
+    const t = gate.triggers.find(q => q.id === 'answer')!, up = gate.triggers.find(q => q.id === t.after)!; expect(up).toMatchObject({ cleared: 'crew3', after: 'midriver' }); expect(gate.triggers.filter(q => q.actions.some(a => a.do === 'cutscene' && a.id === 'gate.swoon'))).toEqual([t]);
   });
 });
