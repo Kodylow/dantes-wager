@@ -12,7 +12,7 @@ interface Span { from: number; to: number; /** Seconds it takes to close and to 
 /** `frame` and `on` name `stage`, a bone as `foe.Neck1`, or `hero.blade`: the hilt, with -Z along the steel and up as near the stage's as that allows, for whoever is run through and goes where it goes. */
 export type Bind = Span & (
   /** A sword is led along a path; whoever holds it follows. `roll`: degrees about its own length. */
-  | { do: 'sword'; of: Who; frame: string; keys: Track }
+  | { do: 'sword'; of: Who; frame: string; keys: Track; /** Degrees it lies over about its own length: 0 is edge up, 90 flat. Left out, it turns as it was held. */ roll?: number }
   /** A hand closes round something long: a hilt (`of`), or a limb, whose length runs along `axis` of its bone and which is `fat` metres thick at the skin. `flip`: the blade comes out by the little finger. */
   | { do: 'grip'; hand: Limb; of?: Who; on?: string; at?: P3; axis?: P3; fat?: number; flip?: boolean; slide?: number }
   /** The end of an arm or a leg goes to a place that may move. `pole`: the way the elbow or knee points, on the stage. `flat`: the sole or palm turns that way, on the stage. */
@@ -92,7 +92,7 @@ export class Binder {
       if (b.do === 'trophy' && t > b.to) { const k = this.kept.get(b); if (k && !k.free) { k.free = true; this.dir(b.v ?? [0, 0, 0], k.v); } return; }
       const w = weigh(b, t); this.miss[i] = 0; if (!w) return;
       switch (b.do) {
-        case 'sword': { const s = this.steel[b.of]; this.left.delete(b.of); along(b.keys, t, n); this.frame(b.frame, p, q); const at = a.set(n[0], n[1], n[2]).applyQuaternion(q).add(p), d = v1.set(n[3], n[4], n[5]).applyQuaternion(q).normalize().clone(); s.p.lerp(at, w); q1.setFromUnitVectors(s.d, d); s.q.premultiply(q2.identity().slerp(q1, w)); s.d.set(0, 0, -1).applyQuaternion(s.q); s.led = true; break; }
+        case 'sword': { const s = this.steel[b.of]; this.left.delete(b.of); along(b.keys, t, n); this.frame(b.frame, p, q); const at = a.set(n[0], n[1], n[2]).applyQuaternion(q).add(p), d = v1.set(n[3], n[4], n[5]).applyQuaternion(q).normalize().clone(); s.p.lerp(at, w); q1.setFromUnitVectors(s.d, d); s.q.premultiply(q2.identity().slerp(q1, w)); if (b.roll !== undefined) { const z = d.clone().negate(), x = new Vector3(0, 1, 0).cross(z).normalize(); if (x.lengthSq() > 0.5) s.q.slerp(q2.setFromRotationMatrix(m1.makeBasis(x, new Vector3().crossVectors(z, x), z)).multiply(q1.setFromAxisAngle(v1.set(0, 0, 1), b.roll * Math.PI / 180)), w); } s.d.set(0, 0, -1).applyQuaternion(s.q); s.led = true; break; }
         case 'grip': {
           const [who, side] = b.hand.split('.') as [Who, 'L' | 'R'], d = this.doll(who); if (b.of) { const s = this.steel[b.of], way = s.d.clone(); if (b.flip) way.negate(); const f = new Quaternion(); this.miss[i] = this.close(d, side, a.copy(s.p).addScaledVector(s.d, b.slide ?? 0), way, 0, w, f); if (w > 0.6) { if (b.flip) f.multiply(q1.setFromAxisAngle(v1.set(1, 0, 0), Math.PI)); s.q.copy(f); } break; }
           this.frame(b.on!, p, q); this.miss[i] = this.close(d, side, a.set(...(b.at ?? [0, 0, 0]) as [number, number, number]).applyQuaternion(q).add(p), v1.set(...(b.axis ?? [1, 0, 0]) as [number, number, number]).applyQuaternion(q).clone(), b.fat ?? 0.03, w); break; }

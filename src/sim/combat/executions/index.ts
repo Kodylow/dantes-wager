@@ -2,6 +2,7 @@
 import { blind } from './blind.ts';
 import { breath } from './breath.ts';
 import { cast } from './cast.ts';
+import { colossus } from './colossus.ts';
 import { dust } from './dust.ts';
 import { found } from './found.ts';
 import { furnace } from './furnace.ts';
@@ -13,7 +14,7 @@ import { scissors } from './scissors.ts';
 import { sheaf } from './sheaf.ts';
 import type { Execution } from './types.ts';
 
-export const EXECUTIONS = { scissors, furnace, lifted, nailed, cast, found, dust, lantern, sheaf, breath, blind, goliath } satisfies Record<string, Execution>;
+export const EXECUTIONS = { scissors, furnace, colossus, lifted, nailed, cast, found, dust, lantern, sheaf, breath, blind, goliath } satisfies Record<string, Execution>;
 export type ExecutionId = keyof typeof EXECUTIONS;
 /** What the fight needs of them, for `FINISH`. */
 export const LONG = EXECUTIONS as Record<ExecutionId, Pick<Execution, 'dur' | 'kill' | 'gap' | 'stops'>>;

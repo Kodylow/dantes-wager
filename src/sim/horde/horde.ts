@@ -4,9 +4,11 @@ import type { V3 } from '../types.ts';
 import { DT, angDiff, clamp, fwd, hdist, turn, yawOf } from '../math.ts';
 import { T } from '../tuning.ts';
 import { LIVE, helpless } from '../combat/fight.ts';
+import { executionOf } from '../combat/executions.ts';
 
 export const HORDE = {
   /** Metres between two bodies pressed together, and how far apart they would like to be. */ body: 0.62, room: 1.05,
+  /** How far they stand off from a long finisher. */ floor: 3.7,
   /** How close the front stands, and how much closer in a surge. */ front: 2.15, surge: 0.95,
   /** Running speed as a share of the kind's own; in a surge; in flight. */ run: 1.25, rush: 1.5, flee: 1.3, /** With fewer than this about him, the rest come at the run. */ thick: 12,
   /** Seconds between surges, how long one lasts, and how wide it is to each side (radians). */ every: [3.2, 3], lasts: 1.5, wide: 0.8,
@@ -52,7 +54,7 @@ export class Horde {
     const s = this.s, P = s.player, H = HORDE, spec = s.level.horde; for (const c of this.cells.values()) c.length = 0; this.awake = this.routed = this.close = 0;
     for (const e of s.enemies) { if (!LIVE(e) || e.state === 'held') continue; const k = this.key(e.p.x, e.p.z), c = this.cells.get(k); if (c) c.push(e); else this.cells.set(k, [e]); if (e.common) { this.awake++; if (hdist(e.p, P.p) < 5) this.close++; if (this.flees(e)) this.routed++; } }
     if (this.things.length) this.trample(); if (spec) this.fill(spec); if (!this.awake || P.state === 'dead') return;
-    if (this.wave.t > 0) this.wave.t -= DT; else if ((this.wait -= DT) <= 0 && this.awake > 5) { // Whichever side is thickest comes on.
+    if (this.awed) this.wave.t = 0; else if (this.wave.t > 0) this.wave.t -= DT; else if ((this.wait -= DT) <= 0 && this.awake > 5) { // Whichever side is thickest comes on.
       let best = 0, n = -1; for (let k = 0; k < 5; k++) { const a = (k - 2) * 0.75; let c = s.rand() * 3; for (const e of s.enemies) if (e.common && LIVE(e) && hdist(e.p, P.p) < 10 && Math.abs(angDiff(this.at(e), a)) < H.wide) c++; if (c > n) { n = c; best = a; } }
       this.wave = { a: best, t: H.lasts }; this.wait = H.every[0] + s.rand() * H.every[1]; s.emit({ t: 'surge', p: { x: P.p.x + fwd(s.gaze + best).x * 4, y: P.p.y, z: P.p.z + fwd(s.gaze + best).z * 4 }, n: Math.round(n) });
     }
@@ -81,9 +83,11 @@ export class Horde {
   }
 
   // --- each of them -----------------------------------------------------------
+  /** He is at one of the long finishers: they give him the floor, and watch. */
+  get awed() { const X = this.s.player.fin; return !!X && !!executionOf(X.id); }
   /** How close this one wants to stand. */
   hold(e: Enemy) {
-    const H = HORDE, k = e.spawn.kind === 'hound' ? 0.5 : 0, w = this.wave; if (w.t > 0 && e.rank < 16 && Math.abs(angDiff(this.at(e), w.a)) < H.wide) return H.front - H.surge + 0.5 + k;
+    if (this.awed) return HORDE.floor + (e.rank > 9 ? 0.9 : 0) + (e.rank > 20 ? 0.9 : 0); const H = HORDE, k = e.spawn.kind === 'hound' ? 0.5 : 0, w = this.wave; if (w.t > 0 && e.rank < 16 && Math.abs(angDiff(this.at(e), w.a)) < H.wide) return H.front - H.surge + 0.5 + k;
     return H.front + k + (e.rank > 5 ? 0.9 : 0) + (e.rank > 14 ? 0.8 : 0) - (e.eager ? 0.8 : 0);
   }
   stalk(e: Enemy, d: number, to: number, sp: number, walk: (yaw: number, sp: number) => string) {
@@ -92,7 +96,7 @@ export class Horde {
       M.rout -= DT; const away = to + Math.PI + Math.sin(M.rout * 5 + M.heart * 9) * 0.5; e.yaw = turn(e.yaw, away, 11 * DT); e.state = 'chase'; const r = walk(away, sp * H.flee); if (r !== 'ok') { M.rout = Math.min(M.rout, 0.25); } if (M.rout <= 0) { M.fear = 0; M.heart = Math.min(1, M.heart + 0.2); } return;
     }
     if (e.p.y - s.player.p.y > 1.5 && s.player.state === 'ground' && this.down(e, d, out)) return;
-    const hold = this.hold(e), gap = d - hold, w = this.wave, on = w.t > 0 && Math.abs(angDiff(this.at(e), w.a)) < H.wide, fast = sp * (on || d > 5 && this.close < H.thick ? H.rush : H.run), /* the way his gaze turns to the right of it */ side = fwd(to - Math.PI / 2); let radial = gap > 0 ? Math.min(fast, 0.6 + gap * 3) : Math.max(-2.6, gap * 3), x = 0, z = 0, slip = 0;
+    const hold = this.hold(e), gap = d - hold, w = this.wave, on = w.t > 0 && Math.abs(angDiff(this.at(e), w.a)) < H.wide, fast = sp * (on || d > 5 && this.close < H.thick ? H.rush : H.run), /* the way his gaze turns to the right of it */ side = fwd(to - Math.PI / 2); let radial = gap > 0 ? Math.min(fast, 0.6 + gap * 3) : Math.max(this.awed ? -6 : -2.6, gap * 3), x = 0, z = 0, slip = 0;
     // Shoulder to shoulder: each makes room, and whoever finds a back before him goes round it.
     let ahead = 0, left = 0, right = 0; for (const o of this.round(e.p, 1.5, this.near)) if (o !== e) {
       const q = Math.max(0.05, hdist(o.p, e.p)), ax = (e.p.x - o.p.x) / q, az = (e.p.z - o.p.z) / q; if (q < H.room) { const k = (H.room - q) / H.room * (q < H.body ? 9 : 4.5) * (o.common ? 1 : 1.6); x += ax * k; z += az * k; }
@@ -128,7 +132,7 @@ export class Horde {
   private trample() {
     const s = this.s, P = s.player, sp = Math.hypot(P.vel.x, P.vel.z); this.things.forEach((t, i) => { if (!t.whole) return; const at = (p: V3) => this.off(t.o, p)?.d ?? 99;
       if (sp > 1.5 && at(P.p) < 0.4) { this.smash(i, P.p, { x: P.vel.x * 1.15, y: 1, z: P.vel.z * 1.15 }); return; }
-      for (const d of s.rites.dooms.live) if (!d.over && hdist(d.kind === 'earth' || d.kind === 'ice' ? d.at : { x: d.from.x - Math.sin(d.yaw) * d.r, y: 0, z: d.from.z - Math.cos(d.yaw) * d.r }, t.o) < 3.2 && (d.phase > 0 || d.kind !== 'earth' && d.kind !== 'ice')) { const f = fwd(d.yaw), k = d.kind === 'wind' ? 13 : 8; this.smash(i, t.o, { x: f.x * k, y: d.kind === 'earth' ? 6 : 3, z: f.z * k }); return; }
+      for (const d of s.rites.dooms.live) if (!d.over && hdist(d.kind === 'earth' || d.kind === 'ice' ? d.at : { x: d.from.x - Math.sin(d.yaw) * d.r, y: 0, z: d.from.z - Math.cos(d.yaw) * d.r }, t.o) < 1.9 && (d.phase > 0 || d.kind !== 'earth' && d.kind !== 'ice')) { const f = fwd(d.yaw), k = d.kind === 'wind' ? 13 : 8; this.smash(i, t.o, { x: f.x * k, y: d.kind === 'earth' ? 6 : 3, z: f.z * k }); return; }
       for (const e of s.enemies) if (!e.common && LIVE(e) && e.state !== 'vault' && at(e.p) < T.enemy[e.spawn.kind].r) { const f = fwd(e.yaw); this.smash(i, e.p, { x: f.x * 5, y: 1.5, z: f.z * 5 }); return; } });
   }
   /** A body that flies at `sp` goes through whatever is in its way. True if it struck something. */

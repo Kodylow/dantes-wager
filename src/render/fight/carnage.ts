@@ -34,8 +34,12 @@ export class Carnage {
   /** As the level opens everyone stands exactly where the sim has them, which is how the drawn bodies are told apart. */
   private meet(id: string, p: V3, yaw: number): Worn | null {
     let best: Object3D | null = null, d = 0.05; for (const o of this.scene.children) { if ((o as Mesh).isMesh || Math.abs(o.rotation.y - yaw) > 0.02) continue; const q = Math.hypot(o.position.x - p.x, o.position.y - p.y, o.position.z - p.z); if (q >= d) continue; let has = false; o.traverse(m => { has ||= !!(m as SkinnedMesh).isSkinnedMesh && !!m.userData.look; }); if (has) { d = q; best = o; } }
-    if (!best) return null; let mesh: SkinnedMesh | null = null, most = 0; (best as Object3D).traverse(o => { const m = o as SkinnedMesh; if (m.isSkinnedMesh && m.userData.look && m.geometry.getAttribute('grain')) { const n = m.geometry.getAttribute('position').count; if (n > most) { most = n; mesh = m; } } }); if (!mesh) return null;
-    const m = mesh as SkinnedMesh, g = (m.userData.gore ??= gore(SLOPE)) as Gore, w: Worn = { root: best, mesh: m, gore: g, blade: ((best as Object3D).userData.blade as { bone: Object3D } | undefined)?.bone ?? null }; if (id !== 'hero') { const k = this.sim.enemies.find(e => e.id === id)?.spawn.kind; if (k === 'umbra' || k === 'archer' || k === 'brute') this.severed.ready(m, w.blade); if (k === 'umbra' || k === 'archer') this.dead.ready(m, w.blade); } return w;
+    return best && this.wear(id, best);
+  }
+  private lent = new Set<string>();
+  private wear(id: string, best: Object3D): Worn | null {
+    let mesh: SkinnedMesh | null = null, most = 0; (best as Object3D).traverse(o => { const m = o as SkinnedMesh; if (m.isSkinnedMesh && m.userData.look && m.geometry.getAttribute('grain')) { const n = m.geometry.getAttribute('position').count; if (n > most) { most = n; mesh = m; } } }); if (!mesh) return null;
+    const m = mesh as SkinnedMesh, g = (m.userData.gore ??= gore(SLOPE)) as Gore, w: Worn = { root: best, mesh: m, gore: g, blade: ((best as Object3D).userData.blade as { bone: Object3D } | undefined)?.bone ?? null }; if (id !== 'hero') { const k = this.sim.enemies.find(e => e.id === id)?.spawn.kind; if (k === 'umbra' || k === 'archer') { this.severed.ready(m, w.blade); if (!this.lent.has(id)) this.dead.ready(m, w.blade); } else if (k === 'brute') this.severed.ready(m, null, ['head']); } return w;
   }
   private seek() {
     this.sought++; const P = this.sim.player; if (!this.me) { this.me = this.meet('hero', P.p, P.yaw); if (this.me?.blade) { const g = this.edge = gore(this.me.gore.cuts); this.me.blade.traverse(o => { if ((o as Mesh).isMesh) o.userData.gore = g; }); } }
@@ -57,7 +61,7 @@ export class Carnage {
   private stain(k: number) { if (!k) return; if (this.me) { this.me.gore.soak = Math.min(0.85, this.me.gore.soak + k); this.me.gore.wet = 1; } if (this.edge) { this.edge.soak = Math.min(0.92, this.edge.soak + k * 5); this.edge.wet = 1; } }
   /** A foe is dead. What came off is taken off when its body has been posed for this frame. */
   fall(o: Enemy, d: V3, k: number, lost: readonly Lost[]) {
-    const b = o.blow, f = Math.min(1.7, 0.75 + (b?.force ?? 1) * 0.28 + k * 0.2), push = { x: d.x * 2.6 * f + (b?.x ?? 0) * 1.7 * f, y: Math.max(0, d.y) * 3, z: d.z * 2.6 * f + (b?.z ?? 0) * 1.7 * f }; if (lost.length) this.due.push({ e: o, lost: [...lost], push }); const w = this.worn.get(o.id); if (w) { this.corpses.push({ e: o, w, t: 0, done: false, x: o.p.x, z: o.p.z, calm: 0, head: { x: 0, y: 0, z: 0 }, sink: -1 }); w.gore.soak = Math.max(w.gore.soak, 0.42); }
+    const b = o.blow, f = Math.min(1.7, 0.75 + (b?.force ?? 1) * 0.28 + k * 0.2), push = { x: d.x * 2.6 * f + (b?.x ?? 0) * 1.7 * f, y: Math.max(0, d.y) * 3, z: d.z * 2.6 * f + (b?.z ?? 0) * 1.7 * f }; if (lost.length) this.due.push({ e: o, lost: [...lost], push }); const w = this.worn.get(o.id); if (w && !this.lent.has(o.id)) { this.corpses.push({ e: o, w, t: 0, done: false, x: o.p.x, z: o.p.z, calm: 0, head: { x: 0, y: 0, z: 0 }, sink: -1 }); w.gore.soak = Math.max(w.gore.soak, 0.42); }
   }
   /** Taken off one who still lives, in the middle of a long finisher. */
   /** Whoever has hold of what came off this one. */
@@ -67,6 +71,9 @@ export class Carnage {
   /** Ice on a body: how far it has crept. */
   rime(id: string, k: number) { const l = this.worn.get(id)?.mesh.userData.look as { frost?: number } | undefined; if (l) l.frost = k; }
   sever(o: Enemy, lost: readonly Lost[], push: V3) { this.due.push({ e: o, lost: [...lost], push }); }
+  /** One of the many has no body of his own until he is taken in hand: this is the one he is lent, until `release`, which says whether it was so. */
+  adopt(id: string, root: Object3D) { if (this.worn.get(id)) return; this.lent.add(id); const w = this.wear(id, root); if (w) this.worn.set(id, w); else this.lent.delete(id); }
+  release(id: string): boolean { if (!this.lent.delete(id)) return false; const w = this.worn.get(id); this.worn.set(id, null); if (w) { this.opened = this.opened.filter(o => o.mesh !== w.mesh); this.severed.mend(w.mesh, w.blade); w.gore.soak = 0; w.gore.wound.w = 0; } return true; }
   /** Thrown against stone or a friend. */
   burst(p: V3, n: V3, k: number, floor: number) { this.blood.spray(p, n, 8 + Math.round(12 * k), 3 + 3 * k, 0.8, floor, 1.1, 0.3); }
   roar(p: V3, r: number) { this.quake.hit(p, r, (x, z) => this.floor(x, p.y + 0.3, z)); }

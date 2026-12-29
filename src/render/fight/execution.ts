@@ -33,12 +33,12 @@ export class Show {
   private begin(sim: Sim, x: Execution) {
     const X = sim.player.fin!, foe = sim.enemies.find(e => e.id === X.foe), P = sim.player.p; if (!foe || !this.tools) return; const b = this.find(foe.p.x, foe.p.y, foe.p.z), h = this.find(P.x, P.y, P.z, b); if (!b || !h) return;
     const e2 = X.also ? sim.enemies.find(e => e.id === X.also) ?? null : null, b2 = e2 && x.second ? this.find(e2.p.x, e2.p.y, e2.p.z, b, h) : null, bind = new Binder(h, b, X.to, sim.player.yaw, b2); bind.keep = (who, part, k) => { const o = who === 'foe2' ? e2 : foe; return !!o && !!this.tools?.gore.keep(o.id, part, k); };
-    this.now = { id: X.id as unknown as ExecutionId, x, foe, foe2: e2, bind, t: 0, fired: 0, shot: -1, from: new Vector3(), jolt: 0, clock: 0, over: false, after: 0, lit: 0 };
+    this.now = { id: X.id as unknown as ExecutionId, x, foe, foe2: e2, bind, t: 0, fired: 0, shot: -1, from: new Vector3(), jolt: 0, clock: 0, over: false, after: 0, lit: 0 }; this.tools.gore.adopt(foe.id, b);
   }
   /** Joins the bodies, then points the camera. True while the picture is ours. */
   film(rail: Lens, sim: Sim, dt: number, sub = 0): boolean {
     const x = this.of(sim), N = this.now; for (const l of this.left) l.bind.rest(); if (x && (!N || N.over || N.x !== x || N.foe.id !== sim.player.fin!.foe)) this.begin(sim, x); const n = this.now; if (!n) return false;
-    if (!x) { if (!n.over) { n.over = true; this.focus = null; /* A cut: he is set down where the recording left him, and nothing is to be seen moving there. */ rail.snap(sim.player.p, sim.player.yaw); this.left.push(n); if (this.left.length > 4) this.left.shift(); this.now = null; } return false; }
+    if (!x) { if (!n.over) { n.over = true; this.focus = null; /* A cut: he is set down where the recording left him, and nothing is to be seen moving there. */ rail.snap(sim.player.p, sim.player.yaw); if (this.tools?.gore.release(n.foe.id)) { /* One of the many: his body was lent. */ for (const l of n.skins ?? []) l.fire = 0; } else this.left.push(n); if (this.left.length > 4) this.left.shift(); this.now = null; } return false; }
     n.t = sim.player.t + (sim.hitstop > 0 ? 0 : sub); n.clock += dt; if (CUTS[n.id].takes && n.foe.spawn.kind !== 'brute') this.fit(n); n.bind.run(CUTS[n.id].binds, n.t); const F = CUTS[n.id].frost; if (F) { let i = 0; while (i < F.length - 2 && n.t > F[i + 1][0]) i++; const [a, b] = [F[i], F[i + 1]], u = Math.min(1, Math.max(0, (n.t - a[0]) / (b[0] - a[0] || 1))); this.tools?.gore.rime(n.foe.id, a[1] + (b[1] - a[1]) * u); } this.aim(rail, n, dt); return true;
   }
   /** Foes are of several sizes, and a recording of two fits only one: it is brought to that size as the blow is caught, when nobody can see it. */
@@ -65,7 +65,7 @@ export class Show {
     const k = n.t < out ? smooth((n.t - from) / 0.75) : Math.max(0, 1 - (n.t - out) / 0.4); for (const l of n.skins) l.fire = k; if (n.t >= out) {
       // What was shut in comes out all at once, and goes on coming for half a second.
       const c = this.at(n, 'foe.Hips'), u = 1 - (n.t - out) / 0.45; if (u <= 0) return; flash({ x: c.x, y: c.y + 0.9, z: c.z }, [1, 0.45, 0.12], 12 + 60 * u, 0.4); if (n.t < n.lit) return; n.lit = n.t + 0.02;
-      for (let i = 0; i < 16; i++) { const a = i * 2.4 + n.clock * 9, w = 0.5 + 2.2 * ((i * 0.618) % 1), up = 2.5 + 6.5 * u * ((i * 0.37) % 1); S.mote('fire', c.x + Math.cos(a) * 0.15, c.y + 0.1, c.z + Math.sin(a) * 0.15, Math.cos(a) * w, up, Math.sin(a) * w, 0.55, 4.2, n.foe.p.y); } return;
+S.flames({ x: c.x, y: c.y + 0.1, z: c.z }, 7, 0.2, 2.5 + 5 * u, 0.34 * (0.5 + u), 0.5); S.sparks(c, UP, 6, 4 + 6 * u, 0.8, 0.9, EMBER, n.foe.p.y); return;
     }
     const p = this.at(n, 'foe.Chest'), h = this.at(n, 'foe.Head'); flash({ x: p.x, y: p.y + 0.35, z: p.z }, [1, 0.42, 0.1], 5 + 13 * k + 2 * Math.sin(n.clock * 47), 0.35); if (n.t >= n.lit) { n.lit = n.t + 0.045; S.coals(h, 3, 0.12, 0.1, 0.8, EMBER, 1.9); if (k > 0.4) S.coals(p, 2, 0.2, 0.1, 0.7, EMBER, 1.2); }
   }
@@ -87,6 +87,10 @@ export class Show {
       case 'hold': if (n.id === 'scissors') for (const w of ['foe', 'hero'] as const) { const t = this.at(n, `${w}.tip`), h = this.at(n, `${w}.hilt`), l = Math.hypot(t.x - h.x, t.y - h.y, t.z - h.z) || 1; S.slash(h, { x: (t.x - h.x) / l, y: (t.y - h.y) / l, z: (t.z - h.z) / l }, l, 0.012, 0.5, STEEL, 0.8); if (w === 'foe') S.flare(t, 0.16, 0.3, STEEL, 0.7); } break;
       case 'boot': S.puff(p, dir([0, 0.2, 1]), 7, 2.6, 0.7, 0.3, 0.5, 0.32, y); blood.spray(p, dir([0, 0.5, 1]), 8, 4, 0.6, y, 1.1, 0.3); shock.hit(p, 0.35, 0.16); jolt(0.7); break;
       case 'fall': case 'slam': case 'land': { const big = n.foe.spawn.kind === 'brute' ? 2 : 1, hard = b.kind === 'slam' ? 1.5 : 1, k = big * hard; S.skirt(g, UP, Math.round(14 * k), 3.4 * Math.sqrt(k), 0.5 * big, 0.95, 0.44, y, 0.4 * big); S.chips(g, UP, Math.round(8 * k), 4 * Math.sqrt(k), 0.8, y, 0.06); if (k > 1) { crack(g, 1.4 * k, 14); wave(g, 3 * k); shock.hit(p, 0.35 * k, 0.24); } jolt(0.45 * k); blood.spray(p, UP, 8, 3, 0.8, y, 1, 0.3); break; }
+      case 'climb': S.puff(p, UP, 6, 1.6, 0.8, 0.25, 0.5, 0.3, y); jolt(0.4); break;
+      // The blade works in the wound.
+      case 'wrench': blood.gush(p, dir([0.35, 0.8, 0.7]), 1.3, y); blood.spray(p, dir([-0.5, 0.7, 0.6]), 12, 4.4, 0.6, y, 1.2, 0.3); jolt(0.55); break;
+      case 'leap': S.puff(p, UP, 6, 1.4, 0.8, 0.25, 0.4, 0.2, y); blood.spray(p, dir([0, 1, 0.4]), 14, 5, 0.5, y, 1.2, 0.3); break;
       case 'lift': S.puff(g, UP, 8, 1.8, 0.8, 0.28, 0.5, 0.3, y); jolt(0.3); break;
       case 'press': S.flare(p, 0.7, 0.16, EMBER, 1.1); S.sparks(p, UP, 16, 4.5, 0.9, 0.4, EMBER, y); flash(p, [1, 0.45, 0.12], 14, 0.3); shock.hit(p, 0.25, 0.16); jolt(0.5); break;
       case 'pour': S.flare(p, 1.1, 0.25, EMBER, 0.7); jolt(0.4); break;
