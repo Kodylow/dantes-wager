@@ -22,7 +22,7 @@ const draw = (dt: number, eye?: number[], look?: number[], fov = 50) => {
   if (eye && look) { rail.cam.position.set(eye[0], eye[1], eye[2]); rail.cam.up.set(0, 1, 0); rail.cam.fov = fov; rail.cam.updateProjectionMatrix(); rail.cam.lookAt(look[0], look[1], look[2]); }
   else {
     if (!q.has('play')) rail.yaw = P.yaw; rail.look(ctl.lookX, ctl.lookY); ctl.lookX = ctl.lookY = 0; rail.follow(sim, new Vector3(P.p.x, P.p.y, P.p.z), dt); const c = sim.guardians.camera;
-    if (c) { const at = new Vector3(P.p.x, P.p.y + 1.55, P.p.z); if (c.dist) rail.cam.position.sub(at).setLength(c.dist).add(at); if (c.height) rail.cam.position.y += c.height; if (c.look) at.lerp(new Vector3(c.look.x, c.look.y, c.look.z), 0.5); rail.cam.lookAt(at); if (c.fov) { rail.cam.fov = c.fov; rail.cam.updateProjectionMatrix(); } if (c.roll) rail.cam.rotateZ(c.roll); }
+    if (c) { const at = new Vector3(P.p.x, P.p.y + 1.55, P.p.z); if (c.dist) { rail.cam.position.sub(at).setLength(c.dist).add(at); const f = sim.world.ray(at, rail.cam.position, 0.2); if (f < 1) rail.cam.position.lerpVectors(at, rail.cam.position, Math.max(0.12, f * 0.95)); } if (c.height) rail.cam.position.y += c.height; if (c.look) at.lerp(new Vector3(c.look.x, c.look.y, c.look.z), 0.5); rail.cam.lookAt(at); if (c.fov) { rail.cam.fov = c.fov; rail.cam.updateProjectionMatrix(); } if (c.roll) rail.cam.rotateZ(c.roll); }
   }
   stage.update(P.p, level, sim.time, dt, sim); post.render(sim, dt); return { tick: sim.tick, time: sim.time, p: P.p, hp: P.hp, state: P.state, guardian: sim.guardians.all.map(g => `${g.state} ${g.t.toFixed(2)} won=${g.won}`), calls: r.info.render.drawCalls, tris: r.info.render.triangles };
 };
