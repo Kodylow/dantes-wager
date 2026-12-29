@@ -24,7 +24,7 @@ export { Sent, SENT, type Passage, type SentCue, type SentPhase } from './sent.t
 export interface Keeper {
   world: World; rand: () => number; targets(): readonly Target[];
   /** A cast has reached a body. `dir`: the way it was going. `beat`: one beat of a thing that lasts. Return false if it was dodged or parried: then no charge clings. */
-  struck(target: string, cast: Cast, by: string, dir: V3, beat: boolean, power: string): boolean;
+  struck(target: string, cast: Cast, by: string, dir: V3, beat: boolean, power: string): boolean | 'home';
   /** Health lost to a status this tick, already scaled. */
   ail(target: string, dmg: number, kind: Status): void;
   /** Where the holder of a beam stands and what it looks at, or null if it is dead, broken or has let go. */
@@ -40,7 +40,7 @@ export class Arsenal {
   taking: Taking;
   constructor(k: Keeper, wells: readonly Well[] = []) {
     this.k = k;
-    this.casts = new Casts({ world: k.world, rand: k.rand, targets: () => k.targets(), emit: e => { this.events.push(e); }, struck: (q, o, c, dir, beat) => { if (k.struck(q.id, c, o.by, dir, beat, o.power)) this.cling(q.id, c.element, c.charge); } });
+    this.casts = new Casts({ world: k.world, rand: k.rand, targets: () => k.targets(), emit: e => { this.events.push(e); }, struck: (q, o, c, dir, beat) => { const got = k.struck(q.id, c, o.by, dir, beat, o.power); if (got === 'home') return got; if (got) this.cling(q.id, c.element, c.charge); } });
     this.taking = new Taking(this.casts, k.world, wells);
   }
   get live(): readonly Out[] { return this.casts.live; }

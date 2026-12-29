@@ -46,6 +46,8 @@ export class Afflicted {
   }
   /** A fire held in the hand: the cold goes, and nothing burns. */
   warm() { this.end('frozen'); this.gather.chilled = 0; }
+  /** He strains against the ice. */
+  struggle() { if (this.has('frozen')) { this.left.frozen = Math.max(0.01, this.left.frozen! - 0.3); } }
   /** A strong blow on a frozen body. Returns true when it shatters. */
   shatter() { if (!this.has('frozen')) return false; this.end('frozen'); return true; }
   /** The spear's own mark. Returns true if there was one to close. */

@@ -15,7 +15,7 @@ export function place(eye: Eye, p: V3): { x: number; y: number; out: boolean; tu
   const a = z >= 0 ? Math.atan2(-w, x) : Math.atan2(ny, nx); return { x: 0.5 + Math.cos(a) * 0.435, y: 0.5 - Math.sin(a) * 0.39, out: true, turn: -a };
 }
 /** Metres from the feet to just over the head, and to the middle of the chest. */
-const HEAD = { umbra: 2.1, brute: 2.95, archer: 2.05, hound: 1.2 } as const, CHEST = { umbra: 1.25, brute: 1.9, archer: 1.25, hound: 0.65 } as const;
+const HEAD = { umbra: 2.1, brute: 2.95, archer: 2.05, hound: 1.2, ember: 2.1, scourger: 2.3, cherub: 2.2 } as const, CHEST = { umbra: 1.25, brute: 1.9, archer: 1.25, hound: 0.65, ember: 1.25, scourger: 1.4, cherub: 1.3 } as const;
 /** Bodies on the ground or on their knees are lower than bodies on their feet. */
 const stoop = (e: Enemy) => e.state === 'down' ? 0.4 : e.state === 'broken' ? 0.75 : 1;
 /** The blow a foe is about to land: how near it is, 0 to 1, and whether it can be parried. Null when none is coming. */

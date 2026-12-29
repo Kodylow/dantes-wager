@@ -1,3 +1,6 @@
+import { ARMS, type ArmsMoveId } from '../arsenal/weapons.ts';
+import { FOES } from '../arsenal/foes.ts';
+import type { FoeId } from '../arsenal/types.ts';
 /** Every blow in the game, as data. Seconds and metres. The sim plays these; the renderer finds a clip by the same id and bends its time to fit, so contact on screen is contact in the sim. */
 
 /** The way a blade travels, seen by whoever holds it. */
@@ -59,8 +62,10 @@ export const HERO = {
   /** Into a foe opened by a parry. */
   riposte: { dur: 0.8, hits: [hit(0.2, 0.28, 'thrust', 46, 50, 'stagger', 0.6, 11, 2.4, 0.9)], go: { from: 0.02, to: 0.2, m: 0.8 }, warp: 3, light: 0.46, heavy: 0.46, guard: 0.4, then: { light: 'light2', heavy: 'drive' } },
 } as const satisfies Record<string, Omit<HeroMove, 'then'> & { then?: { light?: string; heavy?: string } }>;
-export type HeroMoveId = 'light1' | 'light2' | 'light3' | 'light4' | 'heavy' | 'gathered' | 'rise' | 'wheel' | 'drive' | 'dash' | 'turn' | 'plunge' | 'riposte';
-export const heroMove = (id: HeroMoveId): HeroMove => HERO[id] as HeroMove;
+export type HeroMoveId = BladeMoveId | ArmsMoveId;
+export type BladeMoveId = 'light1' | 'light2' | 'light3' | 'light4' | 'heavy' | 'gathered' | 'rise' | 'wheel' | 'drive' | 'dash' | 'turn' | 'plunge' | 'riposte';
+/** The blade's blows are above; those of the other weapons are in `arsenal/weapons.ts`. */
+export const heroMove = (id: HeroMoveId): HeroMove => (id in HERO ? HERO[id as BladeMoveId] : ARMS[id as ArmsMoveId]) as HeroMove;
 
 /** Two bodies, one clip each, locked together. Nobody can touch either. `kill`: when it dies. `gap`: metres apart at the start. */
 export interface Finisher { dur: number; kill: number; gap: number; stops: readonly { at: number; ticks: number }[] }
@@ -114,5 +119,5 @@ export const FOE = {
     kick: { tell: 'white', near: 0, far: 2.2, dur: 1.4, hits: [hit(0.4, 0.48, 'thrust', 6, 30, 'stagger', 2.6, 4, 1.4, 0.7)], go: { from: 0.3, to: 0.42, m: 0.4 }, warp: 0.6, track: 0.3, open: 0.6, weight: 1 },
   },
 } as const satisfies Record<string, Record<string, FoeMove>>;
-export type FoeKind = keyof typeof FOE;
-export const foeMoves = (k: FoeKind) => FOE[k] as Record<string, FoeMove>;
+export type FoeKind = keyof typeof FOE | FoeId;
+export const foeMoves = (k: FoeKind) => (k in FOE ? FOE[k as keyof typeof FOE] : FOES[k as FoeId].moves) as Record<string, FoeMove>;

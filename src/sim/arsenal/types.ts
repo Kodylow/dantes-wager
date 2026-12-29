@@ -53,6 +53,8 @@ export interface Foe {
   /** Metres it likes to keep. */ keep: number;
   moves: Record<string, CastMove>; trait?: Trait;
   takes: Nature;
+  /** Ready and facing him, it turns light cuts aside as an umbra does, and after two of them answers with one of these. */
+  guards?: readonly string[];
   source: Source; asks: string; levels: readonly string[];
 }
 export type FoeId = 'ember' | 'scourger' | 'cherub';

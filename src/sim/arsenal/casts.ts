@@ -8,7 +8,7 @@ export interface Target { id: string; hero: boolean; p: V3; r: number; h: number
 export interface Host {
   world: World; rand: () => number; targets(): readonly Target[];
   /** Something reached a body. `dir`: the way it was going, unit length, flat. `beat`: one beat of a thing that lasts, so it does not stagger by itself. */
-  struck(target: Target, by: Out, cast: Cast, dir: V3, beat: boolean): void;
+  struck(target: Target, by: Out, cast: Cast, dir: V3, beat: boolean): void | 'home';
   emit(e: CastEvent): void;
 }
 export const C = {
@@ -79,7 +79,7 @@ export class Casts {
         if (s.home) { const q = this.foes(o).sort((a, b) => hdist(a.p, o.p) - hdist(b.p, o.p))[0]; if (q) o.yaw = turn(o.yaw, yawOf(q.p.x - o.p.x, q.p.z - o.p.z), s.home * DT); }
         const g = fwd(o.yaw), to = v(o.p.x + g.x * s.speed * DT, o.p.y, o.p.z + g.z * s.speed * DT), u = W.ray(o.p, to, 0.05);
         o.p = v(o.p.x + (to.x - o.p.x) * u, o.p.y, o.p.z + (to.z - o.p.z) * u);
-        for (const q of this.foes(o)) if (!q.safe && hdist(q.p, o.p) < q.r + s.r && o.p.y > q.p.y - s.r && o.p.y < q.p.y + q.h + s.r) { this.touch(q, o, g); return this.end(o); }
+        for (const q of this.foes(o)) if (!q.safe && hdist(q.p, o.p) < q.r + s.r && o.p.y > q.p.y - s.r && o.p.y < q.p.y + q.h + s.r) return this.end(o, this.touch(q, o, g) === 'home');
         if (u < 1 || o.t >= s.life) this.end(o); break;
       }
       case 'wave': {
@@ -145,7 +145,8 @@ export class Casts {
       this.touch(q, o, d); if (was.has('fire')) this.host.struck(q, o, CARRIED, v(d.x, 0, d.z), true);
     }
   }
-  private touch(q: Target, o: Out, d: { x: number; z: number }) { this.met.get(o.id)?.add(q.id); o.met.push(q.id); this.host.struck(q, o, o.cast, v(d.x, 0, d.z), false); }
+  /** 'home' if it was turned back: then it leaves nothing where it was met. */
+  private touch(q: Target, o: Out, d: { x: number; z: number }) { this.met.get(o.id)?.add(q.id); o.met.push(q.id); return this.host.struck(q, o, o.cast, v(d.x, 0, d.z), false); }
   /** Fires left alone find each other. */
   private join() {
     const fs = this.live.filter(o => o.cast.shape.kind === 'field' && o.cast.joins && o.t >= C.settle);

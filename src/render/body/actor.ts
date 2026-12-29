@@ -14,7 +14,7 @@ import { BOW, BRU, FOE_CUTS, HEFT, PROWL, UMB } from './foecuts.ts';
 import { FINISH_CUTS } from './finishcuts.ts';
 import { GUARD, HERO_CUTS, READY } from './herocuts.ts';
 import type { Motion } from './motion.ts';
-import { foeMoves } from '../../sim/combat/moves.ts';
+import { movesOf } from '../../sim/arsenal/keeper.ts';
 
 /** Everything that makes one figure itself. Geometry is cached by `id` and shared. */
 export interface Def {
@@ -286,7 +286,7 @@ export class Actor {
     }
     // Light tells the same tale as the limbs: gathering, let go, spent, broken.
     if (e.act) {
-      const a = foeMoves(e.spawn.kind)[e.act.id], red = a.tell === 'red', next = e.act.id === 'shot' ? e.act.t < T.archer.loose ? T.archer.loose : undefined : a.hits[e.act.n]?.from, u = next ? clamp(e.act.t / next) : 0;
+      const a = movesOf(e)[e.act.id], red = a.tell === 'red', next = e.act.id === 'shot' ? e.act.t < T.archer.loose ? T.archer.loose : undefined : a.hits[e.act.n]?.from ?? a.casts?.[e.act.c ?? 0]?.at, u = next ? clamp(e.act.t / next) : 0;
       if (e.act.id === 'shot') { this.draw = next ? ease((e.act.t - 0.2) / 0.45) : 0; this.spent = !next; } else if (e.act.id === 'kick') this.spent = true;
       if (next) { glow = red ? 0xff1200 : 0xffe9b0; pow = red ? 1.4 + u * 2.4 : 1 + 1.4 * u; heat = red || brute ? ease(u * 1.8) * (brute ? red ? 0.8 : 0.25 : 0.35) : 0; edge = brute ? 0 : 0.25 + u * 0.5; jitter = brute && red ? ease((u - 0.55) * 4) * 0.02 : 0; } else { glow = red ? 0xff2a05 : 0xffb060; pow = e.act.t > a.open ? 0.55 : 1.3; heat = brute ? clamp((a.dur - e.act.t) / a.dur) * 0.7 : 0; }
     } else if (st === 'stagger' || st === 'broken' || st === 'held') { glow = 0x7cc4ff; pow = 1.1 + Math.sin(this.time * 4.2) * 0.4; edge = 0.8; }

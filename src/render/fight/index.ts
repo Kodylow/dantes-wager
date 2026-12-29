@@ -1,6 +1,7 @@
 import { Color, PointLight, type Mesh, type Scene } from 'three/webgpu';
 import { actOf } from '../../sim/combat/fight.ts';
-import { FINISH, foeMoves, heroMove, type FinishId, type Hit, type HeroMoveId, type Way } from '../../sim/combat/moves.ts';
+import { movesOf } from '../../sim/arsenal/keeper.ts';
+import { FINISH, heroMove, type FinishId, type Hit, type HeroMoveId, type Way } from '../../sim/combat/moves.ts';
 import type { Enemy, Sim } from '../../sim/sim.ts';
 import { T } from '../../sim/tuning.ts';
 import type { SimEvent, V3 } from '../../sim/types.ts';
@@ -165,7 +166,7 @@ export class Fight {
   private away(o: Enemy): V3 { const P = this.sim.player.p, x = o.p.x - P.x, z = o.p.z - P.z, l = Math.hypot(x, z) || 1; return { x: x / l, y: 0.15, z: z / l }; }
   private blow(id: string, n: number): Hit { const m = heroMove(id as HeroMoveId); return m.hits[Math.min(n, m.hits.length - 1)]; }
   /** The hit a foe is landing now, or the first of its move. */
-  private landing(e: Enemy): Hit | undefined { const m = e.act ? foeMoves(e.spawn.kind)[e.act.id] : null; return m?.hits[Math.min(e.act!.n, m.hits.length - 1)]; }
+  private landing(e: Enemy): Hit | undefined { const m = e.act ? movesOf(e)[e.act.id] : null; return m?.hits[Math.min(e.act!.n, m.hits.length - 1)]; }
   /** Where an edge meets this body: on the near side, at the height that way of striking finds. */
   private point(o: Enemy, way: Way): V3 { const a = this.away(o), s = this.size(o), r = T.enemy[o.spawn.kind].r * 1.15, y = way === 'down' ? 1.42 : way === 'up' ? 1.05 : way === 'round' ? 1.1 : 1.24; return { x: o.p.x - a.x * r, y: o.p.y + Math.min(1.65, y * s) * (this.foes.get(o.id)?.state === 'down' ? 0.35 : 1), z: o.p.z - a.z * r }; }
   /** Where two blades cross: before the hero, towards whoever struck. */
