@@ -19,7 +19,9 @@ def path(m):
     n = int(round(m['sec'] * 30)) + 1; t = np.arange(n) / 30; k = m['keys']; kt = [x[0] for x in k]
     P = pchip(t, kt, [x[1] for x in k]) * B; b = norm(pchip(t, kt, [norm(np.array(x[2], float)) for x in k]) * B)
     y = pchip(t, *zip(*m['yaw'])) if 'yaw' in m else np.zeros(n); W = about(y); P = np.einsum('tij,tj->ti', W, P); b = np.einsum('tij,tj->ti', W, b)
-    a, z, d = m['go']; u = np.clip((t - a) / (z - a), 0, 1); root = np.zeros((n, 3)); g = u if m.get('steady') else u * u * (3 - 2 * u); d = d if isinstance(d, tuple) else (0, d); root[:, 0] = -d[0] * g; root[:, 2] = d[1] * g; P = P + root
+    a, z, d = m['go']; u = np.clip((t - a) / (z - a), 0, 1); root = np.zeros((n, 3)); g = u if m.get('steady') else u * u * (3 - 2 * u); d = d if isinstance(d, tuple) else (0, d); root[:, 0] = -d[0] * g; root[:, 2] = d[1] * g
+    if 'path' in m: q = pchip(t, [x[0] for x in m['path']], [x[1:] for x in m['path']]); root[:, 0] = -q[:, 0]; root[:, 2] = q[:, 1]
+    P = P + root
     if 'edge' in m: v = np.einsum('tij,j->ti', W, np.array(m['edge'], float) * B); v = np.repeat(v[:1], n, 0) if v.ndim == 1 else v; e = v; w = np.ones(n)
     else: v = np.gradient(P + b * .8 - root * .5, axis=0) * 30; w = np.linalg.norm(np.cross(b, v), axis=1); e = v
     e = e - (e * b).sum(1, keepdims=True) * b
@@ -39,6 +41,7 @@ def path(m):
     e = out - (out * b).sum(1, keepdims=True) * b; e = norm(e); ker = np.array([1, 2, 3, 2, 1]) / 9; e = np.stack([np.convolve(np.pad(e[:, c], 2, 'edge'), ker, 'valid') for c in range(3)], 1); e = norm(e - (e * b).sum(1, keepdims=True) * b)
     R = hand(b, e, 'R'); g = P + R @ grip('R'); RL = hand(b, e, 'L'); PL = g + b * m.get('fore', -.115) - RL @ grip('L'); palm = None
     if 'left' in m: l = m['left']; lt = [x[0] for x in l]; PL = np.einsum('tij,tj->ti', W, pchip(t, lt, [x[1] for x in l]) * B) + root; palm = norm(np.einsum('tij,tj->ti', W, pchip(t, lt, [norm(np.array(x[2], float)) for x in l]) * B))
+    if 'off' in m: l = path(dict({k: v for k, v in m.items() if k not in ('off', 'left', 'hit', 'free')}, keys=m['off'], hit=[])); RL = hand(l['b'], l['e'], 'L'); PL = l['P']
     return dict(n=n, t=t, root=root, yaw=y, P=P, R=R, b=b, e=e, PL=PL, RL=RL, palm=palm)
 def turn(a, b):
     v = np.cross(a, b); c = a @ b; K = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]]); return np.eye(3) + K + K @ K / max(1 + c, 1e-3)
@@ -89,6 +92,7 @@ def settle(m, pos, rot):
         if side == 'L':
             if 'left' in m:   # an open hand: the fingers go on from the forearm, the palm where it was told
                 T, N, _ = frames(pos, 'L', P); y = -p['palm']; x = norm(T - N); x = norm(x - (x * y).sum(1, keepdims=True) * y * .85); y = y - (y * x).sum(1, keepdims=True) * x; y = norm(np.where(np.linalg.norm(y, axis=1, keepdims=True) > .05, y, np.cross(x, np.array([0, 0, 1.])) + 1e-6)); said.append(reach(pos, rot, 'L', P, np.stack([x, y, np.cross(x, y)], -1), np.ones(len(t)))); continue
+            if 'off' in m: said.append(reach(pos, rot, 'L', P, ease(pos, rot, 'L', P, R, p['b'] if 'off' not in m else np.einsum('tij,j->ti', R, np.array([np.sin(TILT['L']), 0, np.cos(TILT['L'])])), k), np.ones(len(t)))); continue
             if 'two' not in m: continue
             a, z = m['two']; w = np.clip(np.minimum((t - a) / .15 + 1, (z - t) / .2 + 1), 0, 1); w = w * w * (3 - 2 * w); g = pos[:, HA['R']] + np.einsum('tij,j->ti', rot[:, HA['R']], grip('R'))
         R = ease(pos, rot, side, P, R, p['b'], k)
@@ -128,7 +132,7 @@ def main(out, ids):
             two = s.d.get('two', (0, 99)); on = np.zeros(n, bool); step = int(os.environ.get('EVERY', 3)); on[::step] = True; on[-1] = True
             if 'free' in s.d: on &= (p['t'] <= s.d['free'][0]) | (p['t'] >= s.d['free'][1])
             for h in s.d['hit']: on[max(0, int(h * 30) - 3):int(h * 30) + 4] = True
-            for side, j, P, R, a, z in ((('R', iR, p['P'], p['R'], 0, n), ('L', iL, p['PL'], p['RL'], int(two[0] * 30), int(two[1] * 30)))[:2 if 'two' in s.d or 'left' in s.d else 1]):
+            for side, j, P, R, a, z in ((('R', iR, p['P'], p['R'], 0, n), ('L', iL, p['PL'], p['RL'], int(two[0] * 30) if 'off' not in s.d else 0, int(two[1] * 30) if 'off' not in s.d else n))[:2 if {'two', 'left', 'off'} & set(s.d) else 1]):
                 g = [i for i in range(max(a, 0), min(z, n)) if on[i]]
                 if not g: continue
                 if side == 'L' and 'left' in s.d: data['global_joints_positions'].append(f(P[g])); idx['global_joints_positions'].append(torch.stack([torch.tensor(g), torch.full((len(g),), j)], 1)); continue
