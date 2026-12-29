@@ -50,13 +50,15 @@ export function sort(s: Solid): 'pillar' | 'shelf' | 'wall' | 'kerb' | null {
   if (s.climb || s.skin !== undefined && s.skin !== 'rock' && s.skin !== 'masonry') return null; const w = s.h.x * 2, d = s.h.z * 2, H = s.h.y * 2, a = Math.min(w, d), b = Math.max(w, d);
   if (H >= 5 && a >= 1.9 && b <= 6.2 && b / a <= 1.7) return 'pillar'; if (H >= 1.4 && H < 5 && a >= 2.3 && b <= 6.5 && b / a <= 1.8) return 'shelf'; if (s.skin === 'masonry' && H >= 2.6 && a >= 0.6 && a < 1.9 && b >= 3) return 'wall'; if (s.skin === 'masonry' && a <= 0.75 && H >= 0.8 && H <= 1.3 && b >= 3) return 'kerb'; return null;
 }
-function raise(s: Solid, id: number) {
+function raise(s: Solid, id: number, all: readonly Solid[]) {
   const kind = sort(s), w = s.h.x * 2, d = s.h.z * 2, H = s.h.y * 2, top = s.c.y + s.h.y, foot = s.c.y - s.h.y, pick = (n: number, i = 0) => hash(id, i, 17) > 0.5 ? n : n - 1;
   if (!kind) return;
   if (kind === 'pillar' || kind === 'shelf') {
     const name = (kind === 'shelf' ? ['shelf1', 'shelf2'] : s.skin === 'masonry' ? ['pier1', 'pier2'] : ['crag1', 'crag2'])[pick(1)] as Piece, q = shapes.get(name)!, unit = q.lid * (w + d) / (q.x + q.z), n = Math.max(1, Math.round(H / unit)), grown = 1.05;
     // Laid one on another from the top down, each turned a quarter from the last.
-    for (let i = 0; i < n; i++) { const turn = Math.floor(hash(id, i, 23) * 4), odd = turn % 2 === 1, sx = (odd ? d : w) / q.x * grown, sz = (odd ? w : d) / q.z * grown, sy = H / n / q.lid; put(name, s.c.x, top - (i + 1) * H / n, s.c.z, s.yaw + turn * Math.PI / 2, sx, sy, sz); } return;
+    for (let i = 0; i < n; i++) { const turn = Math.floor(hash(id, i, 23) * 4), odd = turn % 2 === 1, sx = (odd ? d : w) / q.x * grown, sz = (odd ? w : d) / q.z * grown, sy = H / n / q.lid; put(name, s.c.x, top - (i + 1) * H / n, s.c.z, s.yaw + turn * Math.PI / 2, sx, sy, sz); }
+    // What is held up by nothing is the head of something that has broken off under it.
+    if (!all.some(q => q !== s && Math.abs(s.c.x - q.c.x) < q.h.x + s.h.x * 0.5 && Math.abs(s.c.z - q.c.z) < q.h.z + s.h.z * 0.5 && q.c.y - q.h.y < foot - 0.5 && q.c.y + q.h.y > foot - 1.2)) { const c = shapes.get('crag1')!, long = Math.min(7, 2.2 + (w + d) * 0.55); put('crag1', s.c.x, foot + 0.5 - long, s.c.z, s.yaw + id, w * 0.98 / c.x, long / c.y, d * 0.98 / c.z, true); } return;
   }
   const along = w >= d, brick = 1.55, L = along ? w : d, T = along ? d : w, yaw = s.yaw + (along ? 0 : Math.PI / 2), name = kind === 'kerb' ? 'parapet' : ['masonry1', 'masonry2'][Math.abs(Math.round(s.c.z / 40)) % 2] as Piece, q = shapes.get(name)!, n = Math.max(1, Math.round(L / q.x)), rows = kind === 'kerb' ? 1 : Math.max(1, Math.round(H / q.lid / brick));
   for (let i = 0; i < n; i++) for (let j = 0; j < rows; j++) { const u = (i + 0.5) / n * L - L / 2, half = hash(id * 31 + i, j, 5) > 0.5; put(name, s.c.x + Math.cos(yaw) * u, foot + j * H / rows, s.c.z - Math.sin(yaw) * u, yaw + (half ? Math.PI : 0), L / n / q.x * 1.07, H / rows / q.lid * (j < rows - 1 ? 1.06 : 1), Math.max(0.7, T / q.z * 1.12)); }
@@ -99,7 +101,7 @@ let road: V3[] | null = null; const ROAD = () => road ??= level.route.map(r => '
 const SWAP = 15, REACH = 150, SHADE = 48;
 /** Throws the shadow, in the light shape, for both. */
 const ghost = (() => { const m = new MeshBasicNodeMaterial(); m.colorWrite = m.depthWrite = m.depthTest = false; return m; })();
-const DRESS = (s: Solid, i: number, solids: readonly Solid[]) => { raise(s, i); if (s.climb) return; if (s.skin !== 'earth' && s.skin !== 'marble' && s.skin !== 'masonry' && s.h.x > 5 && s.h.z > 5 && s.h.y > 10) flanks(solids, s, i); else if (s.skin === 'earth' && s.h.z > 5) fallen(solids, s, i); };
+const DRESS = (s: Solid, i: number, solids: readonly Solid[]) => { raise(s, i, solids); if (s.climb) return; if (s.skin !== 'earth' && s.skin !== 'marble' && s.skin !== 'masonry' && s.h.x > 5 && s.h.z > 5 && s.h.y > 10) flanks(solids, s, i); else if (s.skin === 'earth' && s.h.z > 5) fallen(solids, s, i); };
 /** Every stone of `solids` that has a sort, and the dressing of the level's rock. */
 export const pieces = (solids: readonly Solid[]) => stand(() => { solids.forEach(DRESS); crusted(solids); heights(); });
 /** Round fonts cut in the livid stone (19.13-18), let into the ground to the rim, each `[x, height of the ground, z, turn]`. */
