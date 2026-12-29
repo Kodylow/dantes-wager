@@ -19,22 +19,22 @@ const F = (r: number, secs: number, element: Element, o: Partial<Cast> = {}): Ca
 /** Each element answers a different question. Fire spreads, water undoes, ice holds, stone stops and breaks, wind moves, light opens. `m`: mass. */
 export const GIVES: Record<Held['element'], Record<Give, (m: number) => Cast>> = {
   fire: {
-    throw: m => ({ element: 'fire', shape: { kind: 'bolt', speed: 17, r: 0.22 + 0.1 * m, life: 1.4 }, dmg: 9 + 6 * m, poise: 12 + 8 * m, react: m > 2 ? 'down' : 'flinch', push: 0.4 + 0.5 * m, charge: 0.3 + 0.25 * m, leaves: F(0.8 + 0.4 * m, 5, 'fire', { dmg: 2, charge: 0.2, joins: 4.5, douse: 1.4 }) }),
+    throw: m => ({ element: 'fire', shape: { kind: 'bolt', speed: 17, r: 0.22 + 0.1 * m, life: 1.4 }, dmg: 12 + 9 * m, poise: 18 + 14 * m, react: m > 2 ? 'down' : m > 1 ? 'stagger' : 'flinch', push: 0.4 + 0.6 * m, charge: 0.4 + 0.3 * m, leaves: F(0.8 + 0.4 * m, 5, 'fire', { dmg: 2, charge: 0.2, joins: 4.5, douse: 1.4 }) }),
     sweep: m => ({ element: 'fire', shape: { kind: 'wave', speed: 15, from: 1.6, to: 2.6 + m, len: 3 + m }, dmg: 6 + 4 * m, poise: 10 + 6 * m, react: 'flinch', push: 0.6, charge: 0.35 + 0.2 * m }),
     set: m => F(1.4 + 0.5 * m, 6 + m, 'fire', { dmg: 2, charge: 0.25, joins: 4.5, douse: 1.4 }),
   },
   water: {
-    throw: m => ({ element: 'water', shape: { kind: 'bolt', speed: 15, r: 0.26 + 0.1 * m, life: 1.2 }, dmg: 2 + m, poise: 10 + 8 * m, react: m > 1 ? 'stagger' : 'flinch', push: 0.8 + 0.7 * m, charge: 0.6 + 0.3 * m, leaves: F(1.1 + 0.4 * m, 8, 'water', { charge: 0.2, meets: { fire: 'out' } }) }),
+    throw: m => ({ element: 'water', shape: { kind: 'bolt', speed: 15, r: 0.26 + 0.1 * m, life: 1.2 }, dmg: 2 + 2 * m, poise: 16 + 14 * m, react: m > 2 ? 'down' : 'stagger', push: 1 + 1.1 * m, charge: 0.6 + 0.3 * m, leaves: F(1.1 + 0.4 * m, 8, 'water', { charge: 0.2, meets: { fire: 'out' } }) }),
     sweep: m => ({ element: 'water', shape: { kind: 'wave', speed: 13, from: 2, to: 3 + m, len: 4 + m }, dmg: 2, poise: 14 + 8 * m, react: m > 2 ? 'down' : 'stagger', push: 1.4 + 0.8 * m, charge: 0.6 + 0.2 * m, meets: { fire: 'out' } }),
     set: m => F(1.6 + 0.6 * m, 10, 'water', { charge: 0.2, meets: { fire: 'out' } }),
   },
   ice: {
-    throw: m => ({ element: 'ice', shape: { kind: 'bolt', speed: 19, r: 0.2 + 0.08 * m, life: 1.3 }, dmg: 12 + 5 * m, poise: 14 + 7 * m, react: 'flinch', push: 0.5, charge: 0.35 + 0.22 * m }),
+    throw: m => ({ element: 'ice', shape: { kind: 'bolt', speed: 19, r: 0.2 + 0.08 * m, life: 1.3 }, dmg: 14 + 8 * m, poise: 18 + 10 * m, react: m > 1 ? 'stagger' : 'flinch', push: 0.5, charge: 0.4 + 0.25 * m }),
     sweep: m => ({ element: 'ice', shape: { kind: 'wave', speed: 14, from: 1.8, to: 2.8 + m, len: 3 + m }, dmg: 5 + 3 * m, poise: 10 + 4 * m, react: 'flinch', push: 0.4, charge: 0.4 + 0.2 * m }),
     set: m => F(1.5 + 0.5 * m, 8, 'ice', { charge: 0.14 }),
   },
   earth: {
-    throw: m => ({ element: 'earth', shape: { kind: 'bolt', speed: 14, r: 0.26 + 0.11 * m, life: 1.5 }, dmg: 14 + 8 * m, poise: 34 + 18 * m, react: m > 1 ? 'down' : 'stagger', push: 1.4 + 0.9 * m, charge: 0 }),
+    throw: m => ({ element: 'earth', shape: { kind: 'bolt', speed: 14, r: 0.26 + 0.11 * m, life: 1.5 }, dmg: 16 + 12 * m, poise: 42 + 24 * m, react: m > 1 ? 'down' : 'stagger', push: 1.4 + 0.9 * m, charge: 0 }),
     sweep: m => ({ element: 'earth', shape: { kind: 'wave', speed: 11, from: 1.6, to: 2.2 + 0.6 * m, len: 3 + m }, dmg: 8 + 4 * m, poise: 30 + 10 * m, react: 'stagger', push: 1.2, charge: 0.3 + 0.15 * m }),
     set: m => ({ element: 'earth', shape: { kind: 'wall', w: 2 + 0.8 * m, h: 1.7 + 0.2 * m, secs: 9 }, dmg: 8, poise: 50, react: 'launch', push: 2, charge: 0, ahead: 1.8, hold: 40 + 30 * m }),
   },

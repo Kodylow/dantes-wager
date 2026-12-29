@@ -6,14 +6,14 @@ import { T } from '../tuning.ts';
 import { movesOf } from '../arsenal/keeper.ts';
 import { FOES } from '../arsenal/foes.ts';
 import { foeOf } from '../arsenal/index.ts';
-import type { ArmsMove, CastMove, FoeId } from '../arsenal/types.ts';
+import type { ArmsMove, CastMove, Element, FoeId } from '../arsenal/types.ts';
 import { FINISH, heroMove, type FinishId, type HeroMoveId, type Hit, type React, type Side } from './moves.ts';
 
 /** A blow in progress. `n`: which of its hits comes next. `struck`: whom that hit has already met. */
 export interface HeroAct { id: HeroMoveId; t: number; n: number; struck: string[]; foe: string | null; /** Seconds a held heavy has gathered; negative once let go. */ gather: number; met: boolean; /** The move that last met a foe before this one. */ prev?: string | null }
 export interface FoeAct { id: string; t: number; n: number; /** Which of its casts comes next. */ c?: number }
 /** How a foe was met: parried, its blow stepped out of, borne on the guard, its shot caught, its own element given back, waited out. */
-export type Answer = 'parry' | 'evade' | 'endure' | 'catch' | 'return' | 'wait';
+export type Answer = 'parry' | 'evade' | 'endure' | 'catch' | 'return' | 'wait' | Element;
 /** The latest wound, for the body to answer. `t`: seconds since. */
 export interface Pain { react: React; side: Side; way: Hit['way']; t: number; dur: number }
 
@@ -171,7 +171,7 @@ export class Fight {
     for (const e of s.enemies) if (e.mercy && e !== near && e.state !== 'dead') e.mercy = Math.max(0, e.mercy - DT * 2);
     if (!near) return; P.vel.x = P.vel.z = 0; P.yaw = turn(P.yaw, yawOf(near.p.x - P.p.x, near.p.z - P.p.z), 10 * DT); near.t = Math.max(near.t, 0.5);
     if ((near.mercy += DT / T.kneel.spare) < 1) return; near.mercy = 1; near.spared = true; near.act = null; near.state = 'dead'; near.t = 0; near.hp = 0; near.push.x = near.push.z = 0; if (P.lock === near.id) P.lock = this.relock(near)?.id ?? null;
-    s.emit({ t: 'spare', p: { ...near.p }, target: near.id }); if (s.level.ire && P.wrath <= 0) P.ire += (T.ire.parry - P.ire) * 0.7;
+    s.rites.gain('spare'); s.emit({ t: 'spare', p: { ...near.p }, target: near.id }); if (s.level.ire && P.wrath <= 0) P.ire += (T.ire.parry - P.ire) * 0.7;
   }
   /** Each sin has its answer. `virtue`, once the powers have set it, says whether this was it; the right one opens the foe at a stroke. */
   virtue: ((e: Enemy, how: Answer) => boolean) | null = null;
@@ -299,7 +299,8 @@ export class Fight {
       if (e.state !== 'launch' && e.state !== 'fall') { const g = this.floor(e), over = e.p.y - g; if (over > 0.01 && over < T.stepDown) e.p.y = Math.max(g, e.p.y - 0.14); else if (over > T.stepDown && e.state !== 'idle') { this.cease(e); e.act = null; e.state = 'fall'; e.vy = 0; e.from = e.p.y; } /* nothing under it any more */ }
       this.flung(e); if ((e.state as string) === 'dead') continue; e.speed = 0; const pace = s.rites.pace(e), walk = (yaw: number, sp: number) => { sp *= pace; const f = fwd(yaw), r = this.nudge(e, f.x * sp * DT, f.z * sp * DT); if (r !== 'edge') e.speed = sp; return r; };
       // Thrown down from its post with no way back up: the dark takes it, so that nobody has to go and look for the last one.
-      if (e.state === 'idle' && e.calm > T.slam.lost && e.spawn.p.y - e.p.y > T.slam.below && e.hp < K.hp) { this.slay(e, 'ledge', e.hp, 'down'); continue; }
+      const below = (e.state === 'chase' || e.state === 'circle') && e.spawn.kind !== 'archer' && P.p.y - e.p.y > T.slam.below; // it walks about under him and cannot come up
+      if ((e.state === 'idle' || below) && e.calm > T.slam.lost && e.spawn.p.y - e.p.y > T.slam.below && e.hp < K.hp) { this.slay(e, 'ledge', e.hp, 'down'); continue; }
       if (e.state === 'idle') { s.idle(e, d, to, walk); continue; }
       if (s.arsenal.held(e.id) && e.state !== 'launch' && e.state !== 'fall' && e.state !== 'broken' && e.state !== 'down') { this.cease(e); if (e.state !== 'stagger' || e.t < 0.25) { e.state = 'stagger'; e.t = 0.25; } continue; } // ice has it
       if (e.act) { this.act(e, d, to, walk); continue; } e.t -= DT;
