@@ -27,21 +27,21 @@ const scenes: Scene[] = [
     shots: [
       { dur: 7, from: at(-14, 1.7, 238), to: at(-7, 2, 233), look: at(4, 1.6, 218), lookTo: at(6, 1.6, 212), fov: 40, line: { who: D, text: 'Were lamentations none, but only sighs, That tremble made the everlasting air.', ref: [4, 26, 27] } },
       { dur: 6.5, from: at(4, 1.8, 242.8), look: at(0.4, 1.5, 239.6), fov: 38, line: { who: V, text: 'they sinned not; and if they merit had, ’Tis not enough, because they had not baptism', ref: [4, 34, 35] }, cast: [dante(-0.7, 0, 241.4, -0.6), virgil(0.9, 0, 239.6, 0.1)] },
-      { dur: 7, from: at(0.4, 3.4, 247), to: at(0.2, 5, 248), look: at(0, 1.6, 230), lookTo: at(0, 2.4, 216), fov: 44, line: { who: V, text: 'And if they were before Christianity, In the right manner they adored not God;', ref: [4, 37, 38] }, cast: [dante(-0.9, 0, 241.4), virgil(0.9, 0, 239.6)] },
+      { dur: 7, from: at(0.4, 3.4, 247), to: at(0.2, 5, 248), look: at(0, 0.2, 230), lookTo: at(0, 0.6, 216), fov: 48, line: { who: V, text: 'And if they were before Christianity, In the right manner they adored not God;', ref: [4, 37, 38] }, cast: [dante(-0.9, 0, 241.4), virgil(0.9, 0, 239.6)] },
       { dur: 5, from: at(2.9, 1.6, 241.6), to: at(2.4, 1.6, 241), look: at(0.8, 1.5, 238), fov: 30, line: { who: V, text: 'And among such as these am I myself.', ref: [4, 39, 39] }, cast: [virgil(0.9, 0, 239.6, 0)] },
-      { dur: 8, from: at(1.6, 2.2, 243), to: at(1.3, 3.6, 247), look: at(0.8, 1.6, 236), lookTo: at(0, 8, 200), fov: 38, line: { who: V, text: 'Lost are we and are only so far punished, That without hope we live on in desire.', ref: [4, 41, 42] }, cast: [virgil(0.9, 0, 239.6, 0), dante(-0.9, 0, 241.4, -0.3)] },
-      { dur: 5, from: at(-3.4, 1.7, 244.4), look: at(-0.5, 1.1, 240.6), fov: 34, line: { who: D, text: 'Great grief seized on my heart when this I heard,', ref: [4, 43, 43] }, cast: [dante(-0.9, 0, 241.4, -0.5, 'weep')] },
+      { dur: 8, from: at(1.6, 2.2, 243), to: at(1.3, 3.6, 247), look: at(0.4, 1.0, 236), lookTo: at(0, 4.5, 200), fov: 46, line: { who: V, text: 'Lost are we and are only so far punished, That without hope we live on in desire.', ref: [4, 41, 42] }, cast: [virgil(0.9, 0, 239.6, 0), dante(-0.9, 0, 241.4, -0.3)] },
+      { dur: 5, from: at(-3.8, 1.9, 245.4), look: at(-0.4, 0.35, 240.6), fov: 40, line: { who: D, text: 'Great grief seized on my heart when this I heard,', ref: [4, 43, 43] }, cast: [dante(-0.9, 0, 241.4, -0.5, 'weep')] },
     ],
   },
   {
     id: 'limbo.poets', canto: '4.68-108',
     teach: { point: 'The highest honour the world can give, given to Dante, by men who cannot leave.', source: 'Inferno 4.80-102' },
     shots: [
-      { dur: 6, from: at(5, 1.2, 190), to: at(3.5, 1.4, 187), look: at(0, 14, 150), lookTo: at(0, 40, 60), fov: 52, line: { who: D, text: 'I saw a fire That overcame a hemisphere of darkness.', ref: [4, 68, 69] }, cast: [dante(-0.6, 0, 181), virgil(1.1, 0, 180)] },
-      { dur: 7, from: at(-4.6, 1.1, 180.5), to: at(-4, 1.2, 179), look: at(0, 1.8, 166), fov: 36, line: { who: 'A voice', text: 'All honour be to the pre-eminent Poet; His shade returns again, that was departed.', ref: [4, 80, 81] }, cast: [...four(158, 166), virgil(1.3, 0, 177.5)] },
-      { dur: 6, from: at(3.6, 1.3, 172.4), look: at(-0.4, 1.8, 166), fov: 34, line: { who: V, text: 'That one is Homer, Poet sovereign; He who comes next is Horace, the satirist;', ref: [4, 88, 89] }, cast: four(167, 168.6) },
+      { dur: 6, from: at(5, 1.2, 190), to: at(3.5, 1.4, 187), look: at(0, 9, 150), lookTo: at(0, 26, 60), fov: 60, line: { who: D, text: 'I saw a fire That overcame a hemisphere of darkness.', ref: [4, 68, 69] }, cast: [dante(-0.6, 0, 181), virgil(1.1, 0, 180)] },
+      { dur: 7, from: at(-4.6, 1.1, 180.5), to: at(-4, 1.2, 179), look: at(0, 1.0, 166), fov: 38, line: { who: 'A voice', text: 'All honour be to the pre-eminent Poet; His shade returns again, that was departed.', ref: [4, 80, 81] }, cast: [...four(158, 166), virgil(1.3, 0, 177.5)] },
+      { dur: 6, from: at(4.2, 2.3, 159.5), to: at(3.6, 2.3, 160.2), look: at(-0.3, 1.1, 170), fov: 44, line: { who: V, text: 'That one is Homer, Poet sovereign; He who comes next is Horace, the satirist;', ref: [4, 88, 89] }, cast: [...four(167, 168.6), virgil(1.2, 0, 174.5, 0)] },
       { dur: 7, from: at(-9, 2.2, 180), to: at(-4, 2, 182.5), look: at(0.5, 1.4, 171), fov: 42, line: { who: D, text: 'they made me one of their own band; So that the sixth was I, ’mid so much wit.', ref: [4, 101, 102] }, cast: six(173, 171.6) },
-      { dur: 8, from: at(0, 2.4, 184), to: at(0, 13, 200), look: at(0, 6, 150), lookTo: at(0, 34, 60), fov: 50, line: { who: D, text: 'We came unto a noble castle’s foot, Seven times encompassed with lofty walls,', ref: [4, 106, 107] }, cast: six(171.6) },
+      { dur: 8, from: at(0, 2.4, 184), to: at(0, 13, 200), look: at(0, 3, 150), lookTo: at(0, 24, 60), fov: 58, line: { who: D, text: 'We came unto a noble castle’s foot, Seven times encompassed with lofty walls,', ref: [4, 106, 107] }, cast: six(171.6) },
     ],
   },
   {

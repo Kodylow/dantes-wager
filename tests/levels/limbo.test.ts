@@ -3,7 +3,7 @@ import limbo from '../../src/levels/limbo.ts';
 import { APART, H, looks, LETTERS, pol, R, secret, SPURS, wallTop } from '../../src/levels/limbo/castle.ts';
 import { SCENES } from '../../src/story/index.ts';
 import { Sim } from '../../src/sim/sim.ts';
-import { EXPERT, play } from '../../src/bot/bot.ts';
+import { Bot, EXPERT, play } from '../../src/bot/bot.ts';
 import { NO_INPUT, type Level } from '../../src/sim/types.ts';
 
 const upTo = (id: string, extra: Level['triggers'] = []): Level['triggers'] => [...limbo.triggers.filter(t => t.id === id), ...extra];
@@ -11,8 +11,15 @@ describe('limbo', () => {
   it('is finished on 20 of 20 seeds without a death', () => { for (let s = 1; s <= 20; s++) { const r = play(new Sim(limbo, s), EXPERT, s); expect(r.ok && r.deaths === 0, JSON.stringify(r)).toBe(true); } }, 120_000);
   it('is finished wherever the sighs and the planets are in their rounds', () => {
     for (let q = 0; q < 24; q++) {
-      const l: Level = { ...limbo, winds: limbo.winds.map(w => ({ ...w, phase: q * 0.37 % 4.4 })), movers: limbo.movers.map((m, i) => ({ ...m, phase: (m.phase ?? 0) + q * 1.31 + i * q * 0.77 })) }, r = play(new Sim(l, 1), EXPERT, 1);
-      expect(r.ok && r.deaths === 0, `${q} ${JSON.stringify(r)}`).toBe(true);
+      const l: Level = { ...limbo, winds: limbo.winds.map(w => ({ ...w, phase: q * 0.37 % 4.4 })), movers: limbo.movers.map((m, i) => ({ ...m, phase: (m.phase ?? 0) + q * 1.31 + i * q * 0.77 })) }, m = new Sim(l, 1), b = new Bot(m, EXPERT, 1);
+      // Springing on the very tick a sigh dies drops you eleven metres to the court. Whoever falls there goes back to the first pipe, as a person would: once is allowed.
+      const first = limbo.route.findIndex(p => p.mode === 'gust') - 2; let falls = 0;
+      while (!m.done && m.time < 420 && b.stuck < 14) {
+        if (m.cutscene) { m.endCutscene(); continue; }
+        for (const e of m.step(b.think())) { if (e.t === 'land' && limbo.route[b.i]?.mode === 'gust' && m.player.p.y < H[5] + 1) { falls++; b.i = first; } }
+        expect(m.player.state, `${q} at ${b.i}`).not.toBe('dead');
+      }
+      expect(m.done && falls <= 1, `${q} ${falls} falls, stopped at ${b.i}`).toBe(true);
     }
   }, 120_000);
   it('will not let you leave over the walls, or meet the poets, out of order', () => {

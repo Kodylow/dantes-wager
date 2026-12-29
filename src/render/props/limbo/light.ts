@@ -34,7 +34,7 @@ export function fire(rand: Rand) {
 
 /** "A meadow of fresh verdure": the only living colour in the first circle. */
 export function meadow(rand: Rand) {
-  const g = new Group(), y = H[7], n = 13000, blade = new BufferGeometry(), P: number[] = [];
+  const g = new Group(), y = H[7], n = 9500, blade = new BufferGeometry(), P: number[] = [];
   // Each tuft is three bent blades.
   for (const [x, z, b, h, w] of [[0, 0, 0.1, 0.36, 0.028], [0.09, 0.05, -0.07, 0.27, 0.025], [-0.08, 0.06, 0.05, 0.31, 0.024]]) { const m = h * 0.55, k = w * 0.75; P.push(x - w, 0, z, x + w, 0, z, x + k, m, z + b * 0.35, x - w, 0, z, x + k, m, z + b * 0.35, x - k, m, z + b * 0.35, x - k, m, z + b * 0.35, x + k, m, z + b * 0.35, x, h, z + b); }
   blade.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); blade.setAttribute('normal', new BufferAttribute(new Float32Array(P.map((_, i) => i % 3 === 1 ? 1 : 0)), 3));

@@ -32,7 +32,7 @@ export function souls(rand: Rand) {
   const g = new Group(), spots: Spot[] = [], put = (x: number, y: number, z: number, yaw: number, k: Kind = 'stand', s = 0.94 + rand() * 0.14) => spots.push({ x, y, z, yaw, s: k === 'child' ? s * 0.6 : s, k });
   // The forest of thick-crowded ghosts (4.66), parted only where the road runs. All of them face the light.
   const free = (x: number, z: number) => Math.abs(x) > 2.1 + Math.max(0, z - 236) * 0.8 && !(Math.abs(x - STAIR.x) < 5.5 && z > 180 && z < 200) && !(x < 1 && x > STAIR.x - 4 && z > 193 && z < 203) && !(Math.abs(z - 232) < 1 && Math.abs(x - 1) < 5.4) && !(Math.abs(z - 214) < 1 && Math.abs(x + 2) < 5.9);
-  for (let i = 0; i < 1500 && spots.length < 540; i++) { const x = (rand() + rand() - 1) * 56, z = 187 + rand() * 60; if (!free(x, z)) continue; if (spots.some(p => (p.x - x) ** 2 + (p.z - z) ** 2 < 0.8)) continue; const q = rand(); put(x, 0, z, (rand() - 0.5) * 0.7 + Math.atan2(x, z) * 1, q < 0.52 ? 'stand' : q < 0.86 ? 'bowed' : 'child'); }
+  for (let i = 0; i < 1500 && spots.length < 470; i++) { const x = (rand() + rand() - 1) * 56, z = 187 + rand() * 60; if (!free(x, z)) continue; if (spots.some(p => (p.x - x) ** 2 + (p.z - z) ** 2 < 0.8)) continue; const q = rand(); put(x, 0, z, (rand() - 0.5) * 0.7 + Math.atan2(x, z) * 1, q < 0.52 ? 'stand' : q < 0.86 ? 'bowed' : 'child'); }
   for (let i = 0; i < 130; i++) { const a = 25 + rand() * 310, r = 178 + rand() * 26, p = pol(a, r); put(p.x, 0, p.z, a * Math.PI / 180 + (rand() - 0.5) * 0.6, rand() < 0.5 ? 'stand' : 'bowed'); }
   // In the courts, in ones and twos, keeping to the outer walls.
   for (let ring = 1; ring <= 6; ring++) for (let i = 0; i < 15 - ring; i++) {

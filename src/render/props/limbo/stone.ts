@@ -53,7 +53,7 @@ export function castle(rand: Rand) {
         const pitch = W / Math.max(1, n), aw = Math.min(pitch * 0.32, 3.4), spring = Math.min(crest - aw - 1.6, foot + (crest - foot) * 0.62), arch = (x: number) => { const i = Math.floor((x + hx) / pitch); return x + hx - (i + 0.5) * pitch; };
         const inside = (x: number, y: number) => { if (!n) return false; const u = Math.abs(arch(x)); return u < aw && (y < spring || Math.hypot(u, y - spring) < aw); };
         sides(w => {
-          face.ashlar(-w / 2, w / 2, foot, crest, 0, 3.2, 1.6, rand, c, (x, y) => { if (y < foot + 1.6) return { d: 0.14, k: 0.8 }; if (inside(x, y)) return { d: -0.03, k: 0.28 }; return null; });
+          face.ashlar(-w / 2, w / 2, foot, crest, 0, 3.7, 1.85, rand, c, (x, y) => { if (y < foot + 1.6) return { d: 0.14, k: 0.8 }; if (inside(x, y)) return { d: -0.03, k: 0.28 }; return null; });
           for (let i = 0; i < n; i++) { const cx = -w / 2 + (i + 0.5) * w / n, N = 9; for (let j = 0; j < N; j++) { const p = (q: number, r: number, z: number) => [cx + Math.cos(q) * r, spring + Math.sin(q) * r, z], q0 = Math.PI * (j + 0.05) / N, q1 = Math.PI * (j + 0.95) / N, r0 = aw - 0.35, r1 = aw + 0.75, z = 0.3 + (j === 4 ? 0.12 : 0), k = shade(PALE, 0.6 + rand() * 0.25); face.quad(p(q1, r0, z), p(q0, r0, z), p(q0, r1, z), p(q1, r1, z), k); face.quad(p(q0, r1, 0), p(q1, r1, 0), p(q1, r1, z), p(q0, r1, z), k); face.quad(p(q1, r0, 0), p(q0, r0, 0), p(q0, r0, z), p(q1, r0, z), shade(k, 0.6)); }
             for (const e of [-1, 1]) { face.box(cx + e * (aw + 0.2), (foot + spring) / 2, 0.12, 0.42, (spring - foot) / 2, 0.14, shade(PALE, 0.55), 'zy'); face.box(cx + e * (aw + 0.2), spring - 0.1, 0.2, 0.6, 0.18, 0.24, shade(PALE, 0.7), 'z'); } }
           // Corner buttress, stepping back as it rises.
@@ -64,7 +64,7 @@ export function castle(rand: Rand) {
           face.box(0, crest + 1.3, 0.34, w / 2, 0.36, 0.36, shade(c, 0.95), 'z');
           if (!gate) for (let x = -w / 2 + 0.9; x < w / 2 - 0.3; x += 2.3) face.box(x, top + 0.52, 0.42, 0.72, 0.56, 0.26, shade(c, 0.85 + rand() * 0.3), 'y');
         }, [0]);
-        sides(w => { face.ashlar(-w / 2 + 0.3, w / 2 - 0.3, Math.max(-hy, top - LIP), top - 0.3, 0, 3.3, 1.55, rand, shade(c, 1.05)); }, [2]);
+        sides(w => { face.ashlar(-w / 2 + 0.3, w / 2 - 0.3, Math.max(-hy, top - LIP), top - 0.3, 0, 4.4, 2, rand, shade(c, 1.05)); }, [2]);
         paving(shade(c, 0.9), 2); break;
       }
       case 'terrace': { back.at(s.c.x, s.c.y, s.c.z, s.yaw); back.box(0, 0, 0, hx, hy, hz, ring === 7 ? rgb(0x2c4a20) : shade(GROUND, 1.1), 'yxXzZ'); break; }
@@ -78,7 +78,7 @@ export function castle(rand: Rand) {
         lip(shade(ROCK, 0.9), 0.16, 0.2); paving(shade(ROCK, 0.85), big ? 3 : 1.7); break;
       }
       case 'letter': {
-        core(shade(PALE, 0.35)); sides((w, i) => { face.ashlar(-w / 2, w / 2, -hy, top - 0.12, 0, 1.1, 0.62, rand, shade(PALE, i ? 0.72 : 1.05)); }, [0, 1, 3]);
+        core(shade(PALE, 0.35)); sides((w, i) => { face.ashlar(-w / 2, w / 2, -hy, top - 0.12, 0, 1.3, 0.75, rand, shade(PALE, i ? 0.72 : 1.05)); }, [0, 1, 3]);
         paving(PALE, 1.4); break;
       }
       case 'plinth': core(); sides(w => face.ashlar(-w / 2, w / 2, -hy, top - 0.3, 0, 1.5, 0.8, rand, shade(STONE, 0.95))); if (s.climb) holds(PALE); lip(shade(PALE, 0.8)); paving(shade(STONE, 1.05)); break;
