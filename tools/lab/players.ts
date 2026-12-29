@@ -46,13 +46,13 @@ class Sprinter implements Player {
     this.sim = sim; this.seed = seed; const self = this;
     // The bot sees the real sim, minus enemies, until something bars the way. Whether a fight is won is still asked of the real one,
     // or a prompt that waits for it would never show.
-    this.view = Object.create(sim, { enemies: { get: () => self.fights() ? sim.enemies : [] }, groupCleared: { value: (g: string) => sim.groupCleared(g) } });
+    this.view = Object.create(sim, { enemies: { get: () => self.fights() ? sim.enemies : [] }, groupCleared: { value: (g: string) => sim.groupCleared(g) }, prompt: { value: () => sim.prompt() } });
     this.bot = new Bot(this.view, EXPERT, seed);
   }
   /** On a boat under way, or told to hold a place, there is nowhere to run; and the bot, waiting on purpose, never counts itself stuck. */
   private get rooted() {
     const s = this.sim, w = s.level.route[this.bot.i], P = s.player; if (w?.mode === 'ride') return P.on?.id === w.on;
-    return w?.mode === 'wait' && !s.fired.has(w.until!) && hdist(w.p, P.p) < Math.max(14, w.r ?? 0) && Math.abs(w.p.y - P.p.y) < 2.5;
+    return w?.mode === 'wait' && !s.fired.has(w.until!) && hdist(w.p, P.p) < 14 && Math.abs(w.p.y - P.p.y) < 2.5;
   }
   /** Nowhere further to run: the bot stops counting itself stuck once its route is done. */
   private get arrived() { return this.bot.i >= this.sim.level.route.length; }

@@ -207,7 +207,7 @@ export class Stage {
     // Accent rim from behind the key, low, unshadowed: separates silhouettes from the dark.
     const rim = new DirectionalLight(m.accent, 0.55); rim.position.set(-m.keyDir.x, 0.12, -m.keyDir.z); this.scene.add(rim);
     const g = new Group(); const live = movingIds(l); const boxes = () => g.add(buildSolids({ ...l, solids: l.solids.filter(q => !live.has(q.id)) }));
-    if (l.place === 'arena') { this.light(2); const at = this.place = new Place(this.scene, this.sun, this.lamps); void at.ready.then(() => { if (!at.stands) boxes(); }); } else boxes(); g.add(this.moving.root);
+    if (l.place === 'arena') { this.light(2); const at = this.place = new Place(this.scene, this.sun, this.lamps); void at.ready.then(() => { if (!at.stands) boxes(); }); } else { boxes(); /* From the start, though none may burn yet: how many lamps there are is part of every shader, so one more in a fight builds them all again. */ this.light(4); } g.add(this.moving.root);
     const dirt = ground(l, live); if (dirt) { g.add(dirt); this.ticks.push(dirt.userData.tick); }
     l.props.forEach((p, i) => { const f = PROPS[p.kind]; if (!f) { console.warn('unknown prop', p.kind); return; } const o: Object3D = f(rng(i * 7919 + 13)); o.position.set(p.p.x, p.p.y, p.p.z); o.rotation.y = p.yaw ?? 0; o.scale.setScalar(p.s ?? 1); g.add(o); o.traverse(q => { if (q.userData.tick) this.ticks.push(q.userData.tick); if (q.userData.ready) { this.awaited++; void (q.userData.ready as Promise<unknown>).catch(e => console.error('set dressing could not be loaded', p.kind, e)).then(() => { this.awaited--; }); } }); });
     this.scene.add(g);
@@ -221,7 +221,7 @@ export class Stage {
   }
   private light(n: number) { for (let i = 0; i < n; i++) { const l = new PointLight(0xffffff, 0, 20, 2); this.lamps.push(l); this.scene.add(l); } }
   private kindle(p: { x: number; y: number; z: number }) {
-    const F = this.fires; if (!F.length && !this.lamps.length) return; if (!this.lamps.length) this.light(4);
+    const F = this.fires; 
     const d = (f: (typeof F)[number]) => Math.hypot(f.p.x - p.x, f.p.y - p.y, f.p.z - p.z) - f.radius, near = F.length > this.lamps.length ? [...F].sort((a, b) => d(a) - d(b)) : F;
     this.lamps.forEach((l, i) => { const f = near[i]; l.intensity = f ? f.power : 0; if (f) { l.position.set(f.p.x, f.p.y, f.p.z); l.color.set(f.colour); l.distance = f.radius; } });
   }

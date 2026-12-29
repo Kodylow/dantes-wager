@@ -131,7 +131,7 @@ class Ruin {
 export class DoomArt {
   readonly objects: Object3D[]; private art: CastArt; private sea = new Sea(); private storm = new Storm(); private ruin: Ruin; private smoke = new Vapour(200); private spray = new Water(420); private root = new Group(); private done = new Map<string, true>(); private bends: Shimmer[] = []; private beat = 0; private r = rng(606);
   /** What the floor is made of there, so that what is torn up is the floor. */ private stuff: (p: V3) => string;
-  constructor(art: CastArt, stuff: (p: V3) => string) { this.art = art; this.stuff = stuff; this.ruin = new Ruin(this.floor('rock')); this.root.add(this.sea.mesh, this.storm.shell, this.storm.lanes, this.ruin.mesh, this.ruin.pit, this.smoke.mesh, this.spray.mesh); this.objects = [this.root]; }
+  constructor(art: CastArt, stuff: (p: V3) => string, here: V3) { this.art = art; this.stuff = stuff; this.ruin = new Ruin(/* ready for the floor he begins on */ this.floor(stuff(here))); this.root.add(this.sea.mesh, this.storm.shell, this.storm.lanes, this.ruin.mesh, this.ruin.pit, this.smoke.mesh, this.spray.mesh); this.objects = [this.root]; }
   private once(d: Doom, what: string) { const k = `${d.id}${what}`; if (this.done.has(k)) return false; if (this.done.size > 60) this.done.clear(); this.done.set(k, true); return true; }
   draw(live: readonly Doom[], H: Hands, dt: number, wind: V3) {
     this.smoke.begin(); this.spray.begin(); this.bends = []; this.beat = Math.max(0, this.beat - dt); const go = this.beat <= 0 && dt > 0; if (go) this.beat = 0.033; let sea = false, storm = false, ruin = false;
@@ -141,7 +141,7 @@ export class DoomArt {
   shimmer() { return this.bends; }
   private floors = new Map<string, Material>();
   /** Bare rock, scanned, has long beds in it which look like planks when it is laid flat; what is torn up is dry broken boulder instead. */
-  private floor(name: string) { if (name !== 'rock' && name !== 'masonry') return skin(name); let m = this.floors.get('rock'); if (!m) { const q = new MeshStandardNodeMaterial({ color: 0x4a4340, roughness: 0.85 }); q.name = 'el:torn'; this.floors.set('rock', m = overlay(q, 'earth', { size: 1.9, deep: 1.2 })); } return m; }
+  private floor(name: string) { if (name !== 'rock' && name !== 'masonry' && name !== 'earth') return skin(name); let m = this.floors.get('rock'); if (!m) { const q = new MeshStandardNodeMaterial({ color: 0x4a4340, roughness: 0.85 }); q.name = 'el:torn'; this.floors.set('rock', m = overlay(q, 'earth', { size: 1.9, deep: 1.2 })); } return m; }
   private water(d: Doom, f: { x: number; z: number }, H: Hands, go: boolean) {
     const W = DOOM.water, up = ease(d.t / 0.45), lost = d.over ? d.left / 1.7 : 0, tall = 3.5 * up * (1 - ease(lost * 1.5) * 0.93), at = { x: d.at.x + f.x * lost * 3, y: d.at.y, z: d.at.z + f.z * lost * 3 }; this.sea.set(lost < 1 ? at : null, d.yaw, tall, W.half + 0.5, lost, d.id * 0.37, d.from); if (!go || lost >= 1) return;
     const side = (o: number, on: number, y: number): V3 => ({ x: at.x + f.z * o + f.x * on, y: at.y + y, z: at.z - f.x * o + f.z * on }), n = d.over ? 4 : 9, sp = d.over ? 3 : W.speed;
