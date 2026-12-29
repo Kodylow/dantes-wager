@@ -1,4 +1,4 @@
-import { crest, type Cliff } from '../../../levels/malebolge/dress-stone.ts';
+import { crest, PENDENT, type Cliff } from '../../../levels/malebolge/dress-stone.ts';
 import { clamp, hash, noise, smooth, Soup } from './stone-geo.ts';
 
 /** Sharp-backed noise: 1 along winding ridges, 0 in the hollows between. */
@@ -38,4 +38,15 @@ export function crags(): Soup {
     return o.vert(X + Math.cos(a) * 415 * r, j > rows ? top - (j - rows) * 22 : y, Z + Math.sin(a) * 400 * r, [0.112, 0.115, 0.128], j === rows ? 0.3 : 0);
   });
   return o;
+}
+/** "the pendent rock" (23.44): a tongue of the dike's own rock. Dante goes down its back; below that it has fallen away, so that nobody climbs up it. */
+export function pendent(o: Soup, far = false) {
+  const nu = far ? 8 : 26, nv = far ? 10 : 34, tint = [0.125, 0.128, 0.142];
+  o.grid(nu, nv, (i, j) => {
+    const x = (i / nu * 2 - 1) * 5.4, v = j / nv, d = v * 21 - 0.1, bed = Math.floor((d + noise(x * 0.4, 3, d * 0.3)) / 1.3), slope = 2.3 + (d - 0.2) * 0.567, broke = smooth(9.6 + noise(x * 0.8, 1, 5) * 1.6, 11.2, d);
+    // Out along the slope, broken off short, and back into the wall under it.
+    const under = 7.4 - smooth(9.5, 19.5, d) * 7.6 + (hash(bed, 7, 3) - 0.5) * 0.9 + (noise(x * 1.1, d * 0.9, 9) - 0.5) * 1.3, out = d < 0.3 ? 2.2 : slope * (1 - broke) + Math.min(slope, under) * broke;
+    const wide = 3.35 + (hash(bed, 5, x > 0 ? 1 : 2) - 0.5) * 0.7 + smooth(2, 9, d) * 0.5 - smooth(11, 20, d) * 1.6, side = smooth(wide + 1.1, wide - 0.15, Math.abs(x)), rough = (noise(x * 1.7, d * 1.3, 2) - 0.5) * (Math.abs(x) < 3 && d < 9.6 ? 0.16 : 0.6);
+    return o.vert(PENDENT.x + x + (noise(x, d * 0.8, 4) - 0.5) * 0.3, PENDENT.y - d, PENDENT.z - Math.max(-0.4, (out + rough) * side - 0.35 * (1 - side)), tint, smooth(0.5, 0, Math.abs(Math.abs(x) - wide)) * (d < 11 ? 0.8 : 0.2), 0, 0, Math.max(0, d - 8));
+  }, false);
 }
