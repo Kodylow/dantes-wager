@@ -23,9 +23,16 @@ const pity: Shot[] = [
   { dur: 4, from: v(px + 1.6, py + 1.9, pz + 4.6), look: v(px + 20, ditch(4).floor + 1, pz - 9), lookTo: v(px + 24, ditch(4).floor + 5, pz - 8), fov: 40, line: q(V, 20, 31, 31, 'Lift up, lift up thy head') },
 ];
 
+/** The company, for the ear. */
+const TEN = v(-6, y5 + 1.5, -219);
 const malacoda: Shot[] = [
   { dur: 5, from: v(-3.2, -11.7, -197), to: v(-3.4, -12.2, -198), look: v(-6.2, -18, -210.5), fov: 40, line: q(V, 21, 23, 23, 'Beware, beware!'), cast: [{ who: V, p: v(-6, y5, -213.6), yaw: 0 }, { who: D, p: v(-7.2, -17.6, -205.4), yaw: 0, pose: 'kneel' }] },
-  { dur: 5.5, from: v(-4.6, y5 + 3.2, -208.6), to: v(-4.9, y5 + 2.8, -209.6), look: v(-6.6, y5 + 1.6, -219), fov: 46, line: q(N, 21, 70, 71, 'They issued from beneath the little bridge, and turned against him all their grappling-irons'), cast: [{ who: V, p: v(-6, y5, -214), yaw: 0 }] },
+  { dur: 5.5, from: v(-4.4, y5 + 2, -209.6), to: v(-4.8, y5 + 1.7, -211), look: v(-6.4, y5 + 2.6, -219), fov: 54, line: q(N, 21, 70, 71, 'They issued from beneath the little bridge, and turned against him all their grappling-irons'), cast: [{ who: V, p: v(-6, y5, -214), yaw: 0 }], film: { hand: 2, focus: TEN, beats: [
+    // Up from under the arch in ones and twos, and then every hook at once (props/malebolge/east-flock.ts).
+    { at: 0.03, shake: 0.5, secs: 0.8, burst: [{ p: v(-6, y5 - 1.5, -221.5), what: 'smoke', size: 7, n: 16, wide: 14, deep: 1, up: true }, { p: v(-6, y5 - 1.5, -221.5), what: 'embers', size: 9, n: 90, wide: 15, deep: 2 }], sound: [{ name: 'wing', p: TEN, db: 5 }, { name: 'g_jeer', p: TEN, db: 4 }] },
+    ...[0.26, 0.34, 0.42, 0.5].map((at, i) => ({ at, shake: 0.55, secs: 0.6, burst: { p: v(-13 + i * 4.6, y5, -219), what: 'dust' as const, size: 2.6, n: 12, wide: 3, deep: 1 }, sound: [{ name: 'land_crush', p: TEN, db: 0 }, { name: 'wing', p: TEN, db: 1 }] })),
+    { at: 0.62, shake: 1.2, secs: 1.2, slow: [0.3, 0.6], burst: { p: v(-6, y5 + 1.6, -216.6), what: 'sparks', size: 3, n: 70, wide: 4, deep: 0.6 }, sound: [{ name: 'g_steel', p: TEN, db: 6 }, { name: 'clang', p: TEN, db: 4, after: 0.06 }, { name: 'g_roar', p: TEN, db: 3 }] },
+  ] } },
   { dur: 5, from: v(-3.6, y5 + 1.7, -211.6), to: v(-4, y5 + 1.7, -212.2), look: v(-6.6, y5 + 1.9, -219), fov: 36, line: q(V, 21, 72, 72, 'Be none of you malignant!'), cast: [{ who: V, p: v(-6, y5, -214.4), yaw: 0, pose: 'point' }] },
   { dur: 7, from: v(-11, y5 + 1.4, -214.5), to: v(-10.4, y5 + 1.4, -215), look: v(-6.2, y5 + 2, -219.4), fov: 38, line: q('malacoda', 21, 106, 108, 'You can no farther go forward upon this crag, because is lying all shattered, at the bottom, the sixth arch.'), cast: [{ who: V, p: v(-6, y5, -214.4), yaw: 0 }] },
   { dur: 6, from: v(4, y5 + 3.6, -211), to: v(2, y5 + 3.2, -212), look: v(-14, y5 + 1.2, -220), fov: 42, line: q('malacoda', 21, 125, 126, 'Let these be safe as far as the next crag, that all unbroken passes o’er the dens.'), cast: [{ who: V, p: v(-6, y5, -214.4), yaw: 0 }, { who: D, p: v(-5, y5, -213.2), yaw: 0 }] },

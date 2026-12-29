@@ -197,7 +197,7 @@ export class Cerberus extends Being<CerberusSpec> {
     let tSlump = 0, tRear = 0, tBow = 0;
     switch (this.state) {
       case 'sleep': this.salt = h.rand() * 100; this.to('rise'); h.cue('rise', this.p); h.say('objective', 'Quiet his three throats'); break;
-      case 'rise': this.lay(1 - clamp((this.t - 0.3) / 1.5, 0, 1)); if (this.t - DT < 1.7 && this.t >= 1.7) h.cue('roar', this.up(4), 1); if (this.t > C.rise) { this.to('hunt'); this.rest = 0.8; } break;
+      case 'rise': this.lay(0); /* the scene that wakes him has already brought him to his feet */ if (this.t - DT < 1.7 && this.t >= 1.7) h.cue('roar', this.up(4), 1); if (this.t > C.rise) { this.to('hunt'); this.rest = 0.8; } break;
       case 'hunt': case 'stalk': {
         this.lay(ease(this.lie, 0, 1));
         const goal = this.aim(h, lead);

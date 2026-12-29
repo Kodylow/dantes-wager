@@ -11,6 +11,8 @@ import { ghost, small } from './stone.ts';
 import { unpack, url, type Part } from './souls.ts';
 import { overlay } from '../../skins/scans.ts';
 import { mx_noise_float } from '../../noise.ts';
+import type { Tick } from '../types.ts';
+import { TURNS } from '../../../story/lust.ts';
 // TSL's published types do not follow long chains; see post/nodes.ts.
 type A = any; const T = TSL as unknown as Record<keyof typeof TSL, A>, { color, float, vec3 } = T;
 /** What each part of him is made of, in the order of the file: old hide, a robe the wind has eaten, hair, beaten iron. */
@@ -49,18 +51,25 @@ export function tail(): Group {
   for (const [x, y, z] of lead) { pts.push(new Vector3(x, y, z)); }
   for (let i = 0; i < n; i++) { const a = COILS.from + i * 2 * Math.PI / COILS.per, loose = COILS.slack.includes(i), R = COILS.r + (loose ? 3 : 0); pts.push(new Vector3(PILLAR.x + Math.sin(a) * R, coilY(i) - 1.02 - (loose ? 1.9 : 0), PILLAR.z + Math.cos(a) * R)); }
   const a = COILS.from + (n + 1.6) * 2 * Math.PI / COILS.per; pts.push(new Vector3(PILLAR.x + Math.sin(a) * (COILS.r + 1.5), coilY(n) + 0.2, PILLAR.z + Math.cos(a) * (COILS.r + 1.5))); pts.push(new Vector3(PILLAR.x + Math.sin(a + 0.35) * (COILS.r + 3.5), coilY(n) - 2, PILLAR.z + Math.cos(a + 0.35) * (COILS.r + 3.5)));
-  const curve = new CatmullRomCurve3(pts), N = 760, R = 24, pos: number[] = [], idx: number[] = [], skin: number[] = [], studs: BufferGeometry[] = [], up = new Vector3(0, 1, 0), T = new Vector3(), S = new Vector3(), U = new Vector3(), q = new Vector3();
+  const curve = new CatmullRomCurve3(pts), N = 760, R = 24, pos: number[] = [], spine: number[] = [], idx: number[] = [], skin: number[] = [], studs: BufferGeometry[] = [], up = new Vector3(0, 1, 0), F = new Vector3(), S = new Vector3(), U = new Vector3(), q = new Vector3();
   for (let i = 0; i <= N; i++) {
     // Drawn over its bones in rings, each a little unlike the last; between two rings the hide folds in.
-    const u = i / N; curve.getPoint(u, q); curve.getTangent(u, T); S.crossVectors(T, up).normalize(); U.crossVectors(S, T); const tip = Math.min(1, (1 - u) * 16), root = 1 + Math.max(0, 0.12 - u) * 7, beat = i * 0.36 + noise(i * 0.06, 1, 1) * 3.2, fold = Math.abs(Math.sin(beat)) ** 0.45;
+    const u = i / N; curve.getPoint(u, q); curve.getTangent(u, F); S.crossVectors(F, up).normalize(); U.crossVectors(S, F); const tip = Math.min(1, (1 - u) * 16), root = 1 + Math.max(0, 0.12 - u) * 7, beat = i * 0.36 + noise(i * 0.06, 1, 1) * 3.2, fold = Math.abs(Math.sin(beat)) ** 0.45;
     for (let j = 0; j < R; j++) {
       const b = j / R * Math.PI * 2, c = Math.cos(b), s = Math.sin(b), sq = (v: number, p: number) => Math.sign(v) * Math.abs(v) ** p, side = 1 - Math.max(0, s) ** 2, sag = noise(i * 0.07, b * 1.4, 5) * 0.16 * side, crease = 1 - (1 - fold) * (0.022 + 0.075 * side), w = sq(c, 0.8) * 1.72 * tip * root * (crease + sag), h = sq(s, 0.55) * 1.04 * tip * root * (s > 0.3 ? 1 - 0.03 * (1 - fold) : crease + sag);
-      pos.push(q.x + S.x * w + U.x * h, q.y + S.y * w + U.y * h, q.z + S.z * w + U.z * h); skin.push(0.6 + 0.4 * fold * (s < -0.5 ? 0.6 : 1), 0);
+      pos.push(q.x + S.x * w + U.x * h, q.y + S.y * w + U.y * h, q.z + S.z * w + U.z * h); spine.push(q.x, q.y, q.z, u); skin.push(0.6 + 0.4 * fold * (s < -0.5 ? 0.6 : 1), 0);
     }
     if (i < N) for (let j = 0; j < R; j++) { const o = i * R, k = (j + 1) % R; idx.push(o + j, o + R + j, o + k, o + k, o + R + j, o + R + k); }
     // Horn along both shoulders of it, off the tread.
-    if (i % 13 === 3 && tip === 1) for (const e of [-1, 1]) { const k = 0.2 + 0.1 * noise(i, e, 3) + 0.06, o = new ConeGeometry(k * 0.75, k * 2, 5).translate(0, k * 0.7, 0).rotateZ(-e * 0.95).toNonIndexed(), P = new Vector3().copy(q).addScaledVector(S, e * 1.5 * root).addScaledVector(U, 0.66 * root); o.applyMatrix4(new Matrix4().makeBasis(S, U, T.clone().negate()).setPosition(P)); studs.push(o); }
+    if (i % 13 === 3 && tip === 1) for (const e of [-1, 1]) { const k = 0.2 + 0.1 * noise(i, e, 3) + 0.06, o = new ConeGeometry(k * 0.75, k * 2, 5).translate(0, k * 0.7, 0).rotateZ(-e * 0.95).toNonIndexed(), P = new Vector3().copy(q).addScaledVector(S, e * 1.5 * root).addScaledVector(U, 0.66 * root); o.applyMatrix4(new Matrix4().makeBasis(S, U, F.clone().negate()).setPosition(P)); o.setAttribute('aSpine', new BufferAttribute(new Float32Array(Array.from({ length: o.getAttribute('position').count }, () => [q.x, q.y, q.z, u]).flat()), 4)); studs.push(o); }
   }
-  top.length = 0; let geo = new BufferGeometry(); geo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); geo.setAttribute('aSkin', new BufferAttribute(new Float32Array(skin), 2)); geo.setIndex(idx); geo.computeVertexNormals(); geo = geo.toNonIndexed(); for (const o of studs) { o.deleteAttribute('uv'); o.setAttribute('aSkin', new BufferAttribute(new Float32Array(o.getAttribute('position').count * 2).fill(0.8), 2)); } geo = mergeGeometries([geo, ...studs]);
-  const m = new Mesh(tint(geo, 0xffffff, 0.12), hide()); m.castShadow = m.receiveShadow = true; const g = new Group(); g.add(m); return g;
+  top.length = 0; let geo = new BufferGeometry(); geo.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); geo.setAttribute('aSkin', new BufferAttribute(new Float32Array(skin), 2)); geo.setAttribute('aSpine', new BufferAttribute(new Float32Array(spine), 4)); geo.setIndex(idx); geo.computeVertexNormals(); geo = geo.toNonIndexed(); for (const o of studs) { o.deleteAttribute('uv'); o.setAttribute('aSkin', new BufferAttribute(new Float32Array(o.getAttribute('position').count * 2).fill(0.8), 2)); } geo = mergeGeometries([geo, ...studs]);
+  // While he judges it winds: everything past `wound` is drawn in to the line it will lie on, so the end of it runs round the stone like a whip (5.11).
+  const wound = T.uniform(2), at4 = T.attribute('aSpine', 'vec4'), pelt = hide().clone() as MeshStandardNodeMaterial, thick = wound.sub(at4.w).mul(22).clamp(0, 1).pow(0.6).mul(T.exp(wound.sub(at4.w).abs().mul(-14)).mul(0.35).add(1)); pelt.positionNode = at4.xyz.add(T.positionLocal.sub(at4.xyz).mul(thick));
+  const last = pts.length - 1, lap = (k: number) => (lead.length - 1 + COILS.per * k) / last;
+  const m = new Mesh(tint(geo, 0xffffff, 0.12), pelt); m.castShadow = m.receiveShadow = true; const g = new Group(); g.add(m);
+  g.userData.tick = ((_t, _dt, _sim, scene) => {
+    if (scene?.id !== 'lust-minos' || scene.shot > 2) { wound.value = 2; return; } if (scene.shot < 2) { wound.value = lap(0.05); return; }
+    const pass = (a: number, b: number) => { const x = Math.min(1, Math.max(0, (scene.u - a) / (b - a))); return x < 1 ? x * x * (1.9 - 0.9 * x) : 1; }; wound.value = lap(0.05) + (lap(1) - lap(0.05)) * pass(TURNS[0][0], TURNS[0][1]) + (1.06 - lap(1)) * pass(TURNS[1][0], TURNS[1][1]);
+  }) satisfies Tick; return g;
 }

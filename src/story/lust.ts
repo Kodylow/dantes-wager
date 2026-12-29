@@ -11,13 +11,21 @@ const PREVIEW = 'https://www.theascent.io/p/the-saddest-story-in-hell (free prev
 // The court. Dante and Virgil stand on the first ledge, small against the hall.
 const court: Cast[] = [{ who: 'dante', p: V(0.6, -34, -98), yaw: 0.1 }, { who: 'virgil', p: V(-0.9, -34, -97.4), yaw: 0.1, pose: 'stand' }];
 const M = MINOS;
+/** His tail about the pillar: when each of its two turns begins and when it cracks home. Two turns, for the second circle; props/lust/minos.ts winds it. */
+export const TURNS = [[0.12, 0.36], [0.52, 0.76]] as const;
+const ROUND = V(14, -30, -150);
 const minos: Scene = {
   id: 'lust-minos', canto: 'Canto V', teach: { point: 'Judgement here is exact: the soul tells everything, and the tail counts the circles.', source: 'Inferno 5.4–12; https://www.theascent.io/p/the-spiritual-harm-of-lust (free preview)' },
   shots: [
     { dur: 7, from: V(9, -24, -84), to: V(6, -27, -90), look: V(-6, -36, -140), lookTo: V(M.x, -27, M.z), fov: 54, cast: court, line: say('dante', 4, 5, 'There standeth Minos horribly, and snarls; Examines the transgressions at the entrance;') },
     { dur: 6.5, from: V(0, -56, -94), to: V(-1, -56, -99), look: V(M.x + 1, -44, M.z), lookTo: V(M.x, -41, M.z), fov: 62, line: say('dante', 13, 14, 'Always before him many of them stand; They go by turns each one unto the judgment;') },
-    { dur: 7, from: V(34, -30, -138), to: V(32, -25, -134), look: V(14, -32, -150), lookTo: V(13, -27, -150), fov: 46, line: say('dante', 11, 12, 'Girds himself with his tail as many times As grades he wishes it should be thrust down.') },
-    { dur: 7.5, from: V(M.x + 9, -14, M.z - 19), to: V(M.x + 8, -15, M.z - 16), look: V(-1, -31, -98), fov: 44, cast: court, line: say('minos', 19, 20, 'Look how thou enterest, and in whom thou trustest; Let not the portal’s amplitude deceive thee.') },
+    { dur: 9, from: V(0.5, -29.5, -115), to: V(0, -28, -119.5), look: V(5, -29.5, -150), lookTo: V(6, -27.5, -150), fov: 54, line: say('dante', 11, 12, 'Girds himself with his tail as many times As grades he wishes it should be thrust down.'), film: { hand: 1.6, path: 'line', focus: ROUND, beats: [
+      { at: 0.04, sound: { name: 'g_growl', p: M, db: 6, rate: 0.7 } },
+      ...TURNS.flatMap(([a, b], i) => [{ at: a, sound: { name: 'gust', p: ROUND, db: 6, rate: 0.7 } },
+        { at: a + (b - a) * 0.6, shake: 0.7, secs: 0.8, burst: [{ p: V(21, -33.4 + i * 6, -146), what: 'dust' as const, size: 4, n: 14, wide: 2, deep: 3 }], sound: { name: 'g_slide', p: ROUND, db: 4 } },
+        { at: b, shake: 1.7 + i * 0.7, secs: 1.5, ...(i ? { slow: [0.35, 0.5] as [number, number] } : {}), burst: [{ p: V(17, -32 + i * 5, -143.5), what: 'dust' as const, size: 8, n: 30, wide: 8, deep: 3 }], rubble: { p: V(17, -32 + i * 5, -143.4), n: 36 + i * 20, size: 0.9, speed: 6, wide: 9, deep: 1.5, dir: V(0.3, 0.3, 1), floor: -60 }, sound: [{ name: 'crack', p: ROUND, db: 8 }, { name: 'g_slam', p: ROUND, db: 4 }, { name: 'crumble', p: ROUND, db: 3, after: 0.15 }] }]),
+    ] } },
+    { dur: 7.5, from: V(3, -16, -164), to: V(2.4, -17, -161.5), look: V(-2.5, -29.5, -98), fov: 42, cast: court, line: say('minos', 19, 20, 'Look how thou enterest, and in whom thou trustest; Let not the portal’s amplitude deceive thee.') },
     { dur: 5.5, from: V(3.2, -31.9, -94.2), to: V(2.6, -32.1, -94.8), look: V(-5.4, -30.4, -118), fov: 54, cast: court, line: say('virgil', 21, 22, 'Why criest thou too? Do not impede his journey fate-ordained;') },
     { dur: 6.5, from: V(-1, -31.4, -91.4), to: V(-1, -30.6, -90), look: V(M.x, -28, M.z), fov: 50, cast: [court[0], { ...court[1], pose: 'point' }], line: say('virgil', 23, 24, 'It is so willed there where is power to do That which is willed; and ask no further question.') },
   ],

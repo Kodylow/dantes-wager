@@ -23,13 +23,32 @@ const plain: Scene = {
 
 // --- the court of Farinata ---------------------------------------------------
 const foot = cast('dante', -10, 2, -288, -10, -299), guide = cast('virgil', -12.2, 2, -286.4, -10, -299);
+// His tomb: the rim stands at 6.6, four metres either side of him. It shakes, it breaks, and it burns from inside for as long as he speaks.
+const rim = (z: number, x = -10, y = 6.4) => v(x, y, z);
 const farinata: Scene = {
   id: 'heresy.farinata', canto: 'Canto X',
   teach: { point: 'Farinata is magnificent, and it does him no good. He holds Hell itself in contempt and asks a stranger first of all about his family and his party.', source: 'Inferno 10.22–42' },
   shots: [
-    { dur: 8, from: v(-3, 4.2, -266), to: v(-5, 3.6, -271), look: v(-11, 5, -296), fov: 46, cast: [cast('dante', -10, 2, -279, -10, -299, 'stand', v(-10, 2, -282.5)), cast('virgil', -12.4, 2, -277, -10, -299, 'stand', v(-12.4, 2, -280.5))], line: { who: 'A voice from the tombs', text: 'O Tuscan, thou who through the city of fire Goest alive, thus speaking modestly, Be pleased to stay thy footsteps in this place.', ref: [10, 22, 24] } },
-    { dur: 7, from: v(-15, 3.2, -286.4), to: v(-14.7, 3.1, -286), look: v(-11.8, 3.3, -281.4), fov: 42, cast: [cast('dante', -11.2, 2, -282.4, -12.6, -280.6), cast('virgil', -12.6, 2, -280.8, -10, -299, 'point')], line: { who: 'Virgil', text: 'Turn thee; what dost thou? Behold there Farinata who has risen; From the waist upwards wholly shalt thou see him.', ref: [10, 31, 33] } },
-    { dur: 9, from: v(-13.4, 2.7, -277), to: v(-13, 2.5, -278.4), look: v(-10.4, 6, -299), lookTo: v(-10, 11, -299), fov: 58, cast: [cast('dante', -10, 2, -283, -10, -299), cast('virgil', -12.2, 2, -282.4, -10, -299)] },
+    { dur: 8, from: v(-3, 4.2, -266), to: v(-5, 3.6, -271), look: v(-11, 5, -296), fov: 46, cast: [cast('dante', -10, 2, -279, -10, -299, 'stand', v(-10, 2, -282.5)), cast('virgil', -12.4, 2, -277, -10, -299, 'stand', v(-12.4, 2, -280.5))], line: { who: 'A voice from the tombs', text: 'O Tuscan, thou who through the city of fire Goest alive, thus speaking modestly, Be pleased to stay thy footsteps in this place.', ref: [10, 22, 24] }, film: { beats: [
+      { at: 0.4, shake: 0.35, secs: 1.2, burst: { p: rim(-295), what: 'dust', size: 5, n: 16, wide: 16, deep: 1 }, sound: { name: 'g_earth', p: rim(-299), db: -6 } },
+      { at: 0.78, shake: 0.7, secs: 1.6, burst: [{ p: rim(-295), what: 'dust', size: 7, n: 24, wide: 17, deep: 1 }, { p: rim(-296), what: 'embers', size: 6, n: 60, wide: 15, deep: 3 }], rubble: { p: rim(-294.8), n: 10, size: 0.7, speed: 3, wide: 15, deep: 0.5, dir: v(0, 0.4, 1), floor: 2 }, sound: { name: 'crumble', p: rim(-295), db: -2 } },
+    ] } },
+    { dur: 7, from: v(-15, 3.2, -286.4), to: v(-14.7, 3.1, -286), look: v(-11.8, 3.3, -281.4), fov: 42, cast: [cast('dante', -11.2, 2, -282.4, -12.6, -280.6), cast('virgil', -12.6, 2, -280.8, -10, -299, 'point')], line: { who: 'Virgil', text: 'Turn thee; what dost thou? Behold there Farinata who has risen; From the waist upwards wholly shalt thou see him.', ref: [10, 31, 33] }, film: { beats: [
+      { at: 0.55, shake: 0.5, secs: 1.4, sound: { name: 'g_earth', p: rim(-299), db: -3 } },
+      { at: 0.86, shake: 0.9, secs: 1.5, burst: { p: v(-12, 9, -290), what: 'dust', size: 5, n: 18, wide: 9, deep: 3 }, sound: { name: 'crack', p: rim(-299) } },
+    ] } },
+    // One take: between the two of them, low, and on toward him as he comes.
+    { dur: 10.5, from: v(-13, 2.6, -276.6), to: v(-10.7, 6.2, -286.2), look: v(-10.2, 6.6, -299), lookTo: v(-10, 11.8, -299), fov: 60,
+      cast: [cast('dante', -9.4, 2, -283.4, -10, -299, 'stand', v(-9.2, 2, -282.7)), cast('virgil', -13, 2, -282.6, -10, -299)], film: { path: 'line', hand: 1.6, exact: true, beats: [
+        { at: 0.03, shake: 0.5, secs: 1, burst: { p: rim(-299), what: 'embers', size: 9, n: 90, wide: 14, deep: 6 }, sound: { name: 'g_earth', p: rim(-299) } },
+        { at: 0.13, shake: 2.2, secs: 2.2, slow: [0.3, 0.9],
+          fire: [{ p: rim(-295.4, -10, 5.8), wide: 16, deep: 0.8, size: 3.4, n: 14, rise: 0.3, secs: 2.6, lift: 3 }, { p: rim(-295.4, -10, 6), wide: 16, deep: 0.8, size: 1.1, n: 14, rise: 1.5, secs: 60 }, { p: rim(-302.4, -10, 5.8), wide: 17, deep: 1, size: 5.5, n: 12, rise: 0.4, secs: 60, lift: 6 }, { p: rim(-299, -17, 5.8), wide: 2, deep: 6, size: 4.5, n: 6, rise: 0.35, secs: 60, lift: 4 }, { p: rim(-299, -3, 5.8), wide: 2, deep: 6, size: 4.5, n: 6, rise: 0.35, secs: 60, lift: 4 }, { p: rim(-299, -10, 6), wide: 13, deep: 4, size: 8, n: 12, rise: 0.4, secs: 2.2, lift: 9 }],
+          burst: [{ p: rim(-297), what: 'flash', size: 16 }, { p: rim(-299), what: 'sparks', size: 26, n: 220, wide: 15, deep: 6, up: true }, { p: rim(-299), what: 'smoke', size: 14, n: 22, wide: 14, deep: 5, up: true }, { p: v(-10, 2.2, -293), what: 'dust', size: 9, n: 28, wide: 16, deep: 2 }],
+          rubble: [{ p: rim(-295), n: 70, size: 1.6, speed: 11, wide: 16, deep: 1.5, dir: v(0, 1, 0.32), floor: 2 }, { p: rim(-299), n: 50, size: 1.1, speed: 16, wide: 15, deep: 6, floor: 2 }],
+          sound: [{ name: 'g_shatter', p: rim(-297), db: 4 }, { name: 'burn', p: rim(-299), db: 3 }, { name: 'collapse', p: rim(-297), db: 2, after: 0.15 }] },
+        { at: 0.4, shake: 0.6, secs: 1.2, burst: { p: rim(-296), what: 'embers', size: 14, n: 150, wide: 16, deep: 5 }, sound: { name: 'crumble', p: rim(-296) } },
+        { at: 0.79, shake: 1.1, secs: 1.6, burst: [{ p: rim(-299, -10, 8), what: 'embers', size: 16, n: 160, wide: 14, deep: 6 }, { p: rim(-295), what: 'dust', size: 8, n: 22, wide: 17, deep: 1 }], sound: [{ name: 'g_slam', p: rim(-299), db: 3 }, { name: 'horn', p: rim(-299), db: -4 }] },
+      ] } },
     { dur: 8, from: v(-24, 3.2, -284), to: v(-22, 3.4, -282), look: v(-10, 11, -299), lookTo: v(-10, 11.6, -299), fov: 50, cast: [foot, guide], line: { who: 'Dante', text: 'And he uprose erect with breast and front E’en as if Hell he had in great despite.', ref: [10, 35, 36] } },
     { dur: 5, from: v(-5.6, 3.4, -281.6), to: v(-5.8, 3.3, -282.2), look: v(-11.4, 4.6, -291), fov: 50, cast: [cast('dante', -10.9, 2, -287, -10, -299, 'stand', v(-10, 2, -290.6)), guide], line: { who: 'Virgil', text: 'Let thy words explicit be.', ref: [10, 39, 39] } },
     { dur: 7, from: v(-4.6, 20.4, -302.8), to: v(-4.9, 20, -302.6), look: v(-9.6, 4, -290), fov: 50, cast: [cast('dante', -10, 2, -290.6, -10, -299), cast('virgil', -13.4, 2, -285.4, -10, -299)], line: { who: 'Farinata', text: 'Who were thine ancestors?', ref: [10, 42, 42] } },
