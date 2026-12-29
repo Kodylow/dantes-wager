@@ -1,11 +1,12 @@
 import { CircleGeometry, Group, Mesh, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu';
-import { color, float, length, mix, mx_noise_float, positionLocal, positionWorld, smoothstep, uniform } from 'three/tsl';
+import { color, float, length, mix, positionLocal, positionWorld, smoothstep, uniform } from 'three/tsl';
 import level from '../../../levels/cocytus.ts';
 import { local, polar, SLEEPER, yawAt } from '../../../levels/cocytus/plan.ts';
 import * as F from '../../forms.ts';
 import type { Tick } from '../types.ts';
 import { Arm, hide, solid } from './giants.ts';
 import { add, block, cut, egg, join, limb, type Part, skinField } from './sculpt.ts';
+import { mx_noise_float } from '../../noise.ts';
 type N = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 type P3 = [number, number, number];
 

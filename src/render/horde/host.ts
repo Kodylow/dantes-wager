@@ -1,8 +1,9 @@
 /** Many fighting bodies in one draw call. Each has two moments of recorded motion laid over one another, may have lost limbs, and may be on fire, frozen or wet with blood. */
 import { DataTexture, InstancedBufferGeometry, Matrix4, Mesh, MeshStandardNodeMaterial, Vector3, Vector4, Float32BufferAttribute, type BufferGeometry, type MeshStandardMaterial } from 'three/webgpu';
-import { Fn, If, attribute, cos, dot, float, floor, fract, instanceIndex, int, interleavedGradientNoise, screenCoordinate, ivec2, mix, mx_noise_float, normalGeometry, normalLocal, normalView, normalWorld, positionGeometry, positionViewDirection, select, sin, smoothstep, texture, textureLoad, time, uniformArray, uv, varying, vec3, vec4 } from 'three/tsl';
+import { Fn, If, attribute, cos, dot, float, floor, fract, instanceIndex, int, interleavedGradientNoise, screenCoordinate, ivec2, mix, normalGeometry, normalLocal, normalView, normalWorld, positionGeometry, positionViewDirection, select, sin, smoothstep, texture, textureLoad, time, uniformArray, uv, varying, vec3, vec4 } from 'three/tsl';
 import type { Lost } from '../../sim/types.ts';
 import { sheet, type Film } from './film.ts';
+import { mx_noise_float } from '../noise.ts';
 
 /** The parts a body can come apart into. 0 is the hips and whatever is left. */
 export const PARTS = ['hips', 'head', 'armL', 'armR', 'legL', 'legR', 'chest'] as const;

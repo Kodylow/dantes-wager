@@ -4,7 +4,7 @@
  *  A cue is shown by the clip of its own name or by the one `NAMED` gives for it. Walking and running are not cues: gait.ts says which recorded steps to lay together, and `stride` below does it.
  *  Everything is worked out in the body's own space, so the world is only asked for where feet are planted. */
 import { BoxGeometry, Color, DoubleSide, Euler, Float32BufferAttribute, Group, Matrix4, Mesh, MeshStandardNodeMaterial, Quaternion, SkinnedMesh, Sphere, Vector3, type AnimationClip, type MeshStandardMaterial, type Object3D } from 'three/webgpu';
-import { attribute, float, materialMetalness, materialRoughness, mx_noise_float, normalView, output, positionViewDirection, smoothstep, texture, time, uniform, uv, vec3, vec4 } from 'three/tsl';
+import { attribute, float, materialMetalness, materialRoughness, normalView, output, positionViewDirection, smoothstep, texture, time, uniform, uv, vec3, vec4 } from 'three/tsl';
 import { bloodied, FIGURE, bloodyWeapon, gore, TEE } from './sever.ts';
 import { clipIds, makeRig, marksOf, type BodyId, type Marks, type Rig, type WeaponId } from '../assets/index.ts';
 import type { Cue } from './cue.ts';
@@ -21,6 +21,7 @@ import { clockOf, mixOf, PARTS, type Cycle, type Gait } from './gait.ts';
 import type { Frame } from './cloth.ts';
 import { VEIL, veiled, type Look } from './material.ts';
 import { B, limbQuat, P, side, type Pose, type Skel } from './skel.ts';
+import { mx_noise_float } from '../noise.ts';
 
 const clamp = (x: number, a = 0, b = 1) => x < a ? a : x > b ? b : x;
 const SIDES = ['Left', 'Right'] as const, FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];

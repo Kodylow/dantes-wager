@@ -5,8 +5,9 @@ import { rng } from '../../sim/math.ts';
 import type { V3 } from '../../sim/types.ts';
 import type { World } from '../../sim/world.ts';
 import { ramp } from '../fx/env.ts';
+import { mx_noise_float } from '../noise.ts';
 // TSL's published types do not follow long chains; see post/nodes.ts.
-type N = any; const { attribute, cameraPosition, cross, float, mix, mx_noise_float, normalize, positionGeometry, select, step, transformNormalToView, uniform, uv, varying, vec2, vec3 } = TSL as unknown as Record<keyof typeof TSL, N>;
+type N = any; const { attribute, cameraPosition, cross, float, mix, normalize, positionGeometry, select, step, transformNormalToView, uniform, uv, varying, vec2, vec3 } = TSL as unknown as Record<keyof typeof TSL, N>;
 
 const DROPS = 1400, MARKS = 260, G = 14;
 /** pool: grows under what lies there. splat: thrown against a surface, long in the way it came. smear: something was dragged. */

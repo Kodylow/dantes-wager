@@ -6,8 +6,9 @@ import type { Prop, PropKind } from '../../sim/horde/horde.ts';
 import type { V3 } from '../../sim/types.ts';
 import { readScan, type Scanned } from '../skins/scans.ts';
 import type { Piece, Wreck } from './wreck.ts';
+import { mx_noise_float } from '../noise.ts';
 // TSL's published types do not follow long chains; see post/nodes.ts.
-type N = any; const { attribute, color, float, max, mix, mx_noise_float, positionLocal, select, smoothstep, texture, uv, vec3 } = TSL as unknown as Record<keyof typeof TSL, N>, TBN = (TSL as unknown as { TBNViewMatrix: N }).TBNViewMatrix;
+type N = any; const { attribute, color, float, max, mix, positionLocal, select, smoothstep, texture, uv, vec3 } = TSL as unknown as Record<keyof typeof TSL, N>, TBN = (TSL as unknown as { TBNViewMatrix: N }).TBNViewMatrix;
 
 /** Things that stand in an arena until somebody goes through them. Every one is built of the pieces it breaks into, fitted along the cracks, so that nothing is swapped when it goes. */
 export type Kind = PropKind;

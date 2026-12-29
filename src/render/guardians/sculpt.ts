@@ -1,5 +1,6 @@
 import { Bone, BufferAttribute, BufferGeometry, Float32BufferAttribute, MeshStandardNodeMaterial, Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3 } from 'three/webgpu';
-import { attribute, float, mx_noise_float, mx_noise_vec3, normalView, positionGeometry } from 'three/tsl';
+import { attribute, float, normalView, positionGeometry } from 'three/tsl';
+import { mx_noise_float, mx_noise_vec3 } from '../noise.ts';
 
 /** Bodies modelled like clay: rounded limbs melt into one another, are meshed once, and are then moved by bones.
  *  Rest pose is authored in the creature's own space: metres, Y up, facing -Z. */

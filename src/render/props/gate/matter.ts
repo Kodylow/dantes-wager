@@ -1,6 +1,7 @@
 import { overlay } from '../../skins/scans.ts';
 import { DoubleSide, MeshStandardNodeMaterial, type Material } from 'three/webgpu';
-import { abs, attribute, dFdx, dFdy, float, floor, fract, fwidth, length, max, min, mix, mx_fractal_noise_float, mx_noise_float, normalGeometry, normalView, positionGeometry, positionView, sin, smoothstep, step, vec3 } from 'three/tsl';
+import { abs, attribute, dFdx, dFdy, float, floor, fract, fwidth, length, max, min, mix, normalGeometry, normalView, positionGeometry, positionView, sin, smoothstep, step, vec3 } from 'three/tsl';
+import { mx_fractal_noise_float, mx_noise_float } from '../../noise.ts';
 // TSL's own types fight composition; everything here is a shader node.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any;
