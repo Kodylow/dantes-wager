@@ -3,6 +3,7 @@ import { Sim } from './sim/sim.ts';
 import { DT } from './sim/math.ts';
 import { LEVELS } from './levels/index.ts';
 import { SCENES } from './story/index.ts';
+import { loadPoem } from './story/verse.ts';
 import type { Scene as Story } from './story/types.ts';
 import { Stage } from './render/stage.ts';
 import { Rail } from './render/camera.ts';
@@ -22,7 +23,7 @@ export class Game {
   r: WebGPURenderer; sim!: Sim; stage!: Stage; rail = new Rail(); fx!: Fx; post!: Post; audio = new Audio(); hud: Hud; ctl: Controls; bot: Bot | null = null; paused = true; id = '';
   private me!: Rig; private guardians!: GuardianRigs; private foes = new Map<string, Rig>(); private cast = new Map<string, Rig>(); private acc = 0; private prev = new Vector3(); private scene: { s: Story; i: number; t: number; choosing: boolean } | null = null;
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement, forceWebGL: boolean) { this.r = new WebGPURenderer({ canvas, antialias: true, forceWebGL }); this.r.shadowMap.enabled = true; this.r.info.autoReset = false; this.hud = new Hud(ui); this.ctl = new Controls(canvas); }
-  async init() { await this.r.init(); this.resize(); addEventListener('resize', () => this.resize()); }
+  async init() { void loadPoem(); await this.r.init(); this.resize(); addEventListener('resize', () => this.resize()); }
   resize() { this.r.setPixelRatio(Math.min(devicePixelRatio, 2)); this.r.setSize(innerWidth, innerHeight, false); this.rail.cam.aspect = innerWidth / innerHeight; this.rail.cam.updateProjectionMatrix(); }
   load(id: string, seed = 1) {
     if (this.sim) { this.fx.dispose(); this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
