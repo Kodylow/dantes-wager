@@ -16,7 +16,7 @@ describe('styx', () => {
   it('plays every scene on the road, in the order of the poem', () => {
     const s = new Sim(styx, 1), b = new Bot(s), seen: string[] = [];
     while (!s.done && s.time < 900) { if (s.cutscene) { seen.push(s.cutscene); s.endCutscene(); } else s.step(b.think()); }
-    expect(seen).toEqual(scenes.map(x => x.id).filter(x => x !== 'styx.kings'));
+    expect(seen).toEqual(scenes.map(x => x.id).filter(x => !['styx.kings', 'styx.hymn'].includes(x)));
   });
 
   it('lets a climber reach the drowned king and get back', () => {
@@ -27,8 +27,27 @@ describe('styx', () => {
     const r = play(new Sim(secret, 1), EXPERT, 1, 120); expect(r.ok, JSON.stringify(r)).toBe(true); expect(r.deaths).toBe(0);
   });
 
+  it('lets a leaper reach the one who sings on the bow, and come back by the same stumps', () => {
+    const { x, y, z } = PLACE.bow, out: Level = { ...styx, spawn: at(98, 8, -179), yaw: -Math.PI / 2, enemies: [], triggers: [styx.triggers.find(t => t.id === 'hymn')!, { id: 'x', after: 'styx.hymn', zone: { c: at(98, 9, -179), h: at(3, 2, 3) }, actions: [{ do: 'next', level: 'end' }] }],
+      route: [go('run', 103, 8, -178.6), go('run', 109, 6.8, -177), go('run', 114.6, 6.2, -171.5), go('run', 118.6, 6.8, -165), go('run', x, y, z), go('run', 118.6, 6.8, -165), go('run', 114.6, 6.2, -171.5), go('run', 109, 6.8, -177), go('climb', 103, 8, -178.6), go('run', 98, 8, -179)] };
+    const r = play(new Sim(out, 1), EXPERT, 1, 120); expect(r.ok, JSON.stringify(r)).toBe(true); expect(r.deaths).toBe(0);
+  });
+
+  it('opens the road to the tower only when all three chains are cut', () => {
+    const s = new Sim(styx, 1), b = new Bot(s), up = () => s.movers.filter(m => m.solid.startsWith('rise:')).filter(m => m.c.y > -3 && m.on).length; let most = 0;
+    while (!s.fired.has('tower') && s.time < 400) { if (s.cutscene) s.endCutscene(); else s.step(b.think()); const cut = ['chain1', 'chain2', 'chain3'].filter(c => s.fired.has(c)).length; expect(up()).toBeLessThanOrEqual(cut); most = Math.max(most, cut); }
+    expect(most).toBe(3); expect(s.deaths).toBe(0);
+  });
+
+  it('settles the listing ship in one plane, and leaves her stern above the mire', () => {
+    const s = new Sim(styx, 1), b = new Bot(s); while (!s.fired.has('chain2') && s.time < 400) { if (s.cutscene) s.endCutscene(); else s.step(b.think()); if (!s.fired.has('list')) continue;
+      const tops = s.movers.filter(m => m.solid.startsWith('hulk:')).slice(0, 9).map(m => m.c.y + s.world.solid(m.solid)!.h.y), step = tops[1] - tops[0]; for (let i = 1; i < 9; i++) { expect(tops[i] - tops[i - 1]).toBeCloseTo(step, 6); expect(step).toBeLessThan(0.45); } }
+    const top = (i: number) => { const m = s.movers.filter(m => m.solid.startsWith('hulk:'))[i]; return m.c.y + s.world.solid(m.solid)!.h.y; };
+    expect(top(0)).toBeLessThan(-1); expect(top(8)).toBeGreaterThan(0.5);
+  });
+
   it('carries the player and those who board her, and stops where Argenti rises and at the far shore', () => {
-    const s = new Sim(styx, 1), b = new Bot(s), hull = s.movers, moved = () => Math.round(-236 - hull[0].c.z), stops = new Map<string, number>(); let woken = 0;
+    const s = new Sim(styx, 1), b = new Bot(s), hull = s.movers.filter(m => m.id.startsWith('run:')), moved = () => Math.round(-236 - hull[0].c.z), stops = new Map<string, number>(); let woken = 0;
     while (!s.done && s.time < 900 && !s.fired.has('quay')) {
       if (s.cutscene) { stops.set(s.cutscene, moved()); s.endCutscene(); continue; } s.step(b.think());
       for (const m of hull) expect(m.c.z - m.prev.z).toBeCloseTo(hull[0].c.z - hull[0].prev.z, 9);

@@ -1,6 +1,6 @@
 import { at, level, zone } from './kit.ts';
 import type { Mood, Trigger } from '../sim/types.ts';
-import { APART, BALCONY, FALL, H, k, ORBIT, ORGAN, pol, R, ROSTRA, STAIR, wallTop, zoneAt, LAST } from './limbo/castle.ts';
+import { APART, BALCONY, FALL, H, k, ORBIT, ORGAN, POINTS, pol, R, RAYS, ROSTRA, STAIR, STAR, wallTop, zoneAt, LAST } from './limbo/castle.ts';
 
 /** Cold and nearly lightless. All the warmth in this level comes from the fire on the summit (4.68-69). */
 const mood: Mood = { sky: 0x04060a, fog: 0x070b12, fogDensity: 0.0036, key: 0x7089ad, keyDir: at(0.35, 0.85, 0.55), ambient: 0x2a3650, accent: 0x0a0d14, weather: 'none' };
@@ -32,7 +32,9 @@ export default level(k, {
     cp('c3', zoneAt(ROSTRA.a, 94, ROSTRA.t - 4, H[3], 6, 4), 'The fourth gate: Arithmetic'),
     cp('g4a', zoneAt(210, 98, -21.5, H[3], 7, 4), undefined, 'Two, three, four, five, six. Then back.'),
     cp('c4', zoneAt(212, 76, 0, H[4], 12, 4), 'The fifth gate: Geometry'),
-    cp('g5a', zoneAt(285, 81.5, -7, H[4], 5, 4), undefined, 'Five points. Never the nearest: always the next but one.'),
+    cp('g5a', zoneAt(285, STAR.r + 3.4, 0, H[4], 5, 4), undefined, 'A point is where a line begins.'),
+    // Each point draws the line to the next but one.
+    ...POINTS.map((p, i) => ({ id: `point${i}`, zone: zoneAt(STAR.a, p.r, p.t, p.y, 2.4, 2.4), actions: [{ do: 'checkpoint' as const }, { do: 'switch' as const, id: RAYS[i].id, on: true }] })),
     cp('c5', zoneAt(293, 56, 0, H[5], 10, 4), 'The sixth gate: Music'),
     cp('g6a', zoneAt(ORGAN.a, ORGAN.r + 5, ORGAN.t[0] - 0.5, H[5], 5, 4), undefined, 'The air sighs and is still. Leap while it breathes.'),
     ...[1, 2].map(i => cp(`g6b${i}`, zoneAt(ORGAN.a, ORGAN.r, ORGAN.t[i], ORGAN.y[i], 2, 2))),
