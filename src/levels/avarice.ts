@@ -74,7 +74,7 @@ for (let i = 0; i < 4; i++) k.slab(0, 0, 0, 2 * BOWL.floor, 2 * BOWL.floor * Mat
 // The others are cut through where the two weights roll: one keeps the west half, one the east, and they meet at the far side.
 arc(k, 21, 22.5, 9, 1.6, 33.6, 9, { skin: 'masonry' });
 for (let i = 1; i < 8; i++) for (const [r, d] of [[13, 8], [29.6, 5]]) if (i > 1 || r < 20) arc(k, r, 22.5 + i * 45, 1, 0.8, d, 1, { skin: 'masonry' });
-for (let i = 0; i < 2; i++) k.slab(0, 5, 0, 9, 9, 5, { yaw: i * 45 * D, climb: true, skin: 'masonry' });
+k.slab(0, 5, 0, 9, 9, 5, { climb: true, skin: 'masonry' });                                          // one block: a neighbour's corner would stop a climb
 const LAP = 13;                                                                                    // seconds out, and as many back
 roller(k, 22, 334, 190, 0, 4, { speed: 144 * D * 22 / LAP, id: 'miser' }); roller(k, 22, 42, 170, 0, 4, { speed: 128 * D * 22 / LAP, id: 'waster' });
 // The foot of the lit tower is walled up twice over, and no hand here can break it. Two weights stand wedged above the
