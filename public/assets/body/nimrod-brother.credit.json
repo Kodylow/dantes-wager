@@ -1,0 +1,11 @@
+{
+  "sources": [
+    {
+      "title": "Ephialtes’ head",
+      "author": "Inferno",
+      "url": "tools/assets/nimrod-brother.py",
+      "licence": "ours"
+    }
+  ],
+  "changes": "Nimrod’s head (nimrod-head.glb) without its crown, in few triangles. Drawn from our own words with Z-Image-Turbo (Apache-2.0), made into a figure with TRELLIS.2 (MIT), then worked over by our own code."
+}

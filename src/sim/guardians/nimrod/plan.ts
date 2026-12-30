@@ -12,7 +12,7 @@ export const N = {
   tower: { r: 31, wide: 7.5, y0: 1, y1: 36, a0: 0.5, turns: 1.2, n: 92, inner: 26.8 },
   strap: { from: v(-7, 17.5, 6.5), over: v(0, 13, 9.4), to: v(7.5, 7.5, 7) },
   mouth: v(0, 21.6, 7.8),
-  /** Where Ephialtes stands in the same well, "far more fierce and large", bound fast (31.84-90): his waist, and which way he faces. */ brother: { p: v(-66, -3, -16), yaw: 0.95 },
+  /** Where Ephialtes stands in the same well, "far more fierce and large", bound fast (31.84-90): his waist, and which way he faces. */ brother: { p: v(-66, -6, -44), yaw: 0.72 },
 };
 export type Hand = 'L' | 'R';
 export const HANDS: readonly Hand[] = ['L', 'R'];

@@ -78,6 +78,10 @@ function hint(g: Nimrod, d: V3): CameraHint | null {
         else if (a.kind === 'cast') { x = 4; y = lerp(18, 33, S(a.t / K.cast.wind)); dist = 8.6; height = 0.3; fov = 76; }
         else if (a.kind === 'spout') { x = -6; y = 13; dist = 8.6; height = 0.9; fov = 76; }
       }
+      // The lens gives ground before a fist that is coming down where it stands.
+      if (a?.kind === 'slam' && !a.mark) { const u = S((a.t - 0.35) / 0.6); dist = lerp(7.6, 11.5, u); height = lerp(-0.35, 1.7, u); }
+      // Ephialtes in the corner of the eye, and then the stones.
+      if (g.shake && !a && g.shake.t < 2.6) { const u = S(g.shake.t / 0.5) * (1 - S((g.shake.t - 1.3) / 0.8)); x = lerp(x, -30, u); y = lerp(y, 15, u); dist = 9; height = 0.5; fov = 80; }
       // What is falling from heaven is first looked for there, and then on the ground.
       let up = 9; for (const s of g.shafts) if (!s.down) up = Math.min(up, s.land - s.t); if (up < 9 && !a) { y = up > 1.25 ? 38 : 12; dist = 9.6; height = up > 1.25 ? 0 : 1.6; fov = 78; }
       return { dist, height, fov, look: g.world(v(x, y, 4)) };

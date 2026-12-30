@@ -54,7 +54,7 @@ function pier(arms = true) {
   if (!arms) { M.box(-1.1, 0.3, -3.2, 0.6, -1, 0.9, { bevel: 0.16, worn: 0.3 }); M.box(-1, -0.4, 0.5, 2.1, -0.8, 0.3, { bevel: 0.2, worn: 0.25 }); M.box(-3.4, -1, -38, -7.5, -0.9, 0.9, { bevel: 0.2, worn: 0.4 }); M.box(-5.2, -3.2, -38, -10.4, -0.8, 0.8, { bevel: 0.2, worn: 0.4 }); }
   M.lump(-1.5, 1.3, -3.4, -1.2, -1.3, 1.4, CORE, 0.6, 2); M.end(0.4); return M;
 }
-/** Another of them, far off in the mist, bound and waist-deep: a tower until one looks twice. */
+/** Another of them (Ephialtes himself is in brother.ts), far off in the mist, bound and waist-deep: a tower until one looks twice. */
 function other() {
   const M = new Mason(8), rows: [number, number, number, number][] = [[-16, 7.5, 6.5, 0], [-6, 7.6, 6, 0], [0, 8.4, 6, 0], [6, 9.6, 6.4, 0], [11, 11.2, 6.6, 0.4], [14.4, 12.2, 6, 0.6], [16.4, 11, 5, 0.8], [17.6, 7, 4.2, 1.2], [18.4, 3.9, 3.7, 2], [20, 3.7, 4.1, 2.6], [22, 4.2, 4.7, 2.8], [25, 4.5, 4.7, 2.5], [25.6, 5.3, 5.4, 2.5], [27.4, 5.2, 5.3, 2.3], [27.6, 4.3, 4.3, 2.3], [31, 3.4, 3.4, 2.2], [31.2, 2.4, 2.4, 2.2], [34, 1.6, 1.6, 2.2]], K = 10;
   const P = (j: number, i: number) => { const [y, a, b, z] = rows[j], t = i / K * Math.PI * 2, x = Math.sin(t), c = Math.cos(t), k = 1 + wob(x * 2 + y, y * 0.4, c * 2) * 0.1; return new Vector3(x * a * k, y + wob(x * 3, y, c * 3) * 0.3, c * b * k + z); };
@@ -82,7 +82,7 @@ export class Court {
     const grey = still('piers', -26, 0.7); this.root.add(this.piers = put(pier().geometry({ iA: { size: 4, data: iA.slice() }, iB: { size: 4, data: iB.slice() } }), grey, false)); iA.length = iB.length = 0;
     for (let i = 0; i < 11; i++) { const a = 2 + (i + r() * 0.9) / 11 * (Math.PI * 2 - 3.2), R = 50 + r() * 6; iA.push(Math.sin(a) * R, 4 + r() ** 3 * 22, Math.cos(a) * R, a); iB.push(1.3 + r() * 1.5, 0.9, r(), (r() - 0.5) * 0.24); }
     this.root.add(this.rim = put(pier(false).geometry({ iA: { size: 4, data: iA }, iB: { size: 4, data: iB } }), grey, false));
-    const oA: number[] = [], oB: number[] = []; for (const [a, R, y, z, t] of [[2.02, 82, -3, 1.05, 0.5], [2.62, 104, 2, 1.25, -0.4], [3.3, 92, -6, 1.1, 0.2], [3.95, 116, 4, 1.4, 0.4], [4.4, 84, -2, 1, -0.5], [1.55, 112, 2, 1.3, 0.1], [4.85, 118, 3, 1.35, 0.3]]) { oA.push(Math.sin(a) * R, y, Math.cos(a) * R, a + Math.PI + t); oB.push(z, z, h(a), 0.03); }
+    const oA: number[] = [], oB: number[] = []; for (const [a, R, y, z, t] of [[2.02, 82, -3, 1.05, 0.5], [2.62, 104, 2, 1.25, -0.4], [3.3, 92, -6, 1.1, 0.2], [3.95, 116, 4, 1.4, 0.4], [1.55, 112, 2, 1.3, 0.1], [4.85, 118, 3, 1.35, 0.3]]) { oA.push(Math.sin(a) * R, y, Math.cos(a) * R, a + Math.PI + t); oB.push(z, z, h(a), 0.03); }
     this.root.add(put(other().geometry({ iA: { size: 4, data: oA }, iB: { size: 4, data: oB } }), still('others', -30, 0.22), false, false), put(lip().geometry({ iA: { size: 4, data: [0, 0, 0, 0] }, iB: { size: 4, data: [1, 1, 0.3, 0] } }), grey, false));
   }
   event(e: GuardianEvent, g: Nimrod, sp: Spray) {

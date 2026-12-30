@@ -35,7 +35,7 @@ class Storm implements NimrodPart {
   }
 
   // --- matter thrown. Nothing here allocates ---
-  private bit(kind: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, size: number, grow: number, c: RGB, a: number, gravity: number, drag: number, stretch: number, floor = -1e4, delay = 0) { const q = this.bits.p; q.kind = kind; q.x = x; q.y = y; q.z = z; q.vx = vx; q.vy = vy; q.vz = vz; q.life = life; q.size = size; q.grow = grow; q.r = c[0]; q.g = c[1]; q.b = c[2]; q.a = a; q.gravity = gravity; q.drag = drag; q.stretch = stretch; q.floor = floor; q.delay = delay; this.bits.emit(); }
+  private bit(kind: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, size: number, grow: number, c: RGB, a: number, gravity: number, drag: number, stretch: number, floor = -1e4, delay = 0) { const q = this.bits.p; q.kind = kind; q.x = x; q.y = y; q.z = z; q.vx = vx; q.vy = vy; q.vz = vz; q.life = life; q.size = kind === KIND.chip ? Math.min(size, 0.4) : size; q.grow = grow; q.r = c[0]; q.g = c[1]; q.b = c[2]; q.a = a; q.gravity = gravity; q.drag = drag; q.stretch = stretch; q.floor = floor; q.delay = delay; this.bits.emit(); }
   /** Dust driven out along the ground all round. */
   private ring(p: V3, n: number, r0: number, speed: number, size: number, life: number, a: number, floor: number, c: RGB = this.dust) { const R = this.bits.rand; for (let i = 0; i < n; i++) { const t = (i + R()) / n * TAU, x = Math.cos(t), z = Math.sin(t), v = speed * (0.35 + R() * 0.9); this.bit(KIND.smoke, p.x + x * r0, p.y + 0.3 + R() * 0.5, p.z + z * r0, x * v, 0.6 + R() * v * 0.16, z * v, life * (0.55 + R() * 0.75), size * (0.5 + R() * 0.4), size * (1.8 + R() * 1.7), c, a, 0.25, 2.5, 0.75, floor); } }
   private billow(p: V3, n: number, r: number, up: number, size: number, life: number, a: number, floor = -1e4, c: RGB = this.dust) { const R = this.bits.rand; for (let i = 0; i < n; i++) this.bit(KIND.smoke, p.x + (R() - 0.5) * 2 * r, p.y + R() * r * 0.5, p.z + (R() - 0.5) * 2 * r, (R() - 0.5) * r, up * (0.25 + R()), (R() - 0.5) * r, life * (0.6 + R() * 0.7), size * (0.5 + R() * 0.4), size * (1.8 + R() * 1.4), c, a, 0.1, 1.5, 0.7, floor, R() * 0.12); }
@@ -73,6 +73,8 @@ class Storm implements NimrodPart {
         const r = e.k ?? 4.7, high = y > 5; this.ring(p, 46, r * 0.55, 25, 1.6, 1.5, 0.6, y); this.ring(p, 16, r * 0.3, 11, 2, 1.7, 0.4, y); this.billow(p, 10, r * 0.6, 8, 1.7, 1.6, 0.42, y); this.grit(p, 64, 17, 0.42, y, [this.dust[0] * 0.55, this.dust[1] * 0.5, this.dust[2] * 0.46]); this.sparks(p, 70, 21, 0.085, 0.9, 0, 0.55, 0, 0.85, y); this.embers(p, 22, r, 1, 5, 2.2);
         this.star({ x: p.x, y: y + 1.4, z: p.z }, r * 3, 0.16, 1.5); this.mark(p, r * 1.5); this.light(p, 900, 1.5); this.quake(high ? 1.35 : 1.5, p); this.shock.hit(p, 0.42, 0.2); break;
       }
+      case 'shake': this.quake(1.5, this.hero, 1); this.shock.hit(p, 0.25, 0.2); this.billow({ x: p.x, y: y + 2, z: p.z }, 14, 16, 4, 5, 5, 0.6); break;
+      case 'rubble': { const r = e.k ?? 2.7; this.ring(p, 22, r * 0.5, 13, 1.1, 1.2, 0.5, y); this.billow(p, 7, r * 0.6, 3, 1.3, 1.3, 0.5, y); this.grit(p, 46, 12, 0.55, y, [this.dust[0] * 0.5, this.dust[1] * 0.4, this.dust[2] * 0.34]); this.sparks(p, 24, 13, 0.06, 0.6, 0, 0.6, 0, 0.8, y); this.mark(p, r); this.quake(0.95, p); break; }
       case 'crack': this.billow(p, 8, 4, 1.6, 1.1, 1.4, 0.5, y); break;
       case 'give': this.ring(p, 20, 4.5, 3, 1.1, 1.6, 0.65, y - 2); this.embers(p, 18, 5, 0.4, 4, 1.8); break;
       case 'flag-falls': this.billow({ x: p.x, y: y - 3, z: p.z }, 22, 4.6, 5, 2.6, 2.8, 0.75); this.grit({ x: p.x, y: y - 1, z: p.z }, 34, 6, 0.7, -1e4, this.dust, 0, 0.5, 0); this.embers({ x: p.x, y: y - 6, z: p.z }, 40, 4.5, 3, 9, 2.4, 0.1); this.light({ x: p.x, y: y - 6, z: p.z }, 2600, 0); this.quake(0.7, p); break;
@@ -173,6 +175,7 @@ class Storm implements NimrodPart {
       else hum = Math.max(hum, 0.16);
     }
     if (g.topple >= 0 && g.topple < 7) hum = Math.max(hum, 0.95 * (1 - g.topple / 9));
+    if (g.shake && g.shake.t < 2.6) hum = Math.max(hum, 0.75 * smooth(g.shake.t / 0.3) * (1 - smooth((g.shake.t - 1.8) / 0.8)));
     // The road he slides on is stone, and there is steel on it.
     if (ride?.id === 'pendent') { const n = this.due(3, ride.step === 1 || ride.step === 2 && !ride.go ? 130 : 30, dt); this.a.x = P.x; this.a.y = P.y + 0.15; this.a.z = P.z; if (n) { this.sparks(this.a, n, 11, 0.05, 0.6, Math.sin(sim.player.yaw) * 0.8, 0.5, Math.cos(sim.player.yaw) * 0.8, 0.4, -1e4); if (this.bits.rand() < 0.5) this.billow(this.a, 1, 0.5, 2, 0.8, 0.8, 0.4); } const R = this.bits.rand; for (let i = this.due(2, 26, dt); i > 0; i--) { const a = R() * TAU, q = 5 + R() * 13; this.bit(KIND.chip, P.x + Math.sin(a) * q, P.y + 6 + R() * 9, P.z + Math.cos(a) * q, (R() - 0.5) * 6, -3 - R() * 5, (R() - 0.5) * 6, 2.2, 0.35 + R() * R() * 1.6, 0.4, BRICK, 1, -16, 0.05, 0); } }
     if (ride) { hum = Math.max(hum, ride.id === 'pierce' && ride.step === 4 ? 0.8 : ride.id === 'ruin' ? (ride.step === 2 ? 0.45 + ride.t * 0.3 : ride.step === 3 ? 0.9 : ride.step === 4 ? 0.65 * (1 - ride.t / 3.4) : 0) : 0.2); }
@@ -205,6 +208,8 @@ class Storm implements NimrodPart {
     const g = this.g, a = g.act, M = this.marks, T = this.tells, F = g.frame; M.court(id => g.flags.get(id)!.k === 3); M.begin(); T.begin();
     for (const s of this.scars) if (s.t < SCAR) { s.t += dt; M.put(MARK.scar, s.x, s.y, s.z, 0, s.r, s.r, s.t / SCAR, 1, s.s); }
     for (const s of g.shafts) if (!s.down && s.t > s.land - 1.3) M.put(MARK.disc, s.p.x, s.p.y, s.p.z, 0, K.cast.r, K.cast.r, 1 - (s.land - s.t) / 1.3);
+    // Stones off the rim: where each will lie, and the grit that comes before it.
+    if (g.shake) for (const s of g.shake.stones) if (!s.down) { const u = clamp(g.shake.t / s.land, 0, 1); M.put(MARK.disc, s.p.x, s.p.y, s.p.z, 0, K.shake.r, K.shake.r, u, smooth(u * 4)); const n = this.due(5, 26, dt), w = this.put(s.p, this.a), R = this.bits.rand; for (let i = 0; i < n; i++) this.bit(KIND.chip, w.x + (R() - 0.5) * 3.4, w.y + 9 + R() * 8, w.z + (R() - 0.5) * 3.4, (R() - 0.5) * 2, -6 - R() * 6, (R() - 0.5) * 2, 1.4, 0.08 + R() * R() * 0.4, 0.4, BRICK, 1, -20, 0.05, 0, w.y); }
     if (g.phase === 'horn' && g.hornState === 'slap') { const u = g.hornT / K.horn.slap; M.put(MARK.disc, g.slapAt.x, g.slapAt.y, g.slapAt.z, 0, K.horn.r, K.horn.r, u, smooth(u * 5)); this.glint(F.L.p, u); }
     if (a && !a.mark) {
       if (a.kind === 'slam') { const end = K.slam.aim + K.slam.fall; if (a.hit || a.t < this.slam0) this.slam0 = 0; if (a.more >= 0 && this.slamN !== a.more) { if (this.slamAct === a) this.slam0 = a.t; this.slamN = a.more; } if (this.slamAct !== a) { this.slamAct = a; this.slam0 = 0; this.slamN = a.more; } const u = clamp((a.t - this.slam0) / (end - this.slam0), 0, 1); if (!a.hit) { M.put(MARK.disc, a.at.x, a.at.y, a.at.z, 0, K.slam.r, K.slam.r, u, smooth(u * 6)); this.glint(F[a.hand].p, u); } }

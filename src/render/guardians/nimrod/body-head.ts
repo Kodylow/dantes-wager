@@ -15,11 +15,14 @@ export interface Grown { geometry: BufferGeometry; map: Texture; normal: Texture
 let asked: Promise<{ head: Grown; horn: Grown } | null> | null = null;
 /** With this off he keeps the head and the horn of nimrod-king.glb. */
 export const GROWN: boolean = true;
-const stone = (name: string): Promise<Grown> => (async () => {
-  const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL(`assets/body/${name}.glb`, new URL(import.meta.env.BASE_URL, document.baseURI)).href); g.scene.updateMatrixWorld(true); let o: Mesh | null = null; g.scene.traverse(q => { if ((q as Mesh).isMesh) o = q as Mesh; }); const { geometry, matrixWorld, material } = o! as Mesh, m = material as MeshStandardNodeMaterial;
-  for (const k of ['position', 'normal', 'uv']) { const a = geometry.getAttribute(k), n = a.itemSize, f = new Float32Array(a.count * n); for (let i = 0; i < a.count; i++) for (let c = 0; c < n; c++) f[i * n + c] = a.getComponent(i, c); geometry.setAttribute(k, new BufferAttribute(f, n)); }
-  geometry.applyMatrix4(matrixWorld); geometry.deleteAttribute('tangent'); for (const t of [m.map, m.normalMap, m.roughnessMap]) { t!.anisotropy = 8; t!.wrapS = t!.wrapT = RepeatWrapping; } return { geometry, map: m.map!, normal: m.normalMap!, orm: m.roughnessMap! };
-})();
+const mesh = async (name: string): Promise<Mesh> => {
+  const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL(`assets/body/${name}.glb`, new URL(import.meta.env.BASE_URL, document.baseURI)).href); g.scene.updateMatrixWorld(true); let o: Mesh | null = null; g.scene.traverse(q => { if ((q as Mesh).isMesh) o = q as Mesh; }); const { geometry, matrixWorld } = o! as Mesh;
+  for (const k of ['position', 'normal', 'uv']) { const a = geometry.getAttribute(k); if (!a) continue; const n = a.itemSize, f = new Float32Array(a.count * n); for (let i = 0; i < a.count; i++) for (let c = 0; c < n; c++) f[i * n + c] = a.getComponent(i, c); geometry.setAttribute(k, new BufferAttribute(f, n)); }
+  geometry.applyMatrix4(matrixWorld); geometry.deleteAttribute('tangent'); return o!;
+};
+const stone = async (name: string): Promise<Grown> => { const o = await mesh(name), m = o.material as MeshStandardNodeMaterial; for (const t of [m.map, m.normalMap, m.roughnessMap]) { t!.anisotropy = 8; t!.wrapS = t!.wrapT = RepeatWrapping; } return { geometry: o.geometry, map: m.map!, normal: m.normalMap!, orm: m.roughnessMap! }; };
+/** The same face without crown or colour, in 7,000 triangles: for his brother, far off. */
+export const fetchFar = () => mesh('nimrod-brother').then(o => o.geometry);
 /** His head and his horn, or nothing: then he keeps those he was modelled with. */
 export const fetchHead = (): Promise<{ head: Grown; horn: Grown } | null> => asked ??= (GROWN ? Promise.all([stone('nimrod-head'), stone('nimrod-horn')]).then(([head, horn]) => { horn.geometry.applyMatrix4(HORN.to); return { head, horn }; }) : Promise.resolve(null)).catch(e => { console.error('Nimrod’s head could not be fetched', e); return null; });
 

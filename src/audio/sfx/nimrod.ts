@@ -114,6 +114,9 @@ function said(what: string, k: number | undefined, rnd: () => number): Said | un
     case 'swat': return near(add => { add('b_vast', 3, { rate: 0.85 }); add('t_punch', 4, { rate: 0.42 }); add('t_stone', 2, { rate: 0.45 }); add('n_course', 0, { rate: 0.9 }); add('t_bone', -2, { rate: 0.8 }); }, [14, 0.45]);
     case 'swat-miss': return near(add => { add('t_swish', 5, { rate: 0.2 }); add('gust', 3, { at: 0.04, rate: 0.9 }); add('t_stone', -3, { at: 0.3, rate: 0.5 }); add('t_rubble', -5, { at: 0.34 }); });
     case 'fist-bursts': return near(add => { add('t_stone', 4, { rate: 0.4 }); add('n_course', 5, { rate: 0.7 }); add('b_sub', 3, { rate: 0.9 }); add('b_vast', 4, { at: 0.02, rate: 0.8 }); add('t_blaze', 4, { at: 0.04, rate: 0.5 }); run(add, 't_blaze', 0, [0.35, 0.7, 1.1, 1.6], { rate: 0.75 }, -2); run(add, 'n_course', 1, [0.3, 0.75, 1.3], { rate: 0.85 }, -2.5); add('n_groan', 2, { at: 0.18, rate: 1.3, wet: 2 }); add('b_vast', -2, { at: 0.8, dull: 500 }); }, [18, 0.9]);
+    // Ephialtes against his chains, far off and vast; and what falls from the rim.
+    case 'shake': return near(add => { run(add, 't_chain', 2, [0, 0.35, 0.7, 1.05, 1.4], { rate: 0.4, wet: 2 }, -1); add('n_groan', 2, { rate: 0.62, wet: 2.6 }); add('b_sub', 2); add('b_vast', 1, { at: 0.5, rate: 0.7 }); run(add, 't_rocks', -7, [0.5, 0.9, 1.3], { rate: 0.8 }); }, [9, 2]);
+    case 'rubble': return there(add => { add('t_stone', 3, { rate: 0.5 }); add('t_rocks', 0, { rate: 0.7 }); add('t_rubble', -4, { at: 0.06, rate: 0.8 }); add('b_vast', -5); });
     case 'merlon': return near(add => { add('t_stone', 4, { rate: 0.42 }); add('t_rocks', 3, { rate: 0.6 }); add('t_rubble', 0, { at: 0.05, rate: 0.7 }); run(add, 't_rocks', -5, [0.4, 0.75, 1.2], { rate: 0.8 }, -2); add('b_vast', 1); }, [8, 0.3]);
   }
   return undefined;
