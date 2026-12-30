@@ -14,7 +14,7 @@ const LOOK: Partial<Record<Form, Look>> = {
   slope: { base: 0xc070a0, high: 0xd880b0, soft: 0.3, rough: 0.9, cell: 0.8, top: 0xe07898, topHigh: 0xec60b0, topRough: 0.09, ledges: 0.3 },
   rock: { base: 0x56504a, high: 0x7d7468, soft: 0.7, rough: 1.7, cell: 1.05, top: 0x5a554d, topHigh: 0x7c7467, ledges: 0.5 },
   cliff: { base: 0x6b6358, high: 0x958a78, soft: 0.5, rough: 0.9, cell: 1.05, top: 0x5f5a51, topHigh: 0x807869, ledges: 0.5 },
-  bank: { base: 0x3f3a33, high: 0x5e564a, soft: 1.2, rough: 1.8, cell: 1.15, top: 0x3a352c, topHigh: 0x544d3a, topRough: 0.5, ledges: 0.3, heave: 1.5 },
+  bank: { base: 0x3f3a33, high: 0x5e564a, soft: 1.2, rough: 1.8, cell: 1.15, top: 0x3a352c, topHigh: 0x544d3a, topRough: 0.5, ledges: 0.3, heave: 0.6 },
   stone: { base: 0x6d665a, high: 0x958a78, soft: 0.9, rough: 0.7, cell: 0.42, top: 0x6f695e, topHigh: 0x8d8576, ledges: 0.28 },
 };
 /** Pools that must be there: x, z, reach. The rest fall where the noise puts them. */
@@ -121,11 +121,13 @@ export class Land {
   private play = PLAY;
   /** Signed distance to the nearest walkable footprint, and its height. */
   private near(x: number, z: number) { let d = Infinity, y = 0; for (const s of this.play) { const dx = x - s.c.x, dz = z - s.c.z; if (Math.abs(dx) > 90 || Math.abs(dz) > 90) continue; const c = Math.cos(s.yaw), n = Math.sin(s.yaw), e = Math.hypot(Math.max(0, Math.abs(dx * c - dz * n) - s.h.x), Math.max(0, Math.abs(dx * n + dz * c) - s.h.z)), t = s.c.y + s.h.y; if (e < d - 0.01 || e < 0.01 && d < 0.01 && t < y) { d = e; y = t; } } return { d, y }; }
+  /** Height of the ways about here, each counting for more the nearer it is, so that the land between two of them slopes and does not step. */
+  private about(x: number, z: number) { let a = 0, w = 0; for (const s of this.play) { const dx = x - s.c.x, dz = z - s.c.z; if (Math.abs(dx) > 90 || Math.abs(dz) > 90) continue; const c = Math.cos(s.yaw), n = Math.sin(s.yaw), e = Math.hypot(Math.max(0, Math.abs(dx * c - dz * n) - s.h.x), Math.max(0, Math.abs(dx * n + dz * c) - s.h.z)), q = 1 / (e + 0.1) ** 4; a += (s.c.y + s.h.y) * q; w += q; } return a / w; }
   private height(x: number, z: number) {
     let a = 0, w = 0; for (const p of this.rim) { const q = 1 / ((p[0] - x) ** 2 + (p[2] - z) ** 2 + 30) ** 1.6; a += p[1] * q; w += q; }
     const wild = a / w + fbm(x * 0.03, 0, z * 0.03) * 7, n = this.near(x, z), k = Math.min(1, Math.max(0, (n.d - 4) / 14)); let y = n.d === Infinity ? wild : Math.min(wild, (n.y - 15) * (1 - k) + (wild + 1) * k);
     // A bank is the cut edge of a hillside, not a wall: behind it the land stands as high as its brink, and goes on up. Nothing of it comes nearer the way than the bank's own back.
-    const way = n.d > 2.7 && n.d < 40 ? this.offWay(x, z) : 0; if (way > 7.2) { let e = 1e9, top = 0; for (const { s, form } of WOOD.forms) { if (form !== 'bank') continue; const dx = x - s.c.x, dz = z - s.c.z; if (Math.abs(dx) > 60 || Math.abs(dz) > 60) continue; const c = Math.cos(s.yaw), q = Math.sin(s.yaw), l = Math.hypot(Math.max(0, Math.abs(dx * c - dz * q) - s.h.x), Math.max(0, Math.abs(dx * q + dz * c) - s.h.z)); if (l < e) { e = l; top = s.c.y + s.h.y; } } if (e < 34) { const f = Math.max(0, (e - 12) / 22), hill = Math.min(top - 0.5 + e * 0.16 + fbm(x * 0.07, 4, z * 0.07) * 2.2 * Math.min(1, e / 6), n.y - 0.6 + Math.min(4, (n.d - 2.7) * 0.95) + n.d * 0.2); y = Math.max(y, (hill * (1 - f * f) + y * f * f - y) * Math.min(1, (way - 7.2) / 1.8) + y); } }
+    const way = n.d > 2.7 && n.d < 40 ? this.offWay(x, z) : 0; if (way > 7.2) { let e = 1e9, top = 0; for (const { s, form } of WOOD.forms) { if (form !== 'bank') continue; const dx = x - s.c.x, dz = z - s.c.z; if (Math.abs(dx) > 60 || Math.abs(dz) > 60) continue; const c = Math.cos(s.yaw), q = Math.sin(s.yaw), l = Math.hypot(Math.max(0, Math.abs(dx * c - dz * q) - s.h.x), Math.max(0, Math.abs(dx * q + dz * c) - s.h.z)); if (l < e) { e = l; top = s.c.y + s.h.y; } } if (e < 34) { const f = Math.max(0, (e - 12) / 22), hill = Math.min(top - 0.5 + e * 0.16 + fbm(x * 0.07, 4, z * 0.07) * 2.2 * Math.min(1, Math.max(0, e - 4) / 14), this.about(x, z) - 0.6 + Math.min(4, (n.d - 2.7) * 0.95) + n.d * 0.2); y = Math.max(y, (hill * (1 - f * f) + y * f * f - y) * Math.min(1, (way - 7.2) / 1.8) + y); } }
     return y;
   }
   /** The height the hillsides are drawn at, between the points where they are cut. */
