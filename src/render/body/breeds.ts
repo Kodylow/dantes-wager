@@ -1,4 +1,5 @@
-import type { Enemy } from '../../sim/sim.ts';
+import type { Enemy, Sim } from '../../sim/sim.ts';
+import { BREED } from '../../sim/breeds/moves.ts';
 import type { Act } from './takes.ts';
 
 /** How those look whom the wind has. The clip gives the limbs; the way gives the whole body its lie in the air. */
@@ -18,6 +19,17 @@ export const AIR_ACTS: Record<string, Act> = {
   'air/clasp': { takes: [{ at: 0, clip: 'umbra/lunge', map: [[0, 1.16], [2.4, 1.3]], span: 0.3, loose: true }], go: [[0, 0, 0, 0, 0, 20, -10], [1.2, 0, 0, 0.1, 0, 32, 8], [2.4, 0, 0, 0, 0, 20, -10]] },
   'air/whirl': { takes: [{ at: 0, clip: 'umbra/lunge', map: [[0, 1.16], [2.5, 1.32]], span: 0.2, loose: true }], go: [[0, 0, 0, 0, 0, 24], [0.6, 0, 0, 0.1, 0, 6], [1.1, 0, 0, 0.1, 0, 58], [1.6, 0, 0, 0, 0, 30], [2.5, 0, 0, 0, 0, 14]] },
 };
+/** Those who keep to the ground: out over the edge of a tomb on his hands, and teeth first at a run. */
+export const MAD_ACTS: Record<string, Act> = {
+  'tomb/climb': { takes: [{ at: 0, clip: 'umbra/getup', map: [[0, 0.25], [1.2, 1.05], [1.9, 1.7]], span: 0.1 }], go: [[0, 0, 0, 0, 0, -34], [0.7, 0, 0, 0, 0, -46, 6], [1.2, 0, 0, 0, 0, -30, -4], [1.6, 0, 0, 0, 0, -8], [1.9, 0, 0, 0, 0, 0]] },
+  'umbra/maul': { takes: [{ at: 0, clip: 'fiend/leap', map: [[0, 0], [0.72, 0.5], [1.35, 1]], span: 0.14 }], go: [[0, 0, 0, 0, 0, -14], [0.5, 0, 0, 0, 0, -24], [0.76, 0, 0, 0, 0, -38], [1.0, 0, 0, 0, 0, -20], [1.35, 0, 0, 0, 0, -10]] },
+};
+/** How much of him there is to see through, 0 whole and 1 gone: a false Myrrha to the sight, and an Entombed who burns away and is burnt together again. */
+export function thinOf(s: Sim, e: Enemy): number {
+  if (e.spawn.breed === 'myrrha') return s.sensing && s.breeds.mad.false(e) ? 0.62 : 0;
+  if (e.spawn.breed !== 'entombed') return 0; const g = s.breeds.tombs.of(e); if (!g) return 0;
+  return g.mode === 'ash' ? Math.min(1, Math.max(0, (g.t - 0.5) / (BREED.entombed.ash - 0.7))) : g.mode === 'climb' ? Math.max(0, 0.7 - g.t * 1.1) : 0;
+}
 /** There and back again. */
 const swing = (t: number, d: number) => { const u = t % (2 * d); return u < d ? u : 2 * d - u; };
 /** What the body of one in the air is doing: a cue's name and second. */

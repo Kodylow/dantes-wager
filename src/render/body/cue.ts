@@ -14,7 +14,7 @@ import type { PowerId } from '../../sim/arsenal/types.ts';
 import { movesOf } from '../../sim/arsenal/keeper.ts';
 import { SHOTS } from '../../sim/rivals/forms.ts';
 import { RIVAL } from '../../sim/rivals/rivals.ts';
-import { BREED } from '../../sim/breeds/moves.ts';
+import { BREED, BREED_MOVES } from '../../sim/breeds/moves.ts';
 import { air } from './breeds.ts';
 import { bodyOf, clipOf, HERO_LIKE } from '../arsenal/standin.ts';
 import { FINISH, heroMove, type FinishId, type React, type Side, type Way } from '../../sim/combat/moves.ts';
@@ -90,6 +90,8 @@ export class FoeReader {
     if (st === 'launch' && this.adds && who === 'umbra' && !(e.thrown || e.hurled === 1 && !e.crash) && (e.pain?.react === 'launch') && this.since < 3) { const w = e.crash ? 'down' : e.pain.way; return cue(`air/${w === 'left' || w === 'right' || w === 'down' ? w : 'up'}`, this.since * (0.8 + (e.id.charCodeAt(e.id.length - 1) % 5) * 0.12) /* no two alike */, 1); }
     if (st === 'launch' && (e.thrown || e.hurled === 1) && this.adds && who === 'umbra') { this.tossed = true; return cue(`fly/${e.id.charCodeAt(e.id.length - 1) & 1}`, this.in, 1); } if (st !== 'dead') this.tossed = false;
     this.air += dt; const fly = this.adds && who === 'umbra' && st !== 'dead' ? air(e, this.air) : null; if (fly) return cue(fly.id, fly.t, fly.dur);
+    if (e.spawn.breed === 'entombed' && st === 'vault') return cue('tomb/climb', BREED.entombed.climb - e.t, BREED.entombed.climb);
+    if (who === 'archer' && e.act?.id === 'grope') return cue('umbra/sweep', e.act.t, BREED_MOVES.seer.grope!.dur, begins(BREED_MOVES.seer.grope!));
     if (st === 'kneel') return cue(`${who}/kneel`, this.in, 1);
     if (st === 'dead' && e.spared) return cue(`${who}/spared`, e.t, 3);
     if (st === 'dead') {

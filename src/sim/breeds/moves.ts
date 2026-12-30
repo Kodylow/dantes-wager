@@ -2,7 +2,7 @@ import type { CastMove } from '../arsenal/types.ts';
 import type { Hit } from '../combat/moves.ts';
 
 /** What each circle has that no other has. See docs/CIRCLES.md. */
-export type BreedId = 'carried' | 'clasped' | 'hurler' | 'claw' | 'harpy';
+export type BreedId = 'carried' | 'clasped' | 'hurler' | 'claw' | 'harpy' | 'entombed' | 'seer' | 'schicchi' | 'myrrha';
 const hit = (from: number, to: number, way: Hit['way'], dmg: number, poise: number, react: Hit['react'], push: number, stop: number, reach: number, arc: number): Hit => ({ from, to, way, dmg, poise, react, push, stop, reach, arc });
 const still = { from: 0, to: 0, m: 0 }, own = { near: 0, far: 0, go: still, warp: 0, weight: 0 };
 /** Weight 0: the ring on the ground never picks these. The breed begins them itself and moves the body through them. */
@@ -26,6 +26,17 @@ export const BREED_MOVES: Record<BreedId, Record<string, CastMove>> = {
     /** She comes lower and slower, claws open. Whoever is still there goes with her. */
     snatch: { ...own, tell: 'red', dur: 1.9, hits: [hit(1.16, 1.3, 'thrust', 6, 40, 'stagger', 0, 4, 1.7, Math.PI)], track: 0.94, open: 1.32 },
   },
+  /** At a run, teeth first, "and by the nape / Seized with its teeth his neck, so that in dragging / It made his belly grate the solid bottom" (30.28-30). */
+  schicchi: { maul: { ...own, tell: 'white', dur: 1.35, hits: [hit(0.72, 0.86, 'thrust', 28, 40, 'down', 1.5, 6, 1.5, 0.9)], track: 0.56, open: 0.88 } },
+  myrrha: { maul: { ...own, tell: 'white', dur: 1.3, hits: [hit(0.68, 0.82, 'thrust', 16, 26, 'stagger', 2, 5, 1.5, 0.9)], track: 0.54, open: 0.84 } },
+  /** He fights as any man of rank does, and what he touches burns. */
+  entombed: { scorch: { tell: 'red', near: 0, far: 3, dur: 2.2, hits: [hit(1.02, 1.14, 'round', 20, 50, 'down', 3, 7, 2.5, Math.PI)], go: { from: 0.7, to: 0.95, m: 0.8 }, warp: 0.6, track: 0.8, open: 1.35, weight: 0.8 } },
+  seer: {
+    /** Three, one behind the other, each to where he will be by then. */
+    foretold: { ...own, tell: 'white', dur: 3, hits: [], track: 1.7, open: 1.75 },
+    /** Dante is within arm's length and so not to be seen: he strikes all about him, slowly. */
+    grope: { ...own, tell: 'red', dur: 2.1, hits: [hit(0.98, 1.1, 'round', 18, 50, 'down', 3, 6, 2.4, Math.PI)], track: 0, open: 1.2 },
+  },
   hurler: { heave: { ...own, tell: 'white', dur: 2.2, hits: [], track: 1.1, open: 1.3 } },
 };
 export const BREED = {
@@ -36,6 +47,12 @@ export const BREED = {
   claw: { r: [8.5, 11.5], h: [3, 5], v: 13.5, warn: 0.56, foot: [4, 6], every: [6.5, 9.5], apart: 1.7, dmg: 34, stun: 2.2 },
   /** The Harpies, "broad wings have they" (13.13): they wheel wide, out over the edge. `first`, `again`: seconds before one may carry him off, the first time and after that. `hang`: metres her feet are over his. `cut`, `cuts`, `rest`: what one cut takes from her, how many she can bear, seconds between them. `drop`: what the fall costs him. `glide`, `sink`, `bank`: how he brings her down; `drive`: straight down. `lost`: metres under the place he was taken from, where nothing can help him. `lip`: how far over them an edge may be that they still come down on. */
   harpy: { gap: [2.8, 2.4, 2, 1.75, 1.55], r: [10, 14], h: [3.4, 6.2], v: 12.5, warn: 0.5, foot: [3.5, 5], first: 5, again: 11, rise: 8.5, speed: 10, most: 7, hang: 1.5, cut: 14, cuts: 3, rest: 0.26, drop: 10, spare: 3, alone: 1.3, glide: 9.5, sink: 2.3, drive: 17, bank: 2.6, lost: 12, lip: 2.4, crush: 3.4, dmg: 46 },
+  /** `ash`: seconds he burns where he fell. `stir`: his fire rises. `climb`: he comes over the edge. `back`: the share of his life he has again. `reach`: how near the chest a blow meets the lid. `close`: seconds it takes to fall. `blast`: how fast the fire throws up whoever steps on it (4.6 m). */
+  entombed: { ash: 2.2, stir: 1.6, climb: 1.9, back: 0.6, reach: 1.5, close: 0.3, blast: 14.2 },
+  /** `near`: closer than this he sees nothing. `step`: how he leaves the place where the thing will strike. `every`: seconds between his blind blows. */
+  seer: { near: 3.8, step: 9, every: [1.1, 2] },
+  /** The mad of the tenth ditch. `v`, `rush`: metres a second at a run, and at most as they bite. `turn`: how fast they come about. `by`, `wide`: how long and how far they go on past him. `from`, `to`: from how far they begin to bite. `every`: seconds between two bites, whoever's. `dazed`: after a wall. `hold`, `drags`: how long he has him by the neck, and how fast. `sheds`: how much of her life she loses before she is another; `lone`: how long she goes about without the other two; `ring`: where they stand up again. */
+  mad: { hp: 230, v: 8.2, rush: 11, turn: 3, by: 0.85, wide: 10, from: 4.2, to: 8, every: [1.1, 1.9], dazed: 1.7, hold: 0.55, drags: 7, sheds: 56, lone: 4, ring: 8.5 },
   hurler: { /** So much longer between two dives while the giant is about: he is enough to watch. */ awe: 1.3, every: [4.2, 6], near: 5, far: 24, reach: 16, take: 0.4, loose: 1.15 },
   /** What the storm does to a body thrown up into it: taken after so many metres. */
   storm: { side: 0.8, up: 0.95, top: 12, take: 8 },
