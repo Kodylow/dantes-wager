@@ -41,6 +41,7 @@ const along = (s: number) => { let i = 0; while (i < LEN.length - 2 && LEN[i + 1
 
 interface Topple { o: Object3D; pivot: Group; near: number; x: number; z: number; t: number; dur: number; from: number; decor: boolean }
 
+/** Seconds she is to be seen in the first clearing. */ const WATCH = 10.5;
 /** Everything that moves, and the light. Reads the sim, never writes to it. */
 export class Life {
   private renderer: WebGPURenderer | null = null; private cube = new CubeCamera(0.3, 400, mirror); private shown = false; private fwd = new Vector3(0, 0, -1); private look = new Vector3(); private from = new Vector3(...HIGH);
@@ -48,7 +49,7 @@ export class Life {
   private leo: FourFooted = beast('leopard') ?? leopard(); private leon: FourFooted = beast('lion') ?? lion(); private she: FourFooted = beast('wolf') ?? wolf(); private grey: FourFooted = beast('wolf', true) ?? wolf(true); private boulders = new Map<string, Mesh>(); private dome: Mesh; private mount: Mesh; private virgil = makeFigure('virgil'); private guide: Object3D; private star = new Group(); private topples: Topple[] = []; private last = new Vector3(0, 0, 14); private col = new Color(); private first = true;
   private lawn: Lawn;
   /** The branch that stops a man walking in his sleep. */ private bar!: Mesh;
-  private leoX = 0; private blow: object | null = null; private spring: { from: Vector3; to: Vector3; t: number; dur: number } | null = null; private gap = 99; private clock = 0; private guideP = new Vector3(0, 0, 36);
+  private leoX = 0; private blow: object | null = null; private spring: { from: Vector3; to: Vector3; t: number; dur: number } | null = null; private gap = 99; private watch = 0; private clock = 0; private guideP = new Vector3(0, 0, 36);
   private land: Land; private shot: OnScreen | null = null;
   constructor(land: Land, rand: () => number) {
     this.land = land;
@@ -143,6 +144,11 @@ export class Life {
     // Cut off, she stands across the gap; then she is ahead, coming on by degrees (1.59).
     const c = sim.chases.find(q => q.on);
     if (!c && sim.fired.has('wolf')) { r.scale.setScalar(4.6); r.position.set(-62, 29.1, -318); r.rotation.y = Math.atan2(-(f.x + 62), -(f.z + 318)); W.update('crouch', dt, t, 0); return; }
+    // In the first clearing: the men who came at him are what she has left of them (1.51, 1.96). As the last one falls she stands on the great log against the light, looks at him, and goes.
+    if (!c && !s.fled && !s.seen('wolf')) {
+      const foes = sim.enemies.filter(e => Math.hypot(e.p.x, e.p.z) < 16 && Math.abs(e.p.y) < 3), over = foes.length > 2 && foes.every(e => e.state === 'dead'); this.watch = over ? this.watch + dt : 0; const u = this.watch - 0.6;
+      if (u > 0 && u < WATCH && !sim.cutscene) { const come = ease(Math.min(1, u / 3.4)), go = ease(Math.max(0, (u - 7.5) / 3)), x = 12.5 - 6.5 * come + 7 * go; r.scale.setScalar(4.2); r.visible = true; r.position.set(x, 1.9 + (x > 10.4 ? (10.4 - x) * 0.9 : 0), -13 + (2 - x) * 0.12); r.rotation.y = u < 3.2 ? 1.45 : u < 7.5 ? Math.atan2(-(f.x - x), -(f.z + 13)) : -1.7; W.update(u < 3.2 || u > 7.5 ? 'prowl' : 'stand', dt, t, u < 3.2 || u > 7.5 ? 0.5 : 0, -0.2); return; }
+    }
     if (!c) { r.visible = false; return; }
     this.gap = c.u - c.s; r.scale.setScalar(4.2); const jump = Math.hypot(r.position.x - c.p.x, r.position.z - c.p.z) > 14, turn = Math.atan2(Math.sin(c.yaw - r.rotation.y), Math.cos(c.yaw - r.rotation.y));
     if (jump) { r.position.set(c.p.x, c.p.y, c.p.z); r.rotation.y = c.yaw; } else { r.position.x = damp(r.position.x, c.p.x, 14, dt); r.position.z = damp(r.position.z, c.p.z, 14, dt); r.position.y = damp(r.position.y, c.p.y, 7, dt); r.rotation.y += turn * (1 - Math.exp(-dt * 6)); }

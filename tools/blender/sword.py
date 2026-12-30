@@ -89,9 +89,9 @@ ABOUT = [
 ]
 # The parry. It is not a block: he goes to meet the blow, and his hips beat it aside, to his right or across to his left. What the beat leaves behind is the drawn-back arm of the riposte.
 GUARD = ((.17, 1.32, .46), (-.62, .72, .25))
-combo.CHAINS['beat'] = dict(sec=1.5, hit=[.16], top=[.34], way=[(-1, 0, 0)], go=(0, 1, 0), path=[(0, 0, 0), (.16, .0, .10), (.3, .02, .20), (.8, .02, .22), (1.5, .02, .22)],
+combo.CHAINS['beat'] = dict(sec=1.5, hit=[.16], top=[.28, .42, .82], way=[(-1, 0, 0)], go=(0, 1, 0), path=[(0, 0, 0), (.16, .0, .10), (.3, .02, .20), (.8, .02, .22), (1.5, .02, .22)],
   keys=[(0, *GUARD), (.16, (.16, 1.44, .56), (-.45, .86, .22)), (.27, (.46, 1.46, .44), (.45, .86, .22)), (.40, (.56, 1.36, .20), (.80, .58, .05)), (.62, (.46, 1.32, .02), (.30, .22, .92)), (.82, (.36, 1.32, -.04), (-.05, -.03, 1)), (1.2, (.36, 1.32, -.04), (-.05, -.03, 1)), (1.5, (.36, 1.32, -.04), (-.05, -.03, 1))])
-combo.CHAINS['across'] = dict(sec=1.5, hit=[.16], top=[.34], way=[(1, 0, 0)], go=(0, 1, 0), path=[(0, 0, 0), (.16, .0, .10), (.3, -.02, .20), (.8, -.02, .22), (1.5, -.02, .22)],
+combo.CHAINS['across'] = dict(sec=1.5, hit=[.16], top=[.28, .42, .9], way=[(1, 0, 0)], go=(0, 1, 0), path=[(0, 0, 0), (.16, .0, .10), (.3, -.02, .20), (.8, -.02, .22), (1.5, -.02, .22)],
   keys=[(0, *GUARD), (.16, (.18, 1.42, .56), (.15, .96, .22)), (.27, (-.16, 1.42, .52), (-.55, .80, .22)), (.40, (-.30, 1.34, .34), (-.86, .48, -.10)), (.66, (-.24, 1.30, .38), (-.45, .30, .84)), (1.0, (-.18, 1.28, .40), (-.15, .10, .98)), (1.5, (-.18, 1.28, .40), (-.15, .10, .98))])
 Q0 = F((-.16, .11, .22), (.20, .11, -.24)); Q1 = {**Q0, **fly('L', -.17, .16, .36, -10)}; Q2 = F((-.18, .11, .52), (.20, .12, -.24, 12)); Q3 = F((-.18, .11, .52), (.20, .14, -.24, 22))
 BEAT = [
@@ -128,7 +128,9 @@ WIPE = [
  (4.20, 0, W0, dict(hip=(.0, .925, 0), H=(2, 10, 0), C=(0, 14, 0), N=(-2, -8, 0), LH=(-.32, .88, .08))),
 ]
 # The back foot that a lunge leaves behind (polish.py `drag`): which, from, until.
-DRAGS = dict(heavy=[('L', 1.06, 1.72)], riposte=[('L', .75, 1.0)], combo=[('R', 3.55, 3.95)])
+DRAGS = dict(about=[('L', .66, 1.08)], heavy=[('L', 1.06, 1.72)], riposte=[('L', .75, 1.0)], combo=[('R', 3.55, 3.95)])
+# Where the steel must come lower his trunk leans into it (clip.py `leant`): from, until, degrees. Tilting the whole man would lift his back foot off the ground.
+LEANS = dict(combo=[(.93, 1.08, 8), (1.46, 1.58, 6), (1.99, 2.14, 13), (3.27, 3.45, 9)], heavy=[(1.0, 1.18, 9)], about=[(.55, .72, 15)])
 # The game's clock against his, as the buttons bring one cut after another (src/render/body/blows.ts).
 WARP = dict(combo=[(0, .70), (.15, 1.0), (.30, 1.29), (.44, 1.55), (.59, 1.88), (.72, 2.09), (.89, 2.45), (1.05, 2.75), (1.36, 3.33), (1.67, 3.85), (2.0, 4.2), (2.4, 4.7)],
             heavy=[(0, .53), (.24, .87), (.4, 1.09), (.68, 1.45), (1, 1.83), (1.5, 2.5)], about=[(0, .25), (.16, .62), (.3, .9), (.66, 1.5), (.9, 1.9)], beat=[(0, .16), (.42, .9), (.8, 1.5)], across=[(0, .16), (.42, .9), (.8, 1.5)], wipe=[(0, 0), (4.2, 4.2)], riposte=[(0, .1), (.2, .5), (.46, .95), (.8, 1.35), (1.2, 1.85)])
@@ -140,5 +142,5 @@ def whole(which, table):
         if 'yaw' in M: k['yaw'] = np.degrees(a)
         if hold: k['LH'] = q(p['PL'])
         k.setdefault('eR', (.7, -.5, -.5)); k.setdefault('eL', (-.7, -.4, -.5)); held = any(abs(t - x) < .04 for x in (*M['hit'], *M['top'], 0, table[-1][0])); keys.append((t, k)); grips.append((p['R'][i] if held else None, p['RL'][i] if hold and held else None))
-    return Clip(keys=keys, grips=grips, few={t for t, _, feet, _ in table if not any(feet[k] in (20, 25, 15, 5) for k in ('fL', 'fR'))}, head=None, length=None, hits=M['hit'], steel=M['hit'], drag=DRAGS.get(which, []), warp=WARP[which], yaw=YAW.get(which))
+    return Clip(keys=keys, grips=grips, few={t for t, _, feet, _ in table if not any(feet[k] in (20, 25, 15, 5) for k in ('fL', 'fR'))}, head=None, length=None, hits=M['hit'], steel=M['hit'], drag=DRAGS.get(which, []), warp=WARP[which], yaw=YAW.get(which), lean=LEANS.get(which, []))
 CLIPS = dict(combo=whole('combo', COMBO), heavy=whole('heavy', HEAVY), riposte=whole('riposte', RIPOSTE), about=whole('about', ABOUT), beat=whole('beat', BEAT), across=whole('across', ACROSS), wipe=whole('wipe', WIPE))
