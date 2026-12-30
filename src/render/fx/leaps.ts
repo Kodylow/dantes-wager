@@ -11,6 +11,7 @@ const ORIGIN = { x: 0, y: 0, z: 0 }, N = { heap: 420, fall: 90, run: 40, mark: 3
 /** How far from `o` leaves can lie on this side before the ground ends, up to `most`. */
 const lies = (sim: Sim, o: V3, x: number, z: number, most: number, step: number) => { let d = 0; for (; d < most; d += 0.2) { const y = sim.world.ground(o.x + x * (d + 0.2), o.z + z * (d + 0.2), o.y + step + 0.05, 0.05)?.y; if (y === undefined || Math.abs(y - o.y) > step) break; } return Math.min(d, most); };
 /** How wide a heap is: a long way down it must be a great one, or it is not seen from where he stands. */ const wideOf = (s: Sign) => Math.min(s.room, WIDE * (1 + Math.min(1, Math.max(0, (s.p.y > -5e3 ? s.p.y - s.leap.to.y : 0) - 18) / 50)));
+const ashen = (l: Leap) => l.into === 'ash' ? 1 : 0;
 type F = Node<'float'>; type V = Node<'vec3'>;
 export interface Sign { /** The middle distance from the heap's heart to the end of its ground. */ room: number; leap: Leap; p: V3; dir: { x: number; z: number }; bend: number }
 /** Where every leap of the level begins, and how it bends. A leap from something that moves has no brink to mark, only a landing. */
@@ -34,16 +35,16 @@ export class Leaps {
     this.live.value += (on - this.live.value) * (1 - Math.exp(-dt * (on ? 7 : 4))); this.flow.value += dt * (1 + 1.6 * this.live.value);
   }
   private leaves() {
-    const g = strip(2, 5), each = N.heap + N.fall + N.run, n = this.signs.length * each + N.mark, from = new Float32Array(n * 4), to = new Float32Array(n * 4), by = new Float32Array(n * 4), seed = new Float32Array(n * 4), R = rng(3112); let k = 0;
-    const put = (s: Sign, i: number, kind: number) => { const f = s.p, t = s.leap.to, b = s.leap.by; from.set([f.x, f.y, f.z, i], k * 4); to.set([t.x, t.y, t.z, kind], k * 4); by.set(b ? [b.x, b.z, -1, wideOf(s)] : [s.dir.x, s.dir.z, s.bend, wideOf(s)], k * 4); seed.set([R(), R(), R(), R()], k * 4); k++; };
+    const g = strip(2, 5), each = N.heap + N.fall + N.run, n = this.signs.length * each + N.mark, from = new Float32Array(n * 4), to = new Float32Array(n * 4), by = new Float32Array(n * 4), seed = new Float32Array(n * 4), ash = new Float32Array(n), R = rng(3112); let k = 0;
+    const put = (s: Sign, i: number, kind: number) => { const f = s.p, t = s.leap.to, b = s.leap.by; from.set([f.x, f.y, f.z, i], k * 4); to.set([t.x, t.y, t.z, kind], k * 4); by.set(b ? [b.x, b.z, -1, wideOf(s)] : [s.dir.x, s.dir.z, s.bend, wideOf(s)], k * 4); seed.set([R(), R(), R(), R()], k * 4); ash[k] = ashen(s.leap); k++; };
     this.signs.forEach((s, i) => { for (let j = 0; j < N.heap; j++) put(s, i, 0); const has = s.p.y > -5e3; for (let j = 0; j < N.fall; j++) put(s, i, has ? 1 : 0); for (let j = 0; j < N.run; j++) put(s, i, has ? 2 : 0); }); const none: Sign = { room: 1, leap: { zone: { c: ORIGIN, h: ORIGIN }, to: ORIGIN }, p: ORIGIN, dir: { x: 0, z: 1 }, bend: 1 }; for (let j = 0; j < N.mark; j++) put(none, -5, 3);
-    for (const [name, a] of [['lFrom', from], ['lTo', to], ['lBy', by], ['lSeed', seed]] as const) g.setAttribute(name, new InstancedBufferAttribute(a, 4)); g.instanceCount = n; return g;
+    for (const [name, a] of [['lFrom', from], ['lTo', to], ['lBy', by], ['lSeed', seed]] as const) g.setAttribute(name, new InstancedBufferAttribute(a, 4)); g.setAttribute('lAsh', new InstancedBufferAttribute(ash, 1)); g.instanceCount = n; return g;
   }
   private leafMaterial() {
-    const E = this.env, pic = this.pic, m = new MeshStandardNodeMaterial({ roughness: 0.82, side: DoubleSide }), from = attribute('lFrom', 'vec4'), to = attribute('lTo', 'vec4'), by = attribute('lBy', 'vec4'), s = attribute('lSeed', 'vec4'), kind = to.w, mine = select(from.w.sub(this.which).abs().lessThan(0.5), this.live, float(0));
+    const E = this.env, pic = this.pic, m = new MeshStandardNodeMaterial({ roughness: 0.82, side: DoubleSide }), from = attribute('lFrom', 'vec4'), to = attribute('lTo', 'vec4'), by = attribute('lBy', 'vec4'), s = attribute('lSeed', 'vec4'), burnt = attribute('lAsh', 'float'), ash = varying(burnt, 'vLeafAsh'), kind = to.w, mine = select(from.w.sub(this.which).abs().lessThan(0.5), this.live, float(0));
     const nrm = varying(vec3(0, 1, 0), 'vLeafN'), dry = varying(float(0), 'vLeafDry'), lit = varying(float(0), 'vLeafLit');
     m.positionNode = Fn(() => {
-      const a1 = s.x.mul(6.2832), p = vec3(0).toVar(), size = float(0.09).add(s.w.mul(s.w).mul(0.1)).toVar(), tilt = float(0).toVar(), roll = float(0).toVar(), yaw = s.y.mul(6.2832).toVar();
+      const a1 = s.x.mul(6.2832), p = vec3(0).toVar(), size = float(0.09).add(s.w.mul(s.w).mul(0.1)).mul(burnt.mul(0.35).oneMinus()).toVar(), tilt = float(0).toVar(), roll = float(0).toVar(), yaw = s.y.mul(6.2832).toVar();
       // The path of the fall, as `falling` in the sim has it.
       const path = (u: F): V => {
         const y = from.y.add(to.y.sub(from.y).mul(u.mul(u))).add(sin(u.mul(1.6).min(1).mul(Math.PI)).mul(1.1).mul(u.oneMinus())), w = u.oneMinus().max(0.0001).pow(by.z.max(1)).oneMinus();
@@ -66,29 +67,29 @@ export class Leaps {
       return p.add(turn(vec3(x, lift, y)).mul(size));
     })();
     /* Half of what it answers to is the open sky: a leaf is thin, and light comes through it. */ m.normalNode = normalize(transformNormalToView(normalize(nrm)).mul(faceDirection).add(transformNormalToView(vec3(0, 0.9, 0))));
-    const c = Fn(() => { const vein = ramp(0.06, 0, uv().x.sub(0.5).abs()).mul(0.25), base = mix(vec3(0.2, 0.085, 0.028), vec3(0.62, 0.33, 0.075), ramp(0.1, 0.6, dry)), all = mix(base, vec3(0.8, 0.66, 0.38), ramp(0.7, 1, dry)); const spots = texture(pic, uv().mul(0.05).add(vec2(dry, dry.mul(7.3)))).g.mul(1.6).add(0.55); return all.mul(vein.oneMinus()).mul(spots); })();
-    m.colorNode = c; m.emissiveNode = c.mul(ramp(0.25, 0.5, uv().x.sub(0.5).abs()).mul(0.12).add(0.05).add(lit.mul(0.55))).mul(this.through()); return m;
+    const c = Fn(() => { const vein = ramp(0.06, 0, uv().x.sub(0.5).abs()).mul(0.25), base = mix(vec3(0.2, 0.085, 0.028), vec3(0.62, 0.33, 0.075), ramp(0.1, 0.6, dry)), all = mix(base, vec3(0.8, 0.66, 0.38), ramp(0.7, 1, dry)); const spots = texture(pic, uv().mul(0.05).add(vec2(dry, dry.mul(7.3)))).g.mul(1.6).add(0.55); return mix(all.mul(vein.oneMinus()), mix(vec3(0.06, 0.052, 0.046), vec3(0.32, 0.275, 0.24), dry), ash).mul(spots); })(), coal = ramp(0.86, 0.9, dry).mul(ash); /* flakes of ash, and one in eight still burns */
+    m.colorNode = c; m.emissiveNode = c.mul(ramp(0.25, 0.5, uv().x.sub(0.5).abs()).mul(0.12).add(0.05).add(lit.mul(0.55))).add(vec3(2.6, 0.62, 0.09).mul(coal).mul(lit.mul(0.8).add(0.7))).mul(this.through()); return m;
   }
   private heaps(sim: Sim) {
     const g = new BufferGeometry(), p: number[] = [], t: number[] = [], e: number[] = [], ix: number[] = [], R = rng(116), rings = 7, round = 26;
     for (const s of this.signs) { const o = s.leap.to, wide = wideOf(s), first = p.length / 3, ph = R() * 9; const floor = (x: number, z: number) => { const y = sim.world.ground(x, z, o.y + 0.9)?.y ?? o.y; return Math.abs(y - o.y) < 0.9 ? y : o.y; };
       const far = [...Array(round)].map((_, i) => { const a = i / round * Math.PI * 2, edge = 1 + 0.11 * Math.sin(a * 3 + ph) + 0.07 * Math.sin(a * 5 + ph * 2) + 0.04 * Math.sin(a * 9 + ph * 3); return Math.max(1, lies(sim, o, Math.cos(a), Math.sin(a), wide * edge, 0.9)); });
-      for (let j = 0; j <= rings; j++) for (let i = 0; i < round; i++) { const a = i / round * Math.PI * 2, k = j / rings, r = k * far[i], x = o.x + Math.cos(a) * r, z = o.z + Math.sin(a) * r, h = (1 - k * k) ** 1.15 * TALL * Math.sqrt(wide / WIDE) + (j && j < rings ? 0.05 * Math.sin(a * 7 + j * 2 + ph) * (1 - k) : 0); p.push(x, floor(x, z) + h - (j === rings ? 0.05 : 0), z); t.push(x / 2.6, z / 2.6); e.push(k, this.signs.indexOf(s)); }
+      for (let j = 0; j <= rings; j++) for (let i = 0; i < round; i++) { const a = i / round * Math.PI * 2, k = j / rings, r = k * far[i], x = o.x + Math.cos(a) * r, z = o.z + Math.sin(a) * r, h = (1 - k * k) ** 1.15 * TALL * Math.sqrt(wide / WIDE) + (j && j < rings ? 0.05 * Math.sin(a * 7 + j * 2 + ph) * (1 - k) : 0); p.push(x, floor(x, z) + h - (j === rings ? 0.05 : 0), z); t.push(x / 2.6, z / 2.6); e.push(k, this.signs.indexOf(s), ashen(s.leap)); }
       for (let j = 0; j < rings; j++) for (let i = 0; i < round; i++) { const a = first + j * round + i, b = first + j * round + (i + 1) % round; ix.push(a, b, a + round, b, b + round, a + round); } }
     // At the brink the wind has laid a thin drift, thickest against the edge and never past it.
     for (const s of this.signs) { if (s.p.y < -5e3) continue; const first = p.length / 3, { x: dx, z: dz } = s.dir, ph = R() * 9; let y0 = s.p.y;
       const m = { x: s.p.x - dx * 0.75, y: s.p.y, z: s.p.z - dz * 0.75 }; m.y = sim.world.ground(m.x, m.z, s.p.y + 0.5, 0.05)?.y ?? s.p.y; if (Math.abs(m.y - s.p.y) > 0.55) m.x = s.p.x, m.z = s.p.z, m.y = s.p.y;
       const far = [...Array(round)].map((_, i) => { const a = i / round * Math.PI * 2, c = Math.cos(a), n = Math.sin(a), edge = 1 + 0.16 * Math.sin(a * 3 + ph) + 0.1 * Math.sin(a * 7 + ph * 2), f = c * 1.5 * edge, w = n * 1.7 * edge, x = dx * f - dz * w, z = dz * f + dx * w, l = Math.hypot(x, z); return { x: x / l, z: z / l, l: lies(sim, m, x / l, z / l, l, 0.5) }; });
-      for (let j = 0; j <= rings; j++) for (let i = 0; i < round; i++) { const k = j / rings, q = far[i], x = m.x + q.x * q.l * k, z = m.z + q.z * q.l * k, y = sim.world.ground(x, z, m.y + 0.55, 0.05)?.y ?? y0; y0 = Math.abs(y - m.y) < 0.6 ? y : y0; p.push(x, y0 + 0.14 * (1 - k * k) + 0.012 - (j === rings ? 0.04 : 0), z); t.push(x / 2.6, z / 2.6); e.push(k, -9); }
+      for (let j = 0; j <= rings; j++) for (let i = 0; i < round; i++) { const k = j / rings, q = far[i], x = m.x + q.x * q.l * k, z = m.z + q.z * q.l * k, y = sim.world.ground(x, z, m.y + 0.55, 0.05)?.y ?? y0; y0 = Math.abs(y - m.y) < 0.6 ? y : y0; p.push(x, y0 + 0.14 * (1 - k * k) + 0.012 - (j === rings ? 0.04 : 0), z); t.push(x / 2.6, z / 2.6); e.push(k, -9, ashen(s.leap)); }
       for (let j = 0; j < rings; j++) for (let i = 0; i < round; i++) { const a = first + j * round + i, b = first + j * round + (i + 1) % round; ix.push(a, b, a + round, b, b + round, a + round); } }
-    g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(t), 2)); g.setAttribute('hEdge', new BufferAttribute(new Float32Array(e), 2)); g.setIndex(ix); g.computeVertexNormals(); return g;
+    g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(t), 2)); g.setAttribute('hEdge', new BufferAttribute(new Float32Array(e), 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
   }
   /** The level's fog would swallow the light of a heap that lies far down: this much of it is given back. */ private through() { return float(1).div(this.env.clear().max(0.22)); }
   private litter() {
     const pic = new TextureLoader().load(`${import.meta.env.BASE_URL}assets/places/wood/litter-c.webp`); pic.wrapS = pic.wrapT = RepeatWrapping; pic.colorSpace = SRGBColorSpace; pic.anisotropy = 4; return pic;
   }
   private heapMaterial() {
-    const m = new MeshStandardNodeMaterial({ roughness: 0.95, side: DoubleSide }), c = texture(this.pic, uv()).rgb, l = c.dot(vec3(0.3, 0.55, 0.15)); m.colorNode = mix(vec3(l), c, 0.6).mul(vec3(2.5, 1.45, 0.62)); const rim = attribute('hEdge', 'vec2'), mine = select(rim.y.sub(this.which).abs().lessThan(0.5), this.live, float(0)), torn = texture(this.pic, uv().mul(1.9)).g;
-    m.emissiveNode = c.mul(vec3(0.3, 0.17, 0.06)).mul(mine.mul(2.2).add(0.5)).mul(this.through()).mul(ramp(20, 90, positionWorld.distance(cameraPosition)).mul(2.2).add(1)); /* and a far one burns brighter */ m.opacityNode = ramp(0.62, 1, rim.x).mul(0.62).oneMinus().add(torn.sub(0.2).mul(1.6)); m.alphaTest = 0.5; return m;
+    const m = new MeshStandardNodeMaterial({ roughness: 0.95, side: DoubleSide }), c = texture(this.pic, uv()).rgb, l = c.dot(vec3(0.3, 0.55, 0.15)), rim = attribute('hEdge', 'vec3'), ash = rim.z; m.colorNode = mix(mix(vec3(l), c, 0.6).mul(vec3(2.5, 1.45, 0.62)), vec3(0.34, 0.285, 0.24).mul(l.mul(2.2).add(0.3)), ash); const coal = ramp(0.09, 0.14, texture(this.pic, uv().mul(0.83).add(0.37)).g).mul(ramp(0.02, 0.07, texture(this.pic, uv().mul(3.1)).g)).mul(ash), mine = select(rim.y.sub(this.which).abs().lessThan(0.5), this.live, float(0)), torn = texture(this.pic, uv().mul(1.9)).g;
+    m.emissiveNode = c.mul(vec3(0.3, 0.17, 0.06)).add(vec3(1.5, 0.34, 0.05).mul(coal)).mul(mine.mul(2.2).add(0.5)).mul(this.through()).mul(ramp(20, 90, positionWorld.distance(cameraPosition)).mul(2.2).add(1)); /* and a far one burns brighter */ m.opacityNode = ramp(0.62, 1, rim.x).mul(0.62).oneMinus().add(torn.sub(0.2).mul(1.6)); m.alphaTest = 0.5; return m;
   }
 }

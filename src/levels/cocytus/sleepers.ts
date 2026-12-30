@@ -49,7 +49,7 @@ export function sleepers(k: Ring, foe: Foe): { triggers: Trigger[]; leaps: { zon
   const snow = p(-1.5, 171.9, 0.4); k.go('leap', snow.x, snow.y, snow.z); go('fight', 3, 170); go('interact', 4.4, 171);        // behind him
   go('run', -4, 166.4); go('run', -20, 165.4); go('run', -31, 157); go('run', -30, 134); go('run', -29.5, 121.5);
   return {
-    leaps: [{ zone: box(-13.6, 170.8, 9.2, 6), to: snow }],
+    leaps: [{ zone: box(-13.6, 170.8, 9.2, 6.6), to: snow }],
     triggers: [
       { id: 'hollow', zone: box(19, 125, 0, 12), actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Open the three vents. The way on is under ice' }, { do: 'hint', text: 'He is asleep. Something hotter is buried beneath him.' }] },
       ...([['vent1', 5, 135.6, 0, 'v1'], ['vent2', 4.6, 172, 0, 'v2'], ['vent3', -14.6, 171.6, 9.2, 'v3']] as const).map(([id, x, r, y, fire], i): Trigger => ({ id, zone: box(x, r, y, 5), interact: 'Break the ice from the vent', actions: [{ do: 'switch', id: fire, on: true }, { do: 'switch', id: ice[i], on: false }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'hint', text: 'A sheet of the ice comes down.' }] })),
