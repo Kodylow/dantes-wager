@@ -123,10 +123,10 @@ export class GeryonFall extends Being<GeryonFallSpec> {
   override prompt(h: Host) { return this.phase === 'lie' && !this.ride && hdist(this.mine(h.player.p), F.mount) < 4.2 ? 'Mount him' : null; }
 
   // --- under his back, by the hands ----
-  underHold(j: number, x = 0): V3 { const q = this.a.at(j, x, back(j) + 0.12); return v(q.x, q.y - 2.02, q.z); }
+  underHold(j: number, x = 0): V3 { const q = this.a.at(j, x, back(j, x) + 0.12); return v(q.x, q.y - 2.02, q.z); }
   private newHang(h: Host, first = false) { const H = this.hang, n = H?.n ?? 0; this.asked++; this.hang = { n, t: 0, lie: h.rand() < 0.5 ? 1 : -1, joint: H?.joint ?? F.seat, x: H?.x ?? 0, from: { ...this.d }, move: first ? 1 : 1, noose: 0, cuts: 0 }; h.cue('look', this.world(this.a.head)); }
   /** The two holds he may take next: his face looks at the one that is a noose, and the sting points at the other. */
-  holds(): { p: V3; x: number; lie: boolean; side: 1 | -1 }[] { const H = this.hang; if (!H) return []; return ([1, -1] as const).map(side => ({ side, lie: side === H.lie, x: H.x * 0.3 + side * 1.2, p: this.a.at(H.joint - 1.1, H.x * 0.3 + side * 1.2, back(H.joint - 1.1) + 0.1) })); }
+  holds(): { p: V3; x: number; lie: boolean; side: 1 | -1 }[] { const H = this.hang; if (!H) return []; return ([1, -1] as const).map(side => ({ side, lie: side === H.lie, x: H.x * 0.3 + side * 1.2, p: this.a.at(H.joint - 1.1, H.x * 0.3 + side * 1.2, back(H.joint - 1.1, H.x * 0.3 + side * 1.2) + 0.1) })); }
   private hanging(h: Host, inp: Input) {
     const H = this.hang ?? (this.newHang(h, true), this.hang!), G = K.hang, m = this.stick(inp), r = cross(this.a.upAt(H.joint), this.a.way(H.joint)); H.t += DT; this.v += clamp(9 - this.v, -10 * DT, 10 * DT); this.drift(1); this.a.face = v(0.12 * Math.sin(this.pt * 0.9), -1, 0.1 * Math.cos(this.pt * 0.7));
     this.gaze.x += (H.lie * 0.9 - this.gaze.x) * DT * 5; this.smile = 0.6 + 0.4 * Math.sin(this.pt); this.a.sting = add(this.holds().find(o => !o.lie)?.p ?? this.d, v(0, -4.5, 0)); this.a.reach = Math.min(1, H.t * 1.2) * 0.9; this.once(h, 'hang', '{left}{right} + {interact} The next hold. His face lies');

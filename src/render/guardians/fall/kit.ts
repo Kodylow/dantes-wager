@@ -11,11 +11,13 @@ const pics = new Map<string, Texture>();
 export const pic = (path: string, colour = false): Texture => { let t = pics.get(path); if (!t) { t = new TextureLoader().load(`assets/${path}.webp`); t.colorSpace = colour ? SRGBColorSpace : NoColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; pics.set(path, t); } return t; };
 /** His back, unrolled: colour; and slope with height in blue. */
 export const hideC = () => pic('body/geryon/hide-c', true), hideN = () => pic('body/geryon/hide-n');
-/** Slope of the hide at a place, by how many metres one square of it is laid over and how high its shields stand. */
-export const slope = (t: N, wide: number, high: number): N => t.rg.sub(0.5).mul(-2 * high * 1024 / 18 / wide);
+/** The third body's: whole shields of bronze, and cords as thick as a man (tools/assets/geryon-coil.py). */
+export const coilC = () => pic('body/geryon/coil-c', true), coilN = () => pic('body/geryon/coil-n');
+/** How it rises along the tile's own two ways at a place, by how many metres one square of it is laid over and how high its shields stand. */
+export const slope = (t: N, wide: number, high: number): N => t.rg.sub(0.5).mul(vec2(-1, 1)).mul(high * 1024 / 9 / wide);
 
 /** The air: night above, and below the breath of the ten ditches. */
-export const airAt = (d: N): N => { const down = smoothstep(0.35, -0.98, d.y), up = smoothstep(0.1, 1, d.y); return mix(mix(vec3(0.026, 0.03, 0.045), vec3(0.03, 0.045, 0.085), up), mix(vec3(0.085, 0.032, 0.02), vec3(0.62, 0.17, 0.035), U.heat), down.pow(mix(float(2.4), float(1.5), U.heat))); };
+export const airAt = (d: N): N => { const down = ramp(0.35, -0.98, d.y), up = smoothstep(0.1, 1, d.y); return mix(mix(vec3(0.026, 0.03, 0.045), vec3(0.03, 0.045, 0.085), up), mix(vec3(0.085, 0.032, 0.02), vec3(0.62, 0.17, 0.035), U.heat), down.pow(mix(float(2.4), float(1.5), U.heat))); };
 export const THICK = uniform(0.0088);
 export const inAir = (c: N, keep = 1): N => { const v = positionWorld.sub(cameraPosition), l = length(v), k = exp(l.mul(THICK).mul(keep).pow(2).negate()); return mix(airAt(v.div(l)), c, k); };
 export const calm = <M extends MeshStandardNodeMaterial>(m: M, keep = 1): M => { m.fog = false; m.outputNode = vec4(inAir(output.rgb.clamp(0, 4), keep), output.a); return m; };

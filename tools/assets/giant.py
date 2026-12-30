@@ -54,19 +54,28 @@ LAND = dict(tall=1, tris=14000, grain=600, cell=.0055); ASIDE = ((0, 0, -1), (0,
 WHO |= {'land-back': LAND | dict(turn=ASIDE, mend=fitted(5.2, 1.25, 11.6)), 'land-whirl': LAND | dict(mend=fitted(9.6, 3.1, 9.6)), 'land-wave': LAND | dict(mend=fitted(10.6, 3.1, 8.4)), 'land-arch': LAND | dict(turn=ASIDE, mend=fitted(4.4, 5, 15)), 'land-tor': LAND | dict(mend=fitted(7, 3, 11.1, along=2.2)), 'land-stack': LAND | dict(mend=fitted(3, 5.6, 3))}
 # Geryon lies as he was grown: head up, trunk along the ground, the tail round to one side. Here he is laid out straight along +Z behind his own brow, for the game to bend.
 GERYON = np.array([(-.14, .12, .62), (-.14, .12, .5), (-.14, .12, .41), (-.137, .092, .34), (-.13, .045, .27), (-.12, -.01, .19), (-.12, -.055, .1), (-.13, -.09, 0), (-.16, -.115, -.1), (-.19, -.13, -.2), (-.18, -.145, -.28), (-.12, -.155, -.335), (-.03, -.155, -.35), (.07, -.15, -.36), (.15, -.145, -.385), (.2, -.13, -.425), (.225, -.09, -.46), (.23, -.045, -.475), (.23, 0, -.475), (.23, .06, -.475)])
-def laid(v, size=21., stretch=1.3):
+# The second of him, as it was grown: its bald head is cut off (tools/assets/geryon-skull.py carves another), so the neck begins five metres back.
+SECOND = np.array([(-.05, .225, .55), (-.06, .215, .46), (-.07, .2, .37), (-.075, .15, .28), (-.1, .05, .2), (-.12, -.05, .1), (-.14, -.135, 0), (-.165, -.175, -.1), (-.19, -.195, -.2), (-.19, -.215, -.28), (-.13, -.225, -.345), (-.03, -.22, -.37), (.07, -.215, -.39), (.14, -.2, -.42), (.19, -.165, -.445), (.225, -.11, -.46), (.24, -.05, -.465), (.25, .01, -.465), (.255, .07, -.465)])
+BACK = [1.2, 1.9, 2.4, 2.7, 2.6, 2.5, 2.5, 2.6, 2.75, 2.8, 2.7, 2.5, 2.3, 2.15, 2.0, 1.9, 1.8, 1.65, 1.5, 1.45, 1.4, 1.35, 1.3, 1.25, 1.15, 1, .85, .7, .55, .45, .4, .4, .5, .6, .5, .3, .1]   # sim/guardians/fall/plan.ts: how high his ridge stands, where Dante kneels
+def flayed(v):
+    """Laid straight, brought to the length and the ridge of the first, and starved: what is left between breast and tail hangs on the ribs."""
+    q = laid(v, line=SECOND, on=.03, stretch=1., paws=lambda x, y, z, c: c((z - .19) / .06) * c((-.06 - y) / .05) * c(np.maximum(np.abs(x + .1) - .09, (z - .31) * 1.5) / .03), arm=.36).astype(np.float64); z = q[:, 2]; k = np.arange(4.5, 38, .5); lo, hi, up, dn = (np.zeros(len(k)) for _ in range(4))
+    for i, t in enumerate(k): b = q[np.abs(z - t) < .3]; b = b[b[:, 1] > -2.7] if len(b) else b; lo[i], hi[i] = np.percentile(b[:, 0], [2, 98]) if len(b) > 50 else (lo[i - 1], hi[i - 1]); up[i] = np.percentile(b[:, 1], 99) if len(b) > 50 else up[i - 1]
+    s = lambda a, n=5: np.convolve(np.pad(a, n // 2, 'edge'), np.ones(n) / n, 'valid'); R = lambda a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((z - a) / (b - a), 0, 1)); arm = np.clip((-2.4 - q[:, 1]) / 1.2, 0, 1) * (1 - R(13, 15.5)); mid = np.interp(z, k, s((lo + hi) / 2)); q[:, 0] -= mid * (.6 + .4 * R(9, 15)); z = q[:, 2] = z * 36.2 / z.max(); f = np.interp(z, np.arange(37), BACK) / np.maximum(np.interp(z * 1.0, k, s(up)), .3); f = np.clip(f, .3, 1.4); g = 1 + (f * .92 - 1) * (1 - arm)
+    lean = (1 - .3 * np.exp(-((z - 17) / 4.5) ** 2)) * np.interp(z, [21, 25, 27.5, 31], [1, .8, .6, .75]); b = R(8, 14); q[:, 1] = np.where(q[:, 1] > 0, q[:, 1] * f, q[:, 1] * (1 + (g * lean - 1) * b)); q[:, 0] *= .92 + (np.minimum(g, 1.) * lean - .92) * b; return q.astype(np.float32)
+def laid(v, size=21., stretch=1.3, line=GERYON, on=-.12, paws=None, arm=.4):
     """Raw places to metres: x to his right, y up from his spine, z back from the brow. His paws go with the breast, whole; the trunk behind them is drawn out."""
     from scipy.interpolate import CubicSpline; from scipy.spatial import cKDTree
-    d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(GERYON, axis=0), axis=1))]; C = CubicSpline(d, GERYON); n = 3000; s = np.linspace(0, d[-1], n); P = C(s); T = C(s, 1); T /= np.linalg.norm(T, axis=1, keepdims=True); U = np.zeros_like(P); u = np.array([0, 1., 0])
+    d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]; C = CubicSpline(d, line); n = 3000; s = np.linspace(0, d[-1], n); P = C(s); T = C(s, 1); T /= np.linalg.norm(T, axis=1, keepdims=True); U = np.zeros_like(P); u = np.array([0, 1., 0])
     for i in range(n): u = u - T[i] * (u @ T[i]); u /= np.linalg.norm(u); U[i] = u
     X = np.cross(U, T); D, i = cKDTree(P).query(v, 32, workers=-1); w = 1 / np.maximum(D, 1e-4) ** 6; at = (s[i] * w).sum(1) / w.sum(1); lerp = lambda A, t: np.stack([np.interp(t, s, A[:, k]) for k in range(3)], 1)
-    x, y, z = v.T; c = lambda q: np.clip(q, 0, 1); out = np.abs(x + .12); limb = c((z - .17) / .06) * c((-.035 - y + (z - .2) * .2) / .05) * c(np.maximum(out - .05, (z - .33) * 1.5) / .03); limb = limb * limb * (3 - 2 * limb); s1 = .4
+    x, y, z = v.T; c = lambda q: np.clip(q, 0, 1); out = np.abs(x + .12); limb = c((z - .17) / .06) * c((-.035 - y + (z - .2) * .2) / .05) * c(np.maximum(out - .05, (z - .33) * 1.5) / .03); limb = paws(x, y, z, c) if paws else limb; limb = limb * limb * (3 - 2 * limb); s1 = arm
     def put(t): o = v - lerp(P, t); return np.stack([(o * lerp(X, t)).sum(1), (o * lerp(U, t)).sum(1), t + (o * lerp(T, t)).sum(1)], 1)
-    a = put(at); q = a * (1 - limb[:, None]) + put(np.full(len(v), s1)) * limb[:, None]; q[:, 2] -= .12; z = q[:, 2]
+    a = put(at); q = a * (1 - limb[:, None]) + put(np.full(len(v), s1)) * limb[:, None]; q[:, 2] += on; z = q[:, 2]
     e = np.linspace(0, 1.75, 80); body = limb < .05; m = np.array([np.median(q[body & (np.abs(z - k) < .03), 0]) if (body & (np.abs(z - k) < .03)).sum() > 50 else np.nan for k in e]); ok = ~np.isnan(m); m = np.interp(e, e[ok], m[ok]); m = np.convolve(np.pad(m, 4, 'edge'), np.ones(9) / 9, 'valid'); q[:, 0] -= np.interp(z, e, m) * np.clip((z - .3) / .2, 0, 1)
     q[:, 2] = np.where(z > .42, .42 + (z - .42) * stretch, z); return (q * size).astype(np.float32)
 SNAKE = dict(mend=laid, tall=1, grain=1500, tris=150000, cell=.0024, inside=[(0, 0, z) for z in (3, 7, 11, 15, 19, 23, 27)])
-WHO |= {'geryon': SNAKE, 'geryon-head': SNAKE | dict(tris=70000, keep=lambda p: p[:, 2] < 6.4)}   # the head again by itself, for the time when it is as large as a church front
+WHO |= {'geryon-second': SNAKE | dict(mend=flayed, tris=130000, keep=lambda p: p[:, 2] > 4.7), 'geryon': SNAKE, 'geryon-head': SNAKE | dict(tris=70000, keep=lambda p: p[:, 2] < 6.4)}   # the head again by itself, for the time when it is as large as a church front
 LONG = 2.1   # grown.py's own tools think in men: whatever comes in is this long while they have it
 
 def read(path, turn=np.eye(3), n=1000):

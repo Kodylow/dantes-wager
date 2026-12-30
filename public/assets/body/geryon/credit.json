@@ -1,0 +1,11 @@
+{
+ "sources": [
+  {
+   "title": "Geryon: the painted one, the one that was in his hide, and a length of the third",
+   "author": "Inferno",
+   "url": "tools/assets/giant.py",
+   "licence": "ours"
+  }
+ ],
+ "changes": "Drawn from our own words with Z-Image-Turbo (Apache-2.0), made into figures with TRELLIS.2 (MIT), then laid out straight, thinned and their detail put into pictures by our own code. The skull is carved by our own code alone."
+}

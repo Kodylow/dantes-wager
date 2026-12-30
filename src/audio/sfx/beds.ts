@@ -37,6 +37,9 @@ export const BEDS: Record<string, Bed> = {
     now: [{ name: 'moan', every: [4, 9], db: -1, far: [16, 32], wet: 1.7 }, { name: 'drip', every: [2, 6], db: -3, far: [6, 18] }, { name: 'growl', every: [14, 30], db: -2, far: [20, 34], rate: [1.1, 1.5] }, { name: 'boulder', every: [18, 40], db: -4, far: [25, 40], rate: [0.6, 0.8] }] },
   cocytus: { room: { t60: 5.2, pre: 0.05, damp: 0.6, wet: 0.36, early: 0.6 }, layers: [howl(980, -26), low(100, -22), { loop: 'white', kind: 'highpass', f: 5200, q: 0.4, db: -37, sway: [7, 4, 0.2] }],
     now: [{ name: 'crack', every: [4, 13], db: 0, far: [10, 34], rate: [0.6, 1.1], wet: 1.7 }, { name: 'creak', every: [6, 15], db: -2, far: [6, 20], rate: [0.5, 0.9], wet: 1.4 }, { name: 'teeth', every: [7, 18], db: 0, far: [4, 10] }] },
+  /** The great fall between two circles: wind, and the red water going down beside you (17.118-119). */
+  'arena-geryon': { room: { t60: 5.4, pre: 0.06, damp: 0.4, wet: 0.3, early: 0.4 }, layers: [low(150, -11), howl(330, -12), howl(720, -18), { loop: 'white', kind: 'bandpass', f: 1300, q: 0.5, db: -20, sway: [4, 1.5, 0.4] }, { loop: 'boil', kind: 'lowpass', f: 700, db: -20, sway: [4, 3, 0.3] }],
+    now: [{ name: 'gust', every: [2.5, 6], db: -3, far: [4, 14], rate: [0.6, 1.1] }, { name: 'boulder', every: [5, 12], db: -3, far: [16, 34], rate: [0.6, 0.9], wet: 2 }, { name: 'moan', every: [7, 15], db: -4, far: [24, 44], rate: [0.6, 0.85], wet: 2.4 }] },
   /** Almost nothing. What there is, is him. */
   dis: { room: { t60: 6.5, pre: 0.07, damp: 0.25, wet: 0.3, early: 0.25 }, layers: [low(62, -32)], now: [{ name: 'wing', every: [7, 8], db: 0, far: [4, 5] }] },
 };

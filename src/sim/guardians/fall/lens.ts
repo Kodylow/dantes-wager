@@ -29,9 +29,9 @@ function ask(g: GeryonFall, d: V3): Mark | null {
     if (c === 'circle') { const k = S((R.t - 1) / 5); return mark(d, at(lerp(-11, 10, k), lerp(7, 5.5, k), lerp(4, -6, k)), at(0, -1, lerp(-5, 3, k)), 60, 1.4); }
     if (c === 'smile') return mark(d, at(2.6, 2.6, 3.6), at(-0.2, 1.6, -7), 50, 0.7); return mark(d, at(5.5, -0.5, 6), at(0, 0.2, -3), 66, 0.7);
   }
-  if (g.phase === 'hang') { const j = g.hang?.joint ?? F.seat, w = g.a.way(j), r = cross(g.a.upAt(j), w), e = add(add(add(d, w, 5.4), r, 1.3 * Math.sin(t * 0.5)), v(0, 1.9, 0)); return mark(d, e, add(add(d, w, -3.2), v(0, 0.9, 0)), 68, 0.55); }
+  if (g.phase === 'hang') { const j = g.hang?.joint ?? F.seat, w = g.a.way(j), r = cross(g.a.upAt(j), w), e = add(add(add(d, w, 3.9), r, 1.1 * Math.sin(t * 0.5)), v(0, 1.2, 0)); return mark(d, e, add(add(d, w, -3.2), v(0, 0.9, 0)), 68, 0.55); }
   if (R?.id === 'skin') { const c = RIDES.skin[R.step].cue; return c === 'off' ? M(g.op.side, lerp(35, 12, S(R.t / 1.2)), lerp(8, 3.4, S(R.t / 1.3)), v(0, 0.2, 0), 66, 0.35) : c === 'cut' ? M(g.op.side + Math.sin(t) * 0.5, 6, 3, v(0, 0.25, 0), 60, 0.4) : M(g.op.side, 34, 8, by(0, 0, 1.5), 74, 0.45); }
-  if (R?.id === 'pale') { const c = RIDES.pale[R.step].cue, w = g.b.way(6), r = cross(g.b.upAt(6), w), s = c === 'slit' || c === 'neck' ? 1 : 0; const e = add(add(add(d, w, lerp(6.2, 4.6, s)), r, lerp(1.8, 4.4, s)), v(0, lerp(3.2, 3, s), 0)); return mark(d, e, add(add(d, w, lerp(-6, -0.8, s)), v(0, 0.8, 0)), c === 'arch' || c === 'wall' ? 78 : 66, 0.45); }
+  if (R?.id === 'pale') { const c = RIDES.pale[R.step].cue, w = g.b.way(6), r = cross(g.b.upAt(6), w), s = c === 'slit' || c === 'neck' ? 1 : 0; const e = add(add(add(d, w, lerp(4.6, 3.8, s)), r, lerp(1.5, 3.2, s)), v(0, lerp(2.6, 2.4, s), 0)); return mark(d, e, add(add(d, w, lerp(-6, -0.8, s)), v(0, 0.8, 0)), c === 'arch' || c === 'wall' ? 78 : 66, 0.45); }
   if (R?.id === 'end') {
     const c = RIDES.end[R.step].cue, e = v(-f.z, 0, f.x), T = R.t; const at = (s: number, h: number, a: number): V3 => add(add(add(d, e, s), v(0, 1, 0), h), f, a);
     if (c === 'turn') return mark(d, at(-0.8, 1.7, -4.4), at(0, 1.2, 0), 62, 0.6); if (c === 'throat') return mark(d, at(-2.4, 2.3, -6.8), at(lerp(0, 4, S(T / 1.2)), 1.4, 0), 66, 0.5);
@@ -45,15 +45,15 @@ function ask(g: GeryonFall, d: V3): Mark | null {
     if (A?.kind === 'rake') { const k = S((A.u - 1.2) / 0.5); return M(sway - 10, lerp(40, 12, k), lerp(7.4, 8.4, k), by(0.4, lerp(-1, 1.1, k), 2.2), 74, 0.38); }
     if (A?.kind === 'gale') return A.over >= 0 && !A.won ? M(sway + 24, 32, 9, by(0.5, -0.6, 2), 74, 0.4) : M(sway + 12, A.u > 3.6 ? 34 : 20, 8.4, by(0, 0.2, 3.4), 72, 0.55);
     if (A?.kind === 'spur') { const k = S((A.u - 2.2) / 0.4); return M(sway + 4, 26, lerp(8.4, 9.4, k), by(lerp(1.8, -2.2, k), -0.1, 2), 74, 0.45); }
-    return M(sway, 50 + 10 * dive - 9 * wide, 6.9 - 1.5 * dive + 1.2 * wide, by(0, -1.0, 1.1), 71 + 12 * dive - 3 * wide, 0.5);
+    return M(sway, 50 + 10 * dive - 9 * wide, 5.3 - 0.8 * dive + 1.0 * wide, by(0, -0.7, 0.9), 71 + 12 * dive - 3 * wide, 0.5);
   }
-  if (g.phase === 'blind') { const Q = g.ear, k = Q && !Q.done ? 1 : 0; return M(sway * 1.4, lerp(36, 28, k), 8 - 1.2 * dive, by(0, -0.4, lerp(2.6, 3.2, k)), 73 + 8 * dive, 0.5); }
+  if (g.phase === 'blind') { const Q = g.ear, k = Q && !Q.done ? 1 : 0; return M(sway * 1.4, lerp(36, 28, k), 6.4 - 0.8 * dive, by(0, -0.4, lerp(2.6, 3.2, k)), 73 + 8 * dive, 0.5); }
   if (g.phase === 'walls') {
     if (t < 6) { const k = S(t / 2.6) * (1 - S((t - 4.4) / 1.5)); return M(sway + 26 * S(t / 5), lerp(48, 74, k), lerp(7, 50, k), v(0, lerp(-0.8, 4, k), 0), lerp(70, 74, k), 0.75); }
     const X = g.stab; if (X && X.t < K_STAB + 0.9) { const s = X.from.x * -f.z + X.from.z * f.x > 0 ? 1 : -1; return M(sway - s * 16, 24, 9.2, by(s * 2.2, 0.8, 1.6), 74, 0.42); }
-    return M(sway, 62 + 4 * dive - 6 * wide, 7 - 1.4 * dive + 1.2 * wide, by(0, -1.6, 0.6), 74 + 11 * dive, 0.5);
+    return M(sway, 62 + 4 * dive - 6 * wide, 5.5 - 0.8 * dive + 1.0 * wide, by(0, -1.1, 0.5), 74 + 11 * dive, 0.5);
   }
-  if (g.phase === 'neck') { const k = S((t - 0.6) / 2); return M(lerp(sway, 8, k), lerp(40, -17, k), lerp(7.4, 6.2, k), by(lerp(0, -1.2, k), lerp(0, 1.5, k), lerp(0, 2, k)), 76, 0.8); }
+  if (g.phase === 'neck') { const k = S((t - 0.6) / 2); return M(lerp(sway, 8, k), lerp(40, -17, k), lerp(6, 4.8, k), by(lerp(0, -1.2, k), lerp(0, 1.5, k), lerp(0, 2, k)), 76, 0.8); }
   return mix(d, d, 0) && null;
 }
 const K_STAB = 1.3;

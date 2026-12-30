@@ -14,8 +14,8 @@ export const F = {
   /** Of the third body: thickness of a coil, and how high one turn of it stands. */ coil: { r: 8, turn: 26 },
 } as const;
 /** How high his back stands over the middle of him, and half his breadth, joint by joint: off the sculpture. */
-const BACK = [1.2, 1.9, 2.4, 2.7, 2.6, 2.5, 2.5, 2.6, 2.75, 2.8, 2.7, 2.5, 2.3, 2.15, 2.0, 1.9, 1.8, 1.65, 1.5, 1.45, 1.4, 1.35, 1.3, 1.25, 1.15, 1, 0.85, 0.7, 0.55, 0.45, 0.4, 0.4, 0.5, 0.6, 0.5, 0.3, 0.1];
-export const back = (i: number) => { i = clamp(i, 0, 36); const k = Math.min(35, Math.floor(i)); return lerp(BACK[k], BACK[k + 1], i - k); };
+const BACK = [1.2, 1.9, 2.2, 2.2, 2.2, 2.2, 2.25, 2.6, 2.78, 2.76, 2.5, 2.27, 2.04, 1.77, 1.66, 1.5, 1.48, 1.34, 1.22, 1.18, 1.06, 1.02, 0.98, 1, 0.97, 0.83, 0.66, 0.36, 0.2, 0.15, 0.15, 0.2, 0.3, 0.4, 0.4, 0.3, 0.1];
+export const back = (i: number, x = 0) => { i = clamp(i, 0, 36); const k = Math.min(35, Math.floor(i)); return lerp(BACK[k], BACK[k + 1], i - k) - 0.15 * x * x; };
 export const S = (u: number) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
 export const mix = (a: V3, b: V3, k: number): V3 => v(lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.z, b.z, k));
 export const add = (a: V3, b: V3, k = 1): V3 => v(a.x + b.x * k, a.y + b.y * k, a.z + b.z * k);
