@@ -11,7 +11,8 @@ export type { MoverState } from './movers.ts';
 import { angDiff, clamp, DT, fwd, hdist, exposed, inZone, lerp, rng, turn, v, yawOf } from './math.ts';
 import { T } from './tuning.ts';
 import { WEAPONS } from './arsenal/weapons.ts';
-import { pack, unpack, type Kept } from './keep.ts';
+import { circle } from '../levels/order.ts';
+import { pack, unpack, type Bears, type Kept } from './keep.ts';
 import { Fight, sideOf, type FoeAct, type HeroAct, type Pain } from './combat/fight.ts';
 import { Ice } from './ice.ts';
 import { Horde } from './horde/horde.ts';
@@ -111,7 +112,7 @@ const asking = (id: PowerId | 'wrath') => id === 'wrath' ? DOOM : POWERS[id];
 
 export class Sim {
   level: Level; world: World; player: Player; enemies: Enemy[]; strikes: Strike[] = [];
-  tick = 0; time = 0; hitstop = 0; objective = ''; hint = ''; done = false; deaths = 0;
+  tick = 0; time = 0; hitstop = 0; objective = ''; hint = ''; done = false; /** Where he has gone, once he is done here. */ going: { level: string; at?: string } | null = null; deaths = 0;
   /** While set, gameplay is frozen until the front end (or bot) calls endCutscene. */
   cutscene: string | null = null;
   fired = new Set<string>(); seenScenes = new Set<string>();
@@ -209,6 +210,17 @@ export class Sim {
     // A guardian whose place has been rebuilt sets him down himself, and there he comes back to from now on.
     const p = this.player.p; if (Math.hypot(p.x - snap.p.x, p.y - snap.p.y, p.z - snap.p.z) > 0.5) { snap.p = { ...p }; this.cp = { p: { ...p }, yaw: this.player.yaw }; }
     const under = this.world.ground(p.x, p.z, p.y + 0.5); return !!under && under.y > p.y - 3 && !this.world.blocked(p.x, p.y + T.step + 0.1, p.z, 0.2, 1);
+  }
+  /** What goes with him out of here. */
+  bears(): Bears { return { grace: this.arsenal.grace.have, weapon: this.player.weapon, forms: { ...this.warrior.forms }, prayers: [...this.calling.prayers] }; }
+  /** This place as he leaves it, wherever his last checkpoint was. Null in the middle of a fight that cannot be kept. */
+  leave(): Kept | null { const { done } = this; this.done = false; this.cp = { p: { ...this.player.p }, yaw: this.player.yaw }; this.snap = this.save(this.cp.p, this.cp.yaw); const k = this.keep(); this.done = done; return k; }
+  /** Comes into a sim just made by a door, or at its beginning, with what he has on him. False if what was kept of the place does not fit it: throw this sim away. */
+  enter(way: { at?: string; held?: unknown; bears?: Bears }): boolean {
+    const door = way.at ? this.level.doors?.[way.at] : undefined, { p, yaw } = door ?? this.cp, b = way.bears; if (way.at && !door || way.held && !door) return false;
+    const was = (way.held ?? pack(this.level, this.snap, { viewed: [], dead: [], slain: 0, grace: this.arsenal.grace.have, weapon: this.player.weapon, guardians: {} })) as Kept, own = this.warrior.forms, forms = { ...own, ...was.forms };
+    for (const w of Object.keys(own) as (keyof typeof own)[]) forms[w] = Math.max(Number(forms[w]) || 0, Number(b?.forms[w]) || 0);
+    this.done = false; this.going = null; return this.resume({ ...was, p: [p.x, p.y + 0.001, p.z], yaw, fired: [...Array.isArray(was.fired) ? was.fired : [], ...way.at ? [way.at] : [], /* how the place begins is behind him */ ...door && !way.held ? this.level.triggers.filter(t => !t.zone && !t.after && !t.cleared && !t.slain && !t.did && !t.chose && !t.interact).map(t => t.id) : []], forms, prayers: [...Array.isArray(was.prayers) ? was.prayers : [], ...b?.prayers ?? []], ...b ? { grace: b.grace, weapon: b.weapon } : {} });
   }
   private freshPlayer(): Player {
     return { p: { ...this.cp.p }, vel: v(), yaw: this.cp.yaw, down: v(0, -1, 0), state: 'air', t: 0, hp: T.hp, ire: 20, wrath: 0, move: null, climb: null, combo: 0, attackHit: false, assisted: false, dive: null, stream: null, lean: 0, sinceHurt: 99, inWind: false, air: { hand: false, from: 0, extra: 0, ready: true, dash: 0, leap: true, wall: null, soar: '' }, last: { spent: false, quiet: 0, kills: 0 }, on: null, surface: null, sink: 0, cold: 0, act: null, fin: null, pain: null, lock: null, guard: T.block.most, still: 0, edge: 0, met: null, hand: null, sinceGuard: 99, sinceDodge: 99, plunge: false, sky: null, streak: { n: 0, t: 0, tier: 0, best: this.player?.streak.best ?? 0 }, weapon: this.player?.weapon ?? 'blade', ask: null, lastHit: null };
@@ -387,7 +399,7 @@ export class Sim {
     const f = this.grounded ? this.surfaceAt(P.p) : null; P.surface = f?.kind ?? null;
     // It takes whoever stands still. A blow keeps it from closing, and nobody goes under in the middle of a finisher.
     const busy = P.state === 'attack' || P.state === 'finish';
-    if (busy && f?.kind === 'mire') { /* as deep as he was */ } else if (f?.kind === 'mire' && f.sink !== 0 && Math.hypot(P.vel.x, P.vel.z) < 0.5) { P.sink += DT / (f.sink ?? T.mire.sink); if (P.sink >= 1) { P.sink = 1; return this.kill('mire'); } } else P.sink = Math.max(0, P.sink - DT / T.mire.free);
+    if ((busy || this.breeds.sullens.holds) && f?.kind === 'mire') { /* as deep as he was */ } else if (f?.kind === 'mire' && f.sink !== 0 && Math.hypot(P.vel.x, P.vel.z) < 0.5) { P.sink += DT / (f.sink ?? T.mire.sink); if (P.sink >= 1) { P.sink = 1; return this.kill('mire'); } } else P.sink = Math.max(0, P.sink - DT / T.mire.free);
     const c = this.level.colds.find(z => this.isOn(z.id) && inZone(P.p, z.zone)), was = [this.can('sprint'), this.can('attack'), this.can('assist')];
     if (!c) P.cold = Math.max(0, P.cold - T.cold.fade * DT);
     else if (c.warm.some(w => inZone(P.p, w))) P.cold = Math.max(0, P.cold - T.cold.thaw * DT);
@@ -401,6 +413,7 @@ export class Sim {
     if (m > 1) { mx /= m; mz /= m; }
     // Ice has him: struggling breaks it sooner. Earth has his feet: he can fight, and a dodge tears him free.
     const A = this.arsenal; if (A.held('hero') && P.state !== 'air' && P.state !== 'climb') { if (this.take('dodge') || this.take('attack') || this.take('jump')) A.of('hero').struggle(); P.act = null; P.ask = null; P.vel.x = P.vel.z = 0; if (P.state !== 'ground' && P.state !== 'hurt') this.set('ground'); return this.integrate(); }
+    if (this.breeds.sullens.holds) { if (this.buf.dodge > 0 || this.buf.jump > 0) { this.buf.dodge = this.buf.jump = 0; this.breeds.sullens.torn(); } else { mx = mz = 0; } }
     if (this.buf.dodge > 0 && A.ails.get('hero')?.has('bound')) { this.buf.dodge = 0; A.of('hero').end('bound'); }
     const mag = Math.min(1, m), dx = m > 0.1 ? mx / mag : 0, dz = m > 0.1 ? mz / mag : 0;
     if (inp.sprint && !this.can('sprint')) inp = { ...inp, sprint: false };
@@ -805,7 +818,7 @@ export class Sim {
       if (this.groupCleared(e.spawn.group) || this.level.horde?.group === e.spawn.group && e.state === 'dead') return e;
       const n = this.freshEnemy(e.spawn); if (e.spawn.dormant && this.woken.has(e.spawn.group)) { n.state = 'chase'; n.seen = 1; } return n; // a group once called is still coming
     });
-    this.breeds.tombs.reset(); this.breeds.rolls.reset(); this.breeds.purses.reset(); this.breeds.rams.reset(); this.breeds.gorge.reset(); this.breeds.tears.reset(); this.breeds.curs.reset();
+    this.breeds.tombs.reset(); this.breeds.rolls.reset(); this.breeds.purses.reset(); this.breeds.rams.reset(); this.breeds.gorge.reset(); this.breeds.tears.reset(); this.breeds.curs.reset(); this.breeds.leads.reset(); this.breeds.clefts.reset(); this.breeds.stings.reset(); this.breeds.sullens.reset(); this.breeds.ruleds.reset();
     this.sieges.forEach((x, i) => { [x.t, x.wave] = s.sieges[i]; x.on = this.isOn(x.id); x.next = 1.5; });
     for (const c of this.chases) { c.on = this.isOn(c.id); if (c.on) this.hunt(c); }
     this.ground.load(s.ground); this.matter.load(s.matter); this.burn(false); this.at('respawn');
@@ -949,7 +962,7 @@ export class Sim {
       case 'hurt': this.hurt(a.damage, null, 'script'); break;
       // The front end already knows 'next' to 'end' as the way out.
       case 'ending': this.done = true; this.ending = a.id; this.emit({ t: 'ending', p: { ...P.p }, id: a.id }); this.emit({ t: 'next', p: { ...P.p }, level: 'end' }); break;
-      case 'next': this.done = true; this.emit({ t: 'next', p: { ...P.p }, level: a.level }); break;
+      case 'next': this.done = true; this.going = { level: a.level, ...a.at ? { at: a.at } : {} }; this.emit({ t: 'next', p: { ...P.p }, level: a.level, ...circle(a.level) === circle(this.level.id) ? { on: true } : {} }); break;
     }
   }
   /** Compact fingerprint for replay determinism tests. */

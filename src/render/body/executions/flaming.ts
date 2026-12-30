@@ -28,6 +28,8 @@ export const flaming: Cut = {
   /** The steel burns from here. */
   brand: { from: 1.12, all: 1.6, out: 4.3 },
   binds: [
+    // Up through its sword arm.
+    { do: 'shift', hand: 'hero.R', by: [0.05, 0.3, 0], from: 2.12, to: 2.4, in: 0.22, out: 0.24 },
     { do: 'sword', of: 'hero', frame: 'stage', from: 1.0, to: 1.72, in: 0.12, out: 0.12, keys: [[1.0, 0.0, 1.19, -0.3, -1, 0.0, -0.12], [1.14, 0.02, 1.19, -0.3, -1, 0.0, -0.12], [1.62, 0.62, 1.24, -0.22, -1, 0.0, -0.1], [1.75, 0.66, 1.26, -0.1, -0.9, 0.2, -0.1]] },
     { do: 'grip', hand: 'hero.R', of: 'hero', from: 1.0, to: 1.72, in: 0.12, out: 0.12 },
   ],

@@ -35,7 +35,7 @@ export class Count {
       case 'answered': return e.left <= 0 ? [{ by: 'answered', n: 1 }] : [];
       case 'doom': return e.phase === 'let' ? [{ by: 'wrath', n: 1 }] : [];
       case 'cutscene': return [{ by: 'scene', id: e.id }];
-      case 'next': return e.level in PART ? [] : [{ by: 'end', id: 'end' }];
+      case 'next': return e.on || e.level in PART ? [] : [{ by: 'end', id: 'end' }];
       default: return [];
     }
   }

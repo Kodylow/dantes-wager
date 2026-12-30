@@ -1,11 +1,12 @@
 /** The one fire in the first circle, and what it falls on: the meadow, the stream, the air. */
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Object3D, PlaneGeometry, RingGeometry, type SkinnedMesh, Sprite, SpriteNodeMaterial, type Scene } from 'three/webgpu';
-import { abs, cameraPosition, cameraViewMatrix, max, reflect, vec4, dot, exp, float, instanceIndex, length, mix, normalWorld, normalize, positionGeometry, positionLocal, positionWorld, pow, sin, smoothstep, time, uniform, uv, vec3 } from 'three/tsl';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Object3D, PlaneGeometry, RingGeometry, type SkinnedMesh, Sprite, SpriteNodeMaterial, type Scene } from 'three/webgpu';
+import { abs, attribute, cameraPosition, cameraViewMatrix, max, reflect, vec4, dot, exp, float, instanceIndex, length, mix, normalWorld, normalize, positionGeometry, positionLocal, positionWorld, pow, sin, smoothstep, time, uniform, uv, vec3 } from 'three/tsl';
 import { H, pol } from '../../../levels/limbo/castle.ts';
 import { ORPHEUS } from '../../../levels/limbo/descent.ts';
 import type { Tick } from '../types.ts';
 import { Mass, rgb, shade, type Rand } from './mass.ts';
 import { CASTS, flicker, kindle, LAMP, POWER } from './place.ts';
+import { cavern, reach } from './cavern.ts';
 import { stoneMat } from './stone.ts';
 import { open, watch } from './view.ts';
 import { GREEN } from '../../../story/limbo.ts';
@@ -77,6 +78,16 @@ export function sigh(rand: Rand) {
   g.userData.tick = tick; return g;
 }
 
+/** Mist that lies on the plain, knee deep and drifting, so that the crowd stands in something. Warmed where it is nearer the castle. */
+function mist(rand: Rand) {
+  const mat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false }), at = attribute<'vec4'>('bank', 'vec4'), p = positionGeometry, away = cameraPosition.xz.sub(at.xy), d = length(away), side = vec3(away.y.div(d.max(0.01)), 0, away.x.div(d.max(0.01)).negate()), drift = sin(time.mul(0.05).add(at.w.mul(40))).mul(3);
+  mat.positionNode = vec3(at.x.add(drift), 0, at.y).add(side.mul(p.x.mul(at.z))).add(vec3(0, p.y.add(0.42).mul(at.z.mul(0.17)), 0));
+  const w = positionWorld, n = mx_noise_float(vec3(w.x.mul(0.16).add(time.mul(0.03)), w.y.mul(0.5).add(at.w.mul(9)), w.z.mul(0.16))).mul(0.6).add(0.5), q = uv().sub(0.5).mul(2), body = smoothstep(1, 0.1, length(q));
+  mat.colorNode = mix(vec3(0.05, 0.068, 0.105), vec3(0.13, 0.085, 0.055), smoothstep(215, 165, length(w.xz)).mul(0.55)); mat.opacityNode = body.mul(n).mul(smoothstep(4, 16, d)).mul(smoothstep(0, 0.5, w.y)).mul(0.42);
+  const N = 90, geo = new InstancedBufferGeometry(), flat = new PlaneGeometry(1, 1), A = new Float32Array(N * 4); geo.setIndex(flat.index); for (const k of ['position', 'uv']) geo.setAttribute(k, flat.getAttribute(k)); for (let i = 0; i < N; i++) A.set([(rand() + rand() - 1) * 85, 176 + rand() * 78, 13 + rand() * 13, rand()], i * 4); geo.setAttribute('bank', new InstancedBufferAttribute(A, 4)); geo.instanceCount = N;
+  const o = new Mesh(geo, mat); o.name = 'limbo:mist'; o.frustumCulled = false; o.renderOrder = 2; return o;
+}
+
 /** The fair rivulet (4.108): black water that takes the light in long threads and does not wet you. */
 export function stream(rand: Rand) {
   const mat = new MeshStandardNodeMaterial({ roughness: 0.13, metalness: 0 }), w = positionWorld, wave = (k: number, v: number, z: number) => mx_noise_float(vec3(w.x.mul(k).add(time.mul(v)), time.mul(v * 0.8).add(z), w.z.mul(k)));
@@ -84,10 +95,10 @@ export function stream(rand: Rand) {
   const near = smoothstep(90, 8, length(w.sub(cameraPosition))).mul(0.75).add(0.25), lean = (z: number) => wave(0.42, 0.1, z).mul(0.05).add(wave(1.6, 0.22, z).mul(0.05)).add(wave(5.2, 0.4, z).mul(0.035).mul(near)), up = normalize(vec3(lean(0), 1, lean(7)));
   // What it gives back is the one light there is, the glow over the summit, drawn out by the ripples into a road.
   const seen = reflect(normalize(w.sub(cameraPosition)), up), glow = max(dot(seen, normalize(vec3(0, H[7] + 6, 0).sub(w))), 0);
-  mat.colorNode = vec3(0.008, 0.013, 0.018); mat.emissiveNode = vec3(1, 0.5, 0.18).mul(pow(glow, 220).mul(1.5).add(pow(glow, 24).mul(0.1))); mat.normalNode = normalize(cameraViewMatrix.mul(vec4(up, 0)).xyz);
+  mat.colorNode = vec3(0.008, 0.013, 0.018); mat.emissiveNode = vec3(1, 0.5, 0.18).mul(pow(glow, 220).mul(1.5).add(pow(glow, 24).mul(0.1))); mat.normalNode = normalize(cameraViewMatrix.mul(vec4(up, 0)).xyz); mat.positionNode = positionLocal.add(vec3(0, 0, open.mul(0.6))); // from high up the bed would come through
   const o = new Mesh(new RingGeometry(156, 170, 160, 1), mat); o.rotation.x = -Math.PI / 2; o.position.y = 0.045; o.receiveShadow = true; o.frustumCulled = false; const g = new Group(); g.add(o, gown(rand));
   // Kerb stones on both banks, broken by the ford.
-  const m = new Mass(); for (const r of [155.6, 170.4]) for (let a = 0; a < 360; a += 1.1) { if (Math.min(a, 360 - a) < 1.7) continue; const p = pol(a, r); m.at(p.x, 0, p.z, a * Math.PI / 180); m.box(0, 0.09, 0, 1.4, 0.09 + (a % 3) * 0.02, 0.34, shade(rgb(0x6b655e), 0.6 + ((a * 7.3) % 1) * 0.5), 'y'); } const k = new Mesh(m.build(), stoneMat()); k.receiveShadow = true; k.frustumCulled = false; g.add(k); return g;
+  const m = new Mass(); for (const r of [155.6, 170.4]) for (let a = 0; a < 360; a += 1.1) { if (Math.min(a, 360 - a) < 1.7) continue; const p = pol(a, r); m.at(p.x, 0, p.z, a * Math.PI / 180); m.box(0, 0.09, 0, 1.4, 0.09 + (a % 3) * 0.02, 0.34, shade(rgb(0x6b655e), 0.6 + ((a * 7.3) % 1) * 0.5), 'y'); } const k = new Mesh(m.build(), stoneMat()); k.receiveShadow = true; k.frustumCulled = false; g.add(k, mist(rand)); return g;
 }
 
 /**
@@ -96,17 +107,19 @@ export function stream(rand: Rand) {
  */
 /** Index of that shot in `limbo.lofty`; a test keeps it the last. */
 export const FAR = 3;
-export function air(_rand: Rand) {
+export function air(rand: Rand) {
+  let rock: Mesh | undefined;
   const g = new Group(), haze = new Color(); let base = -1, bare = false;
   // The hemisphere the fire overcomes (4.69): lit air round the summit, seen from everywhere below and gone once you stand in it.
   const mat = new SpriteNodeMaterial({ transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false }), p = uv().sub(0.5).mul(2), m = length(p), n = mx_noise_float(vec3(p.mul(2.2), time.mul(0.05))).mul(0.25).add(0.9), gone = smoothstep(30, 120, length(vec3(0, H[7] + 8, 0).sub(cameraPosition)));
   mat.colorNode = vec3(1, 0.5, 0.17); mat.opacityNode = exp(m.mul(-5)).mul(0.55).add(exp(m.mul(-2.2)).mul(0.16)).mul(float(1).sub(smoothstep(0.35, 1, m))).mul(n).mul(gone).mul(float(1).sub(smoothstep(66, 90, cameraPosition.y)));
   const halo = new Sprite(mat); halo.position.set(0, H[7] + 8, 0); halo.scale.setScalar(260); halo.frustumCulled = false; g.add(halo);
+  g.userData.ready = cavern(rand).then(o => { rock = o; g.add(o); });
   const tick: Tick = (_t, _dt, sim, scene) => {
-    const r0 = Math.hypot(sim.player.p.x, sim.player.p.z), gone = sim.fired.has('lofty') ? Math.min(1, Math.max(0, (r0 - 48) / 95)) : 0; halo.scale.setScalar(260 * (1 - 0.72 * gone));
+    const r0 = Math.hypot(sim.player.p.x, sim.player.p.z), gone = sim.fired.has('lofty') ? Math.min(1, Math.max(0, (r0 - 48) / 95)) : 0; halo.scale.setScalar(260 * (1 - 0.72 * gone)); reach.value = 1 - gone * 0.85;
     let r: Object3D = g; while (r.parent) r = r.parent; const s = r as Scene, fog = s.fog as { density?: number; color?: Color } | null; if (!s.isScene) return;
     // The last shot of the summit is taken from further off than the cliffs of the shared sky stand, and is meant to have nothing round it. Nor has the summit in play: past the wall there is only the dark the fire has not overcome.
-    const alone = scene?.id === 'limbo.lofty' && scene.shot === FAR || sim.player.p.y > H[7] - 2 && r0 < 60; if (alone !== bare) { bare = alone; for (const o of s.children) if (o.renderOrder < 0 || o.userData.common) o.visible = !alone; }
+    const alone = scene?.id === 'limbo.lofty' && scene.shot === FAR || sim.player.p.y > H[7] - 2 && r0 < 60; if (alone !== bare) { bare = alone; for (const o of s.children) if (o.renderOrder < 0 || o.userData.common) o.visible = !alone; } if (rock) { rock.visible = !alone; for (const o of s.children) if (o.userData.common && o.renderOrder === 50) o.visible = false; }
     if (!fog || fog.density === undefined || !fog.color) return; if (base < 0) { base = fog.density; haze.copy(fog.color); }
     fog.density = base * (1 - open.value * 0.72); fog.color.copy(haze).multiplyScalar(1 - open.value);
   };

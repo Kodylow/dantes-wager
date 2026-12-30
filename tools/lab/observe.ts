@@ -1,4 +1,5 @@
 /** Plays one run and writes down everything that went wrong, where, and why. */
+import { through } from '../../src/bot/through.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { SCENES } from '../../src/story/index.ts';
 import { DT, hdist } from '../../src/sim/math.ts';
@@ -38,7 +39,7 @@ function passScene(sim: Sim, kind: Kind, seed: number) {
 /** A bot off the route is not proof that a person would be trapped. From the same moment, try walking to each nearby point already passed.
  *  Returns the first that can be reached, or null when none can: then the place itself is a trap. */
 function wayBack(level: Level, kind: Kind, seed: number, log: (Input | 'fell')[], reached: number): number | null {
-  const at = () => { const s = new Sim(level, seed); for (const i of log) { while (s.cutscene) passScene(s, kind, seed); if (i === 'fell') fell(s); else s.step(i); } return s; }, here = at().player.p;
+  const at = () => { const s = new Sim(level, seed); for (const i of log) { while (s.cutscene) passScene(s, kind, seed); if (i === 'fell') fell(s); else s.step(i); if (s.done) through(s); } return s; }, here = at().player.p;
   const near = level.route.map((w, k) => ({ k, d: Math.hypot(w.p.x - here.x, w.p.y - here.y, w.p.z - here.z) })).filter(o => o.k <= reached).sort((a, b) => a.d - b.d).slice(0, 12);
   for (const { k } of near) {
     const s = at(), b = new Bot(s, undefined, seed), deaths = s.deaths; b.i = k;
@@ -67,7 +68,7 @@ export function observe(level: Level, kind: Kind, seed: number, limit = LIMITS.s
         run.scenes.push(sim.cutscene); news(`scene ${sim.cutscene}`); if (++cuts > 200) { fault('cutscenes never end'); run.why = 'fault'; break; }
         passScene(sim, kind, seed); continue;
       }
-      if (sim.done) { run.why = 'finished'; run.ok = true; break; }
+      if (sim.done) { const i = through(sim); if (i !== null) { pl.bot.at(i); since = further = sim.time; continue; } run.why = 'finished'; run.ok = true; break; }
       if (pl.bot.stuck > LIMITS.stuck) { run.why = 'stuck'; break; }
       // Waiting where nothing will ever come: say so rather than run out the clock.
       const here = level.route[pl.bot.i], idle = sim.inCombat ? 0 : sim.time - since;

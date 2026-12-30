@@ -19,6 +19,23 @@ export function block(w: number, h: number, d: number, c = 0.05): BufferGeometry
   for (const s of S) for (const t of S) { quad(id(-1, s, t, 1), id(1, s, t, 1), id(1, s, t, 2), id(-1, s, t, 2)); quad(id(s, -1, t, 0), id(s, 1, t, 0), id(s, 1, t, 2), id(s, -1, t, 2)); quad(id(s, t, -1, 0), id(s, t, 1, 0), id(s, t, 1, 1), id(s, t, -1, 1)); for (const r of S) tri(id(s, t, r, 0), id(s, t, r, 1), id(s, t, r, 2)); }
   return make(pos, idx, nor);
 }
+/** One stone of a laid face: middle along the wall, middle in height, its size, and how far it stands out of the wall. */
+export interface Laid { at: number; y: number; w: number; h: number; out: number }
+/** Stones laid in a wall that faces +Z, each a worn cushion of its own with its corners knocked out of true (10 triangles). Only what is seen: they are set into a core behind. */
+export function laid(stones: Laid[], r: () => number, deep = 0.3): BufferGeometry {
+  const pos: number[] = [], nor: number[] = [], idx: number[] = [];
+  for (const q of stones) {
+    const o = pos.length / 3, c = Math.min(0.055, q.w * 0.2, q.h * 0.2), tx = (r() - 0.5) * 0.07, ty = (r() - 0.5) * 0.07;
+    for (const front of [1, 0]) for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const j = () => (r() - 0.5) * 0.05, k = front ? c + 0.02 * r() : 0; pos.push(q.at + sx * (q.w / 2 - k) + (front ? j() : 0), q.y + sy * (q.h / 2 - k) + (front ? j() : 0), front ? q.out + (sx * tx + sy * ty) : q.out - c * 1.3 - 0.02);
+      const n = front ? [sx * 0.22 - tx, sy * 0.22 - ty, 1] : [sx * 0.8, sy * 0.8, 0.35], l = Math.hypot(...n); nor.push(n[0] / l, n[1] / l, n[2] / l);
+    }
+    idx.push(o, o + 1, o + 2, o, o + 2, o + 3); for (let e = 0; e < 4; e++) { const a = o + e, b = o + (e + 1) % 4; idx.push(a + 4, b + 4, b, a + 4, b, a); }
+    // A stone that stands proud shows its sides as well.
+    if (q.out > 0.06) { const e0 = pos.length / 3; for (let e = 0; e < 4; e++) { const f = (e + 1) % 4, n = [[0, -1], [1, 0], [0, 1], [-1, 0]][e]; for (const [v, z] of [[e, 0], [f, 0], [f, 1], [e, 1]]) { const i = (o + 4 + v) * 3; pos.push(pos[i], pos[i + 1], z ? q.out - deep : pos[i + 2]); nor.push(n[0], n[1], 0); } const b = e0 + e * 4; idx.push(b, b + 2, b + 1, b, b + 3, b + 2); } }
+  }
+  return make(pos, idx, nor);
+}
 export interface Ring { y: number; rx: number; rz: number; x?: number; z?: number; sq?: number }
 /** Cloth or flesh as a stack of soft-cornered rings. `fold(a, u)` pushes the surface out along its radius. */
 export function loft(rings: Ring[], seg = 48, sub = 5, fold: (a: number, u: number) => number = () => 0, cap = true): BufferGeometry {

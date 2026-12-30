@@ -38,18 +38,20 @@ export function bertranSet() {
   const beamMat = new MeshBasicNodeMaterial({ fog: false, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }); { const v = normalize(cameraPosition.sub(positionWorld)) as N, f = abs(dot(normalWorld as N, v)) as N, y = positionLocal.y as N, dust = (mx_noise_float((positionWorld as N).mul(1.1).add(vec3(0, clock.mul(-0.12), clock.mul(0.08)))) as N).mul(0.7).add(0.75).clamp(0.1, 1.5); beamMat.colorNode = vec3(1, 0.56, 0.22).mul(f.mul(f)).mul(smoothstep(-3.6, 3.6, y).pow(2.6)).mul(dust).mul(0.2); }
   const beam = new Mesh(new ConeGeometry(1.7, 7.2, 40, 1, true), beamMat); beam.position.set(0, -0.25, -3.72); beam.rotation.x = Math.PI / 2; beam.renderOrder = 4; beam.frustumCulled = false; hung.add(beam);
 
-  const way = (i: number, u: number) => i === 0 ? -10 + 2.6 * u : i === 1 ? -7.4 + 2 * u : i === 2 ? -3.6 + 2 * u : i < 6 ? 0 : -1 - 5 * u; let shown = -1, then = 0;
-  function run(n: { i: number; u: number; t: number }, time: number) {
+  const way = (i: number, u: number) => i === 0 ? -10 + 2.6 * u : i === 1 ? -7.4 + 2 * u : i === 2 ? -3.6 + 2 * u : i < 6 ? 0 : -1 - 5 * u; let shown = -1, then = 0; const aside = new Set<number>(), last = new Vector3();
+  function run(n: { i: number; u: number; t: number; cam: Vector3 }, time: number) {
     const i = n.i, u = n.u, z = way(i, u), moving = i < 3 || i === 6, lift = i < 3 ? 0 : i === 3 ? ease(0.05, 0.7, u) : i < 6 ? 1 : 0, yaw = i === 6 ? 0 : Math.PI, sway = moving ? Math.sin(time * 2.6) : Math.sin(time * 0.9) * 0.25;
     key.R = [0.24 - lift * 0.06, 1.4 + lift * 0.5, -0.5 - lift * 0.02]; key.ch = [-0.05 + lift * 0.1, -0.12 - lift * 0.12, 0];
     him.root.rotation.y = yaw;
     // At a cut he is already in stride: first seen far off, so that he does not run to his new place, then walked in unseen.
-    if (i !== shown || Math.abs(time - then) > 0.5) { him.root.position.set(0, 500, z); him.pose('stand', time - 25 / 30); for (let k = 24; k > 0; k--) { const q = way(i, u - k / 30 / (n.t / Math.max(u, 1e-3) || 6)); him.root.position.set(0, ground(0, q), q); him.pose('stand', time - k / 30); } } shown = i; then = time;
+    if (i !== shown || Math.abs(time - then) > 0.5) { him.root.position.set(0, 500, z); him.pose('stand', time - 25 / 30); for (let k = 24; k > 0; k--) { const q = way(i, u - k / 30 / (n.t / Math.max(u, 1e-3) || 6)); him.root.position.set(0, ground(0, q), q); him.pose('stand', time - k / 30); } } const cut = i !== shown || last.distanceTo(n.cam) > 0.7; last.copy(n.cam); if (cut) aside.clear(); shown = i; then = time;
     him.root.position.set(0, ground(0, z), z); him.pose('stand', time); him.root.updateMatrixWorld(true);
     // The head keeps the beat of his walk a moment late, and looks where he would.
     if (fist) { fist.getWorldPosition(at); g.worldToLocal(at); } else at.set(0.24, 1.6, z + 0.6); hung.position.copy(at); hung.position.y -= 0.03; hung.rotation.set(sway * 0.09 + lift * 0.10, yaw + Math.sin(time * 0.6) * (lift ? 0.06 : 0.24), sway * 0.05);
     hung.updateMatrixWorld(true); lamp.position.copy(root.worldToLocal(hung.localToWorld(at.set(0, -0.3, -1.15)))); hung.localToWorld(glow.value.set(0, -0.3, -1.15)); post.value.copy(him.root.getWorldPosition(at)); lamp.intensity = 17 * (1 + Math.sin(time * 8.3) * Math.sin(time * 3.1) * 0.07); shine.value.copy(lamp.color).multiplyScalar(lamp.intensity);
-    herd.souls.forEach((_, k) => { const side = k % 2 ? 1 : -1, x = side * (2.6 + hash(k) * 6.4), len = 64, p = ((hash(k + 0.5) * len + time * 0.5) % len) - 32, Z = side > 0 ? -p - 6 : p - 6, off = Z > 3.6 && Math.abs(x) < 5.4 ? 3.2 : 0; herd.move(k, { x: x + side * off * ease(3.6, 5.4, Z), y: ground(x + side * off * ease(3.6, 5.4, Z), Z), z: Z }); }); herd.live(time);
+    herd.souls.forEach((_, k) => { const side = k % 2 ? 1 : -1, x = side * (2.6 + hash(k) * 6.4), len = 64, p = ((hash(k + 0.5) * len + time * 0.5) % len) - 32, Z = side > 0 ? -p - 6 : p - 6, off = Z > 3.6 && Math.abs(x) < 5.4 ? 3.2 : 0, X = x + side * off * ease(3.6, 5.4, Z);
+      // Whoever walks close by the lens as a picture opens is left out of it, or his back fills it.
+      if (cut && Math.hypot(X - n.cam.x, Z - n.cam.z) < 5) aside.add(k); herd.move(k, { x: X, y: ground(X, Z) - (aside.has(k) ? 40 : 0), z: Z }); }); herd.live(time);
   }
   return root;
 }

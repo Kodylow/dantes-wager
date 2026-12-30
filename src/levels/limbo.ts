@@ -1,6 +1,7 @@
 import { at, level, zone } from './kit.ts';
 import type { Mood, Trigger } from '../sim/types.ts';
 import { BREATH, CAPS, FALL, LIDS, NIGHT, ORPHEUS, PERCH, SCALE, STONE } from './limbo/descent.ts';
+import './limbo/ruins.ts';
 import { APART, BALCONY, COMPANIES, DAIS, DOWN, MARK, SEAT, H, k, ORBIT, ORGAN, POINTS, pol, R, RAYS, ROSTRA, STAIR, STAR, wallTop, zoneAt, LAST } from './limbo/castle.ts';
 
 /**

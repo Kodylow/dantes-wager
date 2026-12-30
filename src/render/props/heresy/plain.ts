@@ -9,6 +9,9 @@ import { readScan } from '../../skins/scans.ts';
 import { UNSEEN } from '../../arena/place.ts';
 import { noise } from './geo.ts';
 import { LAND, U, alive, loadStone } from './matter.ts';
+import { nearest } from './room.ts';
+import type { FireMark } from '../../elements/index.ts';
+import type { Tick } from '../types.ts';
 
 /*
  * "The sepulchres make all the place uneven" (9.115): the plain of open tombs. Six tombs are carved, broken and lit from inside by
@@ -127,10 +130,12 @@ function dunes(): BufferGeometry {
 
 export function plain(): Object3D {
   const g = new Group(), tombs = sow(), fires = loose(), up = new Quaternion();
-  let after = () => {}; g.userData.tick = () => after();
+  let after = () => {};
   // The nearest fires are simulated; whatever lies next to the road is worked out in full.
-  for (const t of tombs) if (t.near < 70) { const o = new Object3D(); o.position.set(0, 0.75 * t.k, 0).applyQuaternion(t.q).add(t.p); o.userData.fire = { size: 1.05 * t.k, power: 0.75, great: t.near < 9 }; g.add(o); }
-  for (const f of fires) { const o = new Object3D(); o.position.copy(f.p); o.userData.fire = { size: f.size, power: 0.9 }; g.add(o); }
+  const lit: { at: Vector3; f: FireMark; full: number; great: boolean; d: number }[] = [], light = (o: Object3D, size: number, full: number, great = false) => { const f: FireMark = { size, power: 0, great }; o.userData.fire = f; lit.push({ at: o.position, f, full, great, d: 0 }); g.add(o); };
+  for (const t of tombs) if (t.near < 70) { const o = new Object3D(); o.position.set(0, 0.75 * t.k, 0).applyQuaternion(t.q).add(t.p); light(o, 1.05 * t.k, 0.75, t.near < 9); }
+  for (const f of fires) { const o = new Object3D(); o.position.copy(f.p); light(o, f.size, 0.9); }
+  let beat = 0; g.userData.tick = ((_time, _dt, sim) => { after(); if (beat++ % 10) return; nearest(lit, sim.player.p); }) satisfies Tick;
   const land = new Mesh(dunes(), ash()); land.receiveShadow = true; land.frustumCulled = false; g.add(land);
   g.userData.ready = (async () => {
     const tl = new TextureLoader(), get = async (n: string) => { const t = await tl.loadAsync(`${DIR}${n}.webp`); t.flipY = false; t.anisotropy = 4; return t; };
