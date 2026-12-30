@@ -174,7 +174,7 @@ west.a = SLOPE.mid + SLOPE.half;
 export const HOIST = { a: west.a + 5.6 / 57 / D, r: 57, low: 32.4, rise: 14.6, w: 5, d: 7, out: 66.5, size: 3.3, beam: 54 };
 {
   const H = HOIST, p = polar(H.r, H.a), q = polar(H.out, H.a), how = { mode: 'pingpong', speed: 7, pause: 3.5, phase: 3.2, off: true } as const;
-  const lift = k.mover(k.slab(p.x, H.low, p.z, H.w, H.d, 0.8, { yaw: H.a * D, skin: 'bark', id: 'hoist-floor' }), [at(0, 0, 0), at(0, H.rise, 0)], { ...how, id: 'hoist' });
+  const lift = k.mover(k.slab(p.x, H.low, p.z, H.w, H.d, 0.8, { yaw: H.a * D, skin: 'bark', hidden: true, id: 'hoist-floor' }), [at(0, 0, 0), at(0, H.rise, 0)], { ...how, id: 'hoist' });
   k.mover(k.slab(q.x, H.low + H.rise + H.size, q.z, H.size, H.size, H.size, { yaw: H.a * D, skin: 'weight', hidden: true, id: 'hoist-stone' }), [at(0, 0, 0), at(0, -H.rise, 0)], { ...how, id: 'ram-hoist' });
   arc(k, 62.6, H.a, H.beam - 0.9, 2, 2, H.beam - 0.9 - BOWL.shelf, { skin: 'masonry' }); arc(k, 61.8, H.a, H.beam, 1, 12.4, 0.9, { skin: 'bark' }); // the mast and the arm it hangs from
   triggers.push({ id: 'cut', zone: zone(p.x, H.low + 1, p.z, 3.4, 2, 3.4), interact: 'Cut the rope', actions: [{ do: 'switch', id: 'hoist', on: true }, { do: 'switch', id: 'ram-hoist', on: true }] });
