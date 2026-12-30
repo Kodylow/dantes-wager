@@ -22,7 +22,7 @@ export class Perils {
     if (!n) {
       if (P.state !== 'ground') return; const q = L.find(q => !this.done.has(q.id) && s.isOn(q.chase) && inZone(P.p, q.zone)); if (!q) return;
       this.done.add(q.id); if (Math.hypot(P.vel.x, P.vel.z) < 4) return; // nobody is taken off his feet who is not running
-      s.strikes = []; n = this.now = { peril: q, t: 0, p: s.ahead(q.secs), from: { ...P.p }, yaw: Math.atan2(-P.vel.x, -P.vel.z), answer: '', at: 0 }; this.tell('start');
+      s.strikes = []; n = this.now = { peril: q, t: 0, p: s.ahead(q.secs), from: { ...P.p }, yaw: q.yaw ?? Math.atan2(-P.vel.x, -P.vel.z), answer: '', at: 0 }; this.tell('start');
     }
     n.t += DT; const q = n.peril, left = q.secs - n.t; if (left > 0) n.p = s.ahead(left);
     if (!n.answer && left <= T.peril.ask) {
@@ -30,8 +30,10 @@ export class Perils {
       if (did) { n.answer = 'clear'; n.at = n.t; this.tell('clear'); }
       else if (left <= 0) { n.answer = 'hit'; n.at = n.t; this.tell('hit'); const c = s.chases.find(c => c.id === q.chase); if (c) c.s = Math.min(c.u - (c.chase.reach ?? 1.5) - T.peril.near, c.s + T.peril.gain); s.hurt(q.damage * s.ease, n.p); }
     }
-    if (n.t > q.secs + T.peril.after) this.now = null;
+    if (n.t > q.secs + T.peril.after * (q.kind === 'brink' ? 1.4 : 1)) this.now = null;
   }
+  /** Where the ground ends before him, at a `brink`: on the line he will leave it by. */
+  lip(n: Going): V3 { const fx = -Math.sin(n.yaw), fz = -Math.cos(n.yaw), on = (n.p.x - n.from.x) * fx + (n.p.z - n.from.z) * fz, x = n.p.x - fx * on, z = n.p.z - fz * on, y = n.from.y; let d = 0; while (d < 16 && (this.s.world.ground(x + fx * d, z + fz * d, y + 1, 0.1)?.y ?? -9) > y - 1) d += 0.25; return { x: x + fx * d, y, z: z + fz * d }; }
   private tell(phase: 'start' | 'clear' | 'hit') { const n = this.now!; this.s.emit({ t: 'peril', p: { ...n.p }, id: n.peril.id, kind: n.peril.kind, phase }); }
   /** Nothing else springs at him while one of these is coming. */
   get busy() { return !!this.now && this.left > -0.4; }

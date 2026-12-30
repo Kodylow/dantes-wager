@@ -1,0 +1,11 @@
+{
+ "sources": [
+  {
+   "title": "Solved blood and air",
+   "author": "Inferno",
+   "url": "tools/solve",
+   "licence": "ours"
+  }
+ ],
+ "changes": "Our own particle and smoke solvers (tools/solve/blood.py on NVIDIA Warp, Apache-2.0; tools/solve/puff.py on PyTorch), run on a rented card."
+}
