@@ -4,7 +4,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'; import { spawn, spawnSync } from 'node:child_process'; import { openGame } from './lab/page.mjs';
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }, dry = a.includes('--dry'), fps = +opt('fps', 30), out = opt('out', 'shots/ways'), want = a[0] && !a[0].startsWith('--') ? a[0].split(',') : ['storm'];
 const { page, errors, load, close } = await openGame({ port: +opt('port', 5495), width: +opt('w', 960) }); mkdirSync(out, { recursive: true });
-const LEVEL = { storm: 'lust', walls: 'lust' };
+const LEVEL = { storm: 'lust', walls: 'lust', leap: 'wood', dash: 'wood', verge: 'wood' };
 for (const id of want) {
   if (!await load(LEVEL[id])) break;
   if (opt('tune')) await page.evaluate(t => { window.__tune = t; }, JSON.parse(opt('tune')));
@@ -42,6 +42,16 @@ for (const id of want) {
         if (P.state === 'ground' && P.p.y > 12) { up = 1; off = t; return { ...NO }; }
         if (t < 0.5) return { ...NO }; if (W) { d = Math.atan2(-W.nx, -W.nz); return go({ jump: s.tick - wt >= (T.kick ?? 27) && s.tick - wt < (T.kick ?? 27) + 4 }); }
         if (P.state === 'ground') return go({ jump: t > (T.go ?? 1.52) && t < (T.go ?? 1.52) + 0.09 }); const a = s.tick - air, l = kicked ? T.l2 ?? 16 : T.l1 ?? 18; if (P.state === 'air') return go({ jump: a >= l && a < l + 6 || a >= l + 12 && (a - l) % 8 < 4 }); return go();
+      };
+    }
+    if (id === 'leap' || id === 'dash' || id === 'verge') { // Up to the lip, a look down, and over; `dash`: at a run, and still running at the bottom; `verge`: a drop with nothing under it.
+      const T = window.__tune ?? {}, { brink } = await import('/src/sim/offer.ts'), l = s.level.leaps[T.n ?? 0], b = brink((x, z, y) => s.world.ground(x, z, y), l), back = T.back ?? (id === 'verge' ? 0 : 3.6), d = b.dir, q = id === 'verge' ? { x: -d.z, z: d.x } : d; for (const e of s.enemies) { e.state = 'dead'; e.hp = 0; e.p.y -= 90; }
+      for (const t of s.level.triggers) s.fired.add(t.id); put({ x: b.p.x - q.x * back - (id === 'verge' ? d.x * 2.6 : 0), y: b.p.y, z: b.p.z - q.z * back - (id === 'verge' ? d.z * 2.6 : 0) }, Math.atan2(-q.x, -q.z)); g.rail.snap(P.p, P.yaw); let at = -1;
+      window.__hands = () => {
+        const t = s.time - window.__t0, go = { ...NO, mx: q.x, mz: q.z }; if (id === 'verge') return t > 0.4 && t < 3 && !s.verge && P.state === 'ground' && s.world.ground(P.p.x + q.x * 0.6, P.p.z + q.z * 0.6, P.p.y + 0.4) ? { ...go, mx: q.x * 0.4, mz: q.z * 0.4 } : { ...NO };
+        if (id === 'dash') return t < 0.5 ? { ...NO } : { ...go, sprint: true, jump: P.state === 'ground' && !!s.brink?.ready && !P.tumble && Math.round(t * 60) % 6 < 2 };
+        if (P.state === 'ground' && at < 0 && t > 0.4 && t < 1.9) { const x = b.p.x - d.x * 0.35 - P.p.x, z = b.p.z - d.z * 0.35 - P.p.z, l = Math.hypot(x, z); return l > 0.25 ? { ...NO, mx: x / l * 0.5, mz: z / l * 0.5 } : { ...NO }; }
+        if (P.state === 'dive') at = t; if (P.nest > (T.lie ?? 1)) return go; if (t > 3.6 && at < 0) return { ...NO, jump: Math.round(t * 60) % 6 < 2 }; return at > 0 && P.state !== 'dive' && t - at < 1.6 ? { ...go, mx: d.x * 0.5, mz: d.z * 0.5 } : { ...NO };
       };
     }
     window.__t0 = s.time; const read = g.ctl.read.bind(g.ctl); g.ctl.read = () => window.__hands(); void read; void wind;

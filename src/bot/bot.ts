@@ -98,7 +98,7 @@ export class Bot {
       return;
     }
     const pr = s.prompt(); if (wp.mode === 'interact' && pr && !pr.lie) { inp.mx = inp.mz = 0; inp.interact = this.n % 20 < 2; return; }
-    if (wp.mode === 'leap') { inp.jump = s.level.leaps.some(l => inZone(P.p, l.zone)) && this.n % 12 === 0; inp.sprint = !inp.jump; return; }
+    if (wp.mode === 'leap') { const l = s.level.leaps.filter(l => inZone(P.p, l.zone)).sort((a, b) => hdist(a.to, wp.p) - hdist(b.to, wp.p))[0]; if (l?.by) { const x = l.by.x - P.p.x, z = l.by.z - P.p.z, r = Math.hypot(x, z) || 1; inp.mx = x / r; inp.mz = z / r; } inp.jump = !!l && this.n % 12 === 0; inp.sprint = !inp.jump; return; }
     if (wp.mode === 'gust' && (P.state === 'ground' || P.state === 'parry')) {
       // Ground a long way below the lip is a fall, not a floor.
       const w = s.windAt(P.p), blows = w.x * dx + w.z * dz > 0, lip = (k: number) => { const g = s.world.ground(P.p.x + inp.mx * k, P.p.z + inp.mz * k, P.p.y + 0.5); return !g || g.y < P.p.y - 5; };

@@ -1,4 +1,4 @@
-import type { Action, Chase, DeathCause, EnemySpawn, EnemyState, Hazard, HazardPhase, Input, IreBand, Level, Lost, MoveKind, PlayerState, Siege, SimEvent, SimpleEvent, Solid, Strikes, Surface, Trigger, V3, Verb, Wind } from './types.ts';
+import type { Action, Chase, DeathCause, EnemySpawn, EnemyState, Hazard, HazardPhase, Input, IreBand, Leap, Level, Lost, MoveKind, PlayerState, Siege, SimEvent, SimpleEvent, Solid, Strikes, Surface, Trigger, V3, Verb, Wind } from './types.ts';
 import { Known } from './known.ts';
 import { World, type Face } from './world.ts';
 import { Guardians } from './guardians/index.ts';
@@ -25,6 +25,7 @@ import { executionOf } from './combat/executions/index.ts';
 import { heroMove, quickOf, type FinishId, type Hit, type React, type Side } from './combat/moves.ts';
 import { Flight } from './flight.ts';
 import type { WayId } from './ways.ts';
+import { brink, clearFall, FAITH, faith, falling, meant, outward, reached } from './offer.ts';
 import { Soar, type OnWall, type Soaring } from './soar.ts';
 import { Rites } from './arsenal/keeper.ts';
 import { Calling } from './warrior/calling.ts';
@@ -34,9 +35,9 @@ import { Boons } from './book/boons.ts';
 
 export interface Player {
   p: V3; vel: V3; yaw: number; state: PlayerState; t: number; hp: number; ire: number; wrath: number;
-  move: { kind: MoveKind; from: V3; to: V3; dur: number; arc: number; on: Solid | null } | null;
+  move: { kind: MoveKind; from: V3; to: V3; dur: number; arc: number; on: Solid | null; /** How a fall of faith bends: see `falling`. */ bend?: number; by?: V3; /** How he comes down from it, made up in the last half second by whether he is still steering: over his shoulder and out running, or on his back in the heap. */ out?: 'roll' | 'lie' } | null;
   climb: { s: Solid; nx: number; nz: number } | null;
-  combo: number; attackHit: boolean; assisted: boolean; dive: V3 | null; /** The stream of air ridden, and how far leaned across it: -1 to 1. */ stream: string | null; lean: number; sinceHurt: number; inWind: boolean;
+  combo: number; attackHit: boolean; assisted: boolean; dive: V3 | null; /** Seconds he has lain in the heap he leapt into (state `dive`, no `move`): 0 when he does not. And seconds left of rolling out of one. */ nest: number; tumble: number; /** The stream of air ridden, and how far leaned across it: -1 to 1. */ stream: string | null; lean: number; sinceHurt: number; inWind: boolean;
   /** In the air: whether he judged this jump by hand and from what height, the speed gained by falling faster than the world does, whether a dash is left, and seconds of the one under way. */
   air: { hand: boolean; from: number; extra: number; ready: boolean; dash: number; /** The second leap is his to use, the wall he runs on, and the last thing he did up there. */ leap: boolean; wall: OnWall | null; soar: Soaring; /** Seconds left of having been flung by the wind, and whom he stoops on. */ fling: number; stoop: string | null };
   /** The one blow in each fight that does not kill him: whether it has been, how long there has been peace, and the dead since. */
@@ -207,7 +208,7 @@ export class Sim {
     const under = this.world.ground(snap.p.x, snap.p.z, snap.p.y + 0.5); return !!under && under.y > snap.p.y - 3 && !this.world.blocked(snap.p.x, snap.p.y + T.step + 0.1, snap.p.z, 0.2, 1);
   }
   private freshPlayer(): Player {
-    return { p: { ...this.cp.p }, vel: v(), yaw: this.cp.yaw, state: 'air', t: 0, hp: T.hp, ire: 20, wrath: 0, move: null, climb: null, combo: 0, attackHit: false, assisted: false, dive: null, stream: null, lean: 0, sinceHurt: 99, inWind: false, air: { hand: false, from: 0, extra: 0, ready: true, dash: 0, leap: true, wall: null, soar: '', fling: 0, stoop: null }, last: { spent: false, quiet: 0, kills: 0 }, on: null, surface: null, sink: 0, cold: 0, act: null, fin: null, pain: null, lock: null, guard: T.block.most, still: 0, edge: 0, met: null, hand: null, sinceGuard: 99, sinceDodge: 99, plunge: false, sky: null, streak: { n: 0, t: 0, tier: 0, best: this.player?.streak.best ?? 0 }, weapon: this.player?.weapon ?? 'blade', ask: null, lastHit: null };
+    return { p: { ...this.cp.p }, vel: v(), yaw: this.cp.yaw, state: 'air', t: 0, hp: T.hp, ire: 20, wrath: 0, move: null, climb: null, combo: 0, attackHit: false, assisted: false, dive: null, nest: 0, tumble: 0, stream: null, lean: 0, sinceHurt: 99, inWind: false, air: { hand: false, from: 0, extra: 0, ready: true, dash: 0, leap: true, wall: null, soar: '', fling: 0, stoop: null }, last: { spent: false, quiet: 0, kills: 0 }, on: null, surface: null, sink: 0, cold: 0, act: null, fin: null, pain: null, lock: null, guard: T.block.most, still: 0, edge: 0, met: null, hand: null, sinceGuard: 99, sinceDodge: 99, plunge: false, sky: null, streak: { n: 0, t: 0, tier: 0, best: this.player?.streak.best ?? 0 }, weapon: this.player?.weapon ?? 'blade', ask: null, lastHit: null };
   }
   freshEnemy(s: EnemySpawn): Enemy {
     const common = (s.rank ?? (T.common.hp[s.kind] ? this.level.foes : 'elite') ?? 'elite') === 'common', hp = common ? T.common.hp[s.kind] ?? 40 : T.enemy[s.kind].hp;
@@ -276,7 +277,7 @@ export class Sim {
     if (this.level.winds.length) { const w = this.windAt(P.p); if (w.x || w.z) this.lastGust = { w, t: this.time }; }
     if (P.sinceGuard > T.block.rest) P.guard = Math.min(T.block.most, P.guard + T.block.back * DT); if (P.lock && !this.fight.foe(P.lock)) P.lock = null; if (this.take('lock')) this.fight.lock(); if (inp.swap && P.lock) this.fight.shift(inp.swap);
     if (!frozen) { this.movePlayer(inp); this.grasp.tick(!!inp.hand, () => this.freehand() && this.take('hand')); if (this.held.interact && this.fight.kneeling()) this.buf.interact = 0; this.fight.judge(this.held.interact); }
-    this.terrain();
+    if (P.tumble > 0) P.tumble = Math.max(0, P.state === 'ground' ? P.tumble - DT : 0); this.look(); this.terrain();
     this.anger();
     this.fight.count();
     this.fight.debts(); this.fight.foes(); this.rites.step(); this.warrior.step(); this.calling.step(); this.rivals.step();
@@ -298,7 +299,7 @@ export class Sim {
   private take(b: Btn) { if (this.buf[b] > 0) { this.buf[b] = 0; return true; } return false; }
   /** What was pressed while he could not yet do it is still wanted, for so many seconds more. */
   keeps(secs: number) { for (const b of ['attack', 'heavy'] as const) if (this.buf[b] > 0) this.buf[b] = Math.max(this.buf[b], secs + 3 * DT); }
-  set(s: PlayerState) { const P = this.player; if (P.sky) { P.sky = null; P.act = null; } P.state = s; P.t = 0; this.fight.close.on = null; P.air.hand = false; P.air.dash = 0; P.air.wall = null; P.air.soar = ''; P.air.fling = 0; P.air.stoop = null; if (s !== 'air') { P.air.ready = P.air.leap = true; this.height.land(); } }
+  set(s: PlayerState) { const P = this.player; if (P.sky) { P.sky = null; P.act = null; } P.state = s; P.t = 0; this.fight.close.on = null; P.air.hand = false; P.air.dash = 0; P.air.wall = null; P.air.soar = ''; P.air.fling = 0; P.air.stoop = null; if (s !== 'dive') P.nest = 0; if (s !== 'air') { P.air.ready = P.air.leap = true; this.height.land(); } }
   /** Going through the air too fast to be touched. */
   get dashing() { const P = this.player; return P.state === 'air' && P.air.dash > T.dash.secs - T.dash.safe; }
   /** When the one blow that spares him comes round again. */
@@ -403,7 +404,7 @@ export class Sim {
     if (P.sink > T.mire.held) this.buf.jump = this.buf.dodge = 0;
     switch (P.state) {
       case 'move': return this.scripted();
-      case 'dive': return this.diving();
+      case 'dive': return this.diving(dx, dz);
       case 'climb': return this.climbing(inp, dx, dz);
       case 'fly': return this.flight.step(inp, dx, dz, b => this.take(b));
       case 'finish': this.fight.finishing(); if (!this.fight.freed || (P.state as PlayerState) !== 'finish') return; if (!this.buf.attack && !this.buf.heavy && !this.buf.dodge && !((inp.mx || inp.mz) && quickOf(P.fin!.id))) return; this.fight.leave(); this.set('ground'); break;
@@ -426,7 +427,10 @@ export class Sim {
       const late = this.fight.freed ? 0 : this.jarred && cut ? cut.dur - DT * 1.5 : 0, at = this.fight.freed ? 99 : P.act?.t ?? 0, heavy = this.buf.heavy > 0 && (!cut || at >= Math.max(cut.heavy, late)), light = !heavy && this.buf.attack > 0 && (!cut || at >= Math.max(cut.light, late));
       if ((heavy || light) && this.warrior.soon) { const b = heavy ? 'heavy' : 'attack'; this.buf[b] = Math.max(this.buf[b], 2 * DT); } else if (heavy || light) { this.buf.heavy = this.buf.attack = 0; const sneak = P.state === 'ground' ? this.takedown() : null; if (sneak) { if (this.fight.quietly(sneak)) return; this.pounce(sneak); } else if ((P.state === 'guard' || inp.parry && !!cut?.lets) && this.warrior.far(heavy, dx, dz)) return; else this.fight.begin(heavy, dx, dz, inp.sprint); if ((P.state as PlayerState) === 'move') return; }
     }
-    if (P.state === 'ground' && this.fight.close.step(dx, dz)) { /* he is on his way to a man */ }
+    if (this.vow && P.state !== 'ground') this.vow = null;
+    if (this.vow) { const v = this.vow, o = outward(v.to), x = o.x - P.p.x, z = o.z - P.p.z; if ((dx || dz) && x * dx + z * dz < -0.3 * Math.hypot(x, z)) this.vow = null; else if (!this.runUp(v.to, v.t)) { this.dive(v.to.to, v.to.by); return; } }
+    if (this.vow) { /* he is on his way to the brink */ }
+    else if (P.state === 'ground' && this.fight.close.step(dx, dz)) { /* he is on his way to a man */ }
     else if (P.state === 'ground') {
       const f = this.surfaceAt(P.p), ice = f?.kind === 'ice', slow = (f ? f.slow ?? (f.kind === 'mire' ? T.mire.slow : f.kind === 'river' ? T.river.slow : 1) : 1) * (1 - P.cold * T.cold.slow) * (1 - P.sink * 0.6) * (P.hand ? T.hand.pace : 1) * (1 - Math.min(0.5, (this.matter.current(P.p)?.deep ?? 0) * 0.7)) * (this.matter.mud(P.p) ? MATTER.mud.hero : 1) * this.rites.arsenal.slow('hero');
       const held = inp.sprint ? undefined : this.fight.foe(P.lock), sp = (inp.sprint ? T.sprint : held ? T.lock.walk : T.walk) * slow, acc = (ice ? dx || dz ? T.ice.accel : T.ice.brake : T.accel) * DT;
@@ -458,6 +462,7 @@ export class Sim {
         P.vel.x += w.x * DT; P.vel.z += w.z * DT; P.vel.y += w.y * DT;
       }
       if (this.coyote <= 0 && this.buf.jump > 0 && P.t > 0.05 && this.ways.has('leap') && this.weighed(P.p)) this.height.refuse();
+      if (this.left < T.faith.late && this.buf.jump > 0) { const l = this.faithful(dx, dz); if (l) { this.buf.jump = 0; this.dive(l.to, l.by); return; } }
       if (this.coyote > 0 && this.take('jump')) this.jump(dx, dz, inp.sprint); else if (this.buf.jump > 0 && (this.has('leap') || this.has('walls')) && P.t > 0.05 && this.height.press(dx, dz, inp.sprint)) this.buf.jump = 0;
       if (this.buf.judge > 0 && P.t > 0.1 && this.can('attack')) { this.buf.judge = 0; this.rites.judge(); }
       // Out of the air, blade first.
@@ -468,8 +473,8 @@ export class Sim {
       if ((ax || az) && this.regrab <= 0 && this.grab(ax, az)) return;
       if (h > 1) P.yaw = turn(P.yaw, yawOf(P.vel.x, P.vel.z), T.turn * DT);
     } else if ((P.state as PlayerState) === 'guard') { const e = this.fight.foe(P.lock) ?? this.fight.target(0, 0, 5), k = T.block.walk; P.vel.x = approach(P.vel.x, dx * k * mag, 40 * DT); P.vel.z = approach(P.vel.z, dz * k * mag, 40 * DT); if (e) P.yaw = turn(P.yaw, yawOf(e.p.x - P.p.x, e.p.z - P.p.z), 9 * DT); }
-    else if (P.state === 'parry' || P.state === 'hurt') { P.vel.x *= 0.86; P.vel.z *= 0.86; /* a blow lays him down at a brink, never over it */ const l = Math.hypot(P.vel.x, P.vel.z); if (P.state === 'hurt' && l > 0.2) this.brink({ x: P.vel.x / l, z: P.vel.z / l }); }
-    else if (P.state === 'dodge') { const l = Math.hypot(P.vel.x, P.vel.z); if (l > 1) this.brink({ x: P.vel.x / l, z: P.vel.z / l }); const k = P.t > 0.28 ? 0.86 : 0.985; P.vel.x *= k; P.vel.z *= k; }
+    else if (P.state === 'parry' || P.state === 'hurt') { P.vel.x *= 0.86; P.vel.z *= 0.86; /* a blow lays him down at a brink, never over it */ const l = Math.hypot(P.vel.x, P.vel.z); if (P.state === 'hurt' && l > 0.2) this.lip({ x: P.vel.x / l, z: P.vel.z / l }); }
+    else if (P.state === 'dodge') { const l = Math.hypot(P.vel.x, P.vel.z); if (l > 1) this.lip({ x: P.vel.x / l, z: P.vel.z / l }); const k = P.t > 0.28 ? 0.86 : 0.985; P.vel.x *= k; P.vel.z *= k; }
     this.integrate();
   }
 
@@ -482,6 +487,8 @@ export class Sim {
     }
   }
   private integrate() {
+    // He has just given himself to a leap of faith: the lip he goes from is no longer his ground, and its edge must not turn the leap into a plain fall.
+    if (this.player.state === 'dive') return;
     const P = this.player, grounded = P.state !== 'air', prevY = P.p.y;
     if (grounded) {
       const w = this.windAt(P.p), f = this.surfaceAt(P.p), run = this.matter.current(P.p), flow = f?.kind === 'river' ? f.flow : run ? { x: run.x * Math.min(0.6, run.deep), z: run.z * Math.min(0.6, run.deep) } : undefined; P.inWind = !!(w.x || w.z);
@@ -517,9 +524,8 @@ export class Sim {
 
   private jump(dx: number, dz: number, sprint: boolean) {
     const P = this.player;
-    for (const l of this.level.leaps) if (inZone(P.p, l.zone)) {
-      this.dive(l.to); return;
-    }
+    // He looks for the leap of faith he faces, runs up to the brink of it if he stands back from it, and goes.
+    const l = this.faithful(dx, dz); if (l) { if (P.state === 'ground' && this.runUp(l, 0)) return; this.dive(l.to, l.by); return; }
     if (this.flight.enter(true)) return;
     if ((dx || dz) && this.assist(dx, dz, true)) return;
     const m = P.on && P.state === 'ground' ? this.moverOf(P.on.id) : undefined;
@@ -569,7 +575,7 @@ export class Sim {
   catchWall(dx: number, dz: number, take = false): boolean { const h = Math.hypot(dx, dz) || 1, f = this.can('climb') ? this.world.face(this.player.p, dx / h, dz / h, T.grabReach) : null; if (!f?.s.climb) return false; if (take) this.attach(f); return true; }
   private script(kind: MoveKind, to: V3, dur: number, arc: number, on: Solid | null = null) {
     const P = this.player; P.move = { kind, from: { ...P.p }, to, dur, arc, on }; P.vel = v(); P.climb = null; this.set('move');
-    this.at(kind === 'takedown' ? 'takedown' : kind === 'vault' || kind === 'hop' ? 'vault' : kind === 'mantle' ? 'mantle' : 'grab');
+    this.at(kind === 'emerge' ? 'emerge' : kind === 'takedown' ? 'takedown' : kind === 'vault' || kind === 'hop' ? 'vault' : kind === 'mantle' ? 'mantle' : 'grab');
   }
   private standAt(f: Face, inset: number): V3 { const P = this.player, k = f.dist + inset; return { x: P.p.x - f.nx * k, y: f.top, z: P.p.z - f.nz * k }; }
   clear(p: V3) { return !this.world.blocked(p.x, p.y + 0.02, p.z, 0.25, 1.6); }
@@ -648,15 +654,46 @@ export class Sim {
     P.p.x = lerp(m.from.x, m.to.x, h); P.p.z = lerp(m.from.z, m.to.z, h); P.p.y = lerp(m.from.y, m.to.y, y) + Math.sin(u * Math.PI) * m.arc;
     if (u >= 1) { P.p = { ...m.to }; P.move = null; P.on = m.on; this.set('ground'); }
   }
-  dive(to: V3) {
-    const P = this.player; if (P.state === 'dead') return; P.climb = null; P.on = null; P.assisted = false;
-    P.dive = { ...to }; P.move = { kind: 'vault', from: { ...P.p }, to: { ...to }, dur: Math.max(0.9, Math.sqrt(2 * Math.max(1, P.p.y - to.y) / T.gravity) * 1.15), arc: 0, on: null };
-    P.yaw = yawOf(to.x - P.p.x, to.z - P.p.z); this.set('dive'); this.at('dive');
+  /** The leap of faith near him, or null. `k`: 0 to 1 as he comes up to where he can go from. `ready`: a press of jump now is that leap. `p` and `dir`: the lip and the way out over it, unless the ledge itself moves. Whatever shows him the leap reads this, so that sign and rule are one. */
+  brink: { leap: Leap; to: V3; k: number; ready: boolean; p: V3 | null; dir: { x: number; z: number } } | null = null;
+  /** 0 to 1: he stands still at a deadly edge with his face to it, and no leap is there. */ verge = 0;
+  private lips = new Map<Leap, ReturnType<typeof brink>>(); private left = Infinity; private had: Leap | null = null;
+  /** The leap a press would make. It may come a little before he is there, while he runs at it, and a little after he has walked off the edge. */
+  private faithful(dx = 0, dz = 0): Leap | null {
+    const P = this.player, F = T.faith, d = meant(this, dx, dz), leaps = this.level.leaps; if (!leaps.length) return null; if (P.state === 'air') { const l = this.left < F.late ? this.had : null; if (!l) return null; const o = outward(l), x = o.x - P.p.x, z = o.z - P.p.z; return x * d.x + z * d.z > FAITH.cone * Math.hypot(x, z) ? l : null; }
+    const here = faith(leaps, P.p, d, F.near); if (here) return here; const x = P.p.x + P.vel.x * F.soon, z = P.p.z + P.vel.z * F.soon, g = Math.hypot(P.vel.x, P.vel.z) > 1 ? this.world.ground(x, z, P.p.y + T.step) : null; return g && Math.abs(g.y - P.p.y) < 1 ? faith(leaps, { x, y: g.y, z }, d, F.near) : null;
   }
-  private diving() {
-    const P = this.player, m = P.move!, u = Math.min(1, P.t / m.dur);
-    P.p.x = lerp(m.from.x, m.to.x, u); P.p.z = lerp(m.from.z, m.to.z, u); P.p.y = lerp(m.from.y, m.to.y, u * u) + Math.sin(Math.min(1, u * 1.6) * Math.PI) * 1.1 * (1 - u);
-    if (u >= 1) { P.p = { ...m.to }; P.move = null; P.dive = null; P.vel = v(); this.set('ground'); this.at('splash'); }
+  /** What stands before him, once a tick. */
+  private look() {
+    const P = this.player, F = T.faith, free = !this.cutscene && P.sink <= 0.3 && this.can('jump'); this.left = P.state === 'ground' ? 0 : P.state === 'air' && !P.air.hand && !P.air.soar && !P.assisted && !(P.air.fling > 0) ? this.left + DT : Infinity; this.brink = null;
+    const f = fwd(P.yaw), afoot = P.state === 'ground' && free; if (free && (afoot || P.state === 'air' && this.left < F.late)) {
+      const now = this.faithful(); if (afoot) this.had = now; const near = now ? { leap: now, d: 0 } : afoot ? reached(this.level.leaps, P.p, f, F.see) : null;
+      if (near) { const l = near.leap; let lip = this.lips.get(l); if (lip === undefined) this.lips.set(l, lip = brink((x, z, y) => this.world.ground(x, z, y), l)); const o = outward(l), x = o.x - P.p.x, z = o.z - P.p.z, h = Math.hypot(x, z) || 1; this.brink = { leap: l, to: l.to, k: 1 - clamp(near.d / F.see, 0, 1), ready: !!now, p: lip?.p ?? null, dir: lip?.dir ?? { x: x / h, z: z / h } }; }
+    }
+    let deep = false; if (afoot && !this.brink && !this.inCombat && Math.hypot(P.vel.x, P.vel.z) < 0.6) { const g = this.world.ground(P.p.x + f.x * 0.7, P.p.z + f.z * 0.7, P.p.y + T.step, 0.05); deep = (!g || P.p.y - g.y > F.deep) && this.world.ray({ ...P.p, y: P.p.y + 1 }, { x: P.p.x + f.x * 1.2, y: P.p.y + 1, z: P.p.z + f.z * 1.2 }) >= 1; } this.verge = approach(this.verge, deep ? 1 : 0, DT * 3.5);
+  }
+  /** The leap he has said yes to and is running up to. A blow, or a step the other way, and he thinks better of it. */ vow: { to: Leap; t: number } | null = null;
+  /** One stride towards the brink. False: this is the place to go from. */
+  private runUp(l: Leap, t: number): boolean {
+    const P = this.player, o = outward(l), x = o.x - P.p.x, z = o.z - P.p.z, d = Math.hypot(x, z), f = { x: x / (d || 1), z: z / (d || 1) }, g = this.world.ground(P.p.x + f.x * 0.55, P.p.z + f.z * 0.55, P.p.y + T.step, 0.05);
+    if (d < 1.5 || t > T.faith.most || !g || g.y < P.p.y - 0.9 || this.world.face(P.p, f.x, f.z, 0.6) || t > 0.2 && Math.hypot(P.vel.x, P.vel.z) < 1) { this.vow = null; return false; }
+    this.vow = { to: l, t: t + DT }; P.vel.x = approach(P.vel.x, f.x * T.sprint, T.accel * DT); P.vel.z = approach(P.vel.z, f.z * T.sprint, T.accel * DT); P.yaw = turn(P.yaw, yawOf(f.x, f.z), T.turn * DT); return true;
+  }
+  dive(to: V3, by?: V3) {
+    const P = this.player; if (P.state === 'dead') return; P.climb = null; P.on = null; P.assisted = false;
+    P.dive = { ...to }; P.move = { kind: 'vault', from: { ...P.p }, to: { ...to }, dur: Math.max(0.9, Math.sqrt(2 * Math.max(1, P.p.y - to.y) / T.gravity) * 1.15), arc: 0, on: null, by, bend: by ? 1 : clearFall(p => this.world.blocked(p.x, p.y + 0.3, p.z, 0.25, 1.2), P.p, to) }; this.vow = null;
+    P.yaw = yawOf((by ?? to).x - P.p.x, (by ?? to).z - P.p.z); this.set('dive'); this.at('dive');
+  }
+  private diving(dx: number, dz: number) {
+    const P = this.player, m = P.move, F = T.faith; if (!m) { P.nest += DT; if (P.nest > F.lie || P.nest > F.still && (dx || dz || (['jump', 'attack', 'heavy', 'dodge', 'parry'] as const).some(b => this.buf[b] > 0))) this.emerge(dx, dz); return; }
+    const u = Math.min(1, P.t / m.dur), f = fwd(P.yaw); P.p = falling(m.from, m.to, u, m.bend, m.by); if (!m.out && P.t > m.dur - F.turn) m.out = dx * f.x + dz * f.z > 0.2 ? 'roll' : 'lie';
+    if (u < 1) return; P.p = { ...m.to }; P.move = null; P.dive = null; P.vel = v(); this.at('splash');
+    if (m.out === 'roll') { P.vel.x = f.x * F.out; P.vel.z = f.z * F.out; this.set('ground'); P.tumble = F.tumble; } else P.nest = DT;
+  }
+  /** Up and out of the heap, the way he pushes, if there is floor there. */
+  private emerge(dx: number, dz: number) {
+    const P = this.player, F = T.faith, f = dx || dz ? { x: dx, z: dz } : fwd(P.yaw), to = { x: P.p.x + f.x * F.step, y: P.p.y, z: P.p.z + f.z * F.step }, g = this.world.ground(to.x, to.z, P.p.y + T.step), ok = g && Math.abs(g.y - P.p.y) < T.step && !this.world.blocked(to.x, g.y, to.z, T.radius, T.height);
+    P.nest = 0; if (dx || dz) P.yaw = yawOf(f.x, f.z); this.script('emerge', ok ? { ...to, y: g.y } : { ...P.p }, F.rise, 0, ok ? g.s : null);
   }
 
   // --- combat ---------------------------------------------------------------
@@ -677,7 +714,7 @@ export class Sim {
     this.script('takedown', { x: e.p.x - (e.p.x - P.p.x) / d * 0.7, y: e.p.y, z: e.p.z - (e.p.z - P.p.z) / d * 0.7 }, 0.45 + Math.max(0, drop) * 0.05, drop > 1 ? 0.8 : 0);
   }
   /** A blow that meets nobody does not carry the hero over an edge. */
-  brink(f: { x: number; z: number }) { const P = this.player, g = this.world.ground(P.p.x + f.x * 0.6, P.p.z + f.z * 0.6, P.p.y + T.step, 0.05); if (!g || g.y < P.p.y - 1.3) P.vel.x = P.vel.z = 0; }
+  lip(f: { x: number; z: number }) { const P = this.player, g = this.world.ground(P.p.x + f.x * 0.6, P.p.z + f.z * 0.6, P.p.y + T.step, 0.05); if (!g || g.y < P.p.y - 1.3) P.vel.x = P.vel.z = 0; }
   addIre(d: number) {
     const P = this.player; if (P.wrath > 0) return; P.ire = clamp(P.ire + d, 0, 100);
     if (P.ire >= 100) { P.wrath = T.ire.wrathDur; this.at('wrath'); }

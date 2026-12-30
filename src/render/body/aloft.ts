@@ -19,13 +19,41 @@ const ARCH: Shape = { at: [-0.62, 1.6, 0.16, 0.6, 1.56, 0.2, -0.2, 0.2, 0.36, 0.
 const ARROW: Shape = { at: [-0.3, 0.86, 0.2, 0.3, 0.84, 0.22, -0.07, 0.09, 0.06, 0.08, 0.13, 0.12], chest: 0.05, head: 0.42, toe: 1.35, curl: 0.55 };
 const THROWN: Shape = { at: [-0.66, 1.72, -0.06, 0.6, 1.5, 0.3, -0.14, 0.52, -0.3, 0.18, 0.2, 0.46], chest: 0.2, head: 0.24, toe: 0.9, curl: 0.12 };
 const LANDS: Shape = { at: [-0.56, 1.46, -0.2, 0.52, 1.3, 0.16, -0.13, 0.3, -0.24, 0.15, 0.2, 0.06], chest: -0.16, head: -0.05, toe: 0.2, curl: 0.2 };
+/** The leap of faith: the arms swept back as he drives off the lip, a cross in the air, folded to go over, flung out on his back in the heap, and up on one hand. */
+const DRIVE: Shape = { at: [-0.42, 0.98, 0.5, 0.42, 0.98, 0.5, -0.09, 0.4, -0.16, 0.1, -0.02, 0.3], chest: 0.12, head: 0.3, toe: 1.0, curl: 0.35 };
+const SWAN: Shape = { at: [-0.87, 1.5, 0.12, 0.87, 1.5, 0.12, -0.05, 0.0, 0.2, 0.08, 0.02, 0.15], chest: 0.38, head: 0.42, toe: 1.35, curl: 0.04 };
+const BALL: Shape = { at: [-0.22, 0.74, -0.42, 0.22, 0.74, -0.42, -0.1, 0.5, -0.32, 0.1, 0.5, -0.28], chest: -0.72, head: -0.5, toe: 0.3, curl: 0.6 };
+const LAID: Shape = { at: [-0.84, 1.36, -0.06, 0.82, 1.48, -0.02, -0.17, 0.1, -0.1, 0.16, 0.26, -0.3], chest: -0.1, head: -0.3, toe: 0.5, curl: 0.25 };
+const RISES: Shape = { at: [-0.4, 0.66, 0.26, 0.34, 1.0, -0.4, -0.14, 0.34, -0.3, 0.13, 0.12, 0.05], chest: -0.4, head: -0.05, toe: 0.2, curl: 0.3 };
+/** Where he is in it. `t` and `dur`: seconds into the fall and all of it; `path`: how steeply he goes down, radians. `nest`: seconds in the heap, `up`: 0 to 1 getting out, `tumble`: 1 to 0 rolling out of it. */
+export interface Faith { t: number; dur: number; turn: number; path: number; nest: number; up: number; tumble: number; rolls: boolean }
+const FLAT = -4.45;
 export class Aloft {
+  /** Metres his hips are lower than they stand. */ low = 0; private made = [0, 0, 0, 0, 0];
+  /** The whole of a leap of faith, on time to the tick, since where and when he lands is known. */
+  faith(k: Skel, o: Pose, F: Faith, dt: number) {
+    const cold = this.on === 0; this.on = 1; this.t += dt; const deep = 0.6, m = this.made, e = 1 - Math.exp(-dt * 11);
+    let goal: number[], tip: number, low: number; const falling = !F.nest && !F.up && !F.tumble;
+    if (falling) {
+      // Off the lip, over it, down the line he falls along with his face to the ground, and over at the last.
+      const last = clamp((F.t - (F.dur - F.turn)) / F.turn), over = last * last * (3 - 2 * last), lie = Math.max(-2.75, -Math.PI / 2 + F.path + 0.18), off = ease(F.t / 0.5), hang = mix(-0.32 * ease(F.t / 0.14), lie, off * ease((F.t - 0.1) / 0.62));
+      tip = mix(hang, FLAT, over); low = deep * ease((last - 0.55) / 0.45); const drive = 1 - ease((F.t - 0.1) / 0.16), ball = Math.sin(Math.PI * clamp(last * 1.12)) ** 0.7, laid = ease((last - 0.62) / 0.38); goal = [drive, Math.max(0, 1 - drive - ball - laid), ball, laid * (F.rolls ? 0.25 : 1), 0]; if (F.rolls) goal[2] = Math.max(goal[2], laid);
+    } else if (F.tumble) { const u = 1 - F.tumble, s = ease(u); tip = mix(FLAT, -TAU, s); low = mix(deep, 0, ease(u * 1.1 - 0.1)) + 0.1 * Math.sin(Math.PI * u); goal = [0, 0, 1 - ease((u - 0.55) / 0.45), 0, ease((u - 0.45) / 0.4)]; }
+    else if (F.up) { const u = F.up; tip = mix(FLAT, -TAU, ease(u * 1.35)); low = mix(deep, 0, ease((u - 0.25) / 0.75)); goal = [0, 0, 0, 1 - ease(u / 0.35), ease(u / 0.35)]; }
+    // The heap takes him in, gives, and bears him up again; then he only breathes.
+    else { const n = F.nest; tip = FLAT + 0.12 * Math.exp(-n * 5) * Math.sin(n * 13); low = deep + 0.3 * Math.exp(-n * 5.5) * Math.sin(Math.min(Math.PI * 3, n * 11)) - 0.008 * Math.sin(n * 2.2); goal = [0, 0, 0, 1, 0]; }
+    const sum = goal.reduce((a, b) => a + b, 0) || 1; goal.forEach((g, i) => { m[i] = cold ? g / sum : m[i] + (g / sum - m[i]) * e * (i === 2 ? 1.6 : 1); }); this.low = low;
+    this.q.setFromAxisAngle(X, tip); const S = [DRIVE, SWAN, BALL, LAID, RISES], T = (f: (s: Shape) => number) => S.reduce((n, s, i) => n + f(s) * m[i], 0) / (m.reduce((a, b) => a + b, 0) || 1), wild = m[1] * clamp((F.t - 0.3) / 1.2);
+    write(o, REST); o[P.ch] = T(s => s.chest); o[P.hd] = T(s => s.head); o[P.curl[0]] = o[P.curl[1]] = T(s => s.curl);
+    for (let i = 0; i < 12; i++) { const n = Math.floor(i / 3), s = this.limb[i], hand = n < 2, j = i % 3, f = 5.1 + n * 1.3 + j * 0.7, gust = (Math.sin(this.t * f * 2.1 + i * 2.4) * 0.6 + Math.sin(this.t * f * 3.7 + i) * 0.4) * wild * (hand ? 0.03 : 0.04), w = T(q => q.at[i]) + gust; if (cold) s.set(w); else s.to(w, hand ? 17 : 14, 0.62, dt); o[(hand ? P.hand[n] : P.foot[n - 2]) + j] = s.x; }
+    for (let i = 0; i < 2; i++) { o[P.fpitch[i]] = T(s => s.toe); o[P.splay[i]] = 0; } o[P.blade] = 0.16; o[P.blade + 1] = -0.98; o[P.blade + 2] = -0.08; attach(k, o, 3, true); o[P.pel + 1] = 0.95 - low; this.cold = true; return o;
+  }
   /** How the whole of him is turned about his hips, in the frame he faces. */ readonly q = new Quaternion(); /** 0 when he is only standing. */ on = 0;
   private pitch = new Spring(); private bank = new Spring(); private limb = Array.from({ length: 12 }, () => new Spring()); private twist = new Spring(); private shape = [0, 0, 0, 0]; private was = { x: 0, y: 0, z: 0 };
   private rolls = 0; private turned = 0; private t = 0; private cold = true; private had = { tuck: false, fling: false };
   /** He goes over once about the way he flies: 1 to the right, -1 to the left. */ spin(way: number) { if (Math.abs(this.rolls - this.turned) < 2) this.rolls += Math.sign(way) * TAU; }
   /** Down again: whatever turn is left dies away as he finds his feet. */
-  rest(dt: number) { if (!this.on) return this.q; this.on = Math.max(0, this.on - dt / 0.16); this.q.slerp(b.identity(), 1 - Math.exp(-dt * 26)); if (!this.on) { this.q.identity(); this.cold = true; } return this.q; }
+  rest(dt: number) { if (!this.on) return this.q; this.low = 0; this.on = Math.max(0, this.on - dt / 0.16); this.q.slerp(b.identity(), 1 - Math.exp(-dt * 26)); if (!this.on) { this.q.identity(); this.cold = true; } return this.q; }
   step(k: Skel, o: Pose, A: Air, dt: number) {
     const h = Math.hypot(A.x, A.z), sp = Math.hypot(h, A.y), first = this.cold; if (first) { this.cold = false; this.pitch.set(0); this.bank.set(0); this.twist.set(0); this.rolls = this.turned = 0; this.shape = [0, 0, 1, 0]; this.was = { x: A.x, y: A.y, z: A.z }; this.had.tuck = A.tuck; this.had.fling = A.fling > 0; } this.on = 1; this.t += dt;
     // What he does with it: folding up and being thrown out of a race are done with a roll.

@@ -49,7 +49,7 @@ function blow(p: Player, get: () => Player['act']) { const drag = new Drag(); le
 /** Dante, between ticks. */
 export function heroNow(p: Player): Player {
   let l = seen.get(p) as Player | undefined; if (l) return l; const still = () => p.still > 0;
-  l = look(p, { t: up, sinceGuard: up, sinceDodge: up, sinceHurt: up }, still, l => { const v = {}, G = ['x', 'y', 'z'] as const; for (const k of G) { const c = new Glide(); Object.defineProperty(v, k, { get: () => c.at(p.vel[k], NOW.tick, NOW.k) }); } Object.defineProperty(l, 'vel', { value: v }); Object.defineProperty(l, 'act', blow(p, part(() => p.act, { t: up }, still).get)); Object.defineProperty(l, 'ask', part(() => p.ask, { t: up }, still)); Object.defineProperty(l, 'hand', part(() => p.hand, { t: up }, still)); });
+  l = look(p, { t: up, nest: o => o.nest > 0 ? 1 : 0, tumble: o => o.tumble > 0 ? -1 : 0, sinceGuard: up, sinceDodge: up, sinceHurt: up }, still, l => { const v = {}, G = ['x', 'y', 'z'] as const; for (const k of G) { const c = new Glide(); Object.defineProperty(v, k, { get: () => c.at(p.vel[k], NOW.tick, NOW.k) }); } Object.defineProperty(l, 'vel', { value: v }); Object.defineProperty(l, 'act', blow(p, part(() => p.act, { t: up }, still).get)); Object.defineProperty(l, 'ask', part(() => p.ask, { t: up }, still)); Object.defineProperty(l, 'hand', part(() => p.hand, { t: up }, still)); });
   seen.set(p, l); return l;
 }
 /** A foe, between ticks. Its own clock runs down to the end of what it is doing, but up once it is dead. */

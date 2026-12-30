@@ -174,7 +174,7 @@ export class Fight {
       v = e ? clamp(gap * share / DT, m.warp ? -1.5 : 0, 1.6 * (m.go.m + m.warp + (e.common ? T.flow.warp + (A.id === 'dash' ? T.flow.rush : 0) : 0)) / span) : m.go.m / span; /* with nobody to reach, a plain step */
       const was = P.vel.x * f.x + P.vel.z * f.z; if (e && u1 < 0.5) v = Math.max(v, Math.min(was - 1.4, Math.max(0, gap) / DT)); // One who comes running does not stop to begin.
     }
-    v = Math.min(v, T.flow.top); P.vel.x = f.x * v; P.vel.z = f.z * v; if (v > 0 || v < 0 && (m as ArmsMove).keep) this.s.brink(v > 0 ? f : { x: -f.x, z: -f.z });
+    v = Math.min(v, T.flow.top); P.vel.x = f.x * v; P.vel.z = f.z * v; if (v > 0 || v < 0 && (m as ArmsMove).keep) this.s.lip(v > 0 ? f : { x: -f.x, z: -f.z });
     const h = m.hits[A.n];
     if (h && (m as ArmsMove).lets && A.t >= h.from && !A.met) s.warrior.let(A.id);
     if (h && A.t >= h.from) {

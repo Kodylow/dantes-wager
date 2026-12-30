@@ -120,6 +120,7 @@ export class Audio {
       case 'mantle': me('mantle'); break;
       case 'grab': me('grab', { db: P.state === 'climb' && P.t > 0.1 ? -4 : 2 }); break;
       case 'land': this.land(e.speed, s, mix); break;
+      case 'emerge': me('splash_soft', { bus: 'foley', db: -9, rate: 1.35, wet: 0.6 }); break;
       case 'splash': me(SPLASH[this.id] ?? 'splash_soft', { bus: 'sfx', wet: 1.4 }); break;
       case 'swing': me(`swing_${P.combo % 3}`, { bus: 'sfx', db: P.wrath > 0 ? 3 : 0 }); me('cloth'); break;
       case 'dodge': me('dodge', { bus: 'sfx' }); break;

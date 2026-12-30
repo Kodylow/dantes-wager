@@ -81,7 +81,7 @@ export class Beds {
     let g = 0, wx = 0, wz = 0; for (const w of s.level.winds) { const k = this.windNow(s, w); if (k > g) g = k; wx -= w.dir.x * k; wz -= w.dir.z * k; } this.gust = g; const from = bearing({ x: 0, y: 0, z: 0 }, m.yaw, { x: wx * 9, y: 0, z: wz * 9 });
     this.gustG.gain.setTargetAtTime(g ** 1.3 * db(5), t, 0.12); this.gustF.frequency.setTargetAtTime(280 + 520 * g, t, 0.18); this.keenG.gain.setTargetAtTime(g * g * db(1), t, 0.2); this.keenF.frequency.setTargetAtTime(480 + 560 * g + Math.sin(this.t * 1.7) * 90 * g, t, 0.25); this.windPan.pan.setTargetAtTime(g > 0.02 ? from.right * 0.5 : 0, t, 0.2);
     // Air past the hood.
-    const fall = P.state === 'dive' && P.move ? Math.min(1, P.t / P.move.dur) : P.state === 'air' ? Math.min(1, Math.max(0, -P.vel.y - 6) / 18) * 0.8 : 0, rush = scene ? 0 : Math.max(P.state === 'dive' ? 0.15 + fall * 0.95 : fall, Math.max(0, sp - 6) * 0.05);
+    const fall = P.state === 'dive' && P.move ? Math.min(1, P.t / P.move.dur) : P.state === 'air' ? Math.min(1, Math.max(0, -P.vel.y - 6) / 18) * 0.8 : 0, rush = scene ? 0 : Math.max(P.state === 'dive' && P.move ? 0.15 + fall * 0.95 : fall, Math.max(0, sp - 6) * 0.05);
     this.rushG.gain.setTargetAtTime(rush ** 1.6 * db(3), t, rush ? 0.06 : 0.05); this.rushF.frequency.setTargetAtTime(350 + 1500 * rush, t, 0.08); this.wrathG.gain.setTargetAtTime(P.wrath > 0 && !scene ? db(-3) : 0, t, 0.2);
     this.coldG.gain.setTargetAtTime(scene ? 0 : P.cold ** 1.5 * db(-16), t, 0.4); this.mireG.gain.setTargetAtTime(scene || P.state === 'dead' ? 0 : P.sink ** 1.3 * db(2), t, 0.15); this.mireF.frequency.setTargetAtTime(1500 - 1000 * P.sink, t, 0.2);
     if ((this.think -= dt) > 0) return; this.think = 0.1;
