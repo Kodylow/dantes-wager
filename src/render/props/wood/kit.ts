@@ -68,12 +68,13 @@ export function plain(m: Mesh) {
 
 // ---- matter ----
 /** What the air of the region is like; life.ts eases these. */
-export const AIRY = { cold: uniform(new Vector3(0.05, 0.07, 0.08)), warm: uniform(new Vector3(0.6, 0.4, 0.2)), thin: uniform(0.012), low: uniform(0.05), floor: uniform(0), dawn: uniform(0.2) };
+export const AIRY = { cold: uniform(new Vector3(0.05, 0.07, 0.08)), warm: uniform(new Vector3(0.6, 0.4, 0.2)), thin: uniform(0.012), low: uniform(0.05), floor: uniform(0), dawn: uniform(0.2), /** Which way the sun stands, and how far it is seen itself (0: only the glow of it, in the north). */ sun: uniform(new Vector3(0, 0.3, -1).normalize()), seen: uniform(0) };
 const vc = attribute('color', 'vec3'), pw = positionWorld, slopes = (t: N, k = 1) => t.xy.mul(2).sub(1).mul(k), toView = (v: N) => cameraViewMatrix.mul(vec4(v, 0)).xyz;
 /** Old wet moss, not lawn: olive, and dark. */
 const MOSS = vec3(0.34, 0.2, 0.62);
 /** The light that comes from all round, brighter from where the sky is open: the wood as Dante sees it on waking, blurred to nothing but light and dark. It is what gives a trunk its shape on the side the sun does not reach. */
-const around = (W: N) => pmremTexture(mirror.texture, W, float(1)).rgb.mul(2.4);
+/** How much of it: little where the bounced light is known point by point. */ export const ROUND = uniform(2.4);
+const around = (W: N, k: N = float(2.4)) => pmremTexture(mirror.texture, W, float(1)).rgb.mul(k);
 /** Slow patches over many metres. */
 const patch = (at: number, scale: number, oct = 3) => mx_fractal_noise_float(vec3(pw.xz.mul(scale).add(at), at * 0.37), oct);
 /** Moss over whatever lies open to the sky: colour, relief and roughness, and how much of it there is. */
@@ -127,10 +128,10 @@ export const soil = (() => {
 export const rock = (() => {
   const m = new MeshStandardNodeMaterial({ side: DoubleSide }), nw = normalWorldGeometry, k = nw.abs().pow(4), w = k.div(k.x.add(k.y).add(k.z).max(1e-4)), slow = mx_fractal_noise_float(pw.mul(0.21), 3), q = readScan('rock', pw, w, slow.mul(0.8).add(0.5), 4.2), d = readScan('rock', pw.add(3.7), w, slow.oneMinus(), 1.15);
   const run = smoothstep(0.02, 0.4, mx_noise_float(pw.mul(vec3(0.9, 0.07, 0.9)))).mul(smoothstep(0.75, 0.4, nw.y)), lum = luminance(q.c), rel = q.g.add(d.g.mul(0.5)), W0 = normalize(nw.add(rel.sub(nw.mul(dot(rel, nw))).mul(1.15)));
-  let c = vc.mul(mix(q.c, vec3(lum), 0.4)).mul(luminance(d.c).mul(0.5).add(0.5)).mul(slow.mul(0.45).add(0.95)).mul(mix(1, 0.42, run)), r = q.r.mul(mix(0.95, 0.66, run));
+  let c = vc.mul(mix(q.c, vec3(lum), 0.4)).mul(luminance(d.c).mul(0.5).add(0.5)).mul(slow.mul(0.45).add(0.95)).mul(mix(1, 0.42, run)), r = q.r.mul(mix(0.95, 0.8, run));
   const ms = mossOn(W0, slow.mul(0.5).sub(0.02), lum.oneMinus().mul(0.6)); c = mix(c, ms.c, ms.k); r = mix(r, 0.95, ms.k);
   const l = lain(float(0.15), float(-0.3)), lie = smoothstep(0.8, 0.95, nw.y).mul(smoothstep(-0.02, 0.2, patch(17, 0.16, 4).add(0.17).sub(lum.sub(0.8).mul(0.3)))), W1 = normalize(nw.add(vec3(l.s.x, 0, l.s.y.negate())));
-  m.colorNode = mix(c, l.c.mul(0.8), lie); m.normalNode = normalize(toView(normalize(mix(W0, W1, lie)))); m.roughnessNode = clamp(mix(r, l.r, lie), 0.2, 1); return m;
+  m.colorNode = mix(c, l.c.mul(0.8), lie); m.normalNode = normalize(toView(normalize(mix(W0, W1, lie)))); m.roughnessNode = clamp(mix(r, l.r, lie), 0.5, 1); return m;
 })();
 /** Still black water. */
 export const water = (() => {
@@ -159,7 +160,7 @@ const crown = (() => {
 /** Whole bare trees as pictures, for those nobody comes near. They turn to the eye. */
 const card = (name: string, foot: number) => {
   const m = new MeshBasicNodeMaterial({ side: DoubleSide }), t = pic(name).c.sample(uv()), E = normalize(cameraPosition.sub(pw)), up = uv().y.mul(foot).fract();
-  m.colorNode = t.rgb.mul(around(normalize(E.add(vec3(0, 0.4, 0)))).mul(1.6).add(LIT.mul(max(dot(E, KEY), 0).mul(0.5).add(0.03)))).mul(up.mul(0.5).add(0.6)).mul(mx_noise_float(pw.xz.mul(0.09)).mul(0.5).add(1)); m.opacityNode = t.a; m.alphaTest = 0.48; return m;
+  m.colorNode = t.rgb.mul(around(normalize(E.add(vec3(0, 0.4, 0)))).mul(1.6).add(LIT.mul(max(dot(E, KEY), 0).mul(0.15).add(0.03)))).mul(up.mul(0.5).add(0.6)).mul(mx_noise_float(pw.xz.mul(0.09)).mul(0.5).add(1)); m.opacityNode = t.a; m.alphaTest = 0.48; return m;
 };
 /** Each picture on its sheet, a metre high (brambles: two wide), foot at the origin. */
 export const bares = () => ([['bare', 0, 0.5, 0.5, 0.5], ['bare', 0.5, 0.5, 0.5, 0.5], ['bare', 0, 0, 0.5, 0.5], ['bare', 0.5, 0, 0.5, 0.5], ...[0, 1, 2, 3].map(i => ['edge-b', i % 2 / 2, i < 2 ? 0.75 : 0.5, 0.5, 0.25] as const), ...[0, 1, 2, 3].map(i => ['edge-p', i / 4, 0, 0.25, 0.5] as const)] as const).map(([n, x, y, w, h], i) => { const g = new BufferGeometry(), e = w / h / 2; g.setAttribute('position', new BufferAttribute(new Float32Array([-e, 0, 0, e, 0, 0, e, 1, 0, -e, 1, 0]), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array([x + 0.002, y + 0.002, x + w - 0.002, y + 0.002, x + w - 0.002, y + h - 0.002, x + 0.002, y + h - 0.002]), 2)); g.setIndex([0, 1, 2, 0, 2, 3]); return [`${n}${i % 4}`, g] as const; });
@@ -232,10 +233,10 @@ export function sprays(rand: () => number, count: number, H = 30) {
 
 // ---- air ----
 /** Colour of the far air along a level direction. The sky meets the ground in this. */
-export const airColour = (d: N): N => { const az = max(d.z.negate(), 0), k = pow(az, 11).mul(AIRY.dawn).mul(smoothstep(-0.25, 0.12, d.y)); return mix(AIRY.cold.mul(pow(az, 2).mul(0.7).add(0.65)), AIRY.warm, clamp(k, 0, 1)); };
+export const airColour = (d: N): N => { /* Mist throws light on, not back: it is brightest towards the sun itself. */ const s = T.vec2(AIRY.sun.x, AIRY.sun.z).normalize(), az = max(mix(d.z.negate(), dot(T.vec2(d.x, d.z), s), AIRY.seen.mul(0.75)), 0), k = pow(az, 11).add(pow(max(dot(d, AIRY.sun), 0), 40).mul(AIRY.seen).mul(0.9)).mul(AIRY.dawn).mul(smoothstep(-0.25, 0.12, d.y)); return mix(AIRY.cold.mul(pow(az, 2).mul(0.7).add(0.65).add(AIRY.seen.mul(0.6))), AIRY.warm, clamp(k, 0, 1)); };
 export const airNode = () => {
   const v = pw.sub(cameraPosition), l = v.length().max(0.01), d = v.div(l), H = float(2.6), y0 = clamp(cameraPosition.y.sub(AIRY.floor).div(H), 0, 9), y1 = clamp(pw.y.sub(AIRY.floor).div(H), 0, 9), dy = y1.sub(y0), e0 = exp(y0.negate()), e1 = exp(y1.negate());
   // Mist that lies: the exact sum of its thickness along the line of sight, heaped and torn by slow noise.
   const sum = mix(e0, e0.sub(e1).div(dy.abs().max(0.02).mul(dy.sign().add(0.001).sign())), smoothstep(0.02, 0.05, dy.abs())), heap = mx_fractal_noise_float(vec3(pw.x.mul(0.055).add(time.mul(0.02)), pw.y.mul(0.16), pw.z.mul(0.055).add(time.mul(0.012))), 2).mul(1.1).add(1).clamp(0.15, 2);
-  /* Never quite whole: what stands far off stays a shade darker than the air, as trees in mist do, and does not become a hole cut in the hill. */ return T.fog(airColour(d), float(0.9).mul(float(1).sub(exp(l.mul(AIRY.thin).add(l.mul(AIRY.low).mul(sum).mul(heap).mul(smoothstep(2, 22, l))).negate()))));
+  /* Never quite whole: what stands far off stays a shade darker than the air, as trees in mist do, and does not become a hole cut in the hill. */ return T.fog(airColour(d), float(0.9).mul(float(1).sub(exp(l.mul(AIRY.thin).mul(/* thin on the fighters, thick behind them, so that the trees stand one behind the other and not as one wall */ smoothstep(14, 60, l).mul(AIRY.seen).mul(2.2).add(1)).add(l.mul(AIRY.low).mul(sum).mul(heap).mul(smoothstep(2, 22, l))).negate()))));
 };

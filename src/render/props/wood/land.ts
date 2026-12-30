@@ -2,8 +2,8 @@ import { BufferAttribute, Color, Group, InstancedMesh, Mesh, Object3D, PlaneGeom
 import type { Solid } from '../../../sim/types.ts';
 import type { Form } from '../../../levels/wood/build.ts';
 import { WOOD } from '../../../levels/wood.ts';
-import { inclined, bole, brake, buttress, crag, cross, fallen, fbm, heave, hewn, incline, limb, Mesher, noise, unit, type Look, type P3 } from './geo.ts';
-import { bark, earth, pit, ray, cold, shaft, stone, water } from './mat.ts';
+import { inclined, bole, brake, buttress, crag, fallen, fbm, heave, hewn, incline, limb, Mesher, noise, unit, type Look, type P3 } from './geo.ts';
+import { bark, earth, pit, ray, shaft, stone, water } from './mat.ts';
 import { Crags, loadCrags, type Dress, type Slab } from './crags.ts';
 import { bares, Beds, coarse, cutter, LITTER, loadKit, sprays, type Plant } from './kit.ts';
 import { field } from '../../elements/field.ts';
@@ -28,7 +28,7 @@ export class Land {
   root = new Group(); parts: Part[] = []; falling = new Map<string, Mesh>(); gates = new Map<string, Mesh>(); boughs = new Map<string, Mesh>(); crowns: { id: string; dead: Mesh; beam: Mesh; leak: Mesh }[] = []; private into: Mesher | null = null;
   private cells = new Map<string, { m: Mesher; mat: Material; x: number; z: number; small: boolean }>();
   private r: () => number; private live: Solid[] = []; private stood: Record<'snag' | 'twisted' | 'boulder' | 'stump', Solid[]> = { stump: [], snag: [], twisted: [], boulder: [] }; /** Fallen trunks, in lengths laid end to end. */ private lain: Plant[] = [];
-  constructor(rand: () => number) { this.r = rand; field.soft = (x, z, y) => this.soft(x, z, y); field.litter = LITTER; this.solids(); for (const q of WOOD.ramps) if (q.w < 4) buttress(this.at(bark, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q); else incline(this.at(earth, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q, LOOK[q.form]!); this.terrain(); this.shafts(); this.pale(); this.crowned(); this.mouth(); for (const c of this.cells.values()) if (c.m.tris) this.add(new Mesh(c.m.build(), c.mat), c.mat !== earth && !c.small, c.small ? 62 : Infinity); this.trees(); }
+  constructor(rand: () => number) { this.r = rand; field.soft = (x, z, y) => this.soft(x, z, y); field.litter = LITTER; this.solids(); for (const q of WOOD.ramps) if (q.w < 4) buttress(this.at(bark, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q); else incline(this.at(earth, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q, LOOK[q.form]!); this.terrain(); this.shafts(); this.crowned(); this.mouth(); for (const c of this.cells.values()) if (c.m.tris) this.add(new Mesh(c.m.build(), c.mat), c.mat !== earth && !c.small, c.small ? 62 : Infinity); this.trees(); }
   /** `small`: things too slight to be missed far off or to throw a shadow worth its cost. */
   private at(mat: Material, x: number, z: number, small = false) { if (this.into) return this.into; const i = Math.round(x / CELL), j = Math.round(z / CELL), k = `${mat.id}:${i}:${j}:${small}`; let c = this.cells.get(k); if (!c) this.cells.set(k, c = { m: new Mesher(), mat, x: i * CELL, z: j * CELL, small }); return c.m; }
   private add(o: Mesh | InstancedMesh, cast: boolean, reach = Infinity) { o.castShadow = cast; o.receiveShadow = true; const s = o instanceof InstancedMesh ? (o.computeBoundingSphere(), o.boundingSphere!) : o.geometry.boundingSphere!; let side = 0; if (!(o instanceof InstancedMesh)) { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox!; side = Math.max(b.min.x, -b.max.x); } this.parts.push({ o, x: s.center.x, z: s.center.z, r: s.radius, reach, side }); this.root.add(o); }
@@ -228,7 +228,13 @@ export class Land {
     // Behind the thorns of the first clearing the wood goes on, tall, and shuts out the rock of the ravine beyond.
     for (const e of [-1, 1]) for (let z = 28; z > -86; z -= 1.9) { const x = e * (34 + r() * 11), q = z + w(2); far[Math.floor(r() * 4)].push({ x, y: Math.max(-0.3, this.height(x, q) - 0.4), z: q, s: 17 + r() * 8, yaw: 0 }); }
     for (const e of [-1, 1]) for (let i = 0; i < 9; i++) { const x = e * (6.9 + i * 1.15 + r() * 0.6), z = 26.1 + w(0.9); bramble[i % 4].push({ x, y: -0.1, z, s: i < 5 ? 4 + r() * 1.6 : 2.8 + r() * 1.6, yaw: 0 }); if (i % 2 === 0) far[(i / 2) % 4].push({ x, y: -0.3, z: z - 0.5, s: 11 + r() * 7, yaw: 0 }); pole[i % 4].push({ x: x + w(1), y: -0.3, z: z + 0.6, s: 13 + r() * 8, yaw: 0 }); }
-    const brakes = [0, 1].flatMap(i => [[`thorn${i}-near`, 34, 5, 9, true], [`thorn${i}-far`, 24, 3, 4, false]] as const).map(([n, a, b, c, d]) => { const m = new Mesher(); brake(m, r, a, b, c, d); return [n, m.build()] as const; });
+    // South of the clearing, behind the thorns and the banks of that lane, tall wood in four rows: a fight turns every way, and no side of it may end in bare sky. Placed by a count of its own, so that chance falls the same for the rest.
+    { let n = 0; const q = () => { const v = Math.sin(++n * 12.9898) * 43758.5453; return v - Math.floor(v); }; for (let row = 0; row < 4; row++) for (let x = -46; x <= 46; x += 2.6) { const X = x + q() * 2, z = 31.5 + row * 6 + q() * 3, s = 15 + row * 2 + q() * 9, k = Math.floor(q() * 4); if (Math.abs(X) < 11.5) continue; (q() < 0.3 ? pole : far)[k].push({ x: X, y: -0.4, z, s, yaw: 0 }); }
+      // And far down that lane, over the mouth it ends in, the tallest of all, so that the way itself closes in trees and not in cloud.
+      for (let x = -26; x <= 26; x += 3.4) far[Math.floor(q() * 4)].push({ x: x + q() * 2, y: -2, z: 122 + q() * 9, s: 30 + q() * 12, yaw: 0 });
+      // On the lane's own banks, 9 m up, and where they end towards the clearing.
+      for (const e of [-1, 1]) for (let i = 0; i < 12; i++) far[Math.floor(q() * 4)].push({ x: e * (7.6 + q() * 2.4), y: 8.6, z: 28.5 + i * 1.7, s: 9 + q() * 7, yaw: 0 }); for (const e of [-1, 1]) for (let i = 0; i < 5; i++) { const x = e * (7 + i * 1.1); bramble[i % 4].push({ x, y: -0.1, z: 26.2 + q() * 0.4, s: 5 + q() * 3, yaw: 0 }); far[i % 4].push({ x: x + q(), y: -0.3, z: 25.7, s: 13 + q() * 6, yaw: 0 }); } }
+    const brakes = [0, 1].flatMap(i => [[`thorn${i}-near`, 34, 5, 9, true], [`thorn${i}-far`, 24, 4, 8, false]] as const).map(([n, a, b, c, d]) => { const m = new Mesher(); brake(m, r, a, b, c, d); return [n, m.build()] as const; });
     const leaves = [0, 1, 2, 3].map(() => sprays(r, 190)), gaps = [0, 1, 2, 3].map(() => sprays(r, 44)); this.root.add(this.beds.root);
     // Either end of an incline is a broken edge too, where the way leaps a gap.
     for (const q of WOOD.ramps) if (q.w >= 9) for (const e of [0, 1]) { const [x, y, z] = this.on(q, 0, e ? Math.hypot(q.b[0] - q.a[0], q.b[2] - q.a[2]) - 0.7 : 0.7); void y; this.dress.push({ s: { id: 'end', c: { x, y: (e ? q.b : q.a)[1] - 0.04 - q.h / 2 - 2, z }, h: { x: q.w / 2, y: q.h / 2 + 2, z: 0.7 }, yaw: Math.atan2(q.b[0] - q.a[0], q.b[2] - q.a[2]) }, held: true, earth: false }); }
@@ -281,14 +287,6 @@ export class Land {
       const d = Math.hypot(86 - x, -252 - z), leak = ray2([x, y + 22, z], [x + (86 - x) / d * 7, -8, z + (-252 - z) / d * 7], 0.7, 1.7); this.root.add(leak);
       beam.visible = false; this.root.add(beam); this.crowns.push({ id, dead, beam, leak });
     }
-  }
-  /** Cold light that finds one way in, over the fallen trunk, and lands before the player's feet. Each sheet stands along the light and is turned to whoever comes from the south. */
-  private pale() {
-    const m = new Mesher(), D = unit([-0.34, 0.6, -0.72]), R = unit(cross(D, [0, 0, 1])); m.uv = [];
-    for (const [x, z, w, l, y] of [[3.4, -9.5, 2.6, 30, 0], [5.2, -11, 1.1, 30, 0], [1.6, -8.2, 0.8, 26, 0], [6.8, -16, 1.5, 30, 0], [-9, -19, 1.3, 28, 0], [-6.5, -34, 2.2, 30, 0], [8.5, -37, 1.4, 30, 0], [-3, -58, 1.8, 30, 0]] as const) {
-      const o = m.pos.length / 3; for (const [u, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { const k = w * (1 - v * 0.35); m.pos.push(x + D[0] * l * v + R[0] * u * k, y + D[1] * l * v + R[1] * u * k, z + D[2] * l * v + R[2] * u * k); m.col.push(1, 1, 1); m.uv.push((u + 1) / 2, v); } m.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
-    }
-    const o = new Mesh(m.build(), cold); this.add(o, false); o.receiveShadow = false; o.renderOrder = 3;
   }
   /** Morning falling through the few gaps it finds. */
   private shafts() {
