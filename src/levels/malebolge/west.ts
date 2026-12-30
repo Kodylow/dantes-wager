@@ -17,10 +17,14 @@ export const WHIRL = '“Three times it made her whirl with all the waters”', 
 const firm = (n: number) => zone(-292, dikeTop(n) + 1.2, dikeZ(n), 130, 2.6, 12.6);
 /** Ditches 6 to 10, near x = -300, and the brink of the well. */
 export function west(k: Build) {
-  // --- 6. Hypocrites: quiet, slow, golden. No fight here. ---
+  // --- 6. Hypocrites: quiet, slow, golden. One fight, with the weight that Catalano has just spoken of (23.100-102). ---
   const f = ditch(6), g = f.floor; k.bed(f, null);
   k.slab(-292, dikeTop(5), f.za + 1, 132, 2, 24);                                                                    // the bank they slid down
   k.go('run', -300, g, -243); k.go('run', -314, g, -241); k.scene('malebolge-friars', -317, g, -241, 10, 30);
+  // One of them turns out of the procession with another before him, and whoever he falls on is crushed. Nothing may stand within 8 m of (-307, -244).
+  k.foe('leaden1', 'umbra', -302, g, -247, 'leaden', { dormant: true, yaw: Math.PI / 2, breed: 'leaden' }); k.foe('friar1', 'umbra', -305, g, -243, 'leaden', { dormant: true, yaw: Math.PI / 2, guise: 'gilded' });
+  k.triggers.push({ id: 'leaden', after: 'malebolge-friars', delay: 0.4, actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'leaden' }] }, { id: 'leaden-down', after: 'leaden', cleared: 'leaden', actions: [{ do: 'heal' }] });
+  k.go('fight', -309, g, -243); k.wait(-311, g, -242, 'leaden-down');
   // "The ruin, that sidelong slopes and at the bottom rises" (23.137-138).
   // It is still coming down. Two courses of rock cross the slope from corner to corner, one after the other, so no side is safe for long.
   for (let i = 0; i < 20; i++) k.slab(-322 - i * 1.2 - 0.6, g + 0.4 * (i + 1), -241.5, 1.2, 10, 0.4 * (i + 1) + 0.5);
@@ -147,14 +151,14 @@ export function west(k: Build) {
   // The far side is shut until the round is done, down to the old footing. Sunk, the wall is the way over.
   k.mover(k.slab(-300, u + 8.6, -386.5, 60, 2.8, 13.8, { skin: 'masonry', id: 'bar-wall' }), [at(0, 0, 0), at(0, -9.4, 0)], { id: 'bar', mode: 'once', speed: 6, off: true });
   k.go('run', -306, u, -364);                                                                                          // on one half, not on the seam: nobody can come back to a point in the air
-  k.foe('sword', 'umbra', -300, u, -380, 'discord');
-  k.foe('half1', 'umbra', -309, u, -376, 'halves', { dormant: true }); k.foe('half2', 'umbra', -291, u, -376, 'half2', { dormant: true });
+  k.foe('sword', 'umbra', -300, u, -380, 'discord', { breed: 'cloven' }); k.foe('sword2', 'umbra', -304, u, -383, 'discord', { breed: 'cloven' });
+  k.foe('half1', 'umbra', -309, u, -376, 'halves', { dormant: true, breed: 'cloven' }); k.foe('half2', 'umbra', -291, u, -376, 'half2', { dormant: true, breed: 'cloven' });
   k.triggers.push({ id: 'halves', cleared: 'discord', actions: [{ do: 'checkpoint' }, { do: 'heal' }, ...sides, { do: 'objective', text: 'What was one is two' }] });
   k.triggers.push({ id: 't-bertran', zone: zone(-292, dikeTop(9) + 2, -390, 132, 6, 5), actions: [{ do: 'cutscene', id: 'malebolge-bertran' }] });
   k.go('fight', -307, u, -371); k.go('fight', -293, u, -371);
   // "By reason that our wounds are closed again, ere any one in front of him repass" (28.41-42). They get up. Hold one half until the round is done.
   for (const [i, x, z] of [[0, -286, -368], [1, -285.6, -375], [2, -290, -382], [3, -287, -383]]) k.foe(`ream${i}`, i % 2 ? 'hound' : 'umbra', x, u, z, 'ream', { dormant: true });
-  k.siege('ream', 'ream', 22, { every: 6, size: 1, max: 2 });
+  k.siege('ream', 'ream', 10, { every: 6, size: 1, max: 2 });
   k.triggers.push({ id: 'closed', cleared: 'half2', after: 'parted', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'hint', text: CLOSED }, { do: 'objective', text: 'They will not stay cut down. Hold your half' }, { do: 'switch', id: 'ream', on: true }] },
     // Only once the floor has parted, or one of them walks over and stands on the wrong side.
     { id: 'parted', after: 'halves', delay: 2.7, actions: [{ do: 'spawn', group: 'halves' }, { do: 'spawn', group: 'half2' }] },
