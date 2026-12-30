@@ -258,7 +258,7 @@ export default level(k, {
     shadow('t1', -4, -5, T0 - 62, 'sluice'), cur('t2', 4, -5, T0 - 62, 'sluice', false), cur('t3', 6.5, -5, T0 - 65, 'sluice', false),
     foe('r1', 'hound', G.rafts.b.x, G.rafts.b.y, G.rafts.b.z - 3, 'raft', true),
     // He eats the fallen, swells and bursts; so he is not left alone with them.
-    { id: 'b1', kind: 'brute', breed: 'gorged', p: at(-3, -9, G.lip.z + 4), yaw: 0, group: 'lip' }, { ...shadow('b2', -1.6, -9, G.lip.z + 23.3, 'lip'), yaw: 0 }, { ...shadow('b3', 4, -9, G.lip.z + 16, 'lip'), yaw: 0 },
+    { id: 'b1', kind: 'brute', breed: 'gorged', p: at(-3, -9, G.lip.z + 4), yaw: 0, group: 'lip' }, { ...shadow('b2', -1.6, -9, G.lip.z + 25, 'lip'), yaw: 0 }, { ...shadow('b3', 4, -9, G.lip.z + 16, 'lip'), yaw: 0 },
   ],
   guardians: [{ kind: 'cerberus', id: 'cerberus', wake: 'gluttony-earth', p: at(c.x, c.y, c.z + G.beast), yaw: Math.PI, arena: zone(c.x, c.y + 2, c.z + 2.75, W * 2, 6, 50.5), earth: G.earth.map(([x, z]) => at(c.x + x, c.y, c.z + z)) }],
   triggers: [
