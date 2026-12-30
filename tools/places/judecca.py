@@ -2,7 +2,7 @@
 Not called dis.py, because Python has a module of that name.
 
 Run: node tools/places/judecca.ts dis.json; python3 -I tools/places/judecca.py <sources> <dis.json> <out dir> <him|head|ice|rift|pit|cave|shaft|far|dead|limbs|hand|flank|legs|hollow> ...
-Each is then packed with gltf-transform (weld, meshopt --level high). himfar.glb is `gltf-transform simplify him.glb himfar.glb --ratio 0.3 --error 0.01`, packed the same way."""
+Each is then packed with gltf-transform (weld, meshopt --level high)."""
 import bpy, sys, json, math, os
 import numpy as np
 from mathutils import Vector
@@ -103,7 +103,12 @@ def rolls(g, d):
     # Rolls of hide across the arm, which are steps to whoever climbs it.
     for b in L['solids']:
         if b['m'] != 'fell' or b['c'][1] < 0: continue
-        c, h = b['c'], b['h']; cs, sn = math.cos(b['yaw']), math.sin(b['yaw']); p, w = x - c[0], z - c[2]; lx, lz = p * cs - w * sn, p * sn + w * cs; k = min(.45, min(h) * .5); wob = .35 * fbm(x, y, z, .35, 3); q = np.sqrt(np.maximum(np.abs(lx) - h[0] + k + wob, 0) ** 2 + np.maximum(np.abs(y - c[1]) - h[1] + k, 0) ** 2 + np.maximum(np.abs(lz) - h[2] + k + wob, 0) ** 2) - k; d = smin(d, q, .9)
+        # A fold that swells and sinks along its length and runs out into the arm at both ends, with others lying half under it.
+        c, h = b['c'], b['h']; cs, sn = math.cos(b['yaw']), math.sin(b['yaw']); p, w = x - c[0], z - c[2]; lx, lz = p * cs - w * sn, p * sn + w * cs; top = c[1] + h[1]; tall = 2 * h[1] - .55; key = c[2] * .37
+        t = np.clip(np.abs(lx) / h[0], 0, 1.25); bend = 1.1 * np.sin(lx * .33 + key) * t; end = 1 - smooth(.72, 1.22, t); near_ = (np.abs(lx) < h[0] * 1.4) & (np.abs(lz) < h[2] + 5) & (np.abs(y - top) < 6)
+        for i, (off, big, low) in enumerate([(0, 1, 0), (h[2] * 1.25 + .3, .62, .34), (-h[2] * 1.3 - .2, .5, .5)]):
+            r = np.maximum(tall * big * end, .05); mid = top - low * tall - r; q = (np.hypot((lz - bend - off - .5 * np.sin(lx * .6 + i * 2 + key)) / (h[2] * 1.05 * big + .15), (y - mid) / r) - 1) * np.minimum(r, h[2] * big)
+            q = q + .16 * fbm(x, y, z, (.5, .5, .5), 3) + .1 * np.sin(lx * 5.1 + 3 * fbm(x, y, z, .4, 2)) * smooth(-1.2, .3, y - mid); d = smin(d, np.where(near_, np.maximum(q, y - top + .02), 9).astype('f4'), .5)
     return d
 def him():
     g = Grid((-80, -3, -40), (104, 74, 190), 0.62); x, y, z = g.x, g.y, g.z

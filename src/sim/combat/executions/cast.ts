@@ -4,7 +4,7 @@ export const cast = make({
   dur: 4.6, kill: 3.1, gap: 1.2, edge: 0.9, end: [0, -1.35, 0], on: ['umbra'], room: 1, when: ['ledge'],
   verdict: { says: ['cast.1'], blow: 2 },
   beats: [
-    { at: 0, kind: 'start', ticks: 0 }, { at: 0.3, kind: 'cut', ticks: 7, slow: [0.45, 0.12], lost: ['armR'], on: 'foe.RightForeArm', way: [-0.9, 0.6, 0.1] }, { at: 0.8, kind: 'catch', ticks: 5, on: 'foe.Neck1' },
+    { at: 0, kind: 'start', ticks: 0 }, { at: 0.38, kind: 'cut', ticks: 7, slow: [0.45, 0.12], lost: ['armR'], on: 'foe.RightForeArm', way: [-0.9, 0.6, 0.1] }, { at: 0.8, kind: 'catch', ticks: 5, on: 'foe.Neck1' },
     { at: 1.75, kind: 'hold', ticks: 0, slow: [0.6, 0.7] }, { at: 2.6, kind: 'pierce', ticks: 9, slow: [0.35, 0.16], on: 'foe.Chest', way: [0, 0.3, -1] }, { at: 3.1, kind: 'boot', ticks: 7, slow: [0.35, 0.2], on: 'foe.Chest', way: [0, 0.3, -1] },
   ],
   shots: [

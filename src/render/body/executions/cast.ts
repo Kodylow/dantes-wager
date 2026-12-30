@@ -22,6 +22,8 @@ export const cast: Cut = {
     foe: act([{ at: 0, clip: 'umbra/cut', map: [[0, 0.75], [0.3, 1.03]] }, { at: 0.34, clip: null, span: 0.08 }]),
   },
   binds: [
+    // Through its sword arm.
+    { do: 'shift', hand: 'hero.R', by: [0.18, 0.33, 0.11], from: 0.2, to: 0.38, in: 0.16, out: 0.14 },
     { do: 'hang', who: 'foe', on: 'foe.Neck1', at: [0, 0.02, 0.05], by: 'hero.LeftGrip', from: 0.95, to: 3.03, in: 0.15, out: 0.06 },
     { do: 'grip', hand: 'hero.L', on: 'foe.Neck1', at: [0, 0.02, 0], axis: [1, 0, 0], fat: 0.07, from: 0.78, to: 3.03, in: 0.1, out: 0.08 },
   ],
