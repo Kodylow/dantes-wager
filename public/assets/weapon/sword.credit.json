@@ -1,11 +1,11 @@
 {
  "sources": [
   {
-   "title": "Moonbrand (Early 14th C Arming Sword)",
-   "author": "The Oakeshott Institute (oakeshott)",
-   "url": "https://sketchfab.com/3d-models/moonbrand-early-14th-c-arming-sword-80fa91fc8c974fd0acd2a55cc513edec",
-   "licence": "CC-BY-4.0"
+   "title": "Dante's sword",
+   "author": "Inferno",
+   "url": "tools/assets/gear.py",
+   "licence": "ours"
   }
  ],
- "changes": "Simplified and set to the grip of the hand."
+ "changes": "The hilt is drawn from our own words with Z-Image-Turbo and FLUX.2 klein 4B (both Apache-2.0) and made into a figure with TRELLIS.2 (MIT). The blade is built in code. Its lettering is Inferno III 9 and Paradiso XXXIII 145."
 }
