@@ -18,4 +18,5 @@ describe('wounds', () => {
     const at = (r: ReturnType<typeof run>) => r[12]!, front = at(run('left', 0, -1)), back = at(run('left', 0, 1)), other = at(run('right', 0, -1)), up = at(run('up', 0, -1));
     expect(front.bend).toBeGreaterThan(0.3); expect(front.hz).toBeLessThan(-0.1); expect(back.bend).toBeLessThan(-0.3); expect(back.hz).toBeGreaterThan(0.1); expect(front.twist * other.twist).toBeLessThan(0); expect(front.roll * other.roll).toBeLessThan(0); expect(up.bend).toBeLessThan(-0.2);
   });
+  it('one whose blade is beaten aside is thrown open, not folded', () => { const w = new Wounds(); w.take(0, -1, 'left', 1, true, true); let j = w.step(F, false)!; for (let i = 0; i < 12; i++) j = w.step(F, false)!; expect(j.bend).toBeLessThan(-0.15); expect(j.hz).toBeLessThan(-0.05); expect(j.fling).toBeGreaterThan(0.5); expect(Math.max(...j.lift)).toBe(0); });
 });
