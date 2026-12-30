@@ -1,0 +1,137 @@
+{
+ "sources": [
+  {
+   "title": "Food Apple 01",
+   "author": "Oliver Harries",
+   "url": "https://polyhaven.com/a/food_apple_01",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Food Pomegranate 01",
+   "author": "Oliver Harries",
+   "url": "https://polyhaven.com/a/food_pomegranate_01",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Pears Asian 01",
+   "author": "Amal Kumar",
+   "url": "https://polyhaven.com/a/food_pears_asian_01",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Yellow Onion",
+   "author": "Kuutti Siitonen",
+   "url": "https://polyhaven.com/a/yellow_onion",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Sweet Potato",
+   "author": "Jan Martens",
+   "url": "https://polyhaven.com/a/sweet_potato",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Carved Wooden Plate",
+   "author": "Jan Martens",
+   "url": "https://polyhaven.com/a/carved_wooden_plate",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Wooden Bowl 01",
+   "author": "Oliver Harries",
+   "url": "https://polyhaven.com/a/wooden_bowl_01",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Brass Goblets",
+   "author": "Tina",
+   "url": "https://polyhaven.com/a/brass_goblets",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Metal Jug",
+   "author": "Anzor Lezhava",
+   "url": "https://polyhaven.com/a/metal_jug",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Brass Pot 01",
+   "author": "Rico Cilliers",
+   "url": "https://polyhaven.com/a/brass_pot_01",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Brass Pan 01",
+   "author": "Rico Cilliers",
+   "url": "https://polyhaven.com/a/brass_pan_01",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Wicker Basket 01",
+   "author": "Kuutti Siitonen",
+   "url": "https://polyhaven.com/a/wicker_basket_01",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Wooden Cutting Board",
+   "author": "Kuutti Siitonen",
+   "url": "https://polyhaven.com/a/wooden_cutting_board",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Wine Barrel 01",
+   "author": "James Ray Cock",
+   "url": "https://polyhaven.com/a/wine_barrel_01",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Hamburger Buns",
+   "author": "Alexander Shulha",
+   "url": "https://polyhaven.com/a/hamburger_buns",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Food Ginger 01",
+   "author": "Oliver Harries",
+   "url": "https://polyhaven.com/a/food_ginger_01",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Brown Mud 03",
+   "author": "Rob Tuytel",
+   "url": "https://polyhaven.com/a/brown_mud_03",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Old Planks 02",
+   "author": "Rob Tuytel",
+   "url": "https://polyhaven.com/a/old_planks_02",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Medieval Blocks 05",
+   "author": "Rob Tuytel",
+   "url": "https://polyhaven.com/a/medieval_blocks_05",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Rock Face 03",
+   "author": "Dario Barresi, Rico Cilliers",
+   "url": "https://polyhaven.com/a/rock_face_03",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Cliff Side",
+   "author": "James Ray Cock, Jenelle van Heerden, Dario Barresi",
+   "url": "https://polyhaven.com/a/cliff_side",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Rough Linen",
+   "author": "colormass, Rico Cilliers",
+   "url": "https://polyhaven.com/a/rough_linen",
+   "licence": "CC0-1.0"
+  }
+ ],
+ "changes": "Resized, repacked as WebP; meshes thinned, heaped, draped and shaded in Blender by tools/places/gluttony.py"
+}

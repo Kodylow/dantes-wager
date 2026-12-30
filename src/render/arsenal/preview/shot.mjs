@@ -1,0 +1,9 @@
+/** node src/render/arsenal/preview/shot.mjs <lash1|lash2|haul|sling|crack|spear|ropes|ember>[:top|:near] ... [--port 5391] [--out shots/arsenal]
+ *  Films the weapons without a screen: strips of frames for blows, single pictures for `spear` and `ropes`. */
+import { createServer } from 'vite'; import { createRequire } from 'node:module'; import { mkdirSync, writeFileSync } from 'node:fs';
+let pw; try { pw = createRequire(import.meta.url)('playwright'); } catch { pw = createRequire('/opt/node22/lib/node_modules/')('playwright'); }
+const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a.splice(i, 2)[1]; }, port = +opt('port', 5391), out = opt('out', 'shots/arsenal'); mkdirSync(out, { recursive: true });
+const srv = await createServer({ server: { port, hmr: false, watch: null }, logLevel: 'error' }); await srv.listen(); const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }), errs = [];
+p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); }); p.on('pageerror', e => errs.push(String(e))); await p.goto(`${srv.resolvedUrls.local[0]}src/render/arsenal/preview/index.html`); await p.waitForFunction(() => window.__film, null, { timeout: 90000 }).catch(() => {});
+for (const x of a) { const [name, view] = x.split(':'), solo = name === 'spear' || name === 'ropes'; try { const u = name === 'ember' ? await p.evaluate(v => window.__ember(1600, 760, !!v), view) : await p.evaluate(([n, s, v]) => s ? window.__still(n) : window.__film(n, 480, 270, 4, 12, v), [name, solo, view]); const f = `${out}/${name}${view ? '-' + view : ''}.${solo ? 'png' : 'jpg'}`; writeFileSync(f, Buffer.from(u.split(',')[1], 'base64')); console.log(f); } catch (e) { errs.push(String(e)); } }
+await b.close(); await srv.close(); if (errs.length) { console.error([...new Set(errs)].slice(0, 8).join('\n')); process.exit(1); }

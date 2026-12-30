@@ -1,0 +1,11 @@
+{
+ "sources": [
+  {
+   "title": "The leopard, body and head",
+   "author": "Inferno",
+   "url": "tools/assets/greatbeast.py",
+   "licence": "ours"
+  }
+ ],
+ "changes": "Drawn from our own words with Qwen-Image-2512 (Apache-2.0), made into two figures, body and head, with TRELLIS.2 (MIT), then mirrored, thinned, jointed and haired by our own code."
+}

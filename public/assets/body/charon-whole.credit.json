@@ -1,0 +1,11 @@
+{
+ "sources": [
+  {
+   "title": "Charon",
+   "author": "Inferno",
+   "url": "tools/assets/charon.py",
+   "licence": "ours"
+  }
+ ],
+ "changes": "Drawn from our own words with MOSS-Image or Qwen-Image (both Apache-2.0), made into a figure with TRELLIS.2 (MIT), then closed, thinned and painted by our own code. This is the whole of him, robe and hair in one skin."
+}

@@ -1,0 +1,870 @@
+[
+  {
+    "file": "places/heresy/*",
+    "title": "Cracked Concrete (relief of the carved tombs)",
+    "author": "Dimitrios Savva",
+    "source": "https://polyhaven.com/a/cracked_concrete",
+    "licence": "CC0-1.0",
+    "changed": "Its relief laid on tombs and hooded mourners we carved, broke and lit in Blender with tools/places/heresy.py and heresy_mourner.py"
+  },
+  {
+    "file": "places/arena/*",
+    "title": "Monastery Stone Floor (paving)",
+    "author": "Amal Kumar",
+    "source": "https://polyhaven.com/a/monastery_stone_floor",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+  },
+  {
+    "file": "places/arena/*",
+    "title": "Burned Ground 01 (ash and dirt)",
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/burned_ground_01",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+  },
+  {
+    "file": "places/arena/*",
+    "title": "Cracked Concrete (dressed stone)",
+    "author": "Dimitrios Savva",
+    "source": "https://polyhaven.com/a/cracked_concrete",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+  },
+  {
+    "file": "places/arena/*",
+    "title": "Modular Fort 01 (walls and towers)",
+    "author": "Rico Cilliers",
+    "source": "https://polyhaven.com/a/modular_fort_01",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+  },
+  {
+    "file": "places/arena/*",
+    "title": "Rock Moss Set 01 (rubble)",
+    "author": "Kless Gyzen",
+    "source": "https://polyhaven.com/a/rock_moss_set_01",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+  },
+  {
+    "file": "places/arena/*",
+    "title": "Namaqualand Cliff 02 (rock of the breach)",
+    "author": "Dario Barresi, Rico Cilliers",
+    "source": "https://polyhaven.com/a/namaqualand_cliff_02",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+  },
+  {
+    "file": "places/arena/*",
+    "title": "Gothic Statue (the chained queen)",
+    "author": "Benny Weimer",
+    "source": "https://polyhaven.com/a/gothic_statue",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+  },
+  {
+    "file": "places/arena/*",
+    "title": "Rust Coarse 01 (iron)",
+    "author": "Dimitrios Savva, Rico Cilliers",
+    "source": "https://polyhaven.com/a/rust_coarse_01",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+  },
+  {
+    "file": "places/arena/*",
+    "title": "Large Iron Gate (gate)",
+    "author": "Josh Dean",
+    "source": "https://polyhaven.com/a/large_iron_gate",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
+  },
+  {
+    "file": "skins/close.webp",
+    "title": "Close-up of wool, leather, steel and skin",
+    "author": "The Inferno project (ours)",
+    "source": "tools/assets/README.md",
+    "licence": "CC0-1.0",
+    "changed": "Drawn in code: lean of the light, roughness and hollows, four side by side"
+  },
+  {
+    "file": "skins/rock-*.webp",
+    "title": "Rock Face 03",
+    "author": "Dario Barresi, Rico Cilliers",
+    "source": "https://polyhaven.com/a/rock_face_03",
+    "licence": "CC0-1.0",
+    "changed": "Resized to 1024 px, colour divided by its own mean, normal and roughness packed together, WebP, by tools/places/skins.py"
+  },
+  {
+    "file": "places/elements/mud.webp",
+    "title": "Brown Mud 03",
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/brown_mud_03",
+    "licence": "CC0-1.0",
+    "changed": "Resized to 768 px; slope, light and dark, and height packed into one WebP by tools/places/mud.py"
+  },
+  {
+    "file": "skins/masonry-*.webp",
+    "title": "Rock Boulder Dry",
+    "author": "Dimitrios Savva, Rico Cilliers",
+    "source": "https://polyhaven.com/a/rock_boulder_dry",
+    "licence": "CC0-1.0",
+    "changed": "Resized to 1024 px, colour divided by its own mean, normal and roughness packed together, WebP, by tools/places/skins.py"
+  },
+  {
+    "file": "skins/earth-*.webp",
+    "title": "Burned Ground 01",
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/burned_ground_01",
+    "licence": "CC0-1.0",
+    "changed": "Resized to 1024 px, colour divided by its own mean, normal and roughness packed together, WebP, by tools/places/skins.py"
+  },
+  {
+    "file": "skins/sand-*.webp",
+    "title": "Coast Sand 05",
+    "author": "Rob Tuytel, Dario Barresi",
+    "source": "https://polyhaven.com/a/coast_sand_05",
+    "licence": "CC0-1.0",
+    "changed": "Resized to 1024 px, colour divided by its own mean, normal and roughness packed together, WebP, by tools/places/skins.py"
+  },
+  {
+    "file": "skins/bark-*.webp",
+    "title": "Bark Brown 02",
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/bark_brown_02",
+    "licence": "CC0-1.0",
+    "changed": "Resized to 1024 px, colour divided by its own mean, normal and roughness packed together, WebP, by tools/places/skins.py"
+  },
+  {
+    "file": "skins/marble-*.webp",
+    "title": "Rock Surface",
+    "author": "Amal Kumar",
+    "source": "https://polyhaven.com/a/rock_surface",
+    "licence": "CC0-1.0",
+    "changed": "Resized to 1024 px, colour divided by its own mean, normal and roughness packed together, WebP, by tools/places/skins.py"
+  },
+  {
+    "file": "skins/iron-*.webp",
+    "title": "Rust Coarse 01",
+    "author": "Dimitrios Savva, Rico Cilliers",
+    "source": "https://polyhaven.com/a/rust_coarse_01",
+    "licence": "CC0-1.0",
+    "changed": "Resized to 1024 px, colour divided by its own mean, normal and roughness packed together, WebP, by tools/places/skins.py"
+  },
+  {
+    "file": "skins/wood-*.webp",
+    "title": "Rough Wood",
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/rough_wood",
+    "licence": "CC0-1.0",
+    "changed": "Resized to 1024 px, colour divided by its own mean, normal and roughness packed together, WebP, by tools/places/skins.py"
+  },
+  {
+    "file": "skins/cloth-*.webp",
+    "title": "Rough Linen",
+    "author": "colormass, Rico Cilliers",
+    "source": "https://polyhaven.com/a/rough_linen",
+    "licence": "CC0-1.0",
+    "changed": "Resized to 1024 px, colour divided by its own mean, normal and roughness packed together, WebP, by tools/places/skins.py"
+  },
+  {
+    "file": "skins/ice-*.webp",
+    "title": "Ice 003",
+    "author": "ambientCG (Lennart Demes)",
+    "source": "https://ambientcg.com/a/Ice003",
+    "licence": "CC0-1.0",
+    "changed": "Resized to 1024 px, colour divided by its own mean, normal and roughness packed together, WebP, by tools/places/skins.py"
+  },
+  {
+    "file": "skins/snow-*.webp",
+    "title": "Snow 010 A",
+    "author": "ambientCG (Lennart Demes)",
+    "source": "https://ambientcg.com/a/Snow010A",
+    "licence": "CC0-1.0",
+    "changed": "Resized to 1024 px, colour divided by its own mean, normal and roughness packed together, WebP, by tools/places/skins.py"
+  },
+  {
+    "file": "places/cocytus/*",
+    "title": "Human Base Meshes 1.4.1: Body Male - Realistic",
+    "author": "Dan Ulrich, for Blender Studio",
+    "source": "https://www.blender.org/download/demo-files/#assets",
+    "licence": "CC0-1.0",
+    "changed": "Cut in pieces, aged, simplified and shaded in Blender by tools/places/giants.py; hair and beards are ours"
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "40 wet towel club/pound/hit/attack sounds",
+    "author": "qubodup",
+    "source": "https://opengameart.org/content/40-wet-towel-clubpoundhitattack-sounds",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "12 wet towel hitting/falling/punching floor sounds",
+    "author": "qubodup",
+    "source": "https://opengameart.org/content/12-wet-towel-hittingfallingpunching-floor-sounds",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "37 hits/punches",
+    "author": "Independent.nu",
+    "source": "https://opengameart.org/content/37-hitspunches",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "8 wet squish, slurp impacts",
+    "author": "Independent.nu",
+    "source": "https://opengameart.org/content/8-wet-squish-slurp-impacts",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "35 wooden cracks/hits/destructions",
+    "author": "Independent.nu",
+    "source": "https://opengameart.org/content/35-wooden-crackshitsdestructions",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Break pumpkin",
+    "author": "TinyWorlds",
+    "source": "https://opengameart.org/content/break-pumpkin",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "33 metal clang sounds (cast iron pans)",
+    "author": "bart",
+    "source": "https://opengameart.org/content/33-metal-clang-sounds-cast-iron-pans",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Fantasy weapons and apparel SFX library",
+    "author": "Vehicle (Jan Schupke)",
+    "source": "https://opengameart.org/content/fantasy-weapons-and-apparel-sfx-library",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "75 CC0 breaking, falling, hit SFX",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Swishes sound pack",
+    "author": "artisticdude",
+    "source": "https://opengameart.org/content/swishes-sound-pack",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "10 impact/shield blocks",
+    "author": "StarNinjas",
+    "source": "https://opengameart.org/content/10-impactshield-blocks",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "15 vocal male strain/hurt/pain/jump sounds",
+    "author": "qubodup",
+    "source": "https://opengameart.org/content/15-vocal-male-strainhurtpainjump-sounds",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "16 Monster Growls",
+    "author": "StarNinjas",
+    "source": "https://opengameart.org/content/16-monster-growls",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "5 Hit Sounds + Dying",
+    "author": "TinyWorlds",
+    "source": "https://opengameart.org/content/5-hit-sounds-dying",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Dog Snarl Grunt Grumble",
+    "author": "qubodup",
+    "source": "https://opengameart.org/content/dog-snarl-grunt-grumble",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "grunts of male death and pain",
+    "author": "thebardofblasphemy",
+    "source": "https://opengameart.org/content/grunts-male-death-and-pain",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Big scary troll sounds",
+    "author": "Darsycho",
+    "source": "https://opengameart.org/content/big-scary-troll-sounds",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Monster snarls",
+    "author": "Darsycho",
+    "source": "https://opengameart.org/content/monster-snarls",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Fleshy Bone Break/Snap SFX",
+    "author": "Zane Little Music",
+    "source": "https://opengameart.org/content/fleshy-bone-breaksnap-sfx",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Deep Bone Crack/Break SFX",
+    "author": "Zane Little Music",
+    "source": "https://opengameart.org/content/deep-bone-crackbreak-sfx",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "80 CC0 RPG SFX",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/80-cc0-rpg-sfx",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Fireball",
+    "author": "Julien Matthey",
+    "source": "https://opengameart.org/content/fireball-1",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Synthesized Fire Sound Effect",
+    "author": "Spring Spring",
+    "source": "https://opengameart.org/content/synthesized-fire-sound-effect",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Freeze Spell",
+    "author": "artisticdude",
+    "source": "https://opengameart.org/content/freeze-spell-0",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Ice breaking/shattering",
+    "author": "IgnasD",
+    "source": "https://opengameart.org/content/ice-breakingshattering",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Ice spells",
+    "author": "bart",
+    "source": "https://opengameart.org/content/ice-spells",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "40 CC0 water / splash / slime SFX",
+    "author": "rubberduck",
+    "source": "https://opengameart.org/content/40-cc0-water-splash-slime-sfx",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Steam release sounds",
+    "author": "bart",
+    "source": "https://opengameart.org/content/steam-release-sounds",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Breaking Rock",
+    "author": "themightyglider",
+    "source": "https://opengameart.org/content/breaking-rock",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Cave In",
+    "author": "StarNinjas",
+    "source": "https://opengameart.org/content/cave-in",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Female high-pitched scream SFX",
+    "author": "WuxiaScrub",
+    "source": "https://opengameart.org/content/female-high-pitched-scream-sfx",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Female Scream 1",
+    "author": "Nocturnal_Vanguard",
+    "source": "https://opengameart.org/content/female-scream-1",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Female Hurt Grunts & Groans",
+    "author": "Nocturnal_Vanguard",
+    "source": "https://opengameart.org/content/female-hurt-grunts-groans",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Solo Seagull Sound Effects",
+    "author": "Rango Mango",
+    "source": "https://opengameart.org/content/solo-seagull-sound-effects",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "places/gluttony/*",
+    "title": "Rough Linen",
+    "author": "colormass, Rico Cilliers",
+    "source": "https://polyhaven.com/a/rough_linen",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; used on cloths draped and torn in Blender by tools/places/gluttony.py"
+  },
+  {
+    "file": "places/gluttony/*",
+    "title": "Food Apple 01",
+    "author": "Oliver Harries",
+    "source": "https://polyhaven.com/a/food_apple_01",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, heaped and shaded in Blender by tools/places/gluttony.py"
+  },
+  {
+    "file": "places/gluttony/*",
+    "title": "Food Pomegranate 01",
+    "author": "Oliver Harries",
+    "source": "https://polyhaven.com/a/food_pomegranate_01",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, heaped and shaded in Blender by tools/places/gluttony.py"
+  },
+  {
+    "file": "places/gluttony/*",
+    "title": "Pears Asian 01",
+    "author": "Amal Kumar",
+    "source": "https://polyhaven.com/a/food_pears_asian_01",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, heaped and shaded in Blender by tools/places/gluttony.py"
+  },
+  {
+    "file": "places/gluttony/*",
+    "title": "Yellow Onion",
+    "author": "Kuutti Siitonen",
+    "source": "https://polyhaven.com/a/yellow_onion",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, heaped and shaded in Blender by tools/places/gluttony.py"
+  },
+  {
+    "file": "places/gluttony/*",
+    "title": "Sweet Potato",
+    "author": "Jan Martens",
+    "source": "https://polyhaven.com/a/sweet_potato",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, heaped and shaded in Blender by tools/places/gluttony.py"
+  },
+  {
+    "file": "places/gluttony/*",
+    "title": "Carved Wooden Plate",
+    "author": "Jan Martens",
+    "source": "https://polyhaven.com/a/carved_wooden_plate",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, heaped and shaded in Blender by tools/places/gluttony.py"
+  },
+  {
+    "file": "places/gluttony/*",
+    "title": "Wooden Bowl 01",
+    "author": "Oliver Harries",
+    "source": "https://polyhaven.com/a/wooden_bowl_01",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, heaped and shaded in Blender by tools/places/gluttony.py"
+  },
+  {
+    "file": "places/gluttony/*",
+    "title": "Brass Goblets",
+    "author": "Tina",
+    "source": "https://polyhaven.com/a/brass_goblets",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, heaped and shaded in Blender by tools/places/gluttony.py"
+  },
+  {
+    "file": "places/gluttony/*",
+    "title": "Metal Jug",
+    "author": "Anzor Lezhava",
+    "source": "https://polyhaven.com/a/metal_jug",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, heaped and shaded in Blender by tools/places/gluttony.py"
+  },
+  {
+    "file": "places/gluttony/*",
+    "title": "Brass Pot 01",
+    "author": "Rico Cilliers",
+    "source": "https://polyhaven.com/a/brass_pot_01",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, heaped and shaded in Blender by tools/places/gluttony.py"
+  },
+  {
+    "file": "places/gluttony/*",
+    "title": "Brass Pan 01",
+    "author": "Rico Cilliers",
+    "source": "https://polyhaven.com/a/brass_pan_01",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, heaped and shaded in Blender by tools/places/gluttony.py"
+  },
+  {
+    "file": "places/gluttony/*",
+    "title": "Wicker Basket 01",
+    "author": "Kuutti Siitonen",
+    "source": "https://polyhaven.com/a/wicker_basket_01",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, heaped and shaded in Blender by tools/places/gluttony.py"
+  },
+  {
+    "file": "places/gluttony/*",
+    "title": "Wooden Cutting Board",
+    "author": "Kuutti Siitonen",
+    "source": "https://polyhaven.com/a/wooden_cutting_board",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, heaped and shaded in Blender by tools/places/gluttony.py"
+  },
+  {
+    "file": "places/gluttony/*",
+    "title": "Wine Barrel 01",
+    "author": "James Ray Cock",
+    "source": "https://polyhaven.com/a/wine_barrel_01",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, heaped and shaded in Blender by tools/places/gluttony.py"
+  },
+  {
+    "file": "places/gluttony/*",
+    "title": "Hamburger Buns",
+    "author": "Alexander Shulha",
+    "source": "https://polyhaven.com/a/hamburger_buns",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, heaped and shaded in Blender by tools/places/gluttony.py"
+  },
+  {
+    "file": "places/gluttony/*",
+    "title": "Food Ginger 01",
+    "author": "Oliver Harries",
+    "source": "https://polyhaven.com/a/food_ginger_01",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, heaped and shaded in Blender by tools/places/gluttony.py"
+  },
+  {
+    "file": "places/gluttony/*",
+    "title": "Brown Mud 03",
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/brown_mud_03",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, heaped and shaded in Blender by tools/places/gluttony.py"
+  },
+  {
+    "file": "places/gluttony/*",
+    "title": "Old Planks 02",
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/old_planks_02",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, heaped and shaded in Blender by tools/places/gluttony.py"
+  },
+  {
+    "file": "places/gluttony/*",
+    "title": "Medieval Blocks 05",
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/medieval_blocks_05",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, heaped and shaded in Blender by tools/places/gluttony.py"
+  },
+  {
+    "file": "places/gluttony/*",
+    "title": "Rock Face 03",
+    "author": "Dario Barresi, Rico Cilliers",
+    "source": "https://polyhaven.com/a/rock_face_03",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, heaped and shaded in Blender by tools/places/gluttony.py"
+  },
+  {
+    "file": "places/gluttony/*",
+    "title": "Cliff Side",
+    "author": "James Ray Cock, Jenelle van Heerden, Dario Barresi",
+    "source": "https://polyhaven.com/a/cliff_side",
+    "licence": "CC0-1.0",
+    "changed": "Resized, repacked as WebP; meshes thinned, heaped and shaded in Blender by tools/places/gluttony.py"
+  },
+  {
+    "file": "sound/dante.flac",
+    "title": "Dante's voice, made with Qwen3-TTS",
+    "author": "Qwen team",
+    "source": "https://github.com/QwenLM/Qwen3-TTS",
+    "licence": "Apache-2.0",
+    "changed": "Spoken by tools/voice/speak.py in a voice designed from a written description, which copies nobody's, then lowered, levelled and joined into one file."
+  },
+  {
+    "file": "places/wood/",
+    "title": "Bark Brown 02 (bark relief)",
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/bark_brown_02",
+    "licence": "CC0-1.0",
+    "changed": "Cut down, packed and joined into the wood's kit by tools/places/wood.py."
+  },
+  {
+    "file": "places/wood/",
+    "title": "Island Tree 02 (crowns)",
+    "author": "Rob Tuytel, Rico Cilliers",
+    "source": "https://polyhaven.com/a/island_tree_02",
+    "licence": "CC0-1.0",
+    "changed": "Cut down, packed and joined into the wood's kit by tools/places/wood.py."
+  },
+  {
+    "file": "places/wood/",
+    "title": "Fern 02",
+    "author": "Rob Tuytel, Rico Cilliers",
+    "source": "https://polyhaven.com/a/fern_02",
+    "licence": "CC0-1.0",
+    "changed": "Cut down, packed and joined into the wood's kit by tools/places/wood.py."
+  },
+  {
+    "file": "places/wood/",
+    "title": "Shrub 02 (weeds)",
+    "author": "Rico Cilliers",
+    "source": "https://polyhaven.com/a/shrub_02",
+    "licence": "CC0-1.0",
+    "changed": "Cut down, packed and joined into the wood's kit by tools/places/wood.py."
+  },
+  {
+    "file": "places/wood/",
+    "title": "Rock Moss Set 02 (stones)",
+    "author": "Kless Gyzen",
+    "source": "https://polyhaven.com/a/rock_moss_set_02",
+    "licence": "CC0-1.0",
+    "changed": "Cut down, packed and joined into the wood's kit by tools/places/wood.py."
+  },
+  {
+    "file": "places/wood/",
+    "title": "Tree Stump 01",
+    "author": "Rob Tuytel",
+    "source": "https://polyhaven.com/a/tree_stump_01",
+    "licence": "CC0-1.0",
+    "changed": "Cut down, packed and joined into the wood's kit by tools/places/wood.py."
+  },
+  {
+    "file": "places/wood/",
+    "title": "Dead Tree Trunk 02 (fallen trunk)",
+    "author": "Jenelle van Heerden, Rico Cilliers",
+    "source": "https://polyhaven.com/a/dead_tree_trunk_02",
+    "licence": "CC0-1.0",
+    "changed": "Cut down, packed and joined into the wood's kit by tools/places/wood.py."
+  },
+  {
+    "file": "places/wood/",
+    "title": "Dry Branches Medium 01",
+    "author": "Rico Cilliers",
+    "source": "https://polyhaven.com/a/dry_branches_medium_01",
+    "licence": "CC0-1.0",
+    "changed": "Cut down, packed and joined into the wood's kit by tools/places/wood.py."
+  },
+  {
+    "file": "places/wood/",
+    "title": "Mud Forest",
+    "author": "eye-candy.xyz",
+    "source": "https://polyhaven.com/a/mud_forest",
+    "licence": "CC0-1.0",
+    "changed": "Cut down, packed and joined into the wood's kit by tools/places/wood.py."
+  },
+  {
+    "file": "places/wood/",
+    "title": "Forest Leaves 03 (litter)",
+    "author": "Rob Tuytel, Dimitrios Savva",
+    "source": "https://polyhaven.com/a/forest_leaves_03",
+    "licence": "CC0-1.0",
+    "changed": "Cut down, packed and joined into the wood's kit by tools/places/wood.py."
+  },
+  {
+    "file": "places/wood/",
+    "title": "Leaves Forest Ground",
+    "author": "Dario Barresi, Dimitrios Savva",
+    "source": "https://polyhaven.com/a/leaves_forest_ground",
+    "licence": "CC0-1.0",
+    "changed": "Cut down, packed and joined into the wood's kit by tools/places/wood.py."
+  },
+  {
+    "file": "places/wood/",
+    "title": "Moss 002",
+    "author": "ambientCG (Lennart Demes)",
+    "source": "https://ambientcg.com/a/Moss002",
+    "licence": "CC0-1.0",
+    "changed": "Cut down, packed and joined into the wood's kit by tools/places/wood.py."
+  },
+  {
+    "file": "places/wood/beatrice.glb",
+    "title": "Woman in a long veil",
+    "author": "Inferno",
+    "source": "tools/assets/grown.py",
+    "licence": "ours",
+    "changed": "Drawn from our own words with FLUX.2 klein 4B (Apache-2.0), made into a figure with TRELLIS.2 (MIT), then closed and thinned by our own code."
+  },
+  {
+    "file": "places/styx/fallen.glb",
+    "title": "Three of the fallen, for the gate of Dis",
+    "author": "Inferno",
+    "source": "tools/assets/grown.py",
+    "licence": "ours",
+    "changed": "Two drawn from our own words with Z-Image-Turbo and the crouching one with FLUX.2 klein 4B (both Apache-2.0), made into figures with TRELLIS.2 (MIT), then thinned and given the grey of ash by our own code."
+  },
+  {
+    "file": "solved/blood.bin",
+    "title": "Blood from six kinds of wound",
+    "author": "Inferno",
+    "source": "tools/solve",
+    "licence": "ours",
+    "changed": "Solved drop for drop with tools/solve/blood.py on a rented card, then packed for the game by tools/solve/pack.mjs."
+  },
+  {
+    "file": "solved/air-a.webp",
+    "title": "Dust, mist, breath and spray",
+    "author": "Inferno",
+    "source": "tools/solve",
+    "licence": "ours",
+    "changed": "Solved as moving air with tools/solve/puff.py and lit from six sides; two sheets, air-a and air-b."
+  },
+  {
+    "file": "solved/air-b.webp",
+    "title": "Dust, mist, breath and spray, second sheet",
+    "author": "Inferno",
+    "source": "tools/solve",
+    "licence": "ours",
+    "changed": "As air-a: the light from the left, below and behind."
+  },
+  {
+  },
+  {
+    "file": "anim/learnt.glb",
+    "title": "The four light sword cuts, the heavy blow and the parries (motion)",
+    "author": "Dante's Wager, made by machine",
+    "source": "https://github.com/NVlabs/GEM-X",
+    "licence": "ours",
+    "changed": "A swordsman filmed by a video generator (grok-imagine-video), read into motion with NVIDIA GEM-X (code Apache-2.0, weights NVIDIA Open Model License), then fitted to our own jointed figure by tools/swordsman"
+  },
+  {
+    "file": "anim/man.glb",
+    "title": "Men struck, parried and cut down (motion)",
+    "author": "Dante's Wager, made by machine",
+    "source": "https://github.com/NVlabs/GEM-X",
+    "licence": "ours",
+    "changed": "A man struck with a padded pole, filmed by a video generator (grok-imagine-video), read into motion with NVIDIA GEM-X (code Apache-2.0, weights NVIDIA Open Model License), then fitted to our own jointed figure by tools/swordsman"
+  },
+  {
+    "file": "places/crags/*",
+    "title": "Mountainside (cliffs)",
+    "author": "Dario Barresi, Rico Cilliers",
+    "source": "https://polyhaven.com/a/mountainside",
+    "licence": "CC0-1.0",
+    "changed": "Cut into panels, thinned to three shapes each, shaded and repacked as WebP by tools/places/crags.py"
+  },
+  {
+    "file": "places/crags/*",
+    "title": "Namaqualand Cliff 02 (cliffs)",
+    "author": "Dario Barresi, Rico Cilliers",
+    "source": "https://polyhaven.com/a/namaqualand_cliff_02",
+    "licence": "CC0-1.0",
+    "changed": "Cut into panels, thinned to three shapes each, shaded and repacked as WebP by tools/places/crags.py"
+  },
+  {
+    "file": "places/crags/*",
+    "title": "Rock Face 01 (climbing walls)",
+    "author": "Dario Barresi",
+    "source": "https://polyhaven.com/a/rock_face_01",
+    "licence": "CC0-1.0",
+    "changed": "Cut into panels, thinned to three shapes each, shaded and repacked as WebP by tools/places/crags.py"
+  },
+  {
+    "file": "places/crags/*",
+    "title": "Rock Face 02 (climbing walls)",
+    "author": "Dario Barresi, Rico Cilliers",
+    "source": "https://polyhaven.com/a/rock_face_02",
+    "licence": "CC0-1.0",
+    "changed": "Cut into panels, thinned to three shapes each, shaded and repacked as WebP by tools/places/crags.py"
+  },
+  {
+    "file": "places/crags/*",
+    "title": "Root Cluster 01 (roots over the banks)",
+    "author": "Jenelle van Heerden, Rico Cilliers",
+    "source": "https://polyhaven.com/a/root_cluster_01",
+    "licence": "CC0-1.0",
+    "changed": "Cut into panels, thinned to three shapes each, shaded and repacked as WebP by tools/places/crags.py"
+  },
+  {
+  },
+  {
+    "file": "solved/blood.bin",
+    "title": "Blood from six kinds of wound",
+    "author": "Inferno",
+    "source": "tools/solve",
+    "licence": "ours",
+    "changed": "Solved drop for drop with tools/solve/blood.py on a rented card, then packed for the game by tools/solve/pack.mjs."
+  },
+  {
+    "file": "solved/air-a.webp",
+    "title": "Dust, mist, breath and spray",
+    "author": "Inferno",
+    "source": "tools/solve",
+    "licence": "ours",
+    "changed": "Solved as moving air with tools/solve/puff.py and lit from six sides; two sheets, air-a and air-b."
+  },
+  {
+    "file": "solved/air-b.webp",
+    "title": "Dust, mist, breath and spray, second sheet",
+    "author": "Inferno",
+    "source": "tools/solve",
+    "licence": "ours",
+    "changed": "As air-a: the light from the left, below and behind."
+  }
+]

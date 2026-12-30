@@ -1,7 +1,8 @@
-import type { Chase, Cold, EnemyKind, EnemySpawn, Hazard, Level, Mood, Mover, Prop, RoutePoint, RouteMode, Siege, Solid, Surface, V3, Zone } from '../sim/types.ts';
+import { carried, winning } from './descent.ts';
+import type { Chase, Cold, EnemyKind, EnemySpawn, Gravity, View, Hazard, Level, Mood, Mover, Prop, RoutePoint, RouteMode, Ring, Siege, Solid, Stream, Surface, V3, Zone } from '../sim/types.ts';
 import { v, yawOf } from '../sim/math.ts';
 
-type Opt = { climb?: boolean; skin?: string; yaw?: number; id?: string; off?: boolean };
+type Opt = { climb?: boolean; skin?: string; hidden?: boolean; yaw?: number; id?: string; off?: boolean };
 type With<T, K extends keyof T> = Partial<Omit<T, K>>;
 /** Distances every level may rely on, in metres. tests/mechanics.test.ts proves each one. Details in docs/MECHANICS.md. */
 export const SAFE = {
@@ -18,13 +19,15 @@ export const SAFE = {
 };
 /** Level builder. Solids are described by their TOP surface, because that is what the player stands on. */
 export class Kit {
+  doors: NonNullable<Level['doors']> = {};
+  /** A door to come in by, at this point of the way. */ door(id: string, x: number, y: number, z: number, yaw = 0, was?: string) { this.doors[id] = { p: v(x, y, z), yaw, i: this.route.length, ...was ? { was } : {} }; }
   solids: Solid[] = []; props: Prop[] = []; route: RoutePoint[] = [];
-  movers: Mover[] = []; hazards: Hazard[] = []; surfaces: Surface[] = []; colds: Cold[] = []; sieges: Siege[] = []; chases: Chase[] = []; enemies: EnemySpawn[] = [];
+  movers: Mover[] = []; hazards: Hazard[] = []; surfaces: Surface[] = []; colds: Cold[] = []; sieges: Siege[] = []; chases: Chase[] = []; gravities: Gravity[] = []; views: View[] = []; streams: Stream[] = []; rings: Ring[] = []; enemies: EnemySpawn[] = [];
   private n = 0;
   private name(kind: string, list: unknown[]) { return `${kind}${list.length}`; }
   /** Block with top at `top`, footprint w (x) by d (z), extending `h` downwards. */
   slab(x: number, top: number, z: number, w: number, d: number, h: number, o: Opt = {}): Solid {
-    const s: Solid = { id: o.id ?? `s${this.n++}`, c: v(x, top - h / 2, z), h: v(w / 2, h / 2, d / 2), yaw: o.yaw ?? 0, climb: o.climb, skin: o.skin ?? 'rock' }; if (o.off) s.off = true;
+    const s: Solid = { id: o.id ?? `s${this.n++}`, c: v(x, top - h / 2, z), h: v(w / 2, h / 2, d / 2), yaw: o.yaw ?? 0, climb: o.climb, skin: o.skin ?? 'rock' }; if (o.off) s.off = true; if (o.hidden) s.hidden = true;
     this.solids.push(s); return s;
   }
   /** Climbable tower standing on `base`. */
@@ -54,6 +57,15 @@ export class Kit {
   jet(z: Zone, o: With<Hazard, 'zone'> = {}): Hazard { const h: Hazard = { id: this.name('hazard', this.hazards), kind: 'jet', rest: 1.6, warn: 0.8, on: 1.2, phase: 0, dps: 160, ...o, zone: z }; this.hazards.push(h); return h; }
   /** Burning floor, always on, that hurts only feet. */
   sand(z: Zone, o: With<Hazard, 'zone'> = {}): Hazard { return this.jet(z, { kind: 'sand', rest: 0, warn: 0, on: 1, dps: 14, ground: true, ...o }); }
+  /** A look that kills. Default: 2 s away, 1 s warning, 2 s on, 90 a second. With `from`, only whoever can be seen from there is hurt, so stone is cover. Draw it yourself. */
+  gaze(z: Zone, from?: V3, o: With<Hazard, 'zone'> = {}): Hazard { return this.jet(z, { kind: 'gaze', rest: 2, warn: 1, on: 2, dps: 90, from, ...o }); }
+  /** Lighter air: leaps go higher and further, falls are softer. `g` is the share of common weight, 0.25 to 1. */
+  /** Something worth looking at from a place: see `View`. */
+  view(z: Zone, look: V3, after?: string): View { const x: View = { id: this.name('view', this.views), zone: z, at: look, after }; this.views.push(x); return x; }
+  gravity(z: Zone, g: number, o: With<Gravity, 'zone' | 'g'> = {}): Gravity { const x: Gravity = { id: this.name('gravity', this.gravities), ...o, zone: z, g }; this.gravities.push(x); return x; }
+  /** A river of air to ride, through these points. Get on by falling into it, or by a press of jump beside it. */
+  /** A ring for the chain, at the height of the ring itself. */ ring(x: number, y: number, z: number, id?: string): Ring { const r: Ring = { id: id ?? `ring:${this.rings.length + 1}`, p: v(x, y, z) }; this.rings.push(r); return r; }
+  stream(path: V3[], o: With<Stream, 'path'> = {}): Stream { const x: Stream = { id: this.name('stream', this.streams), ...o, path }; this.streams.push(x); return x; }
   private surface(kind: Surface['kind'], z: Zone, o: With<Surface, 'zone'>): Surface { const f: Surface = { id: this.name('surface', this.surfaces), ...o, kind, zone: z }; this.surfaces.push(f); return f; }
   mire(z: Zone, o: With<Surface, 'zone' | 'kind'> = {}) { return this.surface('mire', z, o); }
   ice(z: Zone, o: With<Surface, 'zone' | 'kind'> = {}) { return this.surface('ice', z, o); }
@@ -76,12 +88,12 @@ export class Kit {
 export const zone = (x: number, y: number, z: number, w: number, h: number, d: number): Zone => ({ c: v(x, y, z), h: v(w / 2, h / 2, d / 2) });
 export const at = (x: number, y: number, z: number): V3 => v(x, y, z);
 export const ASHEN: Mood = { sky: 0x160d12, fog: 0x2a171b, fogDensity: 0.018, key: 0xff9a5c, keyDir: v(-0.5, 0.8, 0.3), ambient: 0x4a3a52, accent: 0xff5a1f, weather: 'ash' };
-type Lists = 'solids' | 'props' | 'route' | 'winds' | 'leaps' | 'strikes' | 'enemies' | 'triggers' | 'movers' | 'hazards' | 'surfaces' | 'colds' | 'sieges' | 'chases';
+type Lists = 'solids' | 'props' | 'route' | 'winds' | 'leaps' | 'strikes' | 'enemies' | 'triggers' | 'movers' | 'hazards' | 'surfaces' | 'colds' | 'sieges' | 'chases' | 'gravities' | 'views' | 'streams' | 'rings';
 /** Everything built with the kit, plus whatever is listed by hand. */
 export function level(k: Kit, l: Omit<Level, Lists | 'ire' | 'killY'> & Partial<Level>): Level {
   const and = <T>(a: T[], b?: T[]) => b ? [...a, ...b] : a;
   return {
-    winds: [], leaps: [], strikes: [], triggers: [], ire: true, killY: -40, ...l, solids: k.solids, props: k.props, route: k.route,
-    enemies: and(k.enemies, l.enemies), movers: and(k.movers, l.movers), hazards: and(k.hazards, l.hazards), surfaces: and(k.surfaces, l.surfaces), colds: and(k.colds, l.colds), sieges: and(k.sieges, l.sieges), chases: and(k.chases, l.chases),
+    winds: [], leaps: [], strikes: [], ire: true, killY: -40, gifts: carried(l.id), ...l, /* what he wins comes first: the way out ends everything after it */ triggers: and(winning(l.id), l.triggers ?? []), solids: k.solids, props: k.props, route: k.route, ...Object.keys(k.doors).length ? { doors: k.doors } : {},
+    enemies: and(k.enemies, l.enemies), movers: and(k.movers, l.movers), hazards: and(k.hazards, l.hazards), surfaces: and(k.surfaces, l.surfaces), colds: and(k.colds, l.colds), sieges: and(k.sieges, l.sieges), chases: and(k.chases, l.chases), views: and(k.views, l.views), gravities: and(k.gravities, l.gravities), streams: and(k.streams, l.streams), rings: and(k.rings, l.rings),
   };
 }

@@ -1,9 +1,19 @@
 import { Moving, movingIds } from './moving.ts';
-import { BufferAttribute, BufferGeometry, Color, DataTexture, DirectionalLight, EquirectangularReflectionMapping, FogExp2, Group, HemisphereLight, LinearFilter, Mesh, Scene, Vector3, type Object3D } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, Color, DataTexture, DirectionalLight, EquirectangularReflectionMapping, FogExp2, Group, HemisphereLight, LinearFilter, Mesh, PointLight, Scene, Vector3, type Object3D, type WebGPURenderer } from 'three/webgpu';
+import type { Sim } from '../sim/sim.ts';
 import type { Level, Mood, Solid } from '../sim/types.ts';
+import type { OnScreen, Tick } from './props/types.ts';
 import { clamp, rng } from '../sim/math.ts';
 import { settled, settledColor, SKINS, solidSkin, wetness } from './materials.ts';
 import { PROPS } from './props/index.ts';
+import { lighten } from './split.ts';
+import { SUN } from './body/shade.ts';
+import { positionWorld } from 'three/tsl';
+import { Place, UNSEEN } from './arena/place.ts';
+import { ground } from './ground/index.ts';
+import { aimGobo, driftGobo, throughGobo } from './stage/gobo.ts';
+import { shineFrom } from './stage/key.ts';
+import { softSun } from './shadow.ts';
 
 // ---- noise for shaping ----
 const h3 = (x: number, y: number, z: number) => { let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1274126177) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
@@ -153,7 +163,7 @@ function blocks(B: Buf, b: Box, near: Box[], grow: number, spread: number) {
 
 /** Merge every visible solid into a handful of meshes: one per skin, split in space while the draw budget allows so each can be culled. */
 export function buildSolids(l: Level, budget = 10): Group {
-  const g = new Group(), all: Box[] = l.solids.map((s, i) => ({ s, cos: Math.cos(s.yaw), sin: Math.sin(s.yaw), r: Math.hypot(s.h.x, s.h.z), seed: h3(i, 77, 13) })), seen = all.filter(b => b.s.skin !== 'none');
+  const g = new Group(), all: Box[] = l.solids.map((s, i) => ({ s, cos: Math.cos(s.yaw), sin: Math.sin(s.yaw), r: Math.hypot(s.h.x, s.h.z), seed: h3(i, 77, 13) })), seen = all.filter(b => b.s.skin !== 'none' && !b.s.hidden);
   let area = 0, wall = 0; for (const { s: { h, climb } } of seen) { const side = 8 * h.y * (h.x + h.z); area += 8 * h.x * h.z + side; if (climb) wall += side; }
   const cell = Math.max(0.5, Math.sqrt(2 * area / 100000)), grow = clamp(Math.sqrt(wall * 34 / 100000), 1, 2.2), spread = clamp(wall * 32 / 160000, 1, 2);
   const groups: { skin: string; list: Box[] }[] = []; for (const b of seen) { const k = b.s.skin && SKINS.includes(b.s.skin) ? b.s.skin : 'rock'; let q = groups.find(x => x.skin === k); if (!q) groups.push(q = { skin: k, list: [] }); q.list.push(b); }
@@ -186,7 +196,10 @@ function surround(m: Mood) {
 
 /** Static world for one level: solids, props, lights, fog. */
 export class Stage {
-  scene = new Scene(); sun: DirectionalLight; private ticks: ((t: number, dt: number) => void)[] = []; private env: DataTexture; readonly moving: Moving;
+  scene = new Scene(); sun: DirectionalLight; private ticks: Tick[] = []; private env: DataTexture; readonly moving: Moving;
+  /** Fires that light the world this frame. Whoever draws a fire keeps its entry here; the nearest four become lamps. `power` in candela, about 70 for a brazier. */
+  readonly fires: { p: { x: number; y: number; z: number }; colour: number; power: number; radius: number }[] = []; private lamps: PointLight[] = [];
+  /** A place built from scans and baked light, in place of the boxes. */ readonly place: Place | null = null;
   constructor(l: Level) {
     this.moving = new Moving(l);
     const m = l.mood; this.scene.background = new Color(m.sky); this.scene.fog = new FogExp2(m.fog, m.fogDensity);
@@ -194,19 +207,28 @@ export class Stage {
     wetness.value = m.weather === 'storm' ? 0.7 : 0; settled.value = m.weather === 'snow' ? 0.8 : m.weather === 'ash' ? 0.3 : 0; settledColor.value.setHex(m.weather === 'snow' ? 0xc6d6e2 : 0x857a74);
     // Cool fill from above and a breath of accent from the pit; the key does the drawing.
     this.scene.add(new HemisphereLight(m.ambient, new Color(m.accent).multiplyScalar(0.35), 1.25));
-    this.sun = new DirectionalLight(m.key, 3.4); this.sun.castShadow = true; const s = this.sun.shadow, c = s.camera; s.mapSize.set(3072, 3072); c.left = c.bottom = -36; c.right = c.top = 36; c.near = 1; c.far = 230; s.bias = -0.0004; s.normalBias = 0.035; s.radius = 1.6; this.scene.add(this.sun, this.sun.target);
+    this.sun = new DirectionalLight(m.key, m.sun ?? 3.4); this.sun.castShadow = true; const s = this.sun.shadow, c = s.camera; c.layers.enable(SUN); c.layers.enable(UNSEEN); s.mapSize.set(3072, 3072); c.left = c.bottom = -36; c.right = c.top = 36; c.near = 1; c.far = 230; s.bias = -0.0004; s.normalBias = 0.035; s.radius = 1.6; softSun(this.sun, 72, c.far - c.near); throughGobo(this.sun, positionWorld); aimGobo(m.keyDir, l.id === 'wood' ? 0.35 : 0.6); this.scene.add(this.sun, this.sun.target);
     // Accent rim from behind the key, low, unshadowed: separates silhouettes from the dark.
     const rim = new DirectionalLight(m.accent, 0.55); rim.position.set(-m.keyDir.x, 0.12, -m.keyDir.z); this.scene.add(rim);
-    const g = new Group(); const live = movingIds(l); g.add(buildSolids({ ...l, solids: l.solids.filter(q => !live.has(q.id)) }), this.moving.root);
-    l.props.forEach((p, i) => { const f = PROPS[p.kind]; if (!f) { console.warn('unknown prop', p.kind); return; } const o: Object3D = f(rng(i * 7919 + 13)); o.position.set(p.p.x, p.p.y, p.p.z); o.rotation.y = p.yaw ?? 0; o.scale.setScalar(p.s ?? 1); g.add(o); o.traverse(q => { if (q.userData.tick) this.ticks.push(q.userData.tick); }); });
+    const g = new Group(); const live = movingIds(l); const boxes = () => { const b = buildSolids({ ...l, solids: l.solids.filter(q => !live.has(q.id)) }); lighten(b, 'solids'); g.add(b); };
+    // Every lamp there will ever be is made now: one more later would have the card build the whole level's shaders again.
+    if (l.place === 'arena') { this.light(2); const at = this.place = new Place(this.scene, this.sun, this.lamps); void at.ready.then(() => { if (!at.stands) boxes(); }); } else { this.light(4); boxes(); } g.add(this.moving.root);
+    const dirt = ground(l, live); if (dirt) { g.add(dirt); this.ticks.push(dirt.userData.tick); }
+    l.props.forEach((p, i) => { const f = PROPS[p.kind]; if (!f) { console.warn('unknown prop', p.kind); return; } const o: Object3D = f(rng(i * 7919 + 13)); o.position.set(p.p.x, p.p.y, p.p.z); o.rotation.y = p.yaw ?? 0; o.scale.setScalar(p.s ?? 1); g.add(o); lighten(o, p.kind); o.traverse(q => { if (q.userData.tick) this.ticks.push(q.userData.tick); if (q.userData.ready) { this.awaited++; void (q.userData.ready as Promise<unknown>).catch(e => console.error('set dressing could not be loaded', p.kind, e)).then(() => { this.awaited--; }); } }); });
     this.scene.add(g);
   }
-  private dir = new Vector3(); private right = new Vector3(); private upv = new Vector3(); private at = new Vector3();
-  update(p: { x: number; y: number; z: number }, l: Level, time: number, dt: number) {
-    const k = l.mood.keyDir, d = this.dir.set(k.x, k.y, k.z).normalize(), r = this.right.set(Math.abs(d.y) > 0.99 ? 1 : 0, Math.abs(d.y) > 0.99 ? 0 : 1, 0).cross(d).normalize(), u = this.upv.crossVectors(d, r), a = this.at.set(p.x, p.y, p.z), tx = 72 / 3072;
-    // Move the shadow frustum in whole texels so edges do not crawl as the player runs.
-    const x = a.dot(r), y = a.dot(u); a.addScaledVector(r, Math.round(x / tx) * tx - x).addScaledVector(u, Math.round(y / tx) * tx - y);
-    this.sun.target.position.copy(a); this.sun.position.copy(a).addScaledVector(d, 110); for (const t of this.ticks) t(time, dt);
+  update(p: { x: number; y: number; z: number }, l: Level, time: number, dt: number, sim: Sim, scene: OnScreen | null = null) {
+    driftGobo(time); shineFrom(this.sun, l.mood.keyDir, p); for (const t of this.ticks) t(time, dt, sim, scene); this.place?.update(time, this.renderer);
   }
-  dispose() { this.scene.traverse(o => { if ((o as Mesh).isMesh) (o as Mesh).geometry.dispose(); }); this.env.dispose(); this.sun.dispose(); }
+  private light(n: number) { for (let i = 0; i < n; i++) { const l = new PointLight(0xffffff, 0, 20, 2); this.lamps.push(l); this.scene.add(l); } }
+  /** The lights go to the nearest fires. Called once those are known for this frame, or a cut would open on the last picture's. */
+  kindle(p: { x: number; y: number; z: number }) {
+    const F = this.fires;
+    const d = (f: (typeof F)[number]) => Math.hypot(f.p.x - p.x, f.p.y - p.y, f.p.z - p.z) - f.radius, near = F.length > this.lamps.length ? [...F].sort((a, b) => d(a) - d(b)) : F;
+    this.lamps.forEach((l, i) => { const f = near[i]; l.intensity = f ? f.power : 0; if (f) { l.position.set(f.p.x, f.p.y, f.p.z); l.color.set(f.colour); l.distance = f.radius; } });
+  }
+  /** True until everything stands. Nothing should move before then. */ get loading() { return this.awaited > 0 || !!this.place?.loading; }
+  /** Props still fetching their files: any object in a prop may carry the promise as `userData.ready`. */ private awaited = 0;
+  /** Needed only by places that photograph their own reflections. */ renderer: WebGPURenderer | undefined;
+  dispose() { this.place?.dispose(); this.scene.traverse(o => { if ((o as Mesh).isMesh) (o as Mesh).geometry.dispose(); }); this.env.dispose(); this.sun.dispose(); }
 }

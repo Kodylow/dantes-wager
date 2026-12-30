@@ -1,0 +1,7 @@
+[
+  {"name": "lust-minos", "scene": "lust-minos", "args": "--from 0 --secs 53 --fps 30 --w 1600"},
+  {"name": "lust-storm", "scene": "lust-storm", "args": "--from 0 --secs 33 --fps 30 --w 1600"},
+  {"name": "lust-semiramis", "scene": "lust-semiramis", "args": "--from 0 --secs 30 --fps 30 --w 1600"},
+  {"name": "lust-francesca", "scene": "lust-francesca", "args": "--from 0 --secs 92 --fps 30 --w 1600"},
+  {"name": "lust-book", "scene": "lust-book", "args": "--from 0 --secs 89 --fps 30 --w 1600"}
+]

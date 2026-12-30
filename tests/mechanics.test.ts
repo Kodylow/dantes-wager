@@ -28,6 +28,13 @@ describe('safe metrics', () => {
 });
 
 describe('traversal bugs that were real', () => {
+  it('a stone that comes up where he stands sets him beside it, never inside the wall behind', () => {
+    for (let x = -1; x <= 1; x += 0.25) for (let z = -1.4; z <= 1.4; z += 0.2) {
+      const k = floor(); k.slab(0, 8, -5, 4, 7, 8, { id: 'wall' }); k.slab(0, 8, 0, 2.3, 3, 8, { id: 'rungs', climb: true, off: true });
+      const s = new Sim(make(k, { triggers: [{ id: 'up', actions: [{ do: 'switch', id: 'rungs', on: true }] }] })); s.player.p = { x, y: 0, z }; run(s, 0.5); const p = s.player.p;
+      expect(s.isOn('rungs')).toBe(true); expect(s.world.blocked(p.x, p.y + 0.1, p.z, T.radius - 0.02, T.height - 0.1), `${x} ${z} ends at ${p.x} ${p.y} ${p.z}`).toBe(false); expect(Math.abs(p.y)).toBeLessThan(0.1);
+    }
+  });
   it('landing on a wide floor never throws the body to its edge', () => { for (let h = 0.5; h < 12; h += 0.37) { const s = new Sim(make(floor(), { spawn: at(3, h, 4) })); run(s, 2); expect(Math.hypot(s.player.p.x - 3, s.player.p.z - 4)).toBeLessThan(0.01); expect(s.player.p.y).toBe(0); } });
   it('jumping under a low roof bumps the head, nothing more', () => { const k = floor(); k.slab(0, 3, 0, 20, 20, 0.6); const s = new Sim(make(k)); run(s, 0.3); run(s, 1, { jump: true }); expect(Math.hypot(s.player.p.x, s.player.p.z)).toBeLessThan(0.01); expect(s.player.p.y).toBe(0); });
   it('no takedown through a floor', () => { const k = floor(); k.slab(0, 5, 0, 10, 10, 0.5); k.enemy('u', 'umbra', 0.5, 0, 0, 'g', { yaw: 0 }); const s = new Sim(make(k, { spawn: at(0, 5, 0) })); run(s, 0.3); expect(s.takedown()).toBeNull(); });
@@ -71,6 +78,7 @@ describe('movers', () => {
 
 describe('hazards', () => {
   it('rest, warn, then burn', () => { const k = floor(); k.jet(zone(0, 1, 0, 4, 4, 4), { rest: 1, warn: 0.5, on: 1, dps: 40 }); const s = new Sim(make(k)); run(s, 0.9); expect(s.hazards[0].phase).toBe('rest'); run(s, 0.4); expect(s.hazards[0].phase).toBe('warn'); expect(s.player.hp).toBe(100); run(s, 1.1); expect(s.player.hp).toBeGreaterThan(55); expect(s.player.hp).toBeLessThan(65); });
+  it('spares whoever stands in its lee, and the bot shelters there', () => { const k = floor(); k.jet(zone(0, 1, 0, 40, 4, 40), { rest: 0, warn: 0, on: 1, dps: 40, lee: [zone(0, 1, 0, 3, 4, 3)] }); const s = new Sim(make(k)); run(s, 2); expect(s.player.hp).toBe(100); run(s, 1.5, { mx: 1 }); expect(s.player.hp).toBeLessThan(90); });
   it('sand burns feet, not leapers', () => { const k = floor(); k.sand(zone(0, 1, 0, 40, 6, 40), { dps: 20 }); const s = new Sim(make(k)); run(s, 1); const hp = s.player.hp; expect(hp).toBeLessThan(85); s.step({ ...NO_INPUT, jump: true }); while (s.player.state === 'air') s.step(NO_INPUT); expect(hp - s.player.hp).toBeLessThan(1); });
 });
 
@@ -143,3 +151,9 @@ describe('speed', () => it('500 solids tick well under 0.2 ms', () => {
   const s = new Sim(make(k)); const go = (n: number) => { for (let i = 0; i < n; i++) { s.player.hp = 100; s.step({ ...NO_INPUT, mx: Math.sin(i / 90), mz: Math.cos(i / 90), sprint: true, jump: i % 50 === 0 }); } }; go(2000);
   const t = performance.now(); go(6000); const ms = (performance.now() - t) / 6000; console.log(`500 solids, 8 enemies, 10 movers: ${ms.toFixed(4)} ms a tick`); expect(ms).toBeLessThan(0.2);
 }));
+
+it('a trigger can wait for several things, in any order', () => {
+  const spot = (id: string, x: number, after?: string[]): Trigger => ({ id, zone: zone(x, 1, 0, 2, 3, 2), after, actions: [] });
+  const s = new Sim(make(floor(), { triggers: [spot('a', 6), spot('b', -6), spot('both', 0, ['a', 'b'])] }), 1), stand = (x: number) => { s.player.p.x = x; s.player.p.z = 0; run(s, 0.1); return s.fired.has('both'); };
+  expect([stand(0), stand(6), stand(0), stand(-6), stand(0)]).toEqual([false, false, false, false, true]);
+});

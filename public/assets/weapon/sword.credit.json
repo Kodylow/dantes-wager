@@ -1,0 +1,11 @@
+{
+ "sources": [
+  {
+   "title": "Dante's sword",
+   "author": "Inferno",
+   "url": "tools/assets/gear.py",
+   "licence": "ours"
+  }
+ ],
+ "changes": "The hilt is drawn from our own words with Z-Image-Turbo and FLUX.2 klein 4B (both Apache-2.0) and made into a figure with TRELLIS.2 (MIT). The blade is built in code. Its lettering is Inferno III 9 and Paradiso XXXIII 145."
+}

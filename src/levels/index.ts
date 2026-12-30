@@ -1,5 +1,6 @@
 import type { Level } from '../sim/types.ts';
 import gym from './gym.ts';
+import elements from './elements.ts';
 import wood from './wood.ts';
 import gate from './gate.ts';
 import limbo from './limbo.ts';
@@ -12,6 +13,18 @@ import violence from './violence.ts';
 import malebolge from './malebolge.ts';
 import cocytus from './cocytus.ts';
 import dis from './dis.ts';
-/** Play order. */
-export const ORDER = ['wood', 'gate', 'limbo', 'lust', 'gluttony', 'avarice', 'styx', 'heresy', 'violence', 'malebolge', 'cocytus', 'dis'];
-export const LEVELS: Record<string, Level> = { gym, wood, gate, limbo, lust, gluttony, avarice, styx, heresy, violence, malebolge, cocytus, dis };
+import arena from './arena.ts';
+import slaughter from './slaughter.ts';
+import lake from './lake.ts';
+import yard from './yard.ts';
+import proving from './proving.ts';
+import nimrod from '../sim/guardians/arenas/nimrod.ts';
+import asterion from '../sim/guardians/arenas/asterion.ts';
+import emperor from '../sim/guardians/arenas/emperor.ts';
+import fall from '../sim/guardians/arenas/geryon-fall.ts';
+import cacus from '../sim/guardians/arenas/cacus.ts';
+import minos from '../sim/guardians/arenas/minos.ts';
+import charon from '../sim/guardians/arenas/charon.ts';
+import worm from '../sim/guardians/arenas/worm.ts';
+export { ORDER, PART, told } from './order.ts';
+export const LEVELS: Record<string, Level> = { gym, elements, wood, gate, limbo, lust, gluttony, avarice, styx, heresy, violence, malebolge, cocytus, dis, arena, slaughter, lake, proving, yard, 'arena-nimrod': nimrod, 'arena-asterion': asterion, 'arena-emperor': emperor, 'arena-minos': minos, 'arena-charon': charon, 'arena-worm': worm, 'arena-geryon': fall, 'arena-cacus': cacus };

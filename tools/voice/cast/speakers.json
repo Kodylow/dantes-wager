@@ -1,0 +1,401 @@
+{
+ "angel": {
+  "files": [
+   "angel-d1s2.mp3"
+  ],
+  "says": "O cacciati del ciel, gente dispetta, ond'esta oltracotanza in voi s'alletta? Perché recalcitrate a quella voglia, a cui non puote il fin mai esser mozzo, e che più volte v'ha cresciuta doglia?",
+  "described": "An unearthly serene tenor voice, crystal clear, quiet and aloof, speaking slowly with effortless command and faint disdain"
+ },
+ "charon": {
+  "files": [
+   "charon-d1s2.mp3"
+  ],
+  "says": "Guai a voi, anime prave! Non isperate mai veder lo cielo! I' vegno per menarvi a l'altra riva, ne le tenebre etterne, in caldo e 'n gelo!",
+  "described": "A very old brutal man with a ragged, gravelly, booming voice, bellowing in rage"
+ },
+ "gate": {
+  "files": [
+   "gate-d0s1.mp3"
+  ],
+  "says": "Per me si va nella città dolente. Per me si va nell'etterno dolore. Per me si va tra la perduta gente. Lasciate ogni speranza, voi ch'intrate.",
+  "described": "A deep inhuman stone voice, level, without any feeling, extremely slow and solemn, low bass"
+ },
+ "virgil": {
+  "files": [
+   "virgil-d0s1.mp3"
+  ],
+  "says": "Qui si convien lasciare ogni sospetto. Ogni viltà convien che qui sia morta. Noi siam venuti al loco ov'io t'ho detto, che tu vedrai le genti dolorose, c'hanno perduto il ben dell'intelletto.",
+  "described": "An old Roman poet, about sixty, warm deep baritone, wise, gentle and grave, a trusted teacher, speaking slowly and close"
+ },
+ "beatrice": {
+  "files": [
+   "beatrice-d0s1.mp3"
+  ],
+  "says": "O anima cortese mantoana, di cui la fama ancor nel mondo dura, l'amico mio, e non della ventura, nella diserta piaggia è impedito. I' son Beatrice, che ti faccio andare. Amor mi mosse, che mi fa parlare.",
+  "described": "A young woman of about twenty four, luminous, gentle and assured, clear warm soprano speaking voice, slow, tender, close, with quiet urgency"
+ },
+ "lucy": {
+  "files": [
+   "lucy-d0s1.mp3"
+  ],
+  "says": "Beatrice, loda di Dio vera, ché non soccorri quei che t'amò tanto? Non odi tu la pièta del suo pianto? Non vedi tu la morte che 'l combatte?",
+  "described": "A mature woman of about forty, low clear alto voice, strong, bright and direct, urgent, like a commander who loves her people"
+ },
+ "elder": {
+  "files": [
+   "elder-d0s1.mp3"
+  ],
+  "says": "Nel mezzo del cammin di nostra vita mi ritrovai per una selva oscura, ché la diritta via era smarrita. Tant'è amara, che poco è più morte."
+ },
+ "young": {
+  "files": [
+   "young-d0s3.mp3"
+  ],
+  "says": "Miserere di me, qual che tu sii, od ombra od omo certo! Aiutami da lei, famoso saggio, ch'ella mi fa tremar le vene e i polsi."
+ },
+ "voice": {
+  "files": [
+   "voice-d0s1.mp3"
+  ],
+  "says": "Onorate l'altissimo poeta; l'ombra sua torna, ch'era dipartita. Quelli è Omero, poeta sovrano.",
+  "described": "An old Greek poet, a noble clear ringing baritone, reverent and joyful, greeting an honoured friend across a quiet hall, slow and ceremonious"
+ },
+ "charonlow": {
+  "files": [
+   "charonlow-d0s0.mp3",
+   "charonlow-d0s1.mp3",
+   "charonlow-d0s2.mp3"
+  ],
+  "says": "Per altra via, per altri porti verrai a piaggia, non qui, per passare. Più lieve legno convien che ti porti.",
+  "described": "the same ancient ferryman, now close and quiet, tired, low and hoarse, almost gentle"
+ },
+ "farinata": {
+  "files": [
+   "farinata.mp3"
+  ],
+  "says": "O Tosco, che per la città del foco vivo ten vai, così parlando onesto, piacciati di restare in questo loco. Fieramente furo avversi a me, e a miei primi, e a mia parte.",
+  "described": "A huge old warlord with an enormous, very deep bass voice, proud, slow and courteous, immovable, as if speaking from inside a stone tomb"
+ },
+ "francesca": {
+  "files": [
+   "francesca.mp3"
+  ],
+  "says": "Amor, ch'a nullo amato amar perdona, mi prese del costui piacer sì forte, che, come vedi, ancor non m'abbandona. Amor condusse noi ad una morte.",
+  "described": "A young Italian noblewoman, soft, intimate, courteous voice full of sorrow, speaking quietly and slowly, close to tears but composed"
+ },
+ "tombs": {
+  "files": [
+   "farinata.mp3"
+  ],
+  "says": "O Tosco, che per la città del foco vivo ten vai, così parlando onesto, piacciati di restare in questo loco. Fieramente furo avversi a me, e a miei primi, e a mia parte.",
+  "described": "A huge old warlord with an enormous, very deep bass voice, proud, slow and courteous, immovable, as if speaking from inside a stone tomb"
+ },
+ "ciacco": {
+  "files": [
+   "ciacco.mp3"
+  ],
+  "says": "Voi cittadini mi chiamaste Ciacco: per la dannosa colpa de la gola, come tu vedi, a la pioggia mi fiacco. Superbia, invidia e avarizia sono le tre faville.",
+  "described": "A fat man of fifty, hoarse, thick, breathless voice, friendly but miserable, shivering in cold rain, tired"
+ },
+ "sullen": {
+  "files": [
+   "sullen.mp3"
+  ],
+  "says": "Tristi fummo ne l'aere dolce che dal sol s'allegra, portando dentro accidioso fummo: or ci attristiam ne la belletta negra.",
+  "described": "A gloomy man murmuring at the bottom of his throat, slow, heavy, dull, drowsy, very low mumble, without hope"
+ },
+ "furies": {
+  "files": [
+   "furies.mp3"
+  ],
+  "says": "Vegna Medusa: sì 'l farem di smalto! Vegna Medusa! Mal non vengiammo in Teseo l'assalto.",
+  "described": "A wild shrieking woman, ragged and piercing, screaming with hatred, terrifying"
+ },
+ "cavalcante": {
+  "files": [
+   "cavalcante.mp3"
+  ],
+  "says": "Se per questo cieco carcere vai per altezza d'ingegno, mio figlio ov'è? E perché non è teco? Non viv'elli ancora?",
+  "described": "An anxious elderly father, thin trembling gentle voice, weeping, pleading for news of his son"
+ },
+ "writing": {
+  "files": [
+   "writing.mp3"
+  ],
+  "says": "Anastasio papa guardo, lo qual trasse Fotin de la via dritta. Anastasio papa guardo.",
+  "described": "A dry ancient whispering voice, flat, dusty, toneless, slow, like words cut in stone read aloud"
+ },
+ "nessus": {
+  "files": [
+   "nessus.mp3"
+  ],
+  "says": "A qual martiro venite voi che scendete la costa? Ditel costinci; se non, l'arco tiro. E' son tiranni che dier nel sangue.",
+  "described": "A wild horseman and archer, strong rough youthful baritone, bold, blunt, calling from a distance"
+ },
+ "chiron": {
+  "files": [
+   "chiron.mp3"
+  ],
+  "says": "Siete voi accorti che quel di retro move ciò ch'el tocca? Così non soglion far li piè d'i morti.",
+  "described": "A great old teacher of heroes, broad deep calm voice, slow, thoughtful, curious, with a heavy chest"
+ },
+ "pier": {
+  "files": [
+   "pier.mp3"
+  ],
+  "says": "Perché mi scerpi? Non hai tu spirto di pietade alcuno? Uomini fummo, e or siam fatti sterpi. Io son colui che tenni ambo le chiavi del cor di Federigo.",
+  "described": "A refined courtier of fifty five, elegant, wounded, bitter soft baritone, breath hissing through pain, eloquent"
+ },
+ "runner": {
+  "files": [
+   "runner.mp3"
+  ],
+  "says": "Or accorri, accorri, morte! Or accorri, accorri, morte!",
+  "described": "A desperate young man running for his life, gasping, screaming for help, voice cracking"
+ },
+ "bush": {
+  "files": [
+   "bush.mp3"
+  ],
+  "says": "O anime che giunte siete a veder lo strazio disonesto c'ha le mie fronde sì da me disgiunte, raccoglietele al piè del tristo cesto.",
+  "described": "A plain Florentine man, middle aged, weeping quietly, hurt and ashamed, weak broken voice"
+ },
+ "brunetto": {
+  "files": [
+   "brunetto.mp3"
+  ],
+  "says": "O figliuol, qual di questa greggia s'arresta punto, giace poi cent'anni. Se tu segui tua stella, non puoi fallire a glorioso porto.",
+  "described": "An affectionate old scholar of seventy, warm, lively, cultured voice, a little hoarse, proud of his pupil, tender"
+ },
+ "rusticucci": {
+  "files": [
+   "rusticucci.mp3"
+  ],
+  "says": "La fama nostra il tuo animo pieghi a dirne chi tu se', che i vivi piedi così sicuro per lo 'nferno freghi.",
+  "described": "A dignified middle aged soldier, scorched dry voice, courteous, short of breath from running"
+ },
+ "usurer": {
+  "files": [
+   "usurer.mp3"
+  ],
+  "says": "Che fai tu in questa fossa? Or te ne va; e perché se' vivo anco, sappi che 'l mio vicin sederà qui.",
+  "described": "A vulgar rich banker, nasal, sour, irritated, unpleasant oily voice, impatient"
+ },
+ "malacoda": {
+  "files": [
+   "malacoda.mp3"
+  ],
+  "says": "Più oltre andar per questo iscoglio non si può, però che giace tutto spezzato al fondo l'arco sesto. Costor sian salvi infino a l'altro scheggio.",
+  "described": "A demon captain, sly, polite, gravelly low voice, smiling while he lies, relaxed and dangerous"
+ },
+ "catalano": {
+  "files": [
+   "catalano.mp3"
+  ],
+  "says": "Le cappe rance son di piombo sì grosse, che li pesi fan così cigolar le lor bilance. Io udi' già dire a Bologna del diavol vizi assai.",
+  "described": "A weary friar crushed under a heavy load, slow, dry, ironic, nasal monkish voice, sighing"
+ },
+ "capocchio": {
+  "files": [
+   "capocchio.mp3"
+  ],
+  "says": "Aguzza ver' me l'occhio, sì che la faccia mia ben ti risponda: sì vedrai ch'io son l'ombra di Capocchio, che falsai li metalli con l'alchimia.",
+  "described": "A sick, scratching, sardonic man, wheezing raspy voice, clever and bitter, amused"
+ },
+ "guido": {
+  "files": [
+   "guido.mp3"
+  ],
+  "says": "S'i' credesse che mia risposta fosse a persona che mai tornasse al mondo, questa fiamma staria sanza più scosse. Io fui uom d'arme, e poi fui cordigliero.",
+  "described": "An old cunning commander, controlled, low, precise, regretful voice, confiding a secret"
+ },
+ "adam": {
+  "files": [
+   "adam.mp3"
+  ],
+  "says": "Guardate e attendete a la miseria del maestro Adamo; io ebbi, vivo, assai di quel ch'i' volli, e ora, lasso, un gocciol d'acqua bramo.",
+  "described": "A bloated dying man, swollen heavy voice, parched, cracked with thirst, longing, slow"
+ },
+ "sinon": {
+  "files": [
+   "sinon.mp3"
+  ],
+  "says": "E te sia rea la sete onde ti crepa la lingua, e l'acqua marcia che 'l ventre innanzi a li occhi sì t'assiepa!",
+  "described": "A feverish slippery liar, quick thin tenor voice, venomous, spiteful, mocking"
+ },
+ "ulysses": {
+  "files": [
+   "ulysses.mp3"
+  ],
+  "says": "O frati, che per cento milia perigli siete giunti a l'occidente, considerate la vostra semenza: fatti non foste a viver come bruti, ma per seguir virtute e canoscenza.",
+  "described": "A legendary old sea captain, magnificent resonant baritone, passionate, sincere, noble, telling his last voyage, sweeping and musical"
+ },
+ "bertran": {
+  "files": [
+   "bertran.mp3"
+  ],
+  "says": "Or vedi la pena molesta, tu che, spirando, vai veggendo i morti: sappi ch'i' son Bertram dal Bornio. Così s'osserva in me lo contrapasso.",
+  "described": "A proud medieval lord in agony, hollow, carrying, tragic baritone, slow, addressing the living in horror"
+ },
+ "nicholas": {
+  "files": [
+   "nicholas.mp3"
+  ],
+  "says": "Se' tu già costì ritto, Bonifazio? Cupido sì per avanzar li orsatti, che sù l'avere e qui me misi in borsa.",
+  "described": "A haughty old pope, indignant, sharp, muffled voice, caught by surprise, ashamed and greedy"
+ },
+ "alichino": {
+  "files": [
+   "alichino.mp3"
+  ],
+  "says": "Se tu ti cali, io non ti verrò dietro di gualoppo, ma batterò sovra la pece l'ali.",
+  "described": "A boastful capering demon, high cackling scratchy voice, eager, taunting"
+ },
+ "cherub": {
+  "files": [
+   "cherub.mp3"
+  ],
+  "says": "Ch'assolver non si può chi non si pente, né pentere e volere insieme puossi per la contradizion che nol consente.",
+  "described": "A black fallen cherub, cool, exact, ironic lawyer's voice, silky, quietly triumphant"
+ },
+ "camicion": {
+  "files": [
+   "camicion.mp3"
+  ],
+  "says": "Perché cotanto in noi ti specchi? D'un corpo usciro; e tutta la Caina potrai cercare, e non troverai ombra degna più d'esser fitta in gelatina.",
+  "described": "A frozen man, teeth chattering, stiff, shivering, bitter dry voice, talkative and spiteful"
+ },
+ "neighbour": {
+  "files": [
+   "neighbour.mp3"
+  ],
+  "says": "Che hai tu, Bocca? Non ti basta sonar con le mascelle, se tu non latri? Qual diavol ti tocca?",
+  "described": "An irritated man half frozen in ice, shouting peevishly at his neighbour, hoarse"
+ },
+ "ugolino": {
+  "files": [
+   "ugolino.mp3"
+  ],
+  "says": "Tu dei saper ch'i' fui conte Ugolino, e questi è l'arcivescovo Ruggieri. Io non piangea, sì dentro impetrai. Poscia, più che 'l dolor, poté 'l digiuno.",
+  "described": "A ruined old count, very low, quiet, almost without expression, empty with grief and hatred, slow, close"
+ },
+ "anselm": {
+  "files": [
+   "anselm.mp3"
+  ],
+  "says": "Tu guardi sì, padre! Che hai? Tu guardi sì, padre! Che hai?",
+  "described": "A little Italian boy of nine, small clear soft worried voice, innocent"
+ },
+ "gaddo": {
+  "files": [
+   "gaddo.mp3"
+  ],
+  "says": "Padre mio, ché non m'aiuti? Padre mio, ché non m'aiuti?",
+  "described": "A very weak boy of fourteen, faint, hungry, pleading softly to his father, exhausted"
+ },
+ "hoarders": {
+  "files": [
+   "hoarders.mp3"
+  ],
+  "says": "Perché burli? Perché burli? Perché burli?",
+  "described": "A mean old man with a thin, harsh, grudging voice, shouting back in spite, out of breath"
+ },
+ "minos": {
+  "files": [
+   "minos.mp3"
+  ],
+  "says": "Guarda com'entri, e di cui tu ti fide! Non t'inganni l'ampiezza de l'intrare!",
+  "described": "A huge man with an extremely deep, dark bass voice, a merciless judge, slow, growling low in his chest, menacing, never raising his voice"
+ },
+ "capaneus": {
+  "files": [
+   "capaneus.mp3"
+  ],
+  "says": "Qual io fui vivo, tal son morto! Me saetti con tutta sua forza: non ne potrebbe aver vendetta allegra.",
+  "described": "A giant warrior king, very deep powerful bass voice, slow and scornful, defiant, booming from a broad chest, low pitch"
+ },
+ "nimrod": {
+  "files": [
+   "nimrod.mp3"
+  ],
+  "says": "Raphèl maì amècche zabì almi! Raphèl maì amècche zabì almi!",
+  "described": "A colossal giant, extremely deep rumbling bass voice, slow, heavy, bewildered, calling out in a low roar"
+ },
+ "cagnazzo": {
+  "files": [
+   "cagnazzo.mp3"
+  ],
+  "says": "Odi malizia ch'elli ha pensata per gittarsi giuso! Odi malizia!",
+  "described": "A brutal male demon, very deep gruff growling bass, slow, suspicious, stupid and mean, low pitch"
+ },
+ "fallen": {
+  "files": [
+   "fallen.mp3"
+  ],
+  "says": "Chi è costui che sanza morte va per lo regno de la morta gente? Vien tu solo, e quei sen vada che sì ardito intrò per questo regno.",
+  "described": "A proud man on a high wall, cold hard resonant baritone, beautiful and cruel, sneering slowly, low pitch"
+ },
+ "alberigo": {
+  "files": [
+   "alberigo.mp3"
+  ],
+  "says": "I' son frate Alberigo; levatemi dal viso i duri veli, sì ch'io sfoghi 'l duol che 'l cor m'impregna, un poco, pria che 'l pianto si raggeli.",
+  "described": "A middle aged friar, smooth plaintive male baritone, numb with cold, begging with false politeness, tired and low"
+ },
+ "fucci": {
+  "files": [
+   "fucci.mp3"
+  ],
+  "says": "Son Vanni Fucci bestia, e Pistoia mi fu degna tana. E detto l'ho perché doler ti debbia! Togli, Dio, ch'a te le squadro!",
+  "described": "A savage thug of forty, harsh coarse low male voice, snarling through his teeth, spiteful, violent, not shouting"
+ },
+ "bocca": {
+  "files": [
+   "bocca.mp3"
+  ],
+  "says": "Perché mi peste? Perché tu mi dischiomi, né ti dirò ch'io sia, né mosterrolti, se mille fiate in sul capo mi tomi.",
+  "described": "A stubborn man of fifty, hoarse low male voice, gritted teeth, in pain and rage, refusing, bitter"
+ },
+ "argenti": {
+  "files": [
+   "argenti.mp3"
+  ],
+  "says": "Chi se' tu che vieni anzi ora? Vedi che son un che piango.",
+  "described": "A big arrogant knight, thick rough low baritone, choking with anger, slow and contemptuous"
+ },
+ "phlegyas": {
+  "files": [
+   "phlegyas.mp3"
+  ],
+  "says": "Or se' giunta, anima fella! Flegiàs, Flegiàs! Or se' giunta, anima fella!",
+  "described": "A furious boatman of sixty, rough harsh male baritone, shouting in triumph and rage"
+ },
+ "plutus": {
+  "files": [
+   "plutus.mp3"
+  ],
+  "says": "Pape Satàn, pape Satàn aleppe! Pape Satàn, pape Satàn aleppe!",
+  "described": "A bloated male demon, deep clucking rasping choked bass voice, muttering gibberish in fury and alarm"
+ },
+ "thief": {
+  "files": [
+   "thief.mp3"
+  ],
+  "says": "Cianfa dove fia rimaso? Omè, Agnel, come ti muti! Vedi che già non se' né due né uno.",
+  "described": "A furtive Florentine man of thirty five, tense low male voice, quick, horrified, whispering loudly"
+ },
+ "ciampolo": {
+  "files": [
+   "ciampolo.mp3"
+  ],
+  "says": "Toschi o Lombardi, io ne farò venire; ma stieno i Malebranche un poco in cesso, sì ch'ei non teman de le lor vendette.",
+  "described": "A quick witted man of thirty, wheedling male tenor voice, frightened but calculating, speaking fast and low"
+ },
+ "squanderers": {
+  "files": [
+   "squanderers.mp3"
+  ],
+  "says": "Perché tieni? Perché tieni? Perché tieni?",
+  "described": "A strong man of forty, hoarse male baritone, shouting angrily, mocking, straining under a great weight"
+ }
+}

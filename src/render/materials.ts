@@ -1,6 +1,8 @@
 import { Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshStandardNodeMaterial, RepeatWrapping, RGBAFormat, type Material, type Node } from 'three/webgpu';
 import { attribute, cos, dFdx, dFdy, cross, dot, float, floor, fract, fwidth, max, min, mix, normalize, normalLocal, positionLocal, select, sin, smoothstep, texture, transformNormalToView, uniform, vec2, vec3, vec4, abs } from 'three/tsl';
 import { rng } from '../sim/math.ts';
+import { readScan, SCANNED, type Scanned } from './skins/scans.ts';
+import { worn } from './skins/wear.ts';
 
 /*
  * One material per skin. All detail comes from two small tileable relief maps baked on the CPU at first use and read triplanar at
@@ -10,18 +12,18 @@ type F = Node<'float'>; type V = Node<'vec3'>; type V4 = Node<'vec4'>;
 interface Look {
   dark: number; base: number; light: number; rough: number; tex: 'stone' | 'fibre';
   /** Texture periods in metres: broad forms, then surface grain. */
-  macro: number; fine: number; bump: number; crack: number; strata: number; metal?: number; wet?: number; vein?: number; ripple?: number; rust?: number; glassy?: number;
+  macro: number; fine: number; bump: number; crack: number; strata: number; metal?: number; wet?: number; vein?: number; /** How deep the scanned relief reads. */ deep?: number; ripple?: number; rust?: number; glassy?: number;
 }
 const LOOKS: Record<string, Look> = {
-  rock: { dark: 0x171316, base: 0x453d3f, light: 0x9a8f88, rough: 0.92, tex: 'stone', macro: 6.5, fine: 1.7, bump: 1.15, crack: 0.8, strata: 0.75, wet: 0.45 },
-  masonry: { dark: 0x211a18, base: 0x5a4e48, light: 0xc2b29e, rough: 0.88, tex: 'stone', macro: 4.7, fine: 1.3, bump: 0.8, crack: 0.5, strata: 0.15, wet: 0.35 },
-  ice: { dark: 0x0c2433, base: 0x5d8ca3, light: 0xd3e8ef, rough: 0.3, tex: 'stone', macro: 8, fine: 2.3, bump: 0.55, crack: 0.3, strata: 0.25, glassy: 1 },
-  iron: { dark: 0x0c0b0d, base: 0x47444b, light: 0x9a9498, rough: 0.5, tex: 'stone', macro: 5, fine: 0.9, bump: 0.5, crack: 0.1, strata: 0, metal: 0.45, rust: 0.8, wet: 0.2 },
-  earth: { dark: 0x130d0a, base: 0x443327, light: 0x776050, rough: 1, tex: 'stone', macro: 5.3, fine: 1.1, bump: 1.35, crack: 0.65, strata: 0.35, wet: 0.7 },
-  marble: { dark: 0x3b3431, base: 0xb3a798, light: 0xe6ddcf, rough: 0.42, tex: 'stone', macro: 9, fine: 3.1, bump: 0.35, crack: 0.45, strata: 0, vein: 0.55 },
-  bark: { dark: 0x0d0908, base: 0x3a2d26, light: 0x83705e, rough: 1, tex: 'fibre', macro: 3.1, fine: 1.1, bump: 1.6, crack: 0.7, strata: 0, wet: 0.3 },
+  rock: { deep: 1.5, dark: 0x171316, base: 0x453d3f, light: 0x9a8f88, rough: 0.92, tex: 'stone', macro: 6.5, fine: 1.7, bump: 1.15, crack: 0.8, strata: 0.75, wet: 0.45 },
+  masonry: { deep: 1.2, dark: 0x211a18, base: 0x5a4e48, light: 0xc2b29e, rough: 0.88, tex: 'stone', macro: 4.7, fine: 1.3, bump: 0.8, crack: 0.5, strata: 0.15, wet: 0.35 },
+  ice: { dark: 0x070d12, base: 0x263944, light: 0x93a7b3, rough: 0.3, tex: 'stone', macro: 8, fine: 2.3, bump: 0.55, crack: 0.3, strata: 0.25, glassy: 1 },
+  iron: { deep: 1, dark: 0x0c0b0d, base: 0x47444b, light: 0x9a9498, rough: 0.5, tex: 'stone', macro: 5, fine: 0.9, bump: 0.5, crack: 0.1, strata: 0, metal: 0.45, rust: 0.8, wet: 0.2 },
+  earth: { deep: 1.4, dark: 0x130d0a, base: 0x443327, light: 0x776050, rough: 1, tex: 'stone', macro: 5.3, fine: 1.1, bump: 1.35, crack: 0.65, strata: 0.35, wet: 0.7 },
+  marble: { deep: 0.7, dark: 0x3b3431, base: 0xb3a798, light: 0xe6ddcf, rough: 0.42, tex: 'stone', macro: 9, fine: 3.1, bump: 0.35, crack: 0.45, strata: 0, vein: 0.55 },
+  bark: { deep: 1.5, dark: 0x0d0908, base: 0x3a2d26, light: 0x83705e, rough: 1, tex: 'fibre', macro: 3.1, fine: 1.1, bump: 1.6, crack: 0.7, strata: 0, wet: 0.3 },
   flesh: { dark: 0x230d0d, base: 0x74493f, light: 0xb58470, rough: 0.55, tex: 'fibre', macro: 6.1, fine: 1.9, bump: 0.9, crack: 0.45, strata: 0, wet: 0.8 },
-  sand: { dark: 0x38241a, base: 0x86643f, light: 0xc39b69, rough: 1, tex: 'stone', macro: 9, fine: 0.9, bump: 0.45, crack: 0, strata: 0.3, ripple: 1 },
+  sand: { deep: 1.1, dark: 0x38241a, base: 0x86643f, light: 0xc39b69, rough: 1, tex: 'stone', macro: 9, fine: 0.9, bump: 0.45, crack: 0, strata: 0.3, ripple: 1 },
 };
 
 // ---- relief maps ----
@@ -35,13 +37,14 @@ function lattice(f: number, fy: number, r: () => number) {
     return (g[y0 + x0] * (1 - a) + g[y0 + x1] * a) * (1 - b) + (g[y1 + x0] * (1 - a) + g[y1 + x1] * a) * b;
   };
 }
-/** Tileable cell borders: returns distance to the nearest border and the cell's own random value. */
+/** Tileable cells: distance to the nearest border, the cell's own random value, and the height of a plane tilted its own way, so stone breaks in flat chips. */
 function cells(f: number, fy: number, r: () => number) {
   const px = new Float32Array(f * fy), py = new Float32Array(f * fy), id = new Float32Array(f * fy); for (let i = 0; i < px.length; i++) { px[i] = r(); py[i] = r(); id[i] = r(); }
-  return (u: number, v: number): [number, number] => {
-    const x = u * f, y = v * fy, xi = Math.floor(x), yi = Math.floor(y); let d1 = 9, d2 = 9, w = 0;
-    for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const k = ((yi + j + fy) % fy) * f + (xi + i + f) % f, d = Math.hypot(xi + i + px[k] - x, yi + j + py[k] - y); if (d < d1) { d2 = d1; d1 = d; w = id[k]; } else if (d < d2) d2 = d; }
-    return [d2 - d1, w];
+  const lean = id.map(q => q * 40503.7 % 1 * 6.2832);
+  return (u: number, v: number): [number, number, number] => {
+    const x = u * f, y = v * fy, xi = Math.floor(x), yi = Math.floor(y); let d1 = 9, d2 = 9, w = 0, tilt = 0;
+    for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const k = ((yi + j + fy) % fy) * f + (xi + i + f) % f, ex = xi + i + px[k] - x, ey = yi + j + py[k] - y, d = Math.hypot(ex, ey); if (d < d1) { d2 = d1; d1 = d; w = id[k]; tilt = ex * Math.cos(lean[k]) + ey * Math.sin(lean[k]); } else if (d < d2) d2 = d; }
+    return [d2 - d1, w, tilt];
   };
 }
 /** World height (metres, for a tile one metre wide) is `AMP * h`; slopes are stored as 0.5 + slope / (2 * SLOPE). */
@@ -50,13 +53,13 @@ const sm = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max
 function bake(kind: 'stone' | 'fibre'): DataTexture {
   const r = rng(kind === 'stone' ? 71 : 1307), h = new Float32Array(N * N), c = new Float32Array(N * N), fib = kind === 'fibre';
   const oct = (fib ? [[7, 2], [17, 4], [41, 7], [97, 19]] : [[4, 4], [9, 9], [19, 19], [43, 43], [101, 101]]).map(([a, b]) => lattice(a, b, r)), wx = lattice(5, 5, r), wy = lattice(5, 5, r), wf = lattice(23, 23, r), wg = lattice(23, 23, r);
-  const big = fib ? cells(9, 3, r) : cells(4, 4, r), small = fib ? cells(19, 5, r) : cells(11, 11, r), gate = lattice(4, 4, r);
+  const big = fib ? cells(9, 3, r) : cells(4, 4, r), small = fib ? cells(19, 5, r) : cells(11, 11, r), gate = lattice(4, 4, r), chips = cells(27, 27, r);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const u0 = x / N, v0 = y / N, u = u0 + (wx(u0, v0) - 0.5) * 0.12 + (wf(u0, v0) - 0.5) * 0.022, v = v0 + (wy(u0, v0) - 0.5) * 0.12 + (wg(u0, v0) - 0.5) * 0.022;
-    let s = 0, a = 0.5, t = 0; for (const o of oct) { const n = o(u, v); s += a * (fib ? 1 - Math.abs(n * 2 - 1) : n); t += a; a *= 0.52; } s /= t;
-    const [d, id] = big(u, v), [e, ie] = small(u, v), g = sm(0.35, 0.65, gate(u0, v0));
+    let s = 0, a = fib ? 0.5 : 0.26, t = 0; for (const o of oct) { const n = o(u, v); s += a * (fib ? 1 - Math.abs(n * 2 - 1) : n); t += a; a *= fib ? 0.52 : 0.72; } s /= t;
+    const [d, id, tb] = big(u, v), [e, ie, ts] = small(u, v), [, , tc] = chips(u0 + (u - u0) * 1.6, v0 + (v - v0) * 1.6), g = sm(0.35, 0.65, gate(u0, v0));
     const k = fib ? Math.max((1 - sm(0, 0.05, d)) * (0.45 + 0.55 * g), (1 - sm(0, 0.07, e)) * g * 0.6) : Math.max((1 - sm(0, 0.022, d)) * sm(0.5, 0.8, gate(u0, v0)), (1 - sm(0, 0.04, e)) * sm(0.68, 0.9, gate(v0, u0)) * 0.6);
-    h[y * N + x] = s * (fib ? 0.62 : 0.95) + id * (fib ? 0.2 : 0.09) + ie * 0.05 * g - k * (fib ? 0.3 : 0.13); c[y * N + x] = k;
+    h[y * N + x] = s * (fib ? 0.62 : 0.5) + (fib ? 0 : tb * 0.26 + ts * 0.17 * (0.4 + 0.6 * g) + tc * 0.07) + id * (fib ? 0.2 : 0.16) + ie * 0.05 * g - k * (fib ? 0.3 : 0.13); c[y * N + x] = k;
   }
   let lo = 9, hi = -9; for (const q of h) { if (q < lo) lo = q; if (q > hi) hi = q; }
   const out = new Uint8Array(N * N * 4), at = (x: number, y: number) => h[((y + N) % N) * N + (x + N) % N], enc = (q: number) => Math.max(0, Math.min(255, Math.round((0.5 + q * AMP * N / 2 / (2 * SLOPE)) * 255)));
@@ -91,10 +94,15 @@ function build(name: string, climb: boolean, solid: boolean): Material {
   const A = triplanar(M, P, w, L.macro, 0.137), B = triplanar(M, P, w, L.fine, 0.611), rnd = loc.y;
   const slow = (texture(M, P.xz.add(vec2(P.y.mul(0.31), P.y.mul(0.17))).div(43)) as unknown as V4).x.toVar() as F;
   let g = A.g.add(B.g.mul(0.55)) as V, h = A.h.mul(0.55).add(B.h.mul(0.45)).toVar() as F, crack = max(A.k, B.k.mul(0.5)).mul(L.crack).toVar() as F;
-  let rough = float(L.rough) as F, metal = float(L.metal ?? 0) as F;
+  let mark: F | null = null, rough = float(L.rough) as F, metal = float(L.metal ?? 0) as F;
   // Broad light-to-dark sweep of the surface, then its own grain.
   let col = mix(rgb(L.dark), rgb(L.base), smoothstep(0.12, 0.55, h.add(slow.sub(0.5).mul(0.9)))) as V;
   col = mix(col, rgb(L.light), smoothstep(0.55, 0.95, h.add(slow.sub(0.5).mul(0.35))).mul(0.55)) as V;
+  // The scan gives what noise cannot: the way real stone breaks, stains and catches light. The palette above keeps the hue each level was tuned to.
+  if ((SCANNED as readonly string[]).includes(name)) {
+    const q = readScan(name as Scanned, P, w, slow) as { c: V; g: V; r: F; mark: F }, lum = dot(q.c, vec3(0.3, 0.59, 0.11)); col = mix(rgb(L.dark), rgb(L.base), 0.72).mul(mix(q.c, vec3(lum), 0.45)).mul(slow.mul(0.7).add(0.85)) as V;
+    mark = q.mark; g = q.g.mul((L.deep ?? 1) / L.bump).add(A.g.mul(0.35)) as V; rough = mix(float(L.rough), q.r, 0.7) as F; h = mix(h, lum.mul(0.5).clamp(0, 1), 0.6).toVar() as F; crack = crack.mul(0.35).toVar() as F;
+  }
   if (L.strata) { // Beds: the same relief stretched flat, so layers wander, thicken and pinch out.
     const s = texture(M, vec2(P.x.add(P.z).mul(0.021), P.y.mul(0.16).add(slow.mul(0.12)))) as unknown as V4, k = side.mul(L.strata);
     col = col.mul(mix(float(1), s.x.mul(1.5).add(0.3), k)) as V; g = g.add(vec3(0, s.z.sub(0.5).mul(2.4), 0).mul(k)) as V;
@@ -119,6 +127,7 @@ function build(name: string, climb: boolean, solid: boolean): Material {
   col = mix(col, rgb(L.light).mul(h.mul(0.5).add(0.72)), wear.mul(0.78)) as V;
   if (!L.glassy) rough = mix(rough, float(L.rough * 0.8), wear) as F;
   col = col.mul(crack.mul(0.8).oneMinus()) as V;
+  let open = float(1) as F; if (mark) { const u = worn(col, rough, metal, { mark, slow, metal: name === 'iron', rubbed: 0.6, dirt: 0.7 }); col = u.base; rough = u.rough; metal = u.metal; open = u.open; }
   // Water runs down faces in streaks and lies in the hollows of floors.
   const run = (texture(M, vec2(P.x.add(P.z).mul(0.19), P.y.mul(0.012))) as unknown as V4).x, wet = mix(smoothstep(0.52, 0.34, h.mul(0.5).add(slow.mul(0.5))), smoothstep(0.5, 0.72, run), side).mul(wetness.mul(0.8).add(L.wet ?? 0).clamp(0, 1)).mul(wear.mul(0.7).oneMinus()).toVar();
   col = col.mul(wet.mul(0.5).oneMinus()) as V; rough = mix(rough, float(0.2), wet.mul(0.85)) as F;
@@ -127,7 +136,7 @@ function build(name: string, climb: boolean, solid: boolean): Material {
   const ao = fx.y.mul(crack.mul(0.6).oneMinus()).mul(h.mul(0.5).add(0.65).clamp(0, 1)).toVar() as F;
   const k = float(L.bump).mul(wet.mul(up.max(0)).mul(0.8).oneMinus()).mul(lie.mul(0.5).oneMinus()), t = g.sub(n.mul(dot(g, n)));
   m.colorNode = vec4(col.mul(fx.y.mul(0.6).add(0.4)).clamp(0, 1), 1); const N1 = normalize(n.sub(t.mul(k))).toVar(), dn = fwidth(N1); // Relief too fine for the pixel becomes roughness, not sparkle.
-  m.roughnessNode = rough.mul(rough).add(dot(dn, dn).mul(0.35).min(0.5)).sqrt().clamp(0.14, 1); m.metalnessNode = metal.clamp(0, 1); m.aoNode = ao.clamp(0, 1); m.normalNode = normalize(transformNormalToView(N1));
+  m.roughnessNode = rough.mul(rough).add(dot(dn, dn).mul(0.35).min(0.5)).sqrt().clamp(0.14, 1); m.metalnessNode = metal.clamp(0, 1); m.aoNode = ao.mul(open).clamp(0.02, 1); m.normalNode = normalize(transformNormalToView(N1));
   m.name = `${solid ? 'solid' : 'skin'}:${name}${climb ? ':climb' : ''}`; return m;
 }
 

@@ -37,11 +37,15 @@ export const BEDS: Record<string, Bed> = {
     now: [{ name: 'moan', every: [4, 9], db: -1, far: [16, 32], wet: 1.7 }, { name: 'drip', every: [2, 6], db: -3, far: [6, 18] }, { name: 'growl', every: [14, 30], db: -2, far: [20, 34], rate: [1.1, 1.5] }, { name: 'boulder', every: [18, 40], db: -4, far: [25, 40], rate: [0.6, 0.8] }] },
   cocytus: { room: { t60: 5.2, pre: 0.05, damp: 0.6, wet: 0.36, early: 0.6 }, layers: [howl(980, -26), low(100, -22), { loop: 'white', kind: 'highpass', f: 5200, q: 0.4, db: -37, sway: [7, 4, 0.2] }],
     now: [{ name: 'crack', every: [4, 13], db: 0, far: [10, 34], rate: [0.6, 1.1], wet: 1.7 }, { name: 'creak', every: [6, 15], db: -2, far: [6, 20], rate: [0.5, 0.9], wet: 1.4 }, { name: 'teeth', every: [7, 18], db: 0, far: [4, 10] }] },
+  /** The great fall between two circles: wind, and the red water going down beside you (17.118-119). */
+  'arena-geryon': { room: { t60: 5.4, pre: 0.06, damp: 0.4, wet: 0.3, early: 0.4 }, layers: [low(150, -11), howl(330, -12), howl(720, -18), { loop: 'white', kind: 'bandpass', f: 1300, q: 0.5, db: -20, sway: [4, 1.5, 0.4] }, { loop: 'boil', kind: 'lowpass', f: 700, db: -20, sway: [4, 3, 0.3] }],
+    now: [{ name: 'gust', every: [2.5, 6], db: -3, far: [4, 14], rate: [0.6, 1.1] }, { name: 'boulder', every: [5, 12], db: -3, far: [16, 34], rate: [0.6, 0.9], wet: 2 }, { name: 'moan', every: [7, 15], db: -4, far: [24, 44], rate: [0.6, 0.85], wet: 2.4 }] },
   /** Almost nothing. What there is, is him. */
   dis: { room: { t60: 6.5, pre: 0.07, damp: 0.25, wet: 0.3, early: 0.25 }, layers: [low(62, -32)], now: [{ name: 'wing', every: [7, 8], db: 0, far: [4, 5] }] },
 };
 
 /** Clips this place will want soon. */
+BEDS.lake = BEDS.cocytus!;
 export const bedNames = (id: string) => (BEDS[id] ?? BEDS.gym).now.map(n => n.name);
 const FIRE = /fire|flame|torch|brazier|pyre|ember|burn|candle|lamp/, WATER = /waterfall|cascade|spring|fountain|river|stream/;
 interface Source { key: object; p: V3; loop: LoopName; db: number; ref: number; reach: number; rate: number; cut: number }
@@ -81,7 +85,7 @@ export class Beds {
     let g = 0, wx = 0, wz = 0; for (const w of s.level.winds) { const k = this.windNow(s, w); if (k > g) g = k; wx -= w.dir.x * k; wz -= w.dir.z * k; } this.gust = g; const from = bearing({ x: 0, y: 0, z: 0 }, m.yaw, { x: wx * 9, y: 0, z: wz * 9 });
     this.gustG.gain.setTargetAtTime(g ** 1.3 * db(5), t, 0.12); this.gustF.frequency.setTargetAtTime(280 + 520 * g, t, 0.18); this.keenG.gain.setTargetAtTime(g * g * db(1), t, 0.2); this.keenF.frequency.setTargetAtTime(480 + 560 * g + Math.sin(this.t * 1.7) * 90 * g, t, 0.25); this.windPan.pan.setTargetAtTime(g > 0.02 ? from.right * 0.5 : 0, t, 0.2);
     // Air past the hood.
-    const fall = P.state === 'dive' && P.move ? Math.min(1, P.t / P.move.dur) : P.state === 'air' ? Math.min(1, Math.max(0, -P.vel.y - 6) / 18) * 0.8 : 0, rush = scene ? 0 : Math.max(P.state === 'dive' ? 0.15 + fall * 0.95 : fall, Math.max(0, sp - 6) * 0.05);
+    const fall = P.state === 'dive' && P.move ? Math.min(1, P.t / P.move.dur) : P.state === 'air' ? Math.min(1, Math.max(0, -P.vel.y - 6) / 18) * 0.8 : 0, rush = scene ? 0 : Math.max(P.state === 'dive' && P.move ? 0.15 + fall * 0.95 : fall, Math.max(0, sp - 6) * 0.05);
     this.rushG.gain.setTargetAtTime(rush ** 1.6 * db(3), t, rush ? 0.06 : 0.05); this.rushF.frequency.setTargetAtTime(350 + 1500 * rush, t, 0.08); this.wrathG.gain.setTargetAtTime(P.wrath > 0 && !scene ? db(-3) : 0, t, 0.2);
     this.coldG.gain.setTargetAtTime(scene ? 0 : P.cold ** 1.5 * db(-16), t, 0.4); this.mireG.gain.setTargetAtTime(scene || P.state === 'dead' ? 0 : P.sink ** 1.3 * db(2), t, 0.15); this.mireF.frequency.setTargetAtTime(1500 - 1000 * P.sink, t, 0.2);
     if ((this.think -= dt) > 0) return; this.think = 0.1;
@@ -92,7 +96,7 @@ export class Beds {
   private moving(s: Sim): Source[] {
     const out: Source[] = [], P = s.player.p;
     for (const m of s.movers) { const v = Math.hypot(m.vel.x, m.vel.y, m.vel.z), h = s.world.solid(m.solid)?.h, big = h ? Math.min(1, Math.max(h.x, h.y, h.z) / 3) : 0.5; if (m.on && v > 0.15) out.push({ key: m, p: m.c, loop: 'grind', db: -9 + 8 * big + Math.min(6, v), ref: 5, reach: 45, rate: Math.min(1.5, (0.55 + v * 0.09) * (1.3 - 0.4 * big)), cut: 700 + v * 500 }); }
-    for (const h of s.hazards) if (h.phase === 'on') { const z = h.hazard.zone, on = (a: number, c: number, r: number) => Math.min(c + r, Math.max(c - r, a)); out.push({ key: h, p: { x: on(P.x, z.c.x, z.h.x), y: on(P.y, z.c.y, z.h.y), z: on(P.z, z.c.z, z.h.z) }, loop: h.hazard.kind === 'jet' ? 'brown' : 'crackle', db: h.hazard.kind === 'jet' ? -2 : -8, ref: 3, reach: 28, rate: h.hazard.kind === 'jet' ? 2.6 : 1, cut: 2600 }); }
+    for (const h of s.hazards) if (h.phase === 'on' && h.hazard.kind !== 'gaze') { const z = h.hazard.zone, on = (a: number, c: number, r: number) => Math.min(c + r, Math.max(c - r, a)); out.push({ key: h, p: { x: on(P.x, z.c.x, z.h.x), y: on(P.y, z.c.y, z.h.y), z: on(P.z, z.c.z, z.h.z) }, loop: h.hazard.kind === 'jet' ? 'brown' : 'crackle', db: h.hazard.kind === 'jet' ? -2 : -8, ref: 3, reach: 28, rate: h.hazard.kind === 'jet' ? 2.6 : 1, cut: 2600 }); }
     for (const c of s.chases) if (c.on) out.push({ key: c, p: c.p, loop: c.chase.kind === 'beast' ? 'pant' : 'pink', db: -3, ref: 8, reach: 70, rate: c.chase.kind === 'beast' ? 1.25 : 0.55, cut: 1700 });
     return out;
   }

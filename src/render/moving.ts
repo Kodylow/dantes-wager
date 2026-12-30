@@ -15,7 +15,7 @@ export class Moving {
   root = new Group(); private parts = new Map<string, { g: Group; x: number; y: number; z: number }>();
   constructor(l: Level) {
     const ids = movingIds(l);
-    for (const s of l.solids) if (ids.has(s.id) && s.skin !== 'none') { const g = buildSolids({ ...l, solids: [s] }, 1); g.traverse(o => { o.matrixAutoUpdate = true; }); this.root.add(g); this.parts.set(s.id, { g, ...s.c }); }
+    for (const s of l.solids) if (ids.has(s.id) && s.skin !== 'none' && !s.hidden) { const g = buildSolids({ ...l, solids: [s] }, 1); g.traverse(o => { o.matrixAutoUpdate = true; }); this.root.add(g); this.parts.set(s.id, { g, ...s.c }); }
   }
   update(sim: Sim, k: number, time: number) {
     for (const [id, { g }] of this.parts) { g.visible = !sim.hidden.has(id); const c = sim.crumbling.get(id) ?? 0; g.position.set(Math.sin(time * 71) * 0.04 * c, Math.sin(time * 53) * 0.03 * c, Math.sin(time * 61) * 0.04 * c); }

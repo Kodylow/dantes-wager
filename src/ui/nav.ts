@@ -6,18 +6,20 @@ export function nearest(from: Box, list: Box[], dir: Dir): number {
   list.forEach((q, i) => { const b = flip(q); if (b.top + b.bottom <= a.top + a.bottom + 4 || b.top < a.top + 2) return; const away = Math.max(0, b.top - a.bottom), side = Math.max(0, b.left - a.right, a.left - b.right), s = away + side * 3 + Math.abs(b.left + b.right - a.left - a.right) * 0.02; if (s < low) { low = s; best = i; } });
   return best;
 }
-export interface Scope { /** Escape, B, and the menu button. */ back?: () => void; /** Milliseconds before confirm works, so a held button cannot choose. */ guard?: number; focus?: HTMLElement | null }
+export interface Scope { /** Escape, B, and the menu button. */ back?: () => void; /** Q and E, Page Up and Page Down, or the shoulder buttons: to the page beside this one. */ turn?: (n: -1 | 1) => void; /** Milliseconds before confirm works, so a held button cannot choose. */ guard?: number; focus?: HTMLElement | null }
 const KEYS: Record<string, Dir> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
-const ITEMS = 'button,a[href],input:not([type=radio]),input[type=radio]:checked';
+const ITEMS = 'button,textarea,a[href],input:not([type=radio]),input[type=radio]:checked';
 
 /** Moves focus through whatever menu is on top, by arrow keys, Tab, or gamepad. While one is open the game does not see the keys. */
 export class Nav {
   private stack: { root: HTMLElement; o: Scope; at: number; was: Element | null }[] = []; private held = new Map<string, number>(); private prev: boolean[] = []; private ready: boolean[] = []; private running = false;
   /** Set while a key is being bound: everything passes through untouched. */
   idle = false;
+  /** Something was gone to, chosen, or turned over. */ onHand: (did: 'move' | 'turn' | 'take') => void = () => {};
   constructor() {
+    addEventListener('click', e => { const s = this.top, b = (e.target as HTMLElement).closest?.('button,label'); if (s && b && s.root.contains(b) && b.getAttribute('aria-disabled') !== 'true') this.onHand(b.classList.contains('tab') ? 'turn' : 'take'); }, true);
     addEventListener('keydown', e => this.key(e), true); const mouse = () => { document.documentElement.dataset.nav = 'mouse'; };
-    addEventListener('pointermove', e => { if (!e.movementX && !e.movementY) return; const s = this.top; if (!s) return; mouse(); const b = (e.target as HTMLElement).closest?.<HTMLElement>('button'); if (b && s.root.contains(b) && document.activeElement !== b) b.focus({ preventScroll: true }); });
+    addEventListener('pointermove', e => { if (!e.movementX && !e.movementY) return; const s = this.top; if (!s) return; mouse(); const b = (e.target as HTMLElement).closest?.<HTMLElement>('button'); if (b && s.root.contains(b) && document.activeElement !== b) { b.focus({ preventScroll: true }); this.onHand('move'); } });
     addEventListener('pointerdown', mouse, true); document.documentElement.dataset.nav = 'keys';
   }
   private get top() { return this.stack.at(-1); }
@@ -29,15 +31,16 @@ export class Nav {
   }
   private items(root: HTMLElement) { return [...root.querySelectorAll<HTMLElement>(ITEMS)].filter(e => !(e as HTMLButtonElement).disabled && e.getClientRects().length > 0); }
   private key(e: KeyboardEvent) {
-    const s = this.top; if (!s || this.idle || e.metaKey || e.ctrlKey || e.altKey) return; e.stopPropagation(); document.documentElement.dataset.nav = 'keys'; const early = performance.now() - s.at < (s.o.guard ?? 200);
+    const s = this.top; if (!s || this.idle || e.metaKey || e.ctrlKey || e.altKey) return; e.stopPropagation(); document.documentElement.dataset.nav = 'keys'; delete document.documentElement.dataset.pad; const early = performance.now() - s.at < (s.o.guard ?? 200);
     if (e.code === 'Escape') { e.preventDefault(); if (!early && !e.repeat) s.o.back?.(); return; }
     if (e.code === 'Tab') { e.preventDefault(); this.step(e.shiftKey ? -1 : 1); return; }
     if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') { if (early || e.repeat) e.preventDefault(); else if (!s.root.contains(document.activeElement)) { e.preventDefault(); this.items(s.root)[0]?.focus(); } return; }
-    const d = KEYS[e.code]; if (!d) return; const t = document.activeElement as HTMLInputElement | null; if ((d === 'left' || d === 'right') && t?.tagName === 'INPUT' && t.type !== 'checkbox') return; // the browser moves sliders and radios
+    const n = e.code === 'KeyQ' || e.code === 'PageUp' ? -1 : e.code === 'KeyE' || e.code === 'PageDown' ? 1 : 0; if (n && s.o.turn && document.activeElement?.tagName !== 'TEXTAREA') { e.preventDefault(); if (!early && !e.repeat) { this.onHand('turn'); s.o.turn(n); } return; }
+    const d = KEYS[e.code]; if (!d) return; const t = document.activeElement as HTMLInputElement | null; if ((d === 'left' || d === 'right') && t?.tagName === 'INPUT' && t.type !== 'checkbox' || t?.tagName === 'TEXTAREA' && t.value) return; // the browser moves sliders and radios, and the caret among words
     e.preventDefault(); this.move(d);
   }
   private step(n: number) { const s = this.top!, l = this.items(s.root), i = l.indexOf(document.activeElement as HTMLElement); this.go(l[(i + n + l.length) % l.length]); }
-  private go(e?: HTMLElement) { if (!e) return; e.focus({ preventScroll: true }); (e.closest<HTMLElement>('.row') ?? e).scrollIntoView({ block: 'nearest' }); }
+  private go(e?: HTMLElement) { if (!e) return; if (e !== document.activeElement) this.onHand('move'); e.focus({ preventScroll: true }); (e.closest<HTMLElement>('.row') ?? e).scrollIntoView({ block: 'nearest' }); }
   move(d: Dir) {
     const s = this.top; if (!s) return; const l = this.items(s.root), cur = document.activeElement as HTMLElement; if (!l.includes(cur)) return this.go(l[0]);
     if (d === 'left' || d === 'right') { const t = cur as HTMLInputElement, n = d === 'left' ? -1 : 1; if (t.type === 'range') { n < 0 ? t.stepDown() : t.stepUp(); t.dispatchEvent(new Event('input', { bubbles: true })); return; } if (t.type === 'radio') { const g = [...s.root.querySelectorAll<HTMLInputElement>(`input[name="${t.name}"]`)], o = g[g.indexOf(t) + n]; if (o) { o.click(); o.focus(); } return; } }
@@ -51,7 +54,8 @@ export class Nav {
   }
   private poll = () => {
     const s = this.top; if (!s) { this.running = false; return; } requestAnimationFrame(this.poll); if (this.idle) { this.pads(true); return; }
-    const { down, up } = this.pads(), now = performance.now(); if (down.length) { document.documentElement.dataset.nav = 'keys'; s.root.dispatchEvent(new Event('padpress')); if (this.top !== s) return; } if (now - s.at < (s.o.guard ?? 200)) return;
+    const { down, up } = this.pads(), now = performance.now(); if (down.length) { document.documentElement.dataset.nav = 'keys'; document.documentElement.dataset.pad = ''; s.root.dispatchEvent(new Event('padpress')); if (this.top !== s) return; } if (now - s.at < (s.o.guard ?? 200)) return;
+    if (s.o.turn && (up.includes(4) || up.includes(5))) { this.onHand('turn'); s.o.turn(up.includes(4) ? -1 : 1); return; }
     (['up', 'down', 'left', 'right'] as const).forEach((d, i) => { const k = `d${i}`; if (!this.prev[12 + i]) { this.held.delete(k); return; } const next = this.held.get(k); if (down.includes(12 + i)) { this.held.set(k, now + 380); this.move(d); } else if (next !== undefined && now > next) { this.held.set(k, now + 110); this.move(d); } });
     if (up.includes(0)) { const a = document.activeElement as HTMLElement | null; if (a && s.root.contains(a)) a.click(); else this.items(s.root)[0]?.focus(); } else if (up.includes(1) || up.includes(9)) s.o.back?.();
   };

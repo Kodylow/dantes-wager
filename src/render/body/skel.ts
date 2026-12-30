@@ -80,6 +80,15 @@ export class Skel {
   }
   /** Orientation whose -Z is `d`. */
   private aim(d: Vector3, out: Quaternion) { const z = tmpA.copy(d).negate(), x = tmpB.set(0, 1, 0).cross(z); if (x.lengthSq() < 1e-4) x.set(1, 0, 0); x.normalize(); out.setFromRotationMatrix(tmpM.makeBasis(x, tmpC.crossVectors(z, x), z)); }
+  /** Seconds since the last picture, on a giant: an elbow then swings round no faster than one can. 0: it goes where it is asked. */
+  calm = 0; private out = [new Vector3(), new Vector3()]; private perp = new Vector3(); private had = new Vector3();
+  /** Forgets where the elbows were. */
+  loosen() { this.calm = 0; this.out[0].set(0, 0, 0); this.out[1].set(0, 0, 0); }
+  private ease(i: number, root: Vector3) {
+    const d = this.d1.copy(this.tgt).sub(root).normalize(), was = this.out[i], w = this.perp.copy(this.pole).addScaledVector(d, -this.pole.dot(d)); if (w.lengthSq() < 1e-6) return; w.normalize();
+    if (was.lengthSq() > 0.5) { const h = this.had.copy(was).applyQuaternion(this.chestQ); h.addScaledVector(d, -h.dot(d)); if (h.lengthSq() > 0.01) { h.normalize(); const an = Math.atan2(this.hx.crossVectors(h, w).dot(d), h.dot(w)), most = 9 * this.calm, go = Math.max(-most, Math.min(most, an * (1 - Math.exp(-this.calm * 20)))); w.copy(h).applyAxisAngle(d, go); } }
+    this.pole.copy(w); was.copy(w).applyQuaternion(q2.copy(this.chestQ).invert());
+  }
   private arm(p: Pose, i: number) {
     const o = this.bones, s = side(i), h = P.hand[i], cl = o[B.clav[i]], sh = o[B.arm[i]], el = o[B.fore[i]], ha = o[B.hand[i]], fi = o[B.fing[i]];
     cl.position.copy(this.off(B.chest, B.clav[i], tmpC)).applyQuaternion(this.chestQ).add(this.chestP);
@@ -89,10 +98,11 @@ export class Skel {
     const L = this.upper + this.fore; this.e.copy(this.tgt).sub(cl.position); this.m.set(0, 1, 0).applyQuaternion(this.chestQ); const up = Math.max(-0.25, Math.min(1, this.e.dot(this.m) / L)); this.m.set(0, 0, 1).applyQuaternion(this.chestQ); const fw = Math.max(-0.6, Math.min(1, -this.e.dot(this.m) / L));
     euler(0, s * fw * 0.35, s * Math.max(0, up) * 0.55 + s * Math.min(0, up) * 0.1, q1); cl.quaternion.copy(this.chestQ).multiply(q1);
     sh.position.copy(this.off(B.clav[i], B.arm[i], tmpC)).applyQuaternion(cl.quaternion).add(cl.position);
-    const sw = p[P.swiv[i]]; this.pole.set(s * (0.32 + sw), -0.55, 0.62 - Math.abs(sw) * 0.35).applyQuaternion(this.chestQ);
+    const sw = p[P.swiv[i]]; this.pole.set(s * (0.32 + sw), -0.55 + Math.max(0, sw - 1) * 1.2, 0.62 - Math.abs(sw) * 0.35).applyQuaternion(this.chestQ);
+    if (this.calm > 0) this.ease(i, sh.position);
     this.ik(sh.position, this.tgt, this.upper, this.fore, this.pole, this.m, this.e);
     el.position.copy(this.m); ha.position.copy(this.e);
-    this.d1.copy(el.position).sub(sh.position); const d2 = tmpD.copy(ha.position).sub(el.position); this.hx.crossVectors(this.d1, d2); if (this.hx.lengthSq() < 1e-6) this.hx.crossVectors(this.pole, this.d1); if (this.hx.dot(tmpA.crossVectors(this.pole, this.d1)) < 0) this.hx.negate();
+    this.d1.copy(el.position).sub(sh.position); const d2 = tmpD.copy(ha.position).sub(el.position); this.hx.crossVectors(this.d1, d2); if (this.hx.lengthSq() < 1e-6) this.hx.crossVectors(this.pole, tmpA.copy(this.tgt).sub(sh.position)); /* The hinge is square to the line from shoulder to hand, on whichever side of it the elbow is. Held against the upper arm alone, it turned over whenever that arm lay along the pole. */
     limbQuat(this.d1, this.hx, sh.quaternion); limbQuat(d2, this.hx, el.quaternion);
     // Natural hand: carried by the forearm with the palm turned in.
     ha.quaternion.copy(el.quaternion); const pw = p[P.palm[i]];
@@ -104,9 +114,9 @@ export class Skel {
   private leg(p: Pose, i: number) {
     const o = this.bones, s = side(i), f = P.foot[i], th = o[B.thigh[i]], sh = o[B.shin[i]], fo = o[B.foot[i]], to = o[B.toe[i]];
     th.position.copy(this.off(B.pelvis, B.thigh[i], tmpC)).applyQuaternion(this.pelQ).add(this.pelP); this.tgt.set(p[f], p[f + 1], p[f + 2]);
-    const yaw = p[P.fyaw[i]], k = p[P.splay[i]] * s; this.pole.set(k - Math.sin(yaw) * 0.6, 0.12, -1).applyQuaternion(this.pelQ);
+    const yaw = p[P.fyaw[i]], k = p[P.splay[i]] * s; this.pole.set(k - Math.sin(yaw - p[4]) * 0.6, 0.12, -1).applyQuaternion(this.pelQ);
     this.ik(th.position, this.tgt, this.thigh, this.shin, this.pole, this.m, this.e); sh.position.copy(this.m); fo.position.copy(this.e);
-    this.d1.copy(sh.position).sub(th.position); this.hx.crossVectors(this.d1, this.pole); const d2 = tmpD.copy(fo.position).sub(sh.position);
+    this.d1.copy(sh.position).sub(th.position); this.hx.copy(this.tgt).sub(th.position).cross(this.pole); /* By the line from hip to ankle and not by the thigh, or a knee lifted along the pole bends the wrong way. */ const d2 = tmpD.copy(fo.position).sub(sh.position);
     limbQuat(this.d1, this.hx, th.quaternion); limbQuat(d2, this.hx, sh.quaternion);
     const pitch = p[P.fpitch[i]]; euler(-pitch, yaw, 0, fo.quaternion); to.position.set(0, 0.028 - this.ankle, -0.125).applyQuaternion(fo.quaternion).add(fo.position); to.quaternion.copy(fo.quaternion).multiply(euler(Math.abs(pitch) < 1.7 ? Math.max(0, pitch) * 0.7 : 0, 0, 0, q1));
   }

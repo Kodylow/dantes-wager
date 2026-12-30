@@ -37,6 +37,7 @@ Build to the *safe* column (exported as `SAFE`; tests prove it). The *measured* 
 | Same, landing 3 m lower | 6 | 8.6 |
 | Leap onto a climbable face | 6 | 8.2 |
 | Jump with no sprint and no aim (full cold) | 2 | above 2.5 |
+| Jump and air dash, edge to edge, level | do not build for it: a secret at most | 8.3. A gap that must stop him needs 9 |
 | Walked up without a pause | 0.4 | 0.45 |
 | Hopped or vaulted at a sprint | 1.2 | 1.25 |
 | Mantled at a sprint | 2.5 | 2.6 |
@@ -45,9 +46,10 @@ Build to the *safe* column (exported as `SAFE`; tests prove it). The *measured* 
 | Fall for free | 6 | 6.5 |
 | Fall survived from full health | 13 (costs 55) | 14.2 |
 | Leap **down** for free | 5 | a leap adds its own height, so 8 m down costs about 25 |
-| Deeper than that | a `leaps` dive | any height |
+| Deeper than that | a `leaps` dive, its brink and landing marked by themselves (`docs/WAY.md`) | any height |
 
 - The aimed leap looks 1.8 to 7.4 m ahead, within about 35° of the stick, up to 8 m down. Offer one obvious target, or the player will be sent to the wrong one.
+- `node tools/lab/practice.ts <level>` says how long the walk back from each death is, whether anything can hurt whoever has just risen, and whether each new thing is met alone. See `docs/PRACTICE.md`.
 - Leave 1.6 m of headroom over every ledge, and make landings at least 1.5 m across.
 - Sprinting at a drop deeper than 5 m with nowhere to leap stops the player at the edge. Walking does not. Ice does not.
 
@@ -171,6 +173,20 @@ A trigger fires once, when all its conditions hold: `zone`, `cleared` (group dea
 - When the player gets within 1 m of the end, it stops and `after: id` fires. A dive cannot be caught.
 - Sprint is 7.6. Climbing is about 3, so give 3 s of extra lead for every 6 m of wall. After a death it starts again `lead` behind the checkpoint.
 - The bot does not stop to fight during a chase.
+
+## 10. Riding the wind
+`k.stream([points], { id, radius: 3, speed: 11, land?, loop?, off? })` is a river of air along a smooth curve. Falling into it takes hold; from the ground it takes a press of jump, up to 1.5 m beyond its edge. In it the stick leans across at up to 7 m/s, dodge is a burst sideways, and jump leaps out, aimed at a ledge within 11 m (3 m up, 10 m down, 45° either way), or else at another stream. Where two streams overlap you are in the nearer one, so leaning takes a branch. Leaning past the edge drops you. Stone met head on costs 18 and throws you off; a climbable wall is caught instead. Leave 5 m of clear air round the curve, and 1 m more than you think at bends. `sim.player.stream` and `.lean` are for the picture. **Draw it**: the game draws nothing.
+
+Route: `go('fly', ...)` for points to pass while flying, then an ordinary point on the ledge to leap out to.
+
+## 11. Light air
+`k.gravity(zone, g)`, `g` from 0.25 to 1. Jumps and runs start as fast as ever, so leaps go higher, further and slower, and falls land softer. The lightest zone wins. At 0.35 the bot clears 10 m flat and 8 m while rising 2.5 m (`tests/air.test.ts`). `sim.gravity` gives the value where the player is.
+
+## 12. A gaze
+`k.gaze(zone, from, { rest: 2, warn: 1, on: 2, dps: 90 })` keeps time like a jet, but with `from` it hurts only whoever can be seen from that point, so real stone is real cover. It has no fire and no picture of its own.
+
+## 13. Something worth looking at
+`k.view(zone, point, after?)`: while the player stands in the zone and is not steering the camera, it turns gently to the point. It never turns to something behind the view, and respects the setting for automatic aiming. Use it for one thing at a time: a boat coming, a lantern across a gulf.
 
 ## Route modes
 `run`, `climb`, `leap`, `fight`, `interact`, `gust` as before. New: `k.ride(mover, node, r)`, `k.wait(x, y, z, until, r)`, `k.go('warm', …)`. Put a point just before and just after anything difficult.

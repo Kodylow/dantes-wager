@@ -1,0 +1,65 @@
+{
+ "secs": 36.4,
+ "cuts": [
+  {
+   "at": 0,
+   "level": "wood"
+  },
+  {
+   "at": 2.4,
+   "level": "cocytus"
+  },
+  {
+   "at": 5.4,
+   "level": "dis"
+  },
+  {
+   "at": 7.9,
+   "level": "wood"
+  },
+  {
+   "at": 10.3,
+   "level": "lust"
+  },
+  {
+   "at": 13.3,
+   "level": "heresy"
+  },
+  {
+   "at": 15.9,
+   "level": "dis"
+  },
+  {
+   "at": 18.4,
+   "live": 7
+  },
+  {
+   "at": 18.4,
+   "level": "gate"
+  },
+  {
+   "at": 20.8,
+   "level": "gate"
+  },
+  {
+   "at": 23.4,
+   "level": "gluttony"
+  },
+  {
+   "at": 26,
+   "level": "violence"
+  },
+  {
+   "at": 28.4,
+   "level": "dis"
+  },
+  {
+   "at": 31,
+   "level": "dis"
+  },
+  {
+   "at": 34,
+   "level": "wood"
+  }
+ ]
+}
