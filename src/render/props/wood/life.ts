@@ -13,7 +13,7 @@ import { leopard, lion, wolf } from './beast.ts';
 import { fbm, limb, Mesher, noise, type P3 } from './geo.ts';
 import { bark, flare, hill, sky, stone, U } from './mat.ts';
 import { makeFigure } from '../../characters.ts';
-import { AIRY, airNode, KEY, LIT, loadKit, matterOf, mirror, ROUND, round } from './kit.ts';
+import { AIRY, airNode, ASIDE, KEY, LIT, loadKit, matterOf, mirror, ROUND, round } from './kit.ts';
 import { bounce } from './bounce.ts';
 import type { Land } from './land.ts';
 import { aimGobo } from '../../stage/gobo.ts';
@@ -29,7 +29,7 @@ interface Air { fog: number; d: number; dawn: number; sun: number; fill: number;
 /** The level's own `keyDir`. */
 const HIGH: [number, number, number] = [-0.34, 0.6, -0.72];
 /** The last of the sun, low and red on the other side of the clearing. */
-const EVE = [-0.7, 0.28, -0.65] as const;
+const RAKE = [-0.82, 0.44, -0.12] as const; const EVE = [-0.7, 0.28, -0.65] as const;
 const AIR: [(x: number, y: number, z: number, s: { fled: boolean; met: boolean }) => boolean, Air][] = [
   // Limbo, where she came down: no wind, no hour, and one grey.
   [(_x, y) => y < -200, { fog: 0x26292b, d: 0.03, dawn: 0, sun: 0.35, fill: 1.5, low: 0, floor: -330, key: 0xb9c4cc }],
@@ -38,7 +38,7 @@ const AIR: [(x: number, y: number, z: number, s: { fled: boolean; met: boolean }
   [(x, _y, z, s) => s.fled && x > -20 && z > -30, { fog: 0x2a2b38, d: 0.006, dawn: 0.5, sun: 4.2, fill: 1.1, thrown: 2.4, front: 2.4, dusk: 1.5, low: 0.02, key: 0xff8648, from: EVE, warm: [0.95, 0.3, 0.1] }],
   [(x, _y, z, s) => s.fled && (x < -20 || z > -30), { fog: 0x3d3136, d: 0.0075, dawn: 0.2, sun: 3.4, fill: 1.9, dusk: 1.5, low: 0.02, floor: 4, key: 0xff9c66 }],
   [(_x, y, z) => y > 60 && z < -481, { fog: 0x8d9298, d: 0.0032, dawn: 1, sun: 4.4, fill: 2.2, low: 0.01, floor: 60, key: 0xffe2b8 }],
-  [(_x, _y, z) => z < -406, { fog: 0x626a72, d: 0.005, dawn: 0.85, sun: 3.6, fill: 2.2, low: 0.02, floor: 14, key: 0xffe6c6 }],
+  /* On the terraces the sun comes along the walls from the left, so that every ledge has an edge and he a shadow. */ [(_x, _y, z) => z < -406, { fog: 0x56626e, d: 0.005, dawn: 0.85, sun: 5, fill: 1.2, thrown: 2.6, front: 1.8, low: 0.02, floor: 14, key: 0xffd2a0, from: RAKE }],
   [(x, y) => x > 52 && y > 8, { fog: 0x46525a, d: 0.007, dawn: 0.55, sun: 3, fill: 2.2, low: 0.05, floor: -8 }],
   [x => x > 52, { fog: 0x22363a, d: 0.0085, dawn: 0.25, sun: 2.6, fill: 2, low: 0.04, floor: -8, key: 0xc2dcd8 }],
   [(_x, y, z) => y > 0.5 && z < -148, { fog: 0x55636c, d: 0.0055, dawn: 0.8, sun: 3.8, fill: 2, low: 0.03, floor: 4, key: 0xffe8cc }],
@@ -96,6 +96,7 @@ export class Life {
     // One star, seen only from above the wood, and again when Virgil says who sent him (2.55).
     const dusk = on('answer') || on('answer-sent') || on('refusal') || (on('errand') || on('ladies')) && this.cam.y > -100; this.star.visible = dusk || !fled && f.x > 50 && f.z < -195 && f.z > -345; this.star.position.set(dusk ? 0 : 99.5, dusk ? 46 : 100, dusk ? 140 : -328); this.star.lookAt(this.cam); this.star.scale.setScalar((dusk ? 0.45 : 0.8) * (1 + 0.07 * Math.sin(time * 1.9)));
     this.grey.root.visible = this.cam.x > 88 && this.cam.y > 18 && Math.hypot(this.cam.x - 111, this.cam.z + 401) < 60;
+    /* In play nothing hides him; where the lens has gone off to look at him from afar, the picture is made and stands. */ ASIDE.at.value.set(sim.player.p.x, sim.player.p.y + 1.15, sim.player.p.z); ASIDE.k.value = scene?.eye || sim.cutscene ? 0 : 1 - smooth((this.cam.distanceTo(ASIDE.at.value) - 7.5) / 2.5);
     this.close(sim, jump ? 99 : dt); this.glade(sim, dt); this.air(f, { fled, met, foes: sim.enemies.filter(e => Math.hypot(e.p.x - f.x, e.p.z - f.z) < 40).length, wall: sim.player.state === 'climb' && sim.player.climb ? Math.atan2(sim.player.climb.nx, sim.player.climb.nz) : null }, jump ? 99 : dt); this.beasts(time, dt, f, { fled, met, on, seen }, sim); this.fall(f, dt, fled, jump, sim); this.ruin.update(jump ? 99 : dt, sim, sim.chases.find(q => q.on), this.she.root.position, this.gap < 40); this.lead(time, dt, f, met, seen('answer') ? 111.5 : seen('errand') ? 102.2 : seen('places') ? 70 : 35.5, sim, jump);
   }
   /** What still water mirrors: one picture of the wood from where Dante wakes, taken as soon as the trees stand. */

@@ -176,6 +176,15 @@ const fallen = (c: N) => { const k = vc.g, old = smoothstep(0.35, 0.95, k); retu
 const figure = (n: string, k: number, moss?: number): [RegExp, Material, string] => [new RegExp(`^${n}-`), scanned(n, [k, k * 0.9, k * 0.8], { moss, figure: true }), n];
 const MATTER: [RegExp, Material, string?][] = [figure('oakfoot', 1), figure('twisted', 1), figure('oakstump', 1), figure('snag', 1), figure('oaklog', 1), figure('boulder0', 1), figure('boulder1', 1), figure('boulder2', 1), [/^fall/, scanned('fall', [0.36, 0.25, 0.155], { leaf: true, own: fallen, glow: 0.12 })], [/^grass/, scanned('grass', [0.36, 0.36, 0.22], { leaf: true })], [/^sprout/, scanned('sprout', [0.36, 0.42, 0.28], { leaf: true })], [/^bare/, card('bare', 2)], [/^edge-b/, card('edge', 4, 0.55)], [/^edge-p/, card('edge', 2)], [/^tree/, barkKit], [/^thorn/, bark], [/^fern/, scanned('fern', [0.34, 0.4, 0.26], { leaf: true })], [/^weed/, scanned('weed', [0.42, 0.4, 0.3], { leaf: true })], [/^rock/, scanned('rock', [0.27, 0.26, 0.245], { moss: 0.12 })], [/^trunk/, scanned('trunk', [0.4, 0.38, 0.35], { moss: 0.02 })], [/^branch/, scanned('branch', [0.42, 0.4, 0.38])]];
 
+/** Whatever of the wood comes between the lens and him, or right up against the lens, steps aside: it thins to nothing round the line from the eye to his chest. `k` 0 lets it stand, as in a scene, where the picture is composed. */
+export const ASIDE = { at: uniform(new Vector3()), k: uniform(0) };
+const thin = Fn(() => {
+  const to = ASIDE.at.sub(cameraPosition), far = to.length().toVar(), p = pw.sub(cameraPosition).toVar(), t = dot(p, to).div(far.max(0.01)).toVar(), off = sqrt(dot(p, p).sub(t.mul(t)).max(0));
+  const line = smoothstep(1.35, 0.6, off).mul(smoothstep(0.7, 1.3, far.sub(t))), close = smoothstep(1.7, 0.8, p.length());
+  return max(line, close).mul(ASIDE.k).lessThan(T.interleavedGradientNoise(T.screenCoordinate.xy).mul(0.98).add(0.01));
+});
+for (const m of new Set([bark, barkKit, ...MATTER.filter(q => /oak|twisted|snag|boulder|rock|trunk|branch/.test(q[0].source)).map(q => q[1])])) { (m as N).maskNode = thin(); /* The sun is not the eye: shade stays whole. */ (m as N).maskShadowNode = T.bool(true); }
+
 /** What a thing of the kit is made of. */
 export const matterOf = (name: string): Material => MATTER.find(q => q[0].test(name))![1];
 /** One of its stones, brought to the origin and to a radius of 1, to be thrown and rolled. */
@@ -186,6 +195,27 @@ export const cutter = MeshoptSimplifier as { ready: Promise<void>; simplify(inde
 export function coarse(g: BufferGeometry, k: number) {
   const p = g.attributes.position, at = new Float32Array(p.count * 3), v = new Vector3(), was = Uint32Array.from(g.index!.array); for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).toArray(at, i * 3);
   const o = g.clone(); o.setIndex([...cutter.simplify(was, at, 3, Math.round(was.length * k / 3) * 3, 1, ['Prune'])[0]]); return o;
+}
+/** The same shape without its loose splinters: what hangs together in fewer than `least` faces is dropped. */
+export function sound(g: BufferGeometry, least = 100) {
+  const p = g.attributes.position, idx = g.index!.array, seen = new Map<string, number>(), up: number[] = [], at = Array.from({ length: p.count }, (_, i) => { const k = [p.getX(i), p.getY(i), p.getZ(i)].map(c => Math.round(c * 500)).join(), q = seen.get(k) ?? up.length; if (q === up.length) { up.push(q); seen.set(k, q); } return q; });
+  const root = (a: number) => { while (up[a] !== a) a = up[a] = up[up[a]]; return a; }, size = new Map<number, number>(), to: number[] = []; for (let i = 0; i < idx.length; i++) if (i % 3) up[root(at[idx[i]])] = root(at[idx[i - 1]]);
+  for (let i = 0; i < idx.length; i += 3) { const q = root(at[idx[i]]); size.set(q, (size.get(q) ?? 0) + 1); } for (let i = 0; i < idx.length; i++) if (size.get(root(at[idx[i]]))! >= least) to.push(idx[i]); const o = g.clone(); o.setIndex(to); return o;
+}
+/** Every face cut in four and swelled to follow its corners' normals: a bough that is all flats from a metre away is round again. Corners that lie on one another stay so. */
+export function rounded(g: BufferGeometry, k = 0.75) {
+  const p = g.attributes.position, n = g.attributes.normal, idx = g.index!.array, names = Object.keys(g.attributes), was = p.count, mid = new Map<number, number>(), to: number[] = [], pairs: [number, number][] = [];
+  const cut = (a: number, b: number) => { const q = a < b ? a * was + b : b * was + a; let i = mid.get(q); if (i === undefined) { mid.set(q, i = was + pairs.length); pairs.push(a < b ? [a, b] : [b, a]); } return i; };
+  for (let i = 0; i < idx.length; i += 3) { const [a, b, c] = [idx[i], idx[i + 1], idx[i + 2]], d = cut(a, b), e = cut(b, c), f = cut(c, a); to.push(a, d, f, d, b, e, f, e, c, d, e, f); }
+  const o = new BufferGeometry(); for (const name of names) {
+    const q = g.attributes[name], w = q.itemSize, v = new Float32Array((was + pairs.length) * w); for (let i = 0; i < was; i++) for (let j = 0; j < w; j++) v[i * w + j] = q.getComponent(i, j);
+    pairs.forEach(([a, b], i) => { for (let j = 0; j < w; j++) v[(was + i) * w + j] = (v[a * w + j] + v[b * w + j]) / 2; }); o.setAttribute(name, new BufferAttribute(v, w));
+  }
+  const P = o.attributes.position.array as Float32Array, N = o.attributes.normal.array as Float32Array; pairs.forEach(([a, b], i) => {
+    const m = (was + i) * 3, [x, y, z] = [P[m], P[m + 1], P[m + 2]], l = Math.hypot(N[m], N[m + 1], N[m + 2]) || 1; for (let j = 0; j < 3; j++) N[m + j] /= l;
+    for (const c of [a, b]) { const h = (x - p.getX(c)) * n.getX(c) + (y - p.getY(c)) * n.getY(c) + (z - p.getZ(c)) * n.getZ(c); P[m] -= h * n.getX(c) * k / 2; P[m + 1] -= h * n.getY(c) * k / 2; P[m + 2] -= h * n.getZ(c) * k / 2; }
+  });
+  o.setIndex(to); o.computeBoundingSphere(); return o;
 }
 // ---- planting ----
 /** One plant: where it stands, how large, which way. */
