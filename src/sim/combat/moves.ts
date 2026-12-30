@@ -37,7 +37,6 @@ export interface HeroMove extends Base {
   light: number; heavy: number; guard: number;
   /** It may stretch its travel by this much to arrive at its target. */
   warp: number;
-  /** How far from his man he ends, body to body, if not where the others do. */ keep?: number;
   /** What the next press turns into. Absent: the chain starts again. */
   then?: { light?: HeroMoveId; heavy?: HeroMoveId };
   /** Blows weaker than a stagger do not stop it from here to here. */
@@ -49,7 +48,7 @@ const hit = (from: number, to: number, way: Way, dmg: number, poise: number, rea
 export const HERO = {
   light1: { dur: 0.62, hits: [hit(0.15, 0.22, 'left', 15, 12, 'flinch', 0.35, 4)], go: { from: 0.04, to: 0.17, m: 0.5 }, warp: 2.6, light: 0.3, heavy: 0.3, guard: 0.2, then: { light: 'light2', heavy: 'rise' } },
   light2: { dur: 0.62, hits: [hit(0.14, 0.21, 'right', 15, 12, 'flinch', 0.35, 4)], go: { from: 0.03, to: 0.16, m: 0.5 }, warp: 2.2, light: 0.29, heavy: 0.29, guard: 0.2, then: { light: 'light3', heavy: 'wheel' } },
-  light3: { dur: 0.7, hits: [hit(0.13, 0.18, 'up', 9, 9, 'flinch', 0.2, 3), hit(0.3, 0.36, 'left', 13, 11, 'flinch', 0.4, 5)], go: { from: 0.03, to: 0.3, m: 0.8 }, warp: 2.2, keep: 0.78, light: 0.46, heavy: 0.46, guard: 0.38, then: { light: 'light4', heavy: 'drive' } },
+  light3: { dur: 0.7, hits: [hit(0.13, 0.18, 'up', 9, 9, 'flinch', 0.2, 3), hit(0.3, 0.36, 'left', 13, 11, 'flinch', 0.4, 5)], go: { from: 0.03, to: 0.3, m: 0.8 }, warp: 2.2, light: 0.46, heavy: 0.46, guard: 0.38, then: { light: 'light4', heavy: 'drive' } },
   light4: { dur: 0.95, hits: [{ ...hit(0.31, 0.39, 'down', 30, 30, 'stagger', 1.1, 8, 2.3, 0.8), fling: 3.2 }], go: { from: 0.12, to: 0.33, m: 0.9 }, warp: 2.4, light: 0.62, heavy: 0.62, guard: 0.5 },
   /** Alone, a heavy breaks guards. Held, it gathers: see `gather`. */
   heavy: { dur: 1.0, hits: [hit(0.4, 0.48, 'down', 34, 48, 'stagger', 1.2, 9, 2.4, 0.9)], go: { from: 0.2, to: 0.42, m: 1.1 }, warp: 2.4, light: 0.68, heavy: 0.68, guard: 0.56, then: { light: 'light2', heavy: 'wheel' }, armour: { from: 0.25, to: 0.48 } },
@@ -57,7 +56,7 @@ export const HERO = {
   /** Cut, heavy: takes one foe off its feet. */
   rise: { dur: 0.92, hits: [hit(0.24, 0.32, 'up', 20, 30, 'launch', 0.4, 8, 2.2, 0.8)], go: { from: 0.05, to: 0.25, m: 0.7 }, warp: 2.2, light: 0.46, heavy: 0.5, guard: 0.44, then: { light: 'light3', heavy: 'drive' } },
   /** Cut, cut, heavy: all round, for when they close in. */
-  wheel: { dur: 1.0, hits: [{ ...hit(0.28, 0.46, 'round', 24, 34, 'stagger', 1.6, 7, 2.7, Math.PI), fling: 5 }], go: { from: 0.1, to: 0.3, m: 0.3 }, warp: 1, keep: 0.78, light: 0.66, heavy: 0.66, guard: 0.56, armour: { from: 0.2, to: 0.46 } },
+  wheel: { dur: 1.0, hits: [{ ...hit(0.28, 0.46, 'round', 24, 34, 'stagger', 1.6, 7, 2.7, Math.PI), fling: 5 }], go: { from: 0.1, to: 0.3, m: 0.3 }, warp: 1, light: 0.66, heavy: 0.66, guard: 0.56, armour: { from: 0.2, to: 0.46 } },
   /** Cut, cut, cut, heavy: a thrust that carries a foe back, into its friends, a wall or the dark. */
   drive: { dur: 1.05, hits: [{ ...hit(0.3, 0.42, 'thrust', 38, 44, 'down', 5, 10, 2.8, 0.5), fling: 4.5 }], go: { from: 0.12, to: 0.34, m: 1.8 }, warp: 2.6, light: 0.72, heavy: 0.72, guard: 0.6 },
   /** Out of a sprint. */
