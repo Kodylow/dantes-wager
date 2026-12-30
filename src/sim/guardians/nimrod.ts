@@ -304,7 +304,10 @@ export class Nimrod extends Being<NimrodSpec> {
   }
 
   // --- III. "Let us build us a city and a tower" (Genesis 11:4) ----
+  /** Hell is for ever ("before me there were no created things, only eterne, and I eternal last", 3.7-8): what has been broken through on the way up closes again, one flag after the other, under the tower. */
+  private heals(h: Host) { let i = 0; for (const [id, s] of this.flags) { if (s.k < 2) continue; if (this.pt < 1.6 + 0.35 * i++) break; s.k = 0; s.t = 0; h.cue('flag-closes', this.world(FLAGS.find(f => f.id === id)!.p)); this.renew(h); break; } }
   private babel(h: Host) {
+    this.heals(h);
     this.tower = Math.min(1, this.tower + DT / K.raise); const P = this.mine(h.player.p), i = stepOf(P, this.fallen); if (i > this.best) { this.best = i; if (PEOPLE.includes(i)) h.raise(`${this.spec.id}-people`, [this.world(this.ahead(i + 5, -1.6)), this.world(this.ahead(i + 6, 1.4))]); }
     if (this.pt > K.fall.from) { const was = Math.floor(this.fallen); this.fallen = Math.min(RAMP.length - 6, Math.max(this.fallen + (this.act?.mark === 'wall' ? K.fall.propped : K.fall.rate) * DT, this.best - K.fall.rush)); const now = Math.floor(this.fallen); if (now > was && now >= 0) { for (let s = Math.max(0, was + 1); s <= now; s++) h.cue('stone-falls', this.world(RAMP[s].p), s); this.renew(h); } }
     if (this.pt > K.fall.from - 0.6 && this.gone === 0) { this.gone = 1; h.cue('collapse', this.world(RAMP[0].p)); this.once(h, 'run', 'Run. It falls behind you'); }

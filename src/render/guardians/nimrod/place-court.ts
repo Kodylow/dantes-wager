@@ -94,7 +94,7 @@ export class Court {
     this.rim.visible = g.tower < 0.3 || g.ruin > 0.6; this.piers.visible = g.tower < 0.3;
     for (let i = 0; i < FLAGS.length; i++) {
       const f = g.flags.get(FLAGS[i].id)!, s = this.st[i], k = 1 - Math.exp(-dt * 26); if (f.k === 1 && this.was[i] === 0) s.w = 1; if (f.k >= 2 && this.was[i] < 2) s.w = 1.3; this.was[i] = f.k;
-      s.x += ((f.k ? 1 : 0) - s.x) * k; s.y += ((f.k === 2 ? 1 - f.t / 0.9 * 0.75 : f.k === 3 ? 1 : 0) - s.y) * k; s.z = f.k === 3 ? Math.max(0, s.z) + dt : -1; s.w = f.k === 2 ? 1 : Math.max(f.k === 1 ? 0.1 : 0, s.w - dt * 0.45);
+      s.x += ((f.k ? 1 : 0) - s.x) * k; s.y += ((f.k === 2 ? 1 - f.t / 0.9 * 0.75 : f.k === 3 ? 1 : 0) - s.y) * k; /* What fell comes up again the way it went, and the joints glow where it has grown fast. */ s.z = f.k === 3 ? Math.max(0, s.z) + dt : s.z > 0 ? (n => n > 0 ? n : -1)(Math.min(s.z, 1.7) - dt * 1.1) : -1; if (f.k === 0 && s.z > 0) s.w = 1.6; s.w = f.k === 2 ? 1 : Math.max(f.k === 1 ? 0.1 : 0, s.w - dt * 0.45);
     }
   }
 }

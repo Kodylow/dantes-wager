@@ -78,6 +78,7 @@ class Storm implements NimrodPart {
       case 'crack': this.billow(p, 8, 4, 1.6, 1.1, 1.4, 0.5, y); break;
       case 'give': this.ring(p, 20, 4.5, 3, 1.1, 1.6, 0.65, y - 2); this.embers(p, 18, 5, 0.4, 4, 1.8); break;
       case 'flag-falls': this.billow({ x: p.x, y: y - 3, z: p.z }, 22, 4.6, 5, 2.6, 2.8, 0.75); this.grit({ x: p.x, y: y - 1, z: p.z }, 34, 6, 0.7, -1e4, this.dust, 0, 0.5, 0); this.embers({ x: p.x, y: y - 6, z: p.z }, 40, 4.5, 3, 9, 2.4, 0.1); this.light({ x: p.x, y: y - 6, z: p.z }, 2600, 0); this.quake(0.7, p); break;
+      case 'flag-closes': this.billow({ x: p.x, y: y + 0.2, z: p.z }, 8, 4.5, 1.4, 1.6, 1.8, 0.45); this.embers(p, 24, 4.6, 1, 5, 2); this.quake(0.35, p); break;
       case 'rise': this.billow(p, 10, 14, 4, 4, 4, 0.5); break;
       case 'roar': { const d = this.fore(); this.blown = 0; this.gale.burst(p, d.x, d.z, g.spec.p.y, 1.2, 1.5); this.gust = 1.9; this.shock.hit(p, 0.6, 0.5); this.quake(1.7, this.hero); this.embers(p, 90, 6, 3, 9, 3, 0.12); this.sparks(p, 70, 30, 0.14, 1.5, d.x, 0.1, d.z, 0.5, -1e4); this.light(p, 3600, 0); break; }
       case 'inhale': this.embers(p, 10, 3, 2, 1, 1); break;
@@ -191,8 +192,7 @@ class Storm implements NimrodPart {
 
     // And on the crown it is the glow of the open face that he stands against.
     // On the open court he has a light of his own at his shoulder, or his red is black there. It lies on his back, where the picture looks from.
-    const last = !!ride && (ride.id === 'pendent' || ride.id === 'strap' || ride.id === 'ruin'); if (last || (g.phase === 'hunt' || g.phase === 'heaven') && this.burnt < 0.2) { const P = sim.player.p, c = sim.guardians.camera?.shot?.eye, x = c ? c.x - P.x : 0, z = c ? c.z - P.z : 1, l = Math.hypot(x, z) || 1; this.torch.color.setHex(0xffd2b0); this.torch.position.set(P.x + (x * 2.1 - z * 1.1) / l, P.y + 2.7, P.z + (z * 2.1 + x * 1.1) / l); this.torch.intensity = last ? 95 : 70; } else this.torch.color.setHex(0xff8a3a);
-    if (g.phase === 'horn' && !ride) { const P = sim.player.p, w = this.wind(); this.torch.position.set(P.x - w.x * 1.7 - w.z, P.y + 2.3, P.z - w.z * 1.7 + w.x); this.torch.intensity = Math.max(this.torch.intensity, 60 * flick); }
+    const last = !!ride && (ride.id === 'pendent' || ride.id === 'strap' || ride.id === 'ruin' || ride.id === 'pierce' && ride.step >= 5) || g.phase === 'babel' || g.phase === 'horn' && !g.won; if (last || (g.phase === 'hunt' || g.phase === 'heaven') && this.burnt < 0.2) { const P = sim.player.p, H = sim.guardians.camera, c = H?.shot?.eye, q = H?.look, /* where the picture is taken from: told outright, or behind him from what he is shown */ x = c ? c.x - P.x : q ? P.x - q.x : 0, z = c ? c.z - P.z : q ? P.z - q.z : 1, l = Math.hypot(x, z) || 1; this.torch.color.setHex(0xffd2b0); this.torch.position.set(P.x + (x * 2.1 - z * 1.1) / l, P.y + 2.7, P.z + (z * 2.1 + x * 1.1) / l); this.torch.intensity = last ? 95 : 70; } else this.torch.color.setHex(0xff8a3a);
 
     this.shock.update(dt, sim.player.p); this.bits.flush();
     // Drawn once while there is nothing in them, so that no blow has to wait for its shader.
