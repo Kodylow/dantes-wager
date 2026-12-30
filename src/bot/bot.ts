@@ -244,6 +244,7 @@ export class Bot {
       if (!this.will(`${w.id} ${Math.round((s.time - w.t) * 4)}`)) continue; inp.attack = inp.heavy = false; if (s.can('parry') && P.wrath <= 0) inp.parry = this.n % 2 === 0; else { inp.dodge = this.n % 2 === 0; inp.mx = -w.v.z / sp; inp.mz = w.v.x / sp; }
     }
     // Out from under the hornets, so that they take somebody else.
+    if (s.breeds.sullens.holds && this.will(`ankle ${s.breeds.sullens.holds} ${Math.floor(s.time / 2)}`)) { inp.attack = inp.heavy = false; inp.dodge = this.n % 6 === 0; }
     for (const w of s.breeds.stings.all) if (w.at === 'hero' && hdist(w.p, P.p) < 1.5 && this.will(`hornets ${w.id} ${Math.floor(s.time)}`)) { inp.attack = inp.heavy = false; inp.dodge = this.n % 6 === 0; }
     // A purse is met as an arrow is.
     for (const a of s.breeds.purses.air) {
@@ -315,9 +316,10 @@ export class Bot {
     // Those who mend far over his head are not left to it: up after them on the wind.
     const nest = live.find(e => e.wing?.up && e.wing.mode === 'nest'); if (nest && (nest.p.y - P.p.y > 2.2 || P.state === 'air') && !foes.some(e => !flying(e) && away(e) < 5 && helpless(e))) { this.rise(inp, nest.p); return; }
     const open = (e: Enemy) => helpless(e) || e.state === 'recover' && !e.landed && e.t > 0.15 || !!e.act && e.act.t >= actOf(e)!.open;
-    const tgt = foes.find(e => (e.state === 'broken' || e.state === 'kneel') && away(e) < 6) ?? foes.find(e => e.state === 'stagger' && away(e) < 5) ?? (wise ? foes.find(e => open(e) && away(e) < T.lunge) : undefined) ?? foes[0]; if (!tgt) return; const d = away(tgt) || 1;
+    const tgt = foes.find(e => s.breeds.ruleds.limp(e) && away(e) < 7) ?? foes.find(e => (e.state === 'broken' || e.state === 'kneel') && away(e) < 6) ?? foes.find(e => e.state === 'stagger' && away(e) < 5) ?? (wise ? foes.find(e => open(e) && away(e) < T.lunge) : undefined) ?? foes[0]; if (!tgt) return; const d = away(tgt) || 1;
     inp.mx = (tgt.p.x - P.p.x) / d; inp.mz = (tgt.p.z - P.p.z) / d; inp.sprint = d > 6;
     // Out of reach on a ledge above: climb up to it rather than swing at the stone.
+    if (s.breeds.ruleds.high(tgt) && !(inp.dodge || inp.parry)) { inp.attack = inp.heavy = false; return; }
     if (tgt.state !== 'launch' && tgt.p.y > P.p.y + 1.5 && d < 4) { inp.jump = this.n % 24 === 0; return; }
     // Under the ledge he stands on: go on over the edge and drop to it.
     if (tgt.state !== 'launch' && tgt.p.y < P.p.y - 1.5 && d < 2.5) { inp.mx = -Math.sin(P.yaw); inp.mz = -Math.cos(P.yaw); return; }

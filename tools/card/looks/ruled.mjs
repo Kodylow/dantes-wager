@@ -1,0 +1,3 @@
+export const foes = [['ruled', 'umbra', -6, -10]], bodies = ['ruled'], secs = 11, every = 0.4, width = 960, cam = { d: 5.4, h: 2.4, look: 0.9, turn: 1.1, fov: 48, level: true };
+/** It climbs, hangs, falls; and is killed, pulled up, and killed as it lies. Two stones are set by for it. */
+export const play = (s, g, P) => { const e = s.enemies.find(e => e.spawn.breed === 'ruled'); let n = 0, m = ''; P.p.x = -2; P.p.z = -8.5; return t => { P.hp = 100; const w = s.breeds.ruleds.of(e).mode; if (t < 0.1) s.breeds.ruleds.of(e).next = 0.2; if (t > 7 && !n) { n = 1; s.fight.smite(e, { dmg: 999, poise: 5, react: 'stagger', push: 1 }, { x: 0, z: -1 }); } m = w; }; };

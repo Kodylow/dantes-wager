@@ -139,6 +139,10 @@ export class FoeReader {
       if (b === 'cloven') { if (h.at === 'walk') return e.speed > 0.3 ? cue('cloven/walk', pace(h.far, 1.485, 1.1), 1.1) : cue('cloven/stand', at % 2.6, 2.6); if (h.at === 'close') return cue('cloven/close', Math.min(h.t, 1.09), 1.1); }
       else { if (e.act) return cue('stung/lash', e.act.t, 1.2, begins(BREED_MOVES.stung.lash!)); return e.speed > 0.8 ? cue('stung/run', pace(h.far, 8.773, 1.567), 1.567) : cue('stung/stand', at % 1.5, 1.5); }
     } }
+    if (e.spawn.breed === 'ruled') { const h = HUNGRY.get(e.id); if (h && (st === 'chase' || st === 'circle' || st === 'idle' || st === 'windup' || st === 'strike' || st === 'recover')) {
+      if (e.act) return cue(`ruled/${e.act.id}`, e.act.t, e.act.id === 'drop' ? 2.2 : 1.4, begins(BREED_MOVES.ruled[e.act.id]!)); if (h.at === 'limp') return cue('ruled/limp', Math.min(h.t, 1.59), 1.6); if (h.at === 'jerk') return cue('ruled/jerk', Math.min(h.t, 1.09), 1.1); if (h.at === 'climb') return cue('ruled/climb', h.t % 0.567, 0.567); if (h.at === 'cling') return cue('ruled/cling', h.t % 2, 2);
+      return e.speed > 2.4 ? cue('ruled/crawl', pace(h.far, 2.52, 0.6), 0.6) : e.speed > 0.3 ? cue('ruled/creep', pace(h.far, 1.65, 1.1), 1.1) : cue('ruled/stand', this.in % 60 % 2.8, 2.8); } }
+    if (e.spawn.breed === 'sullen') { const h = HUNGRY.get(e.id); if (h && st === 'recover' && h.at !== 'sunk') { const D: Record<string, number> = { reach: 0.7, grip: 0.9, miss: 0.9, haul: 0.7, open: 1.8, sink: 1 }, n = D[h.at] ?? 1, l = h.at === 'grip' || h.at === 'open'; return cue(`sullen/${h.at}`, l ? h.t % n : Math.min(h.t, n - 0.01), n); } }
     if (e.spawn.breed === 'squanderer' && e.act) return e.act.id === 'fling' ? cue('umbra/high', e.act.t, BREED_MOVES.squanderer.fling!.dur, [BREED.squanderer.loose]) : cue('umbra/lunge', e.act.t, BREED_MOVES.squanderer.snatch!.dur, begins(BREED_MOVES.squanderer.snatch!));
     if (who === 'archer' && e.act?.id === 'grope') return cue('umbra/sweep', e.act.t, BREED_MOVES.seer.grope!.dur, begins(BREED_MOVES.seer.grope!));
     if (st === 'kneel') return cue(`${who}/kneel`, this.in, 1);
