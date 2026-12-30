@@ -13,6 +13,7 @@ import { luciferRig } from './lucifer.ts';
 import { nimrodRig } from './nimrod.ts';
 import { asterionRig } from './asterion.ts';
 import { emperorRig } from './emperor.ts';
+import { geryonFallRig } from './geryon-fall.ts';
 
 /** The picture of one guardian. Reads the sim, never writes to it. `root` stays at the world origin; the rig places its own parts. */
 /** Guardians who act in cutscenes. Each gives the rig a stand-in with the same body for as long as his scene lasts, or null when he is not in it. The guardian himself, and the fight, never know. */
@@ -21,7 +22,7 @@ export interface GuardianRig { root: Object3D; update(sim: Sim, dt: number): voi
 /** Metres from the middle of his arena at which a guardian is still drawn. */
 const SEEN = 110;
 export type Joined = Sim & { guardians: Guardians };
-const RIGS: Record<GuardianKind, (g: never, sim: Sim) => GuardianRig> = { cerberus: cerberusRig, minotaur: minotaurRig, malebranche: malebrancheRig, geryon: geryonRig, lucifer: luciferRig, nimrod: nimrodRig, asterion: asterionRig, emperor: emperorRig };
+const RIGS: Record<GuardianKind, (g: never, sim: Sim) => GuardianRig> = { cerberus: cerberusRig, minotaur: minotaurRig, malebranche: malebrancheRig, geryon: geryonRig, lucifer: luciferRig, nimrod: nimrodRig, asterion: asterionRig, emperor: emperorRig, 'geryon-fall': geryonFallRig };
 
 /** Create on level load, update every frame, dispose with the level. */
 export class GuardianRigs {

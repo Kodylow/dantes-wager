@@ -52,6 +52,21 @@ def fitted(wide, high, long, sink=.25, along=0):
 # The land that fled him, caught on the little ball (34.121-126), in the measures of src/sim/guardians/emperor/land.ts. After a bake: node tools/assets/ground.mjs.
 LAND = dict(tall=1, tris=14000, grain=600, cell=.0055); ASIDE = ((0, 0, -1), (0, 1, 0), (1, 0, 0))   # its length laid along z
 WHO |= {'land-back': LAND | dict(turn=ASIDE, mend=fitted(5.2, 1.25, 11.6)), 'land-whirl': LAND | dict(mend=fitted(9.6, 3.1, 9.6)), 'land-wave': LAND | dict(mend=fitted(10.6, 3.1, 8.4)), 'land-arch': LAND | dict(turn=ASIDE, mend=fitted(4.4, 5, 15)), 'land-tor': LAND | dict(mend=fitted(7, 3, 11.1, along=2.2)), 'land-stack': LAND | dict(mend=fitted(3, 5.6, 3))}
+# Geryon lies as he was grown: head up, trunk along the ground, the tail round to one side. Here he is laid out straight along +Z behind his own brow, for the game to bend.
+GERYON = np.array([(-.14, .12, .62), (-.14, .12, .5), (-.14, .12, .41), (-.137, .092, .34), (-.13, .045, .27), (-.12, -.01, .19), (-.12, -.055, .1), (-.13, -.09, 0), (-.16, -.115, -.1), (-.19, -.13, -.2), (-.18, -.145, -.28), (-.12, -.155, -.335), (-.03, -.155, -.35), (.07, -.15, -.36), (.15, -.145, -.385), (.2, -.13, -.425), (.225, -.09, -.46), (.23, -.045, -.475), (.23, 0, -.475), (.23, .06, -.475)])
+def laid(v, size=21., stretch=1.3):
+    """Raw places to metres: x to his right, y up from his spine, z back from the brow. His paws go with the breast, whole; the trunk behind them is drawn out."""
+    from scipy.interpolate import CubicSpline; from scipy.spatial import cKDTree
+    d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(GERYON, axis=0), axis=1))]; C = CubicSpline(d, GERYON); n = 3000; s = np.linspace(0, d[-1], n); P = C(s); T = C(s, 1); T /= np.linalg.norm(T, axis=1, keepdims=True); U = np.zeros_like(P); u = np.array([0, 1., 0])
+    for i in range(n): u = u - T[i] * (u @ T[i]); u /= np.linalg.norm(u); U[i] = u
+    X = np.cross(U, T); D, i = cKDTree(P).query(v, 32, workers=-1); w = 1 / np.maximum(D, 1e-4) ** 6; at = (s[i] * w).sum(1) / w.sum(1); lerp = lambda A, t: np.stack([np.interp(t, s, A[:, k]) for k in range(3)], 1)
+    x, y, z = v.T; c = lambda q: np.clip(q, 0, 1); out = np.abs(x + .12); limb = c((z - .17) / .06) * c((-.035 - y + (z - .2) * .2) / .05) * c(np.maximum(out - .05, (z - .33) * 1.5) / .03); limb = limb * limb * (3 - 2 * limb); s1 = .4
+    def put(t): o = v - lerp(P, t); return np.stack([(o * lerp(X, t)).sum(1), (o * lerp(U, t)).sum(1), t + (o * lerp(T, t)).sum(1)], 1)
+    a = put(at); q = a * (1 - limb[:, None]) + put(np.full(len(v), s1)) * limb[:, None]; q[:, 2] -= .12; z = q[:, 2]
+    e = np.linspace(0, 1.75, 80); body = limb < .05; m = np.array([np.median(q[body & (np.abs(z - k) < .03), 0]) if (body & (np.abs(z - k) < .03)).sum() > 50 else np.nan for k in e]); ok = ~np.isnan(m); m = np.interp(e, e[ok], m[ok]); m = np.convolve(np.pad(m, 4, 'edge'), np.ones(9) / 9, 'valid'); q[:, 0] -= np.interp(z, e, m) * np.clip((z - .3) / .2, 0, 1)
+    q[:, 2] = np.where(z > .42, .42 + (z - .42) * stretch, z); return (q * size).astype(np.float32)
+SNAKE = dict(mend=laid, tall=1, grain=1500, tris=150000, cell=.0024, inside=[(0, 0, z) for z in (3, 7, 11, 15, 19, 23, 27)])
+WHO |= {'geryon': SNAKE, 'geryon-head': SNAKE | dict(tris=70000, keep=lambda p: p[:, 2] < 6.4)}   # the head again by itself, for the time when it is as large as a church front
 LONG = 2.1   # grown.py's own tools think in men: whatever comes in is this long while they have it
 
 def read(path, turn=np.eye(3), n=1000):

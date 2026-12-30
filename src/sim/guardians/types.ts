@@ -59,7 +59,13 @@ export interface EmperorSpec extends Base {
   /** Where he stands in the ice (y 0 is the lake), and the way he faces: at yaw 0 he looks to +Z. */
   p: V3; yaw: number;
 }
-export type GuardianSpec = EmperorSpec | AsterionSpec | NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
+/** Geryon as a fall (Inferno 16.106 to 17.136): the seat, the hide, the second body, the walls, one thrust. Rules and measures: `fall/plan.ts`; design: docs/GERYON.md. */
+export interface GeryonFallSpec extends Base {
+  kind: 'geryon-fall';
+  /** The middle of the shaft at the height of the brink. At yaw 0 Dante comes in from +Z, and the river falls on his right. */
+  p: V3; yaw: number;
+}
+export type GuardianSpec = GeryonFallSpec | EmperorSpec | AsterionSpec | NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
 export type GuardianKind = GuardianSpec['kind'];
 
 declare module '../types.ts' { interface Level { guardians?: GuardianSpec[] } }
