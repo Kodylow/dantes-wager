@@ -1,6 +1,6 @@
 import { tsl, type N } from './nodes.ts';
 const { abs, cos, float, Fn, If, interleavedGradientNoise, Loop, int, max, screenCoordinate, sin, smoothstep, sqrt, vec2, vec4 } = tsl;
-const TAPS = 28, SPREAD = 0.013;
+const TAPS = 28, SPREAD = 0.006;
 /** Blur of a point at `dist` metres when `sharp` is in focus, 0..1. A long lens at portrait distance. */
 export const coc = (dist: N, sharp: N): N => smoothstep(0.06, 1.1, abs(float(1).sub(sharp.div(max(dist, 0.1)))));
 /** Gathers a disc of the picture. Sharp things in front keep their edge: a tap counts only if its own blur reaches here. Skipped whole when `on` is 0. */

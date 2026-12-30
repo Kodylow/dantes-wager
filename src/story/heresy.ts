@@ -1,6 +1,7 @@
 import type { Cast, Pose, Scene } from './types.ts';
 import type { V3 } from '../sim/types.ts';
 import { v } from '../sim/math.ts';
+import { cavalcante, finger } from './heresy/talk.ts';
 
 /** Yaw that turns a figure at (x, z) toward (tx, tz). */
 const toward = (x: number, z: number, tx: number, tz: number) => Math.atan2(-(tx - x), -(tz - z));
@@ -63,29 +64,6 @@ const farinata: Scene = {
   },
 };
 
-const near = cast('dante', -10, 2, -290.6, -10, -299), behind = cast('virgil', -13.6, 2, -285.4, -10, -299);
-const shade = (y: number, to: number) => cast('cavalcante', -4.2, y, -296.7, -10, -290.6, 'stand', v(-4.2, to, -296.7));
-const cavalcante: Scene = {
-  id: 'heresy.cavalcante', canto: 'Canto X',
-  teach: { point: 'A father hears one word in the past tense, and Dante, puzzled, is slow to answer; that is enough to break him. Farinata lies in the same fire and does not turn his head. These souls see what is far and are blind to what is near, and when time ends they will know nothing at all.', source: 'Inferno 10.46–108' },
-  shots: [
-    { dur: 7, from: v(-16, 3, -285), to: v(-15.4, 3, -285.6), look: v(-10, 10.5, -299), fov: 52, cast: [near, behind], line: { who: 'Farinata', text: 'Fiercely adverse have they been To me, and to my fathers, and my party; So that two several times I scattered them.', ref: [10, 46, 48] } },
-    { dur: 5, from: v(-14.8, 3, -283.2), to: v(-14.4, 3, -283.6), look: v(-9.8, 7.4, -296), fov: 62, cast: [near], line: { who: 'Dante', text: 'If they were banished, they returned on all sides,', ref: [10, 49, 49] } },
-    { dur: 6, from: v(-4.4, 3.2, -285), to: v(-4.8, 3.2, -285.4), look: v(-10.6, 7.6, -296.5), fov: 62, cast: [near], line: { who: 'Dante', text: 'the first time and the second; But yours have not acquired that art aright.', ref: [10, 50, 51] } },
-    { dur: 9, from: v(-8.6, 7.7, -291.4), to: v(-7.6, 7.6, -292.6), look: v(-4.8, 6.6, -296.7), fov: 30, cast: [shade(5.25, 5.75)], line: { who: 'Cavalcante', text: 'If through this blind Prison thou goest by loftiness of genius, Where is my son? and why is he not with thee?', ref: [10, 58, 60] } },
-    { dur: 6, from: v(-2.2, 10.3, -299), to: v(-2.5, 10.1, -298.7), look: v(-8.6, 4.6, -292), fov: 50, cast: [near, cast('virgil', -15.4, 2, -290, -10, -299), shade(5.75, 5.75)], line: { who: 'Dante', text: 'He who is waiting yonder leads me here, Whom in disdain perhaps your Guido had.', ref: [10, 62, 63] } },
-    { dur: 6, from: v(-6.9, 7.5, -293.2), look: v(-4.3, 6.95, -296.7), fov: 26, cast: [shade(5.8, 6.1)], line: { who: 'Cavalcante', text: 'How Saidst thou,—he had? Is he not still alive? Does not the sweet light strike upon his eyes?', ref: [10, 67, 69] } },
-    { dur: 5, from: v(-6, 3.2, -286.4), look: v(-9.6, 3.1, -290.4), fov: 34, cast: [near] },
-    { dur: 6, from: v(-7.6, 9.6, -291.4), to: v(-7.4, 10, -291), look: v(-4.4, 6, -297), fov: 46, cast: [near, shade(6, 3.6)], line: { who: 'Dante', text: 'supine He fell again, and forth appeared no more.', ref: [10, 71, 72] } },
-    { dur: 7, from: v(-10, 2.6, -283), to: v(-10, 2.7, -284), look: v(-10, 11.5, -299), fov: 54, cast: [near], line: { who: 'Farinata', text: 'That more tormenteth me, than doth this bed.', ref: [10, 78, 78] } },
-    { dur: 8, from: v(-6.6, 3.1, -284.4), to: v(-6.9, 3.1, -284.9), look: v(-10.4, 10, -297.5), fov: 60, cast: [near], line: { who: 'Farinata', text: 'But fifty times shall not rekindled be The countenance of the Lady who reigns here, Ere thou shalt know how heavy is that art;', ref: [10, 79, 81] } },
-    { dur: 7, from: v(-18, 14.6, -289.6), to: v(-17, 15, -289.8), look: v(-10, 16.2, -299), fov: 42, line: { who: 'Farinata', text: 'We see, like those who have imperfect sight,', ref: [10, 100, 100] } },
-    { dur: 9, from: v(-26, 9, -276), to: v(-30, 11, -272), look: v(-10, 8, -298), fov: 50, cast: [near, behind], line: { who: 'Farinata', text: 'wholly dead Will be our knowledge from the moment when The portal of the future shall be closed.', ref: [10, 106, 108] } },
-    { dur: 6, from: v(-21.4, 3.3, -278.6), to: v(-21.8, 3.3, -278.8), look: v(-24.6, 3.2, -282.8), fov: 48, cast: [cast('dante', -23.4, 2, -283.2, -40, -282), cast('virgil', -25.6, 2, -282, -23.4, -283.2)], line: { who: 'Virgil', text: 'Let memory preserve what thou hast heard Against thyself,', ref: [10, 127, 128] } },
-    { dur: 8, from: v(-27.6, 3.1, -279.6), to: v(-27.2, 3.2, -280.2), look: v(-24.4, 3.4, -282.8), fov: 40, cast: [cast('dante', -23.4, 2, -283.2, -25.6, -282), cast('virgil', -25.6, 2, -282, -23.4, -283.2, 'point')], line: { who: 'Virgil', text: 'When thou shalt be before the radiance sweet Of her whose beauteous eyes all things behold, From her thou’lt know the journey of thy life.', ref: [10, 130, 132] } },
-  ],
-};
-
 // --- the secret, on the great lid --------------------------------------------
 const guido: Scene = {
   id: 'heresy.guido', canto: 'Canto X',
@@ -129,5 +107,5 @@ const epicurus = stone('epicurus', 'The heresy that matters here is to live as i
   { dur: 7, from: v(-30.6, 6.4, -201), to: v(-30.2, 6, -200.6), look: v(-25, 4.6, -196.8), fov: 46, cast: [cast('dante', -27.4, 3.8, -196.8, -24, -197)], line: { who: 'Virgil', text: 'Who with the body mortal make the soul;', ref: [10, 15, 15] } },
 ]);
 
-const scenes: Scene[] = [plain, farinata, cavalcante, frederick, cardinal, nameless, epicurus, guido, order];
+const scenes: Scene[] = [plain, farinata, cavalcante, finger, frederick, cardinal, nameless, epicurus, guido, order];
 export default scenes;
