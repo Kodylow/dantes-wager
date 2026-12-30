@@ -157,6 +157,8 @@ export interface Guardian {
   camera: CameraHint | null;
   /** Set while it carries the player through a staged beat. */
   carry?: Carry | null;
+  /** True while it sets the player's place in the air every tick, on a flight with an end of its own. */
+  readonly flying?: boolean;
   /** Its body as collision. Skin 'none': the rig draws it. Present even while it sleeps. */
   solids: Solid[];
   /** One tick, after the player has moved. Only called while awake, and not during cutscenes, hit-stop or death. */
