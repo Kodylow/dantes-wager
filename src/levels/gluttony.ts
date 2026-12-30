@@ -158,8 +158,7 @@ put('wall', -0.4, 12.5, -266.85, 1.2, 19.3, 13); put('wall', -0.4, 16.8, -259.35
 { const w = 15.6, d = 13.4, sheaf = (id: string, top: number, from?: number) => { const s = k.slab(P.x, top, P.z, w, d, 4.2, { id, skin: 'earth', hidden: true, off: from !== undefined }); if (from !== undefined) k.mover(s, [at(0, from - top, 0), at(0, 0, 0)], { id: `${id}-rise`, mode: 'once', speed: 1.8, off: true }); };
   sheaf('grain-0', Y0); sheaf('grain-1', Y1, Y0 - 0.1); sheaf('grain-2', Y2, Y1 - 0.1); sheaf('grain-3', Y3, Y2 - 0.1);
   P.levels.forEach((y, i) => k.mire(zone(P.x, y, P.z, w, 0.8, d), { id: `sift-${i}`, slow: 0.62, sink: [5, 4, 4, 4][i], off: i > 0 }));
-  put('wall', 8.2, 13, -273.55, 16, 5.9, 14); put('wall', 0, 25, -274.4, 9.8, 7.6, 2.6); put('wall', 2.55, 25, -273.55, 4.7, 5.9, 12.2); put('wall', 12.9, TOP, -273.55, 6.6, 5.9, 16.6); put('wall', 7.25, TOP, -273.55, 4.7, 5.9, 12); put('wall', -4.6, TOP, -274, 0.5, 6.6, 4.9); put('wall', -2.7, TOP, -273.55, 3.4, 6, 4.9);   // solid: a blind corner here held whoever strayed round the end of the wall
- 
+  put('wall', 8.2, 13, -273.55, 16, 5.9, 14); put('wall', 0, 25, -274.4, 9.8, 7.6, 2.6); put('wall', 2.55, 25, -273.55, 4.7, 5.9, 12.2); put('wall', 12.9, TOP, -273.55, 6.6, 5.9, 16.6); put('wall', 7.25, TOP, -273.55, 4.7, 5.9, 12); put('wall', -4.6, TOP, -274, 0.5, 6.6, 4.9); put('wall', -2.7, TOP, -273.55, 3.4, 6, 4.9); put('wall', -2.4, TOP, -270.8, 4.4, 0.5, 4.9);   // solid: a blind corner here held whoever strayed round the end of the wall
   k.mover(k.slab(0.2, 29.4, -273.4, 9.4, 0.4, 4.4, { id: 'crown-bars', skin: 'iron', hidden: true }), [at(0, 0, 0), at(0, 4.6, 0)], { id: 'crown-lift', mode: 'once', speed: 2.4, off: true });   // shut until the hounds are dead: the leap is their price
   put('wall', 17.8, Y2, -266.9, 3.2, 19.4, 19); put('wall', 19.8, TOP, -266.9, 1, 19.4, 12); put('wall', 17.6, TOP, -258.1, 3.2, 1.8, 11.6); put('wall', 17.6, TOP, -270.3, 3.2, 12.6, 11.6); put('wall', 17.6, TOP, -261.5, 3.2, 5, 7);
   put('wall', -1.6, Y3, -259.7, 3.4, 5, 1); put('wall', -3.6, TOP, -259.7, 0.7, 5, 6); put('wall', -2.2, TOP, -262.4, 3.2, 0.7, 6);
@@ -180,6 +179,7 @@ for (const s of [-1, 1]) put('wall', s * (W + 1.5), 9.5, c.z, 3, D * 2 + 4, 17.5
 put('wall', 0, 5, c.z + D + 1.4, W * 2 + 24, 2, 13); put('wall', 0, 6, c.z - D - 1, W * 2, 2.4, 14);
 for (const [x, z] of G.stubs) put('wall', c.x + x, c.y + 4, c.z + z, 2.4, 2.4, 5);          // to hide from his eye and his howl
 for (const x of [-6.2, 0.2]) put('wall', x, 6, c.z - 25.3, 1, 5, 12);
+for (const x of [-7.6, 1.6]) put('wall', x, 6, c.z - 25.7, 1.8, 4.4, 12);   // no pocket behind the kennel's feet, where he could neither be got at nor get out
 put('wall', -3, 6, c.z - 24.1, 5.4, 0.7, 7.2);
 pier(-3, c.y, c.z - D + 0.5, 3.4, 1.6, 12); run(-3, c.y, c.z - 19.4); run(-3, c.y, c.z - 25.8, 0.6); k.go('climb', -3, 6, c.z - D - 1);
 for (const s of [-1, 1]) k.slab(G.kennel.x + s * (G.kennel.wide - G.kennel.foot) / 2, -1.4, G.kennel.z, G.kennel.foot, G.kennel.deep, 5, { id: `kennel${s}`, hidden: true });
@@ -258,7 +258,7 @@ export default level(k, {
     shadow('t1', -4, -5, T0 - 62, 'sluice'), cur('t2', 4, -5, T0 - 62, 'sluice', false), cur('t3', 6.5, -5, T0 - 65, 'sluice', false),
     foe('r1', 'hound', G.rafts.b.x, G.rafts.b.y, G.rafts.b.z - 3, 'raft', true),
     // He eats the fallen, swells and bursts; so he is not left alone with them.
-    { id: 'b1', kind: 'brute', breed: 'gorged', p: at(-3, -9, G.lip.z + 4), yaw: 0, group: 'lip' }, shadow('b2', -1.6, -9, G.lip.z + 22, 'lip'), shadow('b3', 4, -9, G.lip.z + 16, 'lip'),
+    { id: 'b1', kind: 'brute', breed: 'gorged', p: at(-3, -9, G.lip.z + 4), yaw: 0, group: 'lip' }, { ...shadow('b2', -1.6, -9, G.lip.z + 23.3, 'lip'), yaw: 0 }, { ...shadow('b3', 4, -9, G.lip.z + 16, 'lip'), yaw: 0 },
   ],
   guardians: [{ kind: 'cerberus', id: 'cerberus', wake: 'gluttony-earth', p: at(c.x, c.y, c.z + G.beast), yaw: Math.PI, arena: zone(c.x, c.y + 2, c.z + 2.75, W * 2, 6, 50.5), earth: G.earth.map(([x, z]) => at(c.x + x, c.y, c.z + z)) }],
   triggers: [
