@@ -79,7 +79,7 @@ export interface Rig {
 }
 const at = (p: string) => new URL(`assets/${p}`, new URL(import.meta.env.BASE_URL, document.baseURI)).href;
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), got = new Map<string, { scene: Group; animations: AnimationClip[] }>(), clips = new Map<string, AnimationClip>(), marks = new Map<string, Marks>(), fitted = new Map<string, AnimationClip>();
-const BODIES: Record<BodyId, WeaponId> = { hero: 'sword', umbra: 'corpse-sword', 'umbra-skull': 'corpse-sword', 'umbra-hood': 'corpse-sword', brute: 'axe' }, SETS = ['hero', 'combo', 'sword', 'learnt', 'man', 'chain', 'umbra', 'brute', 'finish'];
+const BODIES: Record<BodyId, WeaponId> = { hero: 'sword', umbra: 'corpse-sword', 'umbra-skull': 'corpse-sword', 'umbra-hood': 'corpse-sword', brute: 'axe' }, SETS = ['hero', 'combo', 'sword', 'learnt', 'man', 'chain', 'spear', 'umbra', 'brute', 'finish'];
 
 /** Hood and cloak, pieces of their own over a body made without them. A suit that is not here still has its cloak on bones. */
 const CLAD: Partial<Record<SuitId, string[]>> = { hawk: ['cloth/hawk', 'cloth/hawk-coat'] }; let clad: Cloth[] | null = null;
