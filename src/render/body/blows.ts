@@ -31,6 +31,9 @@ export const BLOW_ACTS: Record<string, Act> = {
   // One recording each, by the same tool: he draws back from where the sword hangs, and the hips bring it round.
   'hero/heavy': { takes: [{ at: 0, clip: 'hero/heavy-cut', map: [[0, 0.53], [0.24, 0.87], [0.4, 1.08], [0.44, 1.13], [0.68, 1.45], [1, 1.83]], flow: true, span: 0.12 }] },
   'hero/riposte': { takes: [{ at: 0, clip: 'hero/riposte-cut', map: [[0, 0.16], [0.2, 0.45], [0.25, 0.6], [0.33, 0.86], [0.46, 1.08], [0.8, 1.42]], flow: true, span: 0.08 }], go: [[0, 0], [0.1, 0], [0.2, 6, -0.05], [0.25, 6, -0.05, 0, -0.16], [0.33, 4, -0.03, 0, -0.24], [0.6, 0]] },
+  // The same answer in two other ways, on the same clock. B: laid on his collar and drawn out through him with a turn of the hips. C: in under his arm, and through the belly from left to right.
+  'hero/riposte-b': { takes: [{ at: 0, clip: 'hero/draw-cut', map: [[0, 0.16], [0.2, 0.46], [0.25, 0.52], [0.33, 0.7], [0.46, 0.96], [0.8, 1.45]], flow: true, span: 0.08 }], go: [[0, 0], [0.1, 0], [0.2, 12, 0, -0.06, -0.1], [0.25, 12, 0, -0.08, -0.2], [0.33, 8, 0, -0.04, -0.2], [0.6, 0]] },
+  'hero/riposte-c': { takes: [{ at: 0, clip: 'hero/under-cut', map: [[0, 0.16], [0.2, 0.47], [0.25, 0.56], [0.33, 0.72], [0.46, 0.95], [0.8, 1.45]], flow: true, span: 0.08 }] },
   // A man behind him. The turn itself is the game's (22 radians a second), and the clip has just that much taken out of it.
   // Blade up, and behind it a man who stands: he does not cower from what he means to turn. The same take the beat is of, at the moment before it, and he breathes there for as long as it is held.
   'hero/parry': { takes: [WARD] }, 'hero/guard': { takes: [WARD] },
