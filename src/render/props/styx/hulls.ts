@@ -17,7 +17,7 @@ export function flank(b: Soup, m: Matrix4, w: number, bot: number, top: number, 
   for (let j = 0; j < rows; j++) {
     const y1 = top - j * rh, y0 = y1 - rh * 1.12, wale = j === 1 || j === Math.round(rows * 0.45) && rows > 5, thick = wale ? 0.17 : 0.085, damp = Math.max(0, Math.min(1, (0.9 - y0) / 1.6)), col = damp > 0.55 && r() < 0.6 ? WEED : wale ? DARK : OAK;
     for (let x = -w - r() * 2; x < w - 0.03;) {
-      const end = Math.min(w, x + 2 + r() * 3.2), k = (wale ? 0.75 : 0.42 + r() * 0.5) * (1 - damp * 0.35), start = Math.max(-w, x), n = Math.max(1, Math.ceil((end - start) / 0.9)), drop = r() < 0.12 ? (r() - 0.5) * 0.09 : 0; x = end; if (end - start < 0.06) continue;
+      const end = Math.min(w, x + 2 + r() * 3.2), k = (wale ? 0.75 : 0.42 + r() * 0.5) * (1 - damp * 0.35), start = Math.max(-w, x), n = Math.max(1, Math.ceil((end - start) / (out > 0.3 ? 1.1 : 2.2))), drop = r() < 0.12 ? (r() - 0.5) * 0.09 : 0; x = end; if (end - start < 0.06) continue;
       for (let i = 0; i < n; i++) {
         const a = start + (end - start) * i / n + (i ? 0 : 0.014), c = start + (end - start) * (i + 1) / n - (i === n - 1 ? 0.014 : 0); if (gone((a + c) / 2, (y0 + y1) / 2)) continue;
         const d0 = drop * i / n, d1 = drop * (i + 1) / n, A = P(a, y0 + d0, thick), B = P(c, y0 + d1, thick), C = P(c, y1 + d1, thick * 0.3), D = P(a, y1 + d0, thick * 0.3), a0 = P(a, y0 + d0, -0.05), b0 = P(c, y0 + d1, -0.05);

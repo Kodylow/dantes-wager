@@ -45,7 +45,7 @@ export function fleet(r: () => number, cue: Cue): Group {
   });
 
   // The great mast that lies from ship to ship, and what still hangs from it.
-  const t = new Soup(); t.bar(V(94, 6.5, -180), V(68.5, 6.6, -180), 0.95, 0.7, PALE, 0.75, 10); for (let x = 73; x < 91; x += 3.1) { t.box(ID, x, 7.62, -180, 0.16, 0.05, 1.54, DARK, 0.9); const l = 1.5 + r() * 3.4, z = -180 + (r() < 0.5 ? -1.5 : 1.5); t.bar(V(x, 7.4, z), V(x + 0.3, 7.4 - l, z + 0.2), 0.03, 0.02, 0x8d7f70, 0.8, 3); if (r() < 0.6) { const p = V(x, 7.3, z), q = V(x + 1.9, 7.3, z), e = V(x + 0.7, 7 - l, z + 0.3); t.tri(p, q, e, 0x8d7f70, 0.45); t.tri(e, q, p, 0x8d7f70, 0.45); } }
+  const t = new Soup(); t.bar(V(94, 6, -180), V(68.5, 6.1, -180), 0.95, 0.7, PALE, 0.75, 10); for (let x = 73; x < 91; x += 3.1) { t.box(ID, x, 7.12, -180, 0.16, 0.05, 1.54, DARK, 0.9); const l = 1.5 + r() * 3.4, z = -180 + (r() < 0.5 ? -1.5 : 1.5); t.bar(V(x, 6.9, z), V(x + 0.3, 6.9 - l, z + 0.2), 0.03, 0.02, 0x8d7f70, 0.8, 3); if (r() < 0.6) { const p = V(x, 6.8, z), q = V(x + 1.9, 6.8, z), e = V(x + 0.7, 6.5 - l, z + 0.3); t.tri(p, q, e, 0x8d7f70, 0.45); t.tri(e, q, p, 0x8d7f70, 0.45); } }
   // Ribs of the drowned ship, standing out of the water round the fight.
   for (const z of [-162.4, -177.6]) for (let x = 67; x < 88; x += 2.6) { const h = 1 + r() * 2.2, s = z > -170 ? 1 : -1; let p = V(x, -1, z); for (let j = 1; j <= 3; j++) { const q = V(x + (r() - 0.5) * 0.2, -1 + (h + 1) * j / 3, z + s * 0.5 * Math.sin(j)); t.bar(p, q, 0.2 - j * 0.035, 0.17 - j * 0.035, PALE, 0.8, 5); p = q; } }
   prow(t, 66.2, -170, -Math.PI / 2, 14, 0.3, 8.5, 5.2, r, 0.24); prow(t, 64, -188.4, Math.PI, 12, 6.4, 7.5, 2.6, r); prow(t, 8, -325.2, 0, 10, 2.2, 7.5, 3.4, r);
