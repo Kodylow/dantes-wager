@@ -58,6 +58,9 @@ export const TOMB = { w: 13, d: 9 };
 /** Lanes of the fourth: z of each great stone, and which way it rolls. */
 export const LANES = [24, 34, 44, 54, 64, 74];
 
+/** The road of the ride on the opened tail: up through the vault over the place where the sword went in, along the back of the arch it makes in the open, over the crest, and down the far side of it through the vault nearer the king. He keeps to the outer side of the arch all the way, so he comes down with his back to the king. */
+export function seamWay(o: V3) { const x = clamp(o.x, -9, 9), z = clamp(o.z, 30, 62), x2 = -x * 0.6, z2 = Math.max(27, z - 18); return { x, z, x2, z2, hole: v(x, M.vault - 4, z), top: v(x, M.vault + 9, z), far: v(x2, M.vault + 11, z2 + 3), lip: v(x2, M.vault + 6, z2 - 1.7), low: v(x2, 7, z2 - 1.7), foot: v(x2 + (x2 < 0 ? 3 : -3), 0.05, z2 - 4.6) }; }
+
 export interface Limb { /** Middle of the palm. */ p: V3; /** 0 has the fingers pointing at +Z. */ yaw: number; /** 0 palm down, 1.57 fingers up. */ pitch: number; roll: number; /** 0 flat, 1 a fist. */ curl: number }
 /** What the picture needs to pose him. `base` is his waist; the shoulders stand `lean` metres before it. */
 export interface Frame { base: V3; lean: number; yaw: number; gaze: V3; jaw: number; L: Limb; R: Limb }

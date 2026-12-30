@@ -4,7 +4,7 @@ import { clamp, DT, hdist, lerp, v } from '../math.ts';
 import { Being } from './base.ts';
 import type { Carry, Host, MinosSpec } from './types.ts';
 import { lens } from './minos/lens.ts';
-import { box, COIL, DRAWN, HANDS, headOf, inHall, LANES, M, PILLARS, round, rowOf, ROWS, rowZ, SENTENCES, shoulderOf, side, stepOf, strideOf, TOMB, TOMBS, WALLS, type Frame, type Hand, type Limb, type RideId, type Sin } from './minos/plan.ts';
+import { box, COIL, DRAWN, HANDS, headOf, inHall, LANES, M, PILLARS, round, rowOf, ROWS, rowZ, SENTENCES, shoulderOf, side, stepOf, strideOf, TOMB, TOMBS, WALLS, type Frame, type Hand, type Limb, type RideId, type Sin, seamWay } from './minos/plan.ts';
 
 /** Seconds, metres, blows. */
 export const K = {
@@ -258,15 +258,16 @@ export class Minos extends Being<MinosSpec> {
   private onKnot(q: V3): V3 { const c = M.knot.c, x = q.x - c.x, z = q.z - c.z, l = Math.hypot(x, z), r = Math.min(l, M.knot.r - 1.4) / (l || 1); return v(c.x + x * r, c.y, c.z + z * r); }
 
   // --- on him ----
-  private start(h: Host, id: RideId) { this.ride = { id, step: 0, t: 0, go: true, wait: 0, n: 0, from: this.mine(h.player.p), answered: false }; this.say = -1; const at = this.act?.at; if (at) this.seat0 = { ...at }; this.act = null; h.flag(`${this.spec.id}.${id}`); this.renew(h); }
+  private start(h: Host, id: RideId) { this.rime = 0; this.stiff = false; this.ride = { id, step: 0, t: 0, go: true, wait: 0, n: 0, from: this.mine(h.player.p), answered: false }; this.say = -1; const at = this.act?.at; if (at) this.seat0 = { ...at }; this.act = null; h.flag(`${this.spec.id}.${id}`); this.renew(h); }
   /** Where the sword went in. */ seat0 = v(0, 0, 50);
   /** Metres of tail that have run past the sword, and the line it runs on. */
   private saddle(): { p: V3; yaw: number } {
     const R = this.ride!, B = RIDES[R.id][R.step], u = R.go ? clamp(R.t / B.dur, 0, 1) : 0, s = R.step, o = this.seat0, hop = (a: V3, b: V3, up: number) => { const m = mixV(a, b, smooth(u)); m.y += Math.sin(u * Math.PI) * up; return m; };
     if (R.id === 'seam') {
-      const x = clamp(o.x, -9, 9), z = clamp(o.z, 30, 62), low = v(o.x, 2.9, o.z), hole = v(x, M.vault - 4, z), top = v(x, M.vault + 9, z), far = v(-x * 0.6, M.vault + 11, z - 16), down = v(-x * 0.6, M.vault + 6, z - 18), foot = v(clamp(-x * 0.6, -8, 8), 0.05, Math.max(28, z - 8));
-      if (s === 0) return { p: hop(R.from, low, 2), yaw: Math.PI }; if (s === 1) return { p: low, yaw: Math.PI }; if (s === 2) return { p: mixV(low, hole, u * u), yaw: Math.PI }; if (s === 3) return { p: mixV(hole, top, R.go ? 0.35 + 0.65 * u : clamp(R.wait / B.fuse!, 0, 1) * 0.35), yaw: Math.PI };
-      if (s === 4) return { p: hop(top, far, 5), yaw: 0 }; if (s === 5) return { p: mixV(far, down, R.go ? 0.5 + 0.5 * u : R.n / (B.n ?? 1) * 0.5), yaw: 0 }; if (s === 6) { const m = mixV(down, v(foot.x, 7, foot.z - 3), u * u); return { p: m, yaw: 0 }; } return { p: hop(v(foot.x, 7, foot.z - 3), foot, 1.5), yaw: 0 };
+      const W = seamWay(o), low = v(o.x, 2.9, o.z);
+      if (s === 0) return { p: hop(R.from, low, 2), yaw: 0 }; if (s === 1) return { p: low, yaw: 0 }; if (s === 2) return { p: mixV(low, W.hole, u * u), yaw: 0 }; if (s === 3) return { p: mixV(W.hole, W.top, R.go ? 0.35 + 0.65 * u : clamp(R.wait / B.fuse!, 0, 1) * 0.35), yaw: 0 };
+      if (s === 4) return { p: hop(W.top, W.far, 5), yaw: 0 }; if (s === 5) { const k = R.go ? 0.5 + 0.5 * u : R.n / (B.n ?? 1) * 0.5, p = mixV(W.far, W.lip, k), out = Math.sin(k * Math.PI); p.y += out * 0.12; p.z -= out * 0.4; return { p, yaw: 0 }; }
+      if (s === 6) return { p: mixV(W.lip, W.low, u * u), yaw: Math.PI * smooth(Math.min(1, u * 3)) }; return { p: hop(W.low, W.foot, 1.5), yaw: Math.PI * (1 - smooth(Math.min(1, u * 1.4))) };
     }
     const h = headOf(this.frame);
     if (R.id === 'weigh') { const up = v(0, 31, 24), st = COIL[2].p; if (s === 0) return { p: hop(R.from, v(R.from.x * 0.7, 5, R.from.z), 0), yaw: 0 }; if (s === 1) return { p: hop(v(R.from.x * 0.7, 5, R.from.z), up, 6), yaw: 0 }; if (s < 4) return { p: v(up.x + Math.sin(this.pt * 2) * 0.4, up.y + Math.sin(this.pt * 1.4) * 0.5, up.z - (s >= 2 ? 1.5 : 0)), yaw: 0 }; return { p: hop(up, v(st.x, st.y + 0.05, st.z), 2), yaw: COIL[2].a - Math.PI / 2 }; }
@@ -302,6 +303,13 @@ export class Minos extends Being<MinosSpec> {
     if (this.phase === 'coils') { this.renew(h); const w = [...WALLS].reverse().find(w => this.best > w.to), i = w ? w.to + 1 : 2; this.safeT = i; this.onCoil(h, i); return; }
     if (this.phase === 'duel') { this.wounds = Math.min(this.wounds, 7); this.bitten = this.ruin = 0; this.renew(h); h.place(this.world(v(M.knot.c.x, M.knot.c.y + 0.05, M.knot.c.z + 3)), this.spec.yaw); return; }
     this.renew(h); h.place(this.world(this.safe), this.spec.yaw);
+  }
+  /** A save takes the fight up in the part it had come to: he has judged this man already. */
+  override keep() { if (this.won) return { won: true }; if (this.ride) return null; if (this.phase === 'sleep' || this.phase === 'wake') return {}; return { phase: this.phase, cuts: this.cuts, sentence: this.sentence, best: this.best, wounds: this.wounds }; }
+  override restore(h: Host, was: Record<string, unknown>) {
+    const n = (k: string, top: number) => typeof was[k] === 'number' && Number.isFinite(was[k]) ? clamp(Math.floor(was[k] as number), 0, top) : 0, late = () => { this.posts.forEach(q => { q.k = 2; }); this.girds = 9; this.hall = was.phase === 'coils' ? 0.5 : 0; this.seamed = 1; };
+    if (was.won) { late(); this.phase = 'won'; this.hall = 0; this.ruin = this.bitten = 1; this.win(); this.t = 99; this.pt = 99; this.renew(h); return; }
+    if (was.phase !== 'court' && was.phase !== 'judge' && was.phase !== 'coils' && was.phase !== 'duel') return; this.phase = was.phase; this.to(was.phase); this.cuts = n('cuts', K.open); this.sentence = n('sentence', 8); this.best = n('best', M.coil.n - 1); this.wounds = n('wounds', K.duel.wounds); if (this.phase === 'judge') this.seamed = 1; else if (this.phase !== 'court') late(); this.reset(h);
   }
   override prompt(h: Host) { const P = this.mine(h.player.p), R = this.ride, a = this.act; if (R) { const B = RIDES[R.id][R.step]; return B.ask === 'interact' && !R.go ? 'Haul' : null; } if (a?.kind === 'noose' && a.stuck && this.cuts >= K.open && hdist(P, a.at) < 5.4) return 'Drive the sword in'; return a?.kind === 'sting' && a.stuck && this.wounds >= K.duel.wounds && hdist(P, a.at) < 4 ? 'Take hold of his tail' : null; }
 

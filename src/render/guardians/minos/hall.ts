@@ -4,7 +4,7 @@ import type { Sim } from '../../../sim/sim.ts';
 import type { GuardianEvent } from '../../../sim/guardians/types.ts';
 import { rng } from '../../../sim/math.ts';
 import type { Minos } from '../../../sim/guardians/minos.ts';
-import { M, PILLARS, rowOf, rowZ } from '../../../sim/guardians/minos/plan.ts';
+import { M, PILLARS, rowOf, rowZ, seamWay } from '../../../sim/guardians/minos/plan.ts';
 import { loadScans, readScan } from '../../skins/scans.ts';
 import { mx_noise_float } from '../../noise.ts';
 import type { MinosPart } from '../minos.ts';
@@ -25,7 +25,7 @@ function block(): BufferGeometry {
 }
 
 class Hall implements MinosPart {
-  readonly root = new Group(); private g: Minos; private u = { hall: uniform(1) as N, time: uniform(0) as N, floor: uniform(1) as N, tomb: uniform(new Vector4(0, 0, 0, 0)) as N, ice: uniform(0) as N, mud: uniform(0) as N, hole: uniform(new Vector4(0, 0, 0, -1)) as N, fire: uniform(0) as N };
+  readonly root = new Group(); private g: Minos; private u = { hall: uniform(1) as N, time: uniform(0) as N, floor: uniform(1) as N, tomb: uniform(new Vector4(0, 0, 0, 0)) as N, ice: uniform(0) as N, mud: uniform(0) as N, hole: uniform(new Vector4(0, 0, 0, -1)) as N, /** And where it came down again. */ hole2: uniform(new Vector4(0, 0, 0, -1)) as N, fire: uniform(0) as N };
   private rows = Array.from({ length: 6 }, () => new Vector4()); private shown = 1; /** When each share of the hall let go, by how much of it was left: a block that has begun to fall falls, whatever the rest does. */ private let = Array.from({ length: 17 }, () => new Vector4(1e6, 1e6, 1e6, 1e6)); private meshes: Mesh[] = []; private dead: Mesh; private marsh: Mesh; private blown = uniform(0) as N; private bank = uniform(0) as N;
   constructor(g: Minos) {
     this.g = g; const m = new Mesh(this.build(), this.stone()); m.name = 'minos-hall'; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; this.meshes.push(m); this.dead = this.crowd(); this.meshes.push(this.pit(), this.dead, this.marsh = this.water()); this.root.add(...this.meshes); this.root.name = 'minos-hall';
@@ -70,7 +70,7 @@ class Hall implements MinosPart {
     m.positionNode = Fn(() => {
       const A = attribute('hAt', 'vec4'), B = attribute('hNor', 'vec4'), C = attribute('hSize', 'vec4'), p = attribute('position', 'vec3'), n0 = attribute('normal', 'vec3'), seed = C.w, n = B.xyz, flag = step(1.5, B.w).mul(step(B.w, 2.5)), u = mix(vec3(0, 0, 1).mul(step(abs(n.z), 0.5)).add(vec3(1, 0, 0).mul(step(0.5, abs(n.z)))), vec3(1, 0, 0), flag).toVar(), w = cross(n, u).toVar();
       // How long ago it let go. The roof goes as the hall goes; the floor goes band by band, and at the last for good.
-      const hx = A.xyz.sub(vec3(U.hole.x, 40, U.hole.y)).mul(vec3(1, 0.35, 1)).length(), holed = max(0, U.hole.w.sub(hx.mul(0.05)).sub(seed.mul(0.25))).mul(step(hx, seed.mul(1.5).add(3.6))).mul(step(28, A.y)), bin = A.w.clamp(0, 1).mul(63).add(0.5).floor(), t = max(max(0, U.time.sub(lets.element(bin.div(4).floor().toInt()).element(mod(bin, 4).toInt())).sub(seed.mul(0.8))).mul(step(0, A.w)).mul(step(A.w, 5)), holed).toVar();
+      const holeAt = (H: N): N => { const hx = A.xyz.sub(vec3(H.x, 40, H.y)).mul(vec3(1, 0.35, 1)).length(); return max(0, H.w.sub(hx.mul(0.05)).sub(seed.mul(0.25))).mul(step(hx, seed.mul(1.5).add(3.6))).mul(step(28, A.y)); }, holed = max(holeAt(U.hole), holeAt(U.hole2)), bin = A.w.clamp(0, 1).mul(63).add(0.5).floor(), t = max(max(0, U.time.sub(lets.element(bin.div(4).floor().toInt()).element(mod(bin, 4).toInt())).sub(seed.mul(0.8))).mul(step(0, A.w)).mul(step(A.w, 5)), holed).toVar();
       const row = A.w.sub(10).clamp(0, 5).toInt(), rw = rows.element(row).toVar(), ft = max(0, rw.x.sub(seed.mul(0.35))).mul(flag), wide = abs(A.x.div(24)); const gone = max(0, U.floor.negate().sub(wide.oneMinus().mul(0)).sub(seed.mul(0.7)).sub(abs(A.z.sub(20)).mul(0.012))).mul(flag); const tt = max(t, gone).toVar();
       const back = rw.y.mul(flag), axis = normalize(vec3(sin(seed.mul(77)), sin(seed.mul(41)).mul(0.4), sin(seed.mul(131).add(2)))), a = tt.mul(seed.mul(2.6).add(0.4)).add(ft.mul(0.5).mul(seed.sub(0.5))), mid = n.mul(C.z.mul(-0.5)), q = u.mul(p.x.mul(C.x)).add(w.mul(p.y.mul(C.y))).add(n.mul(p.z.mul(C.z))).toVar();
       const off = turn(q.sub(mid), axis, a).add(mid), drop = tt.mul(tt).mul(8).add(ft.mul(ft).mul(11)).sub(tt.mul(seed).mul(1.5)), shake = rw.z.mul(sin(U.time.mul(47).add(seed.mul(60)))).mul(0.05).mul(flag), high = A.y.sub(drop), lies = step(0.5, U.floor).mul(flag.oneMinus()), small = mix(step(-90, high), smoothstep(-1.4, 0.4, high), lies);
@@ -134,7 +134,7 @@ class Hall implements MinosPart {
     const to = g.phase === 'won' ? 0 : g.hall; this.shown += Math.max(-dt * 0.05, Math.min(1, to - this.shown)); if (to > this.shown + 0.2) this.shown = to; for (let i = 0; i < 64; i++) { const v = this.let[i >> 2], open = this.shown < i / 63 - 1e-4, c = i & 3, at = v.getComponent(c); if (!open) v.setComponent(c, 1e6); else if (at > 1e5) v.setComponent(c, fresh ? u.time.value - 60 : u.time.value); } u.hall.value = this.shown; this.downed = late ? this.downed + dt : 0; u.floor.value = late ? -this.downed : 1;
     g.rows.forEach((r, i) => { const w = this.rows[i]; w.x = r.k === 2 ? w.x + dt : Math.max(0, w.x - dt * 3); if (r.k !== 2 && w.x > 1.2) w.x = 0.9; w.z = r.k === 1 ? 1 : w.z * (1 - k); });
     const sin = g.sin; u.tomb.value.set(g.tomb.odd, sin === 'tombs' ? g.tomb.k : u.tomb.value.y * (1 - k), sin === 'tombs' && g.tomb.k > 0.9 ? 1 : 0, sin === 'tombs' ? 1 : u.tomb.value.w * (1 - k)); u.ice.value += ((sin === 'ice' ? 1 : 0) - u.ice.value) * (1 - Math.exp(-dt * 1.8)); u.mud.value = g.mud; this.marsh.visible = g.mud > 0.02 || this.warm-- > 0;
-    if (g.ride?.id === 'seam' && g.ride.step >= 2) { if (this.holeT < 0) this.holeT = -0.9; this.holeT += dt; } const h = u.hole.value; h.x = Math.max(-9, Math.min(9, g.seat0.x)); h.y = Math.max(30, Math.min(62, g.seat0.z)); if (g.phase === 'court' && !g.ride) this.holeT = -1; else if (g.phase !== 'court' && g.phase !== 'wake' && g.phase !== 'sleep' && !g.ride) this.holeT = Math.max(this.holeT + dt, 6); h.w = this.holeT;
+    if (g.ride?.id === 'seam' && g.ride.step >= 2) { if (this.holeT < 0) this.holeT = -0.9; this.holeT += dt; } const h = u.hole.value; h.x = Math.max(-9, Math.min(9, g.seat0.x)); h.y = Math.max(30, Math.min(62, g.seat0.z)); if (g.phase === 'court' && !g.ride) this.holeT = -1; else if (g.phase !== 'court' && g.phase !== 'wake' && g.phase !== 'sleep' && !g.ride) this.holeT = Math.max(this.holeT + dt, 6); h.w = this.holeT; { const W = seamWay(g.seat0), k = u.hole2.value; if (g.ride?.id === 'seam' && g.ride.step >= 6) this.holeT = Math.max(this.holeT, 3); k.x = W.x2; k.y = W.z2 - 1; k.w = this.holeT < 6 ? this.holeT - 1.75 : this.holeT; }
     this.blown.value = g.phase === 'won' ? 9 : late || g.ride?.id === 'weigh' ? this.blown.value + dt : 0; this.bank.value = g.phase === 'won' || g.ride?.id === 'gorge' && g.ride.step >= 8 ? 1 : 0; void sm; void vec2; void PILLARS; void rowOf;
   }
 }

@@ -8,8 +8,10 @@ export interface Piece { geometry: BufferGeometry; map: Texture; normal: Texture
 export interface Figure { names: string[]; rest: Vector3[]; parent: number[]; bind: Matrix4[]; pieces: Record<'king' | 'head' | 'handL' | 'handR', Piece> }
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), cl = (x: number, a = 0, b = 1) => x < a ? a : x > b ? b : x, ramp = (a: number, b: number, x: number) => { const u = cl((x - a) / (b - a)); return u * u * (3 - 2 * u); }, S = M.size;
 
+/** How much larger his hands are than they were grown: he judges with them. */
+const LARGE = 1.12;
 /** The measures of tools/assets/minos-king.py: a place on what was grown, longest side 1, to a place in the fight. */
-const ON = { king: (x: number, y: number, z: number) => V((x + 0.022) * 37, (y + 0.33) * 37, (z + 0.12) * 37), head: (x: number, y: number, z: number) => V(x * 17.5, y * 17.5 + 21.5, z * 17.5 + 2), hand: (x: number, y: number, z: number) => V((y + 0.2) * 11.5, -z * 11.5, -x * 11.5) };
+const ON = { king: (x: number, y: number, z: number) => V((x + 0.022) * 37, (y + 0.33) * 37, (z + 0.12) * 37), head: (x: number, y: number, z: number) => V(x * 17.5, y * 17.5 + 21.5, z * 17.5 + 2), hand: (x: number, y: number, z: number) => V((y + 0.2) * 11.5 * LARGE, -z * 11.5 * LARGE, -x * 11.5 * LARGE) };
 /** Shoulder, elbow, wrist as he was grown; the two arms differ. */
 const ARM = { L: [ON.king(0.185, 0.05, -0.133), ON.king(0.274, -0.138, -0.155), ON.king(0.378, -0.235, 0.04)], R: [ON.king(-0.225, 0.05, -0.115), ON.king(-0.315, -0.125, -0.15), ON.king(-0.413, -0.245, 0.045)] } as const;
 /** How much thicker an arm becomes as it is drawn out to the length the fight asks of it. */
@@ -69,11 +71,13 @@ async function piece(name: string): Promise<Piece> {
   const { geometry: from, matrixWorld, material } = o! as Mesh, m = material as MeshStandardMaterial, geometry = new BufferGeometry(); for (const k of ['position', 'normal', 'uv']) { const a = from.getAttribute(k), n = a.itemSize, f = new Float32Array(a.count * n); for (let i = 0; i < a.count; i++) for (let c = 0; c < n; c++) f[i * n + c] = a.getComponent(i, c); geometry.setAttribute(k, new BufferAttribute(f, n)); }
   geometry.setIndex(from.index); geometry.applyMatrix4(matrixWorld); for (const t of [m.map, m.normalMap, m.roughnessMap]) { t!.anisotropy = 8; t!.wrapS = t!.wrapT = RepeatWrapping; } return { geometry, map: m.map!, normal: m.normalMap!, orm: m.roughnessMap! };
 }
+/** The arm goes into the iron at the wrist, which was made for a thinner one. */
+function cuffed(g: BufferGeometry) { const P = g.getAttribute('position'), p = V(), d = V(), o = V(); for (let i = 0; i < P.count; i++) { p.fromBufferAttribute(P, i); const [, e, w] = ARM[p.x > 0 ? 'L' : 'R']; if (p.distanceTo(w) > 7) continue; d.subVectors(w, e).normalize(); const t = o.subVectors(p, w).dot(d); if (t < -4) continue; o.copy(w).addScaledVector(d, t); const k = 1 - 0.36 * ramp(-3.6, -0.6, t); p.sub(o).multiplyScalar(k).add(o); P.setXYZ(i, p.x, p.y, p.z); } return g; }
 /** The other hand, as a glass shows it. */
 function mirrored(g: BufferGeometry) { const o = g.clone(); for (const k of ['position', 'normal']) { const a = o.getAttribute(k); for (let i = 0; i < a.count; i++) a.setX(i, -a.getX(i)); } const ix = o.index!; for (let i = 0; i < ix.count; i += 3) { const b = ix.getX(i + 1); ix.setX(i + 1, ix.getX(i + 2)); ix.setX(i + 2, b); } return o; }
 
 let asked: Promise<Figure> | null = null;
 /** Fetched once. The level's loading screen waits for it. */
 export const fetchMinos = (): Promise<Figure> => asked ??= Promise.all(['king', 'head', 'hand'].map(piece)).then(([k, f, l]) => {
-  const r = { ...l, geometry: bound(mirrored(l.geometry), hand(-1)) }; bound(k.geometry, king); bound(f.geometry, head); bound(l.geometry, hand(1)); return { names, rest, parent, bind, pieces: { king: k, head: f, handL: l, handR: r } };
+  cuffed(k.geometry); l.geometry.scale(LARGE, LARGE, LARGE); const r = { ...l, geometry: bound(mirrored(l.geometry), hand(-1)) }; bound(k.geometry, king); bound(f.geometry, head); bound(l.geometry, hand(1)); return { names, rest, parent, bind, pieces: { king: k, head: f, handL: l, handR: r } };
 });
