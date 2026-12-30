@@ -1,10 +1,10 @@
 import type { Trigger, V3, Zone } from '../../sim/types.ts';
 import { zone } from '../kit.ts';
-import { EXIT, LAKE as L, polar, type Ring, SAILS, yawAt } from './plan.ts';
+import { EXIT, LAKE as L, polar, type Ring, SAILS, yawAt, WIND_KILLS } from './plan.ts';
 
 const near = (a: number, r: number, y: number, w: number, h = 4): Zone => { const p = polar(a, r); return zone(p.x, L + y + h / 2 - 0.5, p.z, w, h, w); };
 /** What the wings do here is in the prop: the kit's `gaze` only knows who stands in the open, seen from where the wind comes. */
-const breath = (k: Ring, id: string, z: Zone, from: V3, lee: Zone[], o: { rest: number; warn: number; on: number; dps: number; off?: boolean }) => k.gaze(z, from, { id, lee, ...o });
+const breath = (k: Ring, id: string, z: Zone, from: V3, lee: Zone[], o: { rest: number; warn: number; on: number; dps: number; off?: boolean }) => k.gaze(z, from, { id, lee, words: WIND_KILLS, ...o });
 
 /** The crack: a chamber wall has split, and his wind comes through it in breaths. Small stones, and behind each a fin of ice to stand in. Shown here with a fall for the penalty. */
 export function crack(k: Ring): void {

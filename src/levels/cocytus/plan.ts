@@ -68,3 +68,4 @@ export const LOCKS = [{ a: 199, r: 58 }, { a: 217, r: 73.6 }];
 export const SAILS: { from: [number, number]; to: [number, number]; face: number; w: number; speed: number }[] = [{ from: [269.5, 38], to: [230, 38], face: 246, w: 5.6, speed: 4 }];
 /** Where the lake ends, under his knees. */
 export const EXIT = { a: 247, r: 17.4 };
+/** What is told him when the wind kills him. */ export const WIND_KILLS: [string, string] = ['The wind had you', 'It gives warning. Put stone or ice between you and it.'];

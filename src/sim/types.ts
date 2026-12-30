@@ -73,6 +73,7 @@ export interface Hazard {
   /** Shelters inside `zone`: whoever stands in one is outside the hazard. */
   lee?: Zone[];
   /** It burns whoever else stands in it, not only him. */ foes?: boolean;
+  /** What is told him when it kills him, if the words for its kind do not fit: what happened, and what would have saved him. */ words?: [string, string];
   off?: boolean;
 }
 /** What the floor does to you inside `zone`, while your feet are on it. */

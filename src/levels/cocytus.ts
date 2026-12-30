@@ -98,7 +98,7 @@ export const heads: { a: number; r: number }[] = [];
 const head = (a: number, r: number) => { heads.push({ a, r }); k.arc(a, r, L + 0.8, 0.55, 0.55, { m: 'unseen', h: 1 }); };
 for (const [a, r] of [[111, 86.4], [112.4, 97], [113.2, 89], [113.8, 101.4], [116.4, 82.6], [118.6, 103], [120, 81.8], [122.4, 104], [123.6, 82.4], [104.5, 90], [103, 97], [106.4, 84]]) head(a, r);
 // The two brothers of 32.41-51, breast to breast. Between the wall of blocks and the open ice they come out of the lake, still in one piece: there is a wall to run them into.
-for (const i of [1, 2]) foe(`ram${i}`, 'umbra', polar(BROTHERS.a, BROTHERS.r, L), yawAt(BROTHERS.a) + 1.57, 'brothers', { breed: 'ram', pair: 'p1', dormant: true });
+for (const i of [1, 2]) foe(`ram${i}`, 'umbra', polar(BROTHERS.a, BROTHERS.r, L), yawAt(BROTHERS.a) + 1.57, 'brothers', { breed: 'ram', dormant: true });
 k.arc(113.6, 95.4, L + 3.2, 2.4, 2.4, { m: 'ice', h: 4.2 });
 k.to('run', 114.4, 91.4, L); k.to('run', 117.6, 91.6, L); k.to('fight', 119, 92, L); k.to('run', 124.6, 93.6, L);
 k.arc(129, 95.5, L + 4.6, 7, 31, { m: 'ice', climb: true, h: 6 }); k.to('climb', 128.4, 93, L + 4.6); k.to('run', 130.4, 92, L + 4.6);
@@ -140,7 +140,7 @@ k.cold(low, [], { id: 'antenora', secs: 50, max: 0.79, off: true });
 const out = polar(275, 1), gust = polar(284, 33);
 const MOOD: Mood = { sky: 0x070b10, fog: 0x121a22, fogDensity: 0.0105, key: 0xd6e6f8, keyDir: KEY, ambient: 0x4a5a6a, accent: 0x10202c, weather: 'snow', sun: 5 };
 const bocca = polar(BOCCA.a, BOCCA.r, L), bros = polar(BROTHERS.a, BROTHERS.r, L), crown = local(E, 0, 103.8, 20.5), hole = polar(HOLE.a - 2.6, HOLE.r, L);
-for (const kind of ['heaven', 'terrain', 'crags', 'giants', 'sleepers', 'souls', 'lake', 'wind', 'cause', 'famine']) k.prop(`cocytus:${kind}`, 0, 0, 0);
+for (const kind of ['heaven', 'terrain', 'crags', 'fangs', 'giants', 'sleepers', 'souls', 'lake', 'wind', 'cause', 'famine']) k.prop(`cocytus:${kind}`, 0, 0, 0);
 export default level(k, {
   springs: HERE.cocytus,
   id: 'cocytus', rivals: { ...NOW_AND_THEN, alone: ['watch', 'watch-bow', 'brothers', 'fangs', 'fangs2', 'fangs3'] }, title: 'Cocytus', canto: 'Cantos XXXI–XXXIII', mood: MOOD, spawn: at(0, 2.4, 198), yaw: 0, killY: L - 8, enemies,

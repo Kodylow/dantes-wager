@@ -3,7 +3,7 @@ import { local, polar, SLEEPER, yawAt } from '../../../levels/cocytus/plan.ts';
 import { CLEFTS } from '../../../levels/cocytus/sleepers.ts';
 import * as F from '../../forms.ts';
 import type { Tick } from '../types.ts';
-import { berg } from './matter.ts';
+import { berg, hung } from './matter.ts';
 import { Arm, hide, solid } from './giants.ts';
 import { add, block, cut, egg, join, limb, type Part, skinField } from './sculpt.ts';
 type P3 = [number, number, number];
@@ -33,7 +33,7 @@ export function sleepers(rand: () => number): Group {
     // Feathers of ice, all leaning out along the wind.
     const rime: BufferGeometry[] = [], up = new Vector3(0, 1, 0), way = new Vector3(), M = new Matrix4(), turn = new Quaternion(), spike = (x: number, y: number, z: number, l: number, w: number) => { const g0 = F.crystalGeo(rand, l, w); M.compose(new Vector3(x, y, z), turn.setFromUnitVectors(up, way.normalize()), new Vector3(1, 1, 1)); rime.push(g0.applyMatrix4(M)); };
     for (let i = 0; i < 130; i++) { const t = rand(), d = rand() < 0.5 ? -1 : 1, off = rand() ** 1.8, x = d * (0.42 + Math.sin(Math.PI * t) * 0.42 + off * 1.1), l = (0.25 + rand() ** 3 * 1.5) * (1 - off * 0.6); way.set(d * (0.25 + rand() * 0.5), (t - 0.3) * 0.5 + (rand() - 0.5) * 0.4, 0.8 + rand() * 0.5); spike(x, -1.8 + t * 4.7, -0.25, l, 0.035 + l * 0.05); }
-    const frost = new Mesh(F.merge(rime), berg); frost.castShadow = frost.receiveShadow = true; g.add(frost);
+    const frost = new Mesh(F.merge(rime), hung); frost.castShadow = frost.receiveShadow = true; g.add(frost);
     // What stops it: old ice to the very top, bulging out of the split.
     const plug = solid(skinField(hide(join([0, 1, 2, 3, 4, 5].map(i => add(egg([(rand() - 0.5) * 0.3, -1.5 + i * 0.78, 0.02], [0.42 + Math.sin(Math.PI * (i + 0.7) / 6.5) * 0.5, 0.62, 0.34 + rand() * 0.16]), 0.3))), 0.16, 0.09), [-1.4, -2.3, -0.7], [1.4, 3.3, 0.9], 0.1), berg); g.add(plug); G.add(g); return { id: c.id, plug };
   });

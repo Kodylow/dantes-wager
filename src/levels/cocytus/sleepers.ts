@@ -1,6 +1,6 @@
 import type { EnemyKind, EnemySpawn, Trigger, V3 } from '../../sim/types.ts';
 import { at, zone } from '../kit.ts';
-import { BREATH, local, type Ring, SLEEPER, yawAt } from './plan.ts';
+import { BREATH, local, type Ring, SLEEPER, yawAt, WIND_KILLS } from './plan.ts';
 
 type Foe = (id: string, kind: EnemyKind, p: V3, yaw: number, group: string, o?: Partial<EnemySpawn>) => void;
 /** The three clefts, in his frame: `x`, `r` and `y` of the mouth, which way it blows along r, what it sweeps, and where a man stands to break the ice out of it: beside the mouth, never before it. */
@@ -39,7 +39,7 @@ export function sleepers(k: Ring, foe: Foe): { triggers: Trigger[]; leaps: { zon
 
   // The winds. Whoever stands beside a mouth, behind a stone or behind him is out of them.
   const span = (x0: number, x1: number, r0: number, r1: number, y0: number, y1: number) => { const q = p((x0 + x1) / 2, (r0 + r1) / 2); return zone(q.x, (y0 + y1) / 2, q.z, r1 - r0, y1 - y0 + 0.4, x1 - x0); }; // his frame lies all but square to the world's
-  for (const c of CLEFTS) { const [x0, x1, r0, r1, y0, y1] = c.sweep, m = c.r + c.out * 1.2; k.gaze(span(x0, x1, r0, r1, y0, y1), p(c.x, c.r, c.y), { id: c.id, rest: 2.4, warn: 1, on: 1.5, phase: c.phase, dps: 30, off: true, lee: [-1, 1].map(d => span(c.x + d * 2.7 - 1.5, c.x + d * 2.7 + 1.5, m - 1.7, m + 1.7, c.y - 3, c.y + 2)) }); }
+  for (const c of CLEFTS) { const [x0, x1, r0, r1, y0, y1] = c.sweep, m = c.r + c.out * 1.2; k.gaze(span(x0, x1, r0, r1, y0, y1), p(c.x, c.r, c.y), { id: c.id, rest: 2.4, warn: 1, on: 1.5, phase: c.phase, dps: 30, off: true, words: WIND_KILLS, lee: [-1, 1].map(d => span(c.x + d * 2.7 - 1.5, c.x + d * 2.7 + 1.5, m - 1.7, m + 1.7, c.y - 3, c.y + 2)) }); }
   const ice = [0, 1, 2].map(i => { const s = k.part(B, -34.4, -24.6, 125.4 + i * 1.7, 126.6 + i * 1.7, -1, 8.4); s.hidden = false; s.skin = 'ice'; s.id = `sheet${i}`; return s.id; });
 
   foe('h1', 'hound', p(0, 137), y0, 'pack', { patrol: [p(4, 137), p(-14, 137)] }); foe('h2', 'hound', p(-10, 145), y0, 'pack');

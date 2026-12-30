@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import cocytus from '../../src/levels/cocytus.ts';
-import { ALBERIGO, BOCCA, BROTHERS, EPHIALTES, HOLE, LAKE, local, OATHS, polar, SAILS, SLEEPER, yawAt } from '../../src/levels/cocytus/plan.ts';
+import { ALBERIGO, BOCCA, BROTHERS, EPHIALTES, HOLE, LAKE, local, OATHS, polar, SAILS, SLEEPER, WIND_KILLS, yawAt } from '../../src/levels/cocytus/plan.ts';
+import { CLEFTS } from '../../src/levels/cocytus/sleepers.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { Bot, EXPERT, play } from '../../src/bot/bot.ts';
+import { hdist } from '../../src/sim/math.ts';
 import { type Level, NO_INPUT, type RoutePoint, type V3 } from '../../src/sim/types.ts';
 
 const from = (p: V3, yaw: number, route: RoutePoint[], o: Partial<Level> = {}): Sim => new Sim({ ...cocytus, spawn: p, yaw, route, triggers: [], enemies: [], ...o });
@@ -21,7 +23,7 @@ describe('cocytus', () => {
   });
   it('plays every scene the way needs, in order', () => {
     const s = new Sim(cocytus, 1), seen: string[] = [], end = s.endCutscene.bind(s); s.endCutscene = () => { seen.push(s.cutscene!); end(); }; play(s, EXPERT, 1);
-    expect(seen).toEqual(['towers', 'nimrod', 'antaeus', 'mast', 'ugolino', 'alberigo', 'unkept'].map(x => `cocytus-${x}`));
+    expect(seen).toEqual(['towers', 'nimrod', 'antaeus', 'mast', 'brothers', 'ugolino', 'fangs', 'alberigo', 'unkept'].map(x => `cocytus-${x}`));
   });
   it('keeps the quiet places quiet: no foe wakes near Ugolino or Alberigo', () => { for (const q of [HOLE, ALBERIGO]) { const c = polar(q.a, q.r); for (const e of cocytus.enemies) for (const w of [e.p, ...(e.patrol ?? [])]) expect(Math.hypot(w.x - c.x, w.z - c.z)).toBeGreaterThan(18); } });
   it('is set down by Antaeus unhurt, however hard the player pushes at his fingers', () => {
@@ -43,12 +45,29 @@ describe('cocytus', () => {
   });
   it('lets nobody past the locks, the walls or the voices without what opens them', () => {
     // Each barrier in turn, with everything else in the level as it is: walk, sprint and jump at it.
-    for (const [a0, r0, a1, r1, id, y] of [[231, 66, 241, 66, 'yoke0', 0], [231, 66, 241, 66, 'yoke1', 0], [274, 65.5, 285, 65.5, 'fall0-lid', 6], [296, 65.5, 307, 65.5, 'fall2-lid', 6], [340, 38, 332, 38, 'gate1', 0], [317, 28, 308, 28, 'gate2', 0]] as const) {
+    for (const [a0, r0, a1, r1, id, y] of [[231, 66, 241, 66, 'yoke0', 0], [231, 66, 241, 66, 'yoke1', 0], [274, 65.5, 285, 65.5, 'fall0-lid', 6], [296, 65.5, 307, 65.5, 'fall2-lid', 6], [340, 38, 332, 38, 'gate1', 0], [317, 28, 308, 28, 'gate2', 0], [334, 65.5, 350, 65.5, 'gate0', 0]] as const) {
       const to = polar(a1, r1), p = polar(a0, r0, LAKE + y), s = from(p, 0, [{ p: { ...to, y: LAKE + y }, mode: 'run' }], { solids: cocytus.solids.filter(q => id === 'yoke0' ? q.id !== 'yoke1' : id === 'yoke1' ? q.id !== 'yoke0' : true) });
       const l = Math.hypot(to.x - p.x, to.z - p.z), n = { x: (to.x - p.x) / l, z: (to.z - p.z) / l }; let far = 0;
       for (let t = 0; t < 900; t++) { s.step({ ...NO_INPUT, mx: n.x, mz: n.z, sprint: t % 300 < 200, jump: t % 40 < 2 }); far = Math.max(far, (s.player.p.x - p.x) * n.x + (s.player.p.z - p.z) * n.z); }
       expect(far, id).toBeLessThan(l * 0.75);
     }
+  });
+  it('gives every foe a name of his own: two with one name, and the second can never be struck down', () => { const ids = new Sim(cocytus, 1).enemies.map(e => e.id); expect(new Set(ids).size).toBe(ids.length); });
+  it('sets the two brothers down breast to breast, and nobody comes back from the dead to join them', () => {
+    const [a, b] = cocytus.enemies.filter(e => e.group === 'brothers'); expect([a!.breed, b!.breed]).toEqual(['ram', 'ram']); expect(hdist(a!.p, b!.p)).toBeLessThan(0.1); expect(cocytus.rivals!.alone).toContain('brothers');
+  });
+  it('lets the winds pass over whoever stands beside a cleft or behind the sleeper, and kills in its own words whoever stays in the open', () => {
+    for (const c of CLEFTS) {
+      const run = (p: V3) => { const s = from(p, 0, [], { killY: -90, hazards: cocytus.hazards.filter(h => h.id === c.id).map(h => ({ ...h, off: false, dps: 60 })) }); for (let t = 0; t < 1500 && s.player.state !== 'dead'; t++) s.step(NO_INPUT); return s; };
+      const lee = run(local(SLEEPER.a, c.stand[0], c.stand[1], c.id === 'gale3' ? 9.2 : 0)); expect(lee.player.hp, `${c.id} beside`).toBe(100);
+      const out = run(local(SLEEPER.a, c.x, c.r + c.out * 4, c.id === 'gale3' ? 9.2 : 0)); expect(out.cause, `${c.id} before it`).toBe('gaze'); expect(out.words).toEqual(WIND_KILLS);
+    }
+  });
+  it('lets the ice of the roof fall on them as well as on him, and only while they are there', () => {
+    const own = cocytus.strikes!.filter(q => q.id.startsWith('fangs')); expect(own).toHaveLength(2); expect(own.every(q => q.all && q.warn >= 1)).toBe(true);
+    for (const on of [true, false]) { const t = cocytus.triggers.find(q => q.id === (on ? 'fangs' : 'fanged'))!; for (const q of own) expect(t.actions).toContainEqual({ do: 'strikes', id: q.id, on }); }
+    const s = new Sim(cocytus, 3), b = new Bot(s, EXPERT, 3); let crushed = 0; while (!s.fired.has('fanged') && s.tick < 45000) { if (s.cutscene) s.endCutscene(); const ev = s.step(b.think()); for (const f of ev) if (f.t === 'strike' && f.what === 'weight' && s.fired.has('fangs')) crushed += ev.filter(e => (e.t === 'hit' || e.t === 'kill') && e.target && Math.hypot(e.p.x - f.p.x, e.p.z - f.p.z) < f.r + 0.6).length; }
+    expect(s.fired.has('fanged')).toBe(true); expect(crushed).toBeGreaterThan(0);
   });
   it('fells a brute in one blow from the ice above him', () => {
     const p = polar(200.4, 62.9, LAKE + 5.8), d = polar(200.4, 60.8, LAKE), s = from(p, yawAt(200.4), [], { enemies: [{ id: 'd1', kind: 'brute', p: d, yaw: yawAt(200.4), group: 'antenora' }] });

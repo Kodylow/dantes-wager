@@ -555,6 +555,7 @@ cocytus-ugolino|ugolino|33.74|e due dì li chiamai, poi che fur morti.
 cocytus-ugolino|ugolino|33.75|Poscia, più che 'l dolor, poté 'l digiuno.
 cocytus-branca|alberigo|33.134-135|e forse pare ancor lo corpo suso de l'ombra che di qua dietro mi verna.
 cocytus-branca|young|33.140-141|ché Branca Doria non morì unquanche, e mangia e bee e dorme e veste panni.
+cocytus-fangs|elder|33.91-93|Noi passammo oltre, là 've la gelata ruvidamente un'altra gente fascia, non volta in giù, ma tutta riversata.
 cocytus-alberigo|young|33.104|Maestro mio, questo chi move?
 cocytus-alberigo|virgil|33.106-107|Avaccio sarai dove di ciò ti farà l'occhio la risposta,
 cocytus-alberigo|alberigo|33.112-114|levatemi dal viso i duri veli, sì ch'io sfoghi 'l duol che 'l cor m'impregna, un poco,

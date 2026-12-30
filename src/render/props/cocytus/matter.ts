@@ -67,6 +67,11 @@ export const berg = (() => {
   m.emissiveNode = vec3(0.05, 0.13, 0.155).mul(pow(max(dot(view.negate(), vec3(KEY.x, KEY.y, KEY.z).normalize()), 0), 2.5)).mul(i.b.mul(0.6).add(0.4)).mul(ao).mul(k.oneMinus()).mul(0.9).add(vec3(0.02, 0.045, 0.06).mul(rim).mul(ao).mul(k.oneMinus()));
   return m;
 })();
+/** Ice that hangs is clearer than the ice of the walls and takes the light all through: brightest at its edges, never black, however little falls on it. */
+export const hung = (() => {
+  const m = new MeshStandardNodeMaterial({ roughness: 0.16 }), dim: N = ao.x, edge: N = pow((normalWorld as N).dot(view).abs().clamp(0, 1).oneMinus(), 1.6);
+  m.colorNode = mix(vec3(0.2, 0.31, 0.37), vec3(0.72, 0.82, 0.88), edge.mul(0.7).add((normalWorld as N).y.clamp(0, 1).mul(0.5)).clamp(0, 1)).mul(dim.mul(0.5).add(0.5)); m.emissiveNode = vec3(0.03, 0.075, 0.1).mul(edge.mul(1.6).add(0.45)); return m;
+})();
 /** The same ice on the shapes of a real cliff: a glacier's broken face. */
 export const frozenFace = (from: MeshStandardNodeMaterial) => { const m = berg.clone() as MeshStandardNodeMaterial, s = berg; m.positionNode = from.positionNode; m.side = DoubleSide; for (const k of ['colorNode', 'normalNode', 'roughnessNode', 'aoNode', 'emissiveNode'] as const) (m as unknown as Record<string, unknown>)[k] = s[k]; const deep = (from as unknown as { receivedShadowNode: N }).receivedShadowNode; (m as unknown as { receivedShadowNode: N }).receivedShadowNode = deep; return m; };
 /** The lake: black, and glass where the wind has swept it. Its breaks lie at three depths and slide against each other as you walk, and the dead are under them. Where a fight breaks it (`elements/floes.ts`) its cracks go white, its holes are not drawn, and what forms over them again is grey and new. What walks on it scrapes the snow off. */
