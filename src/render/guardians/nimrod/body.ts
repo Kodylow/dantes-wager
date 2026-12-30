@@ -121,7 +121,7 @@ class Body {
     else if (r?.id === 'strap' || r?.id === 'pendent') { want = 1; const t = this.time; /* his left, flung wide of the way Dante and the picture come */ I.p.set(A.s * (A.h === 'L' ? 28 : 15) + 1.5 * Math.sin(t * 2.2), (A.h === 'L' ? 25 : 21) + Math.max(0, g.frame.chest.y) + (A.h === 'L' ? 2.5 : 4) * Math.sin(t * 1.6 + A.s), A.h === 'L' ? -4 : 10); const brick = A.h === 'R' && g.severed; I.pitch = brick ? 0.4 : 1.25; I.yaw = brick ? -0.75 + this.yaw : -A.s * 0.7; /* a wrist of brick does not bend far */ I.roll = 0; I.curl = 0.4 + 0.25 * Math.sin(t * 4.4 + A.s); }
     else if (g.severed && A.h === 'L' && !g.act && !r && this.stump > 0 && this.stump < 3.2 && g.phase !== 'babel') { want = 1; const w = this.arms.R.w, e = this.arms.R.e; I.p.set(mix(w.x, e.x, 0.25), mix(w.y, e.y, 0.25) + 1.6, mix(w.z, e.z, 0.25) + 1.2); I.yaw = -1.2; I.pitch = 0; I.roll = 0; I.curl = 0.78; }
     else if (A.h === 'R' && this.horn > 0.02 && !g.won && r?.id !== 'ruin' && (g.act?.kind === 'gale' || g.phase === 'horn')) { want = 1; (this.bell ? I.p.set(-3.6, -4.5, 3.3) : I.p.set(-2.9, -4.6, 4.4)).applyMatrix4(this.b.m[this.b.id('Horn_0')]); I.yaw = 0.75 + this.yaw; I.pitch = 0.35; I.roll = -1.1; I.curl = 0.62; }
-    A.own += (want - A.own) * (1 - Math.exp(-dt * (want ? 3.2 : 5)));
+    A.own += (want - A.own) * (1 - Math.exp(-dt * (r?.id === 'pendent' && A.h === 'L' ? /* snatched off the crown as it goes */ 8 : want ? 3.2 : 5)));
   }
   private reach(A: Arm, dt: number) {
     const g = this.g, F = g.frame, l: Limb = F[A.h], P = A.pose, a = g.act, s = A.s, b = this.b, R = b.k.rest, mine = a && a.hand === A.h; this.idle(A, dt);
