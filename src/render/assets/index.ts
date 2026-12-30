@@ -55,7 +55,7 @@ const FACES: Partial<Record<string, { file: string; still: readonly (readonly [n
 /** The face for a body, if it has one and it is loaded: hang it on with `Face`. */
 export const faceOf = (id: BodyId | CreatureId) => { const f = FACES[id === 'hero' ? suit : id], scene = f && got.get(f.file)?.scene; return scene ? { scene, still: f.still } : null; };
 const faces = (id: string) => { const f = FACES[id === 'hero' ? suit : id]; return f ? [once(f.file, () => load(f.file))] : []; };
-const fileOf = (id: string) => `body/${id === 'hero' ? ((suit as string) === 'pilgrim' ? 'hero' : clad && faceOf('hero') ? `${suit}-bare` : suit) : id === 'robed' ? 'hero' : id}.glb`;
+const fileOf = (id: string) => `body/${id === 'hero' ? ((suit as string) === 'pilgrim' ? 'hero' : clad && faceOf('hero') ? `${suit}-bare2` : suit) : id === 'robed' ? 'hero' : id}.glb`;
 /** His face and clothes come first: without either of them he must not stand there in the body that lacks it. */
 const hero = async () => { await Promise.all(faces('hero')); await once(fileOf('hero'), () => load(fileOf('hero'))); };
 export type WeaponId = 'sword' | 'arming' | 'corpse-sword' | 'axe' | 'cleaver';
@@ -68,7 +68,7 @@ export interface Rig {
   hold(side: 'Right' | 'Left', weapon: WeaponId | null): Object3D | null;
   /** The clip fitted to the length of this body's legs. Its first track moves `Root`; drop or read it as you need. */
   clip(id: string): AnimationClip;
-  /** His loose clothes, where he has any: one mesh that waits for its material. */ worn: { mesh: Mesh; cloth: Cloth } | null;
+  /** His loose clothes, where he has any: meshes that wait for their material. */ worn: { mesh: Mesh; cloth: Cloth }[];
   /** Cloth. Call after the pose is set. */
   update(dt: number, wind: Vector3, floor?: number): void; reset(): void;
 }
@@ -77,8 +77,8 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), got = new Map
 const BODIES: Record<BodyId, WeaponId> = { hero: 'sword', umbra: 'corpse-sword', 'umbra-skull': 'corpse-sword', 'umbra-hood': 'corpse-sword', brute: 'axe' }, SETS = ['hero', 'combo', 'sword', 'chain', 'umbra', 'brute', 'finish'];
 
 /** Hood and cloak, pieces of their own over a body made without them. A suit that is not here still has its cloak on bones. */
-const CLAD: Partial<Record<SuitId, string>> = { hawk: 'cloth/hawk' }; let clad: Cloth | null = null;
-const dress = async () => { const f = CLAD[suit]; clad = null; if (f) await fetchCloth(at(f)).then(c => { clad = c; }, e => console.warn('cloth', f, e)); };
+const CLAD: Partial<Record<SuitId, string[]>> = { hawk: ['cloth/hawk', 'cloth/hawk-coat'] }; let clad: Cloth[] | null = null;
+const dress = async () => { const f = CLAD[suit]; clad = null; if (f) await Promise.all(f.map(n => fetchCloth(at(n)))).then(c => { clad = c; }, e => console.warn('cloth', f, e)); };
 const load = async (p: string) => { const g = await loader.loadAsync(at(p)); g.scene.traverse(o => { if (o.name.startsWith('stub')) o.visible = false; if (o instanceof Mesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } }); got.set(p, { scene: g.scene as Group, animations: g.animations }); };
 /** Runs behind the loading screen, so that whatever builds a level can ask for what it needs without waiting. Safe to call again: it only waits.
  *  Resolves even when a file is missing and says so in the console: ask `ready` before you rely on a body, and leave the code-made one standing. */
@@ -110,12 +110,12 @@ export function part(id: CreatureId): Group { const src = got.get(fileOf(id)); i
 export function makeRig(id: BodyId | CreatureId): Rig {
   const src = got.get(fileOf(id)); if (!src) throw new Error(`body ${id} is not loaded: await prepare() first`);
   const root = new Group(); root.name = `body-${id}`; root.add(clone(src.scene)); const bones = new Map<string, Object3D>(); root.traverse(o => { if (o.name) bones.set(o.name, o); });
-  const bone = (n: string) => bones.get(n) ?? (() => { throw new Error(`no bone ${n}`); })(), hip = bone('Hips').position.y, held: Partial<Record<string, Object3D>> = {}, worn = id === 'hero' && clad ? new Worn(clad, root) : null, springs = new Springs(root, worn ? /^(Skirt)(.*)_0$/ : undefined), flesh = new Flesh(root);
+  const bone = (n: string) => bones.get(n) ?? (() => { throw new Error(`no bone ${n}`); })(), hip = bone('Hips').position.y, held: Partial<Record<string, Object3D>> = {}, worn = id === 'hero' && clad && faceOf('hero') ? clad.map(cloth => ({ cloth, on: new Worn(cloth, root) })) : [], springs = new Springs(root, worn.length ? /(?!)/ : undefined), flesh = new Flesh(root);
   return {
-    root, bone, worn: worn && clad ? { mesh: worn.mesh, cloth: clad } : null,
+    root, bone, worn: worn.map(w => ({ mesh: w.on.mesh, cloth: w.cloth })),
     hold(side, w) { held[side]?.removeFromParent(); delete held[side]; if (!w) return null; const s = got.get(`weapon/${w}.glb`); if (!s) throw new Error(`weapon ${w} is not loaded`); const o = s.scene.clone(); if (w === 'cleaver' && side === 'Left') o.rotation.z = Math.PI; bone(`${side}Grip`).add(o); return held[side] = o; },
     clip(c) { const key = `${id}|${c}`, had = fitted.get(key); if (had) return had; const raw = clips.get(c); if (!raw) throw new Error(`no clip ${c}`); const f = raw.clone(); f.tracks = f.tracks.map(t => t.name === 'Hips.position' ? new VectorKeyframeTrack(t.name, t.times as never, Array.from(t.values, v => v * hip) as never) : t); fitted.set(key, f); return f; },
-    update: (dt, wind, floor) => { flesh.update(); springs.update(dt, wind, floor); worn?.update(dt, wind, floor); }, reset: () => { springs.reset(); worn?.reset(); },
+    update: (dt, wind, floor) => { flesh.update(); springs.update(dt, wind, floor); if (worn.length) root.updateWorldMatrix(true, true); for (const w of worn) w.on.update(dt, wind, floor); }, reset: () => { springs.reset(); for (const w of worn) w.on.reset(); },
   };
 }
 CAST['arena-asterion'] = ['minotaur', 'shade-far'];

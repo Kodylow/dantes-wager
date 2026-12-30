@@ -3,8 +3,8 @@ import { attribute, cross, Fn, faceDirection, int, ivec2, normalLocal, smoothste
 import { Drape, type Cut, type Rod } from './drape.ts';
 
 /** Clothes that are pieces of their own: Dante's hood and cloak. tools/cloth cuts, hangs and paints them; drape.ts moves a coarse grid of each; here a fine skin is laid over the grids on the card, with its creases, its rolled hems and its weave. All of it is one mesh. */
-interface Piece { name: string; rows: number; cols: number; bones: string[]; inv: number[][]; flip: number; at: number; weights: number; hold: number; leash: number; along: number; down: number; cross: number; back: number; sewn: boolean; behind: number; stiff: number; air: number }
-interface Plan { garments: Piece[]; rods: { a: string; pa: number[]; b: string; pb: number[]; r: number }[]; verts: number; count: number; tris: number; floats: number; tuck: { lo: number[]; h: number; n: number[]; unit: number } }
+interface Piece { name: string; rows: number; cols: number; bones: string[]; inv: number[][]; flip: number; at: number; weights: number; hold: number; leash: number; along: number; down: number; cross: number; back: number; sewn: boolean; behind: number; stiff: number; air: number; /** What the whole width and height of its picture measure on it, in metres. */ sheet: [number, number] }
+interface Plan { garments: Piece[]; rods: { a: string; pa: number[]; b: string; pb: number[]; r: number }[]; verts: number; count: number; tris: number; floats: number; tuck?: { lo: number[]; h: number; n: number[]; unit: number }; /** How wide one repeat of the close detail is, in metres, and whether its down catches the light, as wool's does. */ fine: number; wool: number }
 export interface Cloth { plan: Plan; tuck: Int8Array; data: Float32Array; geometry: BufferGeometry; maps: { colour: Texture; normal: Texture; feel: Texture; wool: Texture } }
 const WIDE = 14;
 export async function fetchCloth(url: string): Promise<Cloth> {
@@ -13,11 +13,12 @@ export async function fetchCloth(url: string): Promise<Cloth> {
   wool.wrapS = wool.wrapT = RepeatWrapping; const data = new Float32Array(bin, 0, plan.floats), v = data.subarray(plan.verts, plan.verts + plan.count * WIDE), g = new BufferGeometry(), pick = (from: number, n: number) => { const o = new Float32Array(plan.count * n); for (let i = 0; i < plan.count; i++) for (let k = 0; k < n; k++) o[i * n + k] = v[i * WIDE + from + k]!; return new BufferAttribute(o, n); };
   { const lot = new Float32Array(plan.count * 4); let row = 0; const from = plan.garments.map(p => { const o = row; row += p.rows + 2; return [o, p.cols - 2, p.rows - 2, p.flip]; }); for (let i = 0; i < plan.count; i++) lot.set(from[v[i * WIDE + 2]!]!, i * 4); g.setAttribute('lot', new BufferAttribute(lot, 4)); /* Which garment, and so which part of the picture of points, each corner belongs to: its first row, its last whole square both ways, which side is out. */ }
   g.setAttribute('at', pick(0, 3)); g.setAttribute('off', pick(3, 3)); g.setAttribute('normal', pick(6, 3)); g.setAttribute('uv', pick(9, 2)); g.setAttribute('position', pick(11, 3)); g.setAttribute('grain', pick(11, 3)); g.setIndex(new BufferAttribute(new Uint16Array(bin, plan.floats * 4, plan.tris * 3), 1)); g.boundingSphere = new Sphere(new Vector3(0, 1, 0), 2.6);
+  { const mm = new Float32Array(plan.count * 2); for (let i = 0; i < plan.count; i++) { const s = plan.garments[v[i * WIDE + 2]!]!.sheet; mm[i * 2] = v[i * WIDE + 9]! * s[0]; mm[i * 2 + 1] = v[i * WIDE + 10]! * s[1]; } g.setAttribute('metres', new BufferAttribute(mm, 2)); }
   return { plan, tuck: new Int8Array(bin, plan.floats * 4 + plan.tris * 6), data, geometry: g, maps: { colour, normal, feel, wool } };
 }
 /** Draws his armour in a little wherever these clothes lie on it, so that no steel comes through them when he bends. `rest`: each point of the body at rest, in metres; `bind`: from the file's units to that. */
-export function tuckIn(g: BufferGeometry, rest: BufferAttribute, bind: Matrix4, { plan: { tuck: { lo, h, n, unit } }, tuck }: Cloth) {
-  if (g.userData.tucked) return; g.userData.tucked = true; const p = g.getAttribute('position'), back = new Matrix3().setFromMatrix4(bind).invert(), d = new Vector3(), a = new Vector3(), [X, Y, Z] = n as [number, number, number];
+export function tuckIn(g: BufferGeometry, rest: BufferAttribute, bind: Matrix4, { plan, tuck }: Cloth) {
+  if (g.userData.tucked || !plan.tuck) return; const { lo, h, n, unit } = plan.tuck; g.userData.tucked = true; const p = g.getAttribute('position'), back = new Matrix3().setFromMatrix4(bind).invert(), d = new Vector3(), a = new Vector3(), [X, Y, Z] = n as [number, number, number];
   for (let i = 0; i < p.count; i++) {
     const x = (rest.getX(i) - lo[0]!) / h, y = (rest.getY(i) - lo[1]!) / h, z = (rest.getZ(i) - lo[2]!) / h, u = Math.floor(x), v = Math.floor(y), w = Math.floor(z); if (u < 0 || v < 0 || w < 0 || u > X - 2 || v > Y - 2 || w > Z - 2) continue; d.set(0, 0, 0);
     for (let c = 0; c < 8; c++) { const e = c & 1, f = c >> 1 & 1, k = c >> 2, s = (e ? x - u : 1 - x + u) * (f ? y - v : 1 - y + v) * (k ? z - w : 1 - z + w) * unit, q = (((u + e) * Y + v + f) * Z + w + k) * 3; d.x += tuck[q]! * s; d.y += tuck[q + 1]! * s; d.z += tuck[q + 2]! * s; }
@@ -30,14 +31,14 @@ export function nape(g: BufferGeometry) {
   for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i), b = ix.getX(i + 1), c = ix.getX(i + 2); if (!(back(a) && back(b) && back(c))) keep.push(a, b, c); } g.setIndex(keep);
 }
 const M = new Matrix4(), I = new Matrix4(), S = new Matrix4(), V = new Vector3();
-interface Hung { p: Piece; bones: Object3D[]; inv: Matrix4[]; now: Matrix4[]; w: Float32Array; at: Float32Array; drape: Drape; row: number }
+interface Hung { p: Piece; bones: Object3D[]; inv: Matrix4[]; now: Matrix4[]; w: Float32Array; at: Float32Array; drape: Drape; row: number; /** How many of its rows are kept near where his bones have them. */ bound: number }
 export class Worn {
   readonly mesh: Mesh; private root: Object3D; private hung: Hung[] = []; private rods: { a: Object3D; pa: Vector3; b: Object3D; pb: Vector3; rod: Rod }[] = []; private map: Float32Array; private wide: number; private tex: DataTexture; private from = new Vector3(); private wind = new Vector3();
   constructor(c: Cloth, root: Object3D) {
     this.root = root; const { plan, data } = c, bone = (n: string) => { const o = root.getObjectByName(n); if (!o) throw new Error(`cloth: no bone ${n}`); return o; }, cut = (at: number, n: number) => data.subarray(at, at + n); this.wide = Math.max(...plan.garments.map(g => g.cols)) + 2; let row = 0;
     for (const p of plan.garments) {
       const n = p.rows * p.cols, spec: Cut = { rows: p.rows, cols: p.cols, sewn: p.sewn, behind: p.behind, stiff: p.stiff, air: p.air, at: cut(p.at, n * 3), hold: cut(p.hold, n), leash: cut(p.leash, n), along: cut(p.along, p.rows * (p.cols - 1)), down: cut(p.down, (p.rows - 1) * p.cols), cross: cut(p.cross, (p.rows - 1) * (p.cols - 1)), back: cut(p.back, (p.rows - 1) * (p.cols - 1)) };
-      this.hung.push({ p, bones: p.bones.map(bone), inv: p.inv.map(e => new Matrix4().fromArray(e)), now: p.bones.map(() => new Matrix4()), w: cut(p.weights, n * p.bones.length), at: spec.at, drape: new Drape(spec), row }); row += p.rows + 2;
+      this.hung.push({ p, bones: p.bones.map(bone), inv: p.inv.map(e => new Matrix4().fromArray(e)), now: p.bones.map(() => new Matrix4()), w: cut(p.weights, n * p.bones.length), at: spec.at, drape: new Drape(spec), row, bound: spec.leash.reduce((m, l, i) => l < 9 ? Math.floor(i / p.cols) + 1 : m, 0) }); row += p.rows + 2;
     }
     for (const r of plan.rods) this.rods.push({ a: bone(r.a), pa: new Vector3(...r.pa), b: bone(r.b), pb: new Vector3(...r.pb), rod: { ax: 0, ay: 0, az: 0, bx: 0, by: 0, bz: 0, r: r.r } });
     this.map = new Float32Array(this.wide * row * 4); this.tex = new DataTexture(this.map, this.wide, row, RGBAFormat, FloatType); this.tex.minFilter = this.tex.magFilter = NearestFilter; this.tex.generateMipmaps = false;
@@ -50,9 +51,9 @@ export class Worn {
     for (const r of this.rods) { const c = r.rod; V.copy(r.pa).applyMatrix4(r.a.matrixWorld).multiplyScalar(s); c.ax = V.x; c.ay = V.y; c.az = V.z; V.copy(r.pb).applyMatrix4(r.b.matrixWorld).multiplyScalar(s); c.bx = V.x; c.by = V.y; c.bz = V.z; }
     I.multiplyMatrices(S, R.matrixWorld).invert(); this.wind.copy(wind).multiplyScalar(s);
     for (const h of this.hung) {
-      const B = h.bones.length, { goal, out, p } = h.drape, { rows: Y, cols: X } = h.p, A = h.at; h.bones.forEach((b, i) => h.now[i]!.multiplyMatrices(M.multiplyMatrices(S, b.matrixWorld), h.inv[i]!)); const E = h.now.map(m => m.elements);
+      const B = h.bones.length, { goal, out, p } = h.drape, X = h.p.cols, A = h.at; h.bones.forEach((b, i) => h.now[i]!.multiplyMatrices(M.multiplyMatrices(S, b.matrixWorld), h.inv[i]!)); const E = h.now.map(m => m.elements);
       for (let i = 0; i < h.drape.n; i++) { const q = i * 3, ax = A[q]!, ay = A[q + 1]!, az = A[q + 2]!; let x = 0, y = 0, z = 0; for (let b = 0; b < B; b++) { const w = h.w[i * B + b]!; if (w < 1e-4) continue; const e = E[b]!; x += w * (e[0]! * ax + e[4]! * ay + e[8]! * az + e[12]!); y += w * (e[1]! * ax + e[5]! * ay + e[9]! * az + e[13]!); z += w * (e[2]! * ax + e[6]! * ay + e[10]! * az + e[14]!); } goal[q] = x; goal[q + 1] = y; goal[q + 2] = z; }
-      const free = h.p.behind >= 1; this.outward(goal, out, free ? 4 : Y, X, h.p.flip, free ? 4 : 1); h.drape.update(dt, this.wind, free ? this.rods.map(r => r.rod) : [], floor * s, free ? 4 : 1); this.lay(h, p, I.elements);
+      const free = h.p.behind >= 1; this.outward(goal, out, h.bound, X, h.p.flip, free ? 4 : 1); h.drape.update(dt, this.wind, free ? this.rods.map(r => r.rod) : [], floor * s, free ? 4 : 1); this.lay(h, p, I.elements);
     }
     this.tex.needsUpdate = true;
   }
@@ -70,7 +71,7 @@ export class Worn {
   }
 }
 /** What the skin's own shader needs of the cloth: where each corner is, and how each spot of it leans, shines and is shaded. `m` gets its place in the world from the grids. */
-export function weave(m: MeshStandardNodeMaterial, mesh: Mesh, maps: Cloth['maps']) {
+export function weave(m: MeshStandardNodeMaterial, mesh: Mesh, { maps, plan }: Cloth) {
   const { tex } = mesh.userData.cloth as { tex: DataTexture }, T = varyingProperty('vec3', 'clothT'), B = varyingProperty('vec3', 'clothB'), N = varyingProperty('vec3', 'clothN'), deep = varyingProperty('float', 'clothDeep');
   m.positionNode = Fn(() => {
     const at = attribute<'vec3'>('at', 'vec3'), off = attribute<'vec3'>('off', 'vec3'), nor = attribute<'vec3'>('normal', 'vec3'), lot = attribute<'vec4'>('lot', 'vec4'), base = int(lot.x.add(0.5)).toVar(), f = lot.w, max = lot.yz, i = at.xy.floor().clamp(vec2(0), max).toVar(), t = at.xy.sub(i).toVar(), t2 = t.mul(t), t3 = t2.mul(t);
@@ -79,7 +80,7 @@ export function weave(m: MeshStandardNodeMaterial, mesh: Mesh, maps: Cloth['maps
     const u = U.normalize().toVar(), n = cross(u, D).normalize().mul(f).toVar(), b = cross(n, u).toVar(), lie = u.mul(nor.x).add(b.mul(nor.y)).add(n.mul(nor.z)).normalize().toVar(), along = u.sub(lie.mul(u.dot(lie))).normalize().toVar(); normalLocal.assign(lie); T.assign(transformNormalToView(along)); N.assign(transformNormalToView(lie)); B.assign(cross(N, T)); deep.assign(P.w);
     return P.xyz.add(u.mul(off.x)).add(b.mul(off.y)).add(n.mul(off.z));
   })();
-  const p = uv(), n = texture(maps.normal, p).xyz.mul(2).sub(1), hood = p.y.lessThan(0.5), metres = p.mul(hood.select(vec2(1.6, 1.4), vec2(1.7, 2.2))), k = texture(maps.wool, metres.div(0.06)), gold = texture(maps.feel, p).b, lean = k.xy.mul(2).sub(1).mul(0.85).mul(gold.oneMinus()), q = vec3(n.xy.add(lean), n.z).normalize(), side = faceDirection;
+  const p = uv(), n = texture(maps.normal, p).xyz.mul(2).sub(1), k = texture(maps.wool, attribute<'vec2'>('metres', 'vec2').div(plan.fine)), gold = texture(maps.feel, p).b, lean = k.xy.mul(2).sub(1).mul(0.85).mul(gold.oneMinus()), q = vec3(n.xy.add(lean), n.z).normalize(), side = faceDirection;
   const face = T.mul(q.x).add(B.mul(q.y)).add(N.mul(q.z)).normalize().mul(side);
-  return { normal: face, rough: texture(maps.feel, p).g.add(k.z.sub(0.5).mul(0.3)).clamp(0.3, 1), wool: gold.oneMinus(), deep: smoothstep(0.034, -0.004, deep.mul(side)).mul(0.62).add(0.38).mul(k.w.mul(0.5).add(0.5)) };
+  return { normal: face, rough: texture(maps.feel, p).g.add(k.z.sub(0.5).mul(0.3)).clamp(0.3, 1), wool: gold.oneMinus().mul(plan.wool), deep: smoothstep(0.034, -0.004, deep.mul(side)).mul(0.62).add(0.38).mul(k.w.mul(0.5).add(0.5)) };
 }
