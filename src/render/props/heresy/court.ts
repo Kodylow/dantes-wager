@@ -6,7 +6,7 @@ import { CHEST, CRYPTS, PIT } from '../../../levels/heresy/court.ts';
 import { mx_noise_float } from '../../noise.ts';
 import { Copies, dress, has, single, stood, type Dress } from '../pieces.ts';
 import type { Tick } from '../types.ts';
-import { Bag, block, cliff } from './geo.ts';
+import { Bag, block } from './geo.ts';
 import { quads } from './fire.ts';
 import { alive, EMBER, FUSED, GHOST, glow, MATTER, RIM, U, VOID } from './matter.ts';
 
@@ -61,7 +61,7 @@ function wall(bag: Bag, x: number, z: number, ry: number, len: number, r: () => 
 
 export function court(): Object3D {
   const g = new Group(), bag = new Bag(), r = rng(1194), X = PIT.w / 2, Z = PIT.d / 2; // the year he was born
-  bag.add(MATTER.crag, cliff(44, 17, 34, 40, false), -74, PIT.rim - 0.02, -258);
+  bag.add(MATTER.crag, block(42.6, 17, 32.6, 0.2), -74, PIT.rim - 8.72, -258); // its rock is in rock.ts
   for (const s of [-1, 1]) { bag.add(MATTER.road, block(44, 0.4, 8, 0.04), -74, PIT.rim - 0.2, -258 + s * 13); bag.add(MATTER.road, block(9, 0.4, 18, 0.04), -74 + s * 17.5, PIT.rim - 0.2, -258); }
   bag.add(MATTER.road, block(PIT.w, 0.4, PIT.d, 0.02), PIT.x, PIT.floor - 0.2, PIT.z);
   wall(bag, PIT.x, PIT.z + Z, Math.PI, PIT.w, r); wall(bag, PIT.x, PIT.z - Z, 0, PIT.w, r); wall(bag, PIT.x - X, PIT.z, Math.PI / 2, PIT.d, r); wall(bag, PIT.x + X, PIT.z, -Math.PI / 2, PIT.d, r);

@@ -5,6 +5,7 @@ import { ANASTASIUS, FARINATA } from '../../../levels/heresy/plan.ts';
 import type { Tick } from '../types.ts';
 import { Bag, block, boulder, loft, noise } from './geo.ts';
 import { EMBER, MATTER, U } from './matter.ts';
+import { broken, type Fallen } from './rock.ts';
 import { mx_noise_float } from '../../noise.ts';
 import { part, ready } from '../../assets/index.ts';
 
@@ -63,7 +64,8 @@ export function abyss(): Object3D {
   m.colorNode = rock.add(vec3(0.7, 0.03, 0.012).mul(river).mul(grit.mul(0.7).add(0.5)).mul(floor)).add(vec3(0.012, 0.016, 0.01).mul(wood).mul(grit)).add(vec3(0.95, 0.3, 0.06).mul(sparks).mul(floor)).add(vec3(0.2, 0.36, 0.45).mul(ice).mul(grit.mul(0.5).add(0.5))); m.fog = false;
   const bowl = loft([{ y: 0, rx: 78, rz: 78 }, { y: -26, rx: 70, rz: 70 }, { y: -27, rx: 50, rz: 50 }, { y: -52, rx: 45, rz: 45 }, { y: -53, rx: 27, rz: 27 }, { y: -84, rx: 20, rz: 20 }, { y: -85, rx: 8, rz: 8 }, { y: -85.2, rx: 0.2, rz: 0.2 }], 96, 3, (a, u) => noise(Math.cos(a) * 3, u * 14, Math.sin(a) * 3) * 0.12).translate(x, -20, z); m.side = 2; g.add(new Mesh(bowl, m));
   // The lip of the pit hides the sea of fire, so it reads as a hole and not a painting.
-  const bag = new Bag(), r = rng(3); for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2, q = 76 + r() * 8; bag.add(MATTER.crag, boulder(8 + r() * 7, i + 50, 2), x + Math.cos(a) * q, -26 + r() * 5, z + Math.sin(a) * q, 0, false); } bag.into(g); return g;
+  const bag = new Bag(), r = rng(3), lip = Array.from({ length: 44 }, (_, i): Fallen => { const a = i / 44 * Math.PI * 2, q = 76 + r() * 8; return { r: 7 + r() * 7, x: x + Math.cos(a) * q, y: -26 + r() * 5, z: z + Math.sin(a) * q }; }), heap = broken(lip, 13, false);
+  if (heap) g.add(heap); else lip.forEach((f, i) => bag.add(MATTER.crag, boulder(f.r, i + 50, 2), f.x, f.y, f.z, 0, false)); bag.into(g); return g;
 }
 /** The rest of the circle: the cavern's far wall, lit from its foot, and the furnaces of Dis standing up against it. */
 export function horizon(): Object3D {
