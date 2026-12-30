@@ -11,12 +11,13 @@ export const REEKS = '“And with the eyes and nostrils wages war.”', ALESSIO 
 export const FONT_BROKEN = '“And one of which, not many years ago, I broke for some one, who was drowning in it”';
 /** What is heard from under each broken font: 19.53, 19.69, 19.80. */
 export const FONTS: Record<number, string> = { 2: '“Know that I vested was with the great mantle”', 3: '“And here have been in this way upside down”' };
-/** What is left of the arcade the arch once carried, along the lip of the second dike. Nothing on it can be climbed: the way on is over it. */
+/** What is left of the arcade the arch once carried, along the lip of the second dike. Nothing on it can be climbed: the way on is over it. One bay has come down, so that whoever stands on the height sees where he will fall. */
+const GAP = -58 + 116 / 13 * 7.5;
 function arcade(k: Build) {
-  const tops = [6.4, 9.6, 8.2, 11.4, 9.2, 9.2, 10.6, 8.4, 9.8, 12.2, 7.6, 5.2, 8.8], w = 116 / tops.length;
+  const tops = [6.4, 9.6, 8.2, 11.4, 9.2, 9.2, 10.6, 0.4, 9.8, 12.2, 7.6, 5.2, 8.8], w = 116 / tops.length;
   tops.forEach((t, i) => {
     const x = -58 + w * (i + 0.5), pier = Math.max(t, tops[i + 1] ?? t) + 0.9; k.slab(x, t, -80.7, w, 1, t + 9, { skin: 'masonry' });
-    for (const y of [-2.4, 3.4]) k.slab(x, y, -80.05, w - 2.2, 0.5, 0.45, { skin: 'masonry' });                         // the two string courses, too thin to stand on in a run
+    for (const y of [-2.4, 3.4]) if (y < t) k.slab(x, y, -80.05, w - 2.2, 0.5, 0.45, { skin: 'masonry' });                         // the two string courses, too thin to stand on in a run
     if (i < tops.length - 1) k.slab(x + w / 2, pier, -80.6, 2, 2.4, pier + 9, { skin: 'masonry' });
   });
 }
@@ -83,7 +84,7 @@ export function east(k: Build) {
   k.triggers.push({ id: 'reek', zone: zone(12.3, 2.9, pz, 4, 4, 4), actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Climb. It is coming up' }, { do: 'hint', text: REEKS }] },
     { id: 'fawn', zone: zone(-2, 10, pz, 6, 4, 8), actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'fawn' }] }, { id: 'fawned', cleared: 'fawn', after: 'fawn', actions: [{ do: 'checkpoint' }, { do: 'heal' }] },
     { id: 'alessio', zone: zone(px, top + 1.5, pz, 9, 4, 9), actions: [{ do: 'hint', text: ALESSIO }] });
-  k.go('run', px, top, -65); k.leaps.push({ zone: zone(px, top + 1.5, -68.2, 9, 4, 3), to: at(px, -8, -86.5) }); k.go('leap', px, -8, -86.5);
+  k.go('run', px, top, -65); k.leaps.push({ zone: zone(px, top + 1.5, -68.6, 9, 4, 3.8), to: at(GAP, -8, -86.5) }); k.go('leap', GAP, -8, -86.5);
   k.dike(2, dikeZ(2), -58, 58); arcade(k);
   k.go('run', 0, -8, -87);
 
