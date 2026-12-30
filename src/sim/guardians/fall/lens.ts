@@ -17,8 +17,8 @@ const tilt = (g: GeryonFall) => g.phase === 'won' || g.ride?.id === 'end' ? 0 : 
 const push = { x: 0, y: 0, z: 0 };
 function clear(g: GeryonFall, d: V3, eye: V3) {
   const s = g.bare < 0 ? g.a : g.b, h = v(d.x, d.y + 1.1, d.z), l = Math.hypot(eye.x - h.x, eye.y - h.y, eye.z - h.z) || 1, w = v((eye.x - h.x) / l, (eye.y - h.y) / l, (eye.z - h.z) / l); let x = 0, y = 0, z = 0; const mine = g.ride || g.hang;
-  if (!mine) for (let i = g.bare >= 0 ? 0 : 1; i < 36; i += 1) { const p = s.p[i], q = v(p.x - h.x, p.y - h.y, p.z - h.z), t = clamp(q.x * w.x + q.y * w.y + q.z * w.z, 0, l + 1); if (t < 1.6) continue; const c = v(q.x - w.x * t, q.y - w.y * t, q.z - w.z * t), a = Math.hypot(c.x, c.y, c.z) || 0.01, need = back(i) + (g.bare >= 0 && i < 6 ? 2.9 : 1.3) - a; if (need > 0) { const k = need * (l / t); if (k > Math.hypot(x, y, z)) { x = -c.x / a * k; y = -c.y / a * k; z = -c.z / a * k; } } }
-  const e = 1 - Math.exp(-DT * 5); push.x += (x - push.x) * e; push.y += (y - push.y) * e; push.z += (z - push.z) * e; eye.x += push.x; eye.y += push.y; eye.z += push.z;
+  if (!mine) for (let i = g.bare >= 0 ? 0 : 1; i < 36; i += 1) { const p = s.p[i], q = v(p.x - h.x, p.y - h.y, p.z - h.z), t = clamp(q.x * w.x + q.y * w.y + q.z * w.z, 0, l + 1); if (t < 1.6) continue; const c = v(q.x - w.x * t, q.y - w.y * t, q.z - w.z * t), a = Math.hypot(c.x, c.y, c.z) || 0.01, need = back(i) + (g.bare >= 0 && i < 7 ? 4.1 : 1.3) - a; if (need > 0) { const k = need * (l / t); if (k > Math.hypot(x, y, z)) { x = -c.x / a * k; y = -c.y / a * k; z = -c.z / a * k; } } }
+  const e = 1 - Math.exp(-DT * (g.phase === 'blind' ? 9 : 5)); { const l = Math.hypot(x - push.x, y - push.y, z - push.z) * e, c = l > 0.55 ? e * 0.55 / l : e; push.x += (x - push.x) * c; push.y += (y - push.y) * c; push.z += (z - push.z) * c; } eye.x += push.x; eye.y += push.y; eye.z += push.z;
 }
 function ask(g: GeryonFall, d: V3): Mark | null {
   const R = g.ride, t = g.pt, M = (az: number, el: number, far: number, look: V3, fov: number, time: number, o: Partial<Mark> = {}): Mark => ({ az, el, far, look, fov, time, ...o });

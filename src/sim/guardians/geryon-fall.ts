@@ -76,7 +76,7 @@ export class GeryonFall extends Being<GeryonFallSpec> {
   // --- a tick ----
   tick(h: Host, inp: Input) {
     this.pt += DT; this.dt += DT; this.swung += DT; this.dashed += DT; this.safe -= DT; h.rouse(); this.glow = Math.max(0, this.glow - DT * 2); this.steel.k = Math.max(0, this.steel.k - DT / 0.12);
-    if (this.phase !== 'sleep' && this.phase !== 'lie' && !(this.ride?.id === 'end')) { const to = lerp(1500, 330, this.far ** 0.7); this.floor += (to - this.floor) * (1 - Math.exp(-DT * 0.5)); } this.depth += this.v * DT; if (this.bare >= 0) this.bare += DT;
+    if (this.phase !== 'sleep' && this.phase !== 'lie' && this.phase !== 'won' && !(this.ride?.id === 'end')) { const to = lerp(1500, 330, this.far ** 0.7); this.floor += (to - this.floor) * (1 - Math.exp(-DT * 0.5)); } this.depth += this.v * DT; if (this.bare >= 0) this.bare += DT;
     if (h.player.state === 'dead') return;
     if (this.ride) this.riding(h);
     else switch (this.phase) {
