@@ -29,7 +29,7 @@ const put = (look: Look, x: number, top: number, z: number, w: number, d: number
 const pier = (x: number, base: number, z: number, w: number, d: number, h: number) => put('pier', x, base + h, z, w, d, h, true);
 const run = (x: number, y: number, z: number, r?: number) => k.go('run', x, y, z, r);
 
-// 1. The shelter under the cliff: still, dry, the last of the storm above.
+// 1. The shelter under the cliff: the last of the storm above, and the first of the rain, which nothing here keeps off (6.7-12).
 put('rock', 0, 12, 3, 15, 22, 14);
 put('rock', -10.5, 21, 4, 7, 26, 24); put('rock', 10.5, 23, 3, 7, 24, 26); put('rock', 0, 24, 17, 28, 7, 27); put('rock', 0, 27, 5.5, 30, 20, 7);
 put('wall', 0, 13, -1.5, 9, 0.7, 1); run(0, 12, -5);
@@ -53,7 +53,7 @@ put('table', -23, 1.6, -62, 3.4, 12, 2.2, false, 0.16);
 { const [x0, x1] = H.race, w = x1 - x0, x = (x0 + x1) / 2, lane = w / 3;
   put('wall', x0 - 0.5, 4.6, -77, 1, 40, 5.6); put('stone', x, 2.6, -94.5, w, 5, 3); put('stone', x0 + 1.4, 3.4, -95.5, 2.8, 3, 1.6);
   for (const [px, pz] of [[x0 + lane, -66], [x0 + lane * 2, -73], [x0 + lane, -80], [x0 + lane * 2, -86]]) { put('wall', px, 5, pz, 1.8, 1.8, 6); put('stone', px, 1.1, pz + 2, 1.8, 2.2, 1.6); }   // a dry step behind each: stand there as long as you like
-  put('wall', x + 0.4, 10.2, -76, w + 1.4, 38, 1.2);                                  // a cellar: roofed, so no hail, and no light but the lamps
+  put('wall', x + 0.4, 10.2, -76, w + 1.4, 38, 1.2);                                  // a cellar: its roof stops the great hail and leaks like a sieve, and there is no light but the lamps
   put('stone', x, 0.44, -74.5, w, 35, 2);                                                   // paved: wine drags and never closes over you
   k.river(zone(x, 0.5, -74.5, w, 0.8, 35), at(0, 0, 1.5), { id: 'race', slow: 0.8 });
   for (let i = 0; i < 3; i++) k.mover(k.slab(x0 + lane * (i + 0.5), 2.52, -94.5, 2.4, 2.1, 2.1, { id: `cask-${i}`, skin: 'weight', hidden: true }), [at(0, 0, 0), at(0, 0, 38)], { id: `cask-run-${i}`, mode: 'reset', speed: 5.4, phase: i * 2.8, hit: { damage: 18, knock: 7 } });
@@ -70,7 +70,7 @@ put('stone', H.ringer.x - 4.6, 5, H.ringer.z + 1, 3.4, 4, 6); run(H.ringer.x - 4
   const seats = [0, 1, 2, 3].map(i => k.mover(k.slab(x, y - R, z, 3, 3, 0.6, { id: `spit-${i}`, skin: 'iron', hidden: true }), path, { id: `spit-turn-${i}`, mode: 'loop', speed: 2.6, phase: i * T / 4 }));
   k.ride(seats[0], 4, 1.2); put('wall', x, y + R, z - 6, 4, 5, y + R + 1); k.go('interact', x, y + R, z - 6);
   put('stone', x + 1, 6.4, z - 11.6, 4, 4, 7.4); run(x + 1, 6.4, z - 11.6); put('stone', x + 6.4, 2.4, z - 14, 4, 5, 3.4); run(x + 6.4, 2.4, z - 14); }
-put('wall', -27, 20, -78, 19, 17, 1.6);                                                   // the hood of the great hearth: dry under it, and a paved floor, so a fall from the wheel costs only the climb
+put('wall', -27, 20, -78, 19, 17, 1.6);                                                   // the hood of the great hearth: out of the great hail but never dry, and a paved floor, so a fall from the wheel costs only the climb
 put('stone', -26.6, 0.44, -78, 17.6, 17, 2);
 // The end wall, the blocks, and a walk along the far side for whoever gets over.
 put('wall', 0, 12.6, -103, F.half * 2, 2.4, 14); put('wall', 0, 6.6, -105.2, F.half * 2, 2, 8);
@@ -180,7 +180,8 @@ put('wall', 0, 5, c.z + D + 1.4, W * 2 + 24, 2, 13); put('wall', 0, 6, c.z - D -
 for (const [x, z] of G.stubs) put('wall', c.x + x, c.y + 4, c.z + z, 2.4, 2.4, 5);          // to hide from his eye and his howl
 for (const x of [-6.2, 0.2]) put('wall', x, 6, c.z - 25.3, 1, 5, 12);
 put('wall', -3, 6, c.z - 24.1, 5.4, 0.7, 7.2);
-pier(-3, c.y, c.z - D + 0.5, 3.4, 1.6, 12); run(-3, c.y, c.z - 21.4); run(-3, c.y, c.z - 25.8, 0.6); k.go('climb', -3, 6, c.z - D - 1);
+pier(-3, c.y, c.z - D + 0.5, 3.4, 1.6, 12); run(-3, c.y, c.z - 19.4); run(-3, c.y, c.z - 25.8, 0.6); k.go('climb', -3, 6, c.z - D - 1);
+for (const s of [-1, 1]) k.slab(G.kennel.x + s * (G.kennel.wide - G.kennel.foot) / 2, -1.4, G.kennel.z, G.kennel.foot, G.kennel.deep, 5, { id: `kennel${s}`, hidden: true });
 const grate = k.slab(-3, -1, c.z - 23.3, 5.4, 0.4, 5, { id: 'grate', skin: 'iron', hidden: true });
 k.mover(grate, [at(0, 0, 0), at(0, 4.6, 0)], { id: 'grate-lift', mode: 'once', speed: 1.6, off: true });
 
@@ -235,7 +236,7 @@ export default level(k, {
   winds: [
     { zone: zone(0, 0, r1.z, 40, 24, r1.d), dir: at(0, 0, -1), strength: 13, period: 60, on: 60, phase: 0 },
   ],
-  leaps: [{ zone: zone(0, 26, -276.1, 9.4, 3, 4.4), to: at(0, -6, c.z + 21) }, { zone: zone(0, 0, G.lip.z - 2, 18, 3, 3.4), to: G.descent }],
+  leaps: [{ zone: zone(H.ringer.x, H.ringer.y + 1, H.ringer.z, 4, 3, 4), to: at(-20, 1.6, -98.4) }, { zone: zone(G.chimney.x - 1.5, 27, G.chimney.z, 4, 3, 6.6), to: at(4.6, 0.5, -117) }, { zone: zone(0, 26, -276.1, 9.4, 3, 4.4), to: at(0, -6, c.z + 21) }, { zone: zone(0, 0, G.lip.z - 2, 18, 3, 3.4), to: G.descent }],
   strikes: [
     { id: 'hail', every: 3.4, warn: 1.15, radius: 1.9, damage: 14, zone: zone(1.9, 6, -82.5, 35.2, 26, 41) },   // the first ten metres of mire are only mire
     { id: 'perch', every: 2.2, warn: 0.9, radius: 2.2, damage: 18, zone: zone(-6, 5, -127, 28, 6, 27) },   // no standing out of reach on the ovens while the yard fights

@@ -94,7 +94,8 @@ export function hall(r: R): { o: Object3D; tick: Tick; rolling(g: BufferGeometry
     // Three lamps, moved on ahead of the player: hearth, cellar and table first; then the two ovens and the carver's block.
     fire.position.set(k ? -11.5 : -31.5, k ? 2.4 : 4.5, k ? -131 : W.z - 1); cellar.position.set(k ? -0.5 : 27.5, k ? 2.4 : 6.6, k ? -136.2 : -76); board.position.set(k ? -10.5 : H.high.x, k ? 10.2 : H.high.y + 2.2, k ? -170.5 : H.high.z);
     fire.intensity = (k ? lit ? 90 : 26 : 210) * f; cellar.intensity = (k ? lit ? 90 : 26 : 46) * (2 - f); board.intensity = (k ? 60 : 26) * (2 - f);
-    if (sim && sim.player.p.z < -250) { const y = Math.max(8, Math.min(24.6, sim.player.p.y)); fire.position.set(G.mill.x, 14.5, G.mill.z); cellar.position.set(15, y + 4.2, -259); board.position.set(3, y + 4.6, -268.5); fire.intensity = 70 * f; cellar.intensity = 60 * (2 - f); board.intensity = 55 * f; }
+    if (sim && sim.player.p.z < -250) { const y = Math.max(8, Math.min(24.6, sim.player.p.y)); /* No fire lights the granary. It is the grey of the storm, let in by the holes, and one poor lamp by the gates. */ fire.position.set(G.mill.x + 2, 21, G.mill.z + 3); cellar.position.set(9.5, y + 9, -262.5); board.position.set(3, y + 3.6, -269.5); fire.intensity = 130; cellar.intensity = 95; board.intensity = 16 * f; }
+    const cold = !!sim && sim.player.p.z < -250; fire.color.set(cold ? 0x9db4bc : 0xff7a2c); cellar.color.set(cold ? 0x9db4bc : 0xff8a55);
     M.LAMPS[3].value.set(H.high.x, 9, H.high.z - 3, sim && sim.player.p.z < -109 ? 0 : 150);
     [fire, cellar, board].forEach((l, i) => M.LAMPS[i].value.set(l.position.x, l.position.y, l.position.z, l.intensity));
     if (!scene) { let p: Object3D | null = g; while (p?.parent) p = p.parent; scene = p as Scene; } const fog = scene?.fog as FogExp2 | null; if (!fog || !sim) return;
