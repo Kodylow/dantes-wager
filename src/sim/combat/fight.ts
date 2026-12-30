@@ -79,7 +79,7 @@ export class Fight {
     const right = way === 'right' || way !== 'left' && q < 0.5, near: 'L' | 'R' = right === (side !== 'back') ? 'R' : 'L', arm: Lost = `arm${near}`, sway = (r - 0.5) * 0.52, through = strong || q < 0.35 + this.s.player.streak.tier * 0.2;
     if (way === 'down') return r < 0.3 ? through ? [arm, 'head'] : ['head'] : r < 0.85 ? through && r > 0.6 ? [arm, `leg${near}`] : [arm] : through ? ['half'] : [arm];
     const enter = line[0] + sway, mid = (line[0] + line[1]) / 2 + sway, out: Lost[] = []; if (enter > 0.95 && enter < 1.42) out.push(arm);
-    if (mid > 1.4 && mid < 1.72) out.push('head'); else if (mid > 0.85 && mid <= 1.4) { if (through) out.push('half'); } else if (mid <= 0.85) out.push(...(through ? ['legL', 'legR'] as const : [`leg${near}`] as const));
+    if (mid > 1.4 && mid < 1.72) out.push('head'); else if (mid > 0.85 && mid <= 1.4) { if (through) { /* clean in two: the arm goes with the half it hangs from */ out.length = 0; out.push('half'); } } else if (mid <= 0.85) out.push(...(through ? ['legL', 'legR'] as const : [`leg${near}`] as const));
     if (!out.length) out.push(mid > 1.4 ? 'head' : arm); return out;
   }
   /** A blow meets one of the many. Nothing it does stops the blade. */
@@ -135,6 +135,7 @@ export class Fight {
   play(id: HeroMoveId, e: Enemy | null, dx = 0, dz = 0) {
     const P = this.s.player, m = heroMove(id); this.s.jarred = false; P.edge = 0;
     P.act = { late: this.s.stalePress, free: Infinity, id, t: 0, n: 0, struck: [], foe: e?.id ?? null, gather: 0, met: false, prev: P.lastHit }; P.ask = null; if (id === 'plunge') this.s.arsenal.casts.stamp(P.p, 1.2); P.combo = m.hits.some(h => atLeast(h.react, 'stagger')) ? 2 : P.combo === 0 ? 1 : 0; P.attackHit = false;
+    const was = e && P.lock && P.lock !== e.id ? this.foe(P.lock) : null; if (was && (was.state === 'down' || was.state === 'launch') && hdist(was.p, P.p) > T.lock.lost) P.lock = e!.id;
     if (!e && (dx || dz)) P.yaw = yawOf(dx, dz); this.s.set('attack'); this.s.grasp.carry(); this.s.emit({ t: 'swing', p: { ...P.p }, move: id });
   }
   /** A blow in the air: he stays there. */
@@ -212,7 +213,7 @@ export class Fight {
     if (!turned) s.rivals.bitten(o, move); if (!turned) { const x = s.rites.bit(o, move, (heroMove(move) as ArmsMove).wound, h.react); if (x) { const more = Math.min(o.hp, x.dmg); o.hp -= more; o.poise -= x.poise; if (o.poise <= 0 && o.state !== 'broken' && o.state !== 'kneel') react = 'broken'; } }
     this.pain(o, react, side, h.way);
     P.still = h.stop; o.still = h.stop + (atLeast(react, 'stagger') ? 2 : 0);
-    if (o.hp <= 0) { if (this.due(o)) return T.ire.clean; if (kind === 'umbra' && !o.rival) o.lost = this.sever(h.way, side, atLeast(h.react, 'stagger'), lineOf(move, P.act?.n ?? 0, h.way)); this.slay(o, blow, dmg, atLeast(react, 'launch') ? react : h.react, f, h.push); return T.ire.clean; }
+    if (o.hp <= 0) { if (this.due(o)) return T.ire.clean; if (kind === 'umbra' && !o.rival) o.lost = this.sever(h.way, side, atLeast(h.react, 'stagger'), lineOf(move, P.act?.n ?? 0, h.way)); o.blow = { x: f.x, z: f.z, force: h.push, way: h.way }; this.slay(o, blow, dmg, atLeast(react, 'launch') ? react : h.react, f, h.push); return T.ire.clean; }
     s.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: atLeast(h.react, 'stagger'), blocked: turned || undefined, move: blow, n: P.act?.n ?? 0, dmg, react, side, way: h.way, stop: h.stop });
     if (turned) { // The blade jars, the chain breaks, and it will not stand for much more of this.
       s.jarred = true; this.drive(o, f, T.push.block); if (twice || read) this.start(o, 'therefore'); else if (--o.guard <= 0) this.start(o, this.near(o, guards!)); else if (o.state === 'circle') o.state = 'chase'; return T.ire.blocked;
@@ -505,7 +506,7 @@ export class Fight {
   private ledge(e: Enemy, d: number, to: number): boolean {
     /* what is too high for a step stops them as surely as a wall: among the many they go up on that too */ const s = this.s, P = s.player, V = T.vault, low = s.horde.on ? T.step + 0.1 : 0.9; if (!V.kinds.includes(e.spawn.kind) && !(s.horde.on && e.spawn.kind === 'brute') || Math.abs(P.p.y - e.p.y) < low || d > 16) { e.eye = 0; return false; }
     // Where he stands, or is about to: a hop does not save him.
-    const at = s.world.ground(P.p.x, P.p.z, P.p.y + 0.1, 0.1), dy = (at?.y ?? Infinity) - e.p.y; if (!at || P.p.y - at.y > 1.6 || Math.abs(dy) < (low < 0.9 ? low : 1) || dy > V.up || dy < -V.down) { e.eye = 0; return false; }
+    const at = s.world.ground(P.p.x, P.p.z, P.p.y + 0.1, 0.1), dy = (at?.y ?? Infinity) - e.p.y; if (!at || P.p.y - at.y > 1.6 || Math.abs(dy) < (low < 0.9 ? low : 1) || dy > V.up || dy < -(e.wing ? V.storm : V.down)) { e.eye = 0; return false; }
     const f = fwd(to), r = T.enemy[e.spawn.kind].r; let q: V3 | null = null;
     for (let l = 0.8; l <= V.reach && !q; l += 0.35) {
       // Well onto it, not on the lip.
@@ -522,10 +523,12 @@ export class Fight {
     const s = this.s, P = s.player; if (e.spawn.kind === 'archer' || d > this.hold(e) + 0.15 || Math.abs(e.p.y - P.p.y) > 1.5) return false; if (e.skirt) return true; if ((s.tick + e.id.length * 3 + e.id.charCodeAt(e.id.length - 1)) % 10) return false;
     if (s.world.ray({ x: e.p.x, y: e.p.y + 1.1, z: e.p.z }, { x: P.p.x, y: P.p.y + 1.1, z: P.p.z }) < 1) e.skirt = e.side || 1; return !!e.skirt;
   }
+  /** It walks to and fro along an edge, with nothing to tread on between itself and him. */
+  private brim(e: Enemy, to: number) { const f = fwd(to); return [0.8, 1.4, 2].some(l => { const g = this.s.world.ground(e.p.x + f.x * l, e.p.z + f.z * l, e.p.y + 0.5, 0.05); return !g || g.y < e.p.y - T.vault.down; }); }
   /** The ground between them is gone. It leaps the gap; if nothing is near enough to leap to, it goes into the dark. */
   private stranded(e: Enemy, d: number, to: number) {
-    if (e.spawn.kind === 'archer' || e.spawn.kind === 'brute' || e.common && this.s.level.horde || e.state !== 'chase' || e.speed > 0.2 || d < 5 || e.act) { e.marooned = Math.max(0, e.marooned - DT * 2); return; }
-    const s = this.s, V = T.vault, r = T.enemy[e.spawn.kind].r; if ((e.marooned += DT) < V.maroon) return;
+    if (e.spawn.kind === 'archer' || e.spawn.kind === 'brute' || e.common && this.s.level.horde || e.state !== 'chase' || d < 5 || e.act || e.speed > 0.2 && !this.brim(e, to)) { e.marooned = Math.max(0, e.marooned - DT * 2); return; }
+    const s = this.s, V = T.vault, r = T.enemy[e.spawn.kind].r; e.marooned += DT; if (e.speed > 0.2) e.marooned = Math.min(e.marooned, V.maroon * 2); if (e.marooned < V.maroon) return;
     for (const turned of [0, 0.4, -0.4, 0.8, -0.8]) { const f = fwd(to + turned); for (let l = 2; l <= Math.min(d - 1, V.gap); l += 0.5) {
       const x = e.p.x + f.x * l, z = e.p.z + f.z * l, g = s.world.ground(x, z, e.p.y + V.up, 0.3); if (!g || g.y < e.p.y - V.down || g.y < s.level.killY + 2) continue; const n = { x, y: g.y, z }; s.world.push(n, r, 1.8, T.step); if (Math.hypot(n.x - x, n.z - z) > 0.05) continue;
       if (s.world.ray({ x: e.p.x, y: Math.max(e.p.y, g.y) + 1.4, z: e.p.z }, { x, y: Math.max(e.p.y, g.y) + 1.4, z }) < 1) break; e.marooned = 0; const secs = V.secs + l * 0.06; e.state = 'vault'; e.t = secs; e.vault = { from: { ...e.p }, to: n, secs }; e.yaw = to + turned; return;
@@ -539,16 +542,21 @@ export class Fight {
     if (e.t <= 0) { e.p.y = v.to.y; e.vault = null; this.regroup(e); }
   }
   /** Waiting for its turn: close in, then keep its place around the player. */
+  /** Each keeps time of his own. */ private pulse(e: Enemy) { let h = 0; for (let i = 0; i < e.id.length; i++) h = (h * 31 + e.id.charCodeAt(i)) % 628; return h / 100; }
   private stalk(e: Enemy, d: number, to: number, sp: number, walk: (yaw: number, sp: number) => string) {
     const s = this.s, P = s.player; e.yaw = turn(e.yaw, to, 6.5 * DT); if (e.rival && s.rivals.stray(e, d, to, walk)) return; if (e.spawn.kind === 'archer') { s.aim(e, d, to, walk); return; } if (e.common && (d <= 32 || s.level.horde) || s.horde.yields(e)) { s.horde.stalk(e, d, to, sp, walk); return; }
     // A great swing is seen coming. A ready umbra steps out of it now and then; one that is open cannot.
     const A = P.act; if (e.spawn.kind === 'umbra' && A?.id === 'heavy' && A.foe === e.id && A.gather <= 0 && A.t >= T.shy.at && A.t < T.shy.at + DT && s.ease > T.pity.guard && s.rand() < T.shy.odds) { A.foe = null; this.drive(e, fwd(to + Math.PI), T.shy.back); return; }
-    if (!s.sieged(e) && !s.horde.leads(e) && !e.wing /* storm-born: a floor between them is nothing */ && (d > 32 || P.p.y - e.p.y > 7)) { e.state = 'idle'; e.seen = 0; return; } const hold = this.hold(e), hound = e.spawn.kind === 'hound';
-    if (d > hold + 0.15) s.approach(e, d, to, d > hold + 1 ? sp : Math.min(sp, 2.6), walk);
+    if (!s.sieged(e) && !s.horde.leads(e) && !e.wing /* storm-born: a floor between them is nothing */ && (d > 32 || P.p.y - e.p.y > 7)) { e.state = 'idle'; e.seen = 0; return; } const hound = e.spawn.kind === 'hound', beat = this.pulse(e), /* while the wrath of God comes down they stop and stare */ calm = s.rites.dooms.busy ? 0 : 1, hold = this.hold(e) + (e.eager ? 0 : calm * T.ring.breathe * Math.sin(s.time * 0.83 + beat * 2));
+    // A drop between them: no ring to keep. It comes to the edge nearest him, and over it when it can.
+    if (P.state !== 'air' && Math.abs(P.p.y - e.p.y) > 1.5) { if (d > 0.6) s.approach(e, d, to, sp, walk); }
+    else if (d > hold + 0.15) s.approach(e, d, to, d > hold + 1 ? sp : Math.min(sp, 2.6), walk);
     else {
-      e.state = 'circle'; const here = angDiff(yawOf(e.p.x - P.p.x, e.p.z - P.p.z), s.gaze), alone = this.live().length < 2, off = alone ? 0 : angDiff(e.place, here), tight = d < hold - 0.7;
-      if (alone && s.rand() < DT * 0.35) e.side = -e.side; const way = Math.abs(off) > 0.15 ? off > 0 ? -1 : 1 : alone ? e.side : 0;
-      if (way || tight) walk(way ? to + way * (tight ? 2.3 : 1.57) : to + Math.PI, hound ? 4.4 : tight ? 2.8 : alone ? 1.3 : Math.abs(off) > 0.5 ? 3 : 1.8);
+      e.state = 'circle'; const here = angDiff(yawOf(e.p.x - P.p.x, e.p.z - P.p.z), s.gaze), alone = this.live().length < 2, off = alone ? 0 : angDiff(e.place + calm * T.ring.sway * Math.sin(s.time * 0.61 + beat), here), tight = d < hold - 0.7, stray = Math.abs(here) > T.ring.seen;
+      if (alone && s.rand() < DT * 0.35) e.side = -e.side;
+      // Nobody stands and waits: each walks after a place that is never still, along the arc, and in and out.
+      const arc = alone ? T.ring.lone * e.side : off * d, back = tight ? hold - d : 0, far = Math.hypot(arc, back), cap = hound || stray /* out from behind him, where the lens is */ ? T.ring.swift : tight ? 2.8 : Math.abs(off) > 0.5 ? 3 : 1.8;
+      if (far > 0.12) walk(to + (arc > 0 && !alone || alone && arc < 0 ? -1 : 1) * Math.atan2(Math.abs(arc), -back), Math.min(cap, far * 1.5));
     }
     for (const o of this.live()) if (o !== e) { const q = hdist(o.p, e.p); if (q < 1.4 && q > 0.01) this.nudge(e, (e.p.x - o.p.x) / q * 2.4 * DT, (e.p.z - o.p.z) / q * 2.4 * DT); }
   }

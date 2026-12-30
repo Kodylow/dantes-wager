@@ -2,7 +2,7 @@ import RAPIER, { type Collider, type ImpulseJoint, type RigidBody, type World } 
 import type { Way } from '../../sim/combat/moves.ts';
 import type { Lost, Solid, V3 } from '../../sim/types.ts';
 
-import { add, BODY_LONG, Bones, clamp, cross, KNOCK_LONG, len, N, PARTS, PIECE_LONG, sub, tmpQ, tmpV, TOP, within, type Fall, type Frame, type Knock, type Laid, type M, type Piece, plateAt, type Sheet, type Tumbler } from './limp.ts';
+import { add, BODY_LONG, Bones, clamp, cross, KNOCK_LONG, len, N, PARTS, PIECE_LONG, sub, tmpQ, tmpV, TOP, within, type Fall, type Frame, type Knock, type Laid, type M, type Piece, plateAt, type Sheet, type Tumbler, spin } from './limp.ts';
 export { isLower, limbOf, type Blow, type Fall, type Frame, type Knock, type Piece } from './limp.ts';
 const H = 1 / 60, G = 16;
 /** Groups: who touches whom. High half: what it is. Low half: what it meets. Arms and shins of two bodies pass each other by: nobody sees it in a heap, and it halves the work. */
@@ -14,7 +14,7 @@ interface Heap {
   handle: number; bodies: RigidBody[]; cols: Collider[]; /** Seven numbers a part: place and turn, now and one tick ago. */ now: M; was: M; held: boolean; age: number; quiet: number; calm: number; c: V3; r: number; doll?: Doll; bump: number; fresh: boolean; /** In the water. */ wet: boolean; /** Metres a second upward at the last tick. */ vy: number; dense: number; /** What he hangs from. */ post?: RigidBody; /** Seconds his boots have been in it without a break: he kicks a body aside once and then steps over it. */ shoved?: number; /** One bit for each part that is in a hole of the ice, or under it: the ice is nothing to it. */ thru?: number;
 }
 interface Doll extends Laid {
-  joints: (ImpulseJoint | null)[]; /** Turn at each joint when he died, as angles. */ turn: number[][]; /** How he sprawls once he lets go: the same angles. */ sprawl: number[][]; tone: number; loose: boolean;
+  joints: (ImpulseJoint | null)[]; /** Turn at each joint when he died, as angles. */ turn: number[][]; /** How he sprawls once he lets go: the same angles. */ sprawl: number[][]; tone: number; loose: boolean; topple: number;
 }
 export class Wreck implements Tumbler {
   /** Once for the page: a second start while the first is on its way would swap the memory under whatever was made in it. */ private static ready: Promise<void> | null = null;
@@ -66,10 +66,10 @@ export class Wreck implements Tumbler {
     let slot = as < 0 ? this.dolls.indexOf(null) : as % this.most; if (as >= 0 && this.dolls[slot]) this.drop(this.dolls[slot]!.handle);
     if (slot < 0) { slot = 0; this.dolls.forEach((d, i) => { const o = this.dolls[slot]!; if (Number(d!.held) > Number(o.held) || d!.held === o.held && d!.handle < o.handle) slot = i; }); this.drop(this.dolls[slot]!.handle); }
     const F = f.bones, lost = new Set(f.lost), laid = this.body.lay(F, lost), { now, scale: s } = laid, handle = as < 0 ? ++this.gen * this.most + slot : as, org = (i: number): V3 => ({ x: F[i * 16 + 12]!, y: F[i * 16 + 13]!, z: F[i * 16 + 14]! });
-    const vels = this.throwOf(f, now, lost), bodies: RigidBody[] = [], cols: Collider[] = [], d: Doll = { ...laid, joints: [], turn: [], sprawl: this.sprawl(), tone: 1, loose: false };
+    const vels = this.throwOf(f, now, lost), bodies: RigidBody[] = [], cols: Collider[] = [], d: Doll = { ...laid, joints: [], turn: [], sprawl: this.sprawl(), tone: 1, loose: false, topple: f.topple ?? 0 };
     const h: Heap = { handle, bodies, cols, now, was: now.slice(), held: false, age: 0, quiet: 0, calm: 0, c: org(this.body.at[0]!), r: 1, doll: d, bump: 0, fresh: true, wet: false, vy: 0, dense: 0 };
     PARTS.forEach((p, k) => {
-      const i = k * 7, b = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(now[i]!, now[i + 1]!, now[i + 2]!).setRotation({ x: now[i + 3]!, y: now[i + 4]!, z: now[i + 5]!, w: now[i + 6]! }).setLinvel(vels[k]!.v.x, vels[k]!.v.y, vels[k]!.v.z).setAngvel(vels[k]!.w).setAngularDamping(1.2).setLinearDamping(0.05).setCanSleep(false).setSoftCcdPrediction(0.25)); bodies.push(b);
+      const i = k * 7, b = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(now[i]!, now[i + 1]!, now[i + 2]!).setRotation({ x: now[i + 3]!, y: now[i + 4]!, z: now[i + 5]!, w: now[i + 6]! }).setLinvel(vels[k]!.v.x, vels[k]!.v.y, vels[k]!.v.z).setAngvel(vels[k]!.w).setAngularDamping(k === 2 && lost.has('head') ? 6 /* its horns and its jaw catch: it does not bowl away */ : 1.2).setLinearDamping(0.05).setCanSleep(false).setSoftCcdPrediction(0.25)); bodies.push(b);
       const cap = (a: V3, z: V3, r: number, dense: number) => {
         const e = sub(z, a), l = Math.max(len(e), 1e-4), u = { x: e.x / l, y: e.y / l, z: e.z / l }, half = Math.max(l / 2 - r * 0.6, 0.005), q = u.y < -0.9999 ? { x: 1, y: 0, z: 0, w: 0 } : { x: u.z, y: 0, z: -u.x, w: 1 + u.y }, n = Math.hypot(q.x, q.z, q.w) || 1, m = add(a, e, 0.5);
         const c = this.world.createCollider(RAPIER.ColliderDesc.capsule(half, r).setTranslation(m.x, m.y, m.z).setRotation({ x: q.x / n, y: 0, z: q.z / n, w: q.w / n }).setDensity(dense * f.size).setFriction(0.75).setRestitution(0.08).setCollisionGroups(k < 3 || k === 7 || k === 9 ? meets(TRUNK, WORLD | BODY | BIT) : meets(LIMB, WORLD | TRUNK | BIT)).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS).setActiveHooks(RAPIER.ActiveHooks.FILTER_CONTACT_PAIRS), b); cols.push(c); this.owner.set(c.handle, h);
@@ -107,13 +107,16 @@ export class Wreck implements Tumbler {
     /* Burst: every part goes its own way. */ const all = lost.size > 3 ? 1.9 : 1;
     const send = (ks: number[], e: V3, turn: V3) => { for (const k of ks) { out[k]!.v = add(add(out[k]!.v, e), cross(turn, sub(at(k), at(ks[0]!)))); out[k]!.w = add(out[k]!.w, turn); } }, wild = (m: number): V3 => ({ x: this.rand() * m, y: this.rand() * m, z: this.rand() * m });
     if (lost.has('half')) { send(TOP, add({ x: -d.x * F * 0.12, y: 0.5 + F * 0.05, z: -d.z * F * 0.12 }, R, b?.way === 'left' ? -0.6 : 0.6), add(wild(1.5), over, 2)); for (const k of [0, 7, 8, 9, 10]) { const o = out[k]!; o.v = add(f.vel, sub(o.v, f.vel), 0.22); o.w = add({ x: 0, y: 0, z: 0 }, o.w, 0.2); } }
-    for (const [limb, ks] of [['head', [2]], ['armL', [3, 4]], ['armR', [5, 6]], ['legL', [7, 8]], ['legR', [9, 10]]] as [Lost, number[]][]) if (lost.has(limb)) { const away = sub(at(ks[ks.length - 1]!), mid), l = Math.max(len(away), 0.1), k = (2.2 + F * 0.16) * all; send(ks, { x: away.x / l * k + d.x * F * 0.3, y: (3 + F * 0.22) * (all > 1 ? 1.25 : 1), z: away.z / l * k + d.z * F * 0.3 }, wild(limb === 'head' ? 11 : 14)); }
+    for (const [limb, ks] of [['head', [2]], ['armL', [3, 4]], ['armR', [5, 6]], ['legL', [7, 8]], ['legR', [9, 10]]] as [Lost, number[]][]) if (lost.has(limb)) { const away = sub(at(ks[ks.length - 1]!), mid), l = Math.max(len(away), 0.1), g = f.fling ?? 1, k = (2.2 + F * 0.16) * all * g; send(ks, { x: away.x / l * k + d.x * F * 0.3 * g, y: (3 + F * 0.22) * (all > 1 ? 1.25 : 1) * g, z: away.z / l * k + d.z * F * 0.3 * g }, wild((limb === 'head' ? 11 : 14) * g)); }
     return out;
   }
   /** What is left of his strength holds the pose he died in, and lets go. Joints that were bent too far at that moment are eased back to what a body can do. */
   private muscle(h: Heap, t: number): void {
     const d = h.doll!, k = clamp(1 - t / 0.5, 0, 1), /* then he unfolds */ u = t < 0.3 ? 0 : clamp((t - 0.3) / 0.2, 0, 1) * clamp((1.6 - t) / 0.4, 0, 1), raw = (this.world.impulseJoints as unknown as { raw: { jointSetLimits(h: number, axis: number, a: number, b: number): void; jointConfigureMotor(h: number, axis: number, p: number, v: number, s: number, d: number): void } }).raw; d.tone = k;
     d.joints.forEach((j, i) => { if (!j) return; const p = PARTS[i]!, q = d.turn[i]!; for (let a = 0; a < 3; a++) { const lo = p.lim[a * 2]!, hi = p.lim[a * 2 + 1]!; raw.jointSetLimits(j.handle, 3 + a, Math.min(lo, lo + (q[a]! - 0.03 - lo) * k), Math.max(hi, hi + (q[a]! + 0.03 - hi) * k)); if (u <= 0) raw.jointConfigureMotor(j.handle, 3 + a, q[a]!, 0, 260 * k * k * p.tone, 3 + 14 * k); else raw.jointConfigureMotor(j.handle, 3 + a, d.sprawl[i]![a]!, 0, UNFOLD * u * (i === 1 || i === 7 || i === 9 ? 4 : 1), 3 + (i === 1 || i === 7 || i === 9 ? 14 : 6) * u); } });
+    if (d.topple && d.hangs[1] && t >= 0.2 && ( h.now[8]! - h.now[1]! > -0.05)) { // Across the line of his hips, to the side he leans to already, and a little back.
+      const q = h.now, x = spin(q, 0, { x: 1, y: 0, z: 0 }), z = spin(q, 0, { x: 0, y: 0, z: 1 }), a = { x: q[7]! - q[0]!, y: 0, z: q[9]! - q[2]! }, s = (a.x * x.x + a.z * x.z || this.rand()) < 0 ? -1 : 1, k = d.topple; d.topple = 0; for (const i of [1, 2, 3, 5]) { if (i > 1 && !d.hangs[i]) continue; const b = h.bodies[i]!, v = b.linvel(), g = i === 2 ? 1.3 : 1; b.setLinvel({ x: v.x + (x.x * s + z.x * 0.7) * k * g, y: v.y, z: v.z + (x.z * s + z.z * 0.7) * k * g }, true); }
+    }
     if (Math.round(t * 60) >> 2 === 9) { /* a dead weight rolls over */ const b = h.bodies[1]!, w = b.angvel(), r = this.rand(); b.setAngvel({ x: w.x + r * 2.5, y: w.y, z: w.z + this.rand() * 2.5 }, true); }
   }
   /** Nobody dies curled up on his knees: legs long, back open, arms thrown anywhere, and one knee sometimes drawn up. */

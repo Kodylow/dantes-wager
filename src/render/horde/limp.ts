@@ -8,7 +8,7 @@ export interface Fall {
   /** World matrix, 16 numbers, column-major, of each bone at the moment of death, in skeleton order. */
   bones: Float32Array; vel: V3; blow: Blow | null; lost: Lost[];
   /** 1 is a man. Also read from the matrices, so it only sets his weight. */ size: number;
-  /** What he hangs on, in the world: his chest is held there until `unpin`. */ pin?: V3 | null;
+  /** What he hangs on, in the world: his chest is held there until `unpin`. */ pin?: V3 | null; /** How far what is cut off him flies, 1 among the many. */ fling?: number; /** Metres a second to one side that his trunk gets as his legs go, so that he comes to lie long and not in a heap over his own knees. */ topple?: number;
 }
 export interface Frame { names: string[]; parents: number[]; /** 16 per bone. */ inverses: Float32Array }
 /** Something struck something hard. `speed`: metres a second into the surface. `handle`: whose body, or -1 for rubble. `on`: what it met. */

@@ -124,7 +124,7 @@ export class Post {
       const shut = smoothstep(0.34, 0.86, r.add(u.pulse.mul(0.03))).mul(u.wrath).mul(mix(1, 0.6, body)).toVar();
       y.assign(mix(y, vec3(0.62, 0.035, 0.02).mul(l().mul(0.55).add(float(1).sub(cut.x).mul(solid).mul(0.02))), shut)); y.mulAssign(mix(vec3(1), vec3(1.18, 0.95, 0.9), u.wrath.mul(float(1).sub(shut))));
       // Injury: a red blow from the edges, then a heartbeat while health is low.
-      const wound = u.hurt.mul(0.75).add(u.low.mul(float(0.3).add(u.pulse.mul(0.25)))).clamp(0, 1).mul(smoothstep(0.38, 1.0, r)).toVar();
+      const wound = u.hurt.mul(0.3).add(u.low.mul(float(0.3).add(u.pulse.mul(0.25)))).clamp(0, 1).mul(smoothstep(0.38, 1.0, r)).toVar();
       y.assign(mix(y, mix(y, vec3(l()), 0.5), u.low.mul(0.6))); y.assign(mix(y, vec3(0.42, 0.012, 0.01).mul(l().add(0.35)), wound));
       y.assign(mix(y, vec3(l().mul(0.35)), u.dead.mul(0.85)));
       y.mulAssign(float(1).sub(smoothstep(0.45, 1.1, r).mul(0.42)));

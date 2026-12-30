@@ -11,3 +11,6 @@ A whole performance is drawn on Dante's own body as key poses, a motion model ac
 8. In the game: `node tools/warrior.mjs --want gate --bare 1 --film 1`, and against a horde `node tools/film.mjs slaughter --who chain --seed 42 --from 26.7`.
 
 Blender here is the `bpy` package in a Python 3.13 venv; EEVEE draws without a graphics card once `libegl1` and `libegl-mesa0` are installed.
+
+## Without a chain: the sword
+`sword.py` holds the same kind of table for the four cuts, the heavy and the riposte (`act.py keys sword:combo ...`). Hand turns are asked for only at the hits and the wound poses; asked for at every key they break the wrists. Polish the take, then `clip.py` makes `anim/sword.glb`, and the rows in `src/render/body/blows.ts` put it on the game's clock. At the tick that counts the blade must just be entering him, because the hit stop draws it on. Prove it with `node tools/cuts.mjs light1,light2,light3,light4 --d 1.5,2.4,3`.
