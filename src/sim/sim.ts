@@ -799,7 +799,7 @@ export class Sim {
       if (this.groupCleared(e.spawn.group) || this.level.horde?.group === e.spawn.group && e.state === 'dead') return e;
       const n = this.freshEnemy(e.spawn); if (e.spawn.dormant && this.woken.has(e.spawn.group)) { n.state = 'chase'; n.seen = 1; } return n; // a group once called is still coming
     });
-    this.breeds.tombs.reset(); this.breeds.rolls.reset(); this.breeds.purses.reset(); this.breeds.rams.reset();
+    this.breeds.tombs.reset(); this.breeds.rolls.reset(); this.breeds.purses.reset(); this.breeds.rams.reset(); this.breeds.gorge.reset(); this.breeds.tears.reset(); this.breeds.curs.reset();
     this.sieges.forEach((x, i) => { [x.t, x.wave] = s.sieges[i]; x.on = this.isOn(x.id); x.next = 1.5; });
     for (const c of this.chases) { c.on = this.isOn(c.id); if (c.on) this.hunt(c); }
     this.ground.load(s.ground); this.matter.load(s.matter); this.burn(false); this.at('respawn');

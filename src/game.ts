@@ -36,7 +36,7 @@ import { recall as remembered, type Rival } from './sim/rivals/record.ts';
 import type { RivalPhase } from './sim/rivals/rivals.ts';
 import { NAMES } from './sim/rivals/words.ts';
 import { thinOf } from './render/body/breeds.ts';
-import { HEAVES, RAMS } from './render/body/cue.ts';
+import { HEAVES, HUNGRY, RAMS } from './render/body/cue.ts';
 import { foretell, makeEnemy, makePlayer, type Rig } from './render/characters.ts';
 import { Steady } from './render/steady.ts';
 import { Audio } from './audio/audio.ts';
@@ -232,9 +232,11 @@ export class Game {
     const held = this.paused || !s.cutscene && s.hitstop > 0; NOW.tick = s.tick; NOW.on = s.cutscene ? 0 : this.acc; NOW.held = held; NOW.k = s.cutscene ? 1 : k; const him = heroNow(s.player); SUB.t = him.t - s.player.t; if (!this.paused) trail(s.player, dt); this.me.player?.(him, held || s.player.still > 0 ? 0 : run); this.me.root.visible = !film.rolling && this.rail.fade < 0.9;
     foretell(s.fight.omen); FALLEN.now?.update(this.paused ? 0 : run);
     RAMS.clear(); for (const p of s.breeds.rams.all) { RAMS.set(p.a.id, { p, first: true }); RAMS.set(p.b.id, { p, first: false }); }
+    HUNGRY.clear(); for (const e of s.enemies) if (e.state !== 'dormant') { const B = s.breeds; if (e.spawn.breed === 'gorged') { const b = B.gorge.of(e); HUNGRY.set(e.id, { at: b.ripe !== null ? 'ripe' : b.mode === 'full' ? 'go' : b.mode === 'hunt' ? 'go' : b.mode, t: b.t, far: b.far }); this.foes.get(e.id)!.root.userData.fed = b.done ? 0 : b.had + (b.mode === 'swell' ? Math.min(1, b.t / 0.8) - 1 : 0) + (b.ripe !== null ? 0.7 * (1 - b.ripe) + 0.12 * Math.sin(s.time * 40) : 0); }
+      else if (e.spawn.breed === 'tearer') { const w = B.tears.with(e); HUNGRY.set(e.id, { at: w?.hold ? 'grip' : 'go', t: (w?.t ?? 0) + (w?.b === e ? 0.75 : 0), far: B.tears.gone(e) }); } else if (e.spawn.breed === 'cur') { const g = B.curs.of(e); HUNGRY.set(e.id, { at: g.mode === 'run' ? 'go' : g.mode, t: g.t, far: g.gait }); } }
     HEAVES.clear(); for (const w of s.breeds.rolls.all) if (w.mode === 'held') HEAVES.set(w.who, w.spin * w.r);
     for (const e of s.enemies) if (s.breeds.purses.grubs(e)) HEAVES.set(e.id, -1); else if (e.spawn.breed === 'squanderer' && e.state !== 'dormant') HEAVES.set(e.id, e.act?.id === 'fling' && e.act.n ? 0 : s.breeds.purses.left(e));
-    for (const e of s.enemies) { const g = this.foes.get(e.id)!; if (e.spawn.breed) g.root.userData.thin = thinOf(s, e); g.root.visible = !film.rolling && e.state !== 'dormant' && !(e.state === 'dead' && (e.p.y < s.level.killY - 40 || e.spared ? e.t > 4 : this.fx.buried(e.id))); 
+    for (const e of s.enemies) { const g = this.foes.get(e.id)!; if (e.spawn.breed) g.root.userData.thin = thinOf(s, e); g.root.visible = !film.rolling && e.state !== 'dormant' && !s.breeds.curs.hidden(e) && !(e.state === 'dead' && (e.p.y < s.level.killY - 40 || e.spared ? e.t > 4 : this.fx.buried(e.id))); 
       // Between ticks, unless it has been put somewhere else outright.
       const w = this.were.get(e.id), u = !w || s.cutscene || Math.hypot(e.p.x - w.x, e.p.y - w.y, e.p.z - w.z) > 2 ? 1 : k, a = u < 1 ? w! : e.p; g.root.position.set(lerp(a.x, e.p.x, u), lerp(a.y, e.p.y, u), lerp(a.z, e.p.z, u)); g.root.rotation.y = u < 1 ? w!.yaw + angDiff(e.yaw, w!.yaw) * u : e.yaw;
       const star = this.meets.double(e, film.onScreen); if (star) { g.root.visible = true; g.root.position.set(star.p.x, star.p.y, star.p.z); g.root.rotation.y = star.yaw; }

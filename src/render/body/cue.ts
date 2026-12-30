@@ -76,6 +76,10 @@ export class HeroReader {
 export const HEAVES = new Map<string, number>();
 /** Two brothers in one ice, by the name of each: what they are at, and which of them this is. */
 export const RAMS = new Map<string, { p: Pair; first: boolean }>();
+/** The Gorged, the Tearers and the Curs, by the name of each: what each is at, for how long, and the metres his feet have gone. */
+export const HUNGRY = new Map<string, { at: string; t: number; far: number }>();
+/** So far into a walk, by the metres gone: `long`, metres in one round of it. */
+const pace = (far: number, long: number, secs: number) => ((far / long % 1) + 1) % 1 * secs;
 /** What foes need to know of the hero's finisher: which, on whom, how far in. */
 export interface Bout { id: FinishId; foe: string; t: number; /** Another who dies with it. */ also?: string | null }
 /** A foe's cue. Wounds run on a clock of their own that stops while the body is held at contact. */
@@ -107,6 +111,19 @@ export class FoeReader {
       }
       if (e.act?.id === 'gore') return cue('ram/gore', e.act.t, 1.3, begins(BREED_MOVES.ram.gore!)); if (!e.act && e.speed > 3) return cue('ram/run', this.in % 0.6, 0.6);
     }
+    { const h = HUNGRY.get(e.id); if (h && (st === 'chase' || st === 'windup' || st === 'strike' || st === 'recover' && (e.act || h.at !== 'go'))) {
+      const at = this.in % 60; if (e.spawn.breed === 'gorged') {
+        if (e.act) return cue(`gorged/${e.act.id}`, e.act.t, e.act.id === 'slam' ? 2.2 : 1.4, begins(BREED_MOVES.gorged[e.act.id]!)); if (h.at === 'kneel') return cue('gorged/kneel', Math.min(h.t, 0.69), 0.7); if (h.at === 'eat') return cue('gorged/eat', h.t % 1.6, 1.6); if (h.at === 'swell') return cue('gorged/swell', Math.min(h.t, 1.29), 1.3); if (h.at === 'ripe') return cue('gorged/burst', h.t % 0.433, 0.433);
+        return e.speed > 0.3 ? cue('gorged/walk', pace(h.far, 1.365, 1.3), 1.3) : cue('gorged/stand', at % 3, 3);
+      }
+      if (e.spawn.breed === 'tearer') {
+        if (e.act) return cue(`tearer/${e.act.id}`, e.act.t, e.act.id === 'maul' ? 1.7 : 1.133, begins(BREED_MOVES.tearer[e.act.id]!)); if (h.at === 'grip') return cue('tearer/grip', h.t % 1.5, 1.5); return e.speed > 3 ? cue('tearer/run', pace(h.far, 3.17, 0.567), 0.567) : e.speed > 0.6 ? null : cue('tearer/stand', at % 1.9, 1.9);
+      }
+      if (e.spawn.breed === 'cur') {
+        if (e.act) return cue('cur/leap', e.act.t, 1.25, begins(BREED_MOVES.cur.leap!)); if (h.at === 'rise') return cue('cur/rise', Math.min(h.t, 1.19), 1.2); if (h.at === 'dive') return cue('cur/rise', Math.max(0.02, 0.8 - h.t), 1.2); if (h.at === 'howl') return cue('cur/howl', Math.max(0, Math.min(h.t, 1.99)), 2);
+        return e.speed > 4.6 ? cue('cur/run', pace(h.far, 3.27, 0.467), 0.467) : e.speed > 0.3 ? cue('cur/walk', pace(h.far, 1.56, 0.933), 0.933) : cue('cur/stand', at % 1.7, 1.7);
+      }
+    } }
     if (e.spawn.breed === 'squanderer' && e.act) return e.act.id === 'fling' ? cue('umbra/high', e.act.t, BREED_MOVES.squanderer.fling!.dur, [BREED.squanderer.loose]) : cue('umbra/lunge', e.act.t, BREED_MOVES.squanderer.snatch!.dur, begins(BREED_MOVES.squanderer.snatch!));
     if (who === 'archer' && e.act?.id === 'grope') return cue('umbra/sweep', e.act.t, BREED_MOVES.seer.grope!.dur, begins(BREED_MOVES.seer.grope!));
     if (st === 'kneel') return cue(`${who}/kneel`, this.in, 1);
