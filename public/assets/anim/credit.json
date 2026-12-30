@@ -1,17 +1,23 @@
 {
- "sources": [
-  {
-   "title": "Motion generated with NVIDIA Kimodo (SOMA-RP v1.2) along blade paths drawn in tools/assets/strokes.py and between whole poses drawn in tools/blender/chain.py and tools/blender/sword.py, where the chain is simulated in our own code",
-   "author": "Inferno, with NVIDIA Kimodo",
-   "url": "https://github.com/nv-tlabs/kimodo",
-   "licence": "ours"
-  },
-  {
-   "title": "100STYLE (walking and standing)",
-   "author": "Ian Mason, Sebastian Starke, Taku Komura",
-   "url": "https://zenodo.org/records/8127870",
-   "licence": "CC-BY-4.0"
-  }
- ],
- "changes": "The model's code is Apache-2.0 and its weights are under the NVIDIA Open Model License, which leaves what it makes to whoever made it."
+  "sources": [
+    {
+      "title": "Motion generated with NVIDIA Kimodo (SOMA-RP v1.2) along blade paths drawn in tools/assets/strokes.py and between whole poses drawn in tools/blender/chain.py and tools/blender/sword.py, where the chain is simulated in our own code",
+      "author": "Inferno, with NVIDIA Kimodo",
+      "url": "https://github.com/nv-tlabs/kimodo",
+      "licence": "ours"
+    },
+    {
+      "title": "The spear: films of a man with a spear made for this game with Grok Imagine Video, read off joint by joint with NVIDIA GEM-X, and fitted to Dante with both fists on the shaft in tools/swordsman/spear.py",
+      "author": "Inferno, with xAI Grok Imagine and NVIDIA GEM-X",
+      "url": "https://github.com/NVlabs/GEM-X",
+      "licence": "ours"
+    },
+    {
+      "title": "100STYLE (walking and standing)",
+      "author": "Ian Mason, Sebastian Starke, Taku Komura",
+      "url": "https://zenodo.org/records/8127870",
+      "licence": "CC-BY-4.0"
+    }
+  ],
+  "changes": "The model's code is Apache-2.0 and its weights are under the NVIDIA Open Model License, which leaves what it makes to whoever made it."
 }
