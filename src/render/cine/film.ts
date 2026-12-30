@@ -80,7 +80,7 @@ export const walks = (c: Cast) => !!c.to || !!c.then?.some(a => a.to);
 /** What he is doing at `u`. */
 export function doing(c: Cast, u: number) {
   let pose: Pose = c.pose ?? 'stand', yaw = c.yaw, eyes: string | V3 | null | undefined = c.eyes, hand: V3 | null | undefined = c.hand;
-  for (const a of c.then ?? []) { if (u < a.at) break; if (a.pose) pose = a.pose; if (a.eyes !== undefined) eyes = a.eyes; if (a.hand !== undefined) hand = a.hand; if (a.yaw !== undefined) yaw = a.yaw; else if (a.to) { const p = placeOf(c, a.at); if (Math.hypot(a.to.x - p.x, a.to.z - p.z) > 0.3) yaw = Math.atan2(p.x - a.to.x, p.z - a.to.z); } }
+  for (const a of c.then ?? []) { if (u < a.at) break; if (a.pose) pose = a.pose; if (a.eyes !== undefined) eyes = a.eyes; if (a.hand !== undefined) hand = a.hand && hand && a.by !== undefined ? mixV(hand, a.hand, pace((u - a.at) / (a.by - a.at), 0.4)) : a.hand; if (a.yaw !== undefined) yaw = a.yaw; else if (a.to) { const p = placeOf(c, a.at); if (Math.hypot(a.to.x - p.x, a.to.z - p.z) > 0.3) yaw = Math.atan2(p.x - a.to.x, p.z - a.to.z); } }
   return { pose, yaw, eyes, hand };
 }
 /** The point somebody looks at: another's eyes, or the place itself. */

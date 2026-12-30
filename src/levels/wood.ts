@@ -28,6 +28,7 @@ k.put('water', 0, -2.2, -47.95, 64, 16.1, 2);                          // the bl
 k.put('ground', 0, 0, -70.4, 64, 29.2, 5);                             // z -55.8 .. -85
 k.thicket(31.5, 0, -28, 3, 113, 12); k.thicket(-31.5, 0, -40.5, 3, 89, 12); k.thicket(-31.5, 0, 25.5, 3, 5, 12);
 k.thicket(-19, 0, 28.5, 26, 3, 12); k.thicket(19, 0, 28.5, 26, 3, 12);
+k.put('hidden', 2.2, 3, 13.7, 0.24, 0.24, 3);                           // the sapling whose branch he broke
 k.go('run', 0, 0, 6);
 k.go('run', 0, 0, -6);                                                  // the clearing: open floor, for a fight stands here
 k.put('log', 2, 1.9, -13, 18, 2.8, 2.5, { yaw: 0.12 }); k.go('run', 1, 1.9, -13); k.go('run', 0, 0, -21);
