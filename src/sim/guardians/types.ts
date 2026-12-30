@@ -70,6 +70,7 @@ export interface CharonSpec extends Base {
   kind: 'charon';
   /** The middle of his ship at the height of her deck. At yaw 0 she lies along Z, he has the bow at -Z, and Dante comes aboard over the stern at z 24. The river is 3.2 m below and its bed 15. */
   p: V3; yaw: number;
+  /** She is under way and Dante stands on her already: her stern is shut, and the shore lies far behind. */ aboard?: true;
 }
 export type GuardianSpec = CharonSpec | MinosSpec | EmperorSpec | AsterionSpec | NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
 export type GuardianKind = GuardianSpec['kind'];

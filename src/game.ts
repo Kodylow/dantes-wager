@@ -5,7 +5,7 @@ import { Sim } from './sim/sim.ts';
 import { T } from './sim/tuning.ts';
 import { angDiff, clamp, DT, lerp } from './sim/math.ts';
 import type { SimEvent, V3 } from './sim/types.ts';
-import { LEVELS, ORDER } from './levels/index.ts';
+import { LEVELS, PART, told } from './levels/index.ts';
 import { SCENES } from './story/index.ts';
 import { ASKS } from './render/fx/asks.ts';
 import { Talk } from './render/cine/talk.ts';
@@ -175,12 +175,12 @@ export class Game {
   }
   /** Whether the story is written down as it goes. Off for tools and tests. */ saves = false; /** A checkpoint has been passed and is not written down yet. */ private owed = false; /** The level was taken up from a save. */ resumed = false;
   /** Writes down where the story stands, if it can be told now: not in the middle of a scene or of some fights. */
-  save() { if (!this.saves || !this.sim || !ORDER.includes(this.id)) return; const kept = this.sim.keep(); if (kept) { writeSave({ level: this.id, kept }); this.owed = false; } }
+  save() { if (!this.saves || !this.sim || !told(this.id)) return; const kept = this.sim.keep(); if (kept) { writeSave({ level: this.id, kept }); this.owed = false; } }
   /** What he has met and killed goes with him from canto to canto, and is written down as it happens. */
   private know() { const k = this.sim.known = new Toll(this.saves ? readKnown() : null); if (this.saves) k.onChange = () => writeKnown(k.keep()); }
   private build(l: Level, seed: number, kept: unknown = null) {
     if (this.sim) { this.director.dispose(); this.arms.dispose(); this.legion?.dispose(); this.men?.dispose(); this.fx.dispose(); FALLEN.now?.dispose(); FALLEN.now = null; this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
-    this.id = l.id; const sim = () => new Sim(l, seed, recall(), rivals()); this.sim = sim(); this.owed = false; this.resumed = !!kept && this.sim.resume(kept); if (kept && !this.resumed) { console.warn('the save no longer fits this level'); this.sim = sim(); } this.know(); this.help = this.want; this.book.open(l.id); this.book.hold(this.sim.warrior.arms); this.tried.clear(); this.stood = standing(this.book, l.id); this.offered = this.book.ready || this.book.apt; this.dress();
+    const within = PART[l.id] ?? l.id, further = within !== l.id && this.id === within; this.id = l.id; const sim = () => new Sim(l, seed, recall(), rivals()); this.sim = sim(); this.owed = false; this.resumed = !!kept && this.sim.resume(kept); if (kept && !this.resumed) { console.warn('the save no longer fits this level'); this.sim = sim(); } this.know(); this.help = this.want; this.book.open(within); this.book.hold(this.sim.warrior.arms); this.tried.clear(); if (!further) this.stood = standing(this.book, within); this.offered = this.book.ready || this.book.apt; this.dress();
     this.stage = new Stage(l); this.stage.renderer = this.r;
     if (!this.sim.level.horde) FALLEN.now = new Dolls(this.sim); this.fx = new Fx(this.stage.scene, this.sim, this.r); if (this.fx.elements) this.fx.elements.eye = this.rail.cam;
     this.post = new Post(this.r, this.stage.scene, this.rail.cam); this.resize();
@@ -192,7 +192,7 @@ export class Game {
     this.arms = new Arms(this.stage.scene, this.sim, this.me.root, this.foes);
     this.director = new Director(this.rail, this.stage.scene, this.sim, { line: l => { this.hud.subtitle(l); if (l) this.audio.line(l.who, l.text); }, veil: k => { this.r.domElement.style.opacity = k < 1 ? k.toFixed(3) : ''; }, ask: s => this.ask(s), over: () => { const id = this.sim.cutscene; if (id && !this.meets?.of(id)) this.wrote(this.book.heard(id)); this.sim.endCutscene(); this.rail.snap(this.sim.player.p, this.sim.player.yaw); }, blaze: (b, age) => this.fx.stage.blaze(b, age), glow: (b, age) => this.fx.stage.glow(b, age), burst: b => this.fx.burstOn(b), noise: n => this.audio.noise(n), hush: () => this.fx.stage.clear() });
     this.meets = new Entrances(this.sim, this.known); this.meets.on = this.hud.cards;
-    this.steady = new Steady(this.r, this.stage.scene); dozing(this.stage.scene); this.rail.snap(this.sim.player.p, this.sim.player.yaw); this.mark(); if (this.saves && !this.resumed && ORDER.includes(l.id)) writeSave({ level: l.id, kept: null });
+    this.steady = new Steady(this.r, this.stage.scene); dozing(this.stage.scene); this.rail.snap(this.sim.player.p, this.sim.player.yaw); this.mark(); if (this.saves && !this.resumed && told(l.id)) writeSave({ level: l.id, kept: null });
   }
   /** Remember where everyone stands, before a tick moves them. */
   private mark() { const s = this.sim; this.prev.copy(s.player.p as Vector3); this.prevYaw = s.player.yaw; for (const e of s.enemies) { const w = this.were.get(e.id); if (w) { w.x = e.p.x; w.y = e.p.y; w.z = e.p.z; w.yaw = e.yaw; } else this.were.set(e.id, { ...e.p, yaw: e.yaw }); } }
@@ -211,7 +211,7 @@ export class Game {
     else if (e.t === 'rival') this.man(e.phase, e.p);
     else if (e.t === 'respawn') { this.slow.stop(); this.rail.snap(s.player.p, s.player.yaw); this.mark(); }
     else if (e.t === 'checkpoint') { this.owed = true; if (s.time > 1) this.me.pray?.(); } else if (e.t === 'kill') this.me.slew?.(); else if (e.t === 'set') this.book.win(e.id); else if (e.t === 'won') this.book.hold([e.weapon]);
-    else if (e.t === 'next') { const n = e.level; if (this.saves && ORDER.includes(n)) writeSave({ level: n, kept: null }); this.shelve(); queueMicrotask(() => { if (n === 'end') this.onEnd(); else if (this.onWritten && s.level.id in CANTOS) this.onWritten(s.level.id, this.stood, n); else { this.hud.cover(true, 'Descending'); void this.load(n).then(() => this.hud.cover(false)); } }); }
+    else if (e.t === 'next') { const n = e.level, whole = PART[s.level.id] ?? s.level.id, /* deeper into the same canto: nothing is over yet */ on = PART[n] === whole; if (this.saves && told(n)) writeSave({ level: n, kept: null }); this.shelve(); queueMicrotask(() => { if (n === 'end') this.onEnd(); else if (!on && this.onWritten && whole in CANTOS) this.onWritten(whole, this.stood, n); else { this.hud.cover(true, on ? LEVELS[n]!.title : 'Descending'); void this.load(n).then(() => this.hud.cover(false)); } }); }
   }
   /** One of the men who come back has done something. */
   private man(what: RivalPhase, p: V3) {

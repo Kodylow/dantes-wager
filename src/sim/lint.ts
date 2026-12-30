@@ -1,5 +1,6 @@
 import type { Level, V3, Zone } from './types.ts';
 import type { GuardianKind } from './guardians/types.ts';
+import { make } from './guardians/index.ts';
 import { World } from './world.ts';
 import { Track } from './movers.ts';
 
@@ -50,7 +51,8 @@ export function lint(l: Level): string[] {
 
   for (const e of l.enemies) if ((e.breed === 'clasped') !== !!e.pair || e.pair && l.enemies.filter(o => o.pair === e.pair && o.group === e.group).length !== 2) say(`enemy "${e.id}" is one of the Clasped and needs exactly one other`);
 
-  const w = new World(l.solids.map(s => s.off ? { ...s, off: false } : s)), stands = (p: V3, slack: number) => { const g = w.ground(p.x, p.z, p.y + 0.3); return !!g && p.y - g.y < slack; };
+  // What a guardian brings with it is ground from the first tick: the ferryman's deck, and there is no other in the river.
+  const w = new World([...l.solids.map(s => s.off ? { ...s, off: false } : s), ...(l.guardians ?? []).flatMap(g => make(g).solids)]), stands = (p: V3, slack: number) => { const g = w.ground(p.x, p.z, p.y + 0.3); return !!g && p.y - g.y < slack; };
   if (!stands(l.spawn, 3)) say(`spawn ${at(l.spawn)} is not over ground`);
   // A sleeping enemy may be placed where a boat or lift will carry its deck.
   const decks = l.movers.map(m => { const s = l.solids.find(o => o.id === m.solid); return s && { s, t: new Track(m, s) }; }).filter(x => !!x);

@@ -1,4 +1,5 @@
 import type { SimEvent } from '../types.ts';
+import { PART } from '../../levels/order.ts';
 
 /** What a deed can be measured by. The first kind add up over every visit to a canto. The second are the best he has done at one go. The third are sets of things met: each counts once, ever. */
 export type Sum = 'felled' | 'many' | 'finish' | 'parry' | 'evade' | 'spare' | 'answered' | 'wrath' | 'place' | 'above' | 'dive' | 'returned';
@@ -34,7 +35,7 @@ export class Count {
       case 'answered': return e.left <= 0 ? [{ by: 'answered', n: 1 }] : [];
       case 'doom': return e.phase === 'let' ? [{ by: 'wrath', n: 1 }] : [];
       case 'cutscene': return [{ by: 'scene', id: e.id }];
-      case 'next': return [{ by: 'end', id: 'end' }];
+      case 'next': return e.level in PART ? [] : [{ by: 'end', id: 'end' }];
       default: return [];
     }
   }
