@@ -70,6 +70,8 @@ function down(g: Asterion, d: V3, r: Rig): Mark | null {
     // Over Dante's head. The lens stays low at his back, takes the belly as it goes by above, and has the whole of him come down in the way ahead.
     const s = g.lane > 0 ? -1 : 1, ug = alongOf(g.p), n = wayAt(u + 2.5), w = S((ug - u + 1.6) / 2.6); return { az: back + 12 * s, el: 8, far: 4.2, look: mix(v(n.x - d.x, 0.2, n.z - d.z), v(g.p.x - d.x, Math.min(g.p.y - d.y, 3.4) + 2.7, g.p.z - d.z), 0.6 * w), fov: 70, time: 0.3 };
   }
+  // He springs from this island to the next, over Dante and away. The lens goes round with him, but with Dante in the middle of it.
+  if (a?.kind === 'spring') { const q = wayAt(u + 5), k = S(a.t / 1.2); return { az: back + 10 * r.hand, el: 13, far: 6.8, look: v((q.x - d.x) * 0.3 * k, 0.7, (q.z - d.z) * 0.3 * k), fov: 70, time: 0.42 }; }
   const near = a?.kind === 'lunge' || a?.kind === 'bound', out = g.pt < VISTA, show = out || near || LOOKS.some(l => u > l && u < l + 2); if (!show) return null;
   if (r.op.rest > 0.2) r.hand = lean >= 0 ? 1 : -1; const q = wayAt(u + 2.4); return { az: back + lerp(6, 27, S((u - 2) / 3)) * r.hand, el: lerp(22, 17, S((u - 3.4) / 4)), far: lerp(4, 9, S((u - 3.2) / 4)), look: v((q.x - d.x) * 0.45, near ? 0.5 : 0.9, (q.z - d.z) * 0.45), fov: 52, time: out ? 0.5 : 0.36 };
 }
