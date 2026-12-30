@@ -299,7 +299,7 @@ export class Actor {
     const m = cue && (HERO_CUTS[cue.id] ?? FINISH_CUTS[cue.id] ?? QUICK_CUTS[cue.id] ?? GRAPPLE_CUTS[cue.id] ?? PRAY_CUTS[cue.id]);
     if (seat) { this.saddle(o, seat, SADDLE.now!, dt); grounded = !!seat.foot; floor = seat.foot ? w.y : -1e6; }
     else if (cue && m) {
-      const wait = cue.id === 'hero/guard'; if (cue.id === 'hero/hang') floor = -1e6; grounded = this.play(m, cue, dt, READY, wait); if (wait) this.breathe(o, 0.8); if (st === 'hurt' && cue.dur > 1 && cue.t > 0.8) this.furl = 0.2;
+      const wait = cue.id === 'hero/guard'; if (cue.id === 'hero/hang' || cue.id.startsWith('hero/borne')) floor = -1e6; grounded = this.play(m, cue, dt, READY, wait); if (wait) this.breathe(o, 0.8); if (st === 'hurt' && cue.dur > 1 && cue.t > 0.8) this.furl = 0.2;
       // Weight held at the top of a heavy: he sinks into it and it trembles.
       if (cue.gather) { const q = cue.gather; o[1] -= 0.05 * ease(q); o[7] -= 0.12 * ease(q); o[16] += Math.sin(this.time * 41) * 0.006 * q; o[30] += Math.sin(this.time * 37) * 0.02 * q; }
     } else switch (st) {

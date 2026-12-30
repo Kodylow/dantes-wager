@@ -34,6 +34,7 @@ What is in quotation marks is the poem. How a foe fights is ours, everywhere.
 
 ## How it is built
 - `src/sim/breeds/`: how each circle's foes move and what opens them. A foe names its breed in the level: `breed: 'carried'`. Everyone stays an ordinary entry in `sim.enemies`, so every blow, throw, finisher and power works on all of them.
+- The Harpies (`harpy.ts`, `levels/violence/brink.ts`) are fought at the edge of the abyss, never in the wood. A white rake can be turned. A red snatch takes him by the shoulders and out to a nest: three cuts and she can't hold him; then he steers her, drives her down on whoever stands below, or lets go. Missed, she crashes and lies open; and whoever rakes at him out on a nest comes down there too. No checkpoint is taken on their rocks (`astray`). She has no arms, so on the ground she does not strike. Her carrying him is the first taste of gliding, which Geryon then gives.
 - What a blow does, launching, and fighting in the air belong to the combat thread (`src/sim/combat/sky.ts`). Bodies belong to the tools thread. Jumping and climbing belong to the movement thread.
 
 ## How far he goes
