@@ -36,7 +36,8 @@ const drawn = () => { const gl = document.getElementById('view').getContext('web
 export async function photograph(page, type = 'jpeg') {
   const t = Date.now(); await page.evaluate(drawn); const waited = Date.now() - t;
   if (waited > 5000) console.log(`  drawing was ${(waited / 1000).toFixed(0)}s behind`);
-  try { return await page.screenshot({ type, ...type === 'jpeg' && { quality: 80 }, timeout: 15000 }); } catch (e) { if (e?.name !== 'TimeoutError') throw e; console.log('  the browser gave no screenshot in 15s; taking the canvas instead, without captions'); }
-  const url = await page.evaluate(type => { const g = window.__g, was = g.paused; g.paused = true; g.frame(0); g.paused = was; return document.getElementById('view').toDataURL(`image/${type}`, 0.8); }, type);
+  // On a rented card the browser's own screenshot can't see the canvas and comes out black: there the canvas itself is taken, without captions.
+  if (!(process.env.INFERNO_CARD && process.platform === 'linux')) try { return await page.screenshot({ type, ...type === 'jpeg' && { quality: 80 }, timeout: 15000 }); } catch (e) { if (e?.name !== 'TimeoutError') throw e; console.log('  the browser gave no screenshot in 15s; taking the canvas instead, without captions'); }
+  const url = await page.evaluate(type => { const g = window.__g, was = g.paused; g.paused = true; g.frame(0.0001); g.paused = was; return document.getElementById('view').toDataURL(`image/${type}`, 0.8); }, type);
   return Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
 }
