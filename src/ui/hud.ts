@@ -1,3 +1,4 @@
+import { circle } from '../levels/order.ts';
 import { SINS } from '../sim/arsenal/sins.ts';
 import { offered } from '../sim/offer.ts';
 import type { Sim } from '../sim/sim.ts';
@@ -101,7 +102,7 @@ export class Hud {
       case 'kill': if (e.streak && this.sim && this.sim.player.streak.n > 0) this.strike(this.sim.player.streak.n); break;
       case 'streak': if (e.n > e.was && e.tier) { this.word.textContent = STEP[e.tier] ?? ''; this.t.word = HOLD.word; this.again(this.toll, 'step'); this.say.textContent = `${STEP[e.tier]}: ${e.n}`; } else if (e.n < e.was) { this.t.word = 0; if (e.n) this.strike(e.n); else this.again(this.toll, 'lost'); } break;
       case 'grasp': if (e.element === 'foe') this.taught.seize++; break;
-      case 'spare': { const o = this.sim?.enemies.find(x => x.id === e.target), at = (o?.spawn.guise && guiseOf(o.spawn.guise)?.level) || this.sim?.level.id || ''; this.sin.replaceChildren(h('p', { class: 'big' }, SIN[at] ?? 'Fear'), art('rule', rule()), h('p', {}, 'Named, and let go')); this.t.sin = HOLD.sin; break; }
+      case 'spare': { const o = this.sim?.enemies.find(x => x.id === e.target), at = (o?.spawn.guise && guiseOf(o.spawn.guise)?.level) || circle(this.sim?.level.id ?? ''); this.sin.replaceChildren(h('p', { class: 'big' }, SIN[at] ?? 'Fear'), art('rule', rule()), h('p', {}, 'Named, and let go')); this.t.sin = HOLD.sin; break; }
       // Its sin, and what has just opened it. Said once for each sin: the fight is behind the words.
       case 'answered': if (e.left <= 0 && !this.named.has(e.sin)) { this.named.add(e.sin); const S = SINS[e.sin]; this.sin.replaceChildren(h('p', { class: 'big' }, S.name), art('rule', rule()), h('p', {}, `Answered with ${S.virtue.toLowerCase()}`)); this.t.sin = HOLD.sin; } break;
       case 'special': if (e.phase === 'refused') this.t.idle = HOLD.idle; break;

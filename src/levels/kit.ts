@@ -1,4 +1,5 @@
 import { carried, winning } from './descent.ts';
+import { circle } from './order.ts';
 import type { Chase, Cold, EnemyKind, EnemySpawn, Gravity, View, Hazard, Level, Mood, Mover, Prop, RoutePoint, RouteMode, Siege, Solid, Stream, Surface, V3, Zone } from '../sim/types.ts';
 import { v, yawOf } from '../sim/math.ts';
 
@@ -19,6 +20,8 @@ export const SAFE = {
 };
 /** Level builder. Solids are described by their TOP surface, because that is what the player stands on. */
 export class Kit {
+  doors: NonNullable<Level['doors']> = {};
+  /** A door to come in by, at this point of the way. */ door(id: string, x: number, y: number, z: number, yaw = 0, was?: string) { this.doors[id] = { p: v(x, y, z), yaw, i: this.route.length, ...was ? { was } : {} }; }
   solids: Solid[] = []; props: Prop[] = []; route: RoutePoint[] = [];
   movers: Mover[] = []; hazards: Hazard[] = []; surfaces: Surface[] = []; colds: Cold[] = []; sieges: Siege[] = []; chases: Chase[] = []; gravities: Gravity[] = []; views: View[] = []; streams: Stream[] = []; enemies: EnemySpawn[] = [];
   private n = 0;
@@ -90,7 +93,7 @@ type Lists = 'solids' | 'props' | 'route' | 'winds' | 'leaps' | 'strikes' | 'ene
 export function level(k: Kit, l: Omit<Level, Lists | 'ire' | 'killY'> & Partial<Level>): Level {
   const and = <T>(a: T[], b?: T[]) => b ? [...a, ...b] : a;
   return {
-    winds: [], leaps: [], strikes: [], ire: true, killY: -40, gifts: carried(l.id), ...l, /* what he wins comes first: the way out ends everything after it */ triggers: and(winning(l.id), l.triggers ?? []), solids: k.solids, props: k.props, route: k.route,
+    winds: [], leaps: [], strikes: [], ire: true, killY: -40, gifts: carried(circle(l.id)), ...l, /* what he wins comes first: the way out ends everything after it */ triggers: and(winning(l.id), l.triggers ?? []), solids: k.solids, props: k.props, route: k.route, ...Object.keys(k.doors).length ? { doors: k.doors } : {},
     enemies: and(k.enemies, l.enemies), movers: and(k.movers, l.movers), hazards: and(k.hazards, l.hazards), surfaces: and(k.surfaces, l.surfaces), colds: and(k.colds, l.colds), sieges: and(k.sieges, l.sieges), chases: and(k.chases, l.chases), views: and(k.views, l.views), gravities: and(k.gravities, l.gravities), streams: and(k.streams, l.streams),
   };
 }

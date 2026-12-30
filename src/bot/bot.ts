@@ -6,6 +6,7 @@ import { Sim, type Enemy, type HazardState, type MoverState } from '../sim/sim.t
 import { DT, exposed, hdist, inZone, rng, yawOf } from '../sim/math.ts';
 import { T } from '../sim/tuning.ts';
 import { pupil, ward, wrath } from './casts.ts';
+import { goesOn } from './through.ts';
 
 /** skill 1 parries on time; lower skill reacts late or not at all. */
 export interface Profile { skill: number; aggression: number }
@@ -23,6 +24,7 @@ export class Bot {
   }
   /** A new bot that takes over from `other` at route point `i`, remembering its last checkpoint and the guardians already beaten: either one new to it would move it to another point. */
   resume(other: Bot, i: number) { this.i = i; this.cpI = Math.min(other.cpI, i); this.cp = other.cp; this.won = other.won; return this; }
+  /** Put down at point `i`, where he has not come by himself. */ at(i: number) { this.i = this.cpI = i; this.cp = this.sim.checkpoint; this.best = Infinity; this.stuck = this.waited = 0; this.fell = -1; }
   /** The route point on the way to which he last died, and until when he is going round something. */
   private cost = -1; private died = -9; private round = 0;
   /** How long he has pushed at a wall he can neither climb nor jump, and the route point it stands before. Kills near by do not hide it, as they do `stuck`. */
@@ -311,7 +313,7 @@ export function play(sim: Sim, profile = EXPERT, seed = 7, limit = 1800, onTick?
   const bot = new Bot(sim, profile, seed), states: Record<string, number> = {}; let why = 'time limit', wrath = 0, parries = 0;
   while (sim.time < limit && sim.tick < limit * 90) {
     if (sim.cutscene) { sim.endCutscene(); continue; }
-    if (sim.done) { why = 'finished'; break; } if (bot.stuck > 14) { why = 'stuck'; break; } if (sim.deaths > 25) { why = 'too many deaths'; break; }
+    if (sim.done) { if (goesOn(sim, bot)) continue; why = 'finished'; break; } if (bot.stuck > 14) { why = 'stuck'; break; } if (sim.deaths > 25) { why = 'too many deaths'; break; }
     const inp = bot.think(); onTick?.(inp);
     for (const e of sim.step(inp)) { if (e.t === 'wrath') wrath++; if (e.t === 'parry') parries++; }
     states[sim.player.state] = (states[sim.player.state] ?? 0) + DT;

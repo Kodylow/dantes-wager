@@ -13,7 +13,8 @@ import { newId, Post, type Note, type Pictures, type Shelf, type Store } from '.
 import { attic } from './notes/attic.ts';
 import { NotePad } from './ui/note.ts';
 import { codeName } from './ui/input.ts';
-import { readKnown, readSave, writeKnown, writeSave } from './save.ts';
+import { circle } from './levels/order.ts';
+import { readKnown, readSave, writeKnown, writeSave, type Save } from './save.ts';
 import { Journeys, type Reach, type Shelf as Drawer } from './journeys/journeys.ts';
 import { loadPrefs, savePrefs, type Prefs } from './ui/prefs.ts';
 
@@ -35,7 +36,7 @@ const learned = () => { if (!test) { prefs.known = [...hud.coach.known]; savePre
 /** The yard teaches everything again, whatever he knows. What he does there is known everywhere. */
 const teach = () => { const yard = g.id === 'yard', all = hud.coach.known; const l: Lessons = new Lessons(yard ? new Set() : all, () => { if (yard) for (const k of l.known) all.add(k); learned(); }); hud.lessons = l; };
 let reaching = !test && !q.has('level'); const load = g.load.bind(g);
-g.load = async (id, seed, kept) => { await load(id, seed, kept); teach(); if (reaching) { const n = ORDER.indexOf(id); if (n > prefs.reached) { prefs.reached = n; savePrefs(prefs); } } show(); };
+g.load = async (id, seed, kept, way) => { await load(id, seed, kept, way); teach(); if (reaching) { const n = ORDER.indexOf(circle(id)); if (n > prefs.reached) { prefs.reached = n; savePrefs(prefs); } } show(); };
 
 /** All the journeys. A tool has a drawer of its own, so that it can never touch a player's. */
 const drawer = (): Drawer => { try { if (!test) { localStorage.getItem(''); return localStorage; } } catch { /* blocked: they last as long as the page */ } const m = new Map<string, string>(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => { m.set(k, v); }, removeItem: k => { m.delete(k); } }; };
@@ -45,10 +46,10 @@ let played = 0;
 function mark(picture = false) {
   const s = readSave(); if (!g.saves || !g.sim || !s || g.opening) return; let pic = J.now.pic;
   if (picture && g.id === s.level && !g.sim.cutscene) { const v = g.r.domElement, c = document.createElement('canvas'), w = 480, h = 270, k = Math.max(w / v.width, h / v.height); c.width = w; c.height = h; g.frame(0); c.getContext('2d')?.drawImage(v, (w - v.width * k) / 2, (h - v.height * k) / 2, v.width * k, v.height * k); pic = c.toDataURL('image/jpeg', 0.72); }
-  J.tell({ at: Date.now(), level: s.level, place: g.id === s.level ? g.sim.objective ?? '' : J.now.place, lines: g.book.written, secs: J.now.secs + played, pic }); played = 0;
+  J.tell({ at: Date.now(), level: circle(s.level), place: g.id === s.level ? g.sim.objective ?? '' : J.now.place, lines: g.book.written, secs: J.now.secs + played, pic }); played = 0;
 }
 /** After another journey has been laid under the browser's keys: everything that was read from them is read again, and it goes on where it stood. */
-function taken(r: Reach | null) { if (!r) return false; Object.assign(prefs, { reached: r.reached, finished: r.finished, slots: r.slots }); savePrefs(prefs); loadedSlots(); g.turn(); const s = readSave(); descend(s?.level ?? 'wood', s?.kept ?? null); return true; }
+function taken(r: Reach | null) { if (!r) return false; Object.assign(prefs, { reached: r.reached, finished: r.finished, slots: r.slots }); savePrefs(prefs); loadedSlots(); g.turn(); const s = readSave(); descend(s?.level ?? 'wood', s); return true; }
 const loadedSlots = () => { prefs.slots = loadPrefs().slots; }; // through the same sieve as at the start
 /** Everything of the one being played is written down before it is put away. */
 const putAway = () => { g.save(); g.shelve(); mark(); };
@@ -92,27 +93,28 @@ const noting = !test || q.has('notes'), taker = noting ? new Moment(g) : null;
 /** B, or the next one along if the player has given B a use of its own. */
 const noteKey = () => ['KeyB', 'KeyN', 'KeyH', 'KeyY'].find(c => !Object.values(g.ctl.bindings).some(l => l.includes(c))) ?? '';
 const host: Host = {
-  cantos: () => [...ORDER, ...(preview ? ['slaughter', 'lake', 'arena-nimrod', 'arena-asterion', 'arena-minos', 'arena-charon', 'yard', 'arena', 'proving', 'elements', 'gym'] : [])].map(id => ({ id, tier: ORDER.indexOf(id), title: id === 'gym' ? 'Training ground' : LEVELS[id].title, canto: LEVELS[id].canto, open: preview || ORDER.indexOf(id) <= Math.max(0, prefs.reached) })), here: () => g.id, objective: () => g.sim.objective, started: () => !g.sim.done && (prefs.reached > 0 || g.sim.tick > 0 || g.resumed), finished: () => prefs.finished, still, settings, rivals: () => g.sim?.rivals.list.length ? roll(g.sim.rivals.list, id => LEVELS[id]?.title ?? id) : null,
+  cantos: () => [...ORDER, ...(preview ? ['slaughter', 'lake', 'arena-nimrod', 'arena-asterion', 'arena-minos', 'arena-charon', 'yard', 'arena', 'proving', 'elements', 'gym'] : [])].map(id => ({ id, tier: ORDER.indexOf(id), title: id === 'gym' ? 'Training ground' : LEVELS[id].title, canto: LEVELS[id].canto, open: preview || ORDER.indexOf(id) <= Math.max(0, prefs.reached) })), here: () => g.circle, objective: () => g.sim.objective, started: () => !g.sim.done && (prefs.reached > 0 || g.sim.tick > 0 || g.resumed), finished: () => prefs.finished, still, settings, rivals: () => g.sim?.rivals.list.length ? roll(g.sim.rivals.list, id => LEVELS[id]?.title ?? id) : null,
   binder: typeof g.ctl.listen === 'function' ? { codes: a => g.ctl.bindings[a], listen: () => g.ctl.listen(), bind: (a, c, r) => g.ctl.bind(a, c, r), unbind: (a, c) => g.ctl.unbind(a, c), reset: () => g.ctl.reset() } : null,
   shelf: { book: g.book, title: id => LEVELS[id]?.title ?? id, canto: id => LEVELS[id]?.canto ?? '', open: id => preview || ORDER.indexOf(id) <= Math.max(0, prefs.reached), rest: () => !g.sim.inCombat || g.sim.done, worn: () => { g.dress(); g.shelve(); }, tried: g.tried, learned: c => { g.book.learn(c); g.shelve(); } },
   note: !noting ? null : { get key() { return codeName(noteKey()); }, open: () => { pad?.open(); }, get waiting() { return post?.waiting.length ?? 0; }, get unfiled() { return post?.unfiled ?? 0; }, save: () => { void saveNotes(); }, watch: f => { if (post) post.onChange = f; } },
   journeys: { list: () => J.list, now: () => J.now.id, full: () => J.full, go: id => { putAway(); return taken(J.go(id, reach())); }, fresh: () => { putAway(); return taken(J.fresh(reach())); }, erase: id => { J.erase(id); }, save: id => { putAway(); const t = J.pack(id, reach()), c = J.list.find(c => c.id === id); if (t) toFile(`dantes-wager-${c?.level || 'wood'}-${new Date().toISOString().slice(0, 10)}.json`, t); }, open: fromFile, told: l => ({ title: LEVELS[l]?.title ?? l, canto: LEVELS[l]?.canto ?? '' }) },
   resume: () => play(), giveUp: () => { g.sim.giveUp(); play(); }, gauge: () => measure(), home: () => behind('Returning', async () => { await upon(whence); menus.title(); }),
   map: (lift, w, h) => { hud.coach.mapped(); return hud.way && !g.sim.done ? hud.chart.great(g.sim, hud.way, lift, w, h) : null; }, mapKey: () => { const c = g.ctl.bindings.map.find(c => !c.startsWith('Pad')); return c ? codeName(c) : ''; },
-  story: () => { const s = readSave(); return s && s.level !== g.id ? s.level : null; }, follow: () => { const s = readSave(); if (s) begin(s.level, s.kept); },
+  story: () => { const s = readSave(); return s && s.level !== g.id ? circle(s.level) : null; }, follow: () => { const s = readSave(); if (s) begin(s.level, s); },
   begin: id => begin(id), yard: () => begin('yard'),
   front: { live: on => { g.viewed = on; }, face: on => { g.face(on); }, woke: () => g.audio.start(), hush: on => { hushed = on; } },
   quiver: { slots: () => g.sim.calling.slots, has: id => g.sim.calling.has(id), put: (i, id) => { g.sim.calling.put(i, id); set({ slots: [...g.sim.calling.slots] }); }, title: id => LEVELS[id]?.title ?? id, label: a => g.ctl.label(a) },
 };
 /** The page is painted black before the work of building a level holds up the browser. */
-function begin(id: string, kept: unknown = null) {
+function begin(id: string, from: Save | null = null) {
+  const kept = from?.kept || from?.way;
   reaching = !test; g.saves = !test; const anew = g.saves && id === ORDER[0] && !kept, met = anew && readKnown().met.length > 0; if (anew) writeKnown(null); // a new story: nobody has been met
   if (!kept && !met && g.id === id && g.sim?.tick === 0 && !g.resumed && !g.opening) { play(); return; } // it lies open already, untouched
-  descend(id, kept);
+  descend(id, from);
 }
-function descend(id: string, kept: unknown) { reaching = !test; g.saves = !test; menus.close(); hud.halted = true; g.audio.start(); grab(); hud.cover(true, 'Descending'); setTimeout(async () => { await g.load(id, 1, kept); hud.cover(false); play(false); }, 60); }
+function descend(id: string, from: Save | null) { reaching = !test; g.saves = !test; menus.close(); hud.halted = true; g.audio.start(); grab(); hud.cover(true, 'Descending'); setTimeout(async () => { await g.load(id, 1, from?.kept, from?.way); hud.cover(false); play(false); }, 60); }
 /** Loads a canto where the story left it, if this is the one it stands in. */
-const upon = (id: string) => { const s = readSave(); return g.load(id, 1, s?.level === id ? s.kept : null); };
+const upon = (id: string) => { const s = readSave(); return g.load(id, 1, s?.level === id ? s.kept : null, s?.level === id ? s.way : null); };
 /** The speed test, and the way back from it to the canto he was in. */
 let gauge: Gauge | null = null, whence = 'wood';
 const behind = (words: string, work: () => Promise<void>) => { menus.close(); hud.halted = true; hud.cover(true, words); setTimeout(async () => { await work(); hud.cover(false); }, 60); };
@@ -183,7 +185,7 @@ else {
     const gaps: number[] = []; for (let i = 0, was = 0; i < 24; i++) { const t = await new Promise<number>(requestAnimationFrame); if (was) gaps.push(t - was); was = t; } g.beat.tune(gaps); // before there is anything to draw
     await g.init(); let start = q.get('level') ?? ''; if (!start) { start = readSave()?.level ?? 'wood'; g.saves = true; addEventListener('pagehide', () => { g.save(); mark(); }); }
     // Saves from before there was a list of cantos.
-    if (reaching && prefs.reached < 0) prefs.reached = ORDER.indexOf(start); await upon(start in LEVELS ? start : 'wood'); level = true; hud.cover(false); menus.home?.arrived(); let last = performance.now(), start9 = false;
+    if (reaching && prefs.reached < 0) prefs.reached = ORDER.indexOf(circle(start)); await upon(start in LEVELS ? start : 'wood'); level = true; hud.cover(false); menus.home?.arrived(); let last = performance.now(), start9 = false;
     g.r.setAnimationLoop(t => { const p9 = !!navigator.getGamepads?.().some(p => p?.buttons[9]?.pressed); if (p9 && !start9 && g.sim.cutscene) pause(); start9 = p9; if (gauge) gauge.frame(t - last); else {
         // Every picture stands equally long (pace.ts). A press is read as the picture that answers it is begun, never earlier.
         const film = !!g.sim?.cutscene, live = !g.paused && !g.stage?.loading; if (!g.beat.due(t, last, film)) return; g.pace.aim = Math.max(1000 / 60, g.beat.most(film) * g.beat.refresh);

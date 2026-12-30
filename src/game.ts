@@ -5,7 +5,10 @@ import { Sim } from './sim/sim.ts';
 import { T } from './sim/tuning.ts';
 import { angDiff, clamp, DT, lerp } from './sim/math.ts';
 import type { SimEvent, V3 } from './sim/types.ts';
-import { LEVELS, ORDER } from './levels/index.ts';
+import { LEVELS } from './levels/index.ts';
+import { circle, told, WITHIN } from './levels/order.ts';
+import { goesOn } from './bot/through.ts';
+import { arrive, leave, type Way } from './sim/passage.ts';
 import { SCENES } from './story/index.ts';
 import { ASKS } from './render/fx/asks.ts';
 import { Talk } from './render/cine/talk.ts';
@@ -103,10 +106,10 @@ export class Game {
   resize() { const q = this.post?.quality ?? readQuality(), drawn = this.pace.ratio(innerWidth, innerHeight, devicePixelRatio, q), shown = Post.steady ? this.pace.screen(innerWidth, innerHeight, devicePixelRatio, q) : drawn; this.r.setPixelRatio(shown); if (this.post) this.post.share = drawn / shown; this.r.setSize(innerWidth, innerHeight, false); this.rail.cam.aspect = innerWidth / innerHeight; this.rail.cam.updateProjectionMatrix(); }
   private wanted = 0;
   /** Fetch what the level needs, then build it. The last one asked for wins. Nothing moves meanwhile. */
-  async load(id: string, seed = 1, kept: unknown = null) {
+  async load(id: string, seed = 1, kept: unknown = null, way: Way | null = null) {
     const l = LEVELS[id] ?? LEVELS.gym, me = ++this.wanted; this.opening = true;
     try { await prepare(l, k => this.hud.progress(k)); } catch (e) { console.error('some of the picture could not be fetched', e); }
-    if (me === this.wanted) { this.build(l, seed, kept); if (this.warms) try { await this.warm(); } catch (e) { console.error('the picture could not be readied ahead', e); } if (me === this.wanted) this.opening = false; }
+    if (me === this.wanted) { this.build(l, seed, kept, way); if (this.warms) try { await this.warm(); } catch (e) { console.error('the picture could not be readied ahead', e); } if (me === this.wanted) this.opening = false; }
   }
   /** A level is being fetched or readied: nothing is drawn. */ opening = false;
   /** Whether to ready every shader behind the loading cover. Off for tools that draw in software, where it takes minutes. */
@@ -171,18 +174,19 @@ export class Game {
     try { LAMPS.all = true; this.steady.during(() => this.post.render(s, 0)); } finally { LAMPS.all = false; for (const f of undo.reverse()) f(); }
     return Math.max(1, Math.ceil(load / BUNCH.most));
   }
-  /** Whether the story is written down as it goes. Off for tools and tests. */ saves = false; /** A checkpoint has been passed and is not written down yet. */ private owed = false; /** The level was taken up from a save. */ resumed = false;
+  /** He goes on within the circle: what he has written in it is not yet reckoned up. */ private goes = false;
+  /** Whether the story is written down as it goes. Off for tools and tests. */ saves = false; /** A checkpoint has been passed and is not written down yet. */ private owed = false; /** The level was taken up from a save. */ resumed = false; /** How he came into this place out of another of the same circle, as long as a save has to tell it. */ private way: Way | null = null; /** The circle he is in. */ get circle() { return circle(this.id); }
   /** Writes down where the story stands, if it can be told now: not in the middle of a scene or of some fights. */
-  save() { if (!this.saves || !this.sim || !ORDER.includes(this.id)) return; const kept = this.sim.keep(); if (kept) { writeSave({ level: this.id, kept }); this.owed = false; } }
+  save() { if (!this.saves || !this.sim || !told(this.id)) return; const kept = this.sim.keep(); if (kept) { if (!(this.id in WITHIN)) this.way = null; writeSave({ level: this.id, kept, ...this.way ? { way: this.way } : {} }); this.owed = false; } }
   /** What he has met and killed goes with him from canto to canto, and is written down as it happens. */
   private know() { const k = this.sim.known = new Toll(this.saves ? readKnown() : null); if (this.saves) k.onChange = () => writeKnown(k.keep()); }
-  private build(l: Level, seed: number, kept: unknown = null) {
+  private build(l: Level, seed: number, kept: unknown = null, way: Way | null = null) {
     if (this.sim) { this.director.dispose(); this.arms.dispose(); this.legion?.dispose(); this.men?.dispose(); this.fx.dispose(); FALLEN.now?.dispose(); FALLEN.now = null; this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
-    this.id = l.id; const sim = () => new Sim(l, seed, recall(), rivals()); this.sim = sim(); this.owed = false; this.resumed = !!kept && this.sim.resume(kept); if (kept && !this.resumed) { console.warn('the save no longer fits this level'); this.sim = sim(); } this.know(); this.help = this.want; this.book.open(l.id); this.book.hold(this.sim.warrior.arms); this.tried.clear(); this.stood = standing(this.book, l.id); this.offered = this.book.ready || this.book.apt; this.dress();
+    const on = !!way && circle(l.id) === this.circle && this.goes; this.goes = false; this.id = l.id; this.way = way; const sim = () => new Sim(l, seed, recall(), rivals()); this.sim = sim(); this.owed = false; this.resumed = !!kept && this.sim.resume(kept); if (!this.resumed) { if (kept) console.warn('the save no longer fits this level'); if (kept || way) this.sim = arrive(l, way, sim); } this.know(); this.help = this.want; if (!on) this.book.open(this.circle); this.book.hold(this.sim.warrior.arms); if (!on) { this.tried.clear(); this.stood = standing(this.book, this.circle); } this.offered = this.book.ready || this.book.apt; this.dress();
     this.stage = new Stage(l); this.stage.renderer = this.r;
     if (!this.sim.level.horde) FALLEN.now = new Dolls(this.sim); this.fx = new Fx(this.stage.scene, this.sim, this.r); if (this.fx.elements) this.fx.elements.eye = this.rail.cam;
     this.post = new Post(this.r, this.stage.scene, this.rail.cam); this.resize();
-    this.audio.level(l.id);
+    this.audio.level(this.circle);
     this.guardians = new GuardianRigs(this.stage.scene, this.sim); this.me = makePlayer(); this.stage.scene.add(this.me.root); this.foes.clear(); this.bot = null; this.acc = 0; this.were.clear(); this.slow.stop(); this.hud.seat = id => this.foes.get(id)?.root.position ?? null;
     this.legion = Legion.fits(this.sim) ? new Legion(this.stage.scene, this.sim, !!(this.r.backend as unknown as { device?: unknown }).device || (navigator.hardwareConcurrency ?? 0) > 4) : null;
     this.men = l.rivals ? new RivalRigs(this.stage.scene, this.sim) : null; for (const e of this.sim.enemies) { const g = this.men?.rig(e) ?? this.legion?.rig(e) ?? makeEnemy(e.spawn.kind, e.id, !!e.spawn.guise, e.spawn.breed, this.sim.enemies.filter(o => o.spawn.group === e.spawn.group).indexOf(e)); this.foes.set(e.id, g); this.stage.scene.add(g.root); }
@@ -190,7 +194,7 @@ export class Game {
     this.arms = new Arms(this.stage.scene, this.sim, this.me.root, this.foes);
     this.director = new Director(this.rail, this.stage.scene, this.sim, { line: l => { this.hud.subtitle(l); if (l) this.audio.line(l.who, l.text); }, veil: k => { this.r.domElement.style.opacity = k < 1 ? k.toFixed(3) : ''; }, ask: s => this.ask(s), over: () => { const id = this.sim.cutscene; if (id && !this.meets?.of(id)) this.wrote(this.book.heard(id)); this.sim.endCutscene(); this.rail.snap(this.sim.player.p, this.sim.player.yaw); }, blaze: (b, age) => this.fx.stage.blaze(b, age), glow: (b, age) => this.fx.stage.glow(b, age), burst: b => this.fx.burstOn(b), noise: n => this.audio.noise(n), hush: () => this.fx.stage.clear() });
     this.meets = new Entrances(this.sim, this.known); this.meets.on = this.hud.cards;
-    this.steady = new Steady(this.r, this.stage.scene); dozing(this.stage.scene); this.rail.snap(this.sim.player.p, this.sim.player.yaw); this.mark(); if (this.saves && !this.resumed && ORDER.includes(l.id)) writeSave({ level: l.id, kept: null });
+    this.steady = new Steady(this.r, this.stage.scene); dozing(this.stage.scene); this.rail.snap(this.sim.player.p, this.sim.player.yaw); this.mark(); if (this.saves && !this.resumed && told(l.id)) writeSave({ level: l.id, kept: null, ...way ? { way } : {} }); if (way) this.resumed = true;
   }
   /** Remember where everyone stands, before a tick moves them. */
   private mark() { const s = this.sim; this.prev.copy(s.player.p as Vector3); this.prevYaw = s.player.yaw; for (const e of s.enemies) { const w = this.were.get(e.id); if (w) { w.x = e.p.x; w.y = e.p.y; w.z = e.p.z; w.yaw = e.yaw; } else this.were.set(e.id, { ...e.p, yaw: e.yaw }); } }
@@ -209,7 +213,7 @@ export class Game {
     else if (e.t === 'rival') this.man(e.phase, e.p);
     else if (e.t === 'respawn') { this.slow.stop(); this.rail.snap(s.player.p, s.player.yaw); this.mark(); }
     else if (e.t === 'checkpoint') { this.owed = true; if (s.time > 1) this.me.pray?.(); } else if (e.t === 'kill') this.me.slew?.(); else if (e.t === 'set') this.book.win(e.id); else if (e.t === 'won') this.book.hold([e.weapon]);
-    else if (e.t === 'next') { const n = e.level; if (this.saves && ORDER.includes(n)) writeSave({ level: n, kept: null }); this.shelve(); queueMicrotask(() => { if (n === 'end') this.onEnd(); else if (this.onWritten && s.level.id in CANTOS) this.onWritten(s.level.id, this.stood, n); else { this.hud.cover(true, 'Descending'); void this.load(n).then(() => this.hud.cover(false)); } }); }
+    else if (e.t === 'next') { const n = e.level, way = leave(s, this.way), here = this.circle; this.goes = !!way; if (this.saves && told(n)) writeSave({ level: n, kept: null, ...way ? { way } : {} }); this.shelve(); queueMicrotask(() => { if (n === 'end') this.onEnd(); else if (!way && this.onWritten && here in CANTOS) this.onWritten(here, this.stood, n); else { this.hud.cover(true, 'Descending'); void this.load(n, 1, null, way).then(() => this.hud.cover(false)); } }); }
   }
   /** One of the men who come back has done something. */
   private man(what: RivalPhase, p: V3) {
@@ -297,7 +301,8 @@ export class Game {
   }
   // --- test hooks ---
   /** Let the bot play, unrendered, until it reaches route point `n`. */
-  ff(n: number) { const s = this.sim; this.bot ??= new Bot(s); while (this.bot.i < n && s.tick < 60 * 1800) { if (s.cutscene) s.endCutscene(); if (s.done) break; for (const e of s.step(this.bot.think())) this.hud.event(e); } this.mark(); this.rail.snap(s.player.p, s.player.yaw); }
+  /** For tools: past a guardian's ground to what lies behind it. */ on(b: Bot) { return goesOn(this.sim, b); }
+  ff(n: number) { const s = this.sim; this.bot ??= new Bot(s); while (this.bot.i < n && s.tick < 60 * 1800) { if (s.cutscene) s.endCutscene(); if (s.done && !this.on(this.bot)) break; for (const e of s.step(this.bot.think())) this.hud.event(e); } this.mark(); this.rail.snap(s.player.p, s.player.yaw); }
   showShot(id: string, i: number, u = 0.5) { this.sim.cutscene = id; this.director.show(SCENES[id], i, u); }
   info() { const i = this.r.info; return { level: this.id, state: this.sim.player.state, p: this.sim.player.p, hp: this.sim.player.hp, objective: this.sim.objective, calls: i.render.drawCalls, tris: i.render.triangles, tick: this.sim.tick }; }
 }

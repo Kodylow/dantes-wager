@@ -1,3 +1,4 @@
+import { circle } from '../levels/order.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Scene } from '../story/types.ts';
 import type { Canto } from './cantos.ts';
@@ -9,7 +10,7 @@ export interface Moment { level: string; fired: ReadonlySet<string>; /** The sce
 /** Guardians that are ground to be crossed and not a fight to be won. */
 const GROUND = ['lucifer'];
 /** What the guide needs to know of the game. */
-export const momentOf = (s: Sim): Moment => { const G = s.guardians.active; return { level: s.level.id, fired: s.fired, scene: s.cutscene, fight: s.inCombat || s.player.state === 'dead', busy: !!G && !GROUND.includes(G.spec.kind) || s.chases.some(c => c.on) || s.sieges.some(x => x.on) }; };
+export const momentOf = (s: Sim): Moment => { const G = s.guardians.active; return { level: circle(s.level.id), fired: s.fired, scene: s.cutscene, fight: s.inCombat || s.player.state === 'dead', busy: !!G && !GROUND.includes(G.spec.kind) || s.chases.some(c => c.on) || s.sieges.some(x => x.on) }; };
 /** Seconds of quiet before he speaks, how long a reading may wait for it before it is left to the book, and how long one stays: a little under four words a second. */
 export const WAIT = { calm: 1.2, name: 0.3, stale: 40, base: 2.4, word: 0.27, canto: 5.5 };
 export const secs = (w: Word) => w.kind === 'canto' ? WAIT.canto : WAIT.base + w.text.split(/\s+/).length * WAIT.word;

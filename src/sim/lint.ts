@@ -14,6 +14,7 @@ export function lint(l: Level): string[] {
   const foes = new Set<string>(); for (const e of l.enemies) { if (foes.has(e.id)) say(`enemy id "${e.id}" is used twice`); foes.add(e.id); }
   const switchable = new Set(things.map(o => o.id)), groups = new Set(l.enemies.map(e => e.group)), acts = l.triggers.flatMap(t => t.actions.map(a => ({ t, a })));
   const ends = new Set([...l.triggers, ...l.sieges, ...l.chases].map(o => o.id)); for (const { a } of acts) if (a.do === 'cutscene' || a.do === 'talk') ends.add(a.id); if (l.sent) ends.add(l.sent.id);
+  for (const d of Object.keys(l.doors ?? {})) { if (ends.has(d)) say(`door "${d}" has the name of something else`); ends.add(d); }
   for (const g of l.guardians ?? []) for (const f of ['awake', 'won', ...GUARDIAN_FLAGS[g.kind], ...(g.kind === 'geryon' ? Array.from({ length: Math.floor(g.turns) }, (_, i) => `circle${i + 1}`) : [])]) ends.add(`${g.id}.${f}`);
   const sieged = new Set(l.sieges.map(s => s.group)), ok = (...n: number[]) => n.every(Number.isFinite), zoneOk = (z: Zone) => ok(z.c.x, z.c.y, z.c.z) && z.h.x > 0 && z.h.y > 0 && z.h.z > 0;
 
@@ -52,6 +53,7 @@ export function lint(l: Level): string[] {
 
   const w = new World(l.solids.map(s => s.off ? { ...s, off: false } : s)), stands = (p: V3, slack: number) => { const g = w.ground(p.x, p.z, p.y + 0.3); return !!g && p.y - g.y < slack; };
   if (!stands(l.spawn, 3)) say(`spawn ${at(l.spawn)} is not over ground`);
+  for (const [id, d] of Object.entries(l.doors ?? {})) { if (!stands(d.p, 0.3) || w.blocked(d.p.x, d.p.y + 0.35, d.p.z, 0.3, 1.2)) say(`door "${id}" ${at(d.p)} is not on free ground`); if (!(d.i > 0 && d.i < l.route.length)) say(`door "${id}" stands at no point of the route`); }
   // A sleeping enemy may be placed where a boat or lift will carry its deck.
   const decks = l.movers.map(m => { const s = l.solids.find(o => o.id === m.solid); return s && { s, t: new Track(m, s) }; }).filter(x => !!x);
   const aboard = (p: V3) => decks.some(({ s, t }) => { for (let k = 0; k < 3600; k++) { const c = t.at(k / 4); if (Math.abs(c.x - p.x) < Math.hypot(s.h.x, s.h.z) && Math.abs(c.z - p.z) < Math.hypot(s.h.x, s.h.z) && Math.abs(c.y + s.h.y - p.y) < 0.3) return true; } return false; });

@@ -1,3 +1,4 @@
+import { circle } from '../../levels/order.ts';
 import type { Sim } from '../../sim/sim.ts';
 import type { GuardianKind } from '../../sim/guardians/types.ts';
 
@@ -57,7 +58,7 @@ export const heard = (id: string) => [...new Set((STORY[id] ?? []).flatMap(p => 
 export const ends = (id: string) => (STORY[id] ?? []).flatMap(p => p.until ? [[p.from, p.until] as const] : []);
 
 export function direct(s: Sim): Want {
-  const id = s.level.id, has = (x: string) => s.fired.has(x) || s.seenScenes.has(x), w: Want = { score: id, floor: 0, air: 1, quiet: 0 };
+  const id = circle(s.level.id), has = (x: string) => s.fired.has(x) || s.seenScenes.has(x), w: Want = { score: id, floor: 0, air: 1, quiet: 0 };
   for (const p of STORY[id] ?? []) if (has(p.from) && !(p.until && has(p.until))) { w.score = p.score ?? w.score; w.floor = p.floor ?? w.floor; w.air = p.air ?? w.air; }
   const g = s.guardians.active, k = g && GUARD[g.spec.kind]; if (g && k) { [w.score, w.floor] = k; if (g.spec.kind === 'malebranche' && has(`${g.spec.id}.betrayed`)) { w.score = 'malebranche'; w.floor = 0.92; } if (g.spec.kind === 'cerberus' && has(`${g.spec.id}.fed2`)) w.floor = 0.92; if (g.spec.kind === 'asterion') { const [n, f, a] = bull(g as unknown as Bull); w.score = n === 'level' ? id : n; w.floor = f; w.air = a; if (f < 0.1) w.quiet = 13; } if (g.spec.kind === 'minos') { const [n, f] = judge(g as unknown as Parameters<typeof judge>[0]); w.score = n === 'level' ? id : n; w.floor = f; if (f < 0.1) w.quiet = 4; } if (g.spec.kind === 'charon') { const [n, f] = ferry(g as unknown as Parameters<typeof ferry>[0]); w.score = n === 'level' ? id : n; w.floor = f; if (f < 0.1) w.quiet = 20; } if (g.spec.kind === 'nimrod') { const [n, f] = hunter(g as unknown as Part); w.score = n === 'level' ? id : n; w.floor = f; } }
   // "Turned round his head where he had had his legs" (34.79): from that moment the tune is upside down too, and it gathers as you climb.
