@@ -188,8 +188,8 @@ else {
     if (reaching && prefs.reached < 0) prefs.reached = ORDER.indexOf(circle(start)); await upon(start in LEVELS ? start : 'wood'); level = true; hud.cover(false); menus.home?.arrived(); let last = performance.now(), start9 = false;
     g.r.setAnimationLoop(t => { const p9 = !!navigator.getGamepads?.().some(p => p?.buttons[9]?.pressed); if (p9 && !start9 && g.sim.cutscene) pause(); start9 = p9; if (gauge) gauge.frame(t - last); else {
         // Every picture stands equally long (pace.ts). A press is read as the picture that answers it is begun, never earlier.
-        const film = !!g.sim?.cutscene, live = !g.paused && !g.stage?.loading; if (!g.beat.due(t, last, film)) return; g.pace.aim = Math.max(1000 / 60, g.beat.most(film) * g.beat.refresh);
+        const film = !!g.sim?.cutscene, live = !g.paused && !g.stage?.loading; if (live && !g.beat.due(t, last, film)) return; g.pace.aim = Math.max(1000 / 60, g.beat.most(film) * g.beat.refresh);
         const home = menus.home, dt = (t - last) / 1000; home?.update(Math.min(0.1, dt)); g.audio.title(!!home); if (home) g.audio.theme(dt, hushed); if (!g.paused && dt < 1) played += dt;
-        if (live) { g.beat.shown(t - last, g.busy, film); if (g.pace.frame(t - last)) g.resize(); } /* While the film hides it the game is not drawn. */ if (!home?.hides) { g.frame(dt); g.clock(); taker?.frame(t - last); } } last = t; });
+        if (live) { g.beat.shown(t - last, g.busy, film); if (g.pace.frame(g.busy > 0 ? g.busy : t - last)) g.resize(); } /* While the film hides it the game is not drawn. */ if (!home?.hides) { g.frame(dt); g.clock(); taker?.frame(t - last); } } last = t; });
   } catch (e) { console.error(e); hud.cover(true, 'This browser could not open the way down. Try a current version of Chrome, Edge, Firefox or Safari with graphics acceleration turned on.'); }
 }

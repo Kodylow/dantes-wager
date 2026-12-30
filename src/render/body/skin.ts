@@ -129,7 +129,7 @@ export function closeUp(): DataArrayTexture {
   if (typeof document !== 'undefined') new ImageLoader().loadAsync('assets/skins/close.webp').then(im => {
     const c = document.createElement('canvas'); c.width = N * 4; c.height = N * 2; const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(im, 0, 0); const px = g.getImageData(0, 0, N * 4, N * 2).data;
     for (let l = 0; l < 4; l++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const a = (y * N * 4 + l * N + x) * 4, b = a + N * N * 16, o = ((l * N + y) * N + x) * 4; data[o] = px[a]; data[o + 1] = px[a + 1]; data[o + 2] = px[a + 2]; data[o + 3] = px[b]; } t.needsUpdate = true;
-  }).catch(() => {}); return t;
+  }).catch(e => { console.warn('close-up skin detail failed to load', e); }); return t;
 }
 /** Dante alone gets this: wool, leather, steel and skin each answer the light in their own way, down to the thread. Which is which is read from where it lies in his atlas and whether it is metal. */
 function close(src: MeshStandardMaterial, at: ReturnType<typeof vec3>) {

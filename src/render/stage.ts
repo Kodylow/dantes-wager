@@ -200,7 +200,8 @@ export class Stage {
   /** Fires that light the world this frame. Whoever draws a fire keeps its entry here; the nearest four become lamps. `power` in candela, about 70 for a brazier. */
   readonly fires: { p: { x: number; y: number; z: number }; colour: number; power: number; radius: number }[] = []; private lamps: PointLight[] = [];
   /** A place built from scans and baked light, in place of the boxes. */ readonly place: Place | null = null;
-  constructor(l: Level) {
+  private pendingProps: { g: Group; l: Level } | null = null;
+  constructor(l: Level, opts?: { deferProps?: boolean }) {
     this.moving = new Moving(l);
     const m = l.mood; this.scene.background = new Color(m.sky); this.scene.fog = new FogExp2(m.fog, m.fogDensity);
     this.scene.environment = this.env = surround(m); this.scene.environmentIntensity = 0.9;
@@ -214,8 +215,23 @@ export class Stage {
     // Every lamp there will ever be is made now: one more later would have the card build the whole level's shaders again.
     if (l.place === 'arena') { this.light(2); const at = this.place = new Place(this.scene, this.sun, this.lamps); void at.ready.then(() => { if (!at.stands) boxes(); }); } else { this.light(4); boxes(); } g.add(this.moving.root);
     const dirt = ground(l, live); if (dirt) { g.add(dirt); this.ticks.push(dirt.userData.tick); }
-    l.props.forEach((p, i) => { const f = PROPS[p.kind]; if (!f) { console.warn('unknown prop', p.kind); return; } const o: Object3D = f(rng(i * 7919 + 13)); o.position.set(p.p.x, p.p.y, p.p.z); o.rotation.y = p.yaw ?? 0; o.scale.setScalar(p.s ?? 1); g.add(o); lighten(o, p.kind); o.traverse(q => { if (q.userData.tick) this.ticks.push(q.userData.tick); if (q.userData.ready) { this.awaited++; void (q.userData.ready as Promise<unknown>).catch(e => console.error('set dressing could not be loaded', p.kind, e)).then(() => { this.awaited--; }); } }); });
     this.scene.add(g);
+    if (opts?.deferProps) this.pendingProps = { g, l };
+    else l.props.forEach((p, i) => this.addProp(g, p, i));
+  }
+  private addProp(g: Group, p: Level['props'][number], i: number) {
+    const f = PROPS[p.kind]; if (!f) { console.warn('unknown prop', p.kind); return; }
+    const o: Object3D = f(rng(i * 7919 + 13)); o.position.set(p.p.x, p.p.y, p.p.z); o.rotation.y = p.yaw ?? 0; o.scale.setScalar(p.s ?? 1); g.add(o); lighten(o, p.kind);
+    o.traverse(q => { if (q.userData.tick) this.ticks.push(q.userData.tick); if (q.userData.ready) { this.awaited++; void (q.userData.ready as Promise<unknown>).catch(e => console.error('set dressing could not be loaded', p.kind, e)).then(() => { this.awaited--; }); } });
+  }
+  /** Builds deferred props across frames so the homepage stays smooth while loading. */
+  async buildProps(pause: () => Promise<void>) {
+    const pending = this.pendingProps; if (!pending) return; this.pendingProps = null;
+    let slice = performance.now();
+    for (let i = 0; i < pending.l.props.length; i++) {
+      this.addProp(pending.g, pending.l.props[i]!, i);
+      if (performance.now() - slice > 12) { await pause(); slice = performance.now(); }
+    }
   }
   update(p: { x: number; y: number; z: number }, l: Level, time: number, dt: number, sim: Sim, scene: OnScreen | null = null) {
     driftGobo(time); shineFrom(this.sun, l.mood.keyDir, p); for (const t of this.ticks) t(time, dt, sim, scene); this.place?.update(time, this.renderer);

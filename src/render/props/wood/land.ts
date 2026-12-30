@@ -20,6 +20,9 @@ const LOOK: Partial<Record<Form, Look>> = {
 /** Pools that must be there: x, z, reach. The rest fall where the noise puts them. */
 const POOLS = [[6, -20, 3.6], [-5, -22.5, 3.2], [-3, -35, 3], [5.5, -57, 3]] as const;
 const PLAY = WOOD.forms.filter(f => f.form !== 'thicket' && f.form !== 'bank').map(f => f.s);
+const PLAY_FAST = PLAY.map(s => ({ s, cos: Math.cos(s.yaw), sin: Math.sin(s.yaw), top: s.c.y + s.h.y }));
+const BANKS_FAST = WOOD.forms.filter(f => f.form === 'bank').map(({ s }) => ({ s, cos: Math.cos(s.yaw), sin: Math.sin(s.yaw), top: s.c.y + s.h.y }));
+const yieldSlice = () => typeof requestAnimationFrame === 'function' ? new Promise<void>(r => { const t = setTimeout(r, 32); requestAnimationFrame(() => { clearTimeout(t); r(); }); }) : Promise.resolve();
 const CELL = 40;
 interface Part { /** How far its near side stands from the middle line, x = 0. */ side: number; o: Object3D; x: number; z: number; r: number; reach: number }
 
@@ -31,7 +34,22 @@ export class Land {
   root = new Group(); parts: Part[] = []; falling = new Map<string, Mesh>(); gates = new Map<string, Mesh>(); boughs = new Map<string, Mesh>(); crowns: { id: string; dead: Mesh; beam: Mesh; leak: Mesh }[] = []; private into: Mesher | null = null;
   private cells = new Map<string, { m: Mesher; mat: Material; x: number; z: number; small: boolean }>();
   private r: () => number; private live: Solid[] = []; private stood: Record<'snag' | 'twisted' | 'boulder' | 'stump', Solid[]> = { stump: [], snag: [], twisted: [], boulder: [] }; /** Fallen trunks, in lengths laid end to end. */ private lain: Plant[] = [];
-  constructor(rand: () => number) { this.r = rand; field.soft = (x, z, y) => this.soft(x, z, y); field.round = round; field.litter = LITTER; this.solids(); for (const q of WOOD.ramps) if (q.w < 4) buttress(this.at(bark, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q); else incline(this.at(earth, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q, LOOK[q.form]!); this.terrain(); this.shafts(); this.crowned(); this.mouth(); for (const c of this.cells.values()) if (c.m.tris) this.add(new Mesh(c.m.build(), c.mat), c.mat !== earth && !c.small, c.small ? 62 : Infinity); this.trees(); }
+  constructor(rand: () => number) {
+    this.r = rand; field.soft = (x, z, y) => this.soft(x, z, y); field.round = round; field.litter = LITTER;
+    this.solids();
+    for (const q of WOOD.ramps) if (q.w < 4) buttress(this.at(bark, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q); else incline(this.at(earth, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q, LOOK[q.form]!);
+    this.shafts(); this.crowned(); this.mouth();
+    this.root.userData.ready = this.finish();
+  }
+  private async finish() {
+    await this.terrain();
+    let slice = performance.now();
+    for (const c of this.cells.values()) {
+      if (c.m.tris) this.add(new Mesh(c.m.build(), c.mat), c.mat !== earth && !c.small, c.small ? 62 : Infinity);
+      if (performance.now() - slice > 12) { await yieldSlice(); slice = performance.now(); }
+    }
+    await this.trees();
+  }
   /** `small`: things too slight to be missed far off or to throw a shadow worth its cost. */
   private at(mat: Material, x: number, z: number, small = false) { if (this.into) return this.into; const i = Math.round(x / CELL), j = Math.round(z / CELL), k = `${mat.id}:${i}:${j}:${small}`; let c = this.cells.get(k); if (!c) this.cells.set(k, c = { m: new Mesher(), mat, x: i * CELL, z: j * CELL, small }); return c.m; }
   private add(o: Mesh | InstancedMesh, cast: boolean, reach = Infinity) { o.castShadow = cast; o.receiveShadow = true; const s = o instanceof InstancedMesh ? (o.computeBoundingSphere(), o.boundingSphere!) : o.geometry.boundingSphere!; let side = 0; if (!(o instanceof InstancedMesh)) { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox!; side = Math.max(b.min.x, -b.max.x); } this.parts.push({ o, x: s.center.x, z: s.center.z, r: s.radius, reach, side }); this.root.add(o); }
@@ -120,14 +138,14 @@ export class Land {
   private rim = WOOD.forms.filter(f => f.form === 'thicket' || f.form === 'bank').flatMap(({ s }) => { const at = this.local(s), n = Math.ceil(Math.max(s.h.x, s.h.z) / 12), out: P3[] = []; for (let i = -n; i <= n; i++) { const u = i / n; out.push(at(s.h.x > s.h.z ? u * s.h.x : 0, 0, s.h.x > s.h.z ? 0 : u * s.h.z)); } const y = s.c.y + s.h.y; return out.map(p => [p[0], y - 9, p[2]] as P3); });
   private play = PLAY;
   /** Signed distance to the nearest walkable footprint, and its height. */
-  private near(x: number, z: number) { let d = Infinity, y = 0; for (const s of this.play) { const dx = x - s.c.x, dz = z - s.c.z; if (Math.abs(dx) > 90 || Math.abs(dz) > 90) continue; const c = Math.cos(s.yaw), n = Math.sin(s.yaw), e = Math.hypot(Math.max(0, Math.abs(dx * c - dz * n) - s.h.x), Math.max(0, Math.abs(dx * n + dz * c) - s.h.z)), t = s.c.y + s.h.y; if (e < d - 0.01 || e < 0.01 && d < 0.01 && t < y) { d = e; y = t; } } return { d, y }; }
+  private near(x: number, z: number) { let d = Infinity, y = 0; for (const p of PLAY_FAST) { const s = p.s, dx = x - s.c.x, dz = z - s.c.z; if (Math.abs(dx) > 90 || Math.abs(dz) > 90) continue; const e = Math.hypot(Math.max(0, Math.abs(dx * p.cos - dz * p.sin) - s.h.x), Math.max(0, Math.abs(dx * p.sin + dz * p.cos) - s.h.z)); if (e < d - 0.01 || e < 0.01 && d < 0.01 && p.top < y) { d = e; y = p.top; } } return { d, y }; }
   /** Height of the ways about here, each counting for more the nearer it is, so that the land between two of them slopes and does not step. */
-  private about(x: number, z: number) { let a = 0, w = 0; for (const s of this.play) { const dx = x - s.c.x, dz = z - s.c.z; if (Math.abs(dx) > 90 || Math.abs(dz) > 90) continue; const c = Math.cos(s.yaw), n = Math.sin(s.yaw), e = Math.hypot(Math.max(0, Math.abs(dx * c - dz * n) - s.h.x), Math.max(0, Math.abs(dx * n + dz * c) - s.h.z)), q = 1 / (e + 0.1) ** 4; a += (s.c.y + s.h.y) * q; w += q; } return a / w; }
+  private about(x: number, z: number) { let a = 0, w = 0; for (const p of PLAY_FAST) { const s = p.s, dx = x - s.c.x, dz = z - s.c.z; if (Math.abs(dx) > 90 || Math.abs(dz) > 90) continue; const e = Math.hypot(Math.max(0, Math.abs(dx * p.cos - dz * p.sin) - s.h.x), Math.max(0, Math.abs(dx * p.sin + dz * p.cos) - s.h.z)), q = 1 / (e + 0.1) ** 4; a += p.top * q; w += q; } return a / w; }
   private height(x: number, z: number) {
     let a = 0, w = 0; for (const p of this.rim) { const q = 1 / ((p[0] - x) ** 2 + (p[2] - z) ** 2 + 30) ** 1.6; a += p[1] * q; w += q; }
     const wild = a / w + fbm(x * 0.03, 0, z * 0.03) * 7, n = this.near(x, z), k = Math.min(1, Math.max(0, (n.d - 4) / 14)); let y = n.d === Infinity ? wild : Math.min(wild, (n.y - 15) * (1 - k) + (wild + 1) * k);
     // A bank is the cut edge of a hillside, not a wall: behind it the land stands as high as its brink, and goes on up. Nothing of it comes nearer the way than the bank's own back.
-    const way = n.d > 2.7 && n.d < 40 ? this.offWay(x, z) : 0; if (way > 7.2) { let e = 1e9, top = 0; for (const { s, form } of WOOD.forms) { if (form !== 'bank') continue; const dx = x - s.c.x, dz = z - s.c.z; if (Math.abs(dx) > 60 || Math.abs(dz) > 60) continue; const c = Math.cos(s.yaw), q = Math.sin(s.yaw), l = Math.hypot(Math.max(0, Math.abs(dx * c - dz * q) - s.h.x), Math.max(0, Math.abs(dx * q + dz * c) - s.h.z)); if (l < e) { e = l; top = s.c.y + s.h.y; } } if (e < 34) { const f = Math.max(0, (e - 12) / 22), hill = Math.min(top - 0.5 + e * 0.16 + fbm(x * 0.07, 4, z * 0.07) * 2.2 * Math.min(1, Math.max(0, e - 4) / 14), this.about(x, z) - 0.6 + Math.min(4, (n.d - 2.7) * 0.95) + n.d * 0.2); y = Math.max(y, (hill * (1 - f * f) + y * f * f - y) * Math.min(1, (way - 7.2) / 1.8) + y); } }
+    const way = n.d > 2.7 && n.d < 40 ? this.offWay(x, z) : 0; if (way > 7.2) { let e = 1e9, top = 0; for (const b of BANKS_FAST) { const s = b.s, dx = x - s.c.x, dz = z - s.c.z; if (Math.abs(dx) > 60 || Math.abs(dz) > 60) continue; const l = Math.hypot(Math.max(0, Math.abs(dx * b.cos - dz * b.sin) - s.h.x), Math.max(0, Math.abs(dx * b.sin + dz * b.cos) - s.h.z)); if (l < e) { e = l; top = b.top; } } if (e < 34) { const f = Math.max(0, (e - 12) / 22), hill = Math.min(top - 0.5 + e * 0.16 + fbm(x * 0.07, 4, z * 0.07) * 2.2 * Math.min(1, Math.max(0, e - 4) / 14), this.about(x, z) - 0.6 + Math.min(4, (n.d - 2.7) * 0.95) + n.d * 0.2); y = Math.max(y, (hill * (1 - f * f) + y * f * f - y) * Math.min(1, (way - 7.2) / 1.8) + y); } }
     return y;
   }
   /** The height the hillsides are drawn at, between the points where they are cut. */
@@ -135,9 +153,13 @@ export class Land {
   private drawn(x: number, z: number) { const q = 1.75, i = Math.floor(x / q), j = Math.floor(z / q), u = x / q - i, v = z / q - j, at = (a: number, b: number) => { const k = `${a}:${b}`; let y = this.cut.get(k); if (y === undefined) this.cut.set(k, y = this.height(a * q, b * q)); return y; }; return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v; }
   /** Metres from the line the traveller takes. */
   private offWay(x: number, z: number) { let d = Infinity; const R = WOOD.route; for (let i = 1; i < R.length; i++) { const a = R[i - 1], b = R[i], ux = b.x - a.x, uz = b.z - a.z, l = ux * ux + uz * uz, t = l ? Math.max(0, Math.min(1, ((x - a.x) * ux + (z - a.z) * uz) / l)) : 0; d = Math.min(d, Math.hypot(a.x + ux * t - x, a.z + uz * t - z)); } return d; }
-  private terrain() {
-    const T = 42; for (let gz = -18; gz < 5; gz++) for (let gx = -6; gx < 6; gx++) { const mx = gx * T + 14 + T / 2, mz = gz * T + T / 2, C = this.near(mx, mz).d < 34 && WOOD.forms.some(f => f.form === 'bank' && Math.abs(f.s.c.x - mx) < 48 && Math.abs(f.s.c.z - mz) < 48) ? 24 : 12, S = T / C;
-      const x0 = gx * S * C + 14, z0 = gz * S * C; this.at(earth, x0 + S * C / 2, z0 + S * C / 2).surf(C, C, (u, v) => { const x = x0 + u * S * C, z = z0 + (1 - v) * S * C; return [x, this.height(x, z), z]; }, (_u, _v, p) => [noise(p[0] * 0.1, 0, p[2] * 0.1) > 0 ? 0xc8a0c0 : 0xb0b0a0, 0.9]);
+  private async terrain() {
+    const T = 42; let slice = performance.now();
+    for (let gz = -18; gz < 5; gz++) {
+      for (let gx = -6; gx < 6; gx++) { const mx = gx * T + 14 + T / 2, mz = gz * T + T / 2, C = this.near(mx, mz).d < 34 && BANKS_FAST.some(f => Math.abs(f.s.c.x - mx) < 48 && Math.abs(f.s.c.z - mz) < 48) ? 24 : 12, S = T / C;
+        const x0 = gx * S * C + 14, z0 = gz * S * C; this.at(earth, x0 + S * C / 2, z0 + S * C / 2).surf(C, C, (u, v) => { const x = x0 + u * S * C, z = z0 + (1 - v) * S * C; return [x, this.height(x, z), z]; }, (_u, _v, p) => [noise(p[0] * 0.1, 0, p[2] * 0.1) > 0 ? 0xc8a0c0 : 0xb0b0a0, 0.9]);
+      }
+      if (performance.now() - slice > 12) { await yieldSlice(); slice = performance.now(); }
     }
   }
   /** Trunks that stand in the open floor: x, z, half their width. */
@@ -181,12 +203,13 @@ export class Land {
   private soft(x: number, z: number, y: number) { for (const s of this.open) { const top = s.c.y + s.h.y; if (Math.abs(top - y) > 0.5) continue; const ex = s.h.x - Math.abs(x - s.c.x), ez = s.h.z - Math.abs(z - s.c.z); if (ex > 0 && ez > 0) { const l = this.lie(s, x, z, Math.min(ex, ez)); return { up: l.y, wet: l.wet }; } } return null; }
   /** What the wood repeats, set out now and drawn once the scans are here. */
   readonly beds = new Beds();
-  private trees() {
+  private async trees() {
     const r = this.r, oak: Plant[][] = [[], []], great: Plant[][] = [[], [], [], []], /** Whole trees as pictures. */ far: Plant[][] = [[], [], [], []], bramble: Plant[][] = [[], [], [], []], pole: Plant[][] = [[], [], [], []], w = (n: number) => (r() - 0.5) * n;
-    for (let z = -640; z < 170; z += 8.5) for (let x = -120; x < 170; x += 8.5) {
+    let slice = performance.now(); const tick = async () => { if (performance.now() - slice > 12) { await yieldSlice(); slice = performance.now(); } };
+    for (let z = -640; z < 170; z += 8.5) { for (let x = -120; x < 170; x += 8.5) {
       const px = x + w(7), pz = z + w(7), { d, y: py } = this.near(px, pz); if (d < 5 || d > 62) continue; const y = this.height(px, pz), high = y > 48; if (d < 13 && py > y + 5) continue; // no crown across a high path
       if (high && r() < 0.75 || pz < -538 || pz < -30 && pz > -640 && Math.abs(px) < 16 - pz * 0.02 && y < 20 && pz > -110) continue; const s = 0.62 + r() ** 2 * 0.6; if (d > (pz > -95 && px > -40 ? 20 : 9)) far[Math.floor(r() * 4)].push({ x: px, y: y - 0.25, z: pz, s: 27 * s, yaw: 0 }); if (d > 9 && d < 40) for (let j = 0; j < 2; j++) { const x = px + w(8), z = pz + w(8); if (this.near(x, z).d > 6) pole[Math.floor(r() * 4)].push({ x, y: this.height(x, z) - 0.3, z, s: 15 + r() * 9, yaw: 0 }); } else great[Math.floor(r() * 3)].push({ x: px, y: y - 0.1, z: pz, s, yaw: r() * 6.28, tilt: w(0.09), roll: w(0.09) });
-    }
+    } await tick(); }
     this.live.forEach((s, i) => { let foot = s.c.y - s.h.y; for (const q of WOOD.forms) if (q.form !== 'giant' && q.form !== 'thicket' && q.form !== 'water') { const t = q.s.c.y + q.s.h.y; if (t > foot && t < foot + 4 && Math.abs(q.s.c.x - s.c.x) < q.s.h.x && Math.abs(q.s.c.z - s.c.z) < q.s.h.z) foot = t; } oak[i % 2].push({ x: s.c.x, y: foot - 0.04, z: s.c.z, s: Math.max(s.h.x, s.h.z) / 1.45, yaw: r() * 6.28 }); });
     // Lean trees stand in the thorns, close enough to shut the sky.
     const thorn: Plant[][] = [[], []]; this.walls.forEach((p, i) => { thorn[i % 2].push({ x: p.x, y: p.y - 0.1, z: p.z, s: 1.1 + r() * 0.45, yaw: p.yaw }); if (i % 3 === 0 && p.h > 7) far[Math.floor(r() * 4)].push({ x: p.x + w(0.6), y: p.y - 0.3, z: p.z + w(0.6), s: 8 + r() ** 2 * 9, yaw: 0 }); if (p.h > 5) bramble[Math.floor(r() * 4)].push({ x: p.x + w(1), y: p.y - 0.1, z: p.z + w(1), s: 2.6 + r() * 1.9, yaw: 0 }); });
@@ -236,18 +259,19 @@ export class Land {
         one(rock).push({ x: p[0], y: top - 0.1 - k * (0.5 + q() * 0.2), z: p[2], s: k, yaw: q() * 6.28, tilt: (q() - 0.5) * 0.7, roll: (q() - 0.5) * 0.7 });
       } } } }
     // Hillsides hard by the way: fern, stone and dead wood, thick enough that no bare slope is seen from it.
-    for (let z = -590; z < 20; z += 1.6) for (let x = -112; x < -24; x += 1.6) { const px = x + w(1.6), pz = z + w(1.6), way = this.offWay(px, pz); if (way < 7.3 || way > 17 || this.near(px, pz).d < 1) continue; const y = this.height(px, pz), k = r(), n = noise(px * 0.2, 5, pz * 0.2); if (y < -12 || k > 0.62 + n * 0.3) continue; if (k < 0.3) one(fern).push({ x: px, y: y - 0.05, z: pz, s: 0.8 + r() * 1.1, yaw: r() * 6.28, tilt: w(0.5), roll: w(0.5) }); else if (k < 0.42) one(rock).push({ x: px, y: y - 0.12, z: pz, s: 0.15 + r() ** 2 * 0.7, yaw: r() * 6.28, tilt: w(0.7), roll: w(0.7) }); else if (k < 0.5) one(branch).push({ x: px, y: y + 0.03, z: pz, s: 0.8 + r(), yaw: r() * 6.28, tilt: w(0.5), roll: w(0.5) }); else one(weed).push({ x: px, y: y - 0.05, z: pz, s: 0.5 + r() * 0.6, yaw: r() * 6.28 }); }
+    await tick();
+    for (let z = -590; z < 20; z += 1.6) { for (let x = -112; x < -24; x += 1.6) { const px = x + w(1.6), pz = z + w(1.6), way = this.offWay(px, pz); if (way < 7.3 || way > 17 || this.near(px, pz).d < 1) continue; const y = this.height(px, pz), k = r(), n = noise(px * 0.2, 5, pz * 0.2); if (y < -12 || k > 0.62 + n * 0.3) continue; if (k < 0.3) one(fern).push({ x: px, y: y - 0.05, z: pz, s: 0.8 + r() * 1.1, yaw: r() * 6.28, tilt: w(0.5), roll: w(0.5) }); else if (k < 0.42) one(rock).push({ x: px, y: y - 0.12, z: pz, s: 0.15 + r() ** 2 * 0.7, yaw: r() * 6.28, tilt: w(0.7), roll: w(0.7) }); else if (k < 0.5) one(branch).push({ x: px, y: y + 0.03, z: pz, s: 0.8 + r(), yaw: r() * 6.28, tilt: w(0.5), roll: w(0.5) }); else one(weed).push({ x: px, y: y - 0.05, z: pz, s: 0.5 + r() * 0.6, yaw: r() * 6.28 }); } await tick(); }
     // Where such a hillside is steep the earth has slid off it, and it is rock.
-    for (let z = -590; z < 20; z += 1.5) for (let x = -112; x < -24; x += 1.5) {
+    for (let z = -590; z < 20; z += 1.5) { for (let x = -112; x < -24; x += 1.5) {
       const px = x + w(1), pz = z + w(1), way = this.offWay(px, pz); if (way < 6.6 || way > 14 || this.near(px, pz).d < 0.2) continue; const gx = this.drawn(px + 0.5, pz) - this.drawn(px - 0.5, pz), gz = this.drawn(px, pz + 0.5) - this.drawn(px, pz - 0.5), S = Math.hypot(gx, gz); if (S < 0.55 || r() > S) continue;
       // The steeper, the more of them it takes, one over another.
       for (let i = 0, n = Math.max(1, Math.round(S * 0.65)); i < n; i++) { const t = ((i + 0.5) / n - 0.5) * 1.5, X = px + gx / S * t, Z = pz + gz / S * t, y = this.drawn(X, Z); if (y > -14) slabs.push({ x: X, y, z: Z, gx, gz, s: 0.75 + r() * 0.45, out: 0.7 }); }
-    }
+    } await tick(); }
     // Behind the high places in the east the hill is cut sheer, and stands over them: that is rock too, seen from right across the floor.
-    for (let z = -470; z < -170; z += 1.6) for (let x = 24; x < 150; x += 1.6) {
+    for (let z = -470; z < -170; z += 1.6) { for (let x = 24; x < 150; x += 1.6) {
       const px = x + w(1.2), pz = z + w(1.2), n = this.near(px, pz); if (n.d < 0.4 || n.d > 11) continue; const gx = (this.drawn(px + 1.5, pz) - this.drawn(px - 1.5, pz)) / 3, gz = (this.drawn(px, pz + 1.5) - this.drawn(px, pz - 1.5)) / 3, S = Math.hypot(gx, gz), y = this.drawn(px, pz); if (S < 0.9 || y < Math.min(n.y, 20) - 2) continue;
       const g = Math.min(1, 2.4 / S); slabs.push({ x: px, y, z: pz, gx: gx * g, gz: gz * g, s: 1 + r() * 0.5, out: 0.7, afar: true });
-    }
+    } await tick(); }
     // Under each giant its sculpted foot, a little sunk, for a skin of earth lies between the roots.
     const feet = oak.flat().map(p => ({ ...p, y: p.y - 0.06 * p.s })), stood = (l: Solid[], size: (s: Solid) => number, sink: number): Plant[] => l.map(s => ({ x: s.c.x, y: (this.stand(s.c.x, s.c.z) ?? s.c.y - s.h.y + 0.4) - sink, z: s.c.z, s: size(s), yaw: r() * 6.28 }));
     const twisted = stood(this.stood.twisted, s => s.h.x / 1.4, 0.15), snag = stood(this.stood.snag, s => s.h.x / 1.15, 0.12), stones: Plant[][] = [[], [], []]; stood(this.stood.boulder, s => s.h.x / 0.95, 0.12).forEach((p, i) => stones[i % 3].push(p));
@@ -274,19 +298,22 @@ export class Land {
     // Either end of an incline is a broken edge too, where the way leaps a gap.
     for (const q of WOOD.ramps) if (q.w >= 9) for (const e of [0, 1]) { const [x, y, z] = this.on(q, 0, e ? Math.hypot(q.b[0] - q.a[0], q.b[2] - q.a[2]) - 0.7 : 0.7); void y; this.dress.push({ s: { id: 'end', c: { x, y: (e ? q.b : q.a)[1] - 0.04 - q.h / 2 - 2, z }, h: { x: q.w / 2, y: q.h / 2 + 2, z: 0.7 }, yaw: Math.atan2(q.b[0] - q.a[0], q.b[2] - q.a[2]) }, held: true, earth: false }); }
     const crags = new Crags(this.dress, WOOD.forms, (x, z) => this.height(x, z), r); this.root.add(crags.root); this.beds.also.push(crags); crags.lay(slabs, r);
-    this.root.userData.ready = Promise.all([loadKit(), loadCrags(), cutter.ready]).then(([{ shapes: k }, panels]) => { crags.fill(panels);
-      /* His way goes up among the boughs of the great trees, and the lens a metre from them. From the middle distance their own near shape, thinned; the kit's far ones break into shards. */ for (const n of [...k.keys()]) if (/^tree\d+c?-near$/.test(n) && !k.get(n)!.userData.round) { const g = sound(k.get(n)!), o = rounded(g); o.userData.round = true; k.set(n.replace('near', 'far'), coarse(g, 0.45)); k.set(n, o); }
-      for (const [n, g] of brakes) k.set(n, g); if (k.size < 9) return; /* Cut from the near shape, for the kit's own far ones break into flat shards; it throws the shadow too, and must fit what it falls on. */ for (const n of ['oakfoot', 'oaklog', 'twisted', 'snag', 'oakstump']) k.set(`${n}-far`, coarse(k.get(`${n}-near`)!, 0.35)); thorn.forEach((l, i) => this.beds.plant(l, { near: `thorn${i}-near`, far: `thorn${i}-far`, swap: 10, reach: 40 }, k)); great.forEach((l, i) => this.beds.plant(l, { near: `tree${i}-near`, far: `tree${i}-far`, swap: 22, dim: `tree${i}-dim`, fade: 32, reach: 110, shade: 'far' }, k, leaves[i], gaps[i]));
-      bares().forEach(([n, g], i) => { k.set(n, g); this.beds.plant([far, bramble, pole][i >> 2][i % 4], { near: n, reach: i < 4 ? 130 : i < 8 ? 60 : 90, face: true }, k); });
-      oak.forEach((l, i) => this.beds.plant(l, { near: `tree${i}c-near`, far: `tree${i}c-far`, swap: 22, reach: 110, shade: 'far' }, k, leaves[i], gaps[i])); this.beds.plant(feet, { near: 'oakfoot-near', far: 'oakfoot-far', swap: 90, steady: true, reach: 110, shade: 'near' }, k);
-      this.beds.plant(this.lain, { near: 'oaklog-near', far: 'oaklog-far', swap: 70, steady: true, reach: 90, shade: 'near' }, k); this.beds.plant(twisted, { near: 'twisted-near', far: 'twisted-far', swap: 70, steady: true, reach: 90, shade: 'near' }, k); this.beds.plant([...snag, ...torn], { near: 'snag-near', far: 'snag-far', swap: 60, steady: true, reach: 70, shade: 'near' }, k); stones.forEach((l, i) => this.beds.plant(l, { near: `boulder${i}-near`, far: `boulder${i}-far`, swap: 18, reach: 60, shade: 'far' }, k));
-      bracken.forEach((l, i) => { k.set(`bracken${i}`, k.get(['fern1', 'fern2', 'fern0'][i])!); k.set(`bracken${i}-far`, coarse(k.get(['fern1', 'fern2', 'fern0'][i])!, 0.3)); this.beds.plant(l, { near: `bracken${i}`, far: `bracken${i}-far`, swap: 11, reach: 60, shade: 'far' }, k); });
-      fern.forEach((l, i) => { const n = i % 2 ? 'fern0' : 'fern3'; if (!k.has(`${n}-far`)) k.set(`${n}-far`, coarse(k.get(n)!, 0.45)); this.beds.plant(l, { near: `fern${i}`, far: `${n}-far`, swap: 9, reach: 34 }, k); }); weed.forEach((l, i) => { k.set(`weed${i}-far`, coarse(k.get(`weed${i}`)!, 0.4)); this.beds.plant(l, { near: `weed${i}`, far: `weed${i}-far`, swap: 7, reach: 28 }, k); }); /* The third scan is a squared block: small and alone among leaves it looks like a box. */ rock[0].push(...rock[2].filter(p => p.s < 0.3)); rock[2] = rock[2].filter(p => p.s >= 0.3); rock.forEach((l, i) => { k.set(`rock${i}-far`, coarse(k.get(`rock${i}`)!, 0.5)); this.beds.plant(l, { near: `rock${i}`, far: `rock${i}-far`, swap: 16, reach: 42, bySize: true }, k); }); branch.forEach((l, i) => this.beds.plant(l, { near: `branch${i}`, reach: 26 }, k));
-      fall.forEach((l, i) => this.beds.plant(l, { near: `fall${i}-near`, far: `fall${i}-far`, swap: 4.5, reach: 17, low: true }, k)); grass.forEach((l, i) => { k.set(`grass${i}-far`, coarse(k.get(`grass${i}`)!, 0.4)); this.beds.plant(l, { near: `grass${i}`, far: `grass${i}-far`, swap: 5.5, reach: 12, low: true }, k); }); sprout.forEach((l, i) => { k.set(`sprout${i}-far`, coarse(k.get(`sprout${i}`)!, 0.4)); this.beds.plant(l, { near: `sprout${i}`, far: `sprout${i}-far`, swap: 4.5, reach: 9, low: true }, k); });
-      // The figure is cut nearly level 2.9 high; whatever is left of it goes down into water or earth.
-      for (const s of this.stood.stump) { const k = s.h.x / 0.98, tall = Math.max(1, (2 * s.h.y + 0.2) / (2.91 * k)); stump.push({ x: s.c.x, y: s.c.y + s.h.y - 2.91 * k * tall, z: s.c.z, s: k, tall, yaw: s.c.x * 7.3 + s.c.z }); }
-      this.beds.plant(stump, { near: 'oakstump-near', far: 'oakstump-far', swap: 60, steady: true, reach: 110, shade: 'near' }, k); this.beds.plant(trunk, { near: 'trunk', reach: 45, shade: 'self' }, k);
-    });
+    const [{ shapes: k }, panels] = await Promise.all([loadKit(), loadCrags(), cutter.ready]);
+    await yieldSlice(); crags.fill(panels); await yieldSlice();
+    /* His way goes up among the boughs of the great trees, and the lens a metre from them. From the middle distance their own near shape, thinned; the kit's far ones break into shards. */ for (const n of [...k.keys()]) if (/^tree\d+c?-near$/.test(n) && !k.get(n)!.userData.round) { const g = sound(k.get(n)!), o = rounded(g); o.userData.round = true; k.set(n.replace('near', 'far'), coarse(g, 0.45)); k.set(n, o); await yieldSlice(); }
+    for (const [n, g] of brakes) k.set(n, g); if (k.size < 9) return; /* Cut from the near shape, for the kit's own far ones break into flat shards; it throws the shadow too, and must fit what it falls on. */ for (const n of ['oakfoot', 'oaklog', 'twisted', 'snag', 'oakstump']) { k.set(`${n}-far`, coarse(k.get(`${n}-near`)!, 0.35)); await yieldSlice(); } thorn.forEach((l, i) => this.beds.plant(l, { near: `thorn${i}-near`, far: `thorn${i}-far`, swap: 10, reach: 40 }, k)); great.forEach((l, i) => this.beds.plant(l, { near: `tree${i}-near`, far: `tree${i}-far`, swap: 22, dim: `tree${i}-dim`, fade: 32, reach: 110, shade: 'far' }, k, leaves[i], gaps[i]));
+    await yieldSlice();
+    bares().forEach(([n, g], i) => { k.set(n, g); this.beds.plant([far, bramble, pole][i >> 2][i % 4], { near: n, reach: i < 4 ? 130 : i < 8 ? 60 : 90, face: true }, k); });
+    oak.forEach((l, i) => this.beds.plant(l, { near: `tree${i}c-near`, far: `tree${i}c-far`, swap: 22, reach: 110, shade: 'far' }, k, leaves[i], gaps[i])); this.beds.plant(feet, { near: 'oakfoot-near', far: 'oakfoot-far', swap: 90, steady: true, reach: 110, shade: 'near' }, k);
+    this.beds.plant(this.lain, { near: 'oaklog-near', far: 'oaklog-far', swap: 70, steady: true, reach: 90, shade: 'near' }, k); this.beds.plant(twisted, { near: 'twisted-near', far: 'twisted-far', swap: 70, steady: true, reach: 90, shade: 'near' }, k); this.beds.plant([...snag, ...torn], { near: 'snag-near', far: 'snag-far', swap: 60, steady: true, reach: 70, shade: 'near' }, k); stones.forEach((l, i) => this.beds.plant(l, { near: `boulder${i}-near`, far: `boulder${i}-far`, swap: 18, reach: 60, shade: 'far' }, k));
+    await yieldSlice();
+    bracken.forEach((l, i) => { k.set(`bracken${i}`, k.get(['fern1', 'fern2', 'fern0'][i])!); k.set(`bracken${i}-far`, coarse(k.get(['fern1', 'fern2', 'fern0'][i])!, 0.3)); this.beds.plant(l, { near: `bracken${i}`, far: `bracken${i}-far`, swap: 11, reach: 60, shade: 'far' }, k); });
+    fern.forEach((l, i) => { const n = i % 2 ? 'fern0' : 'fern3'; if (!k.has(`${n}-far`)) k.set(`${n}-far`, coarse(k.get(n)!, 0.45)); this.beds.plant(l, { near: `fern${i}`, far: `${n}-far`, swap: 9, reach: 34 }, k); }); weed.forEach((l, i) => { k.set(`weed${i}-far`, coarse(k.get(`weed${i}`)!, 0.4)); this.beds.plant(l, { near: `weed${i}`, far: `weed${i}-far`, swap: 7, reach: 28 }, k); }); /* The third scan is a squared block: small and alone among leaves it looks like a box. */ rock[0].push(...rock[2].filter(p => p.s < 0.3)); rock[2] = rock[2].filter(p => p.s >= 0.3); rock.forEach((l, i) => { k.set(`rock${i}-far`, coarse(k.get(`rock${i}`)!, 0.5)); this.beds.plant(l, { near: `rock${i}`, far: `rock${i}-far`, swap: 16, reach: 42, bySize: true }, k); }); branch.forEach((l, i) => this.beds.plant(l, { near: `branch${i}`, reach: 26 }, k));
+    await yieldSlice();
+    fall.forEach((l, i) => this.beds.plant(l, { near: `fall${i}-near`, far: `fall${i}-far`, swap: 4.5, reach: 17, low: true }, k)); grass.forEach((l, i) => { k.set(`grass${i}-far`, coarse(k.get(`grass${i}`)!, 0.4)); this.beds.plant(l, { near: `grass${i}`, far: `grass${i}-far`, swap: 5.5, reach: 12, low: true }, k); }); sprout.forEach((l, i) => { k.set(`sprout${i}-far`, coarse(k.get(`sprout${i}`)!, 0.4)); this.beds.plant(l, { near: `sprout${i}`, far: `sprout${i}-far`, swap: 4.5, reach: 9, low: true }, k); });
+    // The figure is cut nearly level 2.9 high; whatever is left of it goes down into water or earth.
+    for (const s of this.stood.stump) { const k = s.h.x / 0.98, tall = Math.max(1, (2 * s.h.y + 0.2) / (2.91 * k)); stump.push({ x: s.c.x, y: s.c.y + s.h.y - 2.91 * k * tall, z: s.c.z, s: k, tall, yaw: s.c.x * 7.3 + s.c.z }); }
+    this.beds.plant(stump, { near: 'oakstump-near', far: 'oakstump-far', swap: 60, steady: true, reach: 110, shade: 'near' }, k); this.beds.plant(trunk, { near: 'trunk', reach: 45, shade: 'self' }, k);
   }
   /** The mouth of the deep and savage way: leaning stones round a dark with no back wall. */
   private mouth() {

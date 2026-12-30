@@ -32,7 +32,7 @@ export class Eye {
   }
   /** After the picture: takes in what was seen. */
   adapt(r: WebGPURenderer) { const old = r.getRenderTarget(); r.setRenderTarget(this.a); this.quad.render(r); r.setRenderTarget(old); this.now.value = this.a.texture; this.was.value = this.a.texture; [this.a, this.b] = [this.b, this.a]; }
-  dispose() { this.a.dispose(); this.b.dispose(); (this.quad.material as NodeMaterial).dispose(); }
+  dispose() { this.a.dispose(); this.b.dispose(); (this.quad.material as NodeMaterial).dispose(); this.quad.dispose(); }
 }
 
 /** Light standing in the air: marches each ray through the sun's own shadow map and the cloud pattern, at quarter resolution. */
