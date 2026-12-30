@@ -45,13 +45,13 @@ WHO = {'leg': LEG, 'trunk': TRUNK, 'face-red': HEAD | dict(marks=face((-.103, .0
 # The three in his mouths (34.61-67), in the measures of body-mouth.ts: the origin where the lip bears him, +Z out of the mouth. Judas has his head inside and his back up; the others hang by the feet.
 MAN = dict(tris=15000, grain=560, light=1)
 WHO |= {'man-red': MAN | dict(turn=((-1, 0, 0), (0, 0, -1), (0, -1, 0)), tall=1.95, at=(0, .12, -.02)), 'man-pale': MAN | dict(turn=((-1, 0, 0), (0, -1, 0), (0, 0, 1)), tall=1.95, at=(0, -.5, .22)), 'man-black': MAN | dict(turn=((0, .35, -.937), (0, -.937, -.35), (-1, 0, 0)), tall=1.95, at=(-.1, -.48, .4))}
-def fitted(wide, high, long, sink=.25):
-    """A piece of land to the size the rules have it: so wide, so high over the ice and so long, its foot `sink` metres under."""
-    def put(v): lo, hi = v.min(0), v.max(0); return (v - lo) / (hi - lo) * (wide, high + sink, long) - (wide / 2, sink, long / 2)
+def fitted(wide, high, long, sink=.25, along=0):
+    """A piece of land to the size the rules have it: so wide, so high over the ice and so long, its foot `sink` metres under, moved on `along`."""
+    def put(v): lo, hi = v.min(0), v.max(0); return ((v - lo) / (hi - lo) * (wide, high + sink, long) - (wide / 2, sink, long / 2 - along)).astype(np.float32)
     return put
-# The land that fled him, caught on the little ball (34.121-126), in the measures of src/sim/guardians/emperor/land.ts.
-LAND = dict(tall=1, tris=26000, grain=900)
-WHO |= {'land-back': LAND, 'land-whirl': LAND, 'land-wave': LAND, 'land-arch': LAND, 'land-tor': LAND, 'land-stack': LAND}
+# The land that fled him, caught on the little ball (34.121-126), in the measures of src/sim/guardians/emperor/land.ts. After a bake: node tools/assets/ground.mjs.
+LAND = dict(tall=1, tris=14000, grain=800); ASIDE = ((0, 0, -1), (0, 1, 0), (1, 0, 0)); FROM_ABOVE = ((1, 0, 0), (0, 0, 1), (0, -1, 0))   # its length laid along z; grown from a picture taken from overhead
+WHO |= {'land-back': LAND | dict(turn=ASIDE, mend=fitted(5.2, 1.25, 11.6)), 'land-whirl': LAND | dict(turn=FROM_ABOVE, mend=fitted(9.6, 3.1, 9.6)), 'land-wave': LAND | dict(mend=fitted(10.6, 3.1, 8.4)), 'land-arch': LAND | dict(turn=ASIDE, mend=fitted(4.4, 4.3, 14)), 'land-tor': LAND | dict(turn=FROM_ABOVE, mend=fitted(7, 3, 11.2, along=2.2)), 'land-stack': LAND | dict(mend=fitted(3, 5.6, 3))}
 LONG = 2.1   # grown.py's own tools think in men: whatever comes in is this long while they have it
 
 def read(path, turn=np.eye(3), n=1000):
