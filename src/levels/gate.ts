@@ -140,7 +140,7 @@ k.river(zone(32, R + 1, -112, 144, 3, 18), at(0.4, 0, 0), { slow: 1 }); k.river(
 
 export default level(k, {
   id: 'gate', title: 'The Gate and Acheron', canto: 'Canto III', mood: LIVID, spawn: at(0, 0, 160), yaw: 0, killY: -58,
-  leaps: [{ zone: zone(0, 62, -5.8, 12, 6, 4.6), to: at(0, -46, -80) }, { zone: zone(75, -2, -166.6, 10, 6, 4.8), to: at(72, R, -182) }, { zone: zone(-60, -18, -301.6, 14, 6, 4.8), to: at(-60, -50, -334) }, ...W.leaps, ...Y.leaps],
+  leaps: [{ zone: zone(0, 62, -5.8, 12, 6, 5), to: at(0, -46, -80) }, { zone: zone(75, -2, -166.6, 10, 6, 5.3), to: at(72, R, -182) }, { zone: zone(-60, -18, -301.6, 14, 6, 4.8), to: at(-60, -50, -334) }, ...W.leaps, ...Y.leaps],
   // Stops short of the climbable walls, so the flow never drags on a climb.
   winds: [...W.winds, ...C.winds, flow(-40, 104, -121, -103, 1), flow(-150, 90, -191, -173, -1), ...exposed.map(e => flow(e.x0, e.x1, e.z0, e.z1, -1, S.y))],
   // The gadflies and hornets of 3.66: they land where you will be if you do not keep moving. The oar of 3.111 does the same.
@@ -167,14 +167,17 @@ export default level(k, {
     { id: 'start', actions: [{ do: 'objective', text: 'Follow the broken road to the Gate' }, { do: 'hint', text: 'Hold sprint. Run at an edge and you will leap it' }] },
     { id: 'half', zone: zone(0, 10, 81, 12, 4, 12), actions: [{ do: 'checkpoint' }] },
     { id: 'plaza', zone: zone(0, 1, 30, 52, 4, 22), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'gate.inscription' }, { do: 'objective', text: 'Climb the Gate' }, { do: 'hint', text: 'There is no floor beyond the doors. The way in is over the words' }] },
+    { id: 'plaza-after', after: 'gate.inscription', delay: 1.5, actions: [{ do: 'talk', id: 'gate.place' }] },
     { id: 'doors', zone: zone(-11.2, 23, 7.5, 5, 3, 4), actions: [{ do: 'checkpoint' }] },
     { id: 'cornice', zone: zone(0, 35, 5, 52, 3, 4), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Climb the inscription' }] },
     { id: 'crown', zone: zone(0, 61, -2, 40, 3, 12), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Go through' }, { do: 'hint', text: 'Stand in the arch and jump' }] },
     { id: 'land', zone: zone(0, -45, -82, 26, 4, 24), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'gate.neutrals' }, { do: 'objective', text: 'Cross the ring of the neutrals' }] },
+    { id: 'land-after', after: 'gate.neutrals', delay: 1, actions: [{ do: 'talk', id: 'gate.ring' }] },
     { id: 'enter', zone: zone(-9, R + 1, -110, 62, 4, 18), actions: [{ do: 'strikes', id: 'hornets', on: true }, { do: 'hint', text: 'Run with them. The wasps settle on whoever stands still' }] },
     { id: 'ridge', zone: zone(89, -41, -132, 22, 4, 20), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Fight clear of the ridge' }, { do: 'hint', text: 'Parry as the blade falls, then strike' }] },
     { id: 'pair', cleared: 'first', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'pair' }] },
     { id: 'west', cleared: 'pair', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Go west along the ridge, above the running' }] },
+    { id: 'west-after', after: 'west', delay: 2, actions: [{ do: 'talk', id: 'gate.envy' }] },
     { id: 'perch', zone: zone(12, -37, -146, 5, 3, 5), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Take the hall below' }, { do: 'hint', text: 'Attack from above, before you are seen' }] },
     { id: 'hall', cleared: 'watch', actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'hall' }, { do: 'objective', text: 'Hold the floor' }] },
     { id: 'hall2', cleared: 'hall', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'hall2' }, { do: 'hint', text: 'You cannot parry the great ones. Dodge, then strike' }] },
@@ -189,7 +192,9 @@ export default level(k, {
     { id: 'against2', zone: zone(-71, S.y + 1, -218.5, 4, 4, 5), actions: [{ do: 'checkpoint' }] },
     { id: 'through', zone: zone(-13, S.y + 1, -220.5, 9, 4, 13), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Go down to the river' }] },
     { id: 'shore', zone: zone(-24, B.y + 1, -262, 40, 4, 12), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'He comes at signals. Light the three lamps in the bay to the west' }] },
+    { id: 'shore-after', after: 'shore', delay: 1, actions: [{ do: 'talk', id: 'gate.bank' }] },
     { id: 'margin', after: 'signal', zone: zone(-60, -19, -293, 14, 4, 12), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'gate.charon' }, { do: 'objective', text: 'Throw yourself from the margin' }, { do: 'hint', text: 'Stand at the end of the margin and jump' }] },
+    { id: 'margin-after', after: 'gate.charon', delay: 0.5, actions: [{ do: 'talk', id: 'gate.curse' }] },
     ...Y.triggers, ...C.triggers,
   ],
 });

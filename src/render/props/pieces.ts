@@ -8,7 +8,10 @@ import { readScan } from '../skins/scans.ts';
 
 /** Stones, trees and ironwork grown as whole figures from pictures of our own (tools/places/figure.py), one glb and two pictures each, in public/assets/places/<circle>/pieces.
  *  Each comes twice, near and far. A level names what it uses here, and its loading screen waits for them. */
-const SETS: Record<string, string[]> = { lust: ['float-a', 'float-b', 'menhir-a', 'menhir-b', 'menhir-c', 'menhir-d', 'brazier', 'arch', 'buttress', 'corner', 'wall', 'tooth-a', 'tooth-b'], violence: ['cliff-a', 'cliff-b', 'foot', 'nest'], heresy: ['tomb', 'lid', 'lid-cracked'], gate: ['relief-a', 'relief-b', 'relief-c', 'frieze-a', 'frieze-b', 'atlas-a', 'atlas-b', 'shade-a', 'shade-b', 'mourner-a', 'mourner-b', 'lust/tooth-a', 'lust/tooth-b'] };
+const SETS: Record<string, string[]> = { lust: ['float-a', 'float-b', 'menhir-a', 'menhir-b', 'menhir-c', 'menhir-d', 'brazier', 'arch', 'buttress', 'corner', 'wall', 'tooth-a', 'tooth-b'], violence: ['cliff-a', 'cliff-b', 'foot', 'nest'], heresy: ['tomb', 'lid', 'lid-cracked'],
+  /* A name with a stroke in it is another circle's stone, fetched from where that circle keeps it. */ styx: ['boat', 'mooring', 'mud', 'block', 'spikes', 'malebolge/pier1', 'malebolge/pier2', 'malebolge/masonry1', 'malebolge/masonry2', 'malebolge/galley'],
+  gate: ['relief-a', 'relief-b', 'relief-c', 'frieze-a', 'frieze-b', 'atlas-a', 'atlas-b', 'shade-a', 'shade-b', 'mourner-a', 'mourner-b', 'lust/pieces/tooth-a', 'lust/pieces/tooth-b'],
+  gluttony: ['kennel', 'heap-a', 'heap-b', 'bones', 'dead-a', 'dead-b', 'dead-c', 'dead-d', 'dead-e'] };
 interface Piece { near: BufferGeometry; far: BufferGeometry; colour: Texture; relief: Texture }
 const got = new Map<string, Piece>(), asked = new Map<string, Promise<void>>();
 type A = any; const T = TSL as unknown as Record<keyof typeof TSL, A>;
@@ -19,13 +22,12 @@ function plain(m: Mesh): BufferGeometry {
   for (const n of ['position', 'normal', 'uv', 'color']) { const a = m.geometry.getAttribute(n); if (!a) continue; const w = n === 'uv' ? 2 : 3, f = new Float32Array(a.count * w); for (let i = 0; i < a.count; i++) for (let k = 0; k < w; k++) f[i * w + k] = a.getComponent(i, k); g.setAttribute(n, new BufferAttribute(f, w)); }
   m.updateWorldMatrix(true, false); g.applyMatrix4(m.matrixWorld); g.computeBoundingBox(); g.computeBoundingSphere(); return g;
 }
-/** `lust/tooth-a`: a piece that another circle keeps. */
+/** `malebolge/pier1`, `lust/pieces/tooth-a`: a piece that another circle keeps. Out of its pieces it goes by its short name. */
 async function fetchOne(circle: string, name: string) {
-  if (name.includes('/')) [circle, name] = name.split('/') as [string, string];
-  const at = new URL(`assets/places/${circle}/pieces/${name}`, new URL(import.meta.env.BASE_URL, document.baseURI)).href, tl = new TextureLoader();
+  const at = new URL(name.includes('/') ? `assets/places/${name}` : `assets/places/${circle}/pieces/${name}`, new URL(import.meta.env.BASE_URL, document.baseURI)).href, tl = new TextureLoader();
   const [g, colour, relief] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${at}.glb`), tl.loadAsync(`${at}-c.webp`), tl.loadAsync(`${at}-n.webp`)]);
   let near: BufferGeometry | null = null, far: BufferGeometry | null = null; g.scene.traverse(o => { if ((o as Mesh).isMesh) { const own = `${o.name} ${o.parent?.name ?? ''}`; if (/-far/.test(own)) far = plain(o as Mesh); else near = plain(o as Mesh); } });
-  if (!near) throw new Error(`${name} has no mesh in it`); for (const t of [colour, relief]) { t.flipY = false; t.anisotropy = 8; } colour.colorSpace = SRGBColorSpace; got.set(name, { near, far: far ?? near, colour, relief });
+  if (!near) throw new Error(`${name} has no mesh in it`); for (const t of [colour, relief]) { t.flipY = false; t.anisotropy = 8; } colour.colorSpace = SRGBColorSpace; got.set(name.includes('/pieces/') ? name.slice(name.lastIndexOf('/') + 1) : name, { near, far: far ?? near, colour, relief });
 }
 /** Behind the loading screen. One that cannot be had is told of, and `has` then says no: draw what stood there before. */
 export function fetchPieces(circle: string | undefined, progress: (share: number) => void = () => {}): Promise<void> {

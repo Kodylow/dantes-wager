@@ -8,6 +8,7 @@ import { Many, paceOf } from '../../assets/crowd.ts';
 import { hide, join, loft, many, tag } from './east-forms.ts';
 import { fonts } from './pieces.ts';
 import { FONT } from '../../../story/malebolge/ditches.ts';
+import { KING } from '../../../story/malebolge/moments.ts';
 import { mx_noise_float } from '../../noise.ts';
 
 /** The people of the first five ditches. Shrouded, seen from above, never made a spectacle of. */
@@ -23,11 +24,11 @@ function crowd(g: BufferGeometry, m: MeshStandardNodeMaterial, n: number, place:
 /** Ditch 1. Two files, "for all upon one side ... on the other" (18.25-36), and the wielders of the lash between them. */
 export function panders(rand: Rand): Object3D {
   const d = ditch(1), root = new Group(), n = 110, w = d.x1 - d.x0 - 6, seed = Array.from({ length: n }, (_, i) => ({ x: (i >> 1) / (n / 2) * w + rand() * 1.4, z: rand() * 3.4, s: 0.92 + rand() * 0.18, p: rand() * 9 }));
-  // One file walks with us and one against us, as the lash lets them.
+  // One file walks with us and one against us, as the lash lets them. Where Jason comes (moments.ts), those of the far file who would run through the lens are left out.
   const how = (['shade/run+shade/flee', 'shade/run', 'shade/run+shade/plead', 'shade/run+shade/shun', 'shade/run+shade/weep'] as const), file = new Many(seed.map((q, i) => ({ x: 0, y: d.floor, z: 0, clip: how[(i * 7 + (i >> 2)) % how.length]!, size: q.s, yaw: i % 2 ? Math.PI / 2 : -Math.PI / 2, rate: (i % 2 ? 2.5 : 1.9) / paceOf('shade/run') })), { shadow: true, light: 1.8, end: 120 }); root.add(file.root);
-  const go = (t: number) => { seed.forEach((q, i) => { const near = i % 2 === 0, x = ((q.x + t * (near ? 1.9 : 2.5)) % w) + d.x0 + 3; file.move(i, { x: near ? x : d.x0 + d.x1 - x, z: near ? d.za - 6.5 - q.z : d.zb + 9 - q.z }); }); file.live(t); };
+  const go = (t: number, jason = false) => { seed.forEach((q, i) => { const near = i % 2 === 0, x = ((q.x + t * (near ? 1.9 : 2.5)) % w) + d.x0 + 3; const at = near ? x : d.x0 + d.x1 - x; file.move(i, { x: at, y: jason && !near && at > KING.x - 16 && at < KING.x + 14 ? d.floor - 60 : d.floor, z: near ? d.za - 6.5 - q.z : d.zb + 9 - q.z }); }); file.live(t); };
   const at = [-30, -12, 6, 24, 40], c = new Demons([3, 7, 9, 2, 5], 'whip', false);
-  c.root.userData.tick = (t: number) => { go(t); at.forEach((x, i) => { const k = (t * 0.42 + i * 0.37) % 1, up = k < 0.5 ? k * 2 : Math.max(0, 1 - (k - 0.5) * 7), s = i % 2 ? 1 : -1; c.set(i, { ...STAND, x: x + Math.sin(t * 0.3 + i) * 2, y: d.floor + 4.4, z: (d.za + d.zb) / 2 + s * 0.7, yaw: s > 0 ? Math.PI : 0, armR: -0.2 + up * 2.6, armL: -0.4, spread: 0.12 + up * 0.25, legR: 0.25, legL: -0.25, nod: 0.1, roll: up * 0.1, pitch: 0.08 * up - 0.06 }); }); c.commit(); };
+  c.root.userData.tick = (t: number, _dt?: number, _sim?: unknown, on?: { id: string } | null) => { go(t, on?.id === 'malebolge-jason'); at.forEach((x, i) => { const k = (t * 0.42 + i * 0.37) % 1, up = k < 0.5 ? k * 2 : Math.max(0, 1 - (k - 0.5) * 7), s = i % 2 ? 1 : -1; c.set(i, { ...STAND, x: x + Math.sin(t * 0.3 + i) * 2, y: d.floor + 4.4, z: (d.za + d.zb) / 2 + s * 0.7, yaw: s > 0 ? Math.PI : 0, armR: -0.2 + up * 2.6, armL: -0.4, spread: 0.12 + up * 0.25, legR: 0.25, legL: -0.25, nod: 0.1, roll: up * 0.1, pitch: 0.08 * up - 0.06 }); }); c.commit(); };
   c.root.userData.tick(0); c.settle(); root.add(c.root); return root;
 }
 /** Ditch 2. "A people smothered in a filth" (18.113). */

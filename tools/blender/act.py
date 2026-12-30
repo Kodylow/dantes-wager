@@ -11,7 +11,7 @@ def keys(mod, take, out, *texts):
             if q is None: continue
             R0 = X[i][1][h].copy(); f = np.arange(h + 1, h + 25); P[i, f] = P[i, h] + (P[i, f] - P[i, h]) @ (q @ R0.T).T; X[i][1][f] = q @ R0.T @ X[i][1][f]; X[i][1][h] = q; hold[i, k] = q
     head = I(T, [-np.radians(k[1].get('yaw', 0) + k[1]['H'][1]) for k in m.keys])(t); root = soft(I(T, P[:, 0][:, [0, 2]])(t), 4, axis=0, mode='nearest')
-    np.savez(out, at=np.round(T * 30).astype(int), pos=P, rot=np.array([x[1] for x in X]), n=n, head=head, root=root, few=np.array([k[0] in m.few for k in m.keys]), text=np.array(texts), soma=np.array(__import__('clips').SOMA), hold=hold); print(n, 'frames', len(T), 'poses')
+    np.savez(out, at=np.round(T * 30).astype(int), pos=P, rot=np.array([x[1] for x in X]), n=n, head=head, root=root, few=np.array([k[0] in m.few for k in m.keys]), text=np.array(texts), soma=np.array(__import__('clips').SOMA), hold=hold, over=np.array(getattr(m, 'over', (9e9, 9e9)))); print(n, 'frames', len(T), 'poses')
 def run(job, out, each=8):
     import torch; J = np.load(job); K = os.environ['KIMODO']; sys.path.insert(0, K); dev = 'cuda' if torch.cuda.is_available() else 'cpu'; os.makedirs(out, exist_ok=True); text = [str(x) for x in J['text']]; n = int(J['n']); names = [str(x) for x in J['soma']]
     sys.path.insert(0, os.path.dirname(os.environ['ENC_PY'])); import enc; E = dict(zip(text, enc.encode(text)))
@@ -28,7 +28,8 @@ def run(job, out, each=8):
         def __init__(s, way): s.way = way
         def update_constraints(s, data, idx):
             k = np.flatnonzero(J['few']) if s.way == 'few' else np.arange(len(J['at'])); at = J['at'][k]; b = [x for x in B if s.way != 'ends' or names[x[0]] in ENDS]; fr = np.arange(n)
-            data['smooth_root_2d'].append(f(J['root'])); idx['smooth_root_2d'].append(L(fr)); data['global_root_heading'].append(f(np.stack([np.cos(J['head']), np.sin(J['head'])], 1))); idx['global_root_heading'].append(L(fr))
+            data['smooth_root_2d'].append(f(J['root'])); idx['smooth_root_2d'].append(L(fr)); up = np.flatnonzero((fr < J['over'][0] * 30) | (fr > J['over'][1] * 30)) if 'over' in J else fr   # head over heels he faces nowhere
+            data['global_root_heading'].append(f(np.stack([np.cos(J['head']), np.sin(J['head'])], 1)[up])); idx['global_root_heading'].append(L(up))
             data['root_y_pos'].append(f(J['pos'][k, 0, 1])); idx['root_y_pos'].append(L(at))
             arms = 'hold' in J and J['hold'].any()
             for i, a in zip(k, at):   # with steel in the hand the elbow finds its own way, and the fingers are asked for only where the hand is

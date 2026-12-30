@@ -6,7 +6,7 @@ import { onlyIf, speck } from './speck.ts';
 import { mx_noise_float } from '../noise.ts';
 
 /** Per-figure look, read by the one shared material through mesh.userData.look. */
-export interface Look { glow: Color; dissolve: number; /** Ember light along frayed edges. */ edge: number; /** Cracks of fire over heart and shoulders. */ heat: number; /** 1: it goes from the ground up, as smoke does, and not all over. */ rise?: number; /** It lies on the ground, where it hides nobody, so it is never seen through. */ low?: boolean }
+export interface Look { glow: Color; dissolve: number; /** Ember light along frayed edges. */ edge: number; /** Cracks of fire over heart and shoulders. */ heat: number; /** How far along its belly a blade has opened it, breast to loins. */ rip?: number; /** 1: it goes from the ground up, as smoke does, and not all over. */ rise?: number; /** It lies on the ground, where it hides nobody, so it is never seen through. */ low?: boolean }
 export const look = (glow = 0): Look => ({ glow: new Color(glow), dissolve: 0, edge: 0, heat: 0 });
 /** How far a body at this place is faded out of the picture, 0 to 1. Set by the camera, so that nobody stands between the lens and the hero. */
 export const VEIL = { of: (_x: number, _y: number, _z: number): number => 0, /** The hero's look: he and all he wears are never faded. */ spare: null as Look | null };

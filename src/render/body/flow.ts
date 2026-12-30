@@ -32,7 +32,7 @@ function part<P extends object>(get: () => P | null, keys: Partial<Record<keyof 
 /** Flesh holds steel back, but does not stop it. While the sim holds the hero at contact his blow creeps on through the body it has met, slow in the middle and quicker at both skins; let go, it gives that time back a little at a time, so that nothing in it ever stands or leaps.
  *  `THROUGH`: seconds of the blow, at its own pace, that lie between the one skin and the other. */
 export const THROUGH = 0.022, BACK = 0.16;
-/** A quick cut is through in less. */ const QUICKER: Record<string, number> = { light1: 0.012, light2: 0.018, light3: 0.015, sky1: 0.012, sky2: 0.013, sky3: 0.014 };
+/** A quick cut is through in less. The counter is driven in to the hilt while the man hangs on it. */ const QUICKER: Record<string, number> = { riposte: 0.05, light1: 0.012, light2: 0.018, light3: 0.015, sky1: 0.012, sky2: 0.013, sky3: 0.014 };
 export class Drag {
   private of: object | null = null; private was = 0; private n = 1; private from = 0; private t0 = 0; private last = 0;
   /** What to add to the blow's clock. `t`: that clock. `still`: ticks he is still to be held. `on`: how far on to the next tick, 0 to 1. */

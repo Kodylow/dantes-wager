@@ -49,7 +49,7 @@ export function east(k: Build) {
   k.slab(4.5, -1, -21, 2.6, 2.6, 14); k.slab(8, -2.4, -26.5, 2.6, 2.6, 14);      // the other way over
   k.dike(1, dikeZ(1), -58, 58);
   // Out of the file and up behind the drivers: a roof, a beam, and one of them walking underneath.
-  k.go('run', -35, -4, -41); k.slab(-30, 1.2, -43, 5, 6, 6, { climb: true, skin: 'masonry' }); k.go('climb', -30, 1.2, -43);
+  k.scene('malebolge-jason', -38, -4, -42, 40, 9); k.go('run', -35, -4, -41); k.slab(-30, 1.2, -43, 5, 6, 6, { climb: true, skin: 'masonry' }); k.go('climb', -30, 1.2, -43);
   k.slab(-21.5, 0.6, -43, 12, 1.2, 0.8, { skin: 'masonry' }); k.slab(-21.5, 0.6, -43, 1.6, 1.8, 5, { climb: true, skin: 'masonry' }); k.go('run', -21.5, 0.6, -43); k.go('run', -13, -0.8, -43); k.go('run', -8, -4, -43);
   k.triggers.push({ id: 'in-file', zone: zone(0, a.floor + 1.5, -21, 116, 4, 30), delay: 1.5, actions: [{ do: 'strikes', id: 'scourge', on: true }, { do: 'objective', text: 'Go with the files. Do not stand still' }] },
     { id: 'file-cp', zone: zone(6, a.floor + 1.5, -15, 6, 4, 9), actions: [{ do: 'checkpoint' }] },
