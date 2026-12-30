@@ -1,11 +1,11 @@
 """Asks the motion model (Kimodo) to act what happens between key poses. The poses are ours; the weight, the steps and the overlap between them are its own, learnt from people.
-python3 act.py keys <module:clip> <any take.npz> <out.npz> "sentence" ...      on any machine: the job
+python3 act.py keys <module or module:clip> <any take.npz> <out.npz> "sentence" ...      on any machine: the job
 python3 act.py run <job.npz> <out dir> [seeds each]                            on a graphics card: the takes (see act.sh)"""
 import sys, os, numpy as np
 WAYS = {'all': (2., 2.), 'firm': (2., 3.), 'free': (2.5, 1.5), 'few': (2., 2.), 'ends': (2., 2.)}   # how much the sentence and the poses count; `few` leaves out the passing poses, `ends` holds only hands, feet, hips and head
 def keys(mod, take, out, *texts):
     import importlib; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from pose import Man, bones; from scipy.interpolate import PchipInterpolator as I; from scipy.ndimage import gaussian_filter1d as soft
-    mod, _, which = mod.partition(':'); m = getattr(importlib.import_module(mod), 'CLIPS')[which]; man = Man(bones(take)); T = np.array([k[0] for k in m.keys]); X = [man.pose(k[1]) for k in m.keys]; n = int(round(T[-1] * 30)) + 1; t = np.arange(n) / 30; P = np.array([x[0] for x in X]); head = I(T, [-np.radians(k[1].get('yaw', 0) + k[1]['H'][1]) for k in m.keys])(t); root = soft(I(T, P[:, 0][:, [0, 2]])(t), 4, axis=0, mode='nearest')
+    mod, _, which = mod.partition(':'); M = importlib.import_module(mod); m = M.CLIPS[which] if which else __import__('types').SimpleNamespace(keys=M.KEYS, few=M.FEW); man = Man(bones(take)); T = np.array([k[0] for k in m.keys]); X = [man.pose(k[1]) for k in m.keys]; n = int(round(T[-1] * 30)) + 1; t = np.arange(n) / 30; P = np.array([x[0] for x in X]); head = I(T, [-np.radians(k[1].get('yaw', 0) + k[1]['H'][1]) for k in m.keys])(t); root = soft(I(T, P[:, 0][:, [0, 2]])(t), 4, axis=0, mode='nearest')
     np.savez(out, at=np.round(T * 30).astype(int), pos=P, rot=np.array([x[1] for x in X]), n=n, head=head, root=root, few=np.array([k[0] in m.few for k in m.keys]), text=np.array(texts), soma=np.array(__import__('clips').SOMA)); print(n, 'frames', len(T), 'poses')
 def run(job, out, each=8):
     import torch; J = np.load(job); K = os.environ['KIMODO']; sys.path.insert(0, K); dev = 'cuda' if torch.cuda.is_available() else 'cpu'; os.makedirs(out, exist_ok=True); text = [str(x) for x in J['text']]; n = int(J['n']); names = [str(x) for x in J['soma']]
