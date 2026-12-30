@@ -16,6 +16,14 @@ class Head:
         D = s.D; v = D['before_wrap'] + .85 * D['wrap']; w = (s.G['eyes'] <= .5) * 1.; v = v + (.45 * D['picture_look'] + .35 * s.both('lid_tightener')) * w[:, None]; at = lambda c, r: np.exp(-.5 * (((v - np.array(c)) / r) ** 2).sum(1)) * w; n = s.G['nose_region']; f = np.clip(v[:, 2] - .118, 0, 1); v[:, 2] -= .07 * n * f; v[:, 0] *= 1 - .10 * n * np.clip(f / .02, 0, 1)
         for k in (-1, 1): v -= s.normals(v) * (.0022 * at((k * .047, .243, .100), .0135))[:, None]; v += s.normals(v) * (.0012 * at((k * .052, .205, .070), .012))[:, None]
         return v
+def redrawn(pic, parts, zoom, tone=45):
+    """`pic` `zoom` times as large, with each part (box in pixels of pic, the same place drawn again finer) laid over it where it fits. What was drawn again may have shifted by a hair: flow puts it back. Its broad tones stay those of the first."""
+    import cv2; full = cv2.resize(pic, (round(pic.shape[1] * zoom), round(pic.shape[0] * zoom)), interpolation=cv2.INTER_CUBIC).clip(0, 1); g = lambda q: (cv2.GaussianBlur(cv2.cvtColor(q, cv2.COLOR_RGB2GRAY), (0, 0), 3) * 255).clip(0, 255).astype(np.uint8); low = lambda q: cv2.GaussianBlur(q, (0, 0), tone)
+    for (a, b, c, d), new in parts:
+        x0, y0, size = round(a * zoom), round(b * zoom), (round((c - a) * zoom), round((d - b) * zoom)); size = min(size[0], full.shape[1] - x0), min(size[1], full.shape[0] - y0); new = cv2.resize(new, size, interpolation=cv2.INTER_AREA if new.shape[1] > size[0] else cv2.INTER_CUBIC).astype(np.float32).clip(0, 1); old = full[y0:y0 + size[1], x0:x0 + size[0]].copy()
+        flow = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM).calc(g(old), g(new), None); flow = cv2.GaussianBlur(flow, (0, 0), 12); Y, X = np.mgrid[:size[1], :size[0]].astype(np.float32); new = cv2.remap(new, X + flow[..., 0], Y + flow[..., 1], cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); print('drawn again', round(zoom, 2), 'times as large, shifted', np.percentile(np.linalg.norm(flow, axis=-1), [50, 95]).round(1))
+        new = np.clip(new - low(new) + low(old), 0, 1); e = np.minimum.reduce([X, Y, size[0] - 1 - X, size[1] - 1 - Y])[..., None]; t = np.clip(e / 60, 0, 1); full[y0:y0 + size[1], x0:x0 + size[0]] = old * (1 - t) + new * t
+    return full
 def raster(tri, h, w, attr, z=None):
     """Fills triangles (in pixels) with whatever their corners carry. Given depths, the nearest wins."""
     img = np.zeros((h, w, attr.shape[2]), np.float32); who = np.full((h, w), -1, np.int32); deep = np.full((h, w), 9., np.float32); lo, hi = np.floor(tri.min(1)).astype(int), np.ceil(tri.max(1)).astype(int); e = -.02 if z is None else 0
