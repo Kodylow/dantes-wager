@@ -55,7 +55,7 @@ Prefix every scene id with its level (`lust-francesca`): two scenes with one id 
 - Flat gaps on the main route: 6 m at most in still air, 10 m on a tailwind of strength 12. The bot's tested limits are 7 m and 11 m.
 - Never copy a number out of `tuning.ts` into a level.
 - One guardian arena per level is at least 24 m across, flat enough to fight in, with something to climb.
-- At most 300 draw calls and 1.2M triangles in any view.
+- At most 450 draw calls and 4M triangles in any view, shadows counted.
 
 ## Before you ask for a merge
 1. `npm run check` passes, and the bot finishes your level on 20 of 20 seeds. Run the playtest lab on your level (`tools/lab/README.md`): nothing broken, and an answer for each thing it says to look at. The same checks run on every pull request.

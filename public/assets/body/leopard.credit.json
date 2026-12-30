@@ -1,11 +1,11 @@
 {
  "sources": [
   {
-   "title": "jaguar",
-   "author": "Ear.Rodriguez",
-   "url": "https://sketchfab.com/3d-models/91c61c329d2a4668816f81f08dfcd492",
-   "licence": "CC-BY-4.0"
+   "title": "The leopard, body and head",
+   "author": "Inferno",
+   "url": "tools/assets/greatbeast.py",
+   "licence": "ours"
   }
  ],
- "changes": "Given our skeleton; its own walk is not used."
+ "changes": "Drawn from our own words with Qwen-Image-2512 (Apache-2.0), made into two figures, body and head, with TRELLIS.2 (MIT), then mirrored, thinned, jointed and haired by our own code."
 }

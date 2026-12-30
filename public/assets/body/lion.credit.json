@@ -1,11 +1,11 @@
 {
  "sources": [
   {
-   "title": "Free strong lioness - 4k",
-   "author": "Pebegou",
-   "url": "https://sketchfab.com/3d-models/84d56e6cfcf247cb8fe468312f371677",
-   "licence": "CC-BY-4.0"
+   "title": "The lion, body and head",
+   "author": "Inferno",
+   "url": "tools/assets/greatbeast.py",
+   "licence": "ours"
   }
  ],
- "changes": "Made a lion: a mane and a tail tuft of hair, new eyes, a paler coat, fewer triangles and our skeleton."
+ "changes": "Drawn from our own words with Qwen-Image-2512 (Apache-2.0), made into two figures, body and head, with TRELLIS.2 (MIT), then mirrored, thinned, jointed and haired by our own code."
 }
