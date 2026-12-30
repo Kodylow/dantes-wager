@@ -138,7 +138,7 @@ function ride(g: Nimrod, d: V3, face: V3, rig: Rig): Mark {
   if (R.id === 'pierce') {
     const w = wristOf(l), sh = shoulderOf(F, 'L'), f = flat(sh.x - w.x, sh.z - w.z), n = { x: -f.z, z: f.x };
     if (R.step === 0) { const o = flat(R.from.x - l.p.x, R.from.z - l.p.z); return mark(d, v(d.x + o.x * 6 + o.z * 3.5, d.y + lerp(1.6, 2.4, u), d.z + o.z * 6 - o.x * 3.5), mix(breast, face, 0.12), 66, 0.45); }
-    if (R.step === 1) return mark(d, v(d.x - f.x * lerp(5.4, 6, go) - n.x * 2.6, d.y + lerp(3, 2.2, go), d.z - f.z * lerp(5.4, 6, go) - n.z * 2.6), mix(breast, face, lerp(0.06, 0.18, go)), 64, 0.5);
+    if (R.step === 1) return mark(d, v(d.x - f.x * lerp(5.4, 6, go) - n.x * 2.6, d.y + lerp(3, 2.2, go), d.z - f.z * lerp(5.4, 6, go) - n.z * 2.6), mix(breast, face, lerp(0.06, 0.18, go)), 64, 0.6);
     // Up the arm at his heels, and the head comes round to see what is on it.
     if (R.step === 2) { const k = S(u); return mark(d, v(d.x - f.x * lerp(5.6, 6.4, k) - n.x * lerp(2, 3.4, k), d.y + lerp(1.7, 2.4, k), d.z - f.z * lerp(5.6, 6.4, k) - n.z * lerp(2, 3.4, k)), mix(v(d.x + f.x * 3, d.y + 1.6, d.z + f.z * 3), face, lerp(0.1, 0.27, k)), lerp(66, 74, k), 0.42); }
     // It goes in, and the shoulder opens: round before him, so that the head is over him and the fire beside him.
