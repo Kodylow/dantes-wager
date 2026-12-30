@@ -198,7 +198,7 @@ export class Fight {
     const s = this.s, P = s.player, kind = o.spawn.kind, band = s.level.ire ? s.band : 'calm', am = actOf(o), side = sideOf(P.p, o.p, o.yaw), mighty = h.poise >= T.guard.breaks;
     // It has heard this argument before.
     const twice = !helpless(o) && !mighty && s.rites.refutes(o, move, P.act?.prev ?? null); P.lastHit = move; const lost = s.rivals.blind(o);
-    const open = !twice && (lost || helpless(o) || o.state === 'idle' || o.state === 'recover' && !o.landed || !!am && o.act!.t >= am.open && !o.landed), front = side === 'front' || o.landed || s.rivals.sees(o), eased = s.ease <= T.pity.guard; if (s.rivals.through(o, h, open)) return T.ire.whiff; const read = !open && s.rivals.foresaw(o, move);
+    const open = !twice && (lost || helpless(o) || o.state === 'idle' || o.state === 'recover' && !o.landed || !!am && o.act!.t >= am.open && !o.landed), front = side === 'front' || o.landed || s.rivals.sees(o), eased = s.ease <= T.pity.guard || s.shown; if (s.rivals.through(o, h, open)) return T.ire.whiff; const read = !open && s.rivals.foresaw(o, move);
     const committed = !!o.act && !open && kind !== 'archer', ready = !open && !committed && front && !eased;
     // A hound slips a cut it can see; a heavy blow is too wide to slip.
     if (kind === 'hound' && ready && !mighty) { s.jarred = true; this.drive(o, f, T.guard.slip); if (--o.guard <= 0) this.start(o, 'snap'); return T.ire.whiff; }
