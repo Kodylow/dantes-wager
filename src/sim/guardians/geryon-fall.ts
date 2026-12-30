@@ -98,11 +98,11 @@ export class GeryonFall extends Being<GeryonFallSpec> {
     if (this.stand > 0 && !this.ride) { this.stand--; const s = this.solids.find(s => s.id.endsWith('.plate')); this.plate = { ...this.d }; if (s) { h.move(s, this.world(add(this.d, v(0, -0.5, 0)))); h.release(); P.p = q; P.vel = v(); P.move = null; P.climb = null; P.on = s; P.state = 'ground'; P.yaw = yaw; return; } }
     h.seat(q, yaw);
   }
-  /** Virgil is midway, between him and the sting (17.83-84). */
+  /** Virgil is midway, between him and the sting (17.83-84), and always a little farther off than he. */
   private follow() {
     const R = this.ride; if (this.phase === 'lie' || R?.id === 'seat') { this.virgil = this.a.at(F.virgil, 0, back(F.virgil)); return; } if (R?.id === 'end') return;
     /* While Dante is on the blind one he keeps wide of it, on the side the lens is not. */ if (R?.id === 'pale') { const w = this.b.way(8), r = cross(this.b.upAt(8), w); this.virgil = mix(this.virgil, add(add(add(this.d, r, -6.5), v(0, 1, 0), 0.6), w, -3.5), 1 - Math.exp(-DT * 6)); return; }
-    const fork = this.stab ? this.stab.from : this.bare < 0 ? this.a.fork : this.phase === 'neck' ? add(this.d, v(-6, 5, -5)) : this.b.fork, to = add(this.d, v(0, 1, 0)), w = across(add(fork, to, -1), v(0, 1, 0), v(1, 0, 0)), f = this.ahead, r = v(-f.z, 0, f.x), side = dot(w, r) < 0 ? -1 : 1, q = add(add(this.d, r, side * 2.7), v(f.x * 1.1, 0.9 + 0.35 * Math.sin(this.pt * 1.3), f.z * 1.1)), k = 1 - Math.exp(-DT * 2.4); this.virgil = mix(this.virgil, q, k);
+    const fork = this.stab ? this.stab.from : this.bare < 0 ? this.a.fork : this.phase === 'neck' ? add(this.d, v(-6, 5, -5)) : this.b.fork, to = add(this.d, v(0, 1, 0)), w = across(add(fork, to, -1), v(0, 1, 0), v(1, 0, 0)), f = this.ahead, r = v(-f.z, 0, f.x), side = dot(w, r) < 0 ? -1 : 1, q = add(add(this.d, r, side * 3.5), v(f.x * 3.4, 0.1 + 0.35 * Math.sin(this.pt * 1.3), f.z * 3.4)), k = 1 - Math.exp(-DT * 2.4); this.virgil = mix(this.virgil, q, k);
   }
   private hurt(h: Host, dmg: number, what = 'struck') { if (this.safe > 0) return; this.safe = 0.7; this.doing = 'struck'; this.dt = 0; h.cue(what, this.world(this.d)); h.hurt(dmg, null); }
 

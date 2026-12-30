@@ -170,7 +170,7 @@ function skinMaterial(id: BodyId, src: MeshStandardMaterial, whole = false, clot
       return vec3(7, 1.35, 0.13).mul(run).mul(between.add(0.035)).mul(beat);
     }));
   }
-  if (id === 'hero') light = light.add(vec3(0.3, 0.45, 0.58).mul(rim.pow(2.2)).mul(uniform(0).onObjectUpdate(() => SADDLE.rim)).mul(normalView.y.mul(0.5).add(0.6)));
+  if (id === 'hero') light = light.add(vec3(0.3, 0.45, 0.58).mul(rim.pow(2.2)).mul(uniform(0).onObjectUpdate(() => SADDLE.rim)).mul(normalView.y.mul(0.5).add(0.6))).add(flesh.mul(vec3(1.25, 0.98, 0.9)).mul(normalView.dot(positionViewDirection).max(0).mul(0.55).add(0.45)).mul(uniform(0).onObjectUpdate(() => SADDLE.fill)));
   m.outputNode = vec4(output.rgb.mul(lined), FIGURE); m.emissiveNode = near && !old ? light.add(signLight().mul(float(1).sub(texture(src.roughnessMap!, uv()).r)).mul(luminance(texture(src.map!, uv()).rgb).mul(1.5).add(0.06))) : light; m.envMapIntensity = src.envMapIntensity; if (!cloth) mats.set(key, m); return m;
 }
 /** Only the torn hem of Dante's cloak has holes in it. All the rest of him is drawn with no test for holes: a card that must first ask whether a point is there at all cannot throw away the shirt behind the cloak, and works out every layer of him. */

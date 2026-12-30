@@ -14,6 +14,11 @@ export const pic = (path: string, colour = false): Texture => { let t = pics.get
 export const hideC = () => pic('body/geryon/hide-c', true), hideN = () => pic('body/geryon/hide-n');
 /** The third body's: whole shields of bronze, and cords as thick as a man (tools/assets/geryon-coil.py). */
 export const coilC = () => pic('body/geryon/coil-c', true), coilN = () => pic('body/geryon/coil-n');
+/** The great hide, 98.3 metres along him by 41.5 round him to one tile: grey scales, with what is left of the paint (tools/assets/geryon-great.py). */
+export const greatC = () => pic('body/geryon/great-c', true), greatN = () => pic('body/geryon/great-n'), LONG = 98.3;
+/** Metres it rises to the metre, along and round. */ export const greatSlope = (t: N): N => t.rg.sub(0.5).mul(vec2(4, -4));
+/** The third body has a light of its own, for no lamp is so large: the fires under it, which reach only what is near them, and a little cold day from above that dies going down. Between the two it is dark, and so one sees how deep it is. `c`: its colour, `k`: how it is turned. */
+export const deepLit = (c: N, k: N): N => { const y = positionWorld.y, fire = exp(y.add(165).div(-42)).min(1.5).mul(U.heat), day = exp(y.sub(14).div(40)).min(1.3), low = k.y.negate().mul(0.6).add(0.4).max(0); return c.mul(vec3(1, 0.36, 0.11).mul(low.pow(1.5)).mul(fire).mul(2.6).add(vec3(0.55, 0.66, 0.86).mul(dot(k, vec3(-0.2, 0.93, 0.3)).mul(0.62).add(0.38).max(0).pow(1.6)).mul(day).mul(1.15)).add(vec3(0.5, 0.42, 0.4).mul(k.y.mul(0.3).add(0.7)).mul(0.05))); };
 /** How it rises along the tile's own two ways at a place, by how many metres one square of it is laid over and how high its shields stand. */
 export const slope = (t: N, wide: number, high: number): N => t.rg.sub(0.5).mul(vec2(-1, 1)).mul(high * 1024 / 9 / wide);
 

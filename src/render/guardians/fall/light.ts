@@ -11,8 +11,8 @@ const LOOKS: Record<string, Look> = {
   brink: { sky: 0x0b0e16, fog: 0x161a26, key: 0xb9cdf2, sun: 3.6, fill: 0x46536e, much: 1.15, rim: 0xff7a35, edge: 1.5 },
   fall: { sky: 0x07090f, fog: 0x1b1114, key: 0xb4caf4, sun: 4.0, fill: 0x3c4762, much: 1.15, rim: 0xff7a30, edge: 2.6 },
   hide: { sky: 0x140805, fog: 0x2a1008, key: 0xffc090, sun: 3, fill: 0x6a3218, much: 1.3, rim: 0xff7020, edge: 2.6 },
-  walls: { sky: 0x080709, fog: 0x1c1210, key: 0xc4d0ee, sun: 4.8, fill: 0x4c4450, much: 1.2, rim: 0xff7a30, edge: 5.4 },
-  neck: { sky: 0x0a0605, fog: 0x24110a, key: 0xa8bbe8, sun: 4.2, fill: 0x6a5c66, much: 1.7, rim: 0xff7a30, edge: 6 },
+  walls: { sky: 0x080709, fog: 0x1c1210, key: 0xc4d0ee, sun: 4, fill: 0x4c4850, much: 1.0, rim: 0xff8a48, edge: 3.2 },
+  neck: { sky: 0x0a0605, fog: 0x24110a, key: 0xa8bbe8, sun: 3.8, fill: 0x5c5860, much: 1.2, rim: 0xff8a48, edge: 3.4 },
   foot: { sky: 0x120906, fog: 0x2b160d, key: 0xc6d2ee, sun: 3.4, fill: 0x54505c, much: 1.2, rim: 0xff7a30, edge: 3 },
 };
 const COLOURS = ['sky', 'fog', 'key', 'fill', 'rim'] as const, SUMS = ['sun', 'much', 'edge'] as const;
