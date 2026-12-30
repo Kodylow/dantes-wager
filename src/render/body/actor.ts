@@ -174,16 +174,17 @@ export class Actor {
       if (st === 'climb') { const h = Math.hypot(dx, dz), q = 7 * dt + 0.04; if (h > q) { this.ox -= dx * (1 - q / h); this.oz -= dz * (1 - q / h); } }
       if ((st === 'ground' || st === 'attack' || st === 'foe') && Math.abs(dy) < 0.7) this.oy -= dy - this.ride;
     }
-    const e = Math.exp(-dt * 13); this.yo *= Math.exp(-dt * 16); this.ox *= e; this.oy *= e; this.oz *= e; this.heave(dx, dz, dt, st); const w = this.w, a = yaw + this.yo; const X = this.ox + this.hx + this.mx, Y = this.oy + this.hy - this.sink, Z = this.oz + this.hz + this.mz; w.x = p.x + X; w.y = p.y + Y; w.z = p.z + Z; w.sin = Math.sin(a); w.cos = Math.cos(a);
+    const e = Math.exp(-dt * 13); this.yo *= Math.exp(-dt * 16); this.ox *= e; this.oy *= e; this.oz *= e; this.heave(dx, dz, dt, st); const w = this.w, a = yaw + this.yo; const X = this.ox + this.hx + this.mx * this.late, Y = this.oy + this.hy - this.sink, Z = this.oz + this.hz + this.mz * this.late; w.x = p.x + X; w.y = p.y + Y; w.z = p.z + Z; w.sin = Math.sin(a); w.cos = Math.cos(a);
     const s = this.rs, sy = Math.sin(yaw), cy = Math.cos(yaw); this.inner.rotation.y = this.yo; this.inner.position.set((X * cy - Z * sy) / s, Y / s, (X * sy + Z * cy) / s);
     L.x = p.x; L.y = p.y; L.z = p.z; L.yaw = yaw; this.time += dt; return { dx, dy, dz };
   }
-  private mx = 0; private mz = 0; private mvx = 0; private mvz = 0; private owx = 0; private owz = 0;
+  /** How much of that lag is let show: none from just before the steel is in a man until it is through him, or it would only graze him. */ private late = 1; private mx = 0; private mz = 0; private mvx = 0; private mvz = 0; private owx = 0; private owz = 0;
   /** The game throws him at a man at eighteen metres a second from one tick to the next. No body does that: he gives up the speed he had in a few hundredths, a hand's breadth behind where the game has him, and is there again before the steel is. Stopped, he goes on by a little less. */
   private heave(dx: number, dz: number, dt: number, st: string) {
     if (this.fresh || this.def.skin !== 'hero') { this.mx = this.mz = this.mvx = this.mvz = this.owx = this.owz = 0; return; } if (dt <= 0) return; const vx = dx / dt, vz = dz / dt, gx = vx - this.owx, gz = vz - this.owz, g = Math.hypot(gx, gz); this.owx = vx; this.owz = vz;
     if (st === 'attack' && g > 2.5 && g < 40) { const q = gx * vx + gz * vz > 0 ? 1 : 0.4; this.mvx -= gx * q; this.mvz -= gz * q; }
     const W = HEAVE, e = Math.exp(-W * dt), ax = this.mvx + W * this.mx, az = this.mvz + W * this.mz; this.mx = (this.mx + ax * dt) * e; this.mz = (this.mz + az * dt) * e; this.mvx = (this.mvx - W * ax * dt) * e; this.mvz = (this.mvz - W * az * dt) * e; const m = Math.hypot(this.mx, this.mz); if (m > 0.36) { this.mx *= 0.36 / m; this.mz *= 0.36 / m; }
+    const c = this.cue; let k = 1; if (st === 'attack' && c) for (const h of c.hits) { const u = c.t + dt - h; k = Math.min(k, u < 0 ? clamp((-u - 0.02) / 0.09) : clamp((u - 0.1) / 0.1)); } this.late = clamp(k, this.late - dt * 25, this.late + dt * 8);
   }
   private ride = 0; private hx = 0; private hy = 0; private hz = 0; private wait: Wait | null = null; private trot = false; private pace = 0;
   /** A foe in the hand hangs by the throat, or by the belt if it is too tall for that, at the end of the hero's arm, wherever between them the sim keeps it. */
@@ -555,9 +556,9 @@ export class Actor {
     if (e.act && movesOf(e)[e.act.id]) {
       const a = movesOf(e)[e.act.id], red = a.tell === 'red', shots = e.spawn.kind === 'archer' ? SHOTS[e.act.id] : undefined, next = shots ? shots[e.act.n]?.at : a.hits[e.act.n]?.from ?? a.casts?.[e.act.c ?? 0]?.at, u = next ? clamp(e.act.t / next) : 0;
       if (shots) { this.draw = next ? ease((e.act.t - (e.act.n ? shots[e.act.n - 1].at : 0.2)) / (e.act.n ? 0.3 : 0.45)) : 0; this.spent = !next; } else if (e.act.id === 'kick') this.spent = true;
-      if (next) { glow = red ? 0xff1200 : 0xffe9b0; pow = red ? 1.4 + u * 2.4 : 1 + 1.4 * u; heat = red || brute ? ease(u * 1.8) * (brute ? red ? 0.8 : 0.25 : 0.35) : 0; edge = brute ? 0 : 0.25 + u * 0.5; jitter = brute && red ? ease((u - 0.55) * 4) * 0.02 : 0; } else { glow = red ? 0xff2a05 : 0xffb060; pow = e.act.t > a.open ? 0.55 : 1.3; heat = brute ? clamp((a.dur - e.act.t) / a.dur) * 0.7 : 0; }
+      if (next) { glow = red ? 0xff1200 : 0xffe9b0; pow = red ? 1.4 + u * 2.4 : 1 + 1.4 * u; heat = red || brute ? ease(u * 1.8) * (brute ? red ? 0.8 : 0.25 : 0.1) : 0; edge = brute ? 0 : 0.1 + u * 0.2; jitter = brute && red ? ease((u - 0.55) * 4) * 0.02 : 0; } else { glow = red ? 0xff2a05 : 0xffb060; pow = e.act.t > a.open ? 0.55 : 1.3; heat = brute ? clamp((a.dur - e.act.t) / a.dur) * 0.7 : 0; }
     } else if (st === 'kneel' || soul.spared && e.t < 0.6) { glow = 0xffd9a0; pow = 0.5 + 1.4 * mercy; edge = 0.4 + mercy; }
-    else if (st === 'stagger' || st === 'broken' || st === 'held') { glow = 0x7cc4ff; pow = 1.1 + Math.sin(this.time * 4.2) * 0.4; edge = 0.8; }
+    else if (st === 'stagger' || st === 'broken' || st === 'held') { glow = 0x7cc4ff; pow = 1.1 + Math.sin(this.time * 4.2) * 0.4; edge = 0.35; }
     else if (st === 'dead') { this.look.rise = soul.spared ? 1 : 0; const gone = 0.5; pow = Math.max(0, 1 - e.t * 2.5); /* only who is let go leaves as light; the rest lie where they fell */ this.look.dissolve = soul.spared ? ease((e.t - this.held - gone) / 1.6) : 0; glow = soul.spared ? 0xffd9a0 : brute ? 0xff3a10 : 0x9fb6d0; if (this.look.dissolve > 0) pow = 0.5 * (1 - this.look.dissolve); }
     this.look.low = st === 'dead' && e.t > 0.9; if (st !== 'dead') this.look.dissolve = 0; if (jitter) { o[0] += Math.sin(this.time * 71) * jitter; o[2] += Math.sin(this.time * 83) * jitter; }
     const f = clamp(dt * 14), c = this.look.glow; TMP.setHex(glow).multiplyScalar(pow); c.r += (TMP.r - c.r) * f; c.g += (TMP.g - c.g) * f; c.b += (TMP.b - c.b) * f; this.look.heat += (heat - this.look.heat) * f; this.look.edge += (edge - this.look.edge) * f; if (now) { c.setRGB(TMP.r, TMP.g, TMP.b); }

@@ -42,14 +42,14 @@ def raw(path, tall=2.1, turn=0., cut=(), face=None):
     me = bpy.data.meshes.new('raw'); me.vertices.add(len(v)); me.vertices.foreach_set('co', v.astype(np.float32).ravel()); me.loops.add(len(f) * 3); me.loops.foreach_set('vertex_index', f.ravel()); me.polygons.add(len(f)); me.polygons.foreach_set('loop_start', np.arange(len(f), dtype=np.int32) * 3); me.polygons.foreach_set('use_smooth', np.ones(len(f), bool)); me.update(calc_edges=True)
     for n, i in (('coat', slice(0, 3)), ('feel', slice(3, 6))): me.attributes.new(n, 'FLOAT_COLOR', 'POINT').data.foreach_set('color', np.c_[a[:, i], np.ones(len(a))].astype(np.float32).ravel())
     o = bpy.data.objects.new('raw', me); bpy.context.scene.collection.objects.link(o); print('raw', len(v), len(f), v.min(0).round(3), v.max(0).round(3)); return o
-def sealed(o, cell, slit=.018):
+def sealed(o, cell, slit=.018, crumb=1.):
     """What it grows is an open skin, often two deep, and Blender's own remesh makes shreds of that. So: every cell the skin passes through, and all that the air outside can't reach, is solid; round that a new closed skin is drawn."""
     from scipy import ndimage as N; from skimage.measure import marching_cubes
     v = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get('co', v); v = v.reshape(-1, 3); lo = v.min(0) - 5 * cell; i = np.round((v - lo) / cell).astype(int); g = np.zeros(i.max(0) + 6, bool); g[tuple(i.T)] = True
     out = lambda m: (lambda q: q == q[0, 0, 0])(N.label(~m)[0]); R = slit / cell; far = lambda m: N.distance_transform_edt(m).astype(np.float32); near = far(~g); shut = ~out(near <= R)   # the skin has slits: swollen this far they close
     deep = far(shut); core = (far(~(deep > R + .02 / cell)) <= .02 / cell) & (deep > R + 1); del deep, shut   # the thick of him, and not the gaps between fingers
     solid = N.binary_erosion(~out(near < 1.5), np.ones((3, 3, 3))) | g | core; solid = ~out(solid); foot = 5 + int(.012 / cell); solid[:, :, :foot] &= solid[:, :, foot][..., None]   # and the ground it was grown on is not his
-    bits, n = N.label(solid, np.ones((3, 3, 3))); size = np.bincount(bits.ravel()); size[0] = 0; solid = bits == size.argmax()
+    bits, n = N.label(solid, np.ones((3, 3, 3))); size = np.bincount(bits.ravel()); size[0] = 0; solid = (size >= size.max() * min(crumb, 1))[bits] & (bits > 0)   # crumb: pieces at least this big against the biggest stay
     p, f, _, _ = marching_cubes(N.gaussian_filter(solid.astype(np.float32), .6), .45); me = bpy.data.meshes.new('low'); me.from_pydata((p * cell + lo).tolist(), [], f[:, ::-1].tolist()); print('sealed', len(p), len(f), 'loose bits left out', n - 1); q = bpy.data.objects.new('low', me); bpy.context.scene.collection.objects.link(q); return q
 def glows(o, name):
     m = bpy.data.materials.new(name); m.use_nodes = True; n = m.node_tree; e, q = n.nodes.new('ShaderNodeEmission'), n.nodes.new('ShaderNodeAttribute'); q.attribute_name = name; n.links.new(q.outputs['Color'], e.inputs[0]); n.links.new(e.outputs[0], n.nodes['Material Output'].inputs[0]); o.data.materials.clear(); o.data.materials.append(m)
@@ -68,9 +68,9 @@ def flat(low):
     from PIL import Image, ImageDraw; I = Image.new('I', (T, T), -1); draw = ImageDraw.Draw(I); [draw.polygon([(float(x) - .5, float(y) - .5) for x, y in t], fill=i, outline=i) for i, t in enumerate(q)]; who = np.asarray(I)
     on = who >= 0; i = who[on]; y, x = np.nonzero(on); a, b, c = q[i, 0], q[i, 1], q[i, 2]; d = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (c[:, 0] - a[:, 0]) * (b[:, 1] - a[:, 1]); d = np.where(np.abs(d) < 1e-6, 1e-6, d); x, y = x + .5 - a[:, 0], y + .5 - a[:, 1]; g = (x * (c[:, 1] - a[:, 1]) - (c[:, 0] - a[:, 0]) * y) / d; h = ((b[:, 0] - a[:, 0]) * y - x * (b[:, 1] - a[:, 1])) / d; b = np.clip(np.stack([1 - g - h, g, h], 1), 0, 1); b = (b / b.sum(1, keepdims=True))[..., None]; P = (v[f[i]] * b).sum(1); N = (n[f[i]] * b).sum(1); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9
     e, h = v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]; g, k = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]; d = g[:, 0] * k[:, 1] - k[:, 0] * g[:, 1]; d = np.where(np.abs(d) < 1e-12, 1e-12, d); X = ((e * k[:, 1:] - h * g[:, 1:]) / d[:, None])[i]; Y = ((h * g[:, :1] - e * k[:, :1]) / d[:, None])[i]; X -= N * (X * N).sum(1, keepdims=True); X /= np.linalg.norm(X, axis=1, keepdims=True) + 1e-9; Z = np.cross(N, X); Z *= np.sign((Z * Y).sum(1, keepdims=True)); return on, P, N, X, Z
-def laid(high, low, reach=.012):
+def laid(high, low, reach=.012, normals=None):
     """Colour, feel, relief and place of the fine skin, painted on the thin copy. Each point of the texture looks out along its own normal and takes what lies outermost there. (Cycles does the same in twenty times as long, and struck a skin this fine from the wrong side at every other point.)"""
-    from scipy.spatial import cKDTree; from scipy import ndimage as M; on, P, N, X, Y = flat(low); me = high.data; get = lambda q, n, k: (lambda a: (q.foreach_get(n, a), a.reshape(-1, k))[1])(np.empty(len(q) * k, np.float32)); v, n = get(me.vertices, 'co', 3), get(me.vertices, 'normal', 3); A = np.concatenate([get(me.attributes['coat'].data, 'color', 4)[:, :3], get(me.attributes['feel'].data, 'color', 4)[:, :3], n], 1); tree = cKDTree(v); out = np.zeros((len(P), 12), np.float32)
+    from scipy.spatial import cKDTree; from scipy import ndimage as M; on, P, N, X, Y = flat(low); me = high.data; get = lambda q, n, k: (lambda a: (q.foreach_get(n, a), a.reshape(-1, k))[1])(np.empty(len(q) * k, np.float32)); v, n = get(me.vertices, 'co', 3), get(me.vertices, 'normal', 3); A = np.concatenate([get(me.attributes['coat'].data, 'color', 4)[:, :3], get(me.attributes['feel'].data, 'color', 4)[:, :3], n if normals is None else normals], 1); tree = cKDTree(v); out = np.zeros((len(P), 12), np.float32)
     for m in np.array_split(np.arange(len(P)), max(1, len(P) // 200000)):
         p, z = P[m], N[m]
         for turn in range(2):   # first from the thin skin, then again from where that led
@@ -162,11 +162,11 @@ def robed(low, J, robe, mend):
 def noise(P, per, seed, squash=(1, 1, 1)):
     """Grain laid through the body and not over its texture, so that no seam shows. About one wide either way."""
     from scipy.ndimage import map_coordinates; g = np.random.default_rng(seed).normal(size=(48, 48, 48)).astype(np.float32); return map_coordinates(g, np.moveaxis(P * per * np.array(squash, np.float32), -1, 0), order=1, mode='grid-wrap')
-def worn(coat, rough, metal, n, ao, P, dirt=1., gore=1.):
+def worn(coat, rough, metal, n, ao, P, dirt=1., gore=1., cut=1.):
     """What years in the pitch do: dirt and old blood in the hollows, bare bright edges and scratches on iron, rust beside them, skin that is dry here and wet there."""
     a, b, c, d = noise(P, 7, 1), noise(P, 26, 2), noise(P, 90, 3), noise(P, 330, 4); deep = np.clip((.82 - ao) * 2.4, 0, 1); iron = np.clip((metal - .3) * 3, 0, 1); mix = lambda x, y, t: x * (1 - t)[..., None] + np.array(y, np.float32) * t[..., None]; h = P[..., 2]
     scratch = lambda s, q: np.clip(1 - np.abs(noise(P, 60, s, q)) * 16, 0, 1) * (noise(P, 9, s + 9) > .35); cuts = np.maximum(scratch(5, (1, 1, .06)), scratch(6, (.08, 1, .7))); lean = coat * (1 + (.13 * a + .11 * b + .10 * c + .06 * d))[..., None]
-    filth = dirt * np.clip(deep * .75 + (b + a * .8 - .9) * .35, 0, .8) * (1 - iron * .3); foot = dirt * np.clip((.42 - h) * 1.9 + b * .12, 0, .7); blood = gore * np.clip((a * .7 + b * .55 + deep * 1.1 - 1.15) * 1.9, 0, .85) * (1 - iron * .5); rust = min(1, dirt) * iron * np.clip(deep * 1.1 + (b + c * .5 - .75) * .7, 0, .9); shine = iron * cuts * (1 - rust)
+    filth = dirt * np.clip(deep * .75 + (b + a * .8 - .9) * .35, 0, .8) * (1 - iron * .3); foot = dirt * np.clip((.42 - h) * 1.9 + b * .12, 0, .7); blood = gore * np.clip((a * .7 + b * .55 + deep * 1.1 - 1.15) * 1.9, 0, .85) * (1 - iron * .5); rust = min(1, dirt) * iron * np.clip(deep * 1.1 + (b + c * .5 - .75) * .7, 0, .9); shine = iron * cuts * cut * (1 - rust)
     out = mix(mix(mix(lean, (.055, .042, .034), filth), (.07, .055, .046), foot), (.17, .018, .012), blood); out = mix(mix(out, (.27, .115, .045), rust * .8), (.72, .70, .66), shine * .6)
     r = np.clip(rough + .10 * a + .10 * b + .07 * c, .3, .95); r = r * (1 - iron) + iron * np.clip(.42 + .12 * b + .1 * c, .25, .8); r = r + (.92 - r) * np.clip(filth + foot, 0, 1) * .7; r = r + (.26 - r) * blood * .75; r = r + (.9 - r) * rust; r = r + (.22 - r) * shine; pore = np.stack([noise(P, 300, 7), noise(P, 300, 8), np.zeros_like(a)], -1) * .035 * (1 - iron * .6)[..., None]
     return np.clip(out, 0, 1).astype(np.float32), np.clip(r, .2, 1).astype(np.float32), np.clip(metal * (1 - rust) * (1 - blood * .8) * (1 - filth * .5), 0, 1).astype(np.float32), np.clip(n + pore, 0, 1).astype(np.float32)
@@ -175,6 +175,15 @@ def ironed(o, times=5, below=9.):
     from scipy.sparse import coo_matrix, diags; me = o.data; v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', v); v = v.reshape(-1, 3); f = np.empty(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', f); f = f.reshape(-1, 3); a, b = f.ravel(), np.roll(f, 1, 1).ravel(); M = coo_matrix((np.ones(len(a) * 2, np.float32), (np.r_[a, b], np.r_[b, a])), (len(v),) * 2).tocsr(); M = diags(1 / np.maximum(np.asarray(M.sum(1)).ravel(), 1)).astype(np.float32) @ M
     for _ in range(times): t = np.clip((below - v[:, 2:]) / .04, 0, 1); v = v + .6 * t * (M @ v - v); v = v - .62 * t * (M @ v - v)
     me.vertices.foreach_set('co', v.astype(np.float32).ravel()); me.update()
+def polished(o, wide=.03, sharp=14, soft=26):
+    """Plate comes out of TRELLIS in flat patches, like hammered tin. Gives the normals of the fine skin with every broad surface smoothed over `wide` metres, while rims, rivets and folds that turn more than `sharp` degrees stay as they were."""
+    from scipy.sparse import coo_matrix, diags; me = o.data; get = lambda q, n, k, t=np.float32: (lambda a: (q.foreach_get(n, a), a.reshape(-1, k))[1])(np.empty(len(q) * k, t)); v, n, f, iron = get(me.vertices, 'co', 3), get(me.vertices, 'normal', 3), get(me.loops, 'vertex_index', 1, np.int32).reshape(-1, 3), get(me.attributes['feel'].data, 'color', 4)[:, :1]; a, b = f.ravel(), np.roll(f, 1, 1).ravel(); M = coo_matrix((np.ones(len(a) * 2, np.float32), (np.r_[a, b], np.r_[b, a])), (len(v),) * 2).tocsr(); M.data[:] = 1; M = diags(1 / np.maximum(np.asarray(M.sum(1)).ravel(), 1)).astype(np.float32) @ M
+    step = np.median(np.linalg.norm(v[f[:, 0]] - v[f[:, 1]], axis=1)); unit = lambda q: q / (np.linalg.norm(q, axis=1, keepdims=True) + 1e-9); out = n.copy(); near = np.cos(np.radians(soft)), np.cos(np.radians(sharp)); k = np.clip((iron - .25) / .2, 0, 1)
+    for turn in range(3):   # a rim is left out of the average as soon as it is known for one
+        w = np.clip(((out * n).sum(1, keepdims=True) - near[0]) / (near[1] - near[0]), 0, 1) if turn else np.ones((len(v), 1), np.float32); q = np.c_[n * w, w]
+        for _ in range(int((wide / step) ** 2 / 3)): q = M @ q
+        out = unit(q[:, :3])
+    w = np.clip(((out * n).sum(1, keepdims=True) - near[0]) / (near[1] - near[0]), 0, 1) * k; return unit(n * (1 - w) + out * w).astype(np.float32)
 def bared(v, f, cell, rays=160, thin=.009):
     """Keeps what an eye outside can see. Under a coat lie cavities and a second skin a few millimetres down: thinned together, the two cut through each other. Of a sheet's two sides the one more in view stays."""
     from scipy.spatial import cKDTree; n = np.zeros_like(v); fn = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); [np.add.at(n, f[:, i], fn) for i in range(3)]; n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12; seen, turns = np.zeros(len(v), np.float32), np.zeros(len(v), np.float32); k = np.arange(rays) + .5; z = 1 - 2 * k / rays; a = np.pi * (1 + 5 ** .5) * k; r = np.sqrt(1 - z * z)
@@ -188,9 +197,9 @@ def bared(v, f, cell, rays=160, thin=.009):
 def crumbs(v, f, least=60):
     """Drops loose scraps."""
     from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components; e = np.concatenate([f[:, :2], f[:, 1:]]); _, c = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (len(v), len(v))), directed=False); f = f[np.bincount(c[f[:, 0]])[c[f[:, 0]]] >= least]; used = np.zeros(len(v), bool); used[f] = True; return v[used], (np.cumsum(used) - 1)[f]
-def thinned(grew, cell, tris, boots=0):
+def thinned(grew, cell, tris, boots=0, crumb=1.):
     """The fine skin is full of pores, on which any thinning sticks. So the thin body comes from a coarser one, and the fine one only paints it."""
-    import fast_simplification as fs; o = sealed(grew, cell); dressed(o, grew, cell); boots and ironed(o, 30, boots); v = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get('co', v); f = np.empty(len(o.data.loops), np.int32); o.data.loops.foreach_get('vertex_index', f); bpy.data.objects.remove(o)
+    import fast_simplification as fs; o = sealed(grew, cell, crumb=crumb); dressed(o, grew, cell); boots and ironed(o, 30, boots); v = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get('co', v); f = np.empty(len(o.data.loops), np.int32); o.data.loops.foreach_get('vertex_index', f); bpy.data.objects.remove(o)
     v, f = crumbs(*bared(v.reshape(-1, 3), f.reshape(-1, 3), cell), 4000); v, f = fs.simplify(v.astype(np.float32), f.astype(np.int32), target_count=tris, agg=5); me = bpy.data.meshes.new('thin'); me.from_pydata(v.tolist(), [], f.tolist()); me.validate(); me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); o = bpy.data.objects.new('thin', me); bpy.context.scene.collection.objects.link(o); return o
 def sized(w):
     """Everything in WHO is read off the ruler at 2.1 m. `size` then makes him as big as the game wants him."""

@@ -1,4 +1,5 @@
 import type { Action, Chase, DeathCause, EnemySpawn, EnemyState, Hazard, HazardPhase, Input, IreBand, Level, Lost, MoveKind, PlayerState, Siege, SimEvent, SimpleEvent, Solid, Strikes, Surface, Trigger, V3, Verb, Wind } from './types.ts';
+import { Known } from './known.ts';
 import { World, type Face } from './world.ts';
 import { Guardians } from './guardians/index.ts';
 import { Breeds, type Wing } from './breeds/breeds.ts';
@@ -156,6 +157,8 @@ export class Sim {
   private off = new Set<string>(); private viewed = new Set<string>(); private woken = new Set<string>(); private tracks = new Map<string, { track: Track; m: MoverState }>(); private snap!: Snap; private cpWanted = true; /** Speed of the deck last jumped from: steering in the air is against it, not the shore. */ private deck = v(); /** The weight an aimed leap was reckoned with, kept until it lands. */ private weight = 1; private lastGust = { w: v(), t: -9 }; private scenedBy = '';
   private fallen = new Map<string, number>(); private solidIds = new Set<string>(); private siegeGroups: Set<string>; private bruised = 0; private burnBeat = 0; private bakeBeat = 0; private shot = 0; private shots = 0;
 
+  /** Whom he has met and killed on the way down. The game puts in what the story so far has. */ known = new Known();
+  /** True the first time he meets one of this sort, and never again. */ meet(type: string) { return this.known.meet(type); }
   constructor(level: Level, seed = 1, choices: Record<string, string> = {}, rivals: Rival[] = []) {
     this.choices = { ...choices };
     this.level = level; this.world = new World(level.solids, level.movers.map(m => m.solid)); this.rand = rng(seed); this.fight = new Fight(this); this.breeds = new Breeds(this); this.horde = new Horde(this); this.grasp = new Grasp(this); this.rivals = new Rivals(this, rivals);
@@ -274,7 +277,7 @@ export class Sim {
     this.terrain();
     this.anger();
     this.fight.count();
-    this.fight.foes(); this.rites.step(); this.warrior.step(); this.calling.step(); this.rivals.step();
+    this.fight.debts(); this.fight.foes(); this.rites.step(); this.warrior.step(); this.calling.step(); this.rivals.step();
     this.shafts();
     this.ruin();
     this.burn(true);
@@ -458,11 +461,19 @@ export class Sim {
       if ((ax || az) && this.regrab <= 0 && this.grab(ax, az)) return;
       if (h > 1) P.yaw = turn(P.yaw, yawOf(P.vel.x, P.vel.z), T.turn * DT);
     } else if ((P.state as PlayerState) === 'guard') { const e = this.fight.foe(P.lock) ?? this.fight.target(0, 0, 5), k = T.block.walk; P.vel.x = approach(P.vel.x, dx * k * mag, 40 * DT); P.vel.z = approach(P.vel.z, dz * k * mag, 40 * DT); if (e) P.yaw = turn(P.yaw, yawOf(e.p.x - P.p.x, e.p.z - P.p.z), 9 * DT); }
-    else if (P.state === 'parry' || P.state === 'hurt') { P.vel.x *= 0.86; P.vel.z *= 0.86; }
+    else if (P.state === 'parry' || P.state === 'hurt') { P.vel.x *= 0.86; P.vel.z *= 0.86; /* a blow lays him down at a brink, never over it */ const l = Math.hypot(P.vel.x, P.vel.z); if (P.state === 'hurt' && l > 0.2) this.brink({ x: P.vel.x / l, z: P.vel.z / l }); }
     else if (P.state === 'dodge') { const l = Math.hypot(P.vel.x, P.vel.z); if (l > 1) this.brink({ x: P.vel.x / l, z: P.vel.z / l }); const k = P.t > 0.28 ? 0.86 : 0.985; P.vel.x *= k; P.vel.z *= k; }
     this.integrate();
   }
 
+  /** A living body is a body: whoever walks into one shoulders it aside, and is slowed by it. The great ones do not give way. */
+  private jostle(from: { x: number; z: number }) {
+    const P = this.player, most = Math.hypot(P.p.x - from.x, P.p.z - from.z); if (most < 1e-4) return;
+    for (const e of this.fight.live()) {
+      if (e.state === 'broken' || e.state === 'launch' || Math.abs(e.p.y - P.p.y) > 1) continue; const big = e.spawn.kind === 'brute', x = e.p.x - P.p.x, z = e.p.z - P.p.z, d = Math.hypot(x, z), room = T.radius + T.enemy[e.spawn.kind].r * T.jostle.close, deep = room - d; if (deep <= 0 || d < 0.01) continue;
+      const give = big ? 0 : T.jostle.give, aside = Math.min(deep * give, T.jostle.pace * DT), went = aside > 0 && this.fight.nudge(e, x / d * aside, z / d * aside) === 'ok', back = Math.min(went ? deep - aside : deep, most); P.p.x -= x / d * back; P.p.z -= z / d * back;
+    }
+  }
   private integrate() {
     const P = this.player, grounded = P.state !== 'air', prevY = P.p.y;
     if (grounded) {
@@ -470,7 +481,7 @@ export class Sim {
       // Feet hold at a brink: wind on the ground hampers, but never carries anyone over a deadly edge.
       if (P.inWind) { const l = Math.hypot(w.x, w.z), g = this.world.ground(P.p.x + w.x / l * 0.5, P.p.z + w.z / l * 0.5, P.p.y + T.step, 0.05); if (!g || g.y < P.p.y - 5) w.x = w.z = 0; }
       const from = { ...P.p }; P.p.x += (P.vel.x + w.x * 0.12 + (flow?.x ?? 0)) * DT; P.p.z += (P.vel.z + w.z * 0.12 + (flow?.z ?? 0)) * DT;
-      this.world.push(P.p, T.radius, T.height, T.step);
+      if (P.state === 'ground') this.jostle(from); this.world.push(P.p, T.radius, T.height, T.step);
       // Pushed out on the far side of a wall: he never went through it.
       if (hdist(from, P.p) > 0.3 && this.world.ray({ ...from, y: from.y + 1.2 }, { ...P.p, y: from.y + 1.2 }) < 1) { P.p = from; P.vel.x = P.vel.z = 0; }
       const g = this.world.ground(P.p.x, P.p.z, P.p.y + T.step + 0.02);
@@ -742,7 +753,7 @@ export class Sim {
   hurt(dmg: number, from: V3 | null, cause: DeathCause = 'blow', by?: string, h?: Pick<Hit, 'react' | 'way' | 'push' | 'stop'>, mv?: { move: string; n: number }): boolean {
     const P = this.player;
     if (this.untouchable) return false; if (cause !== 'fall') dmg *= this.aid.hurt;
-    if (by) { if (this.mercy > 0) return false; this.mercy = T.mercy; this.fight.shaken(by); if (P.wrath > 0) dmg *= T.band.wrathHurt; dmg = Math.min(P.hp, dmg * this.ease); if (cause === 'blow') dmg = this.boons.soften(dmg); }
+    if (by) { if (this.mercy > 0) return false; this.mercy = T.mercy; this.fight.shaken(by); if (P.wrath > 0) dmg *= T.band.wrathHurt; dmg = Math.min(P.hp, dmg * this.ease); if (cause === 'blow') dmg = this.boons.soften(dmg); if (dmg >= T.grave.dmg) this.mercy = T.grave.mercy; }
     const kept = cause === 'blow' && dmg >= P.hp && P.hp >= T.last.least && !P.last.spent; if (kept) { P.last = { spent: true, quiet: 0, kills: 0 }; dmg = P.hp - 1; }
     P.hp -= dmg; P.sinceHurt = 0; if (this.level.ire) this.addIre(T.ire.hurt); if (h) P.still = h.stop; else this.hitstop = T.stop.hurt; this.emit(by ? { t: 'hurt', p: { ...P.p }, by, dmg, ...mv, ...(h ? { react: h.react, way: h.way, stop: h.stop, side: from ? sideOf(from, P.p, P.yaw) : 'front' as Side } : {}) } : { t: 'hurt', p: { ...P.p } });
     if (kept) { this.mercy = T.last.safe; this.at('last'); }

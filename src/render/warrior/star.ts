@@ -1,6 +1,7 @@
 import { AdditiveBlending, Color, DoubleSide, Mesh, MeshBasicNodeMaterial, PlaneGeometry, type Scene } from 'three/webgpu';
 import { float, length, mix, positionLocal, smoothstep, time, uniform, vec2, vec3 } from 'three/tsl';
 import type { Sim } from '../../sim/sim.ts';
+import { executionOf } from '../../sim/combat/executions.ts';
 import type { SimEvent } from '../../sim/types.ts';
 import type { Voice } from '../../sim/warrior/canto.ts';
 import { mx_noise_float } from '../noise.ts';
@@ -31,7 +32,7 @@ export class Star {
   update(sim: Sim, dt: number) {
     this.calm = sim.inCombat || sim.guardians.active ? 0 : this.calm + dt; /* The fight over, what was begun goes out: a line on the floor must not walk about after him. */ const L = this.calm > 1.2 ? [] : sim.warrior.canto.lines, P = sim.player; L.forEach((v, i) => this.hue[i]!.value.setHex(hueOf(v))); this.dead = Math.max(0, this.dead - dt * 1.1); let any = this.dead > 0;
     this.side.forEach((s, i) => { const want = this.dead > 0 ? this.dead : i < L.length ? 1.05 : 0, h = this.heat[i]!; if (want > 0 && s.value <= 0.01) h.value = 1; else h.value *= Math.exp(-dt * 3.2); if (this.dead > 0) h.value = Math.max(h.value, this.dead); s.value = want > s.value ? Math.min(want, s.value + dt * 7) : Math.max(want, s.value - dt * 5); any ||= s.value > 0.01; }); this.burst.forEach((b, i) => { this.at[i]! += dt / (i === 3 ? 0.75 : 0.5); b.value = Math.min(1, 1 - (1 - Math.min(1, this.at[i]!)) ** 2.2); if (b.value >= 1) b.value = 0; else any = true; });
-    this.mesh.visible = any && !sim.cutscene; if (!this.mesh.visible) return; const k = 1 - Math.exp(-dt * 14), M = this.mesh.position, g = sim.world.ground(P.p.x, P.p.z, P.p.y + 0.3, 0.2)?.y ?? P.p.y; if (Math.hypot(M.x - P.p.x, M.z - P.p.z) > 6) M.set(P.p.x, g + 0.05, P.p.z); M.x += (P.p.x - M.x) * k; M.z += (P.p.z - M.z) * k; M.y = g + 0.05;
+    this.mesh.visible = any && !sim.cutscene && !(P.fin && executionOf(P.fin.id)) /* nothing is written on the floor under a long finisher: it reads as a rod lying there */; if (!this.mesh.visible) return; const k = 1 - Math.exp(-dt * 14), M = this.mesh.position, g = sim.world.ground(P.p.x, P.p.z, P.p.y + 0.3, 0.2)?.y ?? P.p.y; if (Math.hypot(M.x - P.p.x, M.z - P.p.z) > 6) M.set(P.p.x, g + 0.05, P.p.z); M.x += (P.p.x - M.x) * k; M.z += (P.p.z - M.z) * k; M.y = g + 0.05;
   }
   dispose() { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); }
 }
