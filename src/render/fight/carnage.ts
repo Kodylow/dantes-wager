@@ -16,8 +16,10 @@ const v = new Vector3(), UP: V3 = { x: 0, y: 1, z: 0 };
 /** A drawn body, found once and kept. */
 interface Worn { root: Object3D; mesh: SkinnedMesh; gore: Gore; blade: Object3D | null }
 /** A cut artery: it beats, weaker each time. A corpse: it bleeds where it lies. */
-interface Open { mesh: SkinnedMesh; part: number; t: number; next: number; last: number }
+interface Open { mesh: SkinnedMesh; part: number; t: number; next: number; last: number; /** Where the cut was, and how fast it goes. */ at?: V3; v?: V3 }
 interface Corpse { e: Enemy; w: Worn; t: number; done: boolean; x: number; z: number; /** How long the body has not stirred, and where its head was. */ calm: number; head: V3; /** Seconds it has been going into the ground, or -1. */ sink: number }
+/** A cut artery with solved blood: seconds from beat to beat, which grow, and how many times as long as with the older blood it goes on. */
+const BEAT = { every: 0.33, long: 1.5 };
 /** Bones that show whether a body still moves. */
 const QUIET = 0.22, SINK = 2.2;
 /** The drawn body that stands at `p` and looks along `yaw`, if there is one that nobody wears yet. Men who are to come later wait on the very spot where Dante begins, so where it stands alone does not say whose it is. */
@@ -74,6 +76,13 @@ export class Carnage {
     const near = S.near ? 0.6 : 1 /* in a finisher the lens stands beside him */, lean = (R() < 0.5 ? -1 : 1) * (0.12 + R() * 0.3), big = (dies ? 1.75 : 1.25) * (0.92 + R() * 0.16) * near, far = { x: ex.x - d.x * 0.16, y: ex.y + 0.03, z: ex.z - d.z * 0.16 }; Q.splash(cut, ex, to, out, big, 0, lean);
     if (dies) { Q.splash('light', ex, { x: to.x, y: to.y + 0.35, z: to.z }, out, 1.9 * near, 0.01, -Math.sign(lean) * 0.6); Q.splash('back', far, { x: out.x * 0.8 + d.x * 0.5, y: 0.4, z: out.z * 0.8 + d.z * 0.5 }, { x: d.x, y: 0, z: d.z }, 1.7 * near, 0.012, lean); }
     S.spray(ex, to, dies ? 16 : 8, 4.6 + k * 2, 0.45, y, 0.8, 0.3); S.marks(ex, to, dies ? 11 : 5, 3.4 + k * 1.6, 0.45, dies ? 1.2 : 0.8); if (dies) S.marks(ex, { x: out.x * 0.7, y: 0.2, z: out.z * 0.7 }, 5, 2.4, 0.6); this.mist?.(ex, to, dies ? 0.5 + 0.35 * k : 0.25 + 0.2 * k, y);
+  }
+  /** The heart goes on for a little: one solved beat, from where the neck is now and the way it points now. `k`: 1 at the first, 0 at the last. */
+  private beat(p: V3, d: V3, k: number, half: boolean, v?: V3) {
+    const S = this.blood, R = S.rand, y = this.floor(p.x, p.y + 0.2, p.z) ?? p.y - 1.2, l = Math.hypot(d.x, d.z), a = R() * 6.283, h = l > 0.12 ? { x: d.x / l, y: 0, z: d.z / l } : { x: Math.cos(a), y: 0, z: Math.sin(a) }, out = { x: -h.z, y: 0, z: h.x }, size = (0.5 + 0.5 * k) * (half ? 0.9 : 1) * (S.near ? 0.85 : 1.15) * (0.9 + R() * 0.2);
+    if (d.y > 0.5) { /* Still up: it stands over him, leaned the way the neck leans, and rains back. */ this.solved!.splash('neck', p, { x: h.x, y: -Math.min(0.8, Math.acos(Math.min(1, d.y))), z: h.z }, out, size, 0, 0, v); S.marks(p, { x: h.x * 0.5, y: 0.8, z: h.z * 0.5 }, 2 + Math.round(4 * k), 1.6 + k, 0.8, 0.6); }
+    else { /* He lies, or is going down: along the ground. */ this.solved!.splash('thrust', p, { x: h.x, y: Math.max(-0.3, d.y), z: h.z }, out, size * 0.8, 0, (R() - 0.5) * 0.6, v); S.marks(p, h, 3 + Math.round(5 * k), 1.8 + 1.4 * k, 0.4, 0.7); }
+    S.spray(p, d, 3 + Math.round(5 * k), 1.6 + 1.6 * k, 0.5, y, 0.7, 0.2);
   }
   /** It is to spread, in a second or two, as far as this from where he was opened. */
   private soaks(g: Gore, more: number, least = 0) { const want = Math.min(0.85, Math.max(least, (g.want ?? g.soak) + more)); g.want = want; if (!this.creeping.includes(g)) this.creeping.push(g); }
@@ -148,7 +157,7 @@ export class Carnage {
       const w = this.worn.get(c.e.id); if (!w) continue; const ice = this.iced(w); if (this.steel && c.lost.includes('half')) this.severed.steer(w.mesh, this.steel.p, this.steel.b, this.steel.v); for (const part of c.lost) for (const q of this.severed.cut(w.mesh, [part], c.push, S.rand, w.blade, c.e.still / 60)) { if (ice) continue; this.opened.push({ mesh: w.mesh, part: PARTS.indexOf(part), t: 0, next: 0, last: part === 'head' ? 1.9 : part === 'half' ? 1.3 : 1.4 }); const a = Math.hypot(c.push.x, c.push.z) || 1, d = { x: c.push.x / a, y: 0.25, z: c.push.z / a }; S.spray(q.p, d, 16, 7, 0.45, c.e.p.y, 1.4, 0.3); if (part === 'half') { const v = this.steel?.v, m = v?.length() || 1; S.sheet(q.p, v ? { x: v.x / m, y: v.y / m + 0.1, z: v.z / m } : d, { x: d.x, y: 0, z: d.z }, 4.6, 0.34, c.e.p.y); S.spray(q.p, { x: d.x * 0.6, y: 0.35, z: d.z * 0.6 }, 14, 2.4, 1.1, c.e.p.y, 1.7, 0.3); } else S.sheet(q.p, d, q.d, 5, 0.2, c.e.p.y); }
     } this.due.length = 0;
     const p = { x: 0, y: 0, z: 0 }, d = { x: 0, y: 0, z: 0 };
-    for (const o of this.opened) { o.t += flow; while (o.next < o.t && o.next < o.last) { if (this.severed.stump(o.mesh, o.part, p, d)) { const f = this.floor(p.x, p.y + 0.2, p.z) ?? -1e3; S.gush(p, d, 1 - o.next / o.last, f, PARTS[o.part] === 'half' ? 0.13 : 0.035); } o.next += 0.085 + 0.13 * (Math.floor(o.next / 0.085) % 3 === 2 ? 1 : 0); } } this.opened = this.opened.filter(o => o.t < o.last);
+    for (const o of this.opened) { o.t += flow; const beats = !!this.solved?.ready && (PARTS[o.part] === 'head' || PARTS[o.part] === 'half'), end = beats ? o.last * BEAT.long : o.last; if (beats && flow > 1e-4 && this.severed.stump(o.mesh, o.part, p, d)) { const a = o.at, w = o.v ??= { x: 0, y: 0, z: 0 }; if (a) { const x = (p.x - a.x) / flow, y = (p.y - a.y) / flow, z = (p.z - a.z) / flow, l = Math.max(1, Math.hypot(x, y, z) / 4); w.x += (x / l - w.x) * 0.5; w.y += (y / l - w.y) * 0.5; w.z += (z / l - w.z) * 0.5; } o.at = { ...p }; } while (o.next < o.t && o.next < end) { if (beats) { if (this.severed.stump(o.mesh, o.part, p, d)) this.beat(p, d, 1 - o.next / end, PARTS[o.part] === 'half', o.v); o.next += BEAT.every * (1 + 0.35 * o.next / end); continue; } if (this.severed.stump(o.mesh, o.part, p, d)) { const f = this.floor(p.x, p.y + 0.2, p.z) ?? -1e3; S.gush(p, d, 1 - o.next / o.last, f, PARTS[o.part] === 'half' ? 0.13 : 0.035); } o.next += 0.085 + 0.13 * (Math.floor(o.next / 0.085) % 3 === 2 ? 1 : 0); } } this.opened = this.opened.filter(o => o.t < o.last * (this.solved?.ready ? BEAT.long : 1));
     for (const c of this.corpses) {
       c.t += dt; if (c.e.state !== 'dead') { c.done = true; c.sink = 99; this.gone.delete(c.e.id); this.severed.mend(c.w.mesh, c.w.blade); this.rime(c.e.id, 0); c.w.gore.want = c.w.gore.soak = 0; c.w.gore.wound.w = 0; continue; }
       const m = Math.hypot(c.e.p.x - c.x, c.e.p.z - c.z); if (m > 0.55 && m < 3 && c.e.hurled !== 2) { const f = this.floor(c.e.p.x, c.e.p.y + 0.3, c.e.p.z); if (f !== null && c.e.p.y - f < 0.2) S.stain(STAIN.smear, { x: (c.x + c.e.p.x) / 2, y: f, z: (c.z + c.e.p.z) / 2 }, (c.e.p.x - c.x) / m, 0, (c.e.p.z - c.z) / m, 0, 1, 0, m * 1.5, 0.5); c.x = c.e.p.x; c.z = c.e.p.z; } else if (m >= 3) { c.x = c.e.p.x; c.z = c.e.p.z; }
