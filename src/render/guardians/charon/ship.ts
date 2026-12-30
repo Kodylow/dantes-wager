@@ -8,6 +8,8 @@ import type { Sim } from '../../../sim/sim.ts';
 import type { CharonPart } from '../charon.ts';
 import { mx_noise_float } from '../../noise.ts';
 import { chain } from '../../props/gate/river.ts';
+import { has, shapeOf, stood } from '../../props/pieces.ts';
+import { lashing, rope, shrouds } from '../../props/gate/ship.ts';
 import { finish, noise, sheet, tube } from '../../props/gate/shape.ts';
 import { loadScans, readScan } from '../../skins/scans.ts';
 type N = any; const T = TSL as unknown as Record<keyof typeof TSL, N>;
@@ -21,7 +23,8 @@ export const heeled = (p: N): N => { const a = SHIP.list.negate(), c = cos(a), s
 const heel = (n: N): N => { const a = SHIP.list.negate(), c = cos(a), s = sin(a); return vec3(n.x.mul(c).sub(n.y.mul(s)), n.y.mul(c).add(n.x.mul(s)), n.z); };
 
 /** What a piece is: how it moves, and what it is of. */
-const HULL = 0, PLANK = 1, RUNG = 2, MAST = 3, IRON = 4, SAIL = 5, /** Her stern lets down on to the shore, for those who are driven aboard. */ GATE = 6;
+const HULL = 0, PLANK = 1, RUNG = 2, MAST = 3, IRON = 4, SAIL = 5, /** Her stern lets down on to the shore, for those who are driven aboard. */ GATE = 6, /** From the rail to the masthead: one end stays, the other goes where the mast goes. */ ROPE = 7;
+/** Where the rigging is made fast, on the mast and along the rail. */ const HEAD = [0, 12.6, M.mast.z] as const, RAIL = 1.35;
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), ease = (u: number) => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); };
 
 /** A sawn board from -½ to ½, its arrises worn round. */
@@ -36,7 +39,7 @@ function board(w: number, h: number, l: number, worn = 0.035): BufferGeometry {
 
 class Ship implements CharonPart {
   readonly root: Mesh; private g: Charon; private holes = Array.from({ length: 6 }, () => new Vector4()); private fell = uniform(new Vector2(0, 0)) as N; private down = 0; private mat: MeshStandardNodeMaterial;
-  constructor(g: Charon) { this.g = g; this.mat = this.timber(); this.root = new Mesh(this.build(), this.mat); this.root.name = 'charon-ship'; this.root.frustumCulled = false; this.root.castShadow = this.root.receiveShadow = true; }
+  constructor(g: Charon) { this.g = g; SHIP.gate.value = g.spec.aboard ? 0 : 1; this.mat = this.timber(); this.root = new Mesh(this.build(), this.mat); this.root.name = 'charon-ship'; this.root.frustumCulled = false; this.root.castShadow = this.root.receiveShadow = true; }
   dispose() { this.root.geometry.dispose(); this.mat.dispose(); }
 
   private build(): BufferGeometry {
@@ -71,7 +74,18 @@ class Ship implements CharonPart {
     const m = M.mast, Z = m.z; lay(tube([[0, -4.6, Z, 0.5], [0, 0, Z, 0.46], [0.05, 5, Z, 0.42], [-0.06, 10, Z + 0.05, 0.34], [0.03, m.h, Z, 0.2], [0.1, m.h + 1.4, Z - 0.1, 0.06]], 11), MAST, -1, -1, 1); for (const y of [0.35, 1.1, 1.5, 11.6]) lay(tube([[0, y, Z, 0.52], [0, y + 0.22, Z, 0.52]], 11), MAST, -1, -1, 1, 0.6);
     lay(tube([[-6.4, 11.1, Z + 0.6, 0.08], [-3, 11.7, Z + 0.5, 0.2], [0, 12, Z + 0.45, 0.24], [3, 11.8, Z + 0.5, 0.2], [6.2, 11.4, Z + 0.7, 0.08]], 8), MAST, -1, -1, 0);
     for (let k = 0; k < 7; k++) { const x0 = -5.8 + k * 1.66, long = 2.2 + R() * 5.5, w = 0.9 + R() * 0.6; lay(sheet(3, 9, (u, v) => { const a = x0 + (u - 0.5) * w * (1 - v * 0.6 * (0.4 + noise(k, v * 3, 1))) + noise(k * 3, v * 2, 5) * 0.35 * v; return [a, 11.7 - v * long, Z + 0.62 + noise(a, v * 4, k) * 0.35 * v + 0.12 * Math.sin(u * 3)]; }), SAIL, -1, -1, 1, 0.9); }
-    for (const s of [-1, 1]) for (const z of [-8.5, 3.5]) lay(tube([[s * 7.1, 1.3, z, 0.045], [s * 3.4, 6.5, (z + Z) / 2 - 0.1, 0.04], [0, 12.6, Z, 0.045]], 4), MAST, -1, -1, 1, 0.7);
+    // Rigged as she was at the shore: shrouds with their rungs, backstays with ends of rope on them, and a lashing wherever the mast was mended.
+    const lines: BufferGeometry[] = [], turns: BufferGeometry[] = [], head = V(...HEAD);
+    for (const s of [-1, 1]) { shrouds(head, s * 7.3, RAIL, Z - 4.5, Z + 4.5, 6, lines); for (const z of [-15.5, 11]) { const foot = V(s * 7.3 * beam(z), RAIL, z); lines.push(rope(head, foot, 0.05, 0.02, 12)); for (let i = 0; i < 6; i++) { const p = head.clone().lerp(foot, 0.18 + i * 0.1 + R() * 0.06); lines.push(rope(p, p.clone().add(V((R() - 0.5) * 0.4, -0.7 - R() * 1.5, (R() - 0.5) * 0.4)), 0.03, 0.02, 4)); } } }
+    for (const g of lines) lay(g, ROPE, -1, -1, 1, 0.8); for (const y of [2.5, 3.6, 5.4, 8.2, 10.6]) lashing(-0.32, 0.32, Z - 0.32, Z + 0.32, y, 6, R, turns); for (const g of turns) lay(g, MAST, -1, -1, 0, 0.6);
+    // What was carved on her: the dead in procession along the inside of the bulwark, and the bowed oarsmen that carry each end.
+    if (has('atlas-a', 'atlas-b', 'frieze-a', 'frieze-b')) {
+      const cut = (name: string, n: number) => { const g = shapeOf(name, n).toNonIndexed(), c = g.getAttribute('color'); if (c) g.setAttribute('ao', new BufferAttribute(new Float32Array(c.count).map((_, i) => c.getX(i)), 1)); return g; }, F = [cut('frieze-a', 2600), cut('frieze-b', 2600)], A = [cut('atlas-a', 5000), cut('atlas-b', 5000)];
+      for (const h of [-1, 1]) for (const s of [-1, 1]) {
+        for (let i = 0; i < 7; i++) { const z = h * (1.2 + (i + 0.5) * 2.85), k = (i + (s > 0 ? 1 : 0)) % 2; lay(F[k].clone().applyMatrix4(stood(k ? 'frieze-b' : 'frieze-a', [s * 7.22 * beam(z), 0.1 + lift(z), z], [2.5, 1.06, 0.4], -s * Math.PI / 2)), HULL, h, -1, 0); }
+        for (const [k, x] of [[0, 5.1], [1, 2.35]]) lay(A[k].clone().applyMatrix4(stood(k ? 'atlas-b' : 'atlas-a', [s * x, 0, h * 24.75], [2.1, 3.1, 1.1], h < 0 ? 0 : Math.PI)), h > 0 ? GATE : HULL, h, -1, 0);
+      }
+    }
     const g = mergeGeometries(out)!; for (const q of out) q.dispose(); return g;
   }
 
@@ -85,7 +99,7 @@ class Ship implements CharonPart {
       // The thwarts come up out of the deck as she stands on end.
       const up = smoothstep(0.35, 0.95, U.broken); p.y.assign(mix(p.y, mix(p.y.mul(0.05).sub(0.42), p.y, up), is(RUNG)));
       // The mast goes over its own foot; and once she has parted it is the river's.
-      const mast = is(MAST).add(is(SAIL)).toVar(), k = normalize(vec3(cos(this.fell.x), 0, sin(this.fell.x).negate())), foot = vec3(0, 0.6, M.mast.z), sway = is(SAIL).mul(smoothstep(12, 5, p.y)).mul(sin(U.time.mul(1.7).add(p.x.mul(0.8)).add(p.y.mul(0.5))).mul(0.3)); p.z.addAssign(sway); p.assign(mix(p, turn(p.sub(foot), k, this.fell.y).add(foot), mast)); n.assign(mix(n, turn(n, k, this.fell.y), mast)); 
+      const mast = is(MAST).add(is(SAIL)).toVar(), k = normalize(vec3(cos(this.fell.x), 0, sin(this.fell.x).negate())), foot = vec3(0, 0.6, M.mast.z), sway = is(SAIL).mul(smoothstep(12, 5, p.y)).mul(sin(U.time.mul(1.7).add(p.x.mul(0.8)).add(p.y.mul(0.5))).mul(0.3)); p.z.addAssign(sway); p.assign(mix(p, turn(p.sub(foot), k, this.fell.y).add(foot), mast)); n.assign(mix(n, turn(n, k, this.fell.y), mast)); const top = vec3(...HEAD), rig = is(ROPE).toVar(); p.addAssign(turn(top.sub(foot), k, this.fell.y).add(foot).sub(top).mul(p.y.sub(RAIL).div(HEAD[1] - RAIL).clamp(0, 1)).mul(rig)); mast.addAssign(rig); 
       // The stern lies out over the end of the jetty till she is under way.
       const sill = vec3(0, -0.02, 25.5), gate = is(GATE).mul(U.gate).mul(1.62); p.assign(turn(p.sub(sill), vec3(1, 0, 0), gate).add(sill)); n.assign(turn(n, vec3(1, 0, 0), gate));
       const flat = heeled(p), nf = heel(n);
@@ -94,7 +108,7 @@ class Ship implements CharonPart {
       const stood = vec3(p.x, p.y.mul(c).sub(p.z.mul(s)).add(y0).add(rise), p.y.mul(s).add(p.z.mul(c)).add(z0)), ns = vec3(n.x, n.y.mul(c).sub(n.z.mul(s)), n.y.mul(s).add(n.z.mul(c))), r = mix(flat, stood, step(0.0005, b)).toVar(), nn = normalize(mix(nf, ns, step(0.0005, b)));
       r.y.subAssign(mast.mul(smoothstep(0.02, 0.6, U.broken)).mul(70)); r.y.addAssign(U.quake.mul(sin(U.time.mul(23)).mul(0.05))); K.assign(vec4(A.x, seed, t, 0)); run.assign(C.w); W.assign(r); ND.assign(nn); T.normalLocal.assign(nn); return r;
     })();
-    const kind = K.x.add(0.5).floor(), is = (k: number) => step(k - 0.5, kind).mul(step(kind, k + 0.5)), seed = K.y, iron = is(IRON).toVar(), sail = is(SAIL).toVar(), deck = is(PLANK).toVar(), n = normalize(NN);
+    const kind = K.x.add(0.5).floor(), is = (k: number) => step(k - 0.5, kind).mul(step(kind, k + 0.5)), seed = K.y, iron = is(IRON).toVar(), sail = is(SAIL).toVar(), hemp = is(ROPE), deck = is(PLANK).toVar(), n = normalize(NN);
     // The grain lies along the board, whichever way it runs, and no two boards are cut from one place.
     const along = T.select(run.lessThan(0.5), P.yzx, T.select(run.lessThan(1.5), P.xzy, P)), q = along.mul(vec3(1, 1, 0.42)).add(seed.mul(vec3(13, 7, 29))).toVar(), nq = T.select(run.lessThan(0.5), n.yzx, T.select(run.lessThan(1.5), n.xzy, n)), w0 = T.pow(abs(nq), vec3(4)), w3 = w0.div(w0.x.add(w0.y).add(w0.z).max(1e-4)), slow = mx_noise_float(P.mul(0.31)).mul(0.5).add(0.5).toVar(), wood = readScan('wood', q, w3, slow, 1.5), lum = dot(wood.c, vec3(0.3, 0.59, 0.11)).toVar(), fine = mx_noise_float(q.mul(vec3(9, 9, 1.4))).toVar();
     let c = mix(rgb(0x17130f), rgb(0x57493a), lum.mul(0.75).add(seed.mul(0.32)).add(fine.mul(0.16)).clamp(0, 1)) as N; c = c.mul(wood.mark.mul(0.5).add(0.6));
@@ -102,7 +116,7 @@ class Ship implements CharonPart {
     const worn = smoothstep(5.8, 1.2, abs(P.x)).mul(deck).mul(slow.mul(0.8).add(0.35)), stain = smoothstep(0.1, 0.55, mx_noise_float(P.xz.mul(0.55)).add(mx_noise_float(P.xz.mul(2.3)).mul(0.35))).mul(deck); c = mix(c, c.mul(1.9).add(vec3(0.02, 0.017, 0.013)), worn.mul(0.6)); c = mix(c, vec3(0.022, 0.007, 0.006), stain.mul(0.62));
     // Weed, slime and the white line of the river on her side; the bottom of her has never been dry.
     const low = smoothstep(-0.8, -3.6, P.y.add(mx_noise_float(P.mul(vec3(0.6, 0.6, 0.35))).mul(1.2))).mul(deck.oneMinus()).mul(is(HULL)).toVar(), shell = smoothstep(0.3, 0.6, mx_noise_float(P.mul(17))).mul(smoothstep(0.05, 0.5, mx_noise_float(P.mul(vec3(1.3, 1.3, 0.7))))).mul(low); c = mix(c, mix(rgb(0x10160f), rgb(0x3a3f28), fine.mul(0.5).add(0.5)), low.mul(0.72)); c = mix(c, rgb(0x6a6656), shell.mul(0.6));
-    c = mix(c, mix(rgb(0x140f0c), rgb(0x54331f), smoothstep(-0.1, 0.5, mx_noise_float(P.mul(7)))), iron); c = mix(c, mix(rgb(0x1f1c1a), rgb(0x655c50), slow.mul(0.6).add(fine.mul(0.3)).clamp(0, 1)), sail);
+    c = mix(c, mix(rgb(0x140f0c), rgb(0x54331f), smoothstep(-0.1, 0.5, mx_noise_float(P.mul(7)))), iron); c = mix(c, mix(rgb(0x1f1c1a), rgb(0x655c50), slow.mul(0.6).add(fine.mul(0.3)).clamp(0, 1)), sail); c = mix(c, vec3(0.03, 0.024, 0.017).mul(fine.mul(0.6).add(1)), hemp);
     const wet = max(low, max(stain.mul(0.55), smoothstep(4, 0, W.y.sub(U.flood)).mul(0.9))).mul(sail.oneMinus()).toVar(); c = mix(c, c.mul(0.55), wet.mul(0.7));
     const ao = attribute('ao', 'float'), g0 = wood.g.mul(iron.add(sail).oneMinus().max(0)).add(vec3(fine, fine.mul(0.4), 0).mul(0.12)), gl = g0.sub(nq.mul(dot(g0, nq))), bent = normalize(nq.sub(gl.mul(1.15))), back = T.select(run.lessThan(0.5), bent.zxy, T.select(run.lessThan(1.5), bent.xzy, bent)), slope = back.sub(n), N0 = normalize(ND), up = T.select(abs(N0.y).lessThan(0.9), vec3(0, 1, 0), vec3(1, 0, 0)), t1 = normalize(cross(up, N0)), t2 = cross(N0, t1); void up;
     // The relief is known on the board; what is drawn has been turned with it. Two sideways steps do for both.
@@ -111,7 +125,7 @@ class Ship implements CharonPart {
   }
 
   update(sim: Sim, dt: number) {
-    const g = this.g, U = SHIP, P = g.mine(sim.player.p); U.time.value += dt; U.gate.value += ((g.phase === 'sleep' || g.phase === 'wake' ? 1 : 0) - U.gate.value) * (1 - Math.exp(-dt * 2.2)); U.since.value = g.since; U.list.value = g.list; U.about.value = P.x; U.broken.value = ease(g.broken); U.over.value = ease(g.over); U.flood.value = g.flood; U.quake.value = g.quake * (1 - 0.5 * g.sleep); g.holes.forEach((t, i) => this.holes[i >> 2].setComponent(i & 3, t));
+    const g = this.g, U = SHIP, P = g.mine(sim.player.p); U.time.value += dt; U.gate.value += ((!g.spec.aboard && (g.phase === 'sleep' || g.phase === 'wake') ? 1 : 0) - U.gate.value) * (1 - Math.exp(-dt * 2.2)); U.since.value = g.since; U.list.value = g.list; U.about.value = P.x; U.broken.value = ease(g.broken); U.over.value = ease(g.over); U.flood.value = g.flood; U.quake.value = g.quake * (1 - 0.5 * g.sleep); g.holes.forEach((t, i) => this.holes[i >> 2].setComponent(i & 3, t));
     const f = this.fell.value as Vector2; if (g.felled && this.down === 0) { const a = g.act; f.x = a?.kind === 'fell' ? Math.atan2(a.at.x, a.at.z - M.mast.z) : 2.5; } this.down = g.felled; const u = Math.min(1, g.felled / 0.5), hop = g.felled > 0.5 ? Math.max(0, Math.sin((g.felled - 0.5) * 9)) * Math.exp(-(g.felled - 0.5) * 4) * 0.12 : 0; f.y = g.felled ? 1.53 * u * u - hop : 0.012 * Math.sin(U.time.value * 0.9);
   }
 }

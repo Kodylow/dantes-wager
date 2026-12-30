@@ -16,7 +16,7 @@ import { Minos } from './minos.ts';
 import { Charon } from './charon.ts';
 export type * from './types.ts';
 
-function make(s: GuardianSpec): Guardian {
+export function make(s: GuardianSpec): Guardian {
   switch (s.kind) {
     case 'cerberus': return new Cerberus(s);
     case 'minotaur': return new Minotaur(s);
