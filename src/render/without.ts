@@ -1,6 +1,6 @@
 import { uniform } from 'three/tsl';
-export type Part = 'wear' | 'contact' | 'blur' | 'depth' | 'past';
-/** `?without=wear,contact,blur,depth,past` leaves parts of the picture out, to see and to time what each is worth (tools/worth.mjs, tools/gpu/past.mjs). */
+export type Part = 'wear' | 'contact' | 'blur' | 'depth' | 'past' | 'press';
+/** `?without=wear,contact,blur,depth,past` leaves parts of the picture out, to see and to time what each is worth (tools/worth.mjs, tools/gpu/past.mjs, tools/gpu/press.mjs). */
 const left = new Set<string>((() => { try { return (new URLSearchParams(location.search).get('without') ?? '').split(','); } catch { return []; } })()), gone = left.has('wear');
 /** How much of the wear shows, 0 or 1. */
 export const wearing = uniform(1);
