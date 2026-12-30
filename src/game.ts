@@ -215,7 +215,7 @@ export class Game {
       if (s.cutscene) { this.play(dt); run = dt * film.rate; }
       else {
         this.director.idle(dt); this.rail.look(this.ctl.lookX, this.ctl.lookY); this.ctl.lookX = this.ctl.lookY = 0; this.calm += ((s.inCombat || s.guardians.active ? this.want.pace : 1) - this.calm) * Math.min(1, dt * 4); this.poise += ((s.warrior.aiming ? T.far.aim.slow : 1) - this.poise) * Math.min(1, dt * (s.warrior.aiming ? 14 : 22)); run = dt * this.breath(dt) * Math.min(this.slow.rate(dt, s.hitstop > 0), s.hitstop > 0 ? 1 : this.poise) * SHOW.rate(s) * this.calm * (this.learn += (this.hud.lessons.slow - this.learn) * Math.min(1, dt * 26)); if (this.passes(dt)) run = HURRY.ticks * DT; this.acc += run; this.ctl.fixed = !!s.player.lock && s.player.state !== 'finish';
-        const inp = this.bot ? null : { ...this.ctl.read(this.rail.yaw, run, dt, s.inCombat && !s.player.lock ? this.rail.turned : null), look: this.rail.yaw };
+        const inp = this.bot ? null : { ...this.ctl.read(this.rail.squared(s.player), run, dt, s.inCombat && !s.player.lock ? this.rail.turned : null), look: this.rail.yaw };
         if (inp) this.hud.lessons.press(inp);
         while (this.acc >= DT && !s.cutscene) { if (this.hurry && !this.killing(s)) { this.acc = 0; this.hurry = false; break; } this.acc -= DT; this.mark(); const free = s.hitstop <= 0, long = SHOW.rows(s); for (const e of s.step(inp ?? this.bot!.think())) this.tell(e);
           if (long && !s.player.fin) this.mark(); // he stands where it took him, all at once

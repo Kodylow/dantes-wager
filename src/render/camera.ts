@@ -42,6 +42,7 @@ const C = {
   foresee: [0.04, 0.08, 0.13, 0.2, 0.28],
   fovRun: 7, fovDive: 20, fovFall: 9,
   /** The weight of the lens, none of it on the player's own hand, which turns the view at once. Radians and metres at most, for a hard turn, start or stop: `lean` into the turn, `nod` back as he sets off and forward as he stops, `trail` more boom as he sets off. `at` is the push, m/s², that gives three quarters of it. Then how stiff and how damped the swing back is, and what is left of it all in a fight and with a foe fixed. */
+  /** Radians round from the wall's own face, for a climber. */ cling: 0.7,
   heft: { lean: 0.042, nod: 0.02, trail: 0.5, at: 17, stiff: 6.5, damp: 0.5, fight: 0.5, lock: 0.3 },
   /** Height of the body's middle: what the picture turns about when a guardian rolls it. */
   hub: 0.95,
@@ -90,10 +91,10 @@ class Probe {
     // A guardian may ask for a boom far longer than the usual one; reach grows in steps so it is not gathered every frame.
     const w = sim.world, far = Math.max(0, Math.ceil((boom - 9) / 12) * 12), R = 14 + far;
     if (w !== this.src || far !== this.far || Math.hypot(p.x - this.ox, p.y - this.oy, p.z - this.oz) > 2) {
-      const bodies = sim.guardians.all.flatMap(g => g.solids), moving = new Set([...sim.level.movers?.map(m => m.solid) ?? [], ...bodies.map(b => b.id)]);
+      const bodies = sim.guardians.all.flatMap(g => g.solids), moving = new Set([...sim.level.movers?.map(m => m.solid) ?? [], ...bodies.map(b => b.id)]), past = new Set(sim.level.movers?.filter(m => m.passes).map(m => m.solid));
       // What was already seen moving is still moving: forget that and its forecast is lost for some frames.
       const known = new Map(w === this.src ? this.reachable.filter(o => o.was).map(o => [o.s.id, o]) : []); this.src = w; this.far = far; this.ox = p.x; this.oy = p.y; this.oz = p.z;
-      this.reachable = [...sim.level.solids, ...bodies, ...sim.horde.piers, ...flames(sim)].filter(s => moving.has(s.id) || Math.hypot(p.x - s.c.x, p.z - s.c.z) < R + Math.hypot(s.h.x, s.h.z) && Math.abs(p.y - s.c.y) < R + s.h.y)
+      this.reachable = [...sim.level.solids, ...bodies, ...sim.horde.piers, ...flames(sim)].filter(s => !past.has(s.id) && (moving.has(s.id) || Math.hypot(p.x - s.c.x, p.z - s.c.z) < R + Math.hypot(s.h.x, s.h.z) && Math.abs(p.y - s.c.y) < R + s.h.y))
         .map(s => ({ s: moving.has(s.id) ? w.solid(s.id) ?? s : s, cos: Math.cos(s.yaw), sin: Math.sin(s.yaw), was: moving.has(s.id) ? { ...(known.get(s.id)?.was ?? (w.solid(s.id) ?? s).c) } : null, v: known.get(s.id)?.v ?? { x: 0, y: 0, z: 0 } }));
     }
     // The boom, its lead and the moment it looks ahead stay within this of the player.
@@ -409,9 +410,11 @@ export class Rail {
   /** While a peril of the flight waits for his answer the lens stands in front of him, low, and looks back: there he is, and there she is over him. */
   private perilous(sim: Sim): CameraHint | null {
     const n = sim.perils.now; if (!n || this.opts.reducedMotion || sim.perils.left > 0.78 || sim.perils.left < (n.peril.kind === 'brink' ? -1 : -0.24)) return null; const P = sim.player.p, fx = -Math.sin(n.yaw), fz = -Math.cos(n.yaw), side = n.peril.side, tree = n.peril.kind === 'trunk', on = tree ? 9 : 5.6, off = tree ? 1.8 : 2.2;
+    // Off the height at his side: from before him and below, up past him to the edge it comes from.
+    if (!n.peril.chase) { const ux = -fz * side, uz = fx * side, y = P.y + 0.7, d = 5; return { shot: { eye: { x: P.x + fx * d - ux * 2, y, z: P.z + fz * d - uz * 2 }, at: { x: P.x + ux * 1.7, y: P.y + 3.1, z: P.z + uz * 1.7 }, fov: 70, cut: 500 + n.peril.id.charCodeAt(n.peril.id.length - 1), glance: true } }; }
     // At the brink: from out over the drop, level with the lip. He comes off it into the picture, and behind him so does she.
     if (n.peril.kind === 'brink') { const A = this.lip; if (A.of !== n) { const L = sim.perils.lip(n); A.of = n; A.x = L.x + fx * 5.6 + fz * side * 2.3; A.y = L.y + 0.6; A.z = L.z + fz * 5.6 - fx * side * 2.3; A.lx = L.x - fx; A.lz = L.z - fz; }
-      return { shot: { eye: { x: A.x, y: A.y, z: A.z }, at: { x: P.x * 0.45 + A.lx * 0.55, y: P.y * 0.12 + n.from.y * 0.88 + 1.9, z: P.z * 0.45 + A.lz * 0.55 }, fov: 62, cut: 999, glance: true } }; }
+      return { shot: { eye: { x: A.x, y: A.y, z: A.z }, at: { x: P.x * 0.45 + A.lx * 0.55, y: P.y * 0.12 + n.from.y * 0.88 + 1.9, z: P.z * 0.45 + A.lz * 0.55 }, /* close on him as he comes, and wide for her */ fov: 34 + 28 * Math.min(1, Math.max(0, (0.5 - sim.perils.left) / 0.45)), cut: 999, glance: true } }; }
     const x = P.x + fx * on + fz * side * off, z = P.z + fz * on - fx * side * off, g = sim.world.ground(x, z, P.y + 1.5, 0.2), y = Math.min(P.y + 1.8, Math.max(P.y - 2.6, g ? g.y : P.y) + (tree ? 1.7 : 0.4));
     return { shot: { eye: { x, y, z }, at: { x: P.x - fx * 1.5, y: P.y + (tree ? 1.9 : 2.5), z: P.z - fz * 1.5 }, fov: tree ? 46 : 62, cut: n.peril.id.length + n.peril.side * 100, glance: true } };
   }
@@ -442,7 +445,7 @@ export class Rail {
       }
       if (this.opts.reducedMotion) return; this.turnTo(angDiff(this.duel.yaw, this.yaw) * (1 - Math.min(1, Math.abs(due) * 2)) + due, -0.1 - this.pitch, 1, 2, dt, C.turnDuel); return;
     }
-    this.duel = null;
+    this.duel = null; if (P.state !== 'climb') this.cling = 0;
     if (soar) { // Beside them, on the side with room that is less far to go. Chosen once; a hand on the view overrules it.
       if (this.beside === null) { const a = { x: (p.x + soar.p.x) / 2, y: p.y + 1.6, z: (p.z + soar.p.z) / 2 }, to = yawOf(soar.p.x - p.x, soar.p.z - p.z); let best = this.yaw, top = -1e9;
         for (const o of [C.air.turn, -C.air.turn, 0.6, -0.6]) { const y = to + o, room = this.probe.hard(a, { x: Math.sin(y), y: -0.1, z: Math.cos(y) }, 4.6, 0.3), k = room * 1.2 - Math.abs(angDiff(y, this.yaw)) * 0.9 - (Math.abs(o) < 1 ? 0.7 : 0); if (k > top) { top = k; best = y; } } this.beside = best; }
@@ -469,7 +472,9 @@ export class Rail {
     if (P.state === 'dive' && P.dive) { if (this.idle > 0.2) { yaw = angDiff(P.yaw, this.yaw); wy = 1; pitch = C.pitch - this.pitch; wp = 1; } }
     else if (fight === null && P.state === 'ground' && Math.hypot(P.vel.x, P.vel.z) < 2 && (brink = offered(sim))) { // Where a leap of faith can be made he is shown what will catch him: the lens leans over with him.
       if (this.idle > 0.3) { const o = outward(brink), far = Math.hypot(brink.to.x - p.x, brink.to.z - p.z) + this.len.x; yaw = angDiff(yawOf(o.x - p.x, o.z - p.z), this.yaw); wy = Math.abs(yaw) < 1.3 ? 0.7 : 0; pitch = clamp(Math.atan2(brink.to.y - p.y - C.head, far) + 0.06, -1.1, C.pitch) - this.pitch; wp = 1; }
-    } else if (P.state === 'climb' && P.climb) { if (this.idle > 0.9) { yaw = angDiff(yawOf(-P.climb.nx, -P.climb.nz), this.yaw); wy = 0.8; pitch = -0.1 - this.pitch; wp = 0.8; } }
+    } else if (P.state === 'climb' && P.climb) { if (this.idle > 0.9) { // From one side and a little under him: his own shape, the way up and the sky over it, and not a blank wall with a back on it.
+        const wall = yawOf(-P.climb.nx, -P.climb.nz), eye = { x: p.x, y: p.y + C.head, z: p.z }, room = (o: number) => this.probe.hard(eye, { x: Math.sin(wall + o), y: -0.1, z: Math.cos(wall + o) }, 4, C.pad); if (!this.cling) { const l = room(-C.cling), r = room(C.cling), now = angDiff(this.yaw, wall); this.cling = Math.abs(l - r) > 0.8 ? (r > l ? 1 : -1) : now < 0 ? -1 : 1; }
+        yaw = angDiff(wall + this.cling * C.cling * smooth((room(this.cling * C.cling) - 1.6) / 1.4), this.yaw); wy = 0.8; pitch = 0.1 - this.pitch; wp = 0.8; } }
     else if (fight !== null) { if (this.opts.autoAlign) { const e = this.choose(sim, p, dt); const thick = this.mass.x, over = sim.enemies.some(q => q.wing?.up && q.state !== 'dead' && Math.hypot(q.p.x - p.x, q.p.z - p.z) < 15); yaw = e ? this.slant(sim, e, p, fight) : fight;
       // Those who have gone up to mend: a glance after them when they go, and all the way while he rises.
       const nest = sim.enemies.find(q => q.wing?.up && q.wing.mode === 'nest' && q.state !== 'dead' && (P.state === 'air' || q.wing.t > 0.6 && q.wing.t < 3) && q.p.y > p.y - 2 && Math.hypot(q.p.x - p.x, q.p.z - p.z) < 18); if (nest) yaw = angDiff(yawOf(nest.p.x - p.x, nest.p.z - p.z), this.yaw);
@@ -478,7 +483,7 @@ export class Rail {
       // Between two foes he runs to the next, and the view goes with him.
       if (sp > 4.4 && !P.act && (!e || Math.hypot(e.p.x - p.x, e.p.z - p.z) > 4)) { const h = angDiff(this.heading, this.yaw); if (Math.abs(h) > 0.5) yaw = lerp(yaw, h, 0.7 * (1 - this.alarm) * (1 - smooth((Math.abs(h) - 2.5) / 0.5))); }
       /* While the hand is still on the view it is only leaned on, and only for the last few degrees. */ wy = Math.max(smooth((this.idle - 0.15) / 0.3), e && Math.abs(yaw) < 0.7 && Math.abs(yaw) > 0.02 ? (P.act ? lerp(1, 0.45, this.alarm) : 0.45) : 0); /* Nearly half round, either way is as short: go on the way begun. */ if (Math.abs(yaw) > 2.75 && was) yaw = was * Math.abs(yaw); this.toward = Math.abs(yaw) > 0.4 ? Math.sign(yaw) : 0; pitch = (nest ? clamp(Math.atan2(nest.p.y - p.y - C.height, Math.hypot(nest.p.x - p.x, nest.p.z - p.z) + this.len.x) * 0.75, C.fightPitch, 0.5) : C.fightPitch + thick * C.crowd.pitch * (over ? 0.3 : 1) + (over ? C.over : 0)) - this.pitch; wp = 0.7 * wy; } }
-    else if (this.idle > 0.7 && (sp > 5.2 || P.state === 'move')) {
+    else if (this.idle > 0.7 && (sp > (sim.can('sprint') ? 5.2 : 3) || P.state === 'move')) { // where he may not run, his walk is the way he goes
       // Running at the camera is a choice, so the pull fades out before the view would have to flip.
       yaw = angDiff(this.heading, this.yaw); wy = 1 - smooth((Math.abs(yaw) - 2.1) / 0.7); pitch = C.pitch - this.pitch; wp = 0.6;
     }
@@ -490,6 +495,9 @@ export class Rail {
     const at = { x: p.x, y: p.y + C.head, z: p.z }, one = (o: number) => this.probe.hard(at, { x: Math.sin(yaw + o), y: 0.12, z: Math.cos(yaw + o) }, 4, C.pad + 0.1), free = (o: number) => Math.min(one(o - 0.3), one(o), one(o + 0.3)); if (free(0) > (this.bend ? 3.4 : 2.6)) { this.bend = 0; return 0; }
     let best = 0, top = 0; for (const o of [0.5, 0.85, 1.2, 1.6]) for (const s of [1, -1]) { const k = Math.min(3.2, free(o * s)) - o * 0.5 + (s === this.bend ? 0.7 : 0); if (k > top + 0.05) { top = k; best = o * s; } } this.bend = Math.sign(best); return best;
   }
+  /** The heading a stick is read by. On a wall that he is watched from one side of, up is still up. */
+  squared(P: { state: string; climb: { nx: number; nz: number } | null }) { if (P.state !== 'climb' || !P.climb) return this.yaw; const w = yawOf(-P.climb.nx, -P.climb.nz); return Math.abs(angDiff(w, this.yaw)) < C.cling + 0.35 ? w : this.yaw; }
+  /** Which side of a wall he is watched from as he climbs it: -1, 1, or not yet chosen. */ private cling = 0;
   private bend = 0; /** How fast he has really been moving, whatever his legs say. */ private went = 0;
   private vista: number | null = null;
   /** The foe the picture is composed for, and how long it still is after the blow. */
