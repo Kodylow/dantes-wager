@@ -48,6 +48,7 @@ export function lint(l: Level): string[] {
   }
   if (!acts.some(({ a }) => a.do === 'next' || a.do === 'ending')) say('has no way out: no next or ending action');
 
+  { const ids = new Set<string>(); /* A foe is looked up by his name, so a second of the same name can never be struck down. */ for (const e of l.enemies) { if (ids.has(e.id)) say(`two enemies are called "${e.id}"`); ids.add(e.id); } }
   for (const e of l.enemies) if ((e.breed === 'clasped') !== !!e.pair || e.pair && l.enemies.filter(o => o.pair === e.pair && o.group === e.group).length !== 2) say(`enemy "${e.id}" is one of the Clasped and needs exactly one other`);
 
   const w = new World(l.solids.map(s => s.off ? { ...s, off: false } : s)), stands = (p: V3, slack: number) => { const g = w.ground(p.x, p.z, p.y + 0.3); return !!g && p.y - g.y < slack; };
