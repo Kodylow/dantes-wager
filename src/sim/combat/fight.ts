@@ -7,10 +7,8 @@ import { movesOf } from '../arsenal/keeper.ts';
 import { HORDE } from '../horde/horde.ts';
 import { formOf, SHOTS } from '../rivals/forms.ts';
 import { RIVAL } from '../rivals/rivals.ts';
-import { BREED } from '../breeds/moves.ts';
+import { BREED, UNARMED } from '../breeds/moves.ts';
 import { flying } from '../breeds/breeds.ts';
-import { mad } from '../breeds/mad.ts';
-import { waster } from '../breeds/purse.ts';
 import { FOES } from '../arsenal/foes.ts';
 import { sinOf } from '../arsenal/sins.ts';
 import { foeOf } from '../arsenal/index.ts';
@@ -198,11 +196,13 @@ export class Fight {
   strike(o: Enemy, h: Hit, move: HeroMoveId, f: { x: number; z: number }) { if (this.s.breeds.seers.foresees(o, f.x, f.z)) return 0; return o.common ? this.reap(o, h, move, f) : this.land(o, h, move, f); }
   /** One hit of the hero's meets one foe. Returns the ire it stirs: little into an opening, much for flailing at a guard. */
   private land(o: Enemy, h: Hit, move: HeroMoveId, f: { x: number; z: number }): number {
+    // Two in one ice: it falls upon the ice, or goes in between them.
+    { const w = this.s.breeds.rams.ward(o, h), P = this.s.player; if (w) { P.lastHit = move; P.still = h.stop; const side = sideOf(P.p, o.p, o.yaw), react: React = w === 'ice' ? 'turned' : 'flinch'; this.pain(o, react, side, h.way); this.s.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: atLeast(h.react, 'stagger'), blocked: w === 'ice' || undefined, move, n: P.act?.n ?? 0, dmg: h.dmg, react, side, way: h.way, stop: h.stop }); if (w === 'ice') this.s.jarred = true; return w === 'ice' ? T.ire.blocked : T.ire.clean; } }
     if (this.s.breeds.mad.burst(o)) return T.ire.clean; if (this.s.breeds.rolls.shields(o)) return T.ire.whiff; const s = this.s, P = s.player, kind = o.spawn.kind, band = s.level.ire ? s.band : 'calm', am = actOf(o), side = sideOf(P.p, o.p, o.yaw), mighty = h.poise >= T.guard.breaks;
     // It has heard this argument before.
     const twice = !helpless(o) && !mighty && s.rites.refutes(o, move, P.act?.prev ?? null); P.lastHit = move; const lost = s.rivals.blind(o);
     const open = !twice && (lost || helpless(o) || o.state === 'idle' || o.state === 'recover' && !o.landed || !!am && o.act!.t >= am.open && !o.landed), front = side === 'front' || o.landed || s.rivals.sees(o), eased = s.ease <= T.pity.guard; if (s.rivals.through(o, h, open)) return T.ire.whiff; const read = !open && s.rivals.foresaw(o, move);
-    const committed = !!o.act && !open && kind !== 'archer', ready = !open && !committed && front && !eased && !mad(o);
+    const committed = !!o.act && !open && kind !== 'archer', ready = !open && !committed && front && !eased && !UNARMED.includes(o.spawn.breed);
     // A hound slips a cut it can see; a heavy blow is too wide to slip.
     if (kind === 'hound' && ready && !mighty) { s.jarred = true; this.drive(o, f, T.guard.slip); if (--o.guard <= 0) this.start(o, 'snap'); return T.ire.whiff; }
     const guards = kind === 'umbra' ? ['cut', 'pair'] : foeOf(kind)?.guards, turned = twice || read || !!guards && ready && !mighty && !lost, set = committed && !mighty && kind !== 'brute' ? T.guard.armour : 1, hide = kind === 'brute' && !open ? T.brute.hide : set;
@@ -239,7 +239,7 @@ export class Fight {
   }
   /** Something thrown, raised or asked for reaches a foe. The same rules as a blow, without the ire. `opens`: as a parry does. */
   smite(o: Enemy, h: { dmg: number; poise: number; react: React; push: number; opens?: boolean }, f: { x: number; z: number }, move: 'cast' = 'cast') {
-    if (this.s.breeds.mad.burst(o)) return;
+    if (this.s.breeds.mad.burst(o) || this.s.breeds.rams.smitten(o, h)) return;
     const s = this.s, brute = o.spawn.kind === 'brute', dmg = Math.min(o.hp, h.dmg * (brute && !helpless(o) ? T.brute.hide : 1)); o.hp -= dmg; o.poise -= h.poise; o.seen = 1; o.calm = 0; if (o.state === 'idle') { o.state = 'chase'; o.t = 0; }
     // A strong enough one stops a blow already begun; a lesser one does not.
     const low = o.state === 'broken' || o.state === 'kneel'; let react: React = o.poise <= 0 && !low ? 'broken' : h.opens ? 'stagger' : brute ? 'turned' : o.act && !helpless(o) && h.poise < T.guard.breaks ? 'turned' : h.react; if (low) react = 'broken';
@@ -260,7 +260,7 @@ export class Fight {
     this.s.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: true, move: 'cast', dmg, react: 'launch' }); o.state = 'launch'; o.t = 9; o.vy = up; o.lifted = 99; o.mercy = 0; this.drive(o, f, h.push); o.hurled = 1;
   }
   /** Steady harm, such as fire that clings. It does not stagger. */
-  wear(o: Enemy, dmg: number, poise: number) { if (this.s.breeds.mad.burst(o)) return; dmg = Math.min(o.hp, dmg); o.hp -= dmg; o.poise -= poise; if (o.hp <= 0) this.slay(o, 'burn', dmg, 'stagger'); else if (o.poise <= 0 && !helpless(o)) this.shatter(o); }
+  wear(o: Enemy, dmg: number, poise: number) { if (this.s.breeds.mad.burst(o) || this.s.breeds.rams.warmed(o, dmg)) return; dmg = Math.min(o.hp, dmg); o.hp -= dmg; o.poise -= poise; if (o.hp <= 0) this.slay(o, 'burn', dmg, 'stagger'); else if (o.poise <= 0 && !helpless(o)) this.shatter(o); }
   /** It springs out of reach and is whole again. */
   private slip(o: Enemy, f: { x: number; z: number }) { o.state = 'chase'; o.taken = 0; o.guard = T.guard.hits; this.drive(o, f, 2.4); }
   /** Its blow is over before its time. */
@@ -437,7 +437,7 @@ export class Fight {
     const busy = melee.filter(e => e.act && impact(e) < Infinity); const mob = melee.filter(e => e.common && hdist(e.p, P.p) < 9).length, C = T.common, room = mob ? Math.min(s.rivals.here ? 2 : 9, C.press[Math.min(C.press.length - 1, mob)]) : 1; if (busy.length > (mob ? room - 1 : this.phrase > 0 ? 1 : 0)) return;
     let best: Enemy | null = null, bs = Infinity;
     for (const e of melee) {
-      const d = hdist(e.p, P.p); if (mad(e) || waster(e) || s.breeds.purses.drawn(e) || s.breeds.rolls.minds(e) || e.spawn.breed === 'harpy' /* she has no arms: on the ground she only waits for her wings */ || e.state !== 'chase' && e.state !== 'circle' || !s.rites.able(e) || s.horde.flees(e) || s.rivals.blind(e) || Math.abs(e.p.y - P.p.y) >= 1.5 || d > this.hold(e) + (e.spawn.kind === 'brute' ? 7 : 1.6)) continue;
+      const d = hdist(e.p, P.p); if (UNARMED.includes(e.spawn.breed) || s.breeds.purses.drawn(e) || s.breeds.rolls.minds(e) || e.spawn.breed === 'harpy' /* she has no arms: on the ground she only waits for her wings */ || e.state !== 'chase' && e.state !== 'circle' || !s.rites.able(e) || s.horde.flees(e) || s.rivals.blind(e) || Math.abs(e.p.y - P.p.y) >= 1.5 || d > this.hold(e) + (e.spawn.kind === 'brute' ? 7 : 1.6)) continue;
       if (Math.abs(angDiff(yawOf(e.p.x - P.p.x, e.p.z - P.p.z), s.gaze)) > R.view && this.token > -R.behind) continue;
       const k = d * 0.3 - Math.min(8, s.time - e.last) + (e.rank > 1 ? 4 : 0) - (mob && !e.common ? R.great : 0) + this.heart(e) * 3 - (e.rival ? RIVAL.first : 0); if (k < bs) { bs = k; best = e; }
     }

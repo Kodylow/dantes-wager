@@ -24,6 +24,7 @@ import { T } from '../../sim/tuning.ts';
 import { dieOf } from './deaths.ts';
 import { prayer } from './prayers.ts';
 import { QUICK } from './quickcuts.ts';
+import type { Pair } from '../../sim/breeds/ram.ts';
 
 /** Which clip shows a finisher: the short ones for the many have a file of their own. */
 const cutOf = (id: FinishId) => (id in QUICK ? 'quick/' : 'finish/') + id;
@@ -73,6 +74,8 @@ export class HeroReader {
 }
 /** Whoever has a weight before him, and how many metres it has rolled; and how many purses a squanderer has yet, none while his hand is empty. -1: on his knees in gold. */
 export const HEAVES = new Map<string, number>();
+/** Two brothers in one ice, by the name of each: what they are at, and which of them this is. */
+export const RAMS = new Map<string, { p: Pair; first: boolean }>();
 /** What foes need to know of the hero's finisher: which, on whom, how far in. */
 export interface Bout { id: FinishId; foe: string; t: number; /** Another who dies with it. */ also?: string | null }
 /** A foe's cue. Wounds run on a clock of their own that stops while the body is held at contact. */
@@ -95,6 +98,14 @@ export class FoeReader {
     if (e.spawn.breed === 'entombed' && st === 'vault') return cue('tomb/climb', BREED.entombed.climb - e.t, BREED.entombed.climb);
     if (e.spawn.breed === 'roller' && HEAVES.get(e.id) === -1) return cue('heave/rake', this.in % 1.5, 1.5);
     if (e.spawn.breed === 'roller') { const far = HEAVES.get(e.id); if (e.act?.id === 'shove') return cue('heave/shove', e.act.t, BREED_MOVES.roller.shove!.dur, begins(BREED_MOVES.roller.shove!)); if (far !== undefined && (st === 'chase' || st === 'circle' || st === 'recover' && e.landed)) return st === 'recover' ? cue('heave/jolt', this.in, 0.72) : e.speed > 0.4 ? cue('heave/walk', far / 1.75 % 0.933, 0.933) : cue('heave/stand', this.in % 2.6, 2.6); }
+    if (e.spawn.breed === 'ram' && (st === 'chase' || st === 'windup' || st === 'strike' || st === 'recover' && e.act)) {
+      const r = RAMS.get(e.id), S = 1.15 * 0.933; if (r?.p.bound) {
+        const p = r.p, ahead = p.mode === 'ram' && (p.lead === 1) !== r.first; if (p.mode === 'butt') return cue('ram/butt', p.t % 0.8, 0.8, [0.42]);
+        if (p.mode === 'ram' && p.t > BREED.ram.goes - 0.24 && p.t < BREED.ram.ends + 0.12) return ahead ? cue('ram/driven', p.t % 0.5, 0.5) : cue('ram/drive', p.t % 0.433, 0.433);
+        if (e.speed < 0.4) return cue('ram/stand', (this.in + (r.first ? 0 : 1.2)) % 2.4, 2.4); const k = p.far / S % 1; return cue('ram/walk', (r.first === (p.way > 0) ? k : 1 - k) * 0.933, 0.933);
+      }
+      if (e.act?.id === 'gore') return cue('ram/gore', e.act.t, 1.3, begins(BREED_MOVES.ram.gore!)); if (!e.act && e.speed > 3) return cue('ram/run', this.in % 0.6, 0.6);
+    }
     if (e.spawn.breed === 'squanderer' && e.act) return e.act.id === 'fling' ? cue('umbra/high', e.act.t, BREED_MOVES.squanderer.fling!.dur, [BREED.squanderer.loose]) : cue('umbra/lunge', e.act.t, BREED_MOVES.squanderer.snatch!.dur, begins(BREED_MOVES.squanderer.snatch!));
     if (who === 'archer' && e.act?.id === 'grope') return cue('umbra/sweep', e.act.t, BREED_MOVES.seer.grope!.dur, begins(BREED_MOVES.seer.grope!));
     if (st === 'kneel') return cue(`${who}/kneel`, this.in, 1);

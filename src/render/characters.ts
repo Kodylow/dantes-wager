@@ -29,7 +29,7 @@ export const makeEnemy = (k: EnemyKind, id?: string, soul = false, breed?: Breed
   if (breed === 'harpy' && ready('harpy' as BodyId) && ready('wings')) return new Harpy(n);
   if (breed === 'claw' && ready('claw' as BodyId) && ready('wings')) return new Claw(n);
   // Whom the wind has are hooded, and all alike; the sheets that stream from them are the level's to draw.
-  const own = breed === 'clasped' ? (/[13579]$/.test(id ?? '') ? 'clasped-a' : 'clasped-b') : breed; if (own && own !== 'claw' && own !== 'harpy' && own !== 'seer' && ready(own)) return new Actor({ ...CAST.umbra(), skin: own as BodyId, scale: 1.02, glow: breed === 'clasped' || breed === 'entombed' ? 0xff6a48 : 0xb8c8ff }, n);
+  const own = breed === 'clasped' ? (/[13579]$/.test(id ?? '') ? 'clasped-a' : 'clasped-b') : breed === 'ram' ? (/[13579]$/.test(id ?? '') ? 'ram-a' : 'ram-b') : breed; if (own && own !== 'claw' && own !== 'harpy' && own !== 'seer' && ready(own)) return new Actor({ ...CAST.umbra(), skin: own as BodyId, scale: 1.02, glow: breed === 'clasped' || breed === 'entombed' ? 0xff6a48 : 0xb8c8ff }, n);
   if (breed && ready('umbra-hood')) return new Actor({ ...CAST.umbra(), skin: 'umbra-hood', scale: breed === 'clasped' ? 1.1 : 1.02, glow: breed === 'clasped' ? 0xff6a48 : 0xb8c8ff }, n);
   // Where the devils are, they do the fighting; `soul` is one of the dead under his punishment, and stays a man.
   const devils = soul || id && SINNERS.test(id) ? [] : DEVILS.filter(b => ready(b)); if (devils.length) return new Actor({ ...CAST.umbra(), skin: devils[n % devils.length] as BodyId, scale: 1.06 }, n);

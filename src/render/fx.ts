@@ -20,7 +20,7 @@ import { Flames } from './cine/flames.ts';
 import type { Burst } from './cine/beats.ts';
 
 type RGB = readonly [number, number, number];
-const GOLD: RGB = [1, 0.66, 0.26], WHITE: RGB = [1, 0.92, 0.78], GRACE: RGB = [1, 0.8, 0.5], INK: RGB = [0.016, 0.012, 0.015];
+const GOLD: RGB = [1, 0.66, 0.26], WHITE: RGB = [1, 0.92, 0.78], GRACE: RGB = [1, 0.8, 0.5], INK: RGB = [0.016, 0.012, 0.015], FROST: RGB = [0.62, 0.86, 1];
 /** Sky, weather, telegraph rings and bursts; what blades do is in `fight/`. Reads sim state and events; never writes.
  *  At most 20 draws, all pooled and placed on the GPU. */
 export class Fx {
@@ -68,6 +68,7 @@ export class Fx {
       // Dust that had her shape: it goes up as a column and hangs a moment.
       case 'mad': if (e.as === 'burst' || e.as === 'change' || e.as === 'stand') { this.pillar(p, e.as === 'stand' ? 10 : 26, e.as === 'burst' ? 1.6 : 0.7); if (e.as !== 'stand') this.motes(p, 12, GRACE, 0.9); } else if (e.as === 'through') this.pillar(p, 8, 2.2); break;
       case 'tomb': this.grave(e.as, p); break;
+      case 'ram': this.frozen(e.as, p); break;
       case 'purse': if (e.as === 'burst' || e.as === 'home') { this.sparks(p.x, p.y + 0.15, p.z, e.as === 'home' ? 70 : 34, e.as === 'home' ? 8 : 5, GOLD, 0.8); this.puffs(p, 8, 2.4, 0.5, 0.4); } else if (e.as === 'back') this.sparks(p.x, p.y, p.z, 24, 7, GOLD, 0.6); break;
       case 'roll': this.weight(e.as, p, e.speed); break;
     }
@@ -153,6 +154,12 @@ export class Fx {
     else if (as === 'clash') { this.sparks(p.x, p.y + 0.2, p.z, 130, 13, GOLD, 1.2); this.chips(p, 40, 8); this.puffs(low, 30, 5.5, 1.2, 0.6); this.flare(p.x, p.y + 0.3, p.z, KIND.flare, 3.2, 0.2, GOLD, 1.4); }
     else if (as === 'wall' || as === 'fall') { this.puffs(low, 22, 1.5 + v * 0.3, 1.1, 0.6); this.chips(p, 14, 4); }
     else if (as === 'shove' || as === 'grab') this.puffs(low, as === 'shove' ? 14 : 5, 2.4, 0.8, 0.5); else if (as === 'over') this.puffs({ ...p, y: p.y + 0.7 }, 5, 1.4, 0.4, 0.4); else if (as === 'crush') this.puffs(low, 12, 3, 0.8, 0.5);
+  }
+  /** Ice that is struck, that cracks between them, and that goes. */
+  private frozen(as: string, p: V3) {
+    if (as === 'ice') { this.sparks(p.x, p.y, p.z, 12, 5, FROST, 0.5); this.chips(p, 7, 3.4); } else if (as === 'crack') { this.sparks(p.x, p.y, p.z, 30, 7, FROST, 0.8); this.chips(p, 22, 5.5); this.puffs(p, 8, 2.6, 0.5, 0.5); }
+    else if (as === 'part') { this.sparks(p.x, p.y, p.z, 90, 11, FROST, 1.1); this.chips(p, 60, 8.5); this.puffs(p, 26, 4.5, 1, 0.8); SHOW.ice?.(p); } else if (as === 'butt') { this.sparks(p.x, p.y + 0.35, p.z, 16, 4, FROST, 0.5); this.chips({ ...p, y: p.y + 0.35 }, 6, 2.6); }
+    else if (as === 'melt') this.puffs(p, 24, 1.8, 1.2, 1.4); else if (as === 'ram') this.puffs({ ...p, y: p.y - 1.2 }, 14, 3, 0.8, 0.6);
   }
   private grave(as: string, p: V3) {
     if (as === 'ash') { this.motes(p, 40, this.fire, 1.8); this.kindle(p, 12); } else if (as === 'stir') { this.sparks(p.x, p.y + 1.2, p.z, 30, 5, this.fire, 1); this.burst(p, 1.4, 8, INK, 1.4, 0.8, 1.5); }
