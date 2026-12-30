@@ -47,5 +47,5 @@ export class Hand {
     }
     return i;
   }
-  get over() { return this.beat === 'breath' && this.s.player.state !== 'finish' && this.since > 7.2; }
+  get over() { return this.beat === 'breath' && this.s.player.state !== 'finish' && this.since > 5.4; }
 }
