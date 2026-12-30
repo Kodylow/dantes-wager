@@ -4,6 +4,7 @@ import gate, { BARS, LAMPS, PLAN } from '../../../levels/gate.ts';
 import { BAY } from '../../../levels/gate/shore.ts';
 import type { Sim } from '../../../sim/sim.ts';
 import { hooded } from './bodies.ts';
+import { dress, has, joined, stood } from '../pieces.ts';
 import { matter } from './matter.ts';
 import { chain, RU } from './river.ts';
 import { finish, merge, noise, sheet, tube } from './shape.ts';
@@ -18,8 +19,8 @@ function hulk(rand: () => number): Group {
     for (let i = 0; i < 5; i++) { const z = -h + 0.4 + i * (h * 2 - 0.8) / 4, up = 0.45 + rand() * 0.75; wood.push(tube([[s * (h - 0.5), -2.6, z, 0.2], [s * (h + 0.45), -0.7, z, 0.24], [s * (h + 0.5), 0.3, z, 0.18], [s * (h + 0.1), up, z + (rand() - 0.5) * 0.5, 0.05]], 6)); }
   }
   wood.push(tube([[0, -2.8, -h - 0.4, 0.4], [0, 0, -h - 1.3, 0.3], [0, 0.8, -h - 1.5, 0.2], [0.1, 1.3, -h - 1.2, 0.07]], 7));
-  const dead = [-1, 1].map(s => { const c = hooded({ bow: 1.3, seed: 60 + Math.floor(rand() * 90), arms: false }); c.scale(1.05, 0.95, 1.1); c.rotateY(rand() * 6); c.translate(s * (h - 0.75), 0, -h + 0.9 + rand() * 0.8); return c; });
-  const a = new Mesh(merge(wood), matter('hull')), b = new Mesh(merge(dead), matter('bone')); a.castShadow = b.castShadow = a.receiveShadow = true; g.add(a, b); return g;
+  const grown = has('shade-b'), dead = grown ? [joined('shade-b', [-1, 1].map(s => stood('shade-b', [s * (h - 0.75), -0.05, -h + 0.9 + rand() * 0.8], [0.8, 1.74, 0.72], rand() * 6, false, [0.12, 0])))] : [-1, 1].map(s => { const c = hooded({ bow: 1.3, seed: 60 + Math.floor(rand() * 90), arms: false }); c.scale(1.05, 0.95, 1.1); c.rotateY(rand() * 6); c.translate(s * (h - 0.75), 0, -h + 0.9 + rand() * 0.8); return c; });
+  const a = new Mesh(merge(wood), matter('hull')), b = new Mesh(grown ? dead[0] : merge(dead), grown ? dress('shade-b', { tint: [0.5, 0.52, 0.55], grey: 0.6, open: true }) : matter('bone')); a.castShadow = b.castShadow = a.receiveShadow = true; g.add(a, b); return g;
 }
 /** The bay of the three lamps: what floats in it, what burns in it, and the grille that opens for it. */
 export function bay(rand: () => number): { g: Group; tick: (sim: Sim | null, blend: number, dt: number, scene: boolean) => void } {

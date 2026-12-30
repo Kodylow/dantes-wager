@@ -3,7 +3,7 @@ import type { V3 } from '../sim/types.ts';
  *  `fallen` lies face down and stays down; `wake` lies the same and pushes himself up on his forearms. */
 export type Pose = 'stand' | 'kneel' | 'weep' | 'point' | 'reach' | 'fallen' | 'wake' | 'sit' | 'embrace' | 'frozen' | 'offer' | 'level' | 'sink' | 'beg' | 'hands' | 'crawl';
 /** What is on somebody's mind: the face shows it, where the figure has one that lives (src/render/face). Left out, it follows from the pose. */
-export type Mood = 'calm' | 'fear' | 'grief' | 'wrath' | 'awe' | 'scorn' | 'pain' | 'tender';
+export type Mood = 'calm' | 'fear' | 'grief' | 'wrath' | 'awe' | 'scorn' | 'pain' | 'tender' | 'love' | 'sorrow';
 /** Somebody in a shot. More of one kind are told apart by a number: `shade#2`. `eyes`: whom, by name, or what point he looks at. `hand`: the point his left hand is put to. `then`: what he does after that, in the order it happens. */
 export interface Cast { who: string; p: V3; yaw: number; pose?: Pose; to?: V3; eyes?: string | V3; hand?: V3; mood?: Mood; then?: Act[] }
 /** `at` and `by` are how far through the shot, 0 to 1. He walks to `to` between them, facing the way he goes unless `yaw` says otherwise. What is left out stays as it was; null lets the eyes or the hand go. With `by`, a hand already put somewhere moves on to the new point by then. */

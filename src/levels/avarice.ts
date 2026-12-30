@@ -95,7 +95,9 @@ for (const [id, z, seal, secs, wall] of [['ram-rim', around(29.6, 104, 0, 5), 's
   { id: `wedge-${id}`, zone: z, interact: 'Knock out the wedge', actions: [{ do: 'switch', id, on: true }] },
   { id: `burst-${id}`, after: `wedge-${id}`, delay: secs + 0.05, actions: [{ do: 'switch', id: `${id}-stone`, on: false }, { do: 'switch', id: seal, on: false }, { do: 'checkpoint' }, { do: 'hint', text: `The ${wall} wall is down` }] });
 triggers.push({ id: 'unwalled', after: ['burst-ram-rim', 'burst-ram-hub'], actions: [{ do: 'objective', text: 'Climb the tower' }] }, { id: 'walled', zone: zone(17, 1.5, -14, 34, 3, 38), actions: [{ do: 'hint', text: 'The tower is walled up twice over. Two weights here stand wedged' }] });
-for (const [r, a] of [[12, -14], [11, 10]]) foe('spent', 'umbra', polar(r, a), Math.PI, { dormant: true });
+// The first two of the hoarders. He comes down between them: "They clashed together" (7.28).
+// Past the low walls on either side a stone could not be rolled at him, so they stand inside them.
+for (const [x, z, yaw] of [[-10, 26, -Math.PI / 2], [9, 25, Math.PI / 2]]) foe('spent', 'brute', at(x, 0, z), yaw, { dormant: true, breed: 'roller' });
 /* `miser`: he stoops for a coin (`executions/coin.ts`). */ foe('watch', 'umbra', polar(14, 172), 0.6, { name: 'miser', patrol: [polar(13, 165), polar(13, 195)] }); foe('watch', 'umbra', polar(29, 184), 1.6, { name: 'miser' });
 foe('gleaner', 'hound', polar(28, 88), 2.5); foe('gleaner', 'hound', polar(14, 84), 1);
 checkpoint(zone(LAND.x, 2, LAND.z, 12, 6, 10), { do: 'spawn', group: 'spent' }, { do: 'objective', text: 'Break into the tower under the high flame' });
@@ -305,7 +307,7 @@ export const STONE = k.solids.filter(s => !s.hidden && !k.movers.some(m => m.sol
 for (const s of k.solids) if (STONE.some(q => q.id === s.id)) s.hidden = true;
 
 // --- Set dressing anchors. The props build themselves round these. -------------------------------------------------
-k.prop('avarice-bowl', 0, 0, 0); k.prop('avarice-rollers', 0, 0, 0); k.prop('avarice-wheel', 0, WHEEL.y, WHEEL.z); k.prop('avarice-crowds', 0, 0, 0); k.prop('avarice-gate', 0, PY, 84); k.prop('avarice-plutus', 0, PY, 88);
+k.prop('avarice-bowl', 0, 0, 0); k.prop('avarice-rollers', 0, 0, 0); k.prop('avarice-hoarders', 0, 0, 0); k.prop('avarice-purses', 0, 0, 0); k.prop('avarice-wheel', 0, WHEEL.y, WHEEL.z); k.prop('avarice-crowds', 0, 0, 0); k.prop('avarice-gate', 0, PY, 84); k.prop('avarice-plutus', 0, PY, 88);
 k.prop('avarice-heap', LAND.x, 0, LAND.z); k.prop('avarice-heap', PIT.x, PIT.y, PIT.z, 0, 0.6); k.prop('avarice-drift', 0, 0, 0); k.prop('avarice-beacon', polar(36.6, 28.5).x, 17, polar(36.6, 28.5).z); k.prop('avarice-beacon', -7.6, 57, 161.5); k.prop('avarice-beacon', 5.6, 73, -112.5); k.prop('avarice-litter', 0, 0, 0); k.prop('avarice-spring', 0, 73, -112); k.prop('avarice-shade', SECRET.x, SECRET.y, SECRET.z); k.prop('avarice-clerks', CLERKS.x + 0.9, CLERKS.y, CLERKS.z); k.prop('avarice-beacon', CLERKS.x + 1.4, CLERKS.y, CLERKS.z - 3); k.prop('avarice-high-wheel', HIGH.x, HIGH.y, HIGH.z); k.prop('avarice-wreck', 0, 0, 0);
 
 // Pyres that nobody can reach: in the hoard round the floor, and along the ledge under the rim. They light the stone, and are baked into it.
@@ -314,6 +316,6 @@ export const MARKS = { t1: t1.mid, t2: t2.mid, shaft: sh, c1: c1.mid, pit: pit.m
 export default level(k, {
   id: 'avarice', rivals: NOW_AND_THEN, title: 'The Great Weights', canto: 'Canto VII', spawn: at(0, 64, START), yaw: 0, killY: -9,
   mood: { sky: 0x28303c, fog: 0x232a34, fogDensity: 0.0042, key: 0xb4ccff, sun: 5.2, keyDir: at(0.55, 0.72, -0.42), ambient: 0x4a5a72, accent: 0x94602f, weather: 'ash' },
-  leaps: [{ zone: { ...around(57, lip - 1.5, 47, 5), h: at(2.6, 1.6, 2.6) }, to: PIT }, { zone: zone(-13.9, 78, 64, 1.6, 3, 5), to: BACK }, { zone: zone(0, GY + 1, 62.2, 9, 3, 3.6), to: LAND }, { zone: zone(CLERKS.x, CLERKS.y + 1, CLERKS.z - 2.8, 3.8, 3, 1.4), to: at(9, 20, -191) }],
+  leaps: [{ zone: { ...around(57, lip - 1.5, 47, 5), h: at(2.6, 1.6, 2.6) }, to: PIT }, { zone: zone(-13.9, 78, 64, 1.6, 3, 5), to: BACK }, { zone: zone(0, GY + 1, 62.2, 9, 3, 3.6), to: LAND }, { zone: zone(CLERKS.x, CLERKS.y + 1, CLERKS.z - 2.8, 3.8, 3, 1.7), to: at(9, 20, -191) }],
   enemies, triggers, strikes,
 });

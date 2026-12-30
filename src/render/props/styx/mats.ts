@@ -17,7 +17,12 @@ function matter(rough: number, grain: number, scale: number, metal = 0, damp = 1
   m.normalNode = normalView.add(mx_noise_vec3(p.mul(scale * 1.7)).mul(0.3 * bump)).add(mx_noise_vec3(p.mul(scale * 5.3)).mul(0.26 * bump)).normalize();
   return m;
 }
-export const stoneMat = overlay(matter(0.94, 0.62, 1.9), 'masonry'), woodMat = overlay(matter(0.88, 0.6, 2.4), 'wood'), ironMat = overlay(matter(0.52, 0.45, 1.6, 0.4, 1, 0.45), 'iron'), bodyMat = matter(0.72, 0.35, 5, 0, 0, 0.3);
+/** Iron that has stood in bad air for ever: rust comes up in fields and runs down from them, and what is not rust is nearly black. */
+function rusted(m: MeshStandardNodeMaterial) {
+  const p = positionWorld, field = smoothstep(-0.12, 0.42, mx_fractal_noise_float(p.mul(vec3(0.55, 0.3, 0.55)), 3, 2.3, 0.6, 1).add(mx_noise_float(p.mul(4.1)).mul(0.22))), c = m.colorNode as Node<'vec3'>;
+  m.colorNode = mix(c.mul(vec3(0.5, 0.49, 0.52)), c.mul(vec3(0.95, 0.5, 0.33)), field); m.roughnessNode = (m.roughnessNode as Node<'float'>).add(field.mul(0.3)).clamp(0.2, 1); return m;
+}
+export const stoneMat = overlay(matter(0.94, 0.2, 0.9, 0, 1, 0.45), 'masonry'), woodMat = overlay(matter(0.88, 0.22, 0.9, 0, 1, 0.35), 'wood'), ironMat = overlay(rusted(matter(0.52, 0.22, 0.8, 0.4, 1, 0.25)), 'iron'), bodyMat = matter(0.72, 0.35, 5, 0, 0, 0.3);
 
 /** The blow that broke the gate, going out through the iron at forty-five metres a second as white light in every joint. */
 const shock = (p: Node<'vec3'>) => { const d = p.sub(vec3(-84 - WEST, 9, -322 - SEA)).length(), w = d.sub(dial.blast.mul(45)).div(11); return color(0xffe2a8).mul(exp(w.mul(w).negate()).mul(14).add(smoothstep(0, -3, w).mul(exp(dial.blast.mul(-0.9))).mul(1.1))).mul(smoothstep(-0.01, 0.01, dial.blast)).mul(smoothstep(6, 1.5, dial.blast)); };

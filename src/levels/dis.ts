@@ -245,5 +245,5 @@ turned.actions.unshift(...[...crust.map(q => q.id), ...left].map(id => ({ do: 's
 k.prop('dis.world', 0, 0, 0); for (const x of [56, 80, TOMB.x - 22]) k.prop('dis.stream', x, FLOOR + 1, TOMB.z);
 export default level(k, {
   id: 'dis', title: 'The Emperor of the Kingdom Dolorous', canto: 'Canto XXXIV', mood, spawn: at(0, 0, SHORE - 8), yaw: 0, ire: false, killY: CENTRE - 56, springs: HERE.dis,
-  guardians: [lucifer], triggers, leaps: [{ zone: zone(-58.5, 41, 9, 9, 5, 14), to: at(-45, -14, 10), by: at(-67, 0, 10) }, { zone: zone(-38, -39, 9.6, 9, 4, 3.4), to: at(deep.c.x, -73.5, 17) }],
+  guardians: [lucifer], triggers, leaps: [{ zone: zone(-58.5, 41, 9, 9, 5, 14), to: at(-45, -14, 10), by: at(-67, 0, 10) }, { zone: zone(-38, -39, 9.6, 9, 4, 5.4), to: at(deep.c.x, -73.5, 17) }],
 });

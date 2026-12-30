@@ -19,7 +19,7 @@ export function clear(): N {
   const a = from(man), b = from(bull), seen = min(max(whole(a, mix(1.5, 0.6, held), mix(3.1, 1.3, held), 1.2), smoothstep(0.7, 0.2, a.nearer)), max(whole(b, 3.2, 6, 3), smoothstep(2.2, 1.4, b.nearer), float(1).sub(both), held)), depth = positionView.z.negate(), /* A wall's foot close before the lens goes too; a floor stays, also one that slopes. */ rise = positionWorld.y.sub(man.y).add(1.15).sub(length(positionWorld.xz.sub(man.xz)).mul(0.16)), lens = min(max(smoothstep(mix(1.8, 11, aloft), mix(4.2, 17, aloft), depth), smoothstep(mix(0.45, 7.6, aloft), mix(0.2, 6.6, aloft), rise), over), smoothstep(0.3, 0.9, depth));
   return min(max(seen, over), lens).greaterThan(grain());
 }
-/** The same for the bull's own hide and hair, before Dante only, and not in a staged shot, where he may do as he likes. */
-export function through(): N { const a = from(man); return max(whole(a, 0.75, 1.5, 1.35), smoothstep(0.7, 0.35, a.nearer), held).greaterThan(grain()); }
+/** The same for the bull's own hide and hair, before Dante only, and not in a staged shot, where he may do as he likes. `wider`: for the inside of his hide, which goes sooner than the outside. */
+export function through(wider = 1): N { const a = from(man); return max(whole(a, 0.75 * wider, 1.5 * wider, 1.35 * wider), smoothstep(0.7, 0.35, a.nearer), held).greaterThan(grain()); }
 /** Gives a stuff that hole. Its shadow keeps the shape it had. */
 export function thin(m: { maskNode: N; maskShadowNode?: N }, hole: N) { m.maskShadowNode = m.maskNode ?? (TSL as N).bool(true); m.maskNode = m.maskNode ? m.maskNode.and(hole) : hole; }
