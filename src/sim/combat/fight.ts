@@ -108,6 +108,7 @@ export class Fight {
 
   // --- the hero -------------------------------------------------------------
   /** The foe a blow in this direction should go to. The pull weakens as a foe lies further off the line. */
+  /** One who leapt down after him, lost him and has no way back up to his post: he is out of this fight, and nobody has to go and look for him. */ left(e: Enemy) { return e.state === 'idle' && e.calm > T.slam.lost && e.spawn.p.y - e.p.y > T.slam.below && hdist(e.p, this.s.player.p) > T.slam.gone; }
   /** The nearest man on the floor he is falling to, near enough to come down on. */
   below(floor: number, range = 3.4): Enemy | null { const P = this.s.player; let best: Enemy | null = null, bs = range; for (const e of this.live()) { const d = hdist(e.p, P.p); if (d < bs && Math.abs(e.p.y - floor) < 0.6) { bs = d; best = e; } } return best; }
   target(dx: number, dz: number, range: number = T.lunge, flow = false): Enemy | null {
@@ -449,7 +450,7 @@ export class Fight {
   nudge(e: Enemy, x: number, z: number, over = false, foot = 0): 'ok' | 'wall' | 'edge' {
     const s = this.s, n = { ...e.p, x: e.p.x + x, z: e.p.z + z }, r = T.enemy[e.spawn.kind].r, wx = n.x, wz = n.z; s.world.push(n, r, 1.8, T.step); const hit = Math.hypot(n.x - wx, n.z - wz) > Math.hypot(x, z) * 0.6;
     const g = s.world.ground(n.x, n.z, n.y + T.step + 0.02, 0.01), air = e.state === 'launch' || e.state === 'fall' || e.state === 'dead' && e.hurled === 2;
-    const low = e.p.y - (e.state === 'chase' ? T.stepDown : 0.6), l = Math.hypot(x, z), sure = over || air || !foot || l < 1e-6 || (s.world.ground(n.x + x / l * foot, n.z + z / l * foot, n.y + T.step + 0.02, 0.01)?.y ?? -Infinity) > low;
+    const low = e.p.y - (e.state === 'chase' ? T.stepDown : 0.6), l = Math.hypot(x, z), toe = (c: number, q: number) => (s.world.ground(n.x + (x * c - z * q) / l * foot, n.z + (z * c + x * q) / l * foot, n.y + T.step + 0.02, 0.01)?.y ?? -Infinity) > low, sure = over || air || !foot || l < 1e-6 || toe(1, 0) && toe(0.64, 0.77) && toe(0.64, -0.77) /* a brink is not always straight ahead */;
     if (g && g.y > low && sure) { e.p.x = n.x; e.p.z = n.z; if (!air) e.p.y = Math.max(g.y, e.p.y - 0.14); return hit ? 'wall' : 'ok'; }
     if (over || air) { e.p.x = n.x; e.p.z = n.z; return 'ok'; } return 'edge';
   }
@@ -496,7 +497,7 @@ export class Fight {
       if (e.state === 'dead') { e.t += DT; this.flung(e); if (e.hurled === 2 && e.t < 4) this.aloft(e); continue; } if (e.state === 'dormant' || e.state === 'held') continue; if (e.rival?.friend) { s.rivals.friend(e); continue; }
       const K = T.enemy[e.spawn.kind], d = hdist(e.p, P.p), to = yawOf(P.p.x - e.p.x, P.p.z - e.p.z); e.calm += DT; if (e.calm > T.poise.rest && e.state !== 'broken') { const most = e.rival?.stance ?? K.poise; e.poise = Math.min(most, e.poise + T.poise.back * most * DT); }
       if (e.state !== 'launch' && e.state !== 'fall') { const g = this.floor(e), over = e.p.y - g; if (over > 0.01 && over < T.stepDown) e.p.y = Math.max(g, e.p.y - 0.14); else if (over > T.stepDown && e.state !== 'idle' && e.state !== 'vault') { this.cease(e); e.act = null; e.state = 'fall'; e.vy = 0; e.from = e.p.y; } /* nothing under it any more */ }
-      this.flung(e); if ((e.state as string) === 'dead') continue; const run = s.matter.current(e.p); if (run && e.state !== 'launch') this.nudge(e, run.x * Math.min(0.6, run.deep) * DT, run.z * Math.min(0.6, run.deep) * DT); e.speed = 0; const pace = s.rites.pace(e), walk = (yaw: number, sp: number) => { sp *= pace; const f = fwd(yaw), r = this.nudge(e, f.x * sp * DT, f.z * sp * DT); if (r !== 'edge') e.speed = sp; return r; };
+      this.flung(e); if ((e.state as string) === 'dead') continue; const run = s.matter.current(e.p); if (run && e.state !== 'launch') this.nudge(e, run.x * Math.min(0.6, run.deep) * DT, run.z * Math.min(0.6, run.deep) * DT); e.speed = 0; const pace = s.rites.pace(e), walk = (yaw: number, sp: number) => { sp *= pace; const f = fwd(yaw), r = this.nudge(e, f.x * sp * DT, f.z * sp * DT, false, e.state === 'circle' ? T.foot : 0 /* going round him, he keeps his toes on the stone */); if (r !== 'edge') e.speed = sp; return r; };
       // Thrown down from its post with no way back up: the dark takes it, so that nobody has to go and look for the last one.
       const below = (e.state === 'chase' || e.state === 'circle') && e.spawn.kind !== 'archer' && P.p.y - e.p.y > T.slam.below; // it walks about under him and cannot come up
       if ((e.state === 'idle' || below) && e.calm > T.slam.lost && e.spawn.p.y - e.p.y > T.slam.below && e.hp < K.hp) { this.slay(e, 'ledge', e.hp, 'down'); continue; }
