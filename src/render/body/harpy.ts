@@ -59,3 +59,21 @@ export class Claw extends Actor {
     Object.assign(k, { open, beat, lift, sweep, rate }); k.update(e.still > 0 ? 0 : dt);
   }
 }
+
+/** "The heavens expelled them, not to be less fair" (3.39). Hooded, and grey from wing to wing: the light has been taken out of him and nothing put in its place. */
+export class Neutral extends Actor {
+  private wings: Wings;
+  constructor(n: number) {
+    super({ ...CAST.umbra(), skin: 'umbra-hood' as BodyId, scale: 1.08, glow: 0xb8c8ff }, n);
+    this.wings = new Wings(this.root.getObjectByName('Chest') ?? this.root, 'ash', 2.3, [0, 0.16, 0.13]); this.root.userData.wings = [this.wings]; this.skin!.blade.clear();
+  }
+  override enemy(e: Enemy, dt: number) {
+    super.enemy(e, dt); if (!this.root.visible) return; const w = e.wing, A = e.act, k = this.wings; let open = 0.14, beat = 0, lift = 0, sweep = 0, rate = 6;
+    if (e.state === 'dead') { open = 0.9; lift = -14; sweep = -21; }
+    else if (w?.up && A) { if (A.t < BREED.neutral.warn) { open = 1; beat = 1; lift = 24; rate = 10; } else if (A.t < 0.98) { open = 0.36; sweep = 36; rate = 12; } else if (A.t < 1.3) { open = 1; lift = 32; sweep = -20; rate = 18; } else { open = 1; beat = 1; } }
+    else if (w?.up) { open = 1; beat = w.v.y > 0.6 ? 0.95 : 0.3; lift = 10; }
+    else if (e.state === 'launch' || e.state === 'fall') { open = 0.8; beat = 0.5; lift = 26; rate = 12; }
+    else if (e.state === 'chase' || e.state === 'circle') open = 0.2 + Math.min(0.2, e.speed * 0.05);
+    Object.assign(k, { open, beat, lift, sweep, rate }); k.update(e.still > 0 ? 0 : dt);
+  }
+}

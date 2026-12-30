@@ -1,0 +1,22 @@
+import { describe, expect, it } from 'vitest';
+import lust from '../src/levels/lust.ts';
+import { Bot, EXPERT, NOVICE } from '../src/bot/bot.ts';
+import { Sim } from '../src/sim/sim.ts';
+import { BREED } from '../src/sim/breeds/moves.ts';
+import { NO_INPUT, type EnemySpawn, type Input, type SimEvent } from '../src/sim/types.ts';
+
+const at = (x: number, y: number, z: number) => ({ x, y, z }), C = BREED.neutral;
+const field = (n = 1, men = 2, seed = 3) => { const enemies: EnemySpawn[] = [...Array.from({ length: n }, (_, i) => ({ id: `n${i + 1}`, kind: 'umbra' as const, breed: 'neutral' as const, p: at(i * 4 - 2, 5, -8), yaw: 0, group: 'g', dormant: true })), ...Array.from({ length: men }, (_, i) => ({ id: `m${i + 1}`, kind: 'umbra' as const, p: at(i * 3 - 2, 0, -7), yaw: Math.PI, group: 'g', dormant: true }))]; const s = new Sim({ ...lust, id: 'plain', spawn: at(0, 0, 2), solids: [{ id: 'floor', c: at(0, -1, 0), h: at(24, 1, 24), yaw: 0 }], movers: [], winds: [], streams: [], guardians: [], enemies, strikes: [], triggers: [], hazards: [], springs: [], route: [], surfaces: [] } as typeof lust, seed); s.summon('g'); return s; };
+const run = (s: Sim, secs: number, act: (s: Sim, t: number) => Partial<Input> = () => ({})) => { const log: SimEvent[] = []; for (let i = 0; i < secs * 60; i++) log.push(...s.step({ ...NO_INPUT, look: 0, ...act(s, i / 60) })); return log; };
+/** Neither wins: no man strikes and nobody bleeds. */ const calm = (s: Sim) => { s.fight.token = 9; s.player.hp = 100; return {}; }, them = (s: Sim) => s.enemies.filter(e => e.spawn.breed === 'neutral');
+const acts = (log: SimEvent[], id: string) => log.filter(e => e.t === 'windup' && e.move === id).length;
+
+describe('the Neutral', () => {
+  it('hang over a fight nobody is winning, and do nothing', () => { const s = field(), log = run(s, 12, calm); expect(acts(log, 'stoop') + acts(log, 'help')).toBe(0); for (const e of them(s)) { expect(e.p.y).toBeGreaterThan(3); expect(e.state).toBe('chase'); } });
+  it('are Dante\'s when he has killed, and strike down one of the others for him', () => { const s = field(1, 3), m = s.enemies.filter(e => e.id.startsWith('m')); run(s, 3, calm); s.fight.slay(m[0]!, 'heavy', 99); const hp = m[1]!.hp + m[2]!.hp, log = run(s, 6, calm); expect(log.some(e => e.t === 'neutral' && e.as === 'side' && e.to === 'hero')).toBe(true); expect(acts(log, 'help')).toBeGreaterThan(0); expect(acts(log, 'stoop')).toBe(0); expect(hp - m[1]!.hp - m[2]!.hp).toBeGreaterThanOrEqual(C.helps - 1); });
+  it('are the others\' when he bleeds', () => { const s = field(); run(s, 3, calm); s.player.hp = 60; const log = run(s, 5, q => { q.fight.token = 9; return {}; }); expect(log.some(e => e.t === 'neutral' && e.as === 'side' && e.to === 'foe')).toBe(true); expect(acts(log, 'stoop')).toBe(1); expect(acts(log, 'help')).toBe(0); expect(s.player.hp).toBeLessThan(60); });
+  it('go when there is nobody left to side with, and hold no gate shut', () => { const s = field(2, 1); run(s, 2, calm); s.fight.slay(s.enemies.find(e => e.id === 'm1')!, 'heavy', 99); expect(s.groupCleared('g')).toBe(false); const log = run(s, 9, calm); expect(log.filter(e => e.t === 'neutral' && e.as === 'leave').length).toBe(2); expect(s.groupCleared('g')).toBe(true); expect(s.inCombat).toBe(false); });
+  it('can be struck out of the air, and then fight on their feet', () => { const s = field(); run(s, 2, calm); const e = them(s)[0]!; s.fight.smite(e, { dmg: 20, poise: 200, react: 'launch', push: 1 }, { x: 0, z: 1 }); run(s, 0.1, calm); expect(e.wing!.up).toBe(false); run(s, 2.4, calm); expect(e.p.y).toBeLessThan(0.2); });
+  it('one at a time comes down on Dante', () => { const s = field(4, 2); run(s, 25, q => { q.player.hp = Math.max(40, q.player.hp); q.breeds.neutrals.tide = -2; expect(q.enemies.filter(e => e.act?.id === 'stoop').length).toBeLessThan(2); return {}; }); });
+  it('a fight under them can be won, and they are gone after it', () => { const out: string[] = []; for (const [who, seed] of [[EXPERT, 1], [EXPERT, 2], [NOVICE, 2], [NOVICE, 3], [NOVICE, 4]] as const) { const s = field(2, 4, seed), bot = new Bot(s, who, seed); let i = 0, a = 0, b = 0; for (; i < 60 * 150 && !s.groupCleared('g'); i++) { if (s.player.state === 'ground' && s.enemies.every(e => e.state === 'dormant')) s.summon('g'); const l = s.step(bot.think()); a += acts(l, 'help'); b += acts(l, 'stoop'); } out.push(`${(i / 60).toFixed(0)}s help ${a} stoop ${b} deaths ${s.deaths}`); expect(s.groupCleared('g'), out.join(' | ')).toBe(true); } });
+});

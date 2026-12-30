@@ -44,7 +44,7 @@ export class Grasp {
     const s = this.s, P = s.player, C = T.hand, look = fwd(s.gaze), before = (q: V3, far: number) => { const x = q.x - P.p.x, z = q.z - P.p.z, d = Math.hypot(x, z) || 1; return d < far && (d < 1.2 || (x * look.x + z * look.z) / d > 0.2); };
     const shot = s.arrows.find(a => !a.returned && hdist(a.p, P.p) < C.arrow && (a.vel.x * (P.p.x - a.p.x) + a.vel.z * (P.p.z - a.p.z)) > 0);
     if (shot) { s.arrows = s.arrows.filter(a => a !== shot); s.hitstop = T.stop.evade; P.yaw = yawOf(shot.from.x - P.p.x, shot.from.z - P.p.z); this.hold('arrow', shot.p, { shot }); s.fight.answer(s.enemies.find(e => e.id === shot.shooter), 'catch'); return; }
-    const up = s.fight.live().filter(e => e.state === 'launch' && e.spawn.kind !== 'brute' && before(e.p, C.body)).sort((a, b) => hdist(a.p, P.p) - hdist(b.p, P.p))[0];
+    const up = s.fight.live().filter(e => e.state === 'launch' && e.spawn.kind !== 'brute' && !s.breeds.thieves.low(e) && before(e.p, C.body)).sort((a, b) => hdist(a.p, P.p) - hdist(b.p, P.p))[0];
     if (up) { up.act = null; up.state = 'held'; up.push.x = up.push.z = 0; up.hurled = 0; P.yaw = yawOf(up.p.x - P.p.x, up.p.z - P.p.z); this.hold('foe', up.p, { foe: up.id }); return; }
     // One of the many within arm's length: he takes it by the throat and turns it to face its friends.
     const near = s.fight.live().filter(e => e.common && e.spawn.kind !== 'hound' && e.state !== 'kneel' && e.state !== 'fall' && e.state !== 'idle' && Math.abs(e.p.y - P.p.y) < 0.9 && before(e.p, T.shield.reach)).sort((a, b) => hdist(a.p, P.p) - hdist(b.p, P.p))[0];
