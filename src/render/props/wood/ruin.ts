@@ -14,7 +14,7 @@ export class Ruin {
     this.rand = rand; this.mesh = new InstancedMesh(rock, stone, R.n); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.visible = false;
     for (let i = 0; i < R.n; i++) { this.stones.push({ p: new Vector3(0, -999, 0), v: new Vector3(), q: new Quaternion(), spin: new Vector3(1, 0, 0), a: 0, size: 0, t: 99, floor: 0, down: true }); this.mesh.setMatrixAt(i, NONE); }
     // The tree she brings down across him: hung from its foot.
-    this.tree = new Group(); this.tree.rotation.order = 'YXZ'; this.log = new Mesh(trunk, bark); this.log.castShadow = true; this.log.scale.setScalar(0.62); this.log.position.set(0, 0.42, -8.7); this.tree.add(this.log); this.tree.visible = false; this.rock = new Mesh(rock, stone); this.rock.castShadow = this.rock.receiveShadow = true; this.rock.scale.setScalar(1.55); this.rock.visible = false; this.rock.frustumCulled = false; this.root.add(this.mesh, this.tree, this.rock);
+    this.tree = new Group(); this.tree.rotation.order = 'YXZ'; this.log = new Mesh(trunk, bark); this.log.castShadow = true; this.log.scale.setScalar(0.62); this.log.position.set(0, 0.42, -8.7); this.tree.add(this.log); this.tree.visible = false; this.rock = new Mesh(rock, stone); this.rock.castShadow = this.rock.receiveShadow = true; this.rock.scale.setScalar(1.95); this.rock.visible = false; this.rock.frustumCulled = false; this.root.add(this.mesh, this.tree, this.rock);
   }
   /** `c`: the chase that is on. `she`: where she is drawn. */
   update(dt: number, sim: Sim, c: Sim['chases'][number] | undefined, she: Vector3, running: boolean) {
@@ -28,6 +28,8 @@ export class Ruin {
     // Her weight, felt through the ground.
     if (live && running && (this.paw += dt) > 0.34) { this.paw = 0; ASKS.jolts.push({ k: 0.2, p: { x: she.x, y: she.y, z: she.z } }); ASKS.noises.push({ name: 'g_step', p: { x: she.x, y: she.y, z: she.z }, db: -2, rate: 1.25 + this.rand() * 0.2 }); if (this.rand() < 0.6) ASKS.bursts.push({ p: { x: she.x, y: she.y + 0.2, z: she.z }, what: 'dust', size: 1.7, n: 4, wide: 1.2 }); }
   }
+  /** The scanned stones, once they have come. */
+  dress(small: BufferGeometry, m0: Material, great: BufferGeometry, m1: Material) { this.mesh.geometry = small; this.mesh.material = m0; this.rock.geometry = great; this.rock.material = m1; }
   clear() { for (let i = 0; i < R.n; i++) { this.stones[i].t = 99; this.mesh.setMatrixAt(i, NONE); } this.mesh.instanceMatrix.needsUpdate = true; this.mesh.visible = false; this.tree.visible = false; this.was = null; this.roll = null; this.rock.visible = false; }
   private shed(sim: Sim, c: Sim['chases'][number]) {
     const r = this.rand, s = Math.max(1, Math.min(c.path.length - 1, c.u + R.back + (R.on - R.back) * r())), q = c.path.at(s), yaw = c.path.yaw(s), side = r() < 0.5 ? -1 : 1, x = Math.cos(yaw) * side, z = -Math.sin(yaw) * side, off = 6 + r() * 3, big = r() ** 3, g = sim.world.ground(q.x + x * 3, q.z + z * 3, q.y + 2, 0.2);

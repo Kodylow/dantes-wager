@@ -44,7 +44,7 @@ k.tree(4.5, 0, 9.7, -70.5, 3.6); k.go('run', 4.5, 9.7, -70.5);
 k.tree(0, 0, 9.1, -78, 3.6); k.go('run', 0, 9.1, -78);
 k.tree(-5, -2, 8.4, -85, 4.4); k.go('run', -5, 8.4, -85); k.go('leap', -6, -2, -100, 1.6);
 // Giants off the line: cover, scale, and other ways up.
-for (const [x, z, w] of [[-13, 8, 3.6], [15, 2, 4], [-19, -9, 4.4], [20, -17, 3.4], [-15, -35, 3.2], [13, -36, 3.8], [-22, -61, 4], [14, -59, 3.4], [-15, -78, 3.6], [22, -76, 4.2]]) k.giant(x, 0, z, w);
+for (const [x, z, w] of [[15, 2, 4], [-19, -9, 4.4], [20, -17, 3.4], [-15, -35, 3.2], [13, -36, 3.8], [-22, -61, 4], [14, -59, 3.4], [-15, -78, 3.6], [22, -76, 4.2]]) k.giant(x, 0, z, w);
 k.twisted(-10.5, 0, -20.5); k.twisted(18, 0, -4.5, 0.8); k.snag(13.6, 0, -11.5); k.snag(-15.5, 0, 0.5, 0.8);
 for (const [x, z, s] of [[-9.6, -12.2, 1.1], [12.2, 9.8, 0.9], [-11.8, 11.8, 0.7], [15.2, -8.4, 0.6]]) k.boulder(x, 0, z, s);
 // The edge of the first clearing: the wood closes in on it by degrees, not at a hedge. All of it stands outside the fight's floor and off the road home.

@@ -13,7 +13,7 @@ import { leopard, lion, wolf } from './beast.ts';
 import { fbm, limb, Mesher, noise, type P3 } from './geo.ts';
 import { bark, flare, hill, sky, stone, U } from './mat.ts';
 import { makeFigure } from '../../characters.ts';
-import { AIRY, airNode, KEY, LIT, loadKit, mirror, ROUND } from './kit.ts';
+import { AIRY, airNode, KEY, LIT, loadKit, matterOf, mirror, ROUND, round } from './kit.ts';
 import { bounce } from './bounce.ts';
 import type { Land } from './land.ts';
 import { aimGobo } from '../../stage/gobo.ts';
@@ -75,6 +75,7 @@ export class Life {
     // Trees that come down across the banks overhead as the player runs beneath.
     const m = new Mesher(), pts: P3[] = []; for (let i = 0; i <= 8; i++) pts.push([noise(i, 0, 3) * 0.5, noise(i, 5, 3) * 0.3, 15 - i * 4]); m.tube(pts, t => 1.1 - t * 0.65, 10, 0x3b3128); for (let i = 0; i < 8; i++) limb(m, pts[4 + i % 5], [rand() - 0.5, rand() - 0.3, -0.5], 6, 0.3, rand, 2, 0x2c251f, 4); for (let i = 0; i < 9; i++) limb(m, [0, 0, 14.6], [rand() - 0.5, rand() - 0.5, 0.7], 3, 0.28, rand, 1, 0x3a2f26, 4);
     const g = m.build(); { const r = new Mesher(); r.surf(9, 7, (u, v) => { const a = u * 6.2832, b = (v - 0.5) * 3.1416, x = Math.cos(b) * Math.cos(a), y = Math.sin(b), z = -Math.cos(b) * Math.sin(a), k = 0.85 + fbm(x * 1.3 + 7, y * 1.3, z * 1.3) * 0.7; return [x * k, y * k * 0.8, z * k]; }, (_u, _v, p) => [0x6f6556, 0.7 + noise(p[0] * 3, p[1] * 3, p[2] * 3) * 0.3], true); this.ruin = new Ruin(r.build(), stone, g, bark, rand); this.root.add(this.ruin.root); }
+    void loadKit().then(({ shapes: k }) => { const a = k.get('boulder0-far'), b = k.get('boulder1-near'); if (!a || !b) return; const great = round(b), m = matterOf('boulder1-near'); this.ruin.dress(round(a), matterOf('boulder0-far'), great, m); for (const o of this.boulders.values()) { o.geometry = great; o.material = m; o.scale.setScalar(1.5); } });
     for (let i = 0; i < 26; i++) { const a = along(16 + i * 18.5); if (a.p[2] > -276 && a.p[2] < -250) continue; const sd = i % 2 ? 1 : -1, o = new Mesh(g, bark), yaw = Math.atan2(a.dx, a.dz) + sd * 1.5708 + (rand() - 0.5) * 0.5; o.castShadow = true; o.position.set(a.p[0], a.up + 0.9, a.p[2]); o.rotation.y = yaw; this.root.add(o); this.hinge(o, yaw, 14, 0.9, 30, a.p[0], a.p[2], 1.5, true); }
   }
   /** Hang `o` from its far foot so it can stand up and fall into place. */
@@ -180,7 +181,7 @@ export class Life {
     if (!c) { r.visible = false; this.bound = null; return; }
     this.gap = c.u - c.s; r.scale.setScalar(5.6); if (c.id === 'wolf' || c.id === 'wolf-again') { this.harry(t, dt, sim, c);
       // Over him or past him, but never through the lens.
-      const dx = r.position.x - this.cam.x, dz = r.position.z - this.cam.z, dy = r.position.y + 1.6 - this.cam.y, d = Math.hypot(dx, dy, dz), want = 4.4 - d; this.shy = damp(this.shy, want > 0 ? want : 0, want > 0 ? 30 : 5, dt); if (this.bound) r.position.y += this.shy; else { const l = Math.hypot(dx, dz) || 1; r.position.x += dx / l * this.shy; r.position.z += dz / l * this.shy; } return; } const jump = Math.hypot(r.position.x - c.p.x, r.position.z - c.p.z) > 14, turn = Math.atan2(Math.sin(c.yaw - r.rotation.y), Math.cos(c.yaw - r.rotation.y));
+      const hx = -Math.sin(r.rotation.y), hz = -Math.cos(r.rotation.y), on = Math.max(0, Math.min(3.4, (this.cam.x - r.position.x) * hx + (this.cam.z - r.position.z) * hz)); /* the part of her that is nearest, hips to jaws */ const dx = r.position.x + hx * on - this.cam.x, dz = r.position.z + hz * on - this.cam.z, dy = r.position.y + 1.6 + on * 0.35 - this.cam.y, d = Math.hypot(dx, dy, dz), want = 4.6 - d; this.shy = damp(this.shy, want > 0 ? want : 0, want > 0 ? 30 : 5, dt); if (this.bound) r.position.y += this.shy; else { const l = Math.hypot(dx, dz) || 1; r.position.x += dx / l * this.shy; r.position.z += dz / l * this.shy; } return; } const jump = Math.hypot(r.position.x - c.p.x, r.position.z - c.p.z) > 14, turn = Math.atan2(Math.sin(c.yaw - r.rotation.y), Math.cos(c.yaw - r.rotation.y));
     if (jump) { r.position.set(c.p.x, c.p.y, c.p.z); r.rotation.y = c.yaw; } else { r.position.x = damp(r.position.x, c.p.x, 14, dt); r.position.z = damp(r.position.z, c.p.z, 14, dt); r.position.y = damp(r.position.y, c.p.y, 7, dt); r.rotation.y += turn * (1 - Math.exp(-dt * 6)); }
     const slow = c.id === 'wolf-ahead' || c.id === 'wolf-up'; W.update(slow ? 'prowl' : 'run', dt, t, slow ? 0.6 : 1.9);
   }
@@ -206,7 +207,7 @@ export class Life {
   private brow: { from: Vector3; to: Vector3; yaw: number; t: number; go: number; hit: boolean } | null = null;
   private brink(t: number, dt: number, sim: Sim): boolean {
     const n = sim.perils.now, r = this.she.root, at = r.position, P = sim.player.p; r.rotation.order = 'YXZ'; if (P.x < -60 || P.z < -30 || sim.cutscene) { this.brow = null; return false; }
-    if (n?.peril.kind === 'brink' && !this.brow) { const fx = -Math.sin(n.yaw), fz = -Math.cos(n.yaw), L = sim.perils.lip(n), sx = -fz * n.peril.side * -1.8, sz = fx * n.peril.side * -1.8; this.brow = { from: new Vector3(L.x - fx * 18 + sx, L.y, L.z - fz * 18 + sz), to: new Vector3(L.x - fx * 3.6 + sx, L.y, L.z - fz * 3.6 + sz), yaw: n.yaw, t: 0, go: n.peril.secs + 0.2, hit: false }; }
+    if (n?.peril.kind === 'brink' && !this.brow) { const fx = -Math.sin(n.yaw), fz = -Math.cos(n.yaw), L = sim.perils.lip(n), sx = -fz * n.peril.side * -1.8, sz = fx * n.peril.side * -1.8; this.brow = { from: new Vector3(L.x - fx * 25 + sx, L.y, L.z - fz * 25 + sz), to: new Vector3(L.x - fx * 3.6 + sx, L.y, L.z - fz * 3.6 + sz), yaw: n.yaw, t: 0, go: n.peril.secs + 0.2, hit: false }; }
     const B = this.brow; if (!B) return false; if (dt < 1) B.t += dt; if (B.t > B.go + 4.2) { this.brow = null; return false; } r.visible = true; r.scale.setScalar(5.6 - 1.6 * ease((B.t - B.go - 2.6) / 1.4)); r.rotation.set(0, B.yaw, 0); if (this.front) { this.front.intensity = Math.max(this.front.intensity, 2.6 * (1 - ease((B.t - B.go - 2.4) / 1.5))); this.front.position.set(-Math.sin(B.yaw) - Math.cos(B.yaw) * 0.7, 0.6, -Math.cos(B.yaw) + Math.sin(B.yaw) * 0.7); } // the last light of the clearing on both of them
     if (B.t < B.go) { const u = B.t / B.go; at.lerpVectors(B.from, B.to, u * 0.42); this.she.update('run', dt, t, 1.9, 0); return true; }
     const u = Math.min(1, (B.t - B.go) / 0.42); at.lerpVectors(B.from, B.to, 0.42 + 0.58 * u); at.y += Math.sin(u * Math.PI) * 0.9; if (u < 1) { r.rotation.x = -0.6 * Math.sin(u * Math.PI) ** 0.7; this.she.update('spring', dt, t, u); return true; }
@@ -216,7 +217,7 @@ export class Life {
   /** Before he knows of her: a black shape on the shelf above that puts its weight to a tree or a stone, looks after it, and is gone. */
   private above: { at: Vector3; yaw: number; t: number; go: number; of: object } | null = null;
   private rim(t: number, dt: number, sim: Sim): boolean {
-    const n = sim.perils.now, r = this.she.root; if (n && !n.peril.chase && this.above?.of !== n) { const p = sim.perils.rim(n), yaw = n.yaw + Math.PI / 2 * n.peril.side; if (p) { this.above = { at: new Vector3(p.x + Math.sin(yaw) * 2 + Math.sin(n.yaw) * 3.6, p.y, p.z + Math.cos(yaw) * 2 + Math.cos(n.yaw) * 3.6), yaw, t: 0, go: n.peril.secs, of: n }; ASKS.noises.push({ name: 'g_snarl', p: { ...p }, db: 3, rate: 0.7 }); } }
+    const n = sim.perils.now, r = this.she.root; if (n && !n.peril.chase && this.above?.of !== n) { const p = sim.perils.rim(n), yaw = n.yaw + Math.PI / 2 * n.peril.side; if (p) { this.above = { at: new Vector3(p.x + Math.sin(yaw) * 0.8 + Math.sin(n.yaw) * 5, p.y, p.z + Math.cos(yaw) * 0.8 + Math.cos(n.yaw) * 5), yaw, t: 0, go: n.peril.secs, of: n }; ASKS.noises.push({ name: 'g_snarl', p: { ...p }, db: 3, rate: 0.7 }); } }
     const A = this.above; if (!A) return false; if (dt < 1) A.t += dt; const back = Math.max(0, A.t - A.go - 0.7); if (back > 2.6 || sim.cutscene) { this.above = null; return false; }
     r.visible = true; r.scale.setScalar(5.4); r.rotation.order = 'YXZ'; r.rotation.set(0, A.yaw + 2.4 * ease(back / 0.9), 0); r.position.set(A.at.x + Math.sin(A.yaw) * back * 2.6, A.at.y, A.at.z + Math.cos(A.yaw) * back * 2.6); this.she.update(back > 0 ? 'prowl' : 'crouch', dt, t, back > 0 ? 0.8 : 0, -0.3); return true;
   }

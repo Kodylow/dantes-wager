@@ -414,7 +414,7 @@ export class Rail {
     if (!n.peril.chase) { const ux = -fz * side, uz = fx * side, y = P.y + 0.7, d = 5; return { shot: { eye: { x: P.x + fx * d - ux * 2, y, z: P.z + fz * d - uz * 2 }, at: { x: P.x + ux * 1.7, y: P.y + 3.1, z: P.z + uz * 1.7 }, fov: 70, cut: 500 + n.peril.id.charCodeAt(n.peril.id.length - 1), glance: true } }; }
     // At the brink: from out over the drop, level with the lip. He comes off it into the picture, and behind him so does she.
     if (n.peril.kind === 'brink') { const A = this.lip; if (A.of !== n) { const L = sim.perils.lip(n); A.of = n; A.x = L.x + fx * 5.6 + fz * side * 2.3; A.y = L.y + 0.6; A.z = L.z + fz * 5.6 - fx * side * 2.3; A.lx = L.x - fx; A.lz = L.z - fz; }
-      return { shot: { eye: { x: A.x, y: A.y, z: A.z }, at: { x: P.x * 0.45 + A.lx * 0.55, y: P.y * 0.12 + n.from.y * 0.88 + 1.9, z: P.z * 0.45 + A.lz * 0.55 }, fov: 62, cut: 999, glance: true } }; }
+      return { shot: { eye: { x: A.x, y: A.y, z: A.z }, at: { x: P.x * 0.45 + A.lx * 0.55, y: P.y * 0.12 + n.from.y * 0.88 + 1.9, z: P.z * 0.45 + A.lz * 0.55 }, /* close on him as he comes, and wide for her */ fov: 34 + 28 * Math.min(1, Math.max(0, (0.5 - sim.perils.left) / 0.45)), cut: 999, glance: true } }; }
     const x = P.x + fx * on + fz * side * off, z = P.z + fz * on - fx * side * off, g = sim.world.ground(x, z, P.y + 1.5, 0.2), y = Math.min(P.y + 1.8, Math.max(P.y - 2.6, g ? g.y : P.y) + (tree ? 1.7 : 0.4));
     return { shot: { eye: { x, y, z }, at: { x: P.x - fx * 1.5, y: P.y + (tree ? 1.9 : 2.5), z: P.z - fz * 1.5 }, fov: tree ? 46 : 62, cut: n.peril.id.length + n.peril.side * 100, glance: true } };
   }
