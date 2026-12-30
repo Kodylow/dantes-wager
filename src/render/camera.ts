@@ -297,7 +297,7 @@ export class Rail {
     // The feet stop the body before the head would meet the floor.
     const clearPath = vl < 0.5 ? 0 : this.probe.hard({ x: p.x, y: p.y + 0.4, z: p.z }, vn, vl * C.foresee[4], 0.33);
     /** The soft limit now and a few moments ahead along the player's path, as far as that path is open. */
-    const foresee = (a: V3, n: V3, len: number, pad: number, k: number) => {
+    const foresee = (a: V3, n: V3, len: number, pad: number, k: number, folds = false) => {
       let m = this.probe.soft(a, n, len, pad, k);
       // The boom hangs from a body that is still catching up, most of all after a drop: look along the way it has yet to come.
       if (ll > 0.03) for (const u of [0.35, 0.7, 1]) { const b = { x: a.x - lag.x * u, y: a.y - lag.y * u, z: a.z - lag.z * u }; if (this.probe.gap(b.x, b.y, b.z) > pad) m = Math.min(m, this.probe.soft(b, n, m, pad, k)); }
@@ -305,17 +305,21 @@ export class Rail {
       for (const t of C.foresee) {
         const o = Math.min(room, vl * t), b = { x: a.x + vn.x * o, y: a.y + vn.y * o, z: a.z + vn.z * o }; this.probe.ahead = t;
         // A mover forecast to be where the player will be is going to push them or stop them, so that forecast says nothing.
-        if (!this.probe.moving || this.probe.gap(b.x, b.y, b.z) > pad) m = Math.min(m, this.probe.soft(b, n, m, pad, k)); this.probe.ahead = 0; if (o === room && !this.probe.moving) break;
+        if (!this.probe.moving || this.probe.gap(b.x, b.y, b.z) > pad) m = Math.min(m, this.probe.soft(b, n, m, pad, k)); else if (folds && t < 0.15) m = 0; /* but the shoulder's point draws in to him before it comes */ this.probe.ahead = 0; if (o === room && !this.probe.moving) break;
       }
       return m;
     };
     if (ql > 1e-4) {
-      const n = { x: q.x / ql, y: q.y / ql, z: q.z / ql }, soft = foresee(head, n, ql, C.pivotPad, C.softPivot) / ql, hard = this.probe.hard(head, n, ql, C.pivotPad) / ql;
-      S(this.reach, soft, soft < this.reach.x ? 0.06 : 0.25); this.reach.limit(0, hard);
+      const n = { x: q.x / ql, y: q.y / ql, z: q.z / ql }, soft = foresee(head, n, ql, C.pivotPad, C.softPivot, true) / ql, hard = this.probe.hard(head, n, ql, C.pivotPad) / ql;
+      /* a stone rolling in between folds it, but not in one picture, and never through the stone */ const stone = hard < this.reach.x ? this.probe.hard(head, n, ql, C.pad + 0.02) / ql : hard; S(this.reach, Math.min(soft, hard), hard < this.reach.x ? 0.03 : soft < this.reach.x ? 0.06 : 0.25); this.reach.limit(0, Math.max(hard, stone));
       // Where the shoulder looks out behind a corner and the head does not, he is seen past the head: the pivot, and what it trails behind him, folds in as far as it must at once, and comes out again slowly.
-      const cp = Math.cos(vp), bx = syw * cp, by = -Math.sin(vp), bz = cyw * cp, full = clamp(this.reach.x, 0, 1) * ql, sx = head.x - p.x + n.x * full, sy = head.y - p.y - C.head + n.y * full, sz = head.z - p.z + n.z * full, open = (f: number) => this.probe.hard({ x: p.x + sx * f, y: p.y + C.head + sy * f, z: p.z + sz * f }, { x: bx, y: by, z: bz }, want, C.pad); let fold = 1;
-      if (Math.hypot(sx, sy, sz) > 0.1 && open(1) < want * 0.7) { const most = Math.max(...[0.75, 0.5, 0.25, 0].map(open)); if (most > open(1) + 0.8) while (fold > 0 && open(fold) < most * 0.9) fold = Math.max(0, fold - 0.1); }
-      if (this.fresh) this.fold.set(fold); else S(this.fold, fold, fold < this.fold.x ? 0.03 : 0.3);
+      const cp = Math.cos(vp), by = -Math.sin(vp), full = clamp(this.reach.x, 0, 1) * ql, sx = head.x - p.x + n.x * full, sy = head.y - p.y - C.head + n.y * full, sz = head.z - p.z + n.z * full, folds = (yaw: number) => {
+        const bx = Math.sin(yaw) * cp, bz = Math.cos(yaw) * cp, open = (f: number) => this.probe.hard({ x: p.x + sx * f, y: p.y + C.head + sy * f, z: p.z + sz * f }, { x: bx, y: by, z: bz }, want, C.pad); let fold = 1;
+        if (Math.hypot(sx, sy, sz) > 0.1 && open(1) < want * 0.7) { const most = Math.max(...[0.75, 0.5, 0.25, 0].map(open)); if (most > open(1) + 0.8) while (fold > 0 && open(fold) < most * 0.9) fold = Math.max(0, fold - 0.1); } return fold;
+      }, fold = folds(this.yaw);
+      // While the view swings of its own accord the corner is seen coming, and he begins to fold before he must.
+      let soon = fold; if (!this.fresh && Math.abs(this.yawV) > 0.25) for (const t of [0.08, 0.16, 0.24]) soon = Math.min(soon, folds(this.yaw + this.yawV * t));
+      if (this.fresh) this.fold.set(fold); else S(this.fold, soon, fold < this.fold.x ? 0.03 : soon < this.fold.x ? 0.1 : 0.3);
       const k = this.fold.x; at.x = p.x + sx * k; at.y = p.y + C.head + sy * k; at.z = p.z + sz * k;
     }
 
