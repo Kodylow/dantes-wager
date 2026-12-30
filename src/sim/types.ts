@@ -105,7 +105,7 @@ export interface Gravity { id: string; zone: Zone; g: number; off?: boolean }
 /** Wind blows for `on` seconds out of every `period`, inside `zone`. */
 export interface Wind { /** With a name it can be switched, and may begin `off`. */ id?: string; off?: boolean; zone: Zone; dir: V3; strength: number; period: number; on: number; phase: number }
 /** Leap of faith: jump while inside `zone` to dive to `to`. */
-export interface Leap { zone: Zone; to: V3 }
+export interface Leap { zone: Zone; to: V3; /** Where something hangs over the landing: he goes out by here, falls clear of it, and is carried back in under it. Only x and z count. */ by?: V3 }
 /** Repeating ground strikes aimed at the player while enabled. */
 export interface Strikes {
   /** What comes down: fire out of the sky unless it says `weight`, a body or a stone, which raises dust and no light; `shaft`, arrows. */
