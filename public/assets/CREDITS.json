@@ -728,6 +728,32 @@
     "changed": "Two drawn from our own words with Z-Image-Turbo and the crouching one with FLUX.2 klein 4B (both Apache-2.0), made into figures with TRELLIS.2 (MIT), then thinned and given the grey of ash by our own code."
   },
   {
+    "file": "solved/blood.bin",
+    "title": "Blood from five kinds of wound",
+    "author": "Inferno",
+    "source": "tools/solve",
+    "licence": "ours",
+    "changed": "Solved drop for drop with tools/solve/blood.py on a rented card, then packed for the game by tools/solve/pack.mjs."
+  },
+  {
+    "file": "solved/air-a.webp",
+    "title": "Dust, mist, breath and spray",
+    "author": "Inferno",
+    "source": "tools/solve",
+    "licence": "ours",
+    "changed": "Solved as moving air with tools/solve/puff.py and lit from six sides; two sheets, air-a and air-b."
+  },
+  {
+    "file": "solved/air-b.webp",
+    "title": "Dust, mist, breath and spray, second sheet",
+    "author": "Inferno",
+    "source": "tools/solve",
+    "licence": "ours",
+    "changed": "As air-a: the light from the left, below and behind."
+  },
+  {
+  },
+  {
     "file": "anim/learnt.glb",
     "title": "The four light sword cuts, the heavy blow and the parries (motion)",
     "author": "Dante's Wager, made by machine",
@@ -782,6 +808,8 @@
     "source": "https://polyhaven.com/a/root_cluster_01",
     "licence": "CC0-1.0",
     "changed": "Cut into panels, thinned to three shapes each, shaded and repacked as WebP by tools/places/crags.py"
+  },
+  {
   },
   {
     "file": "solved/blood.bin",
