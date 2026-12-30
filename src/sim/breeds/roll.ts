@@ -131,9 +131,9 @@ export class Rolls {
     // Dante is round behind him: he lets go of it and turns with his fists.
     if (d < C.round && Math.abs(off) > C.cover + 0.25) { this.loose(w, fwd(e.yaw), 0.6, 'foe'); w.by = null; this.rest.set(e, C.fists); return false; }
     // A wall between: the stone will not go over it, but he will go round. While Dante is far off or high above he keeps it, and waits for him to come.
-    this.blind.set(e, d > C.to + 3 || P.p.y - e.p.y > 2.5 || this.clear(w) ? 0 : (this.blind.get(e) ?? 0) + DT); if (this.blind.get(e)! > C.blind) { this.blind.set(e, 0); this.loose(w, fwd(e.yaw), 0, 'foe'); w.by = null; this.rest.set(e, C.fists); return false; }
+    const above = P.p.y - e.p.y > 2.5; this.blind.set(e, d > C.to + 3 || above || this.clear(w) ? 0 : (this.blind.get(e) ?? 0) + DT); if (this.blind.get(e)! > C.blind) { this.blind.set(e, 0); this.loose(w, fwd(e.yaw), 0, 'foe'); w.by = null; this.rest.set(e, C.fists); return false; }
     // From here it cannot be sent: enough of it.
-    if (w.t > C.sick && this.wait <= -1 && d < C.to) { this.loose(w, fwd(e.yaw), 0.6, 'foe'); w.by = null; this.rest.set(e, C.fists); this.wait = 0.5; return false; }
+    if (!above && w.t > C.sick && this.wait <= -1 && d < C.to) { this.loose(w, fwd(e.yaw), 0.6, 'foe'); w.by = null; this.rest.set(e, C.fists); this.wait = 0.5; return false; }
     e.yaw = turn(e.yaw, to, C.turn * DT); const f = fwd(e.yaw), v = Math.abs(off) > 0.7 ? 0.5 : d > w.r + 1.6 ? C.v : 0; e.speed = v; if (v && s.fight.nudge(e, f.x * v * DT, f.z * v * DT, false, w.r * 2) === 'edge') e.speed = 0;
     if (this.wait <= 0 && d > C.from && d < C.to && Math.abs(off) < 0.16 && Math.abs(e.p.y - P.p.y) < 1 && P.state !== 'dead' && P.state !== 'finish' && this.free(e) && this.way(e, w)) {
       s.fight.start(e, 'shove'); this.wait = (C.every[0] + s.rand() * (C.every[1] - C.every[0])) / s.ease; s.fight.token = Math.max(s.fight.token, 1);

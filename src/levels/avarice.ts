@@ -297,7 +297,7 @@ strike('ram-struck', 'struck', second, 'dam1');
 /** The three ways to go, so that the tests can take them in every order. */
 export const YARD: RoutePoint[][] = [
   [{ mode: 'run', p: at(9, 20, -198) }, { mode: 'fight', p: at(12, 20, -205) }, { mode: 'interact', p: at(14, 20, -210.4) }, { mode: 'wait', p: at(14, 20, -210.4), until: 'burst-ram-east' }],
-  [{ mode: 'run', p: at(-3.6, 20, -194) }, { mode: 'climb', p: at(-3.6, 24.5, -196.9) }, { mode: 'fight', p: at(-3.6, 20, -200) }, { mode: 'interact', p: at(0, 20, -201.5) }, { mode: 'wait', p: at(0, 20, -200), until: 'burst-ram-struck' }, { mode: 'run', p: at(0, 20, -210) }],
+  [{ mode: 'run', p: at(-3.6, 20, -194) }, { mode: 'climb', p: at(-3.6, 24.5, -196.9) }, { mode: 'fight', p: at(-3.6, 20, -200) }, { mode: 'interact', p: at(0, 20, -201.5) }, { mode: 'wait', p: at(0, 20, -200), until: 'burst-ram-struck' }, { mode: 'run', p: at(0, 20, -211) }, { mode: 'run', p: at(-8, 20, -211.5) }, { mode: 'run', p: at(-8, 20, -195) }], // out by the end that burst, and round the vault
   [{ mode: 'run', p: at(-10, 20, -196.5) }, { mode: 'climb', p: at(-13, 25, -202) }, { mode: 'climb', p: at(-13, 31, -206) }, { mode: 'fight', p: at(-13, 31, -206) }, { mode: 'interact', p: at(-13, 31, -206.6) }, { mode: 'wait', p: at(-13, 31, -206.6), until: 'burst-ram-high' }, { mode: 'run', p: at(-13, 25, -202) }, { mode: 'run', p: at(-13, 20, -196.5) }, { mode: 'run', p: at(-9, 20, -199) }, { mode: 'run', p: at(-9, 20, -216) }],
 ];
 k.route.push(...YARD.flat());
