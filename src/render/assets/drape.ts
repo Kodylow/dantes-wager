@@ -4,13 +4,13 @@ export interface Cut {
   rows: number; cols: number; /** The last row is sewn to itself down the middle: a hood. */ sewn?: boolean;
   /** Where each point is when the garment hangs still on him, x y z, in the pose it was hung in. */ at: Float32Array;
   /** How strongly it is drawn to where his bones would carry it, 0 to 1 a hundredth of a second. 1 is sewn fast. */ hold: Float32Array;
-  /** How far it may be from there, in metres, and how far behind it, towards his body. */ leash: Float32Array; behind: number;
+  /** How far it may be from there, in metres, and how far behind it, towards his body. With `behind` of 1 or more the leash only keeps it from lifting: that part lies under other cloth. */ leash: Float32Array; behind: number;
   /** Lengths in the pattern: along each row (rows * (cols - 1)), down each column ((rows - 1) * cols), and both ways across each square. */ along: Float32Array; down: Float32Array; cross: Float32Array; back: Float32Array;
   /** 0 to 1: how much it minds being folded. */ stiff: number; /** How hard the air takes hold of it. */ air: number;
 }
 /** Part of him that cloth may not enter: a rod with round ends, in the world. */
 export interface Rod { ax: number; ay: number; az: number; bx: number; by: number; bz: number; r: number }
-const G = 9.8, STEP = 1 / 180;
+const G = 9.8, STEP = /* The same at 60 pictures a second and at 120. */ 1 / 240;
 export class Drape {
   readonly cut: Cut; readonly n: number; /** Where it is, x y z. */ readonly p: Float64Array; private o: Float64Array; private v: Float64Array; private u: Float64Array; /** Where his bones would have it now, which way is out there, and where that was a frame ago. */ readonly goal: Float64Array; readonly out: Float64Array; private was: Float64Array;
   private a: Int32Array; private b: Int32Array; private l: Float64Array; private pull: Float64Array; private push: Float64Array; private hold: Float64Array; private reach: Float64Array; private top: Int32Array; private fresh = true; private t = 0;
@@ -31,7 +31,7 @@ export class Drape {
   /** `goal` must be set, for where he is at the end of `dt`. */
   update(dt: number, wind: { x: number; y: number; z: number }, rods: readonly Rod[], floor = -1e9, its = 4) {
     const { p, o, v, goal, was, n } = this; if (this.fresh) { this.fresh = false; p.set(goal); v.fill(0); was.set(goal); for (let i = 0; i < 60; i++) this.step(STEP, 1, wind, rods, floor, its); }
-    if (dt <= 0) return; const k = Math.max(1, Math.min(8, Math.ceil(dt / STEP - 0.01))), h = Math.min(dt, 8 * STEP) / k; for (let i = 1; i <= k; i++) this.step(h, i / k, wind, rods, floor, its); was.set(goal); void o; void n;
+    if (dt <= 0) return; const k = Math.max(1, Math.min(10, Math.ceil(dt / STEP - 0.01))), h = Math.min(dt, 10 * STEP) / k; for (let i = 1; i <= k; i++) this.step(h, i / k, wind, rods, floor, its); was.set(goal); void o; void n;
   }
   /** How it is moving, and its lie, for tests: the most any thread is stretched past its length. */
   strain(): number { let m = 0; for (let k = 0; k < this.a.length; k++) if (this.pull[k] === 1) { const i = this.a[k]! * 3, j = this.b[k]! * 3, p = this.p; m = Math.max(m, Math.hypot(p[i]! - p[j]!, p[i + 1]! - p[j + 1]!, p[i + 2]! - p[j + 2]!) / this.l[k]! - 1); } return m; }
@@ -52,8 +52,8 @@ export class Drape {
       const w = hold[i]!; if (w === 1) continue; const q = i * 3; let x = p[q]!, y = p[q + 1]!, z = p[q + 2]!; const t = this.top[i]!; if (t >= 0) { const e = t * 3, dx = x - p[e]!, dy = y - p[e + 1]!, dz = z - p[e + 2]!, d = Math.sqrt(dx * dx + dy * dy + dz * dz), m = this.reach[i]!; if (d > m) { const s = m / d; x = p[e]! + dx * s; y = p[e + 1]! + dy * s; z = p[e + 2]! + dz * s; } }
       for (const c of rods) { const dx = c.bx - c.ax, dy = c.by - c.ay, dz = c.bz - c.az, ex = x - c.ax, ey = y - c.ay, ez = z - c.az, L = dx * dx + dy * dy + dz * dz; let k = L > 1e-9 ? (ex * dx + ey * dy + ez * dz) / L : 0; k = k < 0 ? 0 : k > 1 ? 1 : k; const fx = ex - dx * k, fy = ey - dy * k, fz = ez - dz * k, d2 = fx * fx + fy * fy + fz * fz; if (d2 >= c.r * c.r || d2 < 1e-9) continue; const d = Math.sqrt(d2), s = (c.r - d) / d, gx = fx * s, gy = fy * s, gz = fz * s; x += gx; y += gy; z += gz; /* Wool drags on what it lies on. */ const u = 0.25; o[q] = o[q]! + (x - o[q]!) * u; o[q + 1] = o[q + 1]! + (y - o[q + 1]!) * u; o[q + 2] = o[q + 2]! + (z - o[q + 2]!) * u; }
       if (w > 0 || leash[i]! < 9) {
-        const gx = was[q]! + (goal[q]! - was[q]!) * at, gy = was[q + 1]! + (goal[q + 1]! - was[q + 1]!) * at, gz = was[q + 2]! + (goal[q + 2]! - was[q + 2]!) * at; x += (gx - x) * w; y += (gy - y) * w; z += (gz - z) * w; let dx = x - gx, dy = y - gy, dz = z - gz; const s = dx * out[q]! + dy * out[q + 1]! + dz * out[q + 2]!; if (s < -behind) { const e = -behind - s; dx += out[q]! * e; dy += out[q + 1]! * e; dz += out[q + 2]! * e; }
-        const d = Math.sqrt(dx * dx + dy * dy + dz * dz), m = leash[i]!, k = d > m ? m / d : 1; x = gx + dx * k; y = gy + dy * k; z = gz + dz * k;
+        const gx = was[q]! + (goal[q]! - was[q]!) * at, gy = was[q + 1]! + (goal[q + 1]! - was[q + 1]!) * at, gz = was[q + 2]! + (goal[q + 2]! - was[q + 2]!) * at; x += (gx - x) * w; y += (gy - y) * w; z += (gz - z) * w; let dx = x - gx, dy = y - gy, dz = z - gz; const s = dx * out[q]! + dy * out[q + 1]! + dz * out[q + 2]!; if (behind >= 1) { const e = s - leash[i]!; if (e > 0) { dx -= out[q]! * e; dy -= out[q + 1]! * e; dz -= out[q + 2]! * e; } } else if (s < -behind) { const e = -behind - s; dx += out[q]! * e; dy += out[q + 1]! * e; dz += out[q + 2]! * e; }
+        const d = Math.sqrt(dx * dx + dy * dy + dz * dz), m = behind >= 1 ? 9 : leash[i]!, k = d > m ? m / d : 1; x = gx + dx * k; y = gy + dy * k; z = gz + dz * k;
       }
       if (y < floor + 0.012) { y = floor + 0.012; o[q] = o[q]! + (x - o[q]!) * 0.5; o[q + 2] = o[q + 2]! + (z - o[q + 2]!) * 0.5; } p[q] = x; p[q + 1] = y; p[q + 2] = z;
     }

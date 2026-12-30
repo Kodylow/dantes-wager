@@ -11,4 +11,4 @@ def start(R, C):
 def pins(v, u): return cord(u), np.where(v < 1e-6, 1., 0.)
 def solid(v, f): return D.Solid(v, f, (-.75, .02, -.40), (.75, 1.62, .70), h=.008, shut=.014, more=[((0, 1.05, .02), (0, 1.36, .035), .150), ((-.15, 1.405, .04), (.15, 1.405, .04), .06), ((-.098, .85, .024), (-.098, .5, .024), .10), ((.098, .85, .024), (.098, .5, .024), .10)])
 if __name__ == '__main__':
-    S, levels = sys.argv[1], int(sys.argv[2]); b, c, v, f, A = H.body(S, arms=62); s = solid(v, f); g = H.hung(S, 'cloak', levels, start(45, 89), lambda x, i: D.Cloth(x, measure, (LONG, 1.5), pins=pins, bend=(4e-6 / 1.6 ** i,) * 2), s, [420, 160, 100, 60], [6, 8, 10, 12]); H.show(S, 'cloak', b, c, v, f, g, (0, .95, 0), 1.95, (0, 60, 180))
+    S, levels = sys.argv[1], int(sys.argv[2]); b, c, v, f, A = H.body(S, arms=62); s = solid(*H.under(S, v, f)); g = H.hung(S, 'cloak', levels, start(45, 89), lambda x, i: D.Cloth(x, measure, (LONG, 1.5), pins=pins, bend=(4e-6 / 1.6 ** i,) * 2), s, [420, 160, 100, 60], [6, 8, 10, 12]); H.show(S, 'cloak', b, c, v, f, g, (0, .95, 0), 1.95, (0, 60, 180))

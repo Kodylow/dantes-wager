@@ -49,8 +49,8 @@ export const SUITS = ['hawk', 'pilgrim'] as const; export type SuitId = typeof S
 let suit: SuitId = SUITS.find(s => typeof location !== 'undefined' && new URLSearchParams(location.search).get('suit') === s) ?? 'hawk';
 /** What Dante wears. */ export const wearing = () => suit;
 /** Puts a suit on him. Bodies already standing keep what they had: call it before a level is built, or build him anew when it resolves. */
-export async function wear(id: SuitId): Promise<void> { suit = id; fitted.forEach((_, k) => { if (k.startsWith('hero|')) fitted.delete(k); }); await Promise.all([once(fileOf('hero'), () => load(fileOf('hero'))), dress()]); }
-const fileOf = (id: string) => `body/${id === 'hero' ? ((suit as string) === 'pilgrim' ? 'hero' : CLAD[suit] ? `${suit}-bare` : suit) : id === 'robed' ? 'hero' : id}.glb`;
+export async function wear(id: SuitId): Promise<void> { suit = id; fitted.forEach((_, k) => { if (k.startsWith('hero|')) fitted.delete(k); }); await dress(); await once(fileOf('hero'), () => load(fileOf('hero'))); }
+const fileOf = (id: string) => `body/${id === 'hero' ? ((suit as string) === 'pilgrim' ? 'hero' : clad ? `${suit}-bare` : suit) : id === 'robed' ? 'hero' : id}.glb`;
 export type WeaponId = 'sword' | 'arming' | 'corpse-sword' | 'axe' | 'cleaver';
 /** Seconds in the clip. `root` is the body's path over the ground, x and z, 30 a second. `plant`: when each foot is down. */
 export interface Marks { dur: number; hit: number[]; loop: boolean; travel: [number, number, number]; root: [number, number][]; plant: { left: [number, number][]; right: [number, number][] } }
@@ -88,7 +88,7 @@ const under = new Map<string, Promise<void>>();
 /** One file, fetched once however many ask. */
 const once = (p: string, how: () => Promise<unknown>): Promise<void> => { let w = under.get(p); if (!w) under.set(p, w = how().then(() => {}, e => { console.warn('asset', p, e); })); return w; };
 async function clipSet(s: string): Promise<void> { const [, m] = await Promise.all([load(`anim/${s}.glb`), fetch(at(`anim/${s}.json`)).then(r => r.json() as Promise<Record<string, Marks>>)]); for (const c of got.get(`anim/${s}.glb`)!.animations) clips.set(c.name, c); for (const [k, v] of Object.entries(m)) marks.set(k, v); }
-const work = (ids: string[], weapons: string[], sets: string[]) => [...(ids.includes('hero') ? [once('cloth', dress)] : []), ...ids.map(b => once(fileOf(b), () => load(fileOf(b)))), ...weapons.map(w => once(`weapon/${w}.glb`, () => load(`weapon/${w}.glb`))), ...sets.map(x => once(`anim/${x}`, () => clipSet(x))), ...(sets.includes('hero') ? [once('anim/move', fetchMoves)] : []), ...(sets.includes('chain') ? [once('anim/chain.bin', fetchChain)] : [])];
+const work = (ids: string[], weapons: string[], sets: string[]) => [...(ids.includes('hero') ? [once('cloth', dress).then(() => once(fileOf('hero'), () => load(fileOf('hero'))))] : []), ...ids.filter(b => b !== 'hero').map(b => once(fileOf(b), () => load(fileOf(b)))), ...weapons.map(w => once(`weapon/${w}.glb`, () => load(`weapon/${w}.glb`))), ...sets.map(x => once(`anim/${x}`, () => clipSet(x))), ...(sets.includes('hero') ? [once('anim/move', fetchMoves)] : []), ...(sets.includes('chain') ? [once('anim/chain.bin', fetchChain)] : [])];
 /** Fetches creatures and their clips outside a level's loading screen: for a test page, or a scene that comes late. */
 export const bring = async (ids: CreatureId[]): Promise<void> => { await Promise.all(work(ids, armsOf(ids), movesOf(ids))); };
 async function bodies(level: Level | undefined, progress: (share: number) => void): Promise<void> {

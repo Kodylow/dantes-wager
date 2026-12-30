@@ -1,10 +1,10 @@
 """python3 hood.py <dir with the body's arrays> <levels> : Dante's hood and the mantle it is one with, cut as a tailor cuts it: two flat halves, sewn up the back of the head, open in front, and caught on the two studs of his breastplate."""
-import sys, numpy as np, drape as D, look as V
+import sys, os, numpy as np, drape as D, look as V
 from scipy.interpolate import CubicSpline
 ease = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 VM = .375                                    # the row of the neck
 NECK, RIM, TOP = .27, .412, .05   # half round the neck; the edge about his face; what is left at the peak
-LONG, WIDE = .27, .86                       # the mantle: how long, and half round its hem
+LONG, WIDE = .30, .98                      # the mantle: how long, and half round its hem
 def curve(pts):
     p = np.array(pts, float); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]; return CubicSpline(s / s[-1], p)
 FRONT = curve([(0, 0), (.005, .14), (.005, .28), (.03, RIM)]); BACK = curve([(NECK, 0), (.288, .115), (.288, .23), (.236, .335), (.14, .410), (.03 + TOP, RIM)])
@@ -27,6 +27,12 @@ def pins(v, u):
 def body(S, name='hawk-raw', arms=52):
     b = V.body(S, name); c = V.tint(S, b, name); red = (c[:, 0] > 2.6 * c[:, 1]) & (c[:, 0] > .02) & (b['v'][:, 1] > 1.25) & (np.abs(b['v'][:, 0]) < .33) & ~((b['uv'][:, 0] < .5) & (b['uv'][:, 1] > .5)); cape = (b['uv'][:, 0] > .5) & (b['uv'][:, 0] < .75) & (b['uv'][:, 1] > .5); gone = red | cape
     turn = {'LeftArm': D.about((0, 0, 1), arms), 'RightArm': D.about((0, 0, 1), -arms)}; v, A = D.posed(b, turn); f = b['f'][~gone[b['f']].any(1)]; return b, c, v.astype(np.float32), f, A
+def under(S, v, f, cloak=False):
+    """What the bare body lacks: the head, from the face's own file, and for the mantle the top of the cloak, which it must lie over."""
+    if os.path.exists(f'{S}/head.npz'): h = np.load(f'{S}/head.npz'); f = np.concatenate([f, h['f'] + len(v)]); v = np.concatenate([v, h['v']]).astype(np.float32)
+    k = next((k for k in ('cloak-3', 'cloak-2', 'cloak-1', 'cloak-0') if os.path.exists(f'{S}/{k}.npz')), None)
+    if cloak and k: x = np.load(f'{S}/{k}.npz')['x']; x = x[:int(len(x) * .36)]; R, C = x.shape[:2]; q = np.arange(R * C).reshape(R, C); a, b_, c, d = q[:-1, :-1].ravel(), q[:-1, 1:].ravel(), q[1:, 1:].ravel(), q[1:, :-1].ravel(); f = np.concatenate([f, np.stack([a, b_, c], 1) + len(v), np.stack([a, c, d], 1) + len(v)]); v = np.concatenate([v, x.reshape(-1, 3)]).astype(np.float32)
+    return v, f.astype(np.int32)
 def solid(v, f): return D.Solid(v, f, (-.62, .85, -.36), (.62, 1.90, .42), more=[((0, 1.38, .045), (0, 1.60, .02), .068), ((-.15, 1.405, .04), (.15, 1.405, .04), .058), ((0, 1.62, .03), (0, 1.69, .02), .092)])
 def show(S, name, b, c, v, f, g, at, tall, yaws=(0, 50, 180)):
     F = g.faces(); n = len(v); W, fc = np.concatenate([v, g.x.reshape(-1, 3)]), np.concatenate([f, F + n]); col = np.concatenate([c, np.tile([.35, .02, .02], (g.x.size // 3, 1))]); V.row([V.look(W, fc, col, y, at, tall, 800, 900) for y in yaws]).save(f'{S}/{name}.png')
@@ -35,4 +41,4 @@ def hung(S, name, levels, x, make, s, steps, sub):
         g = make(x, i); print(name, 'level', i, g.shape, 'gap', round(g.gap * 1000, 1), 'mm', flush=True); g.hang(s, steps=steps[i], sub=sub[i], its=[8, 16, 40, 90][i], thick=.005, say='  '); np.savez(f'{S}/{name}-{i}.npz', x=g.x.astype(np.float32)); x = g.finer() if i < levels - 1 else None
     return g
 if __name__ == '__main__':
-    S, levels = sys.argv[1], int(sys.argv[2]); b, c, v, f, A = body(S); s = solid(v, f); g = hung(S, 'hood', levels, start(41, 113), lambda x, i: D.Cloth(x, measure, (.75, 1.4), ids=sewn, pins=pins, bend=(6e-6 / 1.6 ** i,) * 2), s, [420, 160, 100, 60], [6, 8, 10, 12]); show(S, 'hood', b, c, v, f, g, (0, 1.52, 0), .75)
+    S, levels = sys.argv[1], int(sys.argv[2]); b, c, v, f, A = body(S); s = solid(*under(S, v, f, True)); g = hung(S, 'hood', levels, start(41, 113), lambda x, i: D.Cloth(x, measure, (.75, 1.4), ids=sewn, pins=pins, bend=(6e-6 / 1.6 ** i,) * 2), s, [420, 160, 100, 60], [6, 8, 10, 12]); show(S, 'hood', b, c, v, f, g, (0, 1.52, 0), .75)
