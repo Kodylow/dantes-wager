@@ -20,7 +20,7 @@ import { Flames } from './cine/flames.ts';
 import type { Burst } from './cine/beats.ts';
 
 type RGB = readonly [number, number, number];
-const GOLD: RGB = [1, 0.66, 0.26], WHITE: RGB = [1, 0.92, 0.78], GRACE: RGB = [1, 0.8, 0.5], INK: RGB = [0.016, 0.012, 0.015], FROST: RGB = [0.62, 0.86, 1];
+const GOLD: RGB = [1, 0.66, 0.26], WHITE: RGB = [1, 0.92, 0.78], GRACE: RGB = [1, 0.8, 0.5], INK: RGB = [0.016, 0.012, 0.015], FROST: RGB = [0.62, 0.86, 1], MIRE: RGB = [0.035, 0.026, 0.017];
 /** Sky, weather, telegraph rings and bursts; what blades do is in `fight/`. Reads sim state and events; never writes.
  *  At most 20 draws, all pooled and placed on the GPU. */
 export class Fx {
@@ -70,6 +70,7 @@ export class Fx {
       case 'tomb': this.grave(e.as, p); break;
       case 'ram': this.frozen(e.as, p); break;
       case 'purse': if (e.as === 'burst' || e.as === 'home') { this.sparks(p.x, p.y + 0.15, p.z, e.as === 'home' ? 70 : 34, e.as === 'home' ? 8 : 5, GOLD, 0.8); this.puffs(p, 8, 2.4, 0.5, 0.4); } else if (e.as === 'back') this.sparks(p.x, p.y, p.z, 24, 7, GOLD, 0.6); break;
+      case 'cur': if (e.as !== 'howl') this.mired(p, e.as); break;
       case 'roll': this.weight(e.as, p, e.speed); break;
     }
   }
@@ -154,6 +155,12 @@ export class Fx {
     else if (as === 'clash') { this.sparks(p.x, p.y + 0.2, p.z, 130, 13, GOLD, 1.2); this.chips(p, 40, 8); this.puffs(low, 30, 5.5, 1.2, 0.6); this.flare(p.x, p.y + 0.3, p.z, KIND.flare, 3.2, 0.2, GOLD, 1.4); }
     else if (as === 'wall' || as === 'fall') { this.puffs(low, 22, 1.5 + v * 0.3, 1.1, 0.6); this.chips(p, 14, 4); }
     else if (as === 'shove' || as === 'grab') this.puffs(low, as === 'shove' ? 14 : 5, 2.4, 0.8, 0.5); else if (as === 'over') this.puffs({ ...p, y: p.y + 0.7 }, 5, 1.4, 0.4, 0.4); else if (as === 'crush') this.puffs(low, 12, 3, 0.8, 0.5);
+  }
+  /** Mire: it blinks over one who is under it, and is thrown up in ropes where he comes out. `p`: its face. */
+  private mired(p: V3, as: 'stir' | 'rise' | 'dive') {
+    const q = this.bits.p, R = this.bits.rand, n = as === 'stir' ? 7 : as === 'rise' ? 46 : 26, v = as === 'stir' ? 0.9 : as === 'rise' ? 4.6 : 3;
+    for (let i = 0; i < n; i++) { this.reset(); const t = R() * 6.283, w = Math.sqrt(R()) * (as === 'stir' ? 0.45 : 0.6), k = 0.35 + R() * 0.75; q.kind = KIND.chip; q.x = p.x + Math.cos(t) * w; q.y = p.y + 0.04; q.z = p.z + Math.sin(t) * w; q.vx = Math.cos(t) * v * 0.42 * k; q.vz = Math.sin(t) * v * 0.42 * k; q.vy = v * k; q.gravity = -12; q.drag = 0.3; q.life = as === 'stir' ? 0.4 : 0.95; q.size = q.grow = 0.03 + R() * (as === 'stir' ? 0.04 : 0.075); q.floor = p.y; this.tint(MIRE, 1); this.bits.emit(); }
+    if (as !== 'stir') for (let i = 0; i < 12; i++) { this.reset(); const t = i / 12 * 6.283; q.x = p.x + Math.cos(t) * 0.4; q.y = p.y + 0.1; q.z = p.z + Math.sin(t) * 0.4; q.vx = Math.cos(t) * 1.3; q.vz = Math.sin(t) * 1.3; q.vy = v * 0.5 * (0.5 + R()); q.gravity = -8; q.drag = 1.4; q.life = 0.6; q.size = 0.22; q.grow = 0.5; q.floor = p.y; this.tint(MIRE, 0.7); this.bits.emit(); }
   }
   /** Ice that is struck, that cracks between them, and that goes. */
   private frozen(as: string, p: V3) {
