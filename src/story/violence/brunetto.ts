@@ -43,7 +43,7 @@ export const brunetto: Band[] = [
     walk(3.6, (a, b) => ({ from: v(-27.4, S + 1.1, a - 5.4), to: v(-27.4, S + 1.2, b - 5.4), look: v(-20.9, D + 0.1, a - 0.3), lookTo: v(-20.9, D + 0.1, b - 0.3), fov: 34 }), { film: { focus: 'brunetto' } }),
     walk(2.6, near(-146, { up: -0.35, x: 0.18 }), { d: mood('fear') })),
   ...across(say('brunetto', 'If thou thy star do follow, Thou canst not fail thee of a glorious port,', 55, 56),
-    walk(2.9, (a, b) => ({ from: v(-22.7, S + 1.9, a + 2.6), to: v(-22.6, S + 1.95, b + 2.4), look: v(-20.7, D + 0.75, a - 0.6), lookTo: v(-20.7, D + 0.85, b - 0.6), fov: 38 }), { film: { focus: 'dante' } }),
+    walk(2.9, (a, b) => ({ from: v(-22.9, S + 1.4, a + 2.8), to: v(-22.8, S + 1.45, b + 2.6), look: v(-20.7, D + 0.75, a - 0.6), lookTo: v(-20.7, D + 0.85, b - 0.6), fov: 38 }), { film: { focus: 'dante' } }),
     walk(2.6, near(-130, { up: -0.5, h: 0.3, push: 0.12 }), { d: { mood: 'tender', then: [turn(0.35, { eyes: v(-19, D + 30, z - 60) })] } })),
   // What Farinata began, his teacher finishes: Florence will drive him out (10.79-81, 15.61-64).
   ...across(say('brunetto', 'That ungrateful and malignant people, Which of old time from Fesole descended,', 61, 62),
