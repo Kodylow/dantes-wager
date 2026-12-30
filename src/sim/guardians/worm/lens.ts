@@ -40,7 +40,7 @@ function stage(g: Worm, d: V3): Mark | null {
 /** The moves that are bigger than Dante, from the side, where a mouth can be seen to be a mouth. */
 function crane(g: Worm, d: V3): Set | null {
   const R = g.ride!, c = RIDES[R.id][R.step]?.cue, u = R.go ? clamp(R.t / RIDES[R.id][R.step].dur, 0, 1) : 0, S = g.seat0, B0 = g.bed, H = g.frame.heads, up = v(d.x, d.y + 1.1, d.z), D = v(0, M.back.y + 9, M.back.c.z + 6);
-  if (c === 'open' || c === 'shut') { const s = S.x > 4 ? -1 : 1, k = c === 'shut' ? ease(u) : 0; return { eye: v(S.x + s * (7.5 + 11 * k), 3.6 + 3 * k, S.z + 7 - 5 * k), look: v(S.x, c === 'open' ? 0.9 + 1.4 * ease(u) : lerp(2.3, 11, k), S.z), fov: 64, time: c === 'open' ? 0.45 : 0.35 }; }
+  if (c === 'open' || c === 'shut') { const s = S.x > 4 ? -1 : 1, k = c === 'shut' ? ease(u) : 0; return { eye: v(S.x + s * (7.5 + 17 * k), 3.6 + 5 * k, S.z + 7 + 6 * k), look: v(S.x, c === 'open' ? 0.9 + 1.4 * ease(u) : lerp(2.3, 15, ease(u * 1.3)), S.z), fov: 64, time: c === 'open' ? 0.45 : 0.35 }; }
   // From beside him as he gets up, to the chain where Dante comes down.
   if (c === 'out') return { eye: v(24, 7, -34), look: v(lerp(3, 5, u), lerp(12, 9, u), lerp(2, -14, u)), fov: 62, time: 0.7 };
   if (c === 'stands') { const l = LINKS[2], k = ease((R.t - 2.6) / 2.6), e = mix(v(25, 6.5, -52), v(l.x + 4.6, l.y + 2.1, l.z - 7.2), k); return { eye: e, look: mix(mix(v(0, 6 + 17 * g.frame.up, -14), up, 0.25), v(l.x, l.y + 5, l.z + 22), k), fov: lerp(66, 70, k), time: 0.6 }; }
@@ -49,10 +49,10 @@ function crane(g: Worm, d: V3): Set | null {
   // Round with him on the storm, an arm's length outside his ring.
   if (c === 'leap' && R.go || c === 'whirl') { const a = c === 'leap' ? -2.2 : Math.atan2(d.x - D.x, d.z - D.z), r = Math.hypot(d.x - D.x, d.z - D.z) + 4.2; return { eye: v(D.x + Math.sin(a - 0.2) * r, d.y + 2.1, D.z + Math.cos(a - 0.2) * r), look: mix(up, F, 0.25), fov: 68, time: c === 'leap' ? 0.5 : 0.22 }; }
   if (c === 'miss') return { eye: v(d.x + 6, d.y + 2.6, d.z + 5), look: mix(up, v(F.x, F.y + 3, F.z), 0.4), fov: 68, time: 0.4 };
-  if (c === 'dive') return { eye: v(d.x + 5, d.y + 3.4, d.z + 5), look: mix(up, v(F.x, F.y + 3, F.z), 0.4), fov: 66, time: 0.3 };
-  if (c === 'ram') return { eye: v(D.x + 4.4, D.y + 8.8, D.z + 6.8), look: v(F.x, F.y + 2.6, F.z + 0.6), fov: 56, time: 0.4 };
+  if (c === 'dive') return { eye: v(d.x + 5, d.y + 3.4, d.z + 5), look: mix(up, v(F.x, F.y + 3, F.z), 0.3), fov: 66, time: 0.3 };
+  if (c === 'ram') return { eye: v(D.x + 4, D.y + 8.6, D.z + 8.4), look: v(F.x, F.y + 3, F.z + 2), fov: 52, time: 0.4 };
   // He goes down with it; seen from out over the field, which closes again under the three of them.
-  if (c === 'sinks') { const k = ease(u * 1.15); return { eye: mix(v(22, M.back.y + 6, 30), v(B0.x + 9, 4.2, B0.z + 13), k), look: mix(v(0, M.back.y + 4, 0), v(B0.x, 2, B0.z - 2), k), fov: 66, time: 0.9 }; }
+  if (c === 'sinks') { const k = ease(u * 1.25 - 0.2); return { eye: mix(v(11, M.back.y + 27, 15), v(B0.x + 9, 4.2, B0.z + 13), k), look: mix(v(0, M.back.y + 2, 1), v(B0.x, 2, B0.z - 2), k), fov: 66, time: 0.8 }; }
   return null;
 }
 /** From Dante, metres: aside, up, towards +Z; how far the look leans to the head he has to do with; field of view; seconds to get there. */
