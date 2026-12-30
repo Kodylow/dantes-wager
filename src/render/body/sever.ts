@@ -208,4 +208,4 @@ function endOf(): BufferGeometry {
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('tone', new BufferAttribute(new Float32Array(c), 3)); g.setIndex(ix); g.computeVertexNormals(); return g;
 }
 let flesh: MeshStandardNodeMaterial | null = null;
-function rawFlesh() { if (flesh) return flesh; const m = flesh = new MeshStandardNodeMaterial({ side: 2, roughness: 0.2, metalness: 0 }); m.colorNode = attribute<'vec3'>('tone', 'vec3').mul(vec3(0.42, 0.34, 0.34)); return m; }
+function rawFlesh() { if (flesh) return flesh; const m = flesh = new MeshStandardNodeMaterial({ side: 2, roughness: 0.36, metalness: 0.6 }); /* wet, but it throws back light in its own red, as the blood on him does: a white glint makes glass of it */ m.colorNode = attribute<'vec3'>('tone', 'vec3').mul(vec3(0.42, 0.34, 0.34)); return m; }
