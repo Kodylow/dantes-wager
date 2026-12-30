@@ -49,7 +49,7 @@ export function boulder(r: number, seed: number, detail = 3): BufferGeometry {
   g.computeVertexNormals(); return g;
 }
 /** A cliff with a dead-flat top (the player stands on it) and torn sides that bulge outward below the lip. */
-export function cliff(w: number, h: number, d: number, seed: number): BufferGeometry {
+export function cliff(w: number, h: number, d: number, seed: number, topped = true): BufferGeometry {
   const pos: number[] = [], idx: number[] = [], N = 4 * Math.ceil((w + d) / 3), rows = Math.ceil(h / 1.1);
   for (let j = 0; j <= rows; j++) for (let i = 0; i < N; i++) {
     const s = i / N * 4, e = Math.floor(s), t = (s - e) * 2 - 1, x = [t, 1, -t, -1][e] * w / 2, z = [-1, t, 1, -t][e] * d / 2, y = -j / rows * h, nx = [0, 1, 0, -1][e], nz = [-1, 0, 1, 0][e], k = Math.min(1, j / 2) * (0.35 + Math.max(-0.3, noise(x * 0.35 + seed, y * 0.3, z * 0.35)) * 2.4 + Math.abs(noise(x * 1.1, y * 0.25 + seed, z * 1.1)) * 1.1);
@@ -57,7 +57,7 @@ export function cliff(w: number, h: number, d: number, seed: number): BufferGeom
   }
   for (let j = 0; j < rows; j++) for (let i = 0; i < N; i++) { const a = j * N + i, b = j * N + (i + 1) % N; idx.push(a, b, a + N, b, b + N, a + N); }
   const side = make(pos, idx).toNonIndexed(); side.computeVertexNormals(); side.setIndex([...Array(side.getAttribute('position').count).keys()]);
-  const top = block(w, 0.02, d, 0.001).translate(0, -0.01, 0); return mergeGeometries([side, top]);
+  if (!topped) return side; const top = block(w, 0.02, d, 0.001).translate(0, -0.01, 0); return mergeGeometries([side, top]);
 }
 /** Collects parts, then merges them by material and by stretch of the level, so culling still works. */
 export class Bag {
