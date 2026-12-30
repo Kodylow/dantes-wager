@@ -65,26 +65,30 @@ export interface Look { base: number; high: number; soft: number; rough: number;
 /** The roll of ground nobody stands on, 0 to about 1.6. */
 export const heave = (x: number, top: number, z: number) => Math.max(0, noise(x * 0.13, top, z * 0.13) * 0.9 + 0.35 + noise(x * 0.47, top, z * 0.47) * 0.45);
 /** A solid as weathered matter: ragged sides, a top that stays true to the collision surface. */
-export function hewn(m: Mesher, s: Solid, k: Look, depth = Infinity) {
+export function hewn(m: Mesher, s: Solid, k: Look, depth = Infinity, /** Drawn this much inside itself, because something else is its skin. */ inset = 0) {
   const at = place(s), top = s.c.y + s.h.y, h = Math.min(2 * s.h.y, depth), per = 4 * (s.h.x + s.h.z), o = outline(s.h.x, s.h.z, k.soft);
   const nu = Math.max(12, Math.min(160, Math.round(per / k.cell))), nv = Math.max(2, Math.min(40, Math.round(h / k.cell)));
   const lift = (w: P3) => k.heave ? heave(w[0], top, w[2]) * k.heave : 0;
   m.surf(nu, nv, (u, v) => {
     const [x, z, nx, nz] = o(u), y0 = top - h * (1 - v), y = y0 + lift(at(x, 0, z)) * v ** 3, w = at(x, y, z), low = 1 - v;
     let e = fbm(w[0] * 0.35, y * 0.35, w[2] * 0.35) * k.rough - k.rough * 0.45 + low * low * k.rough * 0.8; if (k.ledges) { const f = (y * 0.62 + noise(w[0] * 0.2, 0, w[2] * 0.2)) % 1; e += ((f + 1) % 1 - 0.6) * k.ledges; } if (v > 0.98) e -= 0.1;
-    e = Math.min(e, 0.16); return at(x + nx * e, y - (v > 0.98 ? 0.07 : 0), z + nz * e);
+    e = Math.min(e, 0.16) - (inset ? Math.min(inset, s.h.x * 0.6, s.h.z * 0.6) : 0); return at(x + nx * e, y - (v > 0.98 ? 0.07 : 0), z + nz * e);
   }, (_u, v, p) => { const n = fbm(p[0] * 0.5, p[1] * 0.9, p[2] * 0.5); return [n > 0.12 ? k.high : k.base, (0.72 + 0.5 * n) * (0.45 + 0.55 * Math.min(1, v * 1.6)) * (k.dark ?? 1)]; }, true);
+  if (inset && !k.heave) return; // land.ts lays earth on it
   const wide = k.cell * 1.35, a = Math.max(2, Math.min(36, Math.round(2 * s.h.x / wide))), b = Math.max(2, Math.min(44, Math.round(2 * s.h.z / wide)));
   m.surf(a, b, (u, v) => {
     let x = (u * 2 - 1) * s.h.x, z = (1 - v * 2) * s.h.z; const r = Math.min(k.soft, s.h.x, s.h.z), cx = Math.max(-s.h.x + r, Math.min(s.h.x - r, x)), cz = Math.max(-s.h.z + r, Math.min(s.h.z - r, z)), l = Math.hypot(x - cx, z - cz); if (l > r) { x = cx + (x - cx) / l * r; z = cz + (z - cz) / l * r; }
+    if (inset) { x *= 1 - 0.28 / s.h.x; z *= 1 - 0.28 / s.h.z; }
     const edge = u === 0 || v === 0 || u === 1 || v === 1, w = at(x, top, z); return at(x, top + lift(w) + (edge ? -0.06 : fbm(w[0] * 0.7, 3, w[2] * 0.7) * (k.topRough ?? 0.05)), z);
   }, (_u, _v, p) => { const n = fbm(p[0] * 0.4, 7, p[2] * 0.4); return [n > 0.05 ? k.topHigh : k.top, 0.85 + 0.5 * n]; });
 }
+/** Height of a drawn incline: `s` metres to one side of its middle, `d` metres up it. */
+export const inclined = (r: { a: P3; b: P3; w: number }, s: number, d: number, x: number, z: number) => { const L = Math.hypot(r.b[0] - r.a[0], r.b[2] - r.a[2]), e = Math.abs(s) / r.w * 2; return r.a[1] + (r.b[1] - r.a[1]) * Math.max(0, Math.min(1, (d / L - 0.02) / 0.96)) + fbm(x * 0.55, 3, z * 0.55) * 0.13 + Math.max(0, e - 0.72) * fbm(x * 0.8, 8, z * 0.8) * 0.5; };
 /** The drawn incline of a slope: its line runs through the middle of the steps. */
 export function incline(m: Mesher, r: { a: P3; b: P3; w: number; h: number }, k: Look) {
   const dx = r.b[0] - r.a[0], dz = r.b[2] - r.a[2], L = Math.hypot(dx, dz), fx = dx / L, fz = dz / L, nu = Math.max(4, Math.round(r.w / 1.1)), nv = Math.max(3, Math.round(L / 1.1)), at = (s: number, y: number, d: number): P3 => [r.a[0] + fx * d + fz * s, y, r.a[2] + fz * d - fx * s], line = (d: number) => r.a[1] + (r.b[1] - r.a[1]) * Math.max(0, Math.min(1, (d / L - 0.02) / 0.96));
   m.surf(nu, nv, (u, v) => { const s = (0.5 - u) * r.w, d = v * L, p = at(s, 0, d), e = Math.abs(u - 0.5) * 2; return at(s, line(d) + fbm(p[0] * 0.55, 3, p[2] * 0.55) * 0.13 - (e > 0.99 || v === 0 || v === 1 ? 0.1 : 0) + Math.max(0, e - 0.72) * fbm(p[0] * 0.8, 8, p[2] * 0.8) * 0.5, d); }, (_u, _v, p) => { const n = fbm(p[0] * 0.4, 7, p[2] * 0.4); return [n > 0.05 ? k.topHigh : k.top, 0.85 + 0.6 * n]; });
-  for (const e of [0, 1]) m.surf(nu, 6, (u, v) => { const s = (0.5 - u) * r.w, d = e * L, y = line(d) - 0.1 - v * r.h, p = at(s, y, d); return at(s, y, d + (e ? 1 : -1) * (fbm(p[0] * 0.7, y, p[2] * 0.7) * k.rough - k.rough * 0.4)); }, (_u, v, p) => { const n = fbm(p[0] * 0.5, p[1], p[2] * 0.5); return [n > 0.1 ? k.high : k.base, (0.7 + 0.5 * n) * (1 - v * 0.5)]; });
+  for (const e of [0, 1]) m.surf(nu, 6, (u, v) => { const s = (0.5 - u) * r.w, d = e * L, y = line(d) - 0.1 - v * r.h, p = at(s, y, d); return at(s, y, d + (e ? 1 : -1) * (fbm(p[0] * 0.7, y, p[2] * 0.7) * k.rough - k.rough * 0.4 - (r.w >= 9 ? 1.3 : 0))); }, (_u, v, p) => { const n = fbm(p[0] * 0.5, p[1], p[2] * 0.5); return [n > 0.1 ? k.high : k.base, (0.7 + 0.5 * n) * (1 - v * 0.5)]; });
   for (const e of [-1, 1]) m.surf(nv, 5, (u, v) => { const d = u * L, y = line(d) - 0.1 - v * r.h, p = at(e * r.w / 2, y, d); return at(e * (r.w / 2 + fbm(p[0] * 0.6, y, p[2] * 0.6) * k.rough * 0.6), y, d); }, (_u, v, p) => { const n = fbm(p[0] * 0.5, p[1], p[2] * 0.5); return [n > 0.1 ? k.high : k.base, (0.7 + 0.5 * n) * (1 - v * 0.5)]; });
 }
 /** The same way up as a root of the great tree: broad enough to walk, round at the flanks, folded along its length, and gone into the earth at either end. */
