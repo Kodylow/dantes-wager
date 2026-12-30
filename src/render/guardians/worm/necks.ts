@@ -6,7 +6,7 @@ import { rng } from '../../../sim/math.ts';
 import { mx_noise_float } from '../../noise.ts';
 import { loadScans, readScan } from '../../skins/scans.ts';
 import type { WormPart } from '../worm.ts';
-import { cl, rgb, type Skull, V, WORM } from './shared.ts';
+import { clear, cl, rgb, type Skull, V, WORM } from './shared.ts';
 type N = any; const T = TSL as unknown as Record<keyof typeof TSL, N>;
 const { attribute, cross, dot, float, Fn, mix, normalize, sin, cos, smoothstep, uniformArray, varying, vec3 } = T;
 
@@ -28,7 +28,7 @@ class Necks implements WormPart {
     return mix(neck.mul(swallow), tail, T.step(2.5, c));
   }
   private skin(A: N, B: N): MeshStandardNodeMaterial {
-    void loadScans(); const m = new MeshStandardNodeMaterial({ side: 2 }), P = varying(vec3(0)) as N, NN = varying(vec3(0)) as N, K = varying(vec3(0)) as N, TT = varying(vec3(0)) as N, SS = varying(vec3(0)) as N;
+    void loadScans(); const m = clear(new MeshStandardNodeMaterial({ side: 2 }), 3, 6, 20), P = varying(vec3(0)) as N, NN = varying(vec3(0)) as N, K = varying(vec3(0)) as N, TT = varying(vec3(0)) as N, SS = varying(vec3(0)) as N;
     m.positionNode = Fn(() => { const a = attribute('tube', 'vec4'), c = a.x, u = a.y, w = a.z, C = this.curve(A, B, c, u), r = this.thick(c, u, w), e = 0.012, slope = this.thick(c, u.add(e), w).sub(r).div(T.select(c.greaterThan(2.5), float(LONG[3]), float(LONG[0])).mul(e)), out = C.s.mul(cos(w)).add(C.n.mul(sin(w))).toVar(), n = normalize(out.sub(C.t.mul(slope))), L = T.select(c.greaterThan(2.5), float(LONG[3]), float(LONG[0])); P.assign(vec3(cos(w).mul(2.6), sin(w).mul(2.6), u.mul(L).add(c.mul(50)))); K.assign(vec3(c, u, w)); NN.assign(n); TT.assign(C.t); SS.assign(C.s); T.normalLocal.assign(n); return C.p.add(out.mul(r)); })();
     const n0 = vec3(cos(K.z), sin(K.z), 0), w0 = T.pow(T.abs(n0), vec3(4)), w = w0.div(w0.x.add(w0.y)), slow = mx_noise_float(P.mul(0.3)).mul(0.5).add(0.5), s = readScan('rock', P, w, slow, 2.6), lum = dot(s.c, vec3(0.3, 0.59, 0.11)), folds = mx_noise_float(vec3(P.x.mul(0.5), P.y.mul(0.5), P.z.mul(2.3))).toVar(), crease = smoothstep(0.05, -0.35, folds), old = smoothstep(0.35, 0.6, mx_noise_float(P.mul(0.62).add(7))), belly = smoothstep(0.1, -0.75, sin(K.z)).mul(T.step(K.x, 2.5)), scale = T.step(2.5, K.x).mul(smoothstep(0.1, 0.35, K.y));
     // The tail is scaled as a snake is, more and more towards the end.
@@ -37,7 +37,7 @@ class Necks implements WormPart {
     const g = s.g.mul(1.1).add(vec3(0, 0, mx_noise_float(vec3(P.x.mul(0.5), P.y.mul(0.5), P.z.mul(2.3).add(0.12))).sub(folds).mul(5))), bump = SS.mul(g.x).add(cross(normalize(TT), normalize(SS)).mul(g.y)).add(TT.mul(g.z)); m.normalNode = T.transformNormalToView(normalize(normalize(NN).sub(bump.mul(0.55)))).mul(T.faceDirection); m.name = 'worm:neck'; return m;
   }
   private hair(A: N, B: N): MeshStandardNodeMaterial {
-    const m = new MeshStandardNodeMaterial({ side: 2, roughness: 0.42 }), H = varying(vec3(0)) as N, NN = varying(vec3(0, 1, 0)) as N, t = WORM.time;
+    const m = clear(new MeshStandardNodeMaterial({ side: 2, roughness: 0.42 }), 3, 6, 20), H = varying(vec3(0)) as N, NN = varying(vec3(0, 1, 0)) as N, t = WORM.time;
     m.positionNode = Fn(() => {
       const a = attribute('tube', 'vec4'), h = attribute('lock', 'vec4'), c = a.x, u = a.y, w = a.z, k = a.w, C = this.curve(A, B, c, u), out = C.s.mul(cos(w)).add(C.n.mul(sin(w))).toVar(), r = this.thick(c, u, w).mul(0.97), len = h.y, k2 = k.mul(k), blow = vec3(sin(t.mul(2.1).add(u.mul(17)).add(h.z.mul(6))), sin(t.mul(1.3).add(h.z.mul(9))).mul(0.3), sin(t.mul(1.7).add(u.mul(11)).add(h.z.mul(3)))).mul(0.16).add(vec3(0.12, 0, 0.05)).mul(k2), d = normalize(out.mul(0.6).sub(C.t.mul(0.75)).add(C.s.mul(h.z.sub(0.5).mul(0.7)))).toVar(), across = normalize(cross(d, out)).toVar(), curl = sin(k.mul(7).add(h.w.mul(6))).mul(0.055).mul(k);
       const p = C.p.add(out.mul(r)).add(d.mul(len.mul(k)).add(vec3(0, -1, 0).mul(len.mul(k2).mul(0.62))).add(blow.mul(len)).add(across.mul(curl.mul(len)))), wide = h.x.mul(k.oneMinus().pow(0.6)).mul(len.mul(0.055).add(0.07)); H.assign(vec3(k, h.x, h.w)); const n = normalize(out.add(across.mul(h.x.mul(0.55)))); NN.assign(n); T.normalLocal.assign(n); return p.add(across.mul(wide)); })();

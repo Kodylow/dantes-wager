@@ -9,7 +9,7 @@ import { loadScans, readScan } from '../../skins/scans.ts';
 import type { Piece } from '../minos/body-bind.ts';
 import { basis, Spring, Spring3 } from '../nimrod/body-rig.ts';
 import type { WormPart } from '../worm.ts';
-import { cl, CUT, NAPE, rgb, sm, type Skull, V, worm, WORM } from './shared.ts';
+import { clear, cl, CUT, NAPE, rgb, sm, type Skull, V, worm, WORM } from './shared.ts';
 type N = any; const T = TSL as unknown as Record<keyof typeof TSL, N>;
 const { abs, attribute, dot, float, Fn, mix, normalize, sin, cos, smoothstep, varying, vec3 } = T;
 
@@ -36,7 +36,7 @@ class Body implements WormPart {
   dispose() { for (const m of [...this.heads, this.trunk]) (m.material as Material).dispose(); }
 
   private face(p: Piece, i: number): MeshStandardNodeMaterial {
-    const m = new MeshStandardNodeMaterial({ side: 2 }), J = this.jaws[i], P = varying(T.positionGeometry) as N, NN = varying(T.normalGeometry) as N, jw = varying(attribute('jaw', 'float')) as N;
+    const m = clear(new MeshStandardNodeMaterial({ side: 2 })), J = this.jaws[i], P = varying(T.positionGeometry) as N, NN = varying(T.normalGeometry) as N, jw = varying(attribute('jaw', 'float')) as N;
     m.positionNode = Fn(() => {
       const w = attribute('jaw', 'float'), a = J.jaw.oneMinus().mul(-OPEN).mul(w), c = cos(a), s = sin(a), q = T.positionGeometry.sub(vec3(HINGE.x, HINGE.y, HINGE.z)).toVar(), n = T.normalGeometry, y = q.y.mul(c).sub(q.z.mul(s)), z = q.z.mul(c).add(q.y.mul(s)); // The jaw goes up about its hinge.
       const p2 = vec3(q.x, y, z).add(vec3(HINGE.x, HINGE.y, HINGE.z)).toVar(), ear = smoothstep(2.6, 4.4, abs(T.positionGeometry.x)).mul(smoothstep(-1, 1.5, T.positionGeometry.y)), t = WORM.time.mul(3.1).add(i * 2); p2.y.addAssign(sin(t.add(T.positionGeometry.x.sign())).mul(0.22).mul(ear)); p2.addAssign(n.mul(mx_noise_float(T.positionGeometry.mul(0.5).add(vec3(0, t.mul(0.25), 0))).mul(0.09)));

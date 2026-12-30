@@ -16,4 +16,9 @@ export interface Parts { head: Piece; body: Piece }
 let asked: Promise<Parts> | undefined, got: Parts | undefined;
 export const fetchWorm = (): Promise<Parts> => asked ??= Promise.all([piece('worm-head'), piece('worm-body')]).then(([head, body]) => got = { head, body });
 export const worm = (): Parts => got!;
+/** A neck eight metres round can come between Dante and the lens, or over it. What is within arm's reach of the lens is let through as a fine grain, and nothing is seen from the inside; its shadow stays. */
+export function clear<M extends { maskNode: unknown }>(m: M, from = 2.4, to = 3.8, hollow = 6): M {
+  const d = T.positionView.length(), c = T.screenCoordinate.xy, grain = T.fract(T.fract(c.x.mul(0.06711056).add(c.y.mul(0.00583715))).mul(52.9829189));
+  m.maskNode = d.greaterThan(T.mix(from, to, grain)).and(T.frontFacing.or(d.greaterThan(hollow))); (m as { maskShadowNode?: unknown }).maskShadowNode = T.bool(true); return m;
+}
 export { Vector4 };
