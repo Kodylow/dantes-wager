@@ -35,6 +35,7 @@ import type { Gait, Walker } from './gait.ts';
 import type { Trip } from './mover.ts';
 import { Wait } from './wait.ts';
 import { FALLEN, type Doll } from './doll.ts';
+import { LET_GO } from './struck.ts';
 
 /** Everything that makes one figure itself. Geometry is cached by `id` and shared. */
 export interface Def {
@@ -494,10 +495,10 @@ export class Actor {
     if (this.doll) { if (e.state === 'dead') { this.lies(dt); return; } FALLEN.now?.drop(this.doll); this.doll = null; delete this.skin!.mesh.userData.doll; this.skin!.risen(); this.fresh = true; }
     const awake = e.state !== 'idle' && e.state !== 'dead'; if (awake && far < HERO.next.d) { HERO.next.x = e.p.x; HERO.next.z = e.p.z; HERO.next.d = far; }
     const L = this.last, brute = !!this.def.brute, bow = !!this.def.bow, o = this.o, base = brute ? BRU : bow ? BOW : UMB, rest = brute ? HEFT : PROWL, st = e.state, hung = st === 'held' && DUEL.bout?.foe !== e.id && !(DUEL.bout?.also === e.id && executionOf(DUEL.bout.id)?.second) /* the other of two in one long finisher has a part of his own */, hug = hung && e.common && !!this.skin && e.spawn.kind === 'umbra', { leap, peer } = scale(e), wind = !!e.wing?.up && st !== 'dead', up = !!leap || wind || st === 'launch' || st === 'fall' || hung && !hug || st === 'dead' && e.hurled === 2, soul = e, mercy = e.mercy ?? 0; if (leap?.up) this.climbs(leap); else if (!hung) this.hang(false, dt); if (st === 'kneel' && mercy > this.named) DUEL.plea = { x: e.p.x, z: e.p.z, k: mercy, news: 6 }; this.named = mercy; if (!up) this.high = e.p.y;
-    const { dx, dz } = this.begin(dt, up || st === 'down' ? 'air' : 'foe'), now = this.fresh, had = this.cue, cue = this.cue = this.foe.read(e, dt, DUEL.bout); this.deep = false; this.shiver = !!cue?.struck || e.still > 0 && this.foe.since < 0.03; this.clock(dt, e.still > 0); if (now) this.high = e.p.y; if (this.foe.hit && this.skin) this.skin.flash = 1;
+    const { dx, dz } = this.begin(dt, up || st === 'down' ? 'air' : 'foe'), now = this.fresh, had = this.cue, cue = (this.foe.filmed = !brute && !!FALLEN.now?.ready && marksOf('man/drop') !== undefined, this.cue = this.foe.read(e, dt, DUEL.bout)); this.deep = false; this.shiver = !!cue?.struck || e.still > 0 && this.foe.since < 0.03; this.clock(dt, e.still > 0); if (now) this.high = e.p.y; if (this.foe.hit && this.skin) this.skin.flash = 1;
     if (dt > 0 && e.still <= 0) this.vel(clamp(dx / dt, -12, 12), clamp(dz / dt, -12, 12), dt); if (now) this.feet.place(this.w, EVEN);
     // What the clip does not say, a loose trunk does: a blow that is shrugged off, or one that lands on a body already falling.
-    if (this.foe.hit && !now && !cue?.id.startsWith('finish/')) { /* A long finisher drew what its blows do; a second answer knocks him off the blade. */ const soft = !cue || !!e.act || st === 'launch' || st === 'down' || st === 'broken'; this.flip = !this.flip; const px = e.p.x - HERO.x, pz = e.p.z - HERO.z; if (this.skin) this.skin.hurt(px, pz, e.pain!.way, (brute ? 0.62 : 1) * ampOf(e.pain!.react, soft), this.w, e.pain!.react === 'stagger' && e.hp >= this.hp /* parried: he is not cut */); else this.jolt(px, pz, (brute ? 0.6 : 1) * (soft ? 10 : 3)); if (soft) this.sv -= 1; if (e.pain?.react === 'stagger' && e.pain.side === 'front' && e.still >= T.stop.parry) DUEL.clash = { way: e.pain.way, n: DUEL.clash.n + 1 }; }
+    if (this.foe.hit && !now && !cue?.id.startsWith('finish/')) { /* A long finisher drew what its blows do; a second answer knocks him off the blade. */ const soft = !cue || !!e.act || st === 'launch' || st === 'down' || st === 'broken'; this.flip = !this.flip; const px = e.p.x - HERO.x, pz = e.p.z - HERO.z; if (this.skin) this.skin.hurt(px, pz, e.pain!.way, (brute ? 0.62 : this.foe.taken ? 0.3 /* the take bends him already */ : 1) * ampOf(e.pain!.react, soft), this.w, e.pain!.react === 'stagger' && e.hp >= this.hp /* parried: he is not cut */); else this.jolt(px, pz, (brute ? 0.6 : 1) * (soft ? 10 : 3)); if (soft) this.sv -= 1; if (e.pain?.react === 'stagger' && e.pain.side === 'front' && e.still >= T.stop.parry) DUEL.clash = { way: e.pain.way, n: DUEL.clash.n + 1 }; }
     if (cue?.fresh && !now) this.inert.cut(HALF(cue.id)); else if (!cue && had && !now) this.inert.cut(0.12);
     if (!!leap !== this.leapt && !now) { this.inert.cut(leap ? 0.03 : 0.045); if (!leap) { this.sv -= this.drop ? 5 : 2; this.perch = this.drop ? 0.5 : 0; } } this.leapt = !!leap; if (leap) this.drop = !leap.up; this.perch = Math.max(0, this.perch - dt); this.peer += (peer - this.peer) * (1 - Math.exp(-dt * 10));
     this.asleep = st === 'idle'; this.idle = null; if (cue || leap || st === 'dead' || !this.skin) this.gait = null; else this.roam(brute ? 'brute' : 'umbra', 'foe', dt, 0, false, this.perch > 0 || Math.abs(this.peer) > 0.05); this.hand();
@@ -541,9 +542,15 @@ export class Actor {
     if (brute && this.skin) o[P.two] = !cue || e.act ? 1 : 0;
     this.finish(dt, leap || wind ? -1e6 : up ? this.high : this.w.y, grounded); if (hug) this.clasp(dt); else if (hung) this.hang(true, dt); this.hp = e.hp; L.st = st; L.t = e.t;
     // Struck dead by an ordinary blow, and off the steel: from here on his own weight has him. A finisher shows its own end.
-    if (st === 'dead' && !brute && !e.spared && e.still <= 0 && this.skin && cue && (LIMP.test(cue.id) || this.dropped(cue)) && FALLEN.now?.ready) { const S = this.skin, b = S.bones(); this.doll = FALLEN.now.fall(e, b.names, b.parents, b.at, !LIMP.test(cue.id)); if (this.doll) S.mesh.userData.doll = this.doll; }
+    if (st === 'dead' && !brute && !e.spared && e.still <= 0 && this.skin && cue && FALLEN.now?.ready) {
+      const S = this.skin, film = cue.id.startsWith('struck/'), limp = LIMP.test(cue.id);
+      if (film) { // He falls as the stuntman fell, and near the ground his own weight takes him on at the speed he has; a tree or a wall in his way takes him sooner.
+        const b = S.bones(), h = b.at[b.names.indexOf('Hips') * 16 + 13]! - this.w.y, was = this.falling; if (was && dt > 0 && (cue.t > LET_GO.most || h < LET_GO.hips * this.w.s || FALLEN.now.meets(b.names, b.at))) { this.doll = FALLEN.now.fall(e, b.names, b.parents, b.at, false, { bones: was, dt }); this.falling = null; } else if (dt > 0 || !was) this.falling = b.at;
+      } else if (limp || this.dropped(cue)) { const b = S.bones(); this.doll = FALLEN.now.fall(e, b.names, b.parents, b.at, !limp); }
+      if (this.doll) S.mesh.userData.doll = this.doll;
+    } else if (st !== 'dead') this.falling = null;
   }
-  private doll: Doll | null = null;
+  private doll: Doll | null = null; /** Where his bones were in the picture before, while a take has him falling. */ private falling: Float32Array | null = null;
   /** He has let go of this one before the long kill was over, and gone on to the next: nothing holds the body up any more, and it does not kneel there for him to walk through. */
   private dropped(cue: Cue): boolean { return !DUEL.bout && this.foe.loose && cue.t < cue.dur - 1.1 && this.skin!.up('Chest') - this.w.y > 0.5; }
   /** The dead: his fire goes out, and he is wherever he has fallen to. */

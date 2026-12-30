@@ -19,6 +19,7 @@ import { Blend } from './blend.ts';
 import { BLOW_ACTS } from './blows.ts';
 import { PRAY_ACTS } from './prayers.ts';
 import { AWE_ACTS, DIE_ACTS } from './deaths.ts';
+import { STRUCK_ACTS } from './struck.ts';
 import { hang } from './doll.ts';
 import { EXECUTION_ACTS, EXECUTION_CUTS } from './executions/index.ts';
 import { QUICK_ACTS } from './quickcuts.ts';
@@ -60,7 +61,7 @@ const X = new Vector3(1, 0, 0), UP = new Vector3(0, 1, 0), FWD = new Vector3(0, 
 const a1 = new Vector3(), a2 = new Vector3(), a3 = new Vector3(), mid = new Vector3(), end = new Vector3(), pole = new Vector3(), GUST = new Vector3(), q1 = new Quaternion(), q2 = new Quaternion(), m4 = new Matrix4();
 
 /** What several recordings show between them. */
-const ACTS: Record<string, Act> = { ...QUICK_ACTS, ...DIE_ACTS, ...AWE_ACTS, ...GRAPPLE_ACTS, ...AIR_ACTS, ...BLOW_ACTS, ...EXECUTION_ACTS, ...PRAY_ACTS };
+const ACTS: Record<string, Act> = { ...QUICK_ACTS, ...STRUCK_ACTS, ...DIE_ACTS, ...AWE_ACTS, ...GRAPPLE_ACTS, ...AIR_ACTS, ...BLOW_ACTS, ...EXECUTION_ACTS, ...PRAY_ACTS };
 /** Clips that go somewhere they should not after this moment are held here instead. */
 const LAST: Record<string, number> = { 'hero/plunge': 0.78, 'umbra/launch': 0.62 };
 /** How a body dies: the moment of the recording to show at each moment of the game. A killed man there takes half a second to believe it; here the legs go at once. */
@@ -625,7 +626,18 @@ export class Skin {
   }
   /** Dead, and a thing with weight: his bones hang where `at` says, and nothing recorded is shown any more. */
   letGo(at: (i: number, out: Matrix4) => Matrix4, dt: number, wind: Vector3, floor: number) {
-    this.ups ??= this.parts.map(p => p.up); this.limp = true; this.mesh.frustumCulled = false; hang(this.parts.map(p => p.o), this.ups, at); const h = this.parts[this.n.get('RightHand')!].o, g = this.grip[1]; h.updateWorldMatrix(true, false); HM.copy(this.blade.parent!.matrixWorld).invert().multiply(h.matrixWorld).multiply(BM.compose(g.p, g.q, HV.set(1, 1, 1))).decompose(this.blade.position, this.blade.quaternion, HV); this.rig.update(dt, wind, floor);
+    if (!this.limp) this.steel = null;
+    this.ups ??= this.parts.map(p => p.up); this.limp = true; this.mesh.frustumCulled = false; hang(this.parts.map(p => p.o), this.ups, at); const h = this.parts[this.n.get('RightHand')!].o, g = this.grip[1]; h.updateWorldMatrix(true, false); HM.copy(this.blade.parent!.matrixWorld).invert().multiply(h.matrixWorld).multiply(BM.compose(g.p, g.q, HV.set(1, 1, 1))).decompose(this.blade.position, this.blade.quaternion, HV); this.unhand(h, dt, floor); this.rig.update(dt, wind, floor);
+  }
+  /** A dead hand opens as it meets the ground, and the sword tips over and lies flat, instead of standing up out of his fist. */
+  private steel: { p: Vector3; q: Quaternion; flat: Quaternion; low: number; v: number; u: number } | null = null;
+  private unhand(hand: Object3D, dt: number, floor: number) {
+    const b = this.blade, up = b.parent!; if (!this.steel) {
+      if (hand.getWorldPosition(a1).y > floor + 0.32) return; b.updateWorldMatrix(true, false); const p = new Vector3(), q = new Quaternion(); b.matrixWorld.decompose(p, q, HV); const d = new Vector3(0, 0, -1).applyQuaternion(q), l = new Vector3(d.x, 0, d.z); if (l.lengthSq() < 0.02) l.set(-1, 0, 0).applyQuaternion(q).setY(0); if (l.lengthSq() < 1e-4) l.set(1, 0, 0);
+      this.steel = { p, q, flat: new Quaternion().setFromUnitVectors(d, l.normalize()).multiply(q), low: Math.min(p.y, floor + 0.035), v: 0, u: 0 };
+    }
+    // It falls over as a stick does: slow at first, and all at once at the end.
+    const s = this.steel; s.u = Math.min(1, s.u + dt / 0.26); s.v -= 9.8 * dt; s.p.y = Math.max(s.low, s.p.y + s.v * dt); q1.copy(s.q).slerp(s.flat, s.u * s.u); up.updateWorldMatrix(true, false); HM.copy(up.matrixWorld).invert().multiply(BM.compose(s.p, q1, HV.set(1, 1, 1))).decompose(b.position, b.quaternion, HV);
   }
   private ups: number[] | null = null; private limp = false;
   /** On his feet again. */
