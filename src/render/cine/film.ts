@@ -40,7 +40,7 @@ export const travel = (u: number) => lerp(u, u * u * u * (u * (u * 6 - 15) + 10)
 /** Words a second that can be read, or heard, without hurry, and the breath left after them. */
 const PACE = { words: 2.9, breath: 0.9 };
 /** A shot lasts as long as its author said, or as long as its line needs if that is longer. */
-export const shotLength = (s: Shot) => s.line ? Math.max(s.dur, s.line.text.trim().split(/\s+/).length / PACE.words + PACE.breath) : s.dur;
+export const shotLength = (s: Shot) => s.line && !s.runs ? Math.max(s.dur, s.line.text.trim().split(/\s+/).length / PACE.words + PACE.breath) : s.dur;
 export const sceneLength = (s: Scene) => s.shots.reduce((n, x) => n + shotLength(x), 0);
 
 export interface Frame { eye: V3; look: V3 }
@@ -80,7 +80,7 @@ export const walks = (c: Cast) => !!c.to || !!c.then?.some(a => a.to);
 /** What he is doing at `u`. */
 export function doing(c: Cast, u: number) {
   let pose: Pose = c.pose ?? 'stand', yaw = c.yaw, eyes: string | V3 | null | undefined = c.eyes, hand: V3 | null | undefined = c.hand, mood = c.mood;
-  for (const a of c.then ?? []) { if (u < a.at) break; if (a.pose) pose = a.pose; if (a.eyes !== undefined) eyes = a.eyes; if (a.hand !== undefined) hand = a.hand; if (a.mood) mood = a.mood; if (a.yaw !== undefined) yaw = a.yaw; else if (a.to) { const p = placeOf(c, a.at); if (Math.hypot(a.to.x - p.x, a.to.z - p.z) > 0.3) yaw = Math.atan2(p.x - a.to.x, p.z - a.to.z); } }
+  for (const a of c.then ?? []) { if (u < a.at) break; if (a.pose) pose = a.pose; if (a.eyes !== undefined) eyes = a.eyes; if (a.hand !== undefined) hand = a.hand && hand && a.by !== undefined ? mixV(hand, a.hand, pace((u - a.at) / (a.by - a.at), 0.4)) : a.hand; if (a.mood) mood = a.mood; if (a.yaw !== undefined) yaw = a.yaw; else if (a.to) { const p = placeOf(c, a.at); if (Math.hypot(a.to.x - p.x, a.to.z - p.z) > 0.3) yaw = Math.atan2(p.x - a.to.x, p.z - a.to.z); } }
   return { pose, yaw, eyes, hand, mood };
 }
 /** The point somebody looks at: another's eyes, or the place itself. */

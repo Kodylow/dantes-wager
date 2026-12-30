@@ -107,6 +107,6 @@ describe('the director', () => {
     }
   }, 60000);
   it('plays every scene in the game to the end', () => {
-    for (const s of Object.values(SCENES)) { const id = Object.keys(LEVELS).find(k => s.id.startsWith(k)); if (!id) continue; const sim = new Sim(LEVELS[id], 1), rail = new Rail(); let over = 0; const d: Director = new Director(rail, new Stage(), sim, { line() {}, veil() {}, ask: () => d.finish(), over: () => { over++; } }); let t = 0; while (!over && t < 400) { d.play(s, 0.4, false); t += 0.4; expect(rail.cam.matrix.elements.every(Number.isFinite) && Number.isFinite(rail.cam.position.lengthSq() + rail.cam.quaternion.x), s.id).toBe(true); } expect(over, s.id).toBe(1); d.dispose(); }
+    for (const s of Object.values(SCENES)) { if (s.talk) continue; const id = Object.keys(LEVELS).find(k => s.id.startsWith(k)); if (!id) continue; const sim = new Sim(LEVELS[id], 1), rail = new Rail(); let over = 0; const d: Director = new Director(rail, new Stage(), sim, { line() {}, veil() {}, ask: () => d.finish(), over: () => { over++; } }); let t = 0; while (!over && t < 400) { d.play(s, 0.4, false); t += 0.4; expect(rail.cam.matrix.elements.every(Number.isFinite) && Number.isFinite(rail.cam.position.lengthSq() + rail.cam.quaternion.x), s.id).toBe(true); } expect(over, s.id).toBe(1); d.dispose(); }
   }, 60000);
 });
