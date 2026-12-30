@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry } from 'three/webgpu';
+import type { Air } from './stone-air.ts';
 /** Deterministic noise and an indexed mesh builder shared by the stone, the rings and the sinks. */
 export const clamp = (x: number, a: number, b: number) => x < a ? a : x > b ? b : x;
 export const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -19,8 +20,12 @@ export class Soup {
     const g: number[] = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) g.push(fn(i, j));
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = g[j * (nu + 1) + i], b = g[j * (nu + 1) + i + 1], c = g[(j + 1) * (nu + 1) + i + 1], d = g[(j + 1) * (nu + 1) + i]; if (flip) this.quad(a, d, c, b); else this.quad(a, b, c, d); }
   }
-  build() {
+  /** `air`: what stands about it. Then every vertex also carries `wear` (src/render/skins/wear.ts): rubbed edges, how deep it lies, how much of the open air it sees. */
+  build(air?: Air) {
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(this.pos), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(this.col), 3)); g.setAttribute('aux', new BufferAttribute(new Float32Array(this.aux), 4));
-    g.setIndex(new BufferAttribute(new Uint32Array(this.idx), 1)); g.computeBoundingSphere(); return g;
+    g.setIndex(new BufferAttribute(new Uint32Array(this.idx), 1)); g.computeVertexNormals(); g.computeBoundingSphere();
+    const n = g.getAttribute('normal'), w = new Uint8Array(this.n * 4), P = this.pos, seen: [number, number] = [0, 1];
+    for (let i = 0; i < this.n; i++) { if (air) air(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], n.getX(i), n.getY(i), n.getZ(i), seen); w[i * 4] = Math.round(255 * clamp(this.aux[i * 4], 0, 1)); w[i * 4 + 1] = Math.round(255 * seen[0]); w[i * 4 + 2] = Math.round(255 * seen[1]); }
+    g.setAttribute('wear', new BufferAttribute(w, 4, true)); return g;
   }
 }

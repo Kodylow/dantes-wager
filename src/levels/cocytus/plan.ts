@@ -14,6 +14,8 @@ export const CAUSE = { a: 262 };
 export const STOOP_PATH: [number, number, number][] = [[-1, 2.4, 105.8], [-12, 0.6, 103.4]];
 /** The prison of Famine, built far outside the well where only the camera goes. */
 export const MEW = v(900, 0, 0);
+/** Where the light comes from; the ice lets it through. */
+export const KEY = v(-0.62, 0.62, 0.48);
 const rad = Math.PI / 180;
 export const polar = (a: number, r: number, y = 0): V3 => v(-r * Math.sin(a * rad), y, r * Math.cos(a * rad));
 export const yawAt = (a: number) => -a * rad;
@@ -48,7 +50,7 @@ export const BREATH = { belly: 1.4, breast: 2.6, secs: 3.2, hold: 1.4 };
 /** The rolling block in Caina: the frame it rolls in, and how big it is. */
 export const ROLL = { a: 140, r: 105.3, size: 4.2 };
 /** Standing shards that can be pushed over to make a road, by the block each stands on. `to` is the ring angle it falls toward; the one without falls outward, to the wall. One is rotten and breaks to `road` metres. */
-export const FALLS: { id: string; a: number; r: number; to?: number; road?: number }[] = [{ id: 'fall0', a: 274, r: 65.5, to: 285 }, { id: 'fall1', a: 285, r: 65.5, to: 296 }, { id: 'fall2', a: 296, r: 65.5, to: 307, road: 6.6 }, { id: 'fallb', a: 296, r: 65.5 }];
+export const FALLS: { id: string; a: number; r: number; to?: number; road?: number }[] = [{ id: 'fall0', a: 274, r: 65.5, to: 285 }, { id: 'fall2', a: 296, r: 65.5, to: 307, road: 6.6 }, { id: 'fallb', a: 296, r: 65.5 }];
 export const FALL = { top: 6, length: 9.6 };
 /** Ser Branca d'Oria, behind Alberigo in the poem and here behind a wall (33.134-141). */
 export const BRANCA = { a: 296, r: 81.5 };
@@ -60,3 +62,7 @@ export const OATHS: { id: string; a: number; r: number; door?: string }[] = [
 ];
 /** The two frozen locks in Antenora, each in the beat of a brute. */
 export const LOCKS = [{ a: 199, r: 58 }, { a: 217, r: 73.6 }];
+/** Slabs that slide off before the beat of the wings with a wall of ice standing on them, as ring angle and radius at each end. */
+export const SAILS: { from: [number, number]; to: [number, number]; face: number; w: number; speed: number }[] = [{ from: [269.5, 38], to: [230, 38], face: 246, w: 5.6, speed: 4 }];
+/** Where the lake ends, under his knees. */
+export const EXIT = { a: 247, r: 17.4 };

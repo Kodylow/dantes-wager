@@ -1,8 +1,12 @@
-import { AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector2, Vector3, Euler, type BufferGeometry, type Object3D } from 'three/webgpu';
+import { AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector2, Vector3, Euler, type BufferGeometry, Object3D } from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { A, box, clock, crowd, flameLook, geo, join, lick, limb, matte, num, once, pool, shade, spin, teardrop, tint, vapour, type N, type V } from './west-kit.ts';
 import type { Tick } from '../types.ts';
-const { atan, attribute, cameraPosition, float, floor, fract, mix, mx_noise_float, normalView, positionLocal, positionWorld, select, sin, smoothstep, uniform, uv, vec2, vec3 } = TSL as N;
+import { BEACONS, FILTH_Y, REEK } from '../../../levels/malebolge/layout.ts';
+import { mx_noise_float } from '../../noise.ts';
+import { overlay } from '../../skins/scans.ts';
+import { noise as worn3 } from './stone-geo.ts';
+const { atan, attribute, cameraPosition, float, floor, fract, mix, normalView, positionLocal, positionWorld, select, sin, smoothstep, uniform, uv, vec2, vec3 } = TSL as N;
 const solid = (g: BufferGeometry, mat: N = matte()) => { const m = new Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m; };
 
 // --- Ditch 9: rust, and everything in two -----------------------------------
@@ -119,8 +123,8 @@ export function gate(): Object3D {
 }
 /** Sick air, open over the hole in the floor, where the cold of the well shines up. Offsets match the two pieces of bed in west.ts. */
 export const plague = (): Object3D => {
-  const g = new Group(); [[0.7, 0.36], [2.6, 0.26], [6, 0.18]].forEach(([y, d], i) => { for (const [x, w] of [[-38, 34], [31.8, 48.4]]) { const m = vapour('plague' + i, 0x4d5226, w, 30, d, { scale: 0.1, speed: 0.04 }); m.position.set(x, y, 0); g.add(m); } });
-  for (const [y, d] of [[-7, 0.5], [-13, 0.85]]) { const m = vapour('wellshine' + y, 0x5f8fb8, 28, 21, d, { scale: 0.12, speed: 0.06 }); m.position.set(-7, y, -4.5); g.add(m); }
+  const g = new Group(); [[0.7, 0.36], [2.6, 0.26], [6, 0.18]].forEach(([y, d], i) => { for (const [x, w] of [[-38, 34], [38.5, 35]]) { const m = vapour('plague' + i, 0x4d5226, w, 30, d, { scale: 0.1, speed: 0.04 }); m.position.set(x, y, 0); g.add(m); } });
+  for (const [y, d] of [[-7, 0.5], [-13, 0.85]]) { const m = vapour('wellshine' + y, 0x5f8fb8, 42, 21, d, { scale: 0.12, speed: 0.06 }); m.position.set(0, y, -4.5); g.add(m); }
   return g;
 };
 
@@ -156,14 +160,15 @@ export function giant(): Object3D {
     const torso = new LatheGeometry([[5.3, -14], [5.2, 0], [5, 5], [5.05, 10], [5.3, 13], [5.2, 15], [4.9, 16.4], [4.3, 17.6], [3.7, 18.6], [3.35, 19.6], [3.1, 21], [3.15, 23.2], [3.4, 23.3], [3.4, 24.3], [2.7, 24.35], [0.001, 24.2]].map(([r, y]) => new Vector2(r, y)), 40), p = torso.attributes.position;
     // Circles pressed toward squares: a keep's plan, and a chest's.
     for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = Math.atan2(p.getX(i), p.getZ(i)), k = 1 / Math.pow(Math.pow(Math.abs(Math.sin(a)), 6) + Math.pow(Math.abs(Math.cos(a)), 6), 1 / 6), f = 1 + (k - 1) * 0.75; p.setX(i, p.getX(i) * f * 0.93); p.setZ(i, p.getZ(i) * f * (y < 18 ? 0.8 : 0.93) + (y > 18 ? 0.5 : 0)); }
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + (worn3(x * 0.55, y * 0.5, z * 0.55) - 0.5) * 0.11 - Math.max(0, worn3(x * 0.3 + 9, y * 0.22, z * 0.3) - 0.62) * 0.5; p.setX(i, x * k); p.setZ(i, z * k); }
     torso.computeVertexNormals(); const g: BufferGeometry[] = [torso];
     // Arms bound hard to the sides read as corner buttresses.
     for (const s of [-1, 1]) g.push(...limb([s * 5, 13.6, 0.2], [s * 5.1, 6, 0.5], 1.15, 1, 8), ...limb([s * 5.1, 6, 0.5], [s * 4.2, -4, 2], 1, 0.9, 8));
-    for (let i = 0; i < 12; i++) { const e = (i % 3 - 1) * 2.15, o = 2.95, [x, z] = [[e, o], [o, -e], [-e, -o], [-o, e]][Math.floor(i / 3)], h = i % 5 === 3 ? 0.6 : 1.35; g.push(new BoxGeometry(1.15, h, 1.15).translate(x, 24.3 + h / 2, z + 0.5)); } return tint(join(g), 0x3d3f45);
+    for (let i = 0; i < 12; i++) { const e = (i % 3 - 1) * 2.15, o = 2.95, [x, z] = [[e, o], [o, -e], [-e, -o], [-o, e]][Math.floor(i / 3)], h = [1.35, 1.1, 0.35, 1.5, 0.8, 1.3, 0.2, 1.4, 1.2, 0.55, 1.45, 0.9][i]; g.push(new BoxGeometry(1.2 - (i % 4) * 0.1, h, 1.1).rotateY((i % 3 - 1) * 0.06).translate(x, 24.2 + h / 2, z + 0.5)); } return tint(join(g), 0x3d3f45);
   }), once('giant-skin', () => {
     const k = new MeshStandardNodeMaterial({ roughness: 1 }), y = geo.y, row = floor(y.div(1.1)), a = atan(geo.x, geo.z).mul(4.5).add(row.mod(2).mul(0.5)), seam = smoothstep(0.07, 0.02, fract(y.div(1.1)).min(fract(y.div(1.1)).oneMinus())).max(smoothstep(0.05, 0.015, fract(a).min(fract(a).oneMinus()))), n = mx_noise_float(geo.mul(0.5));
-    const w = positionWorld, drift = mx_noise_float(vec3(w.x.mul(0.05).add(clock.mul(0.03)), w.y.mul(0.13), w.z.mul(0.05))), bank = smoothstep(8, 13, y.add(drift.mul(3))).mul(smoothstep(20.5, 16.5, y.add(drift.mul(3)))).mul(0.96).max(smoothstep(6, -2, y).mul(0.8)).max(0.5);
-    k.colorNode = mix(vec3(0.07, 0.073, 0.083), vec3(0.03, 0.031, 0.037), seam.mul(0.7)).mul(n.mul(0.4).add(1)).mul(bank.oneMinus()); k.emissiveNode = vec3(0.125, 0.14, 0.166).mul(bank); return k;
+    const w = positionWorld, drift = mx_noise_float(vec3(w.x.mul(0.05).add(clock.mul(0.03)), w.y.mul(0.13), w.z.mul(0.05))), bank = smoothstep(8, 13, y.add(drift.mul(3))).mul(smoothstep(20.5, 16.5, y.add(drift.mul(3)))).mul(0.9).max(smoothstep(6, -2, y).mul(0.75)).max(0.26);
+    k.colorNode = mix(vec3(0.07, 0.073, 0.083), vec3(0.03, 0.031, 0.037), seam.mul(0.7)).mul(n.mul(0.4).add(1)).mul(bank.oneMinus()); k.emissiveNode = vec3(0.125, 0.14, 0.166).mul(bank); return overlay(k, 'masonry', { size: 7, deep: 1.4 });
   })); m.castShadow = false; return m;
 }
 /** "Less than night, and less than day" (31.10): a grey band behind the giants. It fades out for anyone still far up the ditches. */
@@ -177,3 +182,27 @@ export function oil(): Object3D {
   const g = new Group(); for (const [y, hex, d] of [[0.08, 0xff6a1c, 0.9], [0.45, 0xffa040, 0.55], [0.95, 0xd8480c, 0.35]]) { const m = vapour('oil' + y, hex, 25, 26, d, { glow: true, scale: 0.55, speed: 0.55 }); m.position.y = y; g.add(m); }
   g.userData.tick = (_t: number, _dt: number, sim: { isOn(id: string): boolean }) => { g.visible = sim.isOn('oil'); }; return g;
 }
+
+/** The breath of the second ditch, "that with the eyes and nostrils wages war" (18.108), round the last pier of the arch. Its top is where it starts to hurt. */
+export function reek(): Object3D {
+  const g = new Group(), low = FILTH_Y + 1.5; let y = low, was = 0;
+  for (const [dy, hex, w, d] of [[0.3, 0x6e6a40, 40, 0.45], [-0.6, 0x55502c, 44, 0.65], [-1.7, 0x3c391d, 47, 0.85], [-3.2, 0x282612, 50, 0.95], [-6, 0x1b190b, 52, 1]]) { const m = vapour('reek' + dy, hex, w, w * 0.7, d, { scale: 0.26, speed: 0.4 }); m.position.y = dy; g.add(m); }
+  g.position.y = y; g.userData.tick = (_t: number, _dt: number, sim: { time: number; isOn(id: string): boolean; player: { p: { z: number } } }) => {
+    const dt = Math.max(0, sim.time - was); was = sim.time;
+    const n = REEK.findLastIndex((_, i) => sim.isOn('reek' + i)), to = n < 0 ? low : REEK[n]; y += Math.sign(to - y) * Math.min(Math.abs(to - y), dt * (to < y ? 30 : n < 1 ? 6 : 1.6)); g.position.y = y; g.visible = Math.abs(sim.player.p.z + 65) < 60;
+  }; return g;
+}
+
+/** Iron baskets of fire: the one warm thing on the cold dikes. The elements draw and light them. */
+export function beacons(): Object3D {
+  const g = new Group(), parts: BufferGeometry[] = [new LatheGeometry([[0, -0.62], [0.16, -0.6], [0.36, -0.44], [0.42, -0.4], [0.36, -0.36], [0, -0.42]].map(([x, y]) => new Vector2(x, y)), 14), new TorusGeometry(0.62, 0.035, 5, 20).rotateX(Math.PI / 2), new TorusGeometry(0.52, 0.025, 5, 18).rotateX(Math.PI / 2).translate(0, -0.22, 0), new CylinderGeometry(0.09, 0.16, 0.34, 8).translate(0, -0.76, 0)];
+  for (let i = 0; i < 9; i++) { const a = i * 0.698; parts.push(new CylinderGeometry(0.022, 0.028, 0.56, 5).rotateZ(-0.42).translate(0.5, -0.16, 0).rotateY(a)); }
+  const iron = join(parts.map(q => tint(q, 0x1d1b1a))), m = new InstancedMesh(iron, once('beacon-iron', () => new MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.7 })), BEACONS.length); m.castShadow = true;
+  BEACONS.forEach(([x, y, z, s], i) => { m.setMatrixAt(i, new Matrix4().makeScale(s * 1.25, s * 1.25, s * 1.25).setPosition(x, y, z)); const o = new Object3D(); o.position.set(x, y - 0.3 * s, z); o.userData.fire = { size: s, power: 1 }; g.add(o); });
+  m.computeBoundingSphere(); g.add(m);
+  // The elements let a fire go past 75 m. From there on it is a plain tongue of light, so that the next one can be seen from the last.
+  const far = new InstancedMesh(teardrop(0.5, 2.4, 9), once('beacon-far', () => { const k = new MeshBasicNodeMaterial({ fog: false }); flameLook(k, geo.y.div(2.4).clamp(0, 1), A_(positionWorld), 1.3); return k; }), BEACONS.length), M = new Matrix4(); far.frustumCulled = false; g.add(far);
+  g.userData.tick = (t: number, _dt: number, sim: { player: { p: { x: number; y: number; z: number } } }) => BEACONS.forEach(([x, y, z, s], i) => { const p = sim.player.p, d = Math.hypot(x - p.x, y - p.y, z - p.z), k = d > 73 && d < 190 ? s * (1 + 0.12 * Math.sin(t * 9 + i * 5) + 0.08 * Math.sin(t * 23 + i)) : 0; far.setMatrixAt(i, M.makeScale(s && k ? s * 1.1 : 0, k, s && k ? s * 1.1 : 0).setPosition(x, y - 0.3 * s, z)); far.instanceMatrix.needsUpdate = true; });
+  return g;
+}
+const A_ = (p: N): N => p.x.add(p.z);

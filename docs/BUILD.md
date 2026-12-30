@@ -55,7 +55,7 @@ Prefix every scene id with its level (`lust-francesca`): two scenes with one id 
 - Flat gaps on the main route: 6 m at most in still air, 10 m on a tailwind of strength 12. The bot's tested limits are 7 m and 11 m.
 - Never copy a number out of `tuning.ts` into a level.
 - One guardian arena per level is at least 24 m across, flat enough to fight in, with something to climb.
-- At most 300 draw calls and 1.2M triangles in any view.
+- At most 450 draw calls and 4M triangles in any view, shadows counted.
 
 ## Before you ask for a merge
 1. `npm run check` passes, and the bot finishes your level on 20 of 20 seeds. Run the playtest lab on your level (`tools/lab/README.md`): nothing broken, and an answer for each thing it says to look at. The same checks run on every pull request.
@@ -64,3 +64,10 @@ Prefix every scene id with its level (`lust-francesca`): two scenes with one id 
 4. The pull request says what is weakest. "Looks good" is not evidence.
 
 No bot can say it is fun. Do not claim it.
+
+## What Kody writes down while playing
+B stops the game and opens a small panel, in every build. In the preview the note goes to the preview page's own private store, not to this public repository. Anywhere else (Replit, a build of your own) there is no such store: notes wait in the browser with their pictures, and "Save my notes to a file" on the title and pause pages puts them in one file to hand over. `src/notes/moment.ts` takes down the moment, `src/notes/post.ts` sends it and keeps what cannot be sent yet, `attic.ts` is where it waits, `file.ts` the file, `src/ui/note.ts` the panel. A page opened with `?test` has none of it unless `?notes` is there too.
+- `node tools/unpack-notes.mjs <file> <folder>` takes such a file apart into notes and pictures. Never put either in this repository.
+- Each note is a document `notes/<time>-<id>` with `tag`, `words`, `build`, `moment` and `pictures.now` / `pictures.before` (ids of the page's assets: the moment itself, and twelve small pictures of the six seconds before it, half a second apart, oldest first). `moment.route.point` is what `tools/shot.mjs <level> --at` takes.
+- A page published without the `db` and `assets` capabilities cannot send: notes then wait in the browser.
+- `node tools/notes.mjs <preview folder>` presses the key in the real build and says whether it all arrived; with `--file`, in a plain build, that the file has it all. The label `note` on a pull request does so on a Mac with WebGPU.

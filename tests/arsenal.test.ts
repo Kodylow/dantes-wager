@@ -1,10 +1,11 @@
+import { SINS } from '../src/sim/arsenal/sins.ts';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { World } from '../src/sim/world.ts';
 import { DT, hdist, rng, v } from '../src/sim/math.ts';
 import { heroMove, HERO, type HeroMove } from '../src/sim/combat/moves.ts';
 import type { Solid, V3 } from '../src/sim/types.ts';
-import { Arsenal, ARMS, C, FLAKE, FOES, G, Grace, POWERS, S, Sent, SENT, WEAPONS, type Cast, type Keeper, type PowerId, type Target } from '../src/sim/arsenal/index.ts';
+import { Arsenal, ARMS, C, FLAKE, FOES, G, GIVES, Grace, GUISES, POWERS, S, Sent, SENT, WEAPONS, type Cast, type CastMove, type Keeper, type PowerId, type Target } from '../src/sim/arsenal/index.ts';
 
 const slab = (id: string, x: number, y: number, z: number, hx: number, hy: number, hz: number): Solid => ({ id, c: v(x, y, z), h: v(hx, hy, hz), yaw: 0 });
 /** A bare floor and bodies that only record what reaches them. */
@@ -21,7 +22,7 @@ const bolt: Cast = { element: 'fire', shape: { kind: 'bolt', speed: 12, r: 0.3, 
 
 describe('content', () => {
   const poem = JSON.parse(readFileSync('content/poem/longfellow.json', 'utf8')) as Record<string, string[]>;
-  const all = [...Object.values(POWERS), ...Object.values(WEAPONS), ...Object.values(FOES)].map(x => ({ id: x.id as string, source: x.source })); all.push({ id: 'sent', source: SENT.source });
+  const all = [...Object.values(POWERS), ...Object.values(WEAPONS), ...Object.values(FOES), ...Object.values(GUISES), ...Object.values(SINS)].map(x => ({ id: x.id as string, source: x.source })); all.push({ id: 'sent', source: SENT.source });
   it.each(all)('$id quotes its line exactly and says what is ours', ({ source }) => { const [c, l] = source.ref.split('.').map(Number); expect(source.line).toBe(poem[c][l - 1]); expect(source.ours.length).toBeGreaterThan(20); });
   it('never gives Dante cold or dark', () => { for (const p of Object.values(POWERS)) for (const e of [p.element, ...p.casts.map(c => c.element)]) expect(['ice', 'dark']).not.toContain(e); });
   const ids = new Set([...Object.keys(HERO), ...Object.keys(ARMS)]);
@@ -32,10 +33,10 @@ describe('content', () => {
   it('no other weapon kills faster than the blade: each is better at one thing only', () => {
     const rate = (chain: { hits: readonly { dmg: number }[]; light: number }[]) => chain.reduce((s, m) => s + m.hits.reduce((a, h) => a + h.dmg, 0), 0) / chain.reduce((s, m) => s + m.light, 0);
     const blade = rate([heroMove('light1'), heroMove('light2'), heroMove('light3'), heroMove('light4')]);
-    expect(rate([ARMS.lash1, ARMS.lash2])).toBeLessThan(blade * 0.6); expect(rate([ARMS.pierce1, ARMS.pierce2])).toBeLessThan(blade * 1.02);
+    expect(rate([ARMS.ring1, ARMS.ring2, ARMS.ring3])).toBeLessThan(blade * 0.6); expect(rate([ARMS.pierce1, ARMS.pierce2])).toBeLessThan(blade * 1.02);
   });
   it('every foe warns for at least half a second, commits before it strikes, and is open after', () => {
-    for (const f of Object.values(FOES)) for (const [id, m] of Object.entries(f.moves)) {
+    for (const f of [...Object.values(FOES), ...Object.values(GUISES).map(g => ({ id: g.id, moves: { cast: g.move } as Record<string, CastMove> }))]) for (const [id, m] of Object.entries(f.moves)) {
       const first = Math.min(...m.hits.map(h => h.from), ...(m.casts ?? []).map(c => c.at)), last = Math.max(...m.hits.map(h => h.to), ...(m.casts ?? []).map(c => c.at));
       if (id !== 'therefore') expect(first, `${f.id} ${id}`).toBeGreaterThanOrEqual(0.5); expect(m.track, `${f.id} ${id}`).toBeLessThanOrEqual(last); expect(m.dur - m.open, `${f.id} ${id}`).toBeGreaterThan(0.45);
     }
@@ -89,6 +90,15 @@ describe('casts', () => {
   it('bounds of C are sane', () => { expect(C.shrink).toBeLessThan(1); });
 });
 
+describe('guises', () => {
+  it.each(Object.values(GUISES))('$id: its cast reaches Dante where it says it will, and can be left behind', g => {
+    const c = g.move.casts![0].cast, near = field([{ id: 'u', p: v(0, 0, -2.5) }]); near.a.foe(c, g.id, 'u', c.shape.kind === 'field' ? v() : v(0, 0, -2.5), Math.PI, v()); near.run(3); expect(near.hits.some(h => h.id === 'hero')).toBe(true);
+    const away = field([{ id: 'u', p: v(0, 0, -2.5) }]); away.a.foe(c, g.id, 'u', c.shape.kind === 'field' ? v() : v(0, 0, -2.5), Math.PI, v()); const h = away.body('hero'); away.run(3, () => { h.p.x += (h.p.x < 9 ? 7.6 : 0) * DT; h.p.z += (h.p.x < 9 ? 3 : 0) * DT; });
+    if (c.shape.kind !== 'ring' && c.shape.kind !== 'field') expect(away.hits.filter(q => q.id === 'hero')).toHaveLength(0);
+  });
+  it('two touches of frost freeze him, unless he holds the fire', () => { const { a } = field(); const k = GUISES.frozen.move.casts![0].cast.charge; a.cling('hero', 'ice', k); a.release('fire', v(), 0); a.cling('hero', 'ice', k); expect(a.held('hero')).toBe(false); a.cling('hero', 'ice', k); expect(a.held('hero')).toBe(true); });
+});
+
 describe('states', () => {
   it('cold gathers to ice, a strong blow shatters it, and it holds less each time', () => {
     const f = field([{ id: 'a', p: v(5, 0, 0) }]), a = f.a; a.cling('a', 'ice', 0.6); expect(a.slow('a')).toBeLessThan(1); expect(a.held('a')).toBe(false); a.cling('a', 'ice', 0.6); expect(a.held('a')).toBe(true); expect(a.slow('a')).toBe(0);
@@ -116,4 +126,24 @@ describe('the one sent', () => {
     for (let i = 0; i < 60 * 60 && s.phase !== 'gone'; i++) cues.push(...s.tick(i < 600)); expect(cues).toEqual(['seen', 'bow', 'rod', 'open', 'gone']); expect(s.p.x).toBeCloseTo(10);
     const t = new Sent({ id: 't', path: [v(), v(5, 0, 0)] }); t.begin(); const c2: string[] = []; for (let i = 0; i < 3600; i++) c2.push(...t.tick(true)); expect(c2).toEqual(['seen', 'gone']);
   });
+});
+
+describe('taking up what is there', () => {
+  const lamp = { id: 'well', p: v(0, 0, -4), r: 0.5, mass: 2, back: 3 };
+  const place = (element: 'fire' | 'water' | 'ice' | 'earth' | 'wind' | 'light', bodies: { id: string; p: V3 }[] = []) => { const f = field(bodies); return { ...f, a: new Arsenal((f.a as unknown as { k: Keeper }).k, [{ ...lamp, element }]) }; };
+  it('finds nothing where there is nothing: he makes none of it', () => { const f = field(); expect(f.a.reach(v(), 0)).toBeNull(); expect(f.a.take(v(), 0)).toBeNull(); });
+  it('empties a source, which fills again in time', () => {
+    const { a } = place('fire'); expect(a.take(v(), 0)?.element).toBe('fire'); expect(a.take(v(), 0)).toMatchObject({ mass: 1, heat: 1 }); expect(a.take(v(), 0)).toBeNull();
+    for (let i = 0; i < 3.1 / DT; i++) a.step(); expect(a.take(v(), 0)).not.toBeNull();
+  });
+  it('does not reach behind him, or through a wall', () => { const { a, world } = place('water'); expect(a.reach(v(), Math.PI)).toBeNull(); world.add(slab('w', 0, 1, -2, 3, 2, 0.2)); expect(a.reach(v(), 0)).toBeNull(); });
+  it('catches what is flying at him before anything that lies still, and sends it home', () => {
+    const { a, hits } = place('water', [{ id: 'foe', p: v(0, 0, -9) }]); a.foe(bolt, 'brand', 'foe', v(0, 0, -6), Math.PI, v()); for (let i = 0; i < 12; i++) a.step();
+    const r = a.reach(v(), 0)!; expect(r).toMatchObject({ element: 'fire', flying: true }); const h = a.take(v(), 0)!; expect(a.live.length).toBe(0); a.give(h, 'throw', 'hero', v(), 0, v(0, 0, -9)); for (let i = 0; i < 60; i++) a.step();
+    expect(hits.some(x => x.id === 'foe' && x.by === 'hero')).toBe(true); expect(hits.some(x => x.id === 'hero')).toBe(false);
+  });
+  it('takes a fire off the ground, and the ground is that much cooler', () => { const f = field(); f.a.foe(FLAKE, 'fire', 'foe', v(0, 0, -3), 0, v()); expect(f.a.take(v(), 0)?.element).toBe('fire'); expect(f.a.live.length).toBe(0); });
+  it('water set down puts out a fire', () => { const f = field(); f.a.foe({ ...FLAKE, joins: undefined }, 'fire', 'foe', v(0, 0, -1.6), 0, v()); f.a.give({ element: 'water', mass: 2, heat: 0 }, 'set', 'hero', v(), 0); f.run(0.1); expect(f.a.live.map(o => o.cast.element)).toEqual(['water']); });
+  it('stone set down stands as a wall; more stone, a wider one', () => { const f = field(), one = f.a.give({ element: 'earth', mass: 1, heat: 0 }, 'set', 'hero', v(), 0), w = one.r; f.run(0.4); expect(f.world.ray(v(0, 1, 0), v(0, 1, -5))).toBeLessThan(1); f.a.reset(); expect(f.a.give({ element: 'earth', mass: 3, heat: 0 }, 'set', 'hero', v(), 0).r).toBeGreaterThan(w); });
+  it('every element can be thrown, swept and set down, and more of it is never weaker', () => { for (const [e, g] of Object.entries(GIVES)) for (const [how, f] of Object.entries(g)) { const a = f(1), b = f(3); expect(a.element, `${e}/${how}`).toBe(e); expect(b.dmg + b.poise + b.charge).toBeGreaterThanOrEqual(a.dmg + a.poise + a.charge); } });
 });

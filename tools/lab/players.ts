@@ -44,14 +44,15 @@ class Sprinter implements Player {
   bot: Bot; private sim: Sim; private view: Sim; private seed: number; private hunt: string | null = null; private hunts = 0; private far = 0; private goal = -1;
   constructor(sim: Sim, seed: number) {
     this.sim = sim; this.seed = seed; const self = this;
-    // The bot sees the real sim, minus enemies, until something bars the way.
-    this.view = Object.create(sim, { enemies: { get: () => self.fights() ? sim.enemies : [] } });
+    // The bot sees the real sim, minus enemies, until something bars the way. Whether a fight is won is still asked of the real one,
+    // or a prompt that waits for it would never show.
+    this.view = Object.create(sim, { enemies: { get: () => self.fights() ? sim.enemies : [] }, groupCleared: { value: (g: string) => sim.groupCleared(g) }, prompt: { value: () => sim.prompt() } });
     this.bot = new Bot(this.view, EXPERT, seed);
   }
   /** On a boat under way, or told to hold a place, there is nowhere to run; and the bot, waiting on purpose, never counts itself stuck. */
   private get rooted() {
     const s = this.sim, w = s.level.route[this.bot.i], P = s.player; if (w?.mode === 'ride') return P.on?.id === w.on;
-    return w?.mode === 'wait' && !s.fired.has(w.until!) && hdist(w.p, P.p) < 14 && Math.abs(w.p.y - P.p.y) < 2.5;
+    return w?.mode === 'wait' && !s.fired.has(w.until!) && hdist(w.p, P.p) < Math.max(14, w.r ?? 0) && Math.abs(w.p.y - P.p.y) < 2.5;
   }
   /** Nowhere further to run: the bot stops counting itself stuck once its route is done. */
   private get arrived() { return this.bot.i >= this.sim.level.route.length; }
@@ -76,6 +77,8 @@ class Sprinter implements Player {
   private goBack() {
     const s = this.sim, now = Math.min(this.bot.i, s.level.route.length - 1), here = s.level.route[now].p, shut = s.level.triggers.filter(t => t.cleared && !t.lie && !s.fired.has(t.id));
     const near = new Set(shut.filter(t => t.zone && hdist(t.zone.c, here) < 10).map(t => t.cleared)), held = new Set(shut.map(t => t.cleared));
+    // A group that has not risen yet cannot be fought: what calls it up is another fight, so go for that one.
+    for (const g of near) if (s.enemies.some(e => e.spawn.group === g && e.state === 'dormant')) for (const t of shut) if (t.actions.some(a => a.do === 'spawn' && a.group === g)) near.add(t.cleared);
     const at = (p: V3) => { let best = 0, bd = Infinity; for (let k = 0; k <= now; k++) { const w = s.level.route[k].p, d = hdist(w, p) + Math.abs(w.y - p.y) * 4; if (d <= bd) { bd = d; best = k; } } return best; };
     const found = s.enemies.filter(e => held.has(e.spawn.group) && e.state !== 'dead' && e.state !== 'dormant').map(foe => ({ foe, best: at(foe.p), rank: near.has(foe.spawn.group) ? 1 : 0 })).sort((a, b) => b.rank - a.rank || b.best - a.best)[0];
     if (!found) return; const { foe, best } = found;
@@ -89,7 +92,8 @@ class Wanderer implements Player {
     const s = this.sim, P = s.player; this.t += DT;
     if (this.bot.i > this.far) { this.far = this.bot.i; this.retries = 0; }
     const wp = s.level.route[this.bot.i], aboard = wp?.mode === 'ride' && P.on?.id === wp.on; // nobody wanders off a boat under way
-    if (s.inCombat || aboard || P.state === 'dead') { if (this.mode !== 'route') this.back(); return this.bot.think(); }
+    if (P.state === 'dead') { if (this.mode !== 'route') { this.mode = 'route'; this.t = 0; this.until = 4 + this.r() * 6; } return this.bot.think(); } // he goes on from where he wakes, not from where the fall ended
+    if (s.inCombat || aboard) { if (this.mode !== 'route') this.back(); return this.bot.think(); }
     if (this.mode === 'route') {
       if (this.bot.stuck > 5 && P.state === 'ground' && this.retries < 6) { this.retries++; this.back(this.retries); }
       if (this.t > this.until && P.state === 'ground' && this.retries < 6) {
@@ -97,7 +101,8 @@ class Wanderer implements Player {
         else { this.mode = 'stray'; this.until = 0.6 + this.r() * 1.8; const a = this.r() * Math.PI * 2; this.dx = Math.cos(a); this.dz = Math.sin(a); }
       } else return this.bot.think();
     }
-    if (this.t > this.until && P.state === 'ground') { this.back(); return this.bot.think(); }
+    // On a wall it strayed onto, the bot knows whether to climb on or let go.
+    if (this.t > this.until && (P.state === 'ground' || P.state === 'climb')) { this.back(); return this.bot.think(); }
     if (this.mode === 'rest' || P.state !== 'ground') return NO_INPUT;
     // A curious person looks before stepping off: drops under 4 m only.
     const g = s.world.ground(P.p.x + this.dx, P.p.z + this.dz, P.p.y + 0.5);
@@ -107,7 +112,7 @@ class Wanderer implements Player {
   /** Rejoin at a route point already passed, as a person retraces their steps; each retry goes further back. */
   private back(skip = 0) {
     const s = this.sim, P = s.player.p, i = this.bot.i;
-    const near = s.level.route.map((w, k) => ({ k, d: hdist(w.p, P) + Math.abs(w.p.y - P.y) * 4 })).filter(o => o.k <= i).sort((a, b) => a.d - b.d);
+    const near = s.level.route.map((w, k) => ({ k, d: hdist(w.p, P) + Math.abs(w.p.y - P.y) * 4 + (i - k) * 0.2 /* a way that comes home to where it began is not begun again */ })).filter(o => o.k <= i).sort((a, b) => a.d - b.d);
     this.bot = new Bot(s, EXPERT, ++this.seed).resume(this.bot, near.length ? near[skip % near.length].k : i);
     this.mode = 'route'; this.t = 0; this.until = 4 + this.r() * 6;
   }

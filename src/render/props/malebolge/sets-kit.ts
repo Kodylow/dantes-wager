@@ -1,5 +1,5 @@
 import { AdditiveBlending, BackSide, BufferGeometry, Color, DoubleSide, Group, LatheGeometry, Mesh, MeshBasicNodeMaterial, SphereGeometry, Vector2, Vector3, type Node, type Object3D } from 'three/webgpu';
-import { abs, cameraPosition, ceil, cos, dFdx, dFdy, cross, dot, exp2, float, fract, fwidth, length, log2, max, mix, normalWorld, normalize, positionLocal, positionWorld, sin, smoothstep, uniform, vec3 } from 'three/tsl';
+import { abs, cameraPosition, cos, dFdx, dFdy, cross, dot, float, fwidth, length, max, mix, normalWorld, normalize, positionLocal, positionWorld, sin, smoothstep, uniform, vec3 } from 'three/tsl';
 import type { Tick } from '../types.ts';
 import type { Scene } from '../../../story/types.ts';
 
@@ -11,7 +11,7 @@ export function stage(scene: Scene, run: (n: Now, time: number) => void): { root
   const tick: Tick = (time, _dt, _sim, on) => {
     const live = on?.id === scene.id;
     // A stage brings its own sky. The level's pit walls ride with the camera, so while a stage is up they are taken down.
-    if (live && !g.visible) { let top: Object3D = root; while (top.parent) top = top.parent; hidden = top.children.filter(c => c.visible && !c.frustumCulled && c.renderOrder <= -6); for (const c of hidden) c.visible = false; }
+    if (live && !g.visible) { let top: Object3D = root; while (top.parent) top = top.parent; hidden = top.children.filter(c => c.visible && !c.frustumCulled && (c.renderOrder <= -6 || c.userData.common)); for (const c of hidden) c.visible = false; }
     if (!live && g.visible) { for (const c of hidden) c.visible = true; hidden = []; }
     g.visible = live; if (!on || !live) return;
     const q = scene.shots[on.shot], u = on.u, e = u * u * (3 - 2 * u), b = q.to ?? q.from; root.getWorldPosition(at);
@@ -21,13 +21,8 @@ export function stage(scene: Scene, run: (n: Now, time: number) => void): { root
 }
 
 type N = Node<'float'>; type N3 = Node<'vec3'>;
-/** Dore's line: tone is made from ruled ink lines that follow `along` and thicken with the dark. Line pitch holds steady on screen. */
-export function ink(lum: N, along: N, pitch: N = fwidth(along) as N, paper = 0xd9d2c0, dark = 0x050608) {
-  // Two rulings an octave apart, cross-faded, so the pitch never jumps.
-  const w = max(pitch, float(1e-5)), oct = log2(w.mul(2.2)), fine = exp2(ceil(oct)), rule = (period: N) => { const f = abs(fract(along.div(period)).sub(0.5)).mul(2), aa = w.div(period).mul(1.6); return smoothstep(f.sub(aa), f.add(aa), lum); };
-  const m = mix(rule(fine as unknown as N), rule(fine.mul(2) as unknown as N), smoothstep(0.3, 1, oct.sub(ceil(oct)).add(1)));
-  return mix(vec3(...rgb(dark)), vec3(...rgb(paper)).mul(lum.mul(0.98).add(0.15)), m) as unknown as N3;
-}
+/** Tone, from the dark to the pale of a thing, as light falls on it. (It was once ruled in engraver's lines along the second argument; on a screen they swam.) */
+export function ink(lum: N, _along: N, _pitch?: N, paper = 0xd9d2c0, dark = 0x050608) { return mix(vec3(...rgb(dark)), vec3(...rgb(paper)), max(lum, 0).mul(0.92).pow(1.25)) as unknown as N3; }
 export const rgb = (h: number): [number, number, number] => { const c = new Color(h); return [c.r, c.g, c.b]; };
 export const flatNormal = () => normalize(cross(dFdx(positionWorld), dFdy(positionWorld))) as unknown as N3;
 export const uv3 = (x: number, y: number, z: number) => uniform(new Vector3(x, y, z));

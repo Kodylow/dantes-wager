@@ -51,7 +51,7 @@ See `docs/FIRST-CIRCLE.md`.
 ### styx: The Marsh and the Walls of Dis (7.100–9)
 - **Rule:** ire is the level. Rage above the water, sullenness beneath it.
 - **Play:** the game's hardest fighting, on wrecks and towers in the marsh; then the sprint of Phlegyas's boat (8.13–24).
-- **The moment:** the siege of Dis. The gates shut, Virgil is refused, the Furies rise (9.34–42). Waves come that cannot be beaten. Then silence, and one figure crosses the water with dry feet and opens the gate with a little rod (9.79–90).
+- **The moment:** the siege of Dis. The gates shut, Virgil is refused, the Furies rise (9.34–42). The thousand pour off the galleries and up out of the moat, and never run dry (`THRONG` in the level; docs/HORDE.md). When the scourgers who drive them are down the Furies rise, and he runs back to Virgil under the fire. Then silence, and one figure crosses the water with dry feet, walks up through the last of them, who go into the moat like frogs, and opens the gate with a little rod (9.76–90).
 - **Scenes:** Filippo Argenti, where Dante's anger is praised (8.31–45); "Now we are sullen in this sable mire" (7.124); the opening of Dis.
 - **Do not** depict the mosques of 8.70. Use iron walls and red-hot towers.
 
@@ -63,7 +63,7 @@ See `docs/FIRST-CIRCLE.md`.
 
 ### violence: River, Wood and Sand (12–17)
 - **Rule:** three lands, three laws. The river burns whoever enters. The wood bleeds if you break it. The sand punishes whoever stops.
-- **Play:** the Minotaur's landslide, "Run to the passage" (12.26); centaur archers along the river of blood (12.55–63); hounds in the wood (13.124–129); fire falling like snow without wind (14.28–30).
+- **Play:** the Minotaur's landslide, "Run to the passage" (12.26); the damned climbing out of the river of blood by the hundred while the centaurs shoot whoever leaves it (12.55–75), fought at the brink so that they can be thrown back; hounds in the wood (13.124–129); fire falling like snow without wind (14.28–30).
 - **The moment:** Geryon. The cord goes into the abyss (16.106–114), a thing with the face of a just man rises (17.10), and you ride it down in spirals into the dark (17.79–126).
 - **Scenes:** Pier della Vigna (13.31–39, 13.70–72); Brunetto (15.82–85, 15.118–124).
 - **Care:** the wood concerns suicide. No combat there, no spectacle made of the trees, no reward for harm. Virgil and Dante are gentle in it.

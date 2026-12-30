@@ -1,11 +1,13 @@
 import type { Cast, Line, Scene } from './types.ts';
-import { TOMB } from '../levels/dis/shape.ts';
+import { CENTRE, HAUNCH_Z, TOMB } from '../levels/dis/shape.ts';
 import { at } from '../levels/kit.ts';
 
 const say = (who: string, text: string, a: number, b = a): Line => ({ who, text, ref: [34, a, b] });
 const dante = (x: number, y: number, z: number, yaw: number, pose: Cast['pose'] = 'stand'): Cast => ({ who: 'dante', p: at(x, y, z), yaw, pose });
 const virgil = (x: number, y: number, z: number, yaw: number, pose: Cast['pose'] = 'stand'): Cast => ({ who: 'virgil', p: at(x, y, z), yaw, pose });
 const NARNIA = 'Ascend, "The Hidden Meaning of Narnia\'s Endless Winter": https://www.theascent.io/p/the-hidden-meaning-of-narnias-endless-064';
+/** The ledge on his haunch, the same before the half turn and after it. */
+const H = CENTRE + 0.5, HZ = HAUNCH_Z;
 const F = TOMB.foot, L = TOMB.lip, X = TOMB.x, Z = TOMB.z;
 
 const scenes: Scene[] = [
@@ -22,8 +24,8 @@ const scenes: Scene[] = [
     id: 'dis-behold', canto: 'Canto XXXIV',
     teach: { point: 'At the bottom there is cold, not fire: the farthest place from the love that moves everything is the place where nothing moves.', source: NARNIA },
     shots: [
-      { dur: 5.5, from: at(-4.6, 13.7, 197), to: at(-3.8, 13.6, 195.6), look: at(-1.4, 14.2, 180), lookTo: at(-1, 18, 160), fov: 52, cast: [virgil(-3, 12, 187.4, 0.1, 'point'), dante(-0.6, 12, 190, 0)], line: say('Virgil', 'Behold Dis, and behold the place', 20) },
-      { dur: 4.5, from: at(74, 7, 118), to: at(66, 9, 108), look: at(8, 34, 10), lookTo: at(2, 78, 4), fov: 50, line: say('Virgil', 'Where thou with fortitude must arm thyself.', 21) },
+      { dur: 5.5, from: at(-4.4, 13.5, 198.4), to: at(-3.6, 13.4, 197), look: at(-1.4, 17.4, 176), lookTo: at(-0.6, 19.6, 164), fov: 62, film: { focus: at(0, 80, 20) }, cast: [virgil(-3, 12, 187.4, 0.1, 'point'), dante(-0.6, 12, 190, 0)], line: say('Virgil', 'Behold Dis, and behold the place', 20) },
+      { dur: 4.5, from: at(88, 5, 142), to: at(81, 6, 134), look: at(38, 26, 40), lookTo: at(22, 46, 10), fov: 54, line: say('Virgil', 'Where thou with fortitude must arm thyself.', 21) },
       { dur: 8, from: at(0, 26, 128), to: at(0, 64, 104), look: at(0, 50, 0), lookTo: at(0, 80, 0), fov: 52, line: say('Dante', 'The Emperor of the kingdom dolorous from his mid-breast forth issued from the ice', 28, 29) },
       { dur: 7, from: at(1.4, 13.4, 193.6), to: at(0.6, 13.6, 192), look: at(-0.8, 13.3, 188.5), lookTo: at(-0.7, 13.4, 188), fov: 34, cast: [dante(-0.7, 12, 188.6, 0, 'kneel')], line: say('Dante', 'I did not die, and I alive remained not', 25) },
     ],
@@ -50,11 +52,22 @@ const scenes: Scene[] = [
     teach: { point: 'He weeps, and he is busy, and he does not notice you. The great rebel is a machine that freezes itself: his own wings make the ice that holds him.', source: `Inferno 34.46-57; ${NARNIA}` },
     shots: [
       { dur: 7, from: at(-64, 43, 22), to: at(-58, 44, 17), look: at(-10, 78, 6), lookTo: at(-4, 84, 6), fov: 52, cast: [dante(-50.5, 40, 6, -0.9), virgil(-47, 40, 3.4, -1, 'point')], line: say('Dante', 'With six eyes did he weep, and down three chins trickled the tear-drops and the bloody drivel.', 53, 54) },
-      { dur: 7, from: at(30, 66, 82), to: at(18, 68, 74), look: at(0, 74, 14), fov: 30, line: say('Virgil', 'That soul up there which has the greatest pain', 61) },
+      { dur: 7, from: at(30, 66, 82), to: at(18, 68, 74), look: at(0, 74, 14), fov: 30, line: say('Dante', '“That soul up there which has the greatest pain,” The Master said, “is Judas Iscariot;', 61, 62) },
       { dur: 5.5, from: at(9, 66, 52), to: at(6, 67, 46), look: at(0, 73, 20), fov: 32, line: say('Virgil', 'With head inside, he plies his legs without.', 63) },
       { dur: 6, from: at(56, 74, 34), to: at(60, 76, 26), look: at(12, 80, 3), fov: 30, line: say('Virgil', 'See how he writhes himself, and speaks no word.', 66) },
       { dur: 5, from: at(-54, 72, 38), to: at(-60, 74, 30), look: at(-12, 80, 3), fov: 30, line: say('Virgil', 'And the other, who so stalwart seems, is Cassius.', 67) },
       { dur: 6, from: at(-44.5, 41.8, 10.5), to: at(-46, 41.8, 11.4), look: at(-52, 41.4, 6), lookTo: at(-56, 40, 8), fov: 44, cast: [virgil(-52.6, 40, 6.6, 1.8), dante(-50, 40, 7.6, 1.6)], line: say('Virgil', 'But night is reascending, and ’tis time that we depart, for we have seen the whole.', 68, 69) },
+    ],
+  },
+  {
+    id: 'dis-turn', canto: 'Canto XXXIV',
+    teach: { point: 'They have passed the centre of the earth. From here down is up: without turning back, by going all the way through the worst there is, they have begun to climb.', source: 'Inferno 34.76-93, 34.106-111; the reading is ours.' },
+    // The world stands on its head while they climb, and is turned the right way up where they turn: down has become up.
+    shots: [
+      { dur: 7.5, from: at(9, H + 7, HZ + 17), to: at(7, H + 5, HZ + 14), look: at(-0.5, H + 1.4, HZ + 1), fov: 46, cast: [virgil(-1.6, H, HZ + 1.6, 0.5), dante(0.4, H, HZ + 2.4, 0.4)], film: { roll: [Math.PI, Math.PI] }, line: say('Dante', 'When we were come to where the thigh revolves exactly on the thickness of the haunch,', 76, 77) },
+      { dur: 6.5, from: at(-5.6, H + 0.8, HZ + 6.4), to: at(-5, H + 1, HZ + 5.8), look: at(-1, H + 1.6, HZ + 1.4), fov: 42, cast: [virgil(-1.6, H, HZ + 1.2, 0, 'reach'), dante(0.6, H, HZ + 2.6, 0.7)], film: { cut: 'cut', roll: [Math.PI, 0], hand: 2 }, line: say('Dante', 'The Guide, with labour and with hard-drawn breath, turned round his head where he had had his legs,', 78, 79) },
+      { dur: 6, from: at(3.2, H + 1.7, HZ + 5.6), to: at(2.9, H + 1.6, HZ + 5.2), look: at(0.4, H + 1.4, HZ + 2.4), lookTo: at(0.2, H + 1.9, HZ + 2), fov: 44, cast: [virgil(-1.6, H, HZ + 1.2, 0, 'reach'), dante(0.6, H, HZ + 2.6, 0.2)], line: say('Dante', 'So that to Hell I thought we were returning.', 81) },
+      { dur: 6, from: at(3.6, H + 1.1, HZ + 6), to: at(3.1, H + 1.2, HZ + 5.5), look: at(-0.7, H + 1.4, HZ + 1.9), fov: 40, cast: [virgil(-1.6, H, HZ + 1.6, -2.2, 'point'), dante(0.6, H, HZ + 2.6, 0.9)], line: say('Virgil', 'Must we perforce depart from so much evil.', 84) },
     ],
   },
   {

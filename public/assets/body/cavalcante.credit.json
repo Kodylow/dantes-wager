@@ -1,0 +1,23 @@
+{
+ "sources": [
+  {
+   "title": "Male body base mesh (highpoly)",
+   "author": "mandrake_3d",
+   "url": "https://sketchfab.com/3d-models/9311f4f8fa1a4fe4bb0027ff7e8fd795",
+   "licence": "CC-BY-4.0"
+  },
+  {
+   "title": "Old man head. Miquel Blay",
+   "author": "albert_sierra",
+   "url": "https://sketchfab.com/3d-models/8fe5023517b74eddb564130cbf2e4869",
+   "licence": "CC-BY-4.0"
+  },
+  {
+   "title": "hessian_380",
+   "author": "Poly Haven",
+   "url": "https://polyhaven.com/a/hessian_380",
+   "licence": "CC0-1.0"
+  }
+ ],
+ "changes": "Our own bare man on his knees, dressed; the head cut from the statue, turned and scaled. The shroud, cloak and hood are ours, the cloak blown by a cloth simulation in Blender. Painted by script and baked to one still mesh."
+}

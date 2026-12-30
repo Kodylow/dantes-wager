@@ -6,9 +6,14 @@ import type { OnScreen, Tick } from './props/types.ts';
 import { clamp, rng } from '../sim/math.ts';
 import { settled, settledColor, SKINS, solidSkin, wetness } from './materials.ts';
 import { PROPS } from './props/index.ts';
+import { lighten } from './split.ts';
+import { SUN } from './body/shade.ts';
 import { positionWorld } from 'three/tsl';
-import { Place } from './arena/place.ts';
+import { Place, UNSEEN } from './arena/place.ts';
+import { ground } from './ground/index.ts';
 import { aimGobo, driftGobo, throughGobo } from './stage/gobo.ts';
+import { shineFrom } from './stage/key.ts';
+import { softSun } from './shadow.ts';
 
 // ---- noise for shaping ----
 const h3 = (x: number, y: number, z: number) => { let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1274126177) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
@@ -202,23 +207,23 @@ export class Stage {
     wetness.value = m.weather === 'storm' ? 0.7 : 0; settled.value = m.weather === 'snow' ? 0.8 : m.weather === 'ash' ? 0.3 : 0; settledColor.value.setHex(m.weather === 'snow' ? 0xc6d6e2 : 0x857a74);
     // Cool fill from above and a breath of accent from the pit; the key does the drawing.
     this.scene.add(new HemisphereLight(m.ambient, new Color(m.accent).multiplyScalar(0.35), 1.25));
-    this.sun = new DirectionalLight(m.key, m.sun ?? 3.4); this.sun.castShadow = true; const s = this.sun.shadow, c = s.camera; s.mapSize.set(3072, 3072); c.left = c.bottom = -36; c.right = c.top = 36; c.near = 1; c.far = 230; s.bias = -0.0004; s.normalBias = 0.035; s.radius = 1.6; throughGobo(this.sun, positionWorld); aimGobo(m.keyDir, l.id === 'wood' ? 0.35 : 0.6); this.scene.add(this.sun, this.sun.target);
+    this.sun = new DirectionalLight(m.key, m.sun ?? 3.4); this.sun.castShadow = true; const s = this.sun.shadow, c = s.camera; c.layers.enable(SUN); c.layers.enable(UNSEEN); s.mapSize.set(3072, 3072); c.left = c.bottom = -36; c.right = c.top = 36; c.near = 1; c.far = 230; s.bias = -0.0004; s.normalBias = 0.035; s.radius = 1.6; softSun(this.sun, 72, c.far - c.near); throughGobo(this.sun, positionWorld); aimGobo(m.keyDir, l.id === 'wood' ? 0.35 : 0.6); this.scene.add(this.sun, this.sun.target);
     // Accent rim from behind the key, low, unshadowed: separates silhouettes from the dark.
     const rim = new DirectionalLight(m.accent, 0.55); rim.position.set(-m.keyDir.x, 0.12, -m.keyDir.z); this.scene.add(rim);
-    const g = new Group(); const live = movingIds(l); if (l.id === 'arena') this.place = new Place(this.scene, this.sun); else g.add(buildSolids({ ...l, solids: l.solids.filter(q => !live.has(q.id)) })); g.add(this.moving.root);
-    l.props.forEach((p, i) => { const f = PROPS[p.kind]; if (!f) { console.warn('unknown prop', p.kind); return; } const o: Object3D = f(rng(i * 7919 + 13)); o.position.set(p.p.x, p.p.y, p.p.z); o.rotation.y = p.yaw ?? 0; o.scale.setScalar(p.s ?? 1); g.add(o); o.traverse(q => { if (q.userData.tick) this.ticks.push(q.userData.tick); if (q.userData.ready) { this.awaited++; void (q.userData.ready as Promise<unknown>).catch(e => console.error('set dressing could not be loaded', p.kind, e)).then(() => { this.awaited--; }); } }); });
+    const g = new Group(); const live = movingIds(l); const boxes = () => { const b = buildSolids({ ...l, solids: l.solids.filter(q => !live.has(q.id)) }); lighten(b, 'solids'); g.add(b); };
+    // Every lamp there will ever be is made now: one more later would have the card build the whole level's shaders again.
+    if (l.place === 'arena') { this.light(2); const at = this.place = new Place(this.scene, this.sun, this.lamps); void at.ready.then(() => { if (!at.stands) boxes(); }); } else { this.light(4); boxes(); } g.add(this.moving.root);
+    const dirt = ground(l, live); if (dirt) { g.add(dirt); this.ticks.push(dirt.userData.tick); }
+    l.props.forEach((p, i) => { const f = PROPS[p.kind]; if (!f) { console.warn('unknown prop', p.kind); return; } const o: Object3D = f(rng(i * 7919 + 13)); o.position.set(p.p.x, p.p.y, p.p.z); o.rotation.y = p.yaw ?? 0; o.scale.setScalar(p.s ?? 1); g.add(o); lighten(o, p.kind); o.traverse(q => { if (q.userData.tick) this.ticks.push(q.userData.tick); if (q.userData.ready) { this.awaited++; void (q.userData.ready as Promise<unknown>).catch(e => console.error('set dressing could not be loaded', p.kind, e)).then(() => { this.awaited--; }); } }); });
     this.scene.add(g);
   }
-  private dir = new Vector3(); private right = new Vector3(); private upv = new Vector3(); private at = new Vector3();
   update(p: { x: number; y: number; z: number }, l: Level, time: number, dt: number, sim: Sim, scene: OnScreen | null = null) {
-    const k = l.mood.keyDir, d = this.dir.set(k.x, k.y, k.z).normalize(), r = this.right.set(Math.abs(d.y) > 0.99 ? 1 : 0, Math.abs(d.y) > 0.99 ? 0 : 1, 0).cross(d).normalize(), u = this.upv.crossVectors(d, r), a = this.at.set(p.x, p.y, p.z), tx = 72 / 3072;
-    // Move the shadow frustum in whole texels so edges do not crawl as the player runs.
-    const x = a.dot(r), y = a.dot(u); a.addScaledVector(r, Math.round(x / tx) * tx - x).addScaledVector(u, Math.round(y / tx) * tx - y);
-    driftGobo(time); this.sun.target.position.copy(a); this.sun.position.copy(a).addScaledVector(d, 110); for (const t of this.ticks) t(time, dt, sim, scene); this.place?.update(time, this.renderer); this.kindle(p);
+    driftGobo(time); shineFrom(this.sun, l.mood.keyDir, p); for (const t of this.ticks) t(time, dt, sim, scene); this.place?.update(time, this.renderer); this.kindle(p);
   }
+  private light(n: number) { for (let i = 0; i < n; i++) { const l = new PointLight(0xffffff, 0, 20, 2); this.lamps.push(l); this.scene.add(l); } }
   private kindle(p: { x: number; y: number; z: number }) {
-    const F = this.fires; if (!F.length && !this.lamps.length) return; if (!this.lamps.length) for (let i = 0; i < 4; i++) { const l = new PointLight(0xffffff, 0, 20, 2); this.lamps.push(l); this.scene.add(l); }
-    const d = (f: (typeof F)[number]) => Math.hypot(f.p.x - p.x, f.p.y - p.y, f.p.z - p.z) - f.radius, near = F.length > 4 ? [...F].sort((a, b) => d(a) - d(b)) : F;
+    const F = this.fires;
+    const d = (f: (typeof F)[number]) => Math.hypot(f.p.x - p.x, f.p.y - p.y, f.p.z - p.z) - f.radius, near = F.length > this.lamps.length ? [...F].sort((a, b) => d(a) - d(b)) : F;
     this.lamps.forEach((l, i) => { const f = near[i]; l.intensity = f ? f.power : 0; if (f) { l.position.set(f.p.x, f.p.y, f.p.z); l.color.set(f.colour); l.distance = f.radius; } });
   }
   /** True until everything stands. Nothing should move before then. */ get loading() { return this.awaited > 0 || !!this.place?.loading; }

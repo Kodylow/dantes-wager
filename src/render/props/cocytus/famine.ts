@@ -1,14 +1,21 @@
 import { Group, Mesh, MeshBasicNodeMaterial, PlaneGeometry } from 'three/webgpu';
-import { abs, color, float, floor, fract, length, max, min, mix, mx_noise_float, positionLocal, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl';
+import { abs, color, float, floor, fract, length, max, min, mix, positionLocal, smoothstep, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { MEW } from '../../../levels/cocytus/plan.ts';
 import type { Tick } from '../types.ts';
 import { FAMINE } from '../../../story/cocytus.ts';
+import { mx_noise_float } from '../../noise.ts';
+import { readScan } from '../../skins/scans.ts';
 type N = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 /** The prison of Famine (33.22–75). One room, one slit, one patch of light on a wall, and the shadows of five who sit in it.
  *  What happens is told by which shadows are still upright. Nothing else is ever shown. */
 export function famine(): Group {
   const G = new Group(), day = uniform(0), sway = uniform(0), sill = uniform(1), slide = uniform(0), up = [0, 1, 2, 3, 4].map(() => uniform(1));
-  const u: N = uv(), stones = (w: number, h: number): N => { const p: N = vec2(u.x.mul(w), u.y.mul(h)), row = floor(p.y.div(0.42)), c = vec2(fract(p.x.div(0.9).add(row.mul(0.5))), fract(p.y.div(0.42))), j = smoothstep(0, 0.035, c.x).mul(smoothstep(0, 0.035, c.x.oneMinus())).mul(smoothstep(0, 0.07, c.y)).mul(smoothstep(0, 0.07, c.y.oneMinus())), t = mx_noise_float(vec3(floor(p.x.div(0.9).add(row.mul(0.5))).mul(5.1), row.mul(3.7), 0)).mul(0.22), g = mx_noise_float(vec3(p.x, p.y, 0).mul(5)).mul(0.14).add(mx_noise_float(vec3(p.x, p.y, 2).mul(17)).mul(0.1)); return j.mul(0.6).add(0.4).mul(t.add(g).add(0.75)); };
+  const u: N = uv(), stones = (w: number, h: number): N => {
+    // Rough blocks, none quite square, no two courses broken alike; the scan is raked by the one light there is.
+    const p0: N = vec2(u.x.mul(w), u.y.mul(h)), wander = (k: number, z: number): N => mx_noise_float(vec3(p0.x.mul(k), p0.y.mul(k), z)), p: N = p0.add(vec2(wander(2.1, 3), wander(2.1, 9)).mul(0.035)).add(vec2(wander(9, 5), wander(9, 7)).mul(0.012)), row = floor(p.y.div(0.42)), along: N = p.x.div(0.9).add(mx_noise_float(vec3(row.mul(3.17), 0.4, 0)).mul(1.4)), c = vec2(fract(along), fract(p.y.div(0.42)));
+    const j = smoothstep(0, 0.05, c.x).mul(smoothstep(0, 0.05, c.x.oneMinus())).mul(smoothstep(0, 0.1, c.y)).mul(smoothstep(0, 0.1, c.y.oneMinus())), t = mx_noise_float(vec3(floor(along).mul(5.1), row.mul(3.7), 0)).mul(0.3), q = readScan('masonry', vec3(p0.x, p0.y, 0), vec3(0, 0, 1), wander(0.4, 1).mul(0.5).add(0.5), 1.4), lum: N = q.c.dot(vec3(0.3, 0.59, 0.11));
+    return j.mul(0.72).add(0.28).mul(t.add(wander(0.7, 2).mul(0.2)).add(0.85)).mul(lum.mul(0.9).add(0.1)).mul((q.g.x as N).mul(0.5).add(q.g.y.mul(0.7)).add(1).clamp(0.25, 1.9));
+  };
   const panel = (w: number, h: number, c: N, x: number, y: number, z: number, rx = 0, ry = 0) => { const m = new MeshBasicNodeMaterial(); m.colorNode = c; m.fog = false; const o = new Mesh(new PlaneGeometry(w, h), m); o.position.set(MEW.x + x, MEW.y + y, MEW.z + z); o.rotation.set(rx, ry, 0); G.add(o); return o; };
   const dark = color(0x07090d), lit = color(0x8d8f86);
   // The wall that takes the light: x -2.7..2.7, y 0..5.

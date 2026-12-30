@@ -7,8 +7,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { tsl, type N } from '../../post/nodes.ts';
+import { mx_fractal_noise_float, mx_noise_float } from '../../noise.ts';
 import { H, inMeadow, looks } from '../../../levels/limbo/castle.ts';
-const { cameraPosition, cameraViewMatrix, clamp, dot, float, lights, luminance, max, mix, mx_fractal_noise_float, mx_noise_float, normalMap, normalView, normalWorldGeometry, normalize, positionWorld, pow, reflect, smoothstep, sqrt, texture, uniform, uv, vec2, vec3, vec4 } = tsl;
+const { cameraPosition, cameraViewMatrix, clamp, dot, float, lights, luminance, max, mix, normalMap, normalView, normalWorldGeometry, normalize, positionWorld, pow, reflect, smoothstep, sqrt, texture, uniform, uv, vec2, vec3, vec4 } = tsl;
 
 const DIR = 'assets/places/limbo/', COURT = 'assets/places/arena/';
 /** Only what is on this layer throws a shadow from the fire. The rest of the castle is out of its sight, and drawing it six times over would be waste. */

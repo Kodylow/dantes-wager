@@ -19,6 +19,10 @@ export class Soup {
     const q = [v(-1, -1, -1), v(1, -1, -1), v(1, 1, -1), v(-1, 1, -1), v(-1, -1, 1), v(1, -1, 1), v(1, 1, 1), v(-1, 1, 1)];
     for (const [a, b, c, d] of [[1, 0, 3, 2], [4, 5, 6, 7], [0, 4, 7, 3], [5, 1, 2, 6], [3, 7, 6, 2], [0, 1, 5, 4]]) { this.tri(q[a], q[b], q[c], col, k); this.tri(q[a], q[c], q[d], col, k); }
   }
+  /** The cut head of a nail, standing out of a face towards +Z: a third of a box, and at a pace away nobody can tell. */
+  stud(m: Matrix4, x: number, y: number, z: number, hx: number, hy: number, hz: number, col: number, k = 1) {
+    const top = new Vector3(x, y, z + hz * 1.3).applyMatrix4(m), q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => new Vector3(x + a! * hx * 1.15, y + b! * hy * 1.15, z - hz).applyMatrix4(m)); for (let i = 0; i < 4; i++) this.tri(q[i]!, q[(i + 1) % 4]!, top, col, k);
+  }
   /** Tapered bar between two points. */
   bar(a: Vector3, b: Vector3, ra: number, rb: number, col: number, k = 1, sides = 5) {
     const d = Q.copy(b).sub(a).normalize(), s = (Math.abs(d.y) > 0.9 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0)).cross(d).normalize(), t = new Vector3().crossVectors(d, s), ring = (c: Vector3, r: number, i: number) => { const w = i / sides * Math.PI * 2; return new Vector3().copy(c).addScaledVector(s, Math.cos(w) * r).addScaledVector(t, Math.sin(w) * r); };

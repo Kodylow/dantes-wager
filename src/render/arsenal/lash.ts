@@ -1,12 +1,16 @@
-import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, DynamicDrawUsage, Group, Mesh, MeshStandardNodeMaterial, Quaternion, TorusGeometry, Vector3 } from 'three/webgpu';
-import { attribute, float, mix, mx_noise_float, smoothstep, vec3 } from 'three/tsl';
+import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, MeshStandardNodeMaterial, Quaternion, TorusGeometry, Vector3 } from 'three/webgpu';
+import { attribute, float, mix, smoothstep, vec3 } from 'three/tsl';
 import type { V3 } from '../../sim/types.ts';
-import { Strand, type Crack } from './strand.ts';
+import { Strand, type Crack, type Led } from './strand.ts';
+import { mx_noise_float } from '../noise.ts';
 
 const AROUND = 12, ALONG = 5;
-/** What a lash is made of. The cord is flax, pale and frayed; a devil's scourge is black hide with iron in it. */
-export interface Make { len: number; /** Radius at the hand and at the tip. */ r: [number, number]; colour: number; dark: number; rough: number; metal: number; barbs: number; /** Share that hangs when idle. */ rest: number; /** Held in loops, or by a stock. */ loops: boolean }
-export const CORD: Make = { len: 6.8, r: [0.017, 0.009], colour: 0xb59a6c, dark: 0x4a3820, rough: 0.94, metal: 0, barbs: 0, rest: 0.15, loops: true };
+import { collar, IRON, LINK as ONE, link } from '../warrior/links.ts';
+/** The chain that held a dog with three heads is heavier than one that hangs in a well: how much bigger its links are, and the piece of collar at its end. */
+const BIG = 1.36, LINK = ONE * BIG, TEETH = 1.75;
+/** What a lash is made of. A devil's scourge is black hide with iron in it; the chain of the gate is wrought links, with what is left of Cerberus' collar at its end. */
+export interface Make { len: number; /** Radius at the hand and at the tip. */ r: [number, number]; colour: number; dark: number; rough: number; metal: number; barbs: number; /** Share that hangs when idle. */ rest: number; /** Held in loops, or by a stock. */ loops: boolean; /** Not a rope at all but wrought links. */ links?: boolean }
+export const CHAIN: Make = { len: 11.4, r: [0.012, 0.012], colour: 0x5a5450, dark: 0x080605, rough: 0.5, metal: 0.9, barbs: 0, rest: 0.22, loops: false, links: true };
 export const SCOURGE: Make = { len: 5.2, r: [0.034, 0.012], colour: 0x3a2a22, dark: 0x080605, rough: 0.55, metal: 0.1, barbs: 13, rest: 0.62, loops: false };
 
 const mats = new Map<string, MeshStandardNodeMaterial>();
@@ -20,9 +24,9 @@ function material(m: Make) {
 }
 /** A rope that is a rope: twisted, simulated, held in loops, and thrown by the sim's own times. */
 export class Lash {
-  root = new Group(); strand: Strand; private geo = new BufferGeometry(); private make: Make; private pos: Float32Array; private nor: Float32Array; private rings: number; private loops: Mesh[] = []; private barbs: Mesh[] = []; private stock: Mesh | null = null;
-  constructor(make: Make = CORD) {
-    this.make = make; this.strand = new Strand(make.len, make.rest); this.rings = (this.strand.n - 1) * ALONG + 1; const R = this.rings, N = AROUND;
+  root = new Group(); strand: Strand; private geo = new BufferGeometry(); private make: Make; private pos: Float32Array; private nor: Float32Array; private rings: number; private loops: Mesh[] = []; private barbs: Mesh[] = []; private stock: Mesh | null = null; private iron: InstancedMesh | null = null; private end: Mesh | null = null;
+  constructor(make: Make = CHAIN) {
+    this.make = make; this.strand = new Strand(make.len, make.rest, make.links ? 64 : 44); if (make.links) { this.rings = 0; this.pos = this.nor = new Float32Array(0); this.iron = new InstancedMesh(link(), IRON(), Math.ceil(make.len / LINK) + 1); this.iron.instanceMatrix.setUsage(DynamicDrawUsage); this.iron.frustumCulled = false; this.iron.castShadow = this.iron.receiveShadow = true; this.end = new Mesh(collar(), IRON()); this.end.scale.setScalar(TEETH); this.end.castShadow = this.end.receiveShadow = true; this.root.add(this.iron, this.end); return; } this.rings = (this.strand.n - 1) * ALONG + 1; const R = this.rings, N = AROUND;
     this.pos = new Float32Array(R * N * 3); this.nor = new Float32Array(R * N * 3); const lay = new Float32Array(R * N * 3), idx: number[] = [];
     for (let i = 0; i < R; i++) for (let j = 0; j < N; j++) { const s = i / (R - 1) * make.len, k = i * N + j; lay.set([s, j / N, this.ply(s, j)], k * 3); if (i < R - 1) { const b = i * N + (j + 1) % N; idx.push(k, b, k + N, b, b + N, k + N); } }
     const P = new BufferAttribute(this.pos, 3), Q = new BufferAttribute(this.nor, 3); P.setUsage(DynamicDrawUsage); Q.setUsage(DynamicDrawUsage); this.geo.setAttribute('position', P); this.geo.setAttribute('normal', Q); this.geo.setAttribute('lay', new BufferAttribute(lay, 3)); this.geo.setIndex(idx);
@@ -34,7 +38,21 @@ export class Lash {
   }
   /** Height of the three twisted strands at a place on the surface. */
   private ply(s: number, j: number) { return Math.abs(Math.sin((j / AROUND * 3 + s * 22) * Math.PI)); }
-  update(dt: number, hand: V3, yaw: number, floor: (x: number, z: number) => number, blow?: Crack | null, t = 0, caught?: V3 | null) { this.strand.step(dt, hand, yaw, floor, blow, t, caught); this.skin(hand, yaw); }
+  update(dt: number, hand: V3, yaw: number, floor: (x: number, z: number) => number, blow?: Crack | null, t = 0, caught?: V3 | null) { this.strand.step(dt, hand, yaw, floor, blow, t, caught); if (this.iron) this.forge(); else this.skin(hand, yaw); }
+  /** As it was worked out for the blow he is in. */
+  led(dt: number, hand: V3, at: V3, yaw: number, L: Led, floor: (x: number, z: number) => number) { this.strand.led(dt, hand, at, yaw, L, floor); this.forge(); }
+  /** Straight from the hand to where its end now is. */
+  taut(dt: number, hand: V3, to: V3, floor: (x: number, z: number) => number) { this.strand.taut(dt, hand, to, floor); this.forge(); }
+  /** Every link lies along the line, and each is turned a quarter from the last. */
+  private forge() {
+    const { p, n, len, out } = this.strand, I = this.iron!, step = len * out / (n - 1), many = Math.min(I.instanceMatrix.count, Math.max(2, Math.floor(len * out / LINK))); let ux = 1, uy = 0, uz = 0;
+    for (let i = 0; i < many; i++) {
+      const s = (i + 0.5) * LINK / step, a = Math.min(n - 2, Math.floor(s)), u = Math.min(1, s - a), j = a * 3; T.set(p[j + 3] - p[j], p[j + 4] - p[j + 1], p[j + 5] - p[j + 2]); if (T.lengthSq() < 1e-10) T.set(0, -1, 0); T.normalize();
+      const d = ux * T.x + uy * T.y + uz * T.z; U.set(ux - T.x * d, uy - T.y * d, uz - T.z * d); if (U.lengthSq() < 1e-4) U.set(T.y, -T.x, 0.01); U.normalize(); ux = U.x; uy = U.y; uz = U.z; W.crossVectors(T, U);
+      if (i % 2) A.makeBasis(U, W, T); else { V.copy(U).negate(); A.makeBasis(W, V, T); } A.scale(S.setScalar(BIG)); A.setPosition(p[j] + (p[j + 3] - p[j]) * u, p[j + 1] + (p[j + 4] - p[j + 1]) * u, p[j + 2] + (p[j + 5] - p[j + 2]) * u); I.setMatrixAt(i, A);
+    }
+    I.count = many; I.instanceMatrix.needsUpdate = true; const e = (n - 1) * 3; A.makeBasis(U.set(ux, uy, uz), W, T); this.end!.position.set(p[e], p[e + 1], p[e + 2]); this.end!.quaternion.setFromRotationMatrix(A);
+  }
   private skin(hand: V3, yaw: number) {
     const { p, n } = this.strand, R = this.rings, N = AROUND, at = (i: number, k: number) => p[Math.max(0, Math.min(n - 1, i)) * 3 + k];
     let ux = 0, uy = 1, uz = 0, b = 0;
@@ -52,9 +70,9 @@ export class Lash {
     if (this.stock) { this.stock.position.set(hand.x, hand.y, hand.z); T.set(at(1, 0) - hand.x, at(1, 1) - hand.y, at(1, 2) - hand.z).normalize(); this.stock.quaternion.slerp(Q.setFromUnitVectors(Z, T), 0.5); }
     const held = 1 - this.strand.out; this.loops.forEach((o, i) => { o.visible = held > 0.18 * (i + 1); o.position.set(hand.x + Math.sin(i * 2.1) * 0.012, hand.y - 0.1 - i * 0.012, hand.z + Math.cos(i * 2.7) * 0.012); o.rotation.set(0.08 * Math.sin(i * 5), yaw + 1.2 + i * 0.16, 0.1 * Math.cos(i * 3)); o.scale.set(0.82, 1.25, 1); });
   }
-  dispose() { this.geo.dispose(); for (const o of this.loops) o.geometry.dispose(); }
+  dispose() { this.geo.dispose(); this.iron?.dispose(); for (const o of this.loops) o.geometry.dispose(); }
 }
-const T = new Vector3(), Z = new Vector3(0, 0, 1), Q = new Quaternion();
+const S = new Vector3(), A = new Matrix4(), U = new Vector3(), V = new Vector3(), W = new Vector3(), T = new Vector3(), Z = new Vector3(0, 0, 1), Q = new Quaternion();
 /** Four hooked iron points, set through the hide. */
 function barb() {
   const v: number[] = [], add = (...q: number[]) => v.push(...q);

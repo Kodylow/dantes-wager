@@ -1,6 +1,7 @@
 import type { EnemyKind, EnemySpawn, Trigger, V3, Zone } from '../../sim/types.ts';
 import { at, zone } from '../kit.ts';
 import { BRANCA, FALL, FALLS, LAKE as L, local, LOCKS, OATHS, polar, type Ring, ROLL } from './plan.ts';
+import { crack } from './wings.ts';
 
 type Foe = (id: string, kind: EnemyKind, p: V3, yaw: number, group: string, o?: Partial<EnemySpawn>) => void;
 const near = (a: number, r: number, y: number, w: number, h = 2.4): Zone => { const p = polar(a, r); return zone(p.x, y + h / 2 - 1, p.z, w, h, w); };
@@ -11,7 +12,8 @@ const pane = (k: Ring, id: string, a: number, r: number, w: number, d: number, h
 export function lane(k: Ring): Trigger[] {
   const a = ROLL.a, r = ROLL.r, wall = (x0: number, x1: number, r0: number, r1: number, h: number) => k.part(a, x0, x1, r0, r1, L - 1, L + h, { m: 'ice' });
   k.spoke(133.4, 78, 102); wall(-15, 15, 101.4, 103, 11);
-  for (const [x0, x1] of [[10.6, 15], [2.8, 7.2], [-5, -0.6]]) wall(x0, x1, 107.6, 111.6, 6);
+  // Slabs thrust up on edge, a corner to the lane: whoever the block has shoved past his niche slides off them to one side or the other, and is not pinned flat behind a wall.
+  for (const [x0, x1] of [[10.6, 15], [2.8, 7.2], [-5, -0.6]]) { const s = k.part(a, x0 + 0.65, x1 - 0.65, 108.1, 111.2, L - 1, L + 6, { m: 'ice' }); s.yaw = (s.yaw ?? 0) + Math.PI / 4; }
   const p = local(a, 11.5, r), q = local(a, -12.5, r), s = k.part(a, 9.4, 13.6, r - 2.1, r + 2.1, L + 0.06, L + 0.06 + ROLL.size); s.id = 'roller';
   k.mover(s, [at(0, 0, 0), at(q.x - p.x, 0, q.z - p.z)], { id: 'roll', speed: 7, pause: 1.1, hit: { damage: 22, knock: 6 } });
   const go = (x: number, rr: number, e?: number) => { const g = local(a, x, rr); k.go('run', g.x, L, g.z, e); };
@@ -34,7 +36,7 @@ export function yard(k: Ring, foe: Foe): Trigger[] {
 
 /** Beyond Ugolino, without the great leap. Walls cut the ring into chambers; the only road is the one you push over. */
 export function bridges(k: Ring): Trigger[] {
-  const mid = (f: { a: number; to?: number }) => (f.a + f.to!) / 2, out: Trigger[] = [], blocks = [...new Set(FALLS.map(f => f.a)), 307];
+  const mid = (f: { a: number; to?: number }) => (f.a + f.to!) / 2, out: Trigger[] = [], blocks = [274, 285, 296, 307];
   for (const a of blocks) k.arc(a, 65.5, L + FALL.top, 4, 4.4, { m: 'ice', climb: true, h: FALL.top + 1 });
   for (const f of FALLS) if (f.to) {
     const m = mid(f), len = f.road ?? FALL.length, b = k.arc(m - (FALL.length - len) / 2 / 65.4 * 57.3, 65.4, L + FALL.top, len, 2.4, { m: 'unseen', h: 0.9, id: `${f.id}-road` }); b.off = true; b.skin = 'ice';
@@ -48,17 +50,18 @@ export function bridges(k: Ring): Trigger[] {
     const toward = f.to ? polar(f.a + 1.1, f.r, L + FALL.top) : polar(f.a, f.r + 1.4, L + FALL.top);
     out.push({ id: f.id, zone: { c: { ...toward, y: L + FALL.top + 0.8 }, h: at(1.5, 1.4, 1.5) }, interact: f.to ? 'Push the shard over' : 'Push this one toward the wall', actions: [{ do: 'checkpoint' }] }, { id: `${f.id}-down`, after: f.id, delay: 1.1, actions: [{ do: 'switch', id: `${f.id}-road`, on: true }, ...(f.to ? [{ do: 'switch' as const, id: `${f.id}-lid`, on: false }] : [])] });
     if (f.to) { if (f.id === 'fall0') k.to('climb', f.a, f.r, L + FALL.top); k.go('interact', toward.x, toward.y, toward.z); k.wait(toward.x, toward.y, toward.z, `${f.id}-down`, 1.6); if (!f.road) k.to('run', mid(f), 65.4, L + FALL.top); k.to('run', f.to, 65.5, L + FALL.top); }
+    if (f.id === 'fall0') crack(k);
   }
   k.to('run', 316, 65.5, L); k.to('run', 326, 65.5, L); k.to('run', 340, 65, L);
   out.push({ id: 'chamber', zone: near(271, 65.5, L, 10), after: 'ugolino', actions: [{ do: 'checkpoint' }, { do: 'verb', verb: 'assist', on: false }, { do: 'objective', text: 'Find a way between the walls' }, { do: 'hint', text: 'The great leap is gone. Something here will have to fall for you.' }] });
-  out.push({ id: 'branca', zone: near(BRANCA.a, 80.2, L + FALL.top, 4, 4), interact: 'Look at the one behind the wall', actions: [{ do: 'cutscene', id: 'cocytus-branca' }, { do: 'checkpoint' }] });
+  out.push({ id: 'split', zone: near(285, 65.5, L + FALL.top, 4), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Wind, where there should be none. Stand behind the ice when it breathes.' }] }, { id: 'branca', zone: near(BRANCA.a, 80.2, L + FALL.top, 4, 4), interact: 'Look at the one behind the wall', actions: [{ do: 'cutscene', id: 'cocytus-branca' }, { do: 'checkpoint' }] });
   return out;
 }
 
 /** Ptolomea. The first voice tells the truth and the second lies; then two of three lie; then all of them do, and the way is one nobody mentions. */
 export function oaths(k: Ring): Trigger[] {
   const wall = (a: number, r0: number, r1: number, h = 13) => k.spoke(a, r0, r1, h);
-  wall(336, 8, 35.4); wall(336, 40.6, 52); pane(k, 'gate1', 336, 38, 1.4, 5.4, 12);
+  wall(6, 8, 52); wall(336, 8, 35.4); wall(336, 40.6, 52); pane(k, 'gate1', 336, 38, 1.4, 5.4, 12);
   wall(313, 8, 25.4); wall(313, 30.6, 52); pane(k, 'gate2', 313, 28, 1.4, 5.4, 12);
   wall(291, 8, 24.4); wall(291, 30.6, 52); k.arc(291, 27.5, L + 5.4, 3, 6.6, { m: 'ice', h: 6.4 }); k.arc(296.8, 27.5, L + 5.2, 3.4, 4, { m: 'ice', climb: true, h: 6.2 });
   k.to('run', 350, 60, L); k.to('run', 353, 49, L);

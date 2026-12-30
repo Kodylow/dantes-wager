@@ -3,7 +3,8 @@ import { texture, uniform } from 'three/tsl';
 import { gobo } from '../stage/gobo.ts';
 import { tsl, type N } from './nodes.ts';
 import { luma } from './grade.ts';
-const { abs, clamp, exp, float, Fn, interleavedGradientNoise, Loop, int, length, log2, max, min, mix, normalize, rtt, screenCoordinate, smoothstep, uv, vec2, vec3, vec4 } = tsl;
+import { small, smoothed } from './air.ts';
+const { abs, clamp, float, Fn, interleavedGradientNoise, Loop, int, length, log2, max, min, mix, normalize, rtt, screenCoordinate, smoothstep, uv, vec2, vec3, vec4 } = tsl;
 
 /**
  * Reads the picture before it is printed. `around(p)` is log2 brightness of the wide neighbourhood of a screen point, `whole` that of the frame.
@@ -36,12 +37,12 @@ export class Eye {
 
 /** Light standing in the air: marches each ray through the sun's own shadow map and the cloud pattern, at quarter resolution. */
 export class Shafts {
-  readonly node: N; private map: N; private sun: DirectionalLight | null = null; private blank = new DepthTexture(1, 1);
-  constructor(scene: Scene, steps: number, worldAt: (p: N) => N, eye: N) {
+  /** The shafts at quarter size, smoothed; read it with `enlarged`. */ readonly node: N; get nodes(): N[] { return [this.raw, this.node]; } private raw: N; private map: N; private sun: DirectionalLight | null = null; private blank = new DepthTexture(1, 1);
+  constructor(scene: Scene, steps: number, viewAt: (p: N) => N, world: N, eye: N) {
     scene.traverse(o => { const l = o as DirectionalLight; if (l.isDirectionalLight && l.castShadow) this.sun = l; });
     this.blank.compareFunction = LessEqualCompare; this.blank.minFilter = this.blank.magFilter = LinearFilter; const map = this.map = texture(this.blank) as N, mat = uniform(new Matrix4()).onRenderUpdate((_: unknown, self: N) => { if (this.sun) self.value.copy(this.sun.shadow.matrix); }) as N;
-    this.node = rtt(Fn(() => {
-      const w = worldAt(uv()).toVar(), d = w.sub(eye).toVar(), dist = length(d).toVar(), ray = normalize(d).toVar(), reach = min(dist, 58).toVar(), jit = interleavedGradientNoise(screenCoordinate.xy).toVar(), sum = float(0).toVar();
+    this.raw = small(at => {
+      const seen = viewAt(at).toVar(), w = world.mul(vec4(seen, 1)).xyz.toVar(), d = w.sub(eye).toVar(), dist = length(d).toVar(), ray = normalize(d).toVar(), reach = min(dist, 58).toVar(), jit = interleavedGradientNoise(screenCoordinate.xy).toVar(), sum = float(0).toVar();
       Loop({ start: int(0), end: int(steps), type: 'int', condition: '<' }, ({ i }: N) => {
         // Steps grow with distance: detail is wanted near, reach far off.
         const k = float(i).add(jit).div(steps).toVar(), t = k.mul(k).mul(0.6).add(k.mul(0.4)).mul(reach), p = eye.add(ray.mul(t)).toVar(), s = mat.mul(vec4(p, 1)).xyz.toVar(), q = vec3(s.x, s.y.oneMinus(), s.z.sub(0.0006)).toVar();
@@ -49,18 +50,12 @@ export class Shafts {
         sum.addAssign(lit.mul(gobo(p).sub(0.4).max(0).mul(1.5)).mul(k.mul(1.2).add(0.4)));
       });
       // Steepened, so a shaft stands apart from the dark beside it instead of greying the whole air.
-      const s = sum.div(steps).toVar(); return vec4(s.mul(smoothstep(0.3, 0.95, s)).mul(clamp(reach.div(58), 0, 1)), 0, 0, 1);
-    })(), null, null, { depthBuffer: false, resolutionScale: 0.25 } as never) as N;
+      const s = sum.div(steps).toVar(); return vec4(s.mul(smoothstep(0.3, 0.95, s)).mul(clamp(reach.div(58), 0, 1)), seen.z.negate(), 0, 1);
+    }, 0.25); this.node = smoothed(this.raw, 0.25, 14, 2, 1.3);
   }
   /** The shadow map exists only after the first frame, so it is swapped in when it does. */
   update() {
     const s = this.sun?.shadow; if (!s) return; const t = (s.map as unknown as { depthTexture?: DepthTexture } | null)?.depthTexture; if (t && this.map.value !== t) this.map.value = t;
   }
-  dispose() { this.node.dispose(); this.blank.dispose(); }
-}
-/** Depth-aware blur of the quarter-size shafts. */
-export function shaftAt(tex: N, zAt: (p: N) => N, p: N, z: N, px: N) {
-  const s = float(0).toVar(), ws = float(0).toVar();
-  for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0], [-2.2, 0], [2.2, 0], [0, 2.2], [0, -2.2]]) { const q = p.add(vec2(x * 4, y * 4).mul(px)), w = exp(abs(zAt(q).sub(z)).div(z.add(2)).mul(-14)).add(0.002).toVar(); s.addAssign(tex.sample(q).r.mul(w)); ws.addAssign(w); }
-  return s.div(ws);
+  dispose() { this.node.dispose(); this.raw.dispose(); this.blank.dispose(); }
 }

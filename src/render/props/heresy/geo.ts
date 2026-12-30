@@ -1,6 +1,8 @@
 import { BufferAttribute, BufferGeometry, IcosahedronGeometry, Matrix4, Mesh, type Material, type Object3D } from 'three/webgpu';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
+import type { Kind } from './matter.ts';
+import { UNSEEN } from '../../arena/place.ts';
 const perlin = new ImprovedNoise();
 export const noise = (x: number, y: number, z: number) => perlin.noise(x, y, z);
 
@@ -47,7 +49,7 @@ export function boulder(r: number, seed: number, detail = 3): BufferGeometry {
   g.computeVertexNormals(); return g;
 }
 /** A cliff with a dead-flat top (the player stands on it) and torn sides that bulge outward below the lip. */
-export function cliff(w: number, h: number, d: number, seed: number): BufferGeometry {
+export function cliff(w: number, h: number, d: number, seed: number, topped = true): BufferGeometry {
   const pos: number[] = [], idx: number[] = [], N = 4 * Math.ceil((w + d) / 3), rows = Math.ceil(h / 1.1);
   for (let j = 0; j <= rows; j++) for (let i = 0; i < N; i++) {
     const s = i / N * 4, e = Math.floor(s), t = (s - e) * 2 - 1, x = [t, 1, -t, -1][e] * w / 2, z = [-1, t, 1, -t][e] * d / 2, y = -j / rows * h, nx = [0, 1, 0, -1][e], nz = [-1, 0, 1, 0][e], k = Math.min(1, j / 2) * (0.35 + Math.max(-0.3, noise(x * 0.35 + seed, y * 0.3, z * 0.35)) * 2.4 + Math.abs(noise(x * 1.1, y * 0.25 + seed, z * 1.1)) * 1.1);
@@ -55,11 +57,22 @@ export function cliff(w: number, h: number, d: number, seed: number): BufferGeom
   }
   for (let j = 0; j < rows; j++) for (let i = 0; i < N; i++) { const a = j * N + i, b = j * N + (i + 1) % N; idx.push(a, b, a + N, b, b + N, a + N); }
   const side = make(pos, idx).toNonIndexed(); side.computeVertexNormals(); side.setIndex([...Array(side.getAttribute('position').count).keys()]);
-  const top = block(w, 0.02, d, 0.001).translate(0, -0.01, 0); return mergeGeometries([side, top]);
+  if (!topped) return side; const top = block(w, 0.02, d, 0.001).translate(0, -0.01, 0); return mergeGeometries([side, top]);
 }
 /** Collects parts, then merges them by material and by stretch of the level, so culling still works. */
 export class Bag {
   private parts = new Map<string, { m: Material; g: BufferGeometry[]; cast: boolean }>();
   add(m: Material, g: BufferGeometry, x = 0, y = 0, z = 0, ry = 0, cast = true, chunk = `${Math.round(x / 130)},${Math.round(z / 125)}`) { const k = `${m.uuid}|${cast}|${chunk}`; let e = this.parts.get(k); if (!e) this.parts.set(k, e = { m, g: [], cast }); g.applyMatrix4(new Matrix4().makeRotationY(ry).setPosition(x, y, z)); e.g.push(g); return this; }
   into(o: Object3D) { for (const { m, g, cast } of this.parts.values()) { const q = new Mesh(mergeGeometries(g), m); q.castShadow = cast; q.receiveShadow = true; o.add(q); } return o; }
+  /** The same in far fewer drawings, for a whole city: kinds of stone that share their scans are drawn as one, and one plain form throws all the shadows of a stretch. */
+  fuse<T extends Object3D>(o: T, kinds: Map<Material, Kind>, ghost: Material): T {
+    const seen = new Map<string, { m: Material; g: BufferGeometry[] }>(), shade = new Map<string, BufferGeometry[]>();
+    for (const [key, { m, g, cast }] of this.parts) { const [, , chunk] = key.split('|'), k = kinds.get(m), as = k?.as ?? m, id = `${as.uuid}|${k?.wide ? 'all' : chunk}`; let e = seen.get(id); if (!e) seen.set(id, e = { m: as, g: [] });
+      for (const q of g) {
+        if (cast) { const c = new BufferGeometry(); c.setAttribute('position', q.getAttribute('position')); c.setIndex(q.index); let l = shade.get(chunk); if (!l) shade.set(chunk, l = []); l.push(c); }
+        if (k) { const n = q.getAttribute('position').count, tint = new Float32Array(n * 3), stuff = new Float32Array(n * 2); for (let i = 0; i < n; i++) { tint.set(k.tint, i * 3); stuff.set(k.stuff, i * 2); } q.setAttribute('tTint', new BufferAttribute(tint, 3)); q.setAttribute('tStuff', new BufferAttribute(stuff, 2)); } e.g.push(q);
+      } }
+    for (const { m, g } of seen.values()) { const q = new Mesh(mergeGeometries(g), m); q.receiveShadow = true; o.add(q); }
+    for (const g of shade.values()) { const q = new Mesh(mergeGeometries(g), ghost); q.castShadow = true; q.layers.set(UNSEEN); o.add(q); } return o;
+  }
 }

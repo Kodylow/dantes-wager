@@ -37,6 +37,7 @@ Build to the *safe* column (exported as `SAFE`; tests prove it). The *measured* 
 | Same, landing 3 m lower | 6 | 8.6 |
 | Leap onto a climbable face | 6 | 8.2 |
 | Jump with no sprint and no aim (full cold) | 2 | above 2.5 |
+| Jump and air dash, edge to edge, level | do not build for it: a secret at most | 8.3. A gap that must stop him needs 9 |
 | Walked up without a pause | 0.4 | 0.45 |
 | Hopped or vaulted at a sprint | 1.2 | 1.25 |
 | Mantled at a sprint | 2.5 | 2.6 |
@@ -45,9 +46,10 @@ Build to the *safe* column (exported as `SAFE`; tests prove it). The *measured* 
 | Fall for free | 6 | 6.5 |
 | Fall survived from full health | 13 (costs 55) | 14.2 |
 | Leap **down** for free | 5 | a leap adds its own height, so 8 m down costs about 25 |
-| Deeper than that | a `leaps` dive | any height |
+| Deeper than that | a `leaps` dive, its brink and landing marked by themselves (`docs/WAY.md`) | any height |
 
 - The aimed leap looks 1.8 to 7.4 m ahead, within about 35° of the stick, up to 8 m down. Offer one obvious target, or the player will be sent to the wrong one.
+- `node tools/lab/practice.ts <level>` says how long the walk back from each death is, whether anything can hurt whoever has just risen, and whether each new thing is met alone. See `docs/PRACTICE.md`.
 - Leave 1.6 m of headroom over every ledge, and make landings at least 1.5 m across.
 - Sprinting at a drop deeper than 5 m with nowhere to leap stops the player at the edge. Walking does not. Ice does not.
 
@@ -182,6 +184,9 @@ Route: `go('fly', ...)` for points to pass while flying, then an ordinary point 
 
 ## 12. A gaze
 `k.gaze(zone, from, { rest: 2, warn: 1, on: 2, dps: 90 })` keeps time like a jet, but with `from` it hurts only whoever can be seen from that point, so real stone is real cover. It has no fire and no picture of its own.
+
+## 13. Something worth looking at
+`k.view(zone, point, after?)`: while the player stands in the zone and is not steering the camera, it turns gently to the point. It never turns to something behind the view, and respects the setting for automatic aiming. Use it for one thing at a time: a boat coming, a lantern across a gulf.
 
 ## Route modes
 `run`, `climb`, `leap`, `fight`, `interact`, `gust` as before. New: `k.ride(mover, node, r)`, `k.wait(x, y, z, until, r)`, `k.go('warm', …)`. Put a point just before and just after anything difficult.

@@ -1,16 +1,17 @@
 import type { Mover, V3, Wind } from '../../sim/types.ts';
 import { Kit, at, zone } from '../kit.ts';
+import { CHEST, CRYPTS, PIT } from './court.ts';
 
 /** The ground plan of the sixth circle, shared by the level (which plays it) and the props (which draw it).
  *  Every solid is hidden and drawn by `heresy.city` from its look, kept here in `LOOK`; `skin` is only for footsteps. */
-export type Look = 'road' | 'iron' | 'house' | 'lid' | 'tomb' | 'stack' | 'ash' | 'crag' | 'grave' | 'great' | 'plinth' | 'unseen';
+export type Look = 'road' | 'iron' | 'house' | 'lid' | 'tomb' | 'stack' | 'ash' | 'crag' | 'grave' | 'great' | 'plinth' | 'unseen' | 'court';
 export const LOOK = new Map<string, Look>();
 /** Vertical extent of the sea of fire the city stands in. */
 export const FIRE_Y = -13;
 
 const k = new Kit(); let n = 0;
-type O = { climb?: boolean; yaw?: number };
-const put = (look: Look, x: number, top: number, z: number, w: number, d: number, h: number, o: O = {}) => { const id = `${look}${n++}`; LOOK.set(id, look); const s = k.slab(x, top, z, w, d, h, { ...o, id, skin: look === 'iron' || look === 'crag' ? look.replace('crag', 'rock') : look === 'ash' ? 'earth' : 'masonry' }); s.hidden = true; return s; };
+type O = { climb?: boolean; yaw?: number; id?: string };
+const put = (look: Look, x: number, top: number, z: number, w: number, d: number, h: number, o: O = {}) => { const id = o.id ?? `${look}${n++}`; LOOK.set(id, look); const s = k.slab(x, top, z, w, d, h, { ...o, id, skin: look === 'iron' || look === 'crag' ? look.replace('crag', 'rock') : look === 'ash' ? 'earth' : 'masonry' }); s.hidden = true; return s; };
 /** Lids that travel, by the solid they carry: `heresy.lids` draws these, and `heresy.city` leaves them out. */
 export const MOVING = new Set<string>();
 const ride = (x: number, top: number, z: number, w: number, d: number, to: V3 | V3[], o: Partial<Mover>, h = top - FIRE_Y + 1): Mover => { const s = put('lid', x, top, z, w, d, h); MOVING.add(s.id); return k.mover(s, [at(0, 0, 0), ...[to].flat()], o); };
@@ -79,7 +80,7 @@ put('stack', -26.5, 15.5, -304.5, 5, 6, 28.5, { climb: true });
 put('stack', -27, 9, -270, 5, 5, 7, { climb: true }); put('stack', 7, 11, -271, 5, 5, 9, { climb: true });
 put('tomb', -27, 3.8, -262, 6, 3, 1.8); put('tomb', 6, 3.8, -262, 6, 3, 1.8); put('tomb', 6, 3.8, -301, 7, 3, 1.8);
 for (const x of [-21.4, 1.4]) { put('plinth', x, 4, -298.4, 3.8, 3.8, 2); put('unseen', x, 10.5, -298.4, 2.6, 2.6, 6.5); }
-k.go('run', -10, 2, -274); k.go('fight', -10, 2, -283); k.go('interact', -10, 2, -291);
+k.go('run', -10, 2, -274); for (const next of ['second', 'third', 'quiet']) { k.go('fight', -10, 2, -281); k.wait(-10, 2, -281, next); } k.go('interact', -10, 2, -291);
 
 // 6. "Unto the left hand then he turned his feet; we left the wall" (10.133-134). The blind lids: far ones burn, near ones go dark (10.100-104).
 // There is no road out of the court until he has finished: then the first lid heaves up out of the fire.
@@ -91,17 +92,24 @@ lid(-74, 3, -283, 14, 16); k.go('run', -74, 3, -280);
 
 // 6a. The field he will not talk about: "Within here is the second Frederick, and the Cardinal, and of the rest I speak not"
 // (10.119-120). Open ground, three stones, any order. Each stone read raises one lid of the road out.
-put('ash', -74, 3, -258, 44, 34, 17, { climb: true }); k.go('run', -74, 3, -268); k.go('fight', -74, 3, -262);
-put('stack', -91, 7.5, -245, 6, 6, 5, { climb: true });
-for (const [x, z, w, d, h] of [[-86, -266, 5, 2, 1.1], [-63, -269, 2, 5, 1.1], [-82, -255, 2, 6, 1.6], [-66, -254, 6, 2, 1.1]]) put('grave', x, 3 + h, z, w, d, h);
+// Its middle is the emperor's court, four metres down (see court.ts): fought in the pit, on the rim, and on the roofs above it.
+for (const [x, z, w, d] of [[-74, -271, 44, 8], [-74, -245, 44, 8], [-91.5, -258, 9, 18], [-56.5, -258, 9, 18]]) put('court', x, PIT.rim, z, w, d, 17, { climb: true });
+put('court', PIT.x, PIT.floor, PIT.z, PIT.w, PIT.d, 13);
+for (const { id, c, yaw } of CRYPTS) { const long = Math.abs(Math.sin(yaw)) > 0.5; put('unseen', c.x, c.y + CHEST.h, c.z, long ? CHEST.l : CHEST.w, long ? CHEST.w : CHEST.l, CHEST.h, { id }); }
+// Two ways up without climbing: fallen blocks, in opposite corners.
+for (const s of [-1, 1]) { put('grave', PIT.x + s * 11.4, 0.3, PIT.z + s * -4.6, 3.2, 2.6, 1.3); put('grave', PIT.x + s * 11.4, 1.6, PIT.z + s * -7.3, 3.2, 2.8, 2.6); }
+// The roofs: a stand at each far corner, and to the east a walk from the one to the seer's stone.
+put('stack', -93, 7.5, -244.2, 5, 5, 5, { climb: true }); put('stack', -93, 7.5, -271.5, 6, 6, 5, { climb: true }); put('stack', -55, 7.5, -271.5, 6, 6, 5, { climb: true });
+put('lid', -57, 7.5, -257.2, 2.4, 22.6, 1.2); put('stack', -57, 6.3, -257.5, 1.8, 1.8, 3.6, { climb: true });
+k.go('run', -74, 3, -269); k.go('fight', -74, -1, -259);
 // Frederick, high. Fast road: up the face of his tower between two belts of fire. Slow road: the lid that rises beside it.
 put('stack', -74, 27, -240, 10, 8, 41, { climb: true });
 k.jet(zone(-74, 11, -245, 11, 3.6, 3), { rest: 1.8, warn: 0.8, on: 1.6, dps: 110 }); k.jet(zone(-74, 19, -245, 11, 3.6, 3), { rest: 1.8, warn: 0.8, on: 1.6, phase: 2.1, dps: 110 });
 ride(-65.6, 3.4, -238.4, 5, 5, at(0, 23.6, 0), { speed: 3.4, pause: 2 });
-k.go('run', -74, 3, -248); put('plinth', -74, 29.4, -237.2, 3.4, 0.9, 2.4); k.go('climb', -74, 27, -241); k.go('interact', -74, 27, -240); k.go('run', -74, 27, -241); k.go('leap', -74, 3, -258); k.go('fight', -74, 3, -258);
+k.go('climb', -74, 3, -247.6); k.go('run', -74, 3, -246.4); put('plinth', -74, 29.4, -237.2, 3.4, 0.9, 2.4); k.go('climb', -74, 27, -241); k.go('interact', -74, 27, -240); k.go('run', -74, 27, -241); k.go('leap', -74, -1, -258); k.go('fight', -74, -1, -258); k.go('climb', -70, 3, -247.4);
 // The nameless, far. "We see, like those who have imperfect sight, the things that distant are from us" (10.100-101).
 // From the seer's stone the true lids burn. Come near and every lid is dark: look ahead, remember, and trust it.
-put('stack', -59, 9, -243.5, 5, 5, 6, { climb: true }); k.go('climb', -59, 9, -243.5); k.go('interact', -59, 9, -243.5);
+put('stack', -59, 9, -243.5, 5, 5, 6, { climb: true }); k.go('run', -63.8, 3, -244); k.go('climb', -59, 9, -243.5); k.go('interact', -59, 9, -243.5);
 const COL = [-62, -53.5, -45, -36.5], ROW = [-234, -225.5, -217, -208.5, -200], ROAD = [[1, 0], [1, 1], [2, 1], [2, 2], [3, 2], [3, 3], [2, 3], [2, 4]];
 export const SIGHT: { id: string; x: number; z: number; top: number; sound: boolean }[] = [];
 ROW.forEach((z, r) => COL.forEach((x, c) => {
@@ -113,17 +121,18 @@ put('ash', -26, 3.8, -197, 9, 9, 18); put('tomb', -24, 5.2, -197, 2.4, 5, 1.4);
 put('ash', -47, 3.6, -186, 22, 16, 18); k.go('run', -45, 3.6, -190); put('tomb', -47, 5.2, -183, 5, 2.4, 1.6); k.go('interact', -47, 3.6, -186.5);
 // "Of the rest I speak not": the stone gives nothing back but a way home, over the whole field.
 const HOME = ride(-60.5, 3.6, -186, 5, 5, [at(0, 3.5, 0), at(4.5, 3.5, -50)], { id: 'home', speed: 9, pause: 2, off: true }, 1.2);
-k.ride(HOME, 2); k.go('run', -53.5, 3, -244); k.go('run', -66, 3, -252);
+k.ride(HOME, 2); k.go('run', -53.5, 3, -244); k.go('run', -66, 3, -246);
 // The Cardinal, low. Down among the fires, from grave to grave, and home along the roofs on one kind breath.
-put('tomb', -98.5, -1.5, -259, 5, 18, 12, { climb: true }); k.go('run', -92, 3, -262); k.go('run', -98.5, -1.5, -262);
+put('tomb', -98.5, -1.5, -259, 5, 18, 12, { climb: true }); k.go('run', -87, 3, -246.6); k.go('run', -92, 3, -262); k.go('run', -98.5, -1.5, -262);
 put('ash', -117, -6, -258, 32, 16, 8); k.sand(zone(-117, -6.1, -258, 32, 1.8, 16), { id: 'embers', dps: 26 });
-[[-105.5, -260], [-112.5, -256], [-119.5, -260], [-126.5, -256.5]].forEach(([x, z], i) => { put('grave', x, -4.6, z, 3.4, 3.4, 1.4); if (i % 2) k.jet(zone(x + 3.6, -3.6, z + (i > 1 ? -1.7 : -2), 1.6, 5, 8), { rest: 2, warn: 0.8, on: 1, phase: i, dps: 80 }); k.go('run', x, -4.6, z); });
+// Two hops over nothing worse than the embers, then two more with fire between.
+[[-105.5, -260], [-112.5, -256], [-119.5, -260], [-126.5, -256.5]].forEach(([x, z], i) => { put('grave', x, -4.6, z, 3.4, 3.4, 1.4); if (i > 1) k.jet(zone(x + 3.6, -3.6, z + (i > 2 ? -1.7 : 2), 1.6, 5, 8), { rest: 2, warn: 0.8, on: 1, phase: i, dps: 80 }); k.go('run', x, -4.6, z); });
 put('ash', -140, -4.4, -258, 14, 14, 10); k.go('run', -136, -4.4, -258); k.go('fight', -140, -4.4, -258); put('iron', -147.6, 5, -258, 1.6, 14, 19); put('iron', -140, -1.6, -265.6, 14, 1.2, 12); put('tomb', -144.5, -2.8, -258, 2.4, 5, 1.6); k.go('interact', -142, -4.4, -258);
 put('stack', -140, 13, -248.5, 6, 5, 27, { climb: true }); k.go('climb', -140, 13, -248.5);
 lid(-129.5, 12.4, -248, 6, 5); k.go('run', -129.5, 12.4, -248); lid(-119, 11, -250, 6, 5); k.go('run', -119, 11, -250); lid(-108.5, 9, -253, 8, 7); k.go('run', -108.5, 9, -253);
 breath(-101, 12, -254, 13, 14, 1, 0, 4.8, 2, 0, 12); k.go('gust', -92, 3, -255);
 // The road out: three lids, one for each stone.
-k.go('run', -74, 3, -276); k.go('run', -79, 3, -285);
+k.go('run', -89, 3, -263); k.go('run', -87.6, 3, -270); k.go('run', -74, 3, -272); k.go('run', -79, 3, -285);
 const raise = (id: string, x: number, top: number, z: number, w: number, d: number) => ride(x, -14, z, w, d, at(0, top + 14, 0), { id, mode: 'once', speed: 8, off: true }, 17);
 k.ride(raise('lid-frederick', -88, 3.8, -287, 6, 5), 1);
 k.ride(raise('lid-nameless', -97.5, 4.6, -283, 7, 5), 1);
@@ -168,7 +177,7 @@ put('crag', -252.5, -3, -281, 10, 14, 14, { climb: true }); k.go('run', -252.5, 
 put('crag', -261, -6.5, -277, 8, 12, 12, { climb: true }); k.go('run', -261, -6.5, -277);
 put('crag', -269, -9.5, -280, 9, 12, 10, { climb: true }); k.go('interact', -270.5, -9.5, -280);
 
-for (const kind of ['city', 'field', 'fire', 'breath', 'farinata', 'mourners', 'abyss', 'horizon', 'words', 'lids', 'portal', 'sight']) k.prop('heresy.' + kind, 0, 0, 0);
+for (const kind of ['city', 'court', 'field', 'fire', 'breath', 'farinata', 'mourners', 'abyss', 'horizon', 'ruins', 'words', 'lids', 'portal', 'sight']) k.prop('heresy.' + kind, 0, 0, 0);
 
 export const PLAN = k;
 export const BREATHS = winds;

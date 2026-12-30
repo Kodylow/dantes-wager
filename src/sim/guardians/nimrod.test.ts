@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import type { Input, Level } from '../types.ts';
+import { NO_INPUT } from '../types.ts';
+import { ARENAS } from './arenas.ts';
+import { GuardedSim } from './index.ts';
+import type { Nimrod, Phase } from './nimrod.ts';
+import { K, RIDES } from './nimrod.ts';
+import { elbowOf, FLAGS, HANDS, KEPT, N, RAMP, shoulderOf, STRIDE, wristOf } from './nimrod/plan.ts';
+import { GuardianBot, trial } from './trial.ts';
+
+const L = ARENAS.nimrod, of = (s: GuardedSim) => s.guardians.all[0] as Nimrod;
+/** Bot-plays until something holds. */
+const until = (f: (g: Nimrod, s: GuardedSim) => boolean, seed = 2, l: Level = L) => { const s = new GuardedSim(l, seed), b = new GuardianBot(s, undefined, seed); let k = 0; while (!f(of(s), s) && k++ < 60 * 240 && !s.done) s.step(b.think()); return { s, g: of(s), b }; };
+const run = (s: GuardedSim, secs: number, i: Partial<Input> = {}) => { for (let k = 0; k < secs * 60; k++) s.step({ ...NO_INPUT, ...i }); };
+
+describe('Nimrod', () => {
+  it('is beaten by the expert on every seed', () => { let deaths = 0; for (let i = 1; i <= 20; i++) { const r = trial(L, i); expect(r.ok, JSON.stringify(r)).toBe(true); deaths += r.deaths; } expect(deaths / 20).toBeLessThan(1.5); }, 120000);
+  it('is beaten by most novices, who die on the way', () => { let n = 0; for (let i = 1; i <= 10; i++) n += +trial(L, i, { skill: 0.45, aggression: 0.6 }).ok; expect(n).toBeGreaterThanOrEqual(8); }, 120000);
+  it('replays exactly', () => expect(trial(L, 3).hash).toBe(trial(L, 3).hash), 60000);
+  it('kills whoever stands and whoever only swings', () => { for (const i of [{}, { attack: true }] as Partial<Input>[]) { const { s, g } = until(g => g.phase === 'hunt'); let k = 0; for (let t = 0; t < 60 * 60 && !s.deaths; t++) s.step({ ...NO_INPUT, ...(i.attack ? { attack: k++ % 20 < 3 } : {}) }); expect(s.deaths, JSON.stringify(i)).toBeGreaterThan(0); expect(g.phase).toBe('hunt'); } });
+  it('goes through the whole fight in order and leaves its marks on him', () => {
+    const seen: Phase[] = []; const { g } = until(g => { if (seen.at(-1) !== g.phase) seen.push(g.phase); return g.won; }); expect(seen).toEqual(['sleep', 'rise', 'hunt', 'heaven', 'babel', 'horn', 'won']);
+    expect(g.severed).toBe(true); for (const [id, k] of Object.entries(g.wounds)) expect(k, id).toBe(1);
+  });
+  it('breaks the floor, but never all of it', () => { const { g } = until(g => g.phase === 'babel'); expect([...g.flags.values()].filter(f => f.k > 0).length).toBeGreaterThan(3); for (const id of KEPT) expect(g.flags.get(id)!.k).toBeLessThan(2); expect(FLAGS.length).toBe(24); });
+  it('crushes his own people with his fists', () => { let crushed = 0; until((g, s) => { if (g.phase === 'hunt' && s.events.some(e => e.t === 'kill' || e.t === 'slam')) crushed++; return g.phase === 'heaven'; }); expect(crushed).toBeGreaterThan(0); });
+  it('throws off whoever hesitates on the body, and keeps what was torn', () => {
+    const { s, g } = until(g => g.ride?.id === 'flay' && g.ride.step === 2); expect(g.wounds.wristL + g.wounds.wristR).toBeGreaterThan(0); run(s, K.answer + 0.3); expect(g.ride).toBeNull(); expect(s.player.hp).toBeGreaterThan(0); expect(Math.max(g.cuts.L, g.cuts.R)).toBeGreaterThan(0); run(s, 0.5); expect(s.player.p.y).toBeGreaterThan(-1);
+  });
+  it('gives back the foot of the tower to whoever falls from it', () => { const { s, g } = until(g => g.phase === 'babel' && g.pt > 9); s.player.p = { x: 60, y: 10, z: 0 }; s.player.state = 'air'; run(s, 6); expect(s.deaths).toBeGreaterThan(0); expect(g.phase).toBe('babel'); expect(s.player.hp).toBeGreaterThan(0); });
+  it('builds a ramp a runner can climb', () => { for (let i = 1; i < RAMP.length; i++) expect(RAMP[i].p.y - RAMP[i - 1].p.y).toBeLessThan(0.45); let w = 0; for (const s of RAMP) { w = s.gap ? w + 1 : 0; expect(w * STRIDE).toBeLessThan(6); } });
+  it('keeps his arms joined to him', () => { until(g => { for (const h of HANDS) { const a = shoulderOf(g.frame, h), e = elbowOf(g.frame, h), w = wristOf(g.frame[h]), d = (p: typeof a, q: typeof a) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z); for (const n of [d(a, e) / N.size.upper, d(e, w) / N.size.fore]) { expect(n).toBeGreaterThan(0.9); expect(n, `${g.phase} ${g.act?.kind} ${h}`).toBeLessThan(1.75); } } return g.won; }); });
+  it('fights the same wherever the level puts him', () => {
+    const yaw = Math.PI / 2, turn = (p: { x: number; y: number; z: number }) => ({ x: p.z + 300, y: p.y + 5, z: -p.x - 40 }), z = (q: { c: { x: number; y: number; z: number }; h: { x: number; y: number; z: number } }) => ({ c: turn(q.c), h: { x: q.h.z, y: q.h.y, z: q.h.x } });
+    const l: Level = { ...L, killY: L.killY + 5, spawn: turn(L.spawn), yaw: L.yaw + yaw, solids: L.solids.map(s => ({ ...s, c: turn(s.c), yaw: s.yaw + yaw })), enemies: L.enemies.map(e => ({ ...e, p: turn(e.p), yaw: e.yaw + yaw })), route: L.route.map(r => ({ ...r, p: turn(r.p) })), triggers: L.triggers.map(t => t.zone ? { ...t, zone: z(t.zone) } : t), guardians: [{ kind: 'nimrod', id: 'nimrod', wake: 'margin', p: turn({ x: 0, y: 0, z: 0 }), yaw }] };
+    const r = trial(l, 1); expect(r.ok, JSON.stringify(r)).toBe(true);
+  });
+  it('shows every blow he has', () => { const seen = new Set<string>(); until(g => { if (g.act) seen.add(g.act.kind + (g.act.dir === -1 ? '-back' : '')); if (g.hornState === 'slap') seen.add('slap'); if (g.ride?.swat != null) seen.add('swat'); return g.won; }); for (const k of ['slam', 'sweep', 'sweep-back', 'grab', 'gale', 'cast', 'spout', 'punch', 'slap', 'swat']) expect(seen, k).toContain(k); });
+  it('gives back the last wall cut through to whoever falls above it, as often as he falls', () => {
+    for (const [past, wall] of [[45, 30], [64, 60]]) {
+      const { s, g } = until(g => g.phase === 'babel' && (g as unknown as { best: number }).best > past);
+      for (let n = 0; n < 3; n++) {
+        const d = s.deaths; s.player.p = { x: 60, y: 10, z: 0 }; s.player.state = 'air'; for (let k = 0; k < 360 && s.deaths === d; k++) s.step(NO_INPUT); expect(s.deaths).toBe(d + 1);
+        run(s, 3.5); expect(s.deaths).toBe(d + 1); expect(s.player.state).toBe('ground'); expect(g.mine(s.player.p).y).toBeGreaterThan(RAMP[wall].p.y - 0.5);
+      }
+    }
+  });
+  it('leaves nobody standing safely in the wreck of the ramp', () => { const { s, g } = until(g => g.phase === 'babel'); for (let k = 0; k < 60 * 20 && !s.deaths; k++) s.step(NO_INPUT); expect(s.deaths).toBeGreaterThan(0); expect(g.phase).toBe('babel'); });
+  it('does not let the crown be a refuge', () => { const { s, g } = until(g => g.phase === 'horn'); let k = 0; for (; k < 60 * 80 && !s.deaths; k++) s.step(NO_INPUT); expect(s.deaths).toBeGreaterThan(0); run(s, 3); expect(g.phase).toBe('horn'); expect(s.player.p.y).toBeGreaterThan(30); });
+  it('leaves nobody wedged in the stone when a hand comes down on him', () => {
+    const { s } = until(g => g.phase === 'heaven'), P = s.player, inside = () => s.world.blocked(P.p.x, 0.6, P.p.z, 0.1, 1); s.step(NO_INPUT); P.p = { x: 11.36, y: 0, z: 31.58 }; P.state = 'ground'; P.move = null; expect(inside()).toBe(true);
+    s.step(NO_INPUT); expect(inside()).toBe(false); expect(s.world.ground(P.p.x, P.p.z, 0.5)).toBeTruthy();
+  });
+  it('knocks whoever perches on an arrow off it', () => { const { s, g } = until(g => g.phase === 'heaven' && g.shafts.some(q => q.down)); let safe = 0; for (let k = 0; k < 60 * 40; k++) { const q = g.shafts.find(q => q.down); if (q && k % 60 === 0) s.player.p = { x: q.p.x, y: 9, z: q.p.z }; const hp = s.player.hp; s.step(NO_INPUT); if (s.player.hp < hp) break; safe++; } expect(safe).toBeLessThan(60 * 39); });
+  it('lets nobody wait him out on the far bank', () => { const { s, g } = until(g => g.phase === 'heaven'); for (let k = 0; k < 60 * 40 && !s.deaths; k++) { if (s.player.p.z < 53) s.player.p = { x: 3.8, y: 0, z: 54 }; s.step(NO_INPUT); expect(g.shafts.every(q => !q.down || q.p.z <= 47)).toBe(true); } expect(s.deaths).toBeGreaterThan(0); });
+  it('never lets the picture go grey with him in it', () => { let dull = 0; until((g, s) => { if (g.phase !== 'sleep' && !g.won && s.band === 'sullen') dull++; return g.won; }); expect(dull).toBeLessThan(3); });
+  it('asks for a button in every ride', () => { for (const r of Object.values(RIDES)) expect(r.some(b => b.ask)).toBe(true); });
+});

@@ -1,0 +1,17 @@
+{
+ "sources": [
+  {
+   "title": "Louvre Pseudo-Seneca (Recap360)",
+   "author": "ryanfb",
+   "url": "https://sketchfab.com/3d-models/a152c7cd743d4622951774fd82831d2c",
+   "licence": "CC-BY-4.0"
+  },
+  {
+   "title": "hessian_380",
+   "author": "Poly Haven",
+   "url": "https://polyhaven.com/a/hessian_380",
+   "licence": "CC0-1.0"
+  }
+ ],
+ "changes": "The face cut from the bust, turned and scaled; crown, nape, cut neck and hair are ours. Painted by script and baked to one still mesh."
+}

@@ -1,0 +1,47 @@
+import type { Input, Solid } from './types.ts';
+import type { Sim } from './sim.ts';
+import { T } from './tuning.ts';
+import { DT, v, yawOf } from './math.ts';
+
+/** He runs on a wall: which one, the way out of it, the way along it (0, 0 when he goes straight up), and for how long he has. */
+export interface OnWall { s: Solid; nx: number; nz: number; ax: number; az: number; t: number }
+/** What jump does when his feet are off the ground: a run along the wall beside him, a run up the wall ahead, or, in the open, a second leap. */
+export class Soar {
+  private last: Solid | null = null; private s: Sim;
+  constructor(s: Sim) { this.s = s; }
+  reset() { this.last = null; }
+  /** Feet or hands on something: all of it may be done again. */
+  land() { this.last = null; }
+  /** The press is spent if there is something to spend it on. */
+  press(dx: number, dz: number, sprint: boolean): boolean {
+    const s = this.s, P = s.player, A = P.air; if (P.plunge || P.vel.y < -T.soar.lost) return false;
+    // A press the floor will answer in time waits for it.
+    if (P.vel.y < 0) { const g = s.world.ground(P.p.x, P.p.z, P.p.y + 0.1); if (g && P.p.y - g.y < 0.05 - P.vel.y * T.buffer * 0.8) return false; }
+    if (this.wall(dx, dz)) return true; if (!A.leap) return false;
+    const w = sprint ? T.sprint : T.walk, h = Math.hypot(P.vel.x, P.vel.z); A.leap = A.hand = false; A.dash = 0; P.assisted = false; P.vel.y = T.soar.leap; if (dx || dz) { const k = Math.max(w, Math.min(h, T.sprint)); P.vel.x = dx * k; P.vel.z = dz * k; P.yaw = yawOf(dx, dz); }
+    A.soar = 'leap'; P.t = 0; s.at('soar'); return true;
+  }
+  private wall(dx: number, dz: number): boolean {
+    const s = this.s, P = s.player, h = Math.hypot(P.vel.x, P.vel.z), x = dx || (h > 1 ? P.vel.x / h : 0), z = dz || (h > 1 ? P.vel.z / h : 0); if (!x && !z) return false;
+    const tall = (f: { s: Solid; top: number } | null) => !!f && f.s !== this.last && f.top > P.p.y + 1.9 && !s.moverOf(f.s.id);
+    const up = s.world.face(P.p, x, z, T.soar.reach); if (up && tall(up) && -(x * up.nx + z * up.nz) > 0.8) return this.take(up, 0, 0);
+    if (h < T.walk) return false; for (const k of [1, -1]) { const f = s.world.face(P.p, -z * k, x * k, T.soar.reach); if (!f || !tall(f)) continue; const tx = -f.nz, tz = f.nx, q = Math.sign(x * tx + z * tz) || 1; return this.take(f, tx * q, tz * q); }
+    return false;
+  }
+  private take(f: { s: Solid; nx: number; nz: number; dist: number }, ax: number, az: number): boolean {
+    const s = this.s, P = s.player, A = P.air; P.p.x += f.nx * (0.42 - f.dist); P.p.z += f.nz * (0.42 - f.dist); A.wall = { s: f.s, nx: f.nx, nz: f.nz, ax, az, t: 0 }; A.hand = false; A.dash = 0; P.assisted = false; P.yaw = ax || az ? yawOf(ax, az) : yawOf(-f.nx, -f.nz); P.t = 0; this.last = f.s; s.at('grab'); return true;
+  }
+  /** One tick on the wall. False once he has left it. */
+  run(inp: Input, jump: () => boolean): boolean {
+    const s = this.s, P = s.player, A = P.air, w = A.wall!, W = T.soar, up = !w.ax && !w.az; w.t += DT;
+    if (jump()) { // Off it, away from the wall and on the way he was going, with everything given back.
+      const out = up ? W.kick : W.off; this.off(); A.leap = A.ready = true; P.vel = v(w.nx * out + w.ax * W.along * 0.8, W.rise, w.nz * out + w.az * W.along * 0.8); P.yaw = yawOf(P.vel.x, P.vel.z); A.soar = 'kick'; P.t = 0; s.at('soar'); return false;
+    }
+    const f = s.world.face(P.p, -w.nx, -w.nz, 0.7), into = -(inp.mx * w.nx + inp.mz * w.nz), on = inp.mx * w.ax + inp.mz * w.az;
+    if (!f || f.top < P.p.y + 1 || w.t > (up ? W.climb : W.time) || (up ? into < 0.2 : on < 0.2) || s.world.blocked(P.p.x + w.ax * 0.5, P.p.y + 0.3, P.p.z + w.az * 0.5, 0.25, 1.4, w.s)) { this.off(); P.vel.y = Math.min(P.vel.y, up ? 1.5 : 0.5); return false; }
+    // The pull of the earth is taken off again by what holds him there.
+    const vy = up ? W.up * (1 - w.t / W.climb * 0.75) : W.lift * (1 - 2 * w.t / W.time); P.vel = v(w.ax * W.along, vy + T.gravity * DT, w.az * W.along); P.p.x += w.nx * (0.42 - f.dist); P.p.z += w.nz * (0.42 - f.dist); return true;
+  }
+  private off() { this.s.player.air.wall = null; }
+}
+export type Soaring = '' | 'leap' | 'kick';

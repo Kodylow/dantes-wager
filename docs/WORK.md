@@ -26,7 +26,7 @@ Each level has three files that nobody else touches: `src/levels/<id>.ts`, `src/
 `malebolge` covers thirteen cantos and should be split between two builders. The shared systems stay with one owner each through this wave; level builders send requests.
 
 ### Done for any level
-The bot finishes 20 of 20 seeds. Every quoted line is verbatim. Every view stays within 300 draw calls and 1.2M triangles. A critic who built none of it has played it and photographed it. `docs/FIRST-CIRCLE.md` shows the depth of brief each level deserves, worked through for `lust`.
+The bot finishes 20 of 20 seeds. Every quoted line is verbatim. Every view stays within 450 draw calls and 4M triangles. A critic who built none of it has played it and photographed it. `docs/FIRST-CIRCLE.md` shows the depth of brief each level deserves, worked through for `lust`.
 
 ## Keeping a wide swarm cheap to correct
 Every level is measured in the player's reach, and no person has played the movement yet. If the leap changes later, twelve levels change with it. So:

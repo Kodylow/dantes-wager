@@ -2,6 +2,7 @@
 import type { Input, Level, Solid, V3, Zone } from '../types.ts';
 import type { Player } from '../sim.ts';
 import type { World } from '../world.ts';
+import type { Matter } from '../elements/matter.ts';
 
 interface Base {
   /** Also the prefix of every flag this guardian raises: `<id>.awake`, `<id>.won` and its beats. */
@@ -40,18 +41,42 @@ export interface LuciferSpec extends Base {
   /** Reaching this after the turn ends it. */
   end: Zone;
 }
-export type GuardianSpec = CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
+/** The builder of Babel, risen from the well to the waist. Rules and measures: `nimrod/plan.ts`. */
+export interface NimrodSpec extends Base {
+  kind: 'nimrod';
+  /** Where his spine meets the floor of the court, and the way he faces: at yaw 0 he looks to +Z. */
+  p: V3; yaw: number;
+}
+/** The Minotaur at his full size: the cow, the Labyrinth, the horn, the bare fists and the slide. Rules and measures: `asterion/plan.ts`. */
+export interface AsterionSpec extends Base {
+  kind: 'asterion';
+  /** The middle of his court. At yaw 0 Dante comes in from +Z and the slide goes down towards -Z. */
+  p: V3; yaw: number;
+}
+/** Lucifer as a fight that cannot be won: five times he heaves himself out of the ice. Rules and measures: `emperor/plan.ts`; design: docs/LUCIFER.md. */
+export interface EmperorSpec extends Base {
+  kind: 'emperor';
+  /** Where he stands in the ice (y 0 is the lake), and the way he faces: at yaw 0 he looks to +Z. */
+  p: V3; yaw: number;
+}
+export type GuardianSpec = EmperorSpec | AsterionSpec | NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
 export type GuardianKind = GuardianSpec['kind'];
 
 declare module '../types.ts' { interface Level { guardians?: GuardianSpec[] } }
 
 /** What the camera would like, as a request. `roll` in radians; `look` a world point to favour. */
-export interface CameraHint { dist?: number; height?: number; fov?: number; roll?: number; look?: V3 }
+export interface CameraHint { dist?: number; height?: number; fov?: number; roll?: number; look?: V3;
+  /** A staged shot: where the lens is and what it looks at, in the world. While given, it takes the picture from the play camera and gives it back smoothly. `cut`: a new number is a hard cut. `glance`: a look aside in the middle of play, cut in and out; the stick goes on meaning what it meant. */
+  /** What the play camera may not go through or see him through: upright posts, metres. */ keep?: { p: V3[]; r: number; h: number; /** 0 to 1: how much lies about on the ground that would hide him, so that he has to be looked down on. */ high?: number };
+  shot?: { eye: V3; at: V3; fov: number; cut?: number; /** The horizon turned over, radians; it is come to slowly. */ roll?: number; glance?: boolean; /** With `glance`: the play camera is left looking the way the shot did. */ turn?: boolean; /** The lens goes with Dante's body as it is drawn, wherever his hands have pulled it. */ rider?: boolean } }
+/** What the player's body is doing while a guardian carries it: the id of a beat, seconds into it, how long it runs, and whether it still waits for a button. */
+export interface Carry { id: string; t: number; dur: number; waits: boolean }
 /** Beats for sound, effects and picture. `what` is listed per guardian in docs/GUARDIANS.md. */
 export interface GuardianEvent { id: string; kind: GuardianKind; what: string; p: V3; k?: number }
 
 /** All that a guardian may do to the world. Everything goes through here, so the sim can change underneath. */
 export interface Host {
+  /** Loose elements: `offer`, `withdraw`, `blocks`, `crush`, `targets`, `struck`, `blow`. */ readonly matter: Matter;
   readonly level: Level; readonly world: World; readonly player: Player; readonly time: number;
   /** Where the player will respawn. A new object each time a checkpoint is taken. */
   readonly checkpoint: V3;
@@ -84,11 +109,23 @@ export interface Host {
   rebuild(): void;
   /** Ring telegraph, then the blow lands: hurts the player inside unless they dodge. */
   strike(p: V3, r: number, dur: number, dmg: number): void;
+  /** Kills whoever of the level's foes stands within `r`: a guardian's weight spares nobody. */
+  crush(p: V3, r: number): void;
+  /** Calls up as many of a sleeping group as there are places, and sets them there. */
+  raise(group: string, at: V3[]): void;
+  /** Wears health away without a blow. */
+  wear(dmg: number): void;
+  /** Nothing can touch the player now: a dodge, a leap, a finisher. */
+  readonly untouchable: boolean;
+  /** One of the level's foes is on the player. For the bot. */
+  readonly pressing: boolean;
   flag(name: string): void;
   has(name: string): boolean;
   say(e: 'hint' | 'objective', text: string): void;
   /** Tell the picture and the sound. */
   cue(what: string, p: V3, k?: number): void;
+  /** Nobody is dull with this before him: anger stays out of the sullen band, which would grey the picture and blunt his blows. */
+  rouse(): void;
   addIre(d: number): void;
 }
 
@@ -99,12 +136,18 @@ export interface Guardian {
   t: number;
   won: boolean;
   camera: CameraHint | null;
+  /** Set while it carries the player through a staged beat. */
+  carry?: Carry | null;
   /** Its body as collision. Skin 'none': the rig draws it. Present even while it sleeps. */
   solids: Solid[];
   /** One tick, after the player has moved. Only called while awake, and not during cutscenes, hit-stop or death. */
   tick(h: Host, inp: Input): void;
   /** The player has just respawned at the level's checkpoint. Go back to a fair place, keeping what is honestly won. */
   reset(h: Host): void;
+  /** What a save from this moment has to hold of him, as plain JSON, or null if the fight could not be taken up from it. */
+  keep(h: Host): object | null;
+  /** Newly made, and read back from a save. */
+  restore(h: Host, was: Record<string, unknown>): void;
   /** Text for the interact button, when this guardian offers one here. */
   prompt(h: Host): string | null;
   /** Bot policy: how to win, by ordinary input. Reads only. Null hands control back to the route. `skill` 0..1; `n` counts ticks. */

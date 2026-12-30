@@ -5,11 +5,12 @@
 import { BufferAttribute, BufferGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Object3D, type Texture } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { tsl } from '../../post/nodes.ts';
+import { mx_noise_float } from '../../noise.ts';
 import { DAIS, H, pol, SEAT } from '../../../levels/limbo/castle.ts';
 import type { Tick } from '../types.ts';
 import { byFire, CASTS, guessed, model, place, tex } from './place.ts';
 import type { Rand } from './mass.ts';
-const { cameraPosition, dot, interleavedGradientNoise, screenCoordinate, float, instanceIndex, mix, mx_noise_float, normalMap, normalView, positionGeometry, positionLocal, positionViewDirection, positionWorld, sin, smoothstep, sqrt, texture, time, uv, vec3 } = tsl;
+const { cameraPosition, dot, interleavedGradientNoise, screenCoordinate, float, instanceIndex, mix, normalMap, normalView, positionGeometry, positionLocal, positionViewDirection, positionWorld, sin, smoothstep, sqrt, texture, time, uv, vec3 } = tsl;
 
 type Who = 'homer' | 'horace' | 'ovid' | 'lucan' | 'queen' | 'master' | 'vestal';
 const WHO: Who[] = ['homer', 'horace', 'ovid', 'lucan', 'queen', 'master', 'vestal'];

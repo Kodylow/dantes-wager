@@ -5,6 +5,7 @@ Plays every level as five kinds of person, photographs it, and says where it goe
 node tools/lab/run.ts lust            # five players, 20 expert seeds and 10 of each other
 node tools/lab/pictures.mjs lust      # draw calls four ways at 12 route points, a sheet of pictures, every cutscene shot
 node tools/lab/pace.ts lust           # seconds in each beat, the longest quiet stretch, what there is to do
+node tools/lab/practice.ts lust       # the walk back after a death, danger on rising, whether new things are met alone
 node tools/lab/report.ts lust         # writes shots/lab/index.html, report.md, problems.json
 ```
 Each takes `lust,dis` or `all`. In parallel, give each its own `--out` (and `--port` for pictures), and point `report.ts --in` at the folder.
@@ -18,7 +19,7 @@ Each takes `lust,dis` or `all`. In parallel, give each its own `--out` (and `--p
 | masher | the route, with random buttons |
 
 **Broken** fails the checks: an expert run that does not finish, a crash, a bad number, a player inside stone or falling for ten seconds, a run that does not repeat exactly, an error in the browser, an exit to a level that does not exist or that fires long before the route ends, a cutscene that is missing, empty or written twice, a checkpoint the expert cannot play on from after dying there, or fewer runs than it takes to prove a level.
-**To look at** never fails: other players giving up, places where a fifth of all runs (or a third of one kind, except the masher) die or lose five seconds, triggers and enemies nobody meets, views over 300 draw calls or 1.2M triangles, blank pictures, points the camera could not reach.
+**To look at** never fails: other players giving up, places where a fifth of all runs (or a third of one kind, except the masher) die or lose five seconds, triggers and enemies nobody meets, views over 450 draw calls or 4M triangles, blank pictures, points the camera could not reach.
 
 A problem found by a bot carries a command that replays that exact run with a timeline. A level with under five route points is shown as not built. Coordinates are where the player last stood, not where they landed.
 

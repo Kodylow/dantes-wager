@@ -12,7 +12,7 @@ Compiled 2026-12-28/29. Purpose: thematic spine for a browser action game built 
 - They are machine transcription, lightly corrected for obvious mishearings of names. **Check any line against the audio before publishing it as a verbatim quotation.**
 - Timestamps mark the start of a segment up to about 30 seconds long, so the phrase may fall slightly later. They refer to the RSS audio file.
 - The transcript has no speaker labels. Speaker names are **my attribution from context**. "?" marks an uncertain one.
-- The transcriber dropped short stretches (a few seconds to about 30 seconds at a time). A point missing here may still be in the audio.
+- The first pass dropped 10-20% of each episode in stretches of up to 30 seconds. I re-transcribed those stretches separately, but small losses may remain, so absence from this file is not proof that a point was never made.
 
 **Labels**
 - Everything under "Stated in source" is in the podcast. Quotes are under 25 words.
@@ -49,6 +49,11 @@ URL: https://www.theascent.io/p/dantes-inferno-ep-1-intro-and-canto-dfa
 - [AUDIO 0:00:27, Garlick] Approach it "not as a sterile academic task, but as a spiritual exercise." Holmes calls it a "fantastic examination of conscience" for Lent (1:57:14).
 - [AUDIO 0:49-0:51 and 1:54-1:56] Do not get mired in commentary or Florentine politics; what matters is that each person met is real.
 
+- [AUDIO 0:30:49, Holmes] "The turning point in reading Dante was when I realized that he wanted to save my soul."
+- [AUDIO 0:32:44, Holmes] He is "a poet who's trying to move the heart," with his knowledge in service of that.
+- [AUDIO 0:27:34, Holmes] *Commedia* means a story that "begins with trouble and ends happily."
+- [AUDIO 1:53:42, Garlick] Relativism "tends to rob us of our courage," since nothing is then worth dying for. Dante has a prophet's courage.
+
 **Love is the architecture of everything, hell included**
 - [AUDIO 0:00:00, Garlick] "It is love that moves all things, and it is even love that gives structure to hell."
 - [AUDIO 0:14:40, Holmes] The whole Comedy is built on love lost, love had imperfectly, or love finally possessed.
@@ -80,6 +85,8 @@ URL: https://www.theascent.io/p/dantes-inferno-ep-1-intro-and-canto-dfa
 - [AUDIO 1:12:05-1:14:01, Holmes] He sees a sunlit hill and thinks he can simply climb out. Three beasts block him, and the she-wolf takes away his last hope.
 - [AUDIO 1:16:14-1:19:26] Two readings of the beasts: 1 John's lust, avarice and pride; or the three regions of hell (she-wolf = incontinence, lion = violence, leopard = fraud). Garlick leans to the second.
 - [AUDIO 1:20:51-1:21:21, Holmes] The Pilgrim is stopped hardest by the wolf, which suggests that ordinary, uncontrolled desire is his real problem.
+- [AUDIO 0:59:18, Holmes] "Found myself" means he had been out of himself: "Not only have I lost the path. I lost me."
+- [AUDIO 1:14:30, Garlick] Three places foreshadow the three canticles: dark wood (hell), slope (purgatory), sunlit height (paradise).
 - [AUDIO 1:15:46, Garlick] Canto 1 introduces the whole Comedy, which is why *Inferno* has 34 cantos and the others 33.
 
 **Virgil**
@@ -124,6 +131,7 @@ URL: https://www.theascent.io/p/dantes-inferno-ep-2-cantos-2-5-with-486
 - [AUDIO 0:56:34, Frey?] It is "a blank banner."
 - [AUDIO 0:51:33-0:53:24, Frey] They never made the basic choice for or against God. This cuts against the modern praise of never committing.
 - [AUDIO 0:58-1:01] The "great refusal": Pilate (the safe answer) or Pope Celestine V, a canonised saint. Garlick stresses that Dante leaves him unnamed; the point is to make us examine the act.
+- [AUDIO 1:05:52-1:06:19, Wilson] His collapse at the river is a different faint from Canto 5: here he shuts the world out so as not to decide, sharing the sin of the undecided.
 - [AUDIO 1:04:54, Garlick, with a guest] At the river the damned curse God, parents and the whole human race. "They blame everyone but themselves."
 
 **Contrapasso (the core teaching device)**
@@ -145,7 +153,7 @@ URL: https://www.theascent.io/p/dantes-inferno-ep-2-cantos-2-5-with-486
 - [AUDIO 1:17:40, Garlick] The lustful are "battered about for all eternity as they allowed their soul to be battered about by their passions."
 - [AUDIO 1:20-1:21:13, Wilson] Listen to how sinners talk. Francesca makes "love" the subject of every sentence and gives up her own agency. Beatrice also says love moved her, but hers is the real one.
 - [AUDIO 1:22:10-1:22:56, Wilson] They set the sin up in advance. "At any moment, you could get out of the room with your brother-in-law and stop reading Lancelot."
-- [NOTES; AUDIO 1:23:22-1:24:11, Wilson] "That day we read no further" inverts Augustine, who read Scripture and stopped because he was converted.
+- [NOTES; AUDIO 1:23:22-1:24:11, Wilson] Her line about reading no further that day inverts Augustine, who read Scripture and stopped because he was converted.
 - [AUDIO 1:23, Wilson] Being never parted from Paolo is ambiguous: comfort, or part of the punishment? Garlick notes that Paolo only weeps.
 - [AUDIO 1:24:40, Frey; NOTES] Dante the love poet faints because "my poetry could have been" the cause of someone's undoing.
 - [AUDIO 1:27:03-1:28:20, Frey] They lacked "that inner fortress of temperance" and were literally swept away.
@@ -155,6 +163,7 @@ URL: https://www.theascent.io/p/dantes-inferno-ep-2-cantos-2-5-with-486
 - [AUDIO 1:29:43-1:30:42, Wilson] Read hell as a **bestiary**: birds in Canto 5, then ever more savage beasts lower down.
 
 **Do not stop at the *Inferno***
+- [AUDIO 1:36:19, Wilson] The poem strips you to a "bestial core" where you see yourself as the worst of sinners. "You shouldn't stop there. That's a horrible place to stop."
 - [AUDIO 0:47:31-0:47:54, Wilson] "Can you imagine the Christian story if it ended on Good Friday?"
 - [AUDIO 1:35:52-1:36:43, Wilson] *Inferno* dehumanises, *Purgatorio* rehumanises, *Paradiso* takes you beyond the human.
 - [AUDIO 1:37:40, Frey] In every canto ask: **"How is this a poem of love?"**
@@ -182,6 +191,7 @@ URL: https://www.theascent.io/p/dantes-inferno-ep-3-cantos-6-11-with-869
 - [AUDIO 0:21:10-0:22:32, Baxter] Party excess is "a parody of bliss," a counterfeit of the "sober inebriation" of holiness.
 - [NOTES] Cerberus prefigures Lucifer: "another infernal distortion of the Trinity."
 - [NOTES; AUDIO 0:23:28-0:24:46] After the Last Judgment, souls get their bodies back and their pain becomes "more perfect."
+- [AUDIO 0:20:13-0:20:43, Baxter] Virgil throws Cerberus slime, not honey cakes. Gluttony is shown as "a delight in the irrational."
 
 **Canto 7: hoarders, wasters and Fortune**
 - [NOTES] They roll weights and crash together shouting "Why hoard?" and "Why waste?" The circle looks like "a giant broken wheel."
@@ -190,6 +200,9 @@ URL: https://www.theascent.io/p/dantes-inferno-ep-3-cantos-6-11-with-869
 - [AUDIO 0:33:02, Baxter] Hell as a "sad, pathetic, dramatically ironic play which everyone but them can see."
 - [AUDIO 0:34:45-0:41:01] Dante turns Boethius's fickle Lady Fortune into an angel of Providence, giddy like a girl scattering petals.
 - [AUDIO 0:38:49-0:39:38, Baxter] Some goods (love, virtue, truth) grow when shared: "when divided are multiplied."
+- [AUDIO 0:28:46, Baxter] The two crowds clash "like a presidential election which never ends."
+- [AUDIO 0:30:52] On the boulders: "Oh, you like stuff that comes from the earth, do you? Here's a huge lump of it."
+- [AUDIO 0:38:21] They "refused to think iconically": they never saw goods as signs pointing past themselves.
 
 **Cantos 7-8: Styx, wrath and acedia**
 - [NOTES; AUDIO 0:45:20-0:46:43] The wrathful tear at each other; the sullen gurgle beneath. Garlick reads the submerged as acedia, "a cooling of the love."
@@ -200,6 +213,9 @@ URL: https://www.theascent.io/p/dantes-inferno-ep-3-cantos-6-11-with-869
 - [AUDIO 0:55-0:57, Baxter] **Filippo Argenti**: Virgil praises Dante's indignation. Baxter calls this passing one "unit quiz," a needed virtue but not the last one, and not all of the rest can come from Virgil.
 - [AUDIO 0:58:52-1:00:18, Garlick] Dante the Poet, writing after Paradise, still thanks God for this sight. It is meant to unsettle us: will aligning with justice.
 - [AUDIO 1:01:11-1:01:41, Baxter] A soul needs righteous indignation: "Not just to not do bad things, but to loathe it."
+- [AUDIO 0:46:43] The Styx starts as a small spring and becomes a swamp, an image of how anger grows.
+- [AUDIO 0:49:34; 0:53:52] The "cleanness of our anger is hard to keep"; clean anger is "a very rare experience."
+- [AUDIO 0:55:17] Early commentators say Argenti's family took Dante's Florentine property after his exile.
 
 **Canto 9: gates of Dis (Baxter's favourite canto)**
 - [AUDIO 1:04:50-1:05:20, Garlick] Virgil's rebukes have worked so far. Here they fail: **reason cannot finish the journey** and must wait for grace.
@@ -217,6 +233,7 @@ URL: https://www.theascent.io/p/dantes-inferno-ep-3-cantos-6-11-with-869
 - [AUDIO 1:24:01-1:25:27, Baxter, offered as a hypothesis] Ideologues surgically remove their doubts, a violence against one's own mind, which may be why heresy borders the violent.
 - [AUDIO 1:26:22-1:27:15, Garlick] The damned see the future and not the present; when time ends they will know nothing.
 - [AUDIO 1:28-1:37] Guelphs (Pope, new money, France) and Ghibellines (Emperor, old nobility) as "two huge tectonic plates." Baxter: Dante leans imperial and wants an evangelically poor papacy.
+- [AUDIO 1:22:35, Garlick] The question put to the living: you say you believe the soul is immortal, "but do you actually live your life like it?"
 
 **Canto 11: the map**
 - [AUDIO 1:38:02-1:39:22] Incontinence (she-wolf), violence (lion), fraud (leopard); Dis divides upper from lower hell.
@@ -224,6 +241,7 @@ URL: https://www.theascent.io/p/dantes-inferno-ep-3-cantos-6-11-with-869
 - [AUDIO 1:43:04-1:45:06, Baxter] Why fraud is worst: we are "icon-making and icon-loving animals." A thug fools nobody, but a liar robs people of truth without their knowing.
 - [AUDIO 1:50:08-1:50:37, Garlick] Christ is the truth, so a lie is uniquely opposed to him. "When I speak a lie, I divorce another intellect from reality."
 - [AUDIO 1:46:28-1:47:24, Baxter] Dante thinks like a knight: "a knight declares battle and fights in the open."
+- [AUDIO 1:15:35, Garlick] Evil is a privation, as darkness is of light and cold is of heat.
 
 **What the *Inferno* does**
 - [AUDIO 1:51:59-1:52:26, Baxter] "Inferno is the act of discreation": it melts the soul down so it can be remade. Dante has "to use the rock hammer first."
@@ -288,3 +306,314 @@ URL: https://www.theascent.io/p/dantes-inferno-ep-4-cantos-12-17-816
 - Cantos 15-16 treat a real identity group's intimacy as sin. The hosts put the weight on Brunetto, the misjudged race and sterile fame; a game could do likewise.
 
 ---
+## 6. Episode 5: Cantos 18-25, with Noah Tyler and Gabriel Blanchard
+URL: https://www.theascent.io/p/dantes-inferno-ep-5-cantos-18-25-f8d
+
+### Stated in source
+**Why fraud is worse than violence**
+- [NOTES] "The corruption of the best is the worst." Fraud corrupts "what makes us uniquely human: reason." It is "a disorder of what is most divine in us."
+- [NOTES] The worst fraud betrays natural bonds: family, country, guests, benefactors.
+- [AUDIO 0:17:06, Tyler] This inverts the usual Christian instinct that lust is worst.
+- [AUDIO 0:32:42-0:33:30, Garlick] Christ is the Word, so "to lie is a very anti-Christ act."
+- [AUDIO 0:23:13-0:23:43] Lust is "a crime of passion"; seduction is "a calculating crime."
+- [AUDIO 0:30:04, Garlick] Dante is not writing eschatology: "each" contrapasso "is supposed to be pedagogical."
+
+**Canto 18: panders, seducers, flatterers**
+- [NOTES] Horned devils whip two files of naked souls walking in opposite directions. Unlike Francesca, these acted with malice.
+- [AUDIO 0:22:44, Blanchard] The go-between Galehaut, named in Francesca's story, already hints at this ditch.
+- [AUDIO 0:34:26, Tyler] Their nakedness is the real punishment: the smooth persona is stripped off and they cannot cover themselves.
+- [AUDIO 0:37:09-0:37:39, Blanchard, after Charles Williams] Thais fakes the language of love, "taking something that could have been real and making it fake."
+- [AUDIO 0:39:05-0:40:24, Garlick] **Lying is "contraceptive speech"**: words are meant to pass on reality, and a lie fits your neighbour's mind to something unreal.
+- [AUDIO 0:40:24-0:40:54, Garlick] Mutual flattery builds whole cultures of incompetence.
+- [AUDIO 0:42:13-0:43:36, Tyler] Euphemism and atrocity: he cites Arendt on "resettlement."
+- [AUDIO 0:38:10, Garlick] The flattery punished here intends to deceive. Politely praising a friend's bad dress is not the sin.
+
+**Canto 19: simony**
+- [AUDIO 0:49:08-0:50:04, Garlick] They "pocketed" money for holy things, so they are pocketed in rock head down, pope stacked on pope.
+- [AUDIO 0:51:32, Garlick] The upside-down man is a "satanic perversion of man."
+- [AUDIO 0:47:45-0:48:40; 1:02:37] Garlick: watch for tirades. Poet and Pilgrim both rage here.
+- [AUDIO 0:55:40; 1:03:50-1:04:20] Emperor and Pope are two lights for the pilgrim; Dante blames papal wealth and temporal power.
+- [AUDIO 0:59:00-0:59:25, Garlick] When a sin seems to have vanished, it is often everywhere and no longer noticed.
+- [AUDIO 0:51:02, Blanchard] The holes recall the Florentine baptistery font, so the punishment is "an anti-Baptism."
+- [AUDIO 0:53:57, Garlick] Dante is no proto-liberal: he wants two powers, temporal and spiritual, each in its own place.
+
+**Canto 20: diviners**
+- [AUDIO 1:08:12-1:08:41, Garlick] They claimed to see ahead, and now walk with heads twisted backwards.
+- [AUDIO 1:16:02-1:16:52, Garlick] The digression on Mantua may clear Virgil of his medieval name as a magician.
+- [AUDIO 1:06:47-1:07:14] Tears run down the backs of the twisted bodies: "It's body horror." None of them can speak.
+- [AUDIO 1:15:36-1:17:48, Garlick] Virgil's own reputation is at stake: Eclogue IV was read as an unwitting prophecy of Christ, and the *Aeneid* as a magic book.
+- [AUDIO 1:20:37-1:21:03, Garlick] Virgil keeps telling the time by a moon nobody in Hell can see. Reading: it is now about the start of Holy Saturday.
+
+**Cantos 21-22: barrators and the Malebranche**
+- [AUDIO 1:23:16, Garlick] Graft is simony's counterpart in civil office.
+- [AUDIO 1:25:40; 1:27:04] They admit they find this contrapasso hard; "sticky fingers" is one guess.
+- [AUDIO 1:29:51-1:30:45, Blanchard] The first true demons appear in fraud, being themselves "perverted intellect."
+- [AUDIO 1:31:15-1:32:41, Blanchard] **Demons are ridiculous on purpose.** Evil is "not just a bad choice," it is "an incorrect choice"; demons do not deserve solemn respect.
+- [AUDIO 1:31:45, Blanchard] "Loving God" is the point, which is "not the same thing as hating evil."
+- [AUDIO 1:34:01-1:34:31; 1:35:26] **Role reversal**: Dante distrusts the demons and Virgil trusts them. Humanism without faith tends "to underestimate and be baffled by the deliberate will to evil."
+- [AUDIO 1:36:54, Garlick] The bridge out is broken, and has been since Christ harrowed Hell. That is the need the demons exploit.
+- [AUDIO 1:37:52-1:38:48, Garlick] A captured grafter (Ciampolo; not named in the talk) swindles the demons and dives back into the tar, still practising his sin.
+- [AUDIO 1:36:25, Tyler] Are they in danger or "invincible like Mario when he's flashing"? The poem keeps you guessing.
+- [AUDIO 1:40:48-1:41:18, Blanchard] Do not make deals with evil, and if you made one, "don't keep it."
+- [AUDIO 1:27:34, Garlick] The demons act like cooks' helpers, forking the meat back down into the stew.
+- [AUDIO 1:33:11-1:33:38, Garlick] **Every character near a sin catches it.** At Styx boatman, damned, Virgil and angel are all angry; in the ditch of graft, a crooked deal is struck.
+
+**Canto 23: hypocrites and Caiaphas**
+- [AUDIO 1:42:45-1:43:32, Garlick] They wear crushing cloaks and trample Caiaphas, who is crucified to the ground: a punishment of his own.
+- [AUDIO 1:45:31-1:47:47] Virgil is astonished at the sight. Garlick: human reason has come "to its edge."
+
+**Cantos 24-25: thieves**
+- [AUDIO 1:52:13-1:52:43] They dwell on Virgil's call to get up (Canto 24): no one wins fame lying in bed, and "a longer stair" awaits.
+- [AUDIO 1:55:05-1:55:35, Blanchard?] Dante answers by faking more breath than he has: "a very human character."
+- [AUDIO 1:56:04, Blanchard] Anything we can mock in the Pilgrim was put there by the Poet.
+- [AUDIO 2:01:38-2:03:29, Blanchard] Dignity drains away as you go down: Farinata is grand, Capaneus still has "a certain grandeur," Vanni Fucci is just nasty.
+- [AUDIO 2:07:24-2:09:48] Theft erases the line between mine and yours, so thieves' very bodies are stolen and merged. Blanchard ties this to Roman law, where property extends the person.
+- [AUDIO 2:12:41, Blanchard] Dante hated Boniface VIII and still wrote of his capture as Christ taken captive again. Poetic justice, not spite.
+- [AUDIO 2:06:24, Garlick] One thief is bitten, then he and the snake step apart and swap forms: snake becomes man, man becomes snake.
+- [AUDIO 2:14:09] Dante spares neither friends nor teacher in Hell, and puts Ghibelline opponents in Purgatory.
+
+### Inference (mine)
+- The loss of dignity by depth gives an enemy-design curve: noble duellists above, squalid things below.
+- The Malebranche are the natural place for comedy, and for Virgil to be wrong while the player's instinct is right.
+- Shape-shifting thieves who steal the player's form or gear follow the podcast's reading.
+
+---
+
+## 7. Episode 6: Cantos 26-31, with Dr. Donald Prudlo
+URL: https://www.theascent.io/p/dantes-inferno-ep-6-cantos-26-31-901
+
+### Stated in source
+**Hell as an act of love**
+- [AUDIO 0:14:47-0:15:15, Prudlo] What shocks his students most: "the entirety of hell is an act of love."
+- [AUDIO 0:15:15, Prudlo] God "reluctantly consents" to let each sinner remain forever with what they loved. Paolo and Francesca wanted to be together: "Well, they got it."
+- [AUDIO 0:16:14-0:16:41, Garlick] Some readers think certain souls have "conquered hell." That is a misreading: they are still fixed on what they loved.
+- [AUDIO 0:18:03, Garlick, citing Musa] Modern commentators "are often seduced by the arguments of the damned."
+- [AUDIO 0:37:15-0:37:45, Garlick] The damned keep asking for news of earth, because reputation there is the only glory they have.
+- [AUDIO 0:38:10-0:38:37, Prudlo] The will is fixed at death: the damned follow "the will that they pursued in life," forever.
+- [AUDIO 0:14:20-0:14:47, Prudlo] The travellers nearly always turn left, the sinister side. He can think of only two right turns.
+
+**Order of sins: the common good**
+- [AUDIO 0:11:58-0:12:56, Prudlo] Graft is "a sort of secular simony." It outranks simony because it does wider harm to the community.
+- [AUDIO 1:34:09, Garlick] "Sin is never private." See Canto 30 below.
+
+**Canto 26: Ulysses**
+- [NOTES] Deceivers burn in "tongues of flame just as their tongues in life brought forth pain and destruction."
+- [NOTES; AUDIO 0:22:51-0:24:13, Prudlo] Fire is rare in this Hell. It is the "most noble element in Dante's world," kept for those who abuse a special gift: an "anti-Pentecostal sin."
+- [NOTES; AUDIO 0:24:42, Prudlo] "Genius untethered to virtue is one of the most dangerous things that can possibly exist."
+- [AUDIO 0:24:13-0:25:11, Prudlo] Ulysses is a hero to Dante, and Dante is a Ulysses himself. He has to rein in his own genius here.
+- [AUDIO 0:26:34, Garlick] Not wife, son or father can hold him: "It's the quest for knowledge that governs all." Garlick thinks Dante, without Homer's text, read Odysseus rightly.
+- [AUDIO 0:28:30, Garlick] The Sirens' song in Homer was also an offer of knowledge.
+- [NOTES; AUDIO 0:34:55, Prudlo] The Pillars of Hercules mark "the limits of human reason unaided by grace." **Ulysses tries for Mount Purgatory without God and drowns; Dante will reach it with grace.**
+- [NOTES; AUDIO 0:30:21, Prudlo] Ulysses is "the anti-Aeneas": one leaves his family, the other carries his out of the fire.
+- [NOTES; AUDIO 0:31:16-0:32:06, Prudlo] The Trojan Horse is the "original sin" of the Roman story, and a happy fault, since Troy's fall leads to Rome.
+- [AUDIO 0:30:48, Prudlo] He is formally condemned for the Horse, for luring Achilles to war and for the Palladium theft, not for his voyage.
+- [AUDIO 0:35:20-0:36:18] Modern people reject the idea of knowledge one should not seize. Bacon's title page shows a ship passing the Pillars.
+- [NOTES, footnote] The sin may be better called deception or evil rhetoric than "evil counsel."
+
+**Canto 27: Guido da Montefeltro**
+- [NOTES] Guido trusts the pope's "fraudulent absolution," given before the sin, and never repents.
+- [AUDIO 0:39:34, Garlick] "A beautiful but haunting image": St. Francis comes for Guido's soul and a demon takes it instead.
+- [AUDIO 0:43:42-0:44:08, Prudlo] "The devil knows logic": you cannot repent of a sin while willing it.
+- [AUDIO 0:44:34-0:45:02, Garlick] The false counsellor is himself undone by false counsel.
+- [AUDIO 0:50:30-0:51:29, Prudlo] Order matters: contrition, confession, satisfaction. Dante's own conversion advances "through seeing these false conversions."
+- [AUDIO 0:47:24-0:49:43] Guido speaks only because he thinks no one returns to earth. Dante does not correct him; they leave open whether that is a fault.
+
+**Canto 28: sowers of discord**
+- [AUDIO 0:51:59-0:52:55] They tore a body, so a demon hacks their bodies, they heal as they circle, and are hacked again. The only place the poem uses the word *contrapasso*.
+- [AUDIO 0:54:19-0:55:40, Prudlo] Aquinas ranks heresy worse than schism. Dante reverses it: schism sins against charity, and unity is, with love, a main theme of the poem.
+- [AUDIO 0:56:06, Garlick] From John 17: "our unity is a sign of our love."
+- [AUDIO 0:58:34-0:59:30, Prudlo] Dante loves Florence, Church and Empire as circles of unity that make liberty possible.
+- [AUDIO 1:04:18-1:08:27, Prudlo] On Muhammad: this is "the least politically correct canto." Medieval Christians often saw Islam as a Christian schism; Ali's place shows Dante knew of the Sunni-Shia split.
+- [AUDIO 1:12:58-1:13:55, Prudlo] Examples come in sets, religious, secular and local: Curio urges Caesar to civil war, Mosca starts Florence's feud.
+
+**Cantos 29-30: falsifiers**
+- [AUDIO 1:12:34-1:15:20, Prudlo] Dante's kinsman Geri died unavenged. Dante feels the pull of vendetta: "he's our evil, terrible, horrible man." A struggle of conscience about loving family rightly.
+- [AUDIO 1:17:06-1:17:35, Prudlo] Vengeance belongs to God; we can hardly take it without disorder.
+- [AUDIO 1:18:34, Prudlo] Their disease is "a spiritual leprosy": "you eventually start to convince yourself of your own lies."
+- [AUDIO 1:19:31, Garlick] Master Adamo the counterfeiter "becomes a counterfeit of himself." Swollen and thirsty, he cannot move an inch.
+- [AUDIO 1:32:45-1:33:41, Prudlo] Counterfeiting "destroys the social trust." He compares inflation.
+- [AUDIO 1:34:39-1:35:08, Prudlo] "Every sin hurts not only the person involved, but has ripples out."
+- [AUDIO 1:21:22-1:23:17] Alchemy as grasping power over nature; they connect it to Faust and modern technology.
+- [AUDIO 1:24:43-1:25:11, Prudlo] Movement slows toward the bottom, because God is the first mover and the pit is farthest from him.
+- [AUDIO 1:25:40, Prudlo] Only man can look up to God or down to the beast. Sin makes us beast-like.
+- [AUDIO 1:26:08-1:27:04, Prudlo] The verse gets rougher on purpose, and order is harder to see.
+- [AUDIO 1:36:08-1:39:17] **Virgil rebukes Dante for enjoying the insult match** between Adamo and Sinon. Prudlo: people "love to watch the flame wars on the internet"; it is base and beneath him.
+
+**Canto 31: the giants**
+- [AUDIO 1:40:46, Prudlo] The giants are "a guard of dishonor around Lucifer."
+- [AUDIO 1:41:15-1:42:40, Prudlo] Titans, Nephilim, Goliath and Nimrod are woven together. They look like the family towers of Italian cities, symbols of pride.
+- [AUDIO 1:42:40, Prudlo] Theirs is "an arrogance that is impotent": sunk to the waist, barely able to move.
+- [AUDIO 1:43:39, Garlick] Nimrod, builder of Babel, babbles. He understands no one and no one understands him.
+- [AUDIO 1:44:05-1:45:53, Garlick] Titans who fought Zeus are "pagan analogues to the demons that rebelled against God."
+- [AUDIO 1:45:53-1:46:52, Prudlo] The Greek gods themselves are absent; only their servants and monsters remain in Hell.
+- [AUDIO 1:50:46, Garlick] Not a claim about what happens in Hell but "a moral lesson": what does the soul desire, and what does sin turn it into?
+- [AUDIO 1:52:37-1:53:07, Prudlo] What to expect next: cold and stillness. Lucifer is huge and "utterly powerless."
+
+### Inference (mine)
+- Ulysses is the poem's dark mirror for the player: skill and curiosity without grace. A playable last voyage would suit an adventure game better than a boss fight.
+- The Adamo-Sinon rebuke could turn on the player: linger to watch the brawl and Virgil speaks up.
+- **Handle with care**: the podcast itself flags the Muhammad passage as liable to cause upset. Mosca, Curio and Bertran de Born carry the same teaching without depicting him.
+
+---
+
+## 8. Episode 7: Cantos 32-34, with Evan Amato
+URL: https://www.theascent.io/p/dantes-inferno-ep-7-cantos-32-34-e9f
+
+### Stated in source
+**Why ice, not fire**
+- [NOTES; AUDIO 0:16:58-0:18:25, Garlick] God moves everything by love (Aristotle's Unmoved Mover). The pit farthest from him is "a type of anti-movement and anti-love."
+- [NOTES] "A fitting pit to a hell structured according to love."
+- [AUDIO 0:15:33-0:16:30, Amato] They are "frozen in their own sin" and past redemption. What does not move is dead.
+- [NOTES; AUDIO 0:18:25-0:18:55, Garlick] Evil is privation. Cold is only missing heat, as evil is only missing good.
+- [AUDIO 0:19:51-0:20:19, Amato] Ordinary speech knows this already: a warm home, a burning heart.
+- [AUDIO 0:21:39-0:22:31, Amato] Contrast at the top of Purgatory: Dante will not enter the wall of fire until told Beatrice is beyond it. Love moves him where argument fails.
+
+**Canto 32: Caina and Antenora**
+- [AUDIO 0:12:44-0:13:13, Garlick] A new call to the Muses tells the reader this part matters.
+- [NOTES, footnote] Four zones, each frozen deeper: Caina, Antenora, Tolomea (faces upward), Judecca (wholly under).
+- [AUDIO 0:27:16-0:27:44, Amato] Treachery is betraying "someone who held you in their trust."
+- [AUDIO 0:24:51-0:25:20, Garlick] The bond of love was natural and already there. That is what makes the betrayal depraved.
+- [NOTES; AUDIO 0:36:42-0:38:36, Garlick] Betraying country ranks below betraying family because the family exists for the common good, as a leg does for a chair.
+- [AUDIO 0:33:24, Garlick] Antenora is named for Antenor, who helped the Greeks steal Troy's sacred image.
+- [AUDIO 0:40:03-0:44:19] **Dante tears out a frozen sinner's hair** (Bocca; name not given in the talk). They call it better than his early pity, but "an imperfect maturity."
+- [AUDIO 0:43:21, Garlick] His one lesson for modern readers: "your pity has to align to the divine." False pity breeds "a certain false love."
+- [AUDIO 0:44:49-0:46:43, Amato] There is a good pity too, which defuses wrath by asking what a person is going through.
+
+**Hell and mercy**
+- [NOTES] "How is hell an act of mercy?" A finite creature could not bear what sin against infinite good deserves: "All of hell is tempered by mercy."
+- [AUDIO 0:47:12-0:47:41, Amato] The gate names justice, power, wisdom and "primal love" as hell's makers: "Not wrath."
+
+**Canto 33: Ugolino, Fra Alberigo**
+- [AUDIO 0:50:04-0:50:28, Garlick] "The most unsettling story in the entire Inferno." He had to put the book down and go outside.
+- [AUDIO 0:51:55-0:52:22, Amato] Ugolino is "both victim and the sinner"; Dante makes us feel horror and pity together.
+- [AUDIO 0:53:50-0:54:49] Dante gives the sons childlike words, though Garlick, citing Esolen, says they were adults.
+- [AUDIO 0:54:49-0:55:43; 1:02:22-1:05:18] **"Then hunger did what sorrow could not do"** is ambiguous on purpose: cannibalism, or simply that hunger killed him. Garlick leans to the first; Amato defends both.
+- [AUDIO 0:56:39-0:57:38, Amato] The Italian word for hunger is *digiuno*, fasting: a religious word turned brutal.
+- [AUDIO 1:00:04-1:00:58, Garlick] He had days to repent, with the results of his sin around him, and sank into hatred instead. In Purgatory one last cry to Mary is enough.
+- [AUDIO 1:07:41-1:09:28] Tolomea: betrayal of guests, the crime behind Paris, Tantalus and Atreus.
+- [AUDIO 1:11:27-1:13:17] **Fra Alberigo: the soul falls to hell at once and a demon runs the body on earth.** Garlick traces it to Satan entering Judas and calls it "Catholic folklore," not doctrine.
+- [AUDIO 1:16:36-1:17:32; 1:18:57, Garlick] Dante promises to clear Alberigo's eyes and does not. "He betrays the betrayer." Again an imperfect growth.
+
+**Canto 34: Satan**
+- [NOTES] Shades in Judecca look like "straws worked into glass." Nobody speaks.
+- [AUDIO 1:24:14-1:24:43, Amato] Not Milton's rebel but "a frozen, weeping, pathetic figure." He does not rule hell; he is its "greatest prisoner."
+- [AUDIO 1:24:43-1:25:13, Amato] **Dante avoids a "great final boss battle" and dialogue because it would give Satan "too much credit."**
+- [AUDIO 1:25:42-1:26:10, Garlick] "The father of lies has been silenced." Speech decays all the way down, through Nimrod, to this.
+- [NOTES; AUDIO 1:27:37-1:28:35, Garlick] His beating wings make the wind that freezes everyone, himself included. "He's flapping his wings, but he doesn't go anywhere."
+- [NOTES; AUDIO 1:26:38-1:27:37] Three faces, red, yellow and black: an anti-Trinity. Musa suggests ignorance, impotence and hatred; Garlick mentions the races of humanity.
+- [AUDIO 1:28:35, Garlick] Robbed of majesty: "this is not worth rebellion."
+- [NOTES; AUDIO 1:29:04-1:33:50] Judas, Brutus and Cassius: betrayal of Church and of Empire, spiritual and temporal order.
+- [AUDIO 1:33:50-1:35:17, Garlick] Judas's kicking legs recall the simonists, since he sold Christ. Satan's own legs stick up the same way at the end.
+- [AUDIO 1:35:47-1:36:45, Amato] Traitors justify themselves with abstractions: "the poor," "the people."
+
+**The way out**
+- [NOTES] They climb down Satan's body, pass the centre of the earth, and come up to the stars.
+- [AUDIO 1:37:44-1:38:13, Garlick] Satan's fall pushed up Mount Purgatory, so his fall gives us the means of ascent.
+- [AUDIO 1:38:39-1:39:38, Amato] All three canticles end on "the stars." To see them **again** recalls the dark wood: a return, but as "a changed person."
+- [AUDIO 1:18:02-1:18:29, Garlick] "There is a certain danger in just reading the Inferno." Dante has seen sin and has not yet been purged.
+
+### Inference (mine)
+- The podcast argues directly against a Satan boss fight. The ending it supports is silence, scale, a pitiful giant, and a climb down his body with the world turning over.
+- Alberigo offers a twist the game can use earlier: someone met alive on earth whose soul is already below.
+- Hair-pulling and the broken promise could be player choices that the game neither rewards nor condemns, with the podcast's "imperfect maturity" as Virgil's or the narrator's comment.
+
+---
+
+## 9. Other free Dante material from the show
+
+**"Lying as Contraceptive Speech: Lessons from Dante's Inferno"** (2025-04-22, 2:16, free; Garlick with Sean Berube and Shannon of Catholic Frequency; notes read, first-pass transcript read in full, small losses possible) https://www.theascent.io/p/lying-as-contraceptive-speech-lessons-b25
+- [NOTES] Master Adamo: "He blurred the lines of reality in life and now he lays blurred."
+- [AUDIO 0:04:20-0:05:40, Garlick] Fraud abuses "that which is highest in man," his intellect. Lucifer is the pattern: highest creature, worst fall.
+- [AUDIO 0:09:01-0:09:28] A guest links Solzhenitsyn: refusing to say the lie is where resistance to evil begins.
+- [AUDIO 0:11:11-0:12:08] The *Inferno* as an "antidote": not staring in horror, but learning to hate the evil inside oneself before Purgatory.
+- [AUDIO 0:26:07-0:26:36, Garlick] To act against reason is to act against one's own humanity.
+- [AUDIO 0:47:12-0:47:41, Garlick] The mind hungers for truth. A lie is like "anti-food": it warps the appetite itself.
+- [AUDIO 0:51:56-0:52:24, Garlick] "When we try to become God, we will create hell for ourselves."
+- [AUDIO 1:06:39, Garlick] If speech exists to tell the truth, "then lying is contraceptive speech." It is sterile and cuts the hearer off from reality.
+- [AUDIO 1:56:10-1:58:31, Garlick] **Satan's silence is "a subtle statement of hope."** The voice that spun the lies between man and God can no longer make a sound.
+- [AUDIO 1:55:14-1:56:35, Garlick] Satan is a giant demon because he completes both rebellions, the Titans' and the angels'.
+- [AUDIO 2:13:59-2:14:28, Garlick] Against scruples: the lies in circles eight and nine are malicious, not failures of nerve.
+- Much of the talk is the speakers' criticism of political liberalism, marriage law and gender. It is their argument built on Dante, not a reading of the poem, and I have left it out.
+
+**"How to Read the Bible like St. Thomas Aquinas and Dante"** (2025-04-29; Thomas Lackey, Adam Minihan; free notes read, audio not transcribed) https://www.theascent.io/p/how-to-read-the-bible-like-st-thomas-d79
+- The four senses, Dante's letter to Cangrande, and the Exodus example, as in Episode 1.
+
+**"Why Your Soul Needs Dante's Purgatorio"** (2026-02-10, free, read)
+- "Hell wins our attention"; "the canticle that will save your soul is Purgatorio."
+- Suffering in hell has no purpose for the sufferer; in Purgatory it does.
+- The Christian life is more than avoiding sin. It is being shaped to Christ.
+
+**Purgatorio episodes, free notes** (Intro with Baxter, 2026-02-10, https://www.theascent.io/p/introduction-to-dantes-purgatorio-26d ; Cantos 1-5 with Prudlo, 2026-02-17, https://www.theascent.io/p/purgatorio-ante-purgatory-cantos-3e7)
+- The shift from *Inferno* is likened to going from "heavy metal to Schubert": Easter dawn, Cato on the shore, stars as hope.
+- The reed that regrows when picked is set against the broken plants of the suicides. Useful for an epilogue.
+
+---
+
+## 10. Strongest recurring teachings
+
+Ranking is my judgement, by how often and how firmly the hosts return to each point. Each is stated in the episodes listed.
+
+1. **Hell is structured by love.** Every soul loves something wrongly; ask "What is being loved here?" Ep1 0:00:00, 0:25:28; Ep2 1:37:40; Ep6 0:14:47; Ep7 notes and 0:18:25.
+2. **Contrapasso teaches.** The punishment is the sin unmasked, and the damned get what they wanted. Ep2 notes, 0:54:47; Ep4 1:22:23 ("You do become what you pursue"); Ep5 0:30:04; Ep6 0:15:15.
+3. **It is about your soul, not hell's geography or Dante's grudges.** Ep1 notes; Ep4 1:13:38; Ep6 1:50:46; Ep7 1:13:44.
+4. **Pity is the Pilgrim's test.** Follow it from fainting for Francesca (Ep2 notes), to Argenti (Ep3 0:55), to tearing hair (Ep7 0:40-0:44). The growth is real and unfinished.
+5. **The damned are unreliable narrators.** They blame everyone else and still practise their sin. "Conquered hell" is always a misreading: Francesca (Ep2 1:33:29), Farinata (Ep3 1:22:08), Capaneus (Ep4 0:56:35), Ulysses (Ep6 0:16-0:18).
+6. **Reason is a true guide with a limit; grace finishes the journey.** Ep2 0:27:07; Ep3 1:04:50 (Dis); Ep5 1:34-1:35 (the demons' deal), 1:47 (Caiaphas); Ep6 0:34:55 (Ulysses).
+7. **Fraud is worst because it corrupts the highest gift.** Ep3 1:43-1:50; Ep5 notes, 0:39:05; Ep6 1:33; Lying talk 0:04, 1:06.
+8. **Evil is a lack: cold, still, ridiculous, less real.** Ep3 1:15:35; Ep5 1:31-1:32; Ep7 0:18:25, 1:24:14. Satan is mute, and that is a sign of hope (Lying talk 1:56-1:58).
+9. **Sin turns people into beasts and drains dignity with depth.** Ep1 notes; Ep2 1:29:43; Ep4 0:19:03; Ep5 2:01-2:03; Ep6 1:25:40.
+10. **Sin is never private.** It breaks trust and the common good. Ep1 0:42:20; Ep6 0:54-0:59, 1:33-1:35; Ep7 0:36:42.
+11. **The way up is the way down, and do not stop here.** Good Friday leads to Easter. Ep1 1:56:27; Ep2 0:47:31, 1:36:19; Ep3 1:12:22, 1:51:59; Ep7 1:18:02, 1:38:39.
+12. **Everyone near a sin catches it, the Pilgrim included.** Ep2 0:29:46; Ep3 1:13:16; Ep5 1:33:11, 1:40:48.
+13. **The damned care only for earthly name and news.** Ep3 1:18:24; Ep4 1:15:58; Ep6 0:37:15.
+
+**Where the guests differ or hedge** (do not present as settled): the three beasts (Ep1), the "great refusal" (Ep2), hell's gate inscription (Ep2), the cord (Ep4), graft's contrapasso (Ep5), whether the pain of the mad is felt (Ep6), Ugolino's hunger (Ep7), Satan's face colours (Ep7), Dante's cruelty (Ep7).
+
+---
+
+## 11. Paid, blocked or unread
+
+| Item | Status | What I read |
+|---|---|---|
+| 83 Questions and Answers on Dante's Inferno, https://www.theascent.io/p/83-questions-and-answers-on-dantes | **Paid** (36 pages, 19,000+ words) | Public preview, plus the answers the show printed free in its episode notes |
+| The Saddest Story in Hell (2026-01-31), https://www.theascent.io/p/the-saddest-story-in-hell | **Paid** | Public part, about half. On Francesca: "Do not pity the damned."; "Dante the Pilgrim fails the test." |
+| You Can Read Dante's Inferno with Ascend | **Subscriber sign-in** | 66 public words |
+| A Pagan Suicide will be the Last Soul to Enter Heaven; How to Purge Pride; Mysterious Sign at the Heart of Chivalry | **Paid** | Public previews only |
+| Patreon guide, YouTube, Apple, Spotify | Not opened | Audio came from the public RSS feed |
+| AI-written episode pages on third-party podcast sites | Seen, **not used** | Unreliable |
+| "Spiritual Harm" essays | Skipped as instructed | Covered by another agent |
+
+No human-checked transcript of any episode was found.
+
+---
+
+## 12. Coverage gaps
+
+**By canto: none is wholly missing.** Every canto from 1 to 34 falls inside an episode and gets at least some discussion. Depth varies a lot.
+
+**Thin or absent figures and scenes.** From reading the transcripts and searching them; the transcriber garbles names, so treat "absent" as "not found."
+
+| Canto | Not found or barely touched |
+|---|---|
+| 5 | The other lustful (Dido, Semiramis, Tristan) beyond a brief mention; Minos only briefly |
+| 12 | Individual tyrants and murderers beyond Attila and Alexander |
+| 13 | The two profligates by name |
+| 16 | The three Florentine nobles by name |
+| 18 | Venedico Caccianemico |
+| 21-22 | The demons' individual names; Ciampolo's name; and by the hosts' own account, a satisfying reading of the contrapasso |
+| 23 | The two Jovial Friars by name |
+| 25 | Cacus; the thieves by name |
+| 28 | Bertran de Born by name (his "contrapasso" line is discussed); Pier da Medicina |
+| 29 | The two alchemists by name |
+| 30 | Gianni Schicchi, Myrrha, Potiphar's wife |
+| 31 | Ephialtes; Antaeus lowering the travellers |
+| 32 | Caina's sinners; Bocca is discussed without his name |
+| 33 | Branca Doria by name |
+| 34 | Little on the physical climb |
+
+Names in this table are **general Dante knowledge**, used only to say what is missing. For any of these scenes the game should work from the poem itself and not credit the reading to the podcast.
+
+**Slips by speakers to correct from general Dante knowledge before use**
+- Ep7 calls Ugolino's a story "from Florence." It is Pisan.
+- Ep7 names Ptolemy XII as Pompey's betrayer. The usual identification is Ptolemy XIII.
+- Ep7's asides on parliament, the Roman Republic and modern politics are the guest's own opinions, not Dante teaching.

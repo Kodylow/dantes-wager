@@ -2,11 +2,12 @@
 import { BufferAttribute, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshSSSNodeMaterial, Sphere, Vector3 } from 'three/webgpu';
 import { breeze, clock, tread } from '../../elements/ground.ts';
 import { tsl, type N } from '../../post/nodes.ts';
+import { mx_noise_float } from '../../noise.ts';
 import { DAIS, EMPTY, H, inMeadow, LAST, looks, pol, SEAT } from '../../../levels/limbo/castle.ts';
 import type { Tick } from '../types.ts';
 import { baked, byFire, flicker, groundAt, LAMP, place, tex } from './place.ts';
 import type { Rand } from './mass.ts';
-const { attribute, cameraViewMatrix, Fn, float, mix, mx_noise_float, normalize, positionGeometry, smoothstep, varying, vec2, vec3, vec4 } = tsl;
+const { attribute, cameraViewMatrix, Fn, float, mix, normalize, positionGeometry, smoothstep, varying, vec2, vec3, vec4 } = tsl;
 
 const TILE = 4, R = 25, MOST = 5000;
 /** Three weights of the same tile: segments in a blade, share of the blades drawn, how much broader each is to fill the gaps, and between which distances from the player it is seen. */

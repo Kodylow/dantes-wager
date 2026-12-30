@@ -28,7 +28,7 @@ export class Rings {
     for (let i = 0; i < WARN; i++) {
       const s = sim.strikes[i]; if (!s) { this.who[i] = null; this.state.setXYZW(i, 0, 0, 0, 0); continue; }
       if (this.who[i] !== s) { this.who[i] = s; this.put(i, s.p.x, this.ground(sim, s.p), s.p.z, s.r); }
-      this.state.setXYZW(i, Math.min(1, s.t / s.dur), 1, s.dur, 0); any = true;
+      this.state.setXYZW(i, Math.min(1, s.t / s.dur), 1, s.dur, s.what === 'weight' ? 1 : 0); any = true;
     }
     for (let i = 0; i < BLAST; i++) { const u = (now - this.born[i]) / BLAST_LIFE, on = u >= 0 && u < 1; this.state.setXYZW(WARN + i, u, on ? 2 : 0, 0, i * 0.37); if (on) any = high = true; }
     const seal = now - this.born[BLAST], lit = this.born[BLAST] > -1e3; this.state.setXYZW(GRACE, seal, lit ? 3 : 0, 0, 0); if (lit) { any = true; high ||= seal < 4; }
@@ -45,7 +45,9 @@ export class Rings {
       // Warning: a dark burn, a hard rim at the true radius, and a front that reaches the rim exactly as the blow lands.
       const last = ramp(0.82, 1, u), front = u, fill = ramp(front.add(0.01), front.sub(0.03), r).mul(inside), veins = ramp(0.55, 0.95, n.b).mul(fill);
       const glow = line(float(1), 2.2).mul(1.6).add(line(front, 3).mul(inside).mul(1.5)).add(fill.mul(0.12)).add(ramp(0.25, 0, front.sub(r)).mul(fill).mul(0.35)).add(veins.mul(0.7)).add(inside.mul(last).mul(0.3)), shade = inside.mul(0.62).mul(last.mul(-0.6).add(1));
-      const warn = vec4(hot.mul(glow).mul(clear), shade.mul(clear));
+      // Of a body or a stone there is no fire to be seen, only the shadow it throws, which draws together and blackens as it comes.
+      const cast = ramp(mix(1.25, 1.02, u), mix(0, 0.35, u), r).mul(mix(0.2, 0.68, u.mul(u)));
+      const warn = select(seed.greaterThan(0.5), vec4(0, 0, 0, cast.mul(clear)), vec4(hot.mul(glow).mul(clear), shade.mul(clear)));
       // Blast: white for a blink, then cracks that cool from the outside in.
       const left = u.oneMinus(), wave = ramp(0.16, 0, r.sub(u.mul(6).min(1.25)).abs()).mul(ramp(0.35, 0, u)), crack = ramp(0.6, 0.85, n.b.add(r.mul(-0.12))).mul(ramp(1.12, 0.8, r)), flash = ramp(0.1, 0, u).mul(ramp(1.1, 0.6, r)), char = ramp(1.15, 0.5, r.add(n.r.sub(0.5).mul(0.5))).mul(left.mul(2).min(1)).mul(0.7);
       const blast = vec4(mix(E.accent, vec3(1, 0.9, 0.75), left.pow(4)).mul(flash.mul(2.5).add(wave.mul(1.6)).add(crack.mul(left.pow(1.5)).mul(2))).mul(clear), char.mul(clear));
@@ -61,7 +63,7 @@ export class Rings {
     m.positionNode = Fn(() => {
       const q = positionGeometry.xy, to = cameraPosition.sub(place.xyz), side = normalize(vec3(to.z, 0, to.x.negate())), blast = state.y.lessThan(2.5);
       const wide = select(blast, place.w.mul(1.5), float(1.5)), high = select(blast, place.w.mul(2.2).add(4), float(7)), on = select(state.y.greaterThan(1.5), float(1), float(0));
-      return place.xyz.add(side.mul(q.x.mul(wide)).add(vec3(0, q.y.add(0.5).mul(high), 0)).mul(on));
+      return place.xyz.sub(/* behind whoever stands in it, so that he stays the dark shape in the light */ normalize(vec3(to.x, 0, to.z)).mul(select(blast, float(0), float(1.1)))).add(side.mul(q.x.mul(wide)).add(vec3(0, q.y.add(0.5).mul(high), 0)).mul(on));
     })();
     m.colorNode = Fn(() => {
       const x = uv().x.sub(0.5).mul(2).toVar(), y = uv().y.toVar(), clear = E.clear(), n = noise().sample(vec2(x.mul(0.22).add(seed), y.mul(0.35).sub(u.mul(1.6)))).r.toVar();

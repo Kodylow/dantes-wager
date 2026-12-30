@@ -3,6 +3,7 @@ import type { GuardianSpec } from '../sim/guardians/types.ts';
 import { at, Kit, level, zone } from './kit.ts';
 import { World } from '../sim/world.ts';
 import { ARM, armAt, CENTRE, CHASM, HAUNCH_Z, TOMB, tombR, trunk } from './dis/shape.ts';
+import { HERE } from './springs.ts';
 
 /** Canto 34. No enemies: Lucifer is the ground. He is crossed, climbed down, and at his hip down becomes up.
  *
@@ -36,6 +37,7 @@ const guide = (x: number, z: number) => { const s = put('a', 'void', x, 1.95, z,
 plain(SHORE, 300); guide(3, 366); guide(-1, 334); k.go('run', 1, 0, 322); fin(3, 0, 318); k.go('run', -2, 0, 316);
 put('a', 'ice', -17, 3.4, 312, 9, 5, 5, { climb: true, yaw: 0.4 }); put('a', 'ice', 19, 5, 318, 8, 7, 7, { climb: true, yaw: -0.3 });
 triggers.push({ id: 'teach', zone: zone(0, 1, 372, 84, 6, 10), actions: [{ do: 'hint', text: 'His wings make the wind. There is no shelter here but your guide.' }] });
+triggers.push({ id: 'lift', zone: zone(0, 1, 350, 84, 6, 8), actions: [{ do: 'hint', text: 'Or make your own. Hold {hand} to lift ice from the lake till it is heavy, set it down with {parry}, and stand behind it' }] });
 fin(-4, 0, 305); save('cp-near', 0, 1, 309, 84, 6, 5); guide(-0.4, 301.9);
 plain(295.6, 262); k.go('run', 0, 0, 292); fin(3, 0, 289.4); k.go('run', 0, 0, 287.4);                                                   // first crevasse: 4.4 m, in the lull
 put('a', 'ice', 0, 2.1, 283, 34, 4, 4); k.go('run', 0, 2.1, 283); k.go('run', -4, 0, 276);   // a pressure ridge to mantle
@@ -72,6 +74,8 @@ for (const x of [-45, 45]) put('a', 'ice', x, 9, 216, 7, 360, 12); put('a', 'ice
 for (const [x0, x1, wall] of [[-132, -42, -136], [42, 94, 96]]) { put('a', 'void', (x0 + x1) / 2, -0.1, 218, x1 - x0, 362, 6); put('a', 'void', (x0 + x1) / 2 + Math.sign(x0) * 9, -0.1, -40, x1 - x0 - 18, 154, 6); put('a', 'void', wall, 30, 140, 4, 520, 34); }
 // Whoever leaps over a ridge can climb back; on this side nothing gives a hold.
 for (const x of [-48.9, 48.9]) put('a', 'void', x, 8.9, 216, 1, 360, 10, { climb: true });
+// His other arm goes down through the ice there, and its hand has broken out again.
+put('a', 'void', 64, 24, 90, 13, 12, 30); put('a', 'void', 72, 16, 22, 26, 44, 20, { yaw: 0.6 });
 // The crest, where the fog opens. Heaped ice joins it to the ridges on either hand, so that nobody goes by without seeing him.
 put('a', 'ice', -25.4, 9, 195.5, 33, 6, 11); put('a', 'ice', 18, 8, 199, 10.4, 4, 10); put('a', 'ice', 39.6, 8, 203.4, 5.4, 5, 10);
 put('a', 'ice', 2, 5.5, 196, 22, 8, 7, { climb: true }); k.go('climb', 4, 5.5, 197.5);
@@ -135,7 +139,7 @@ save('cp-haunch', 0, FACE + 1, HAUNCH_Z + 1, 12, 5, 9, '“Keep fast thy hold, f
 const SHELF = zone(0, FACE + 1, HAUNCH_Z + 1.6, 8, 3, 6); k.go('run', 0, FACE, HAUNCH_Z + 2, 1.2);
 // Matted hair hangs across the way on until he has turned: there is no leaping past the centre.
 put('b', 'void', 6.7, FACE + 11, HAUNCH_Z - 7, 1.2, 40, 31).id = 'bar';
-const turned: Trigger = { id: 'turned', after: 'lucifer.turned', actions: [{ do: 'switch', id: 'bar', on: false }, { do: 'checkpoint' }, { do: 'hint', text: '“So that to Hell I thought we were returning.” (34.81)' }, { do: 'objective', text: 'Climb while you weigh so little' }] };
+const turned: Trigger = { id: 'turned', after: 'lucifer.turned', actions: [{ do: 'switch', id: 'bar', on: false }, { do: 'checkpoint' }, { do: 'cutscene', id: 'dis-turn' }, { do: 'objective', text: 'Climb while you weigh so little' }] };
 triggers.push(turned);
 
 // ---- 5. Up the thigh, through "the opening of a rock" (34.85) ------------------------------------------------------------
@@ -225,7 +229,7 @@ for (const a of [0.25, 0.75, 1.25, 1.75]) put('b', 'void', TX + Math.cos(a * Mat
 k.go('climb', TX - 0.5, LIP, TZ - HOLE - 1.4, 1.4); save('cp-shore', TX, LIP + 1, TZ - HOLE - 4, 22, 5, 8, undefined, 'Look up'); k.go('run', TX + 24, LIP, TZ - 8); k.go('run', TX + 38, LIP, TZ - 2);
 triggers.push({ id: 't-dis-stars', zone: zone(TX + 38, LIP + 1, TZ - 2, 8, 5, 26), actions: [{ do: 'cutscene', id: 'dis-stars' }] }, { id: 'exit', after: 'dis-stars', actions: [{ do: 'next', level: 'end' }] });
 
-const mood: Mood = { sky: 0x30444f, fog: 0x30444f, fogDensity: 0.0046, key: 0xa9c4dc, keyDir: at(0.35, 0.8, -0.5), ambient: 0x3a4a5c, accent: 0x141c26, weather: 'snow' };
+const mood: Mood = { sky: 0x30444f, fog: 0x30444f, fogDensity: 0.0046, key: 0xa9c4dc, keyDir: at(0.42, 0.46, -0.8), ambient: 0x3a4a5c, accent: 0x141c26, weather: 'snow' };
 /** His rule, from docs/GUARDIANS.md: one clock, three winds, and the turn. The body is drawn by src/render/props/dis. Past the centre there is no wind at all. */
 const S = Math.SQRT1_2;
 const lucifer: GuardianSpec = { kind: 'lucifer', id: 'lucifer', clock: { still: 5.2, opening: 2, wind: 2.2 },
@@ -238,6 +242,6 @@ const left = k.solids.filter(q => q.id.startsWith('a:') && q.c.y + q.h.y < -10).
 turned.actions.unshift(...[...crust.map(q => q.id), ...left].map(id => ({ do: 'switch' as const, id, on: false })), ...later.map(id => ({ do: 'switch' as const, id, on: true })));
 k.prop('dis.world', 0, 0, 0); for (const x of [56, 80, TOMB.x - 22]) k.prop('dis.stream', x, FLOOR + 1, TOMB.z);
 export default level(k, {
-  id: 'dis', title: 'The Emperor of the Kingdom Dolorous', canto: 'Canto XXXIV', mood, spawn: at(0, 0, SHORE - 8), yaw: 0, ire: false, killY: CENTRE - 56,
-  guardians: [lucifer], triggers, leaps: [{ zone: zone(-58.5, 41, 9, 9, 5, 14), to: at(-45, -14, 10) }, { zone: zone(-38, -39, 9.6, 9, 4, 3.4), to: at(deep.c.x, -73.5, 17) }],
+  id: 'dis', title: 'The Emperor of the Kingdom Dolorous', canto: 'Canto XXXIV', mood, spawn: at(0, 0, SHORE - 8), yaw: 0, ire: false, killY: CENTRE - 56, springs: HERE.dis,
+  guardians: [lucifer], triggers, leaps: [{ zone: zone(-58.5, 41, 9, 9, 5, 14), to: at(-45, -14, 10), by: at(-67, 0, 10) }, { zone: zone(-38, -39, 9.6, 9, 4, 3.4), to: at(deep.c.x, -73.5, 17) }],
 });

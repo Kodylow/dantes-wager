@@ -1,0 +1,23 @@
+{
+ "sources": [
+  {
+   "title": "Namaqualand Boulder 06 (the rocks of the sand and the river)",
+   "author": "Greg Zaal, Jenelle van Heerden",
+   "url": "https://polyhaven.com/a/namaqualand_boulder_06",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Marble Bust 01 (the drowned tyrants)",
+   "author": "Rico Cilliers",
+   "url": "https://polyhaven.com/a/marble_bust_01",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Namaqualand Cliff 02 (the walls of the circle)",
+   "author": "Dario Barresi, Rico Cilliers",
+   "url": "https://polyhaven.com/a/namaqualand_cliff_02",
+   "licence": "CC0-1.0"
+  }
+ ],
+ "changes": "Resized, repacked as WebP; meshes thinned, cut, assembled and lit in Blender by tools/places/violence.py"
+}

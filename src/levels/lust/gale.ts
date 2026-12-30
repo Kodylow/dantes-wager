@@ -18,8 +18,8 @@ export const ISLES: Record<'dido' | 'cleopatra' | 'helen' | 'achilles', Isle> = 
 export const on = (s: Isle, out: number, side = 0, up = 0): V3 => { const a = s.deg * Math.PI / 180, r = s.r - s.d / 2 + out; return at(AXIS.x + Math.sin(a) * r - Math.cos(a) * side, s.y + up, AXIS.z + Math.cos(a) * r + Math.sin(a) * side); };
 export const STREAMS: { id: string; path: V3[]; radius: number; speed: number; loop?: boolean; off?: boolean; land?: V3 }[] = [
   { id: 'gale', path: Array.from({ length: 24 }, (_, i) => gale(180 - i * 15)), loop: true, radius: 3.2, speed: 11 },
-  /** From the pulpit into the ring. */
-  { id: 'mouth', path: [at(-5, 13.4, -284), at(-6, 13.8, -291), at(-4.6, 14, -299), gale(172)], radius: 3, speed: 11 },
+  /** From the pulpit into the ring. It opens when the crown is won. */
+  { id: 'mouth', off: true, path: [at(-5, 13.4, -284), at(-6, 13.8, -291), at(-4.6, 14, -299), gale(172)], radius: 3, speed: 11 },
   /** The harder way: a thread of faster air outside the ring, up to a stone that nothing points at; and the way home from it. */
   { id: 'thread', path: [gale(76, 36.4, ringY(76) + 0.6), gale(64, 37.2, ringY(64) + 1.6), gale(50, 40, 24), gale(32, 44, 28), gale(10, 45, 34), gale(345, 43, 37), gale(326, 47, 39.5), gale(312, 49, 38.6)], radius: 2, speed: 13 },
   { id: 'home', path: [gale(314, 40.4, 38.2), gale(303, 40, 38.2), gale(292, 38.6, 34), gale(280, 35.6, 25), gale(268, 33.4, ringY(268) + 1.4), gale(254, RING, ringY(254) + 0.2), gale(246, RING, ringY(246))], radius: 2.6, speed: 12 },
@@ -29,12 +29,12 @@ export const STREAMS: { id: string; path: V3[]; radius: number; speed: number; l
   { id: 'fall', off: true, path: [gale(253, 38.2, 21.2), gale(246, 38.2, 20.2), gale(237, 36, 17.6), gale(228, 33.6, ringY(228) + 0.4)], radius: 2.6, speed: 12 },
   { id: 'heart', off: true, path: [gale(96, 18, 29), gale(74, 18, 31), gale(46, 18.6, 33.4), gale(14, 18, 36.5), gale(340, 18, 40), gale(310, 17, 42), gale(326, 9, 41.5)], land: at(-8.4, 24, -280.4), radius: 2.6, speed: 12 },
 ];
-/** Teeth of rock standing in the wind: steer. Angle, offset across, and which height they reach. */
+/** Teeth of rock standing in the wind: steer. Worn through, so none bears a man's weight and nobody is left stranded on one. Angle, offset across, and which height they reach. */
 export const TEETH: [deg: number, r: number, top: number][] = [[140, 34.6, 21], [68, 31.4, 24], [30, 34.6, 25], [330, 31.4, 24], [283, 34.4, 22], [212, 35.8, 20], [146, 30.2, 31], [6, 21.6, 41], [22, 22.6, 40]];
 export function storm(p: Plan) {
   const { k, triggers, enemies } = p, rad = Math.PI / 180, go = (mode: RouteMode, v: V3, r?: number) => k.go(mode, v.x, v.y, v.z, r), low = (v: V3) => at(v.x, v.y - 0.9, v.z);
   for (const { path, ...o } of STREAMS) k.stream(path, o);
-  TEETH.forEach(([deg, r, top], i) => { const c = gale(deg, r); k.slab(c.x, top, c.z, 1.7, 1.7, top + 60, { id: `tooth${i}`, yaw: deg * rad }); });
+  TEETH.forEach(([deg, r, top], i) => { const c = gale(deg, r); k.lie(c.x, top, c.z, 1.7, 1.7, top + 60, { id: `tooth${i}`, yaw: deg * rad, delay: 0.9, back: 5 }); });
   const { dido, cleopatra, helen, achilles } = ISLES;
   for (const s of Object.values(ISLES)) { const c = on(s, s.d / 2); k.slab(c.x, s.y, c.z, s.w, s.d, 7, { id: `isle-${s.id}`, yaw: s.deg * rad }); }
   const block = (s: Isle, id: string, out: number, side: number, w: number, d: number, h: number, o = {}) => { const c = on(s, out, side); return k.slab(c.x, s.y + h, c.z, w, d, h, { id, yaw: s.deg * rad, skin: 'masonry', ...o }); };

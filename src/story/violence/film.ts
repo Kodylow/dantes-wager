@@ -2,6 +2,7 @@ import type { V3 } from '../../sim/types.ts';
 import type { Cast, Line, Pose, Shot } from '../types.ts';
 import { v } from '../../sim/math.ts';
 import { P, Y } from '../../levels/violence/places.ts';
+import { crete } from './crete.ts';
 
 /** Where Geryon is during a shot. The dressing reads this; the front end ignores it. */
 export interface Beast { p: V3; to?: V3; yaw: number; pitch?: number; roll?: number; ease?: boolean }
@@ -30,6 +31,7 @@ const G2 = glide(1.9, 2.5, 26, 31);
 const moor = off(P.mooring, 0, 0.4, 0);
 
 export const SCENES: Record<string, FilmShot[]> = {
+  'violence.crete': crete,
   'violence.minotaur': [
     { dur: 7, from: v(-6, B + 4.4, -40), to: v(-3.2, B + 3.2, -43), look: v(5, B + 1.4, -61), fov: 40, line: say('dante', 'On the border of the broken chasm The infamy of Crete was stretched along,', 12, 11, 12), cast: [cast('dante', dBrow, face(dBrow, mino)), cast('virgil', vBrow, face(vBrow, mino))] },
     { dur: 5.5, from: off(mino, 6.2, 1.1, 5), to: off(mino, 5, 1.5, 4.2), look: off(mino, 1.2, 1.5, 0), fov: 34, line: say('dante', 'And when he us beheld, he bit himself, Even as one whom anger racks within.', 12, 14, 15) },
@@ -38,7 +40,7 @@ export const SCENES: Record<string, FilmShot[]> = {
   ],
   'violence.chiron': [
     { dur: 7.5, from: off(chi, 9.5, 1.3, 7.5), to: off(chi, 8, 1.7, 7), look: off(chi, 0, 2.4, 0.4), fov: 40, line: say('nessus', 'Unto what torment Come ye, who down the hillside are descending? Tell us from there; if not, I draw the bow.', 12, 61, 63), cast: [cast('dante', dBank, face(dBank, chi)), cast('virgil', vBank, face(vBank, chi))] },
-    { dur: 5.5, from: off(vBank, 3.4, 1.7, 1.9), to: off(vBank, 2.9, 1.7, 1.6), look: off(chi, 0, 2.5, 0), fov: 36, line: say('virgil', 'Our answer will we make To Chiron, near you there', 12, 64, 65), cast: [cast('virgil', vBank, face(vBank, chi), 'point'), cast('dante', dBank, face(dBank, chi))] },
+    { dur: 5.5, from: off(vBank, 3.9, 1.45, 2.2), to: off(vBank, 3.3, 1.45, 1.9), look: off(chi, 0, 1.75, 0), fov: 40, line: say('virgil', 'Our answer will we make To Chiron, near you there', 12, 64, 65), cast: [cast('virgil', vBank, face(vBank, chi), 'point'), cast('dante', dBank, face(dBank, chi))] },
     { dur: 8, from: off(chi, 5.6, 0.45, 0.2), to: off(chi, 5, 0.6, 1.4), look: off(chi, 0.3, 2.7, 0), fov: 38, line: say('chiron', 'Are you ware That he behind moveth whate’er he touches? Thus are not wont to do the feet of dead men.', 12, 80, 82) },
     { dur: 8, from: off(dBank, 3.8, 0.5, 3.6), to: off(dBank, 3.2, 0.5, 3.9), look: off(dBank, -1.2, 1.3, -1), fov: 42, line: say('virgil', 'Indeed he lives, and thus alone Me it behoves to show him the dark valley; Necessity, and not delight, impels us.', 12, 85, 87), cast: [cast('dante', dBank, face(dBank, chi)), cast('virgil', vBank, face(vBank, chi))] },
     { dur: 7, from: off(vBank, 3.2, 1.6, 2.6), to: off(vBank, 2.7, 1.7, 2.3), look: off(chi, 0, 2.2, 0), fov: 40, line: say('virgil', 'Give us some one of thine, to be with us, And who may show us where to pass the ford, And who may carry this one on his back;', 12, 93, 95), cast: [cast('virgil', vBank, face(vBank, chi), 'point'), cast('dante', dBank, face(dBank, chi))] },
@@ -74,6 +76,10 @@ export const SCENES: Record<string, FilmShot[]> = {
     { dur: 5.5, from: off(bru, -1.3, 1.6, 2.1), to: off(bru, -1, 1.55, 1.9), look: off(dDike, 0, 0.9, 0), fov: 40, line: say('dante', 'Are you here, Ser Brunetto?', 15, 30), cast: [cast('dante', dDike, face(dDike, bru), 'kneel'), cast('brunetto', bru, face(bru, dDike), 'reach'), cast('virgil', vDike, 0)] },
     { dur: 9, from: v(-27.4, Y.sand + 1, -508), to: v(-27.4, Y.sand + 1.1, -511), look: v(-20.8, Y.sand + 1.9, -500), lookTo: v(-20.8, Y.sand + 1.9, -503), fov: 42, line: say('brunetto', 'whoever of this herd A moment stops, lies then a hundred years, Nor fans himself when smiteth him the fire.', 15, 37, 39), cast: [cast('dante', off(dDike, 0, 0, -1), 0, 'stand', off(dDike, 0, 0, -4)), cast('brunetto', off(bru, 0, 0, -1), 0, 'stand', off(bru, 0, 0, -4)), cast('virgil', off(vDike, 0.6, 0, -1), 0, 'stand', off(vDike, 0.6, 0, -4))] },
     { dur: 6.5, from: v(-24.8, Y.sand + 2.4, -495.5), to: v(-24.8, Y.sand + 2.3, -497), look: v(-20.4, Y.sand + 1.9, -503), fov: 40, line: say('brunetto', 'If thou thy star do follow, Thou canst not fail thee of a glorious port,', 15, 55, 56), cast: [cast('dante', off(dDike, 0, 0, -4), 0, 'stand', off(dDike, 0, 0, -5.5)), cast('brunetto', off(bru, 0, 0, -4), -0.7, 'stand', off(bru, 0, 0, -5.5))] },
+    // What Farinata began, his teacher finishes: Florence will drive him out (10.79-81, 15.61-64). He is shown taking it standing up.
+    { dur: 7.5, from: v(-25.6, Y.sand + 1.2, -506.6), to: v(-25.2, Y.sand + 1.3, -506), look: v(-20.6, Y.sand + 1.9, -503.2), fov: 42, line: say('brunetto', 'That ungrateful and malignant people, Which of old time from Fesole descended,', 15, 61, 62), cast: [cast('dante', off(dDike, 0, 0, -5.6), face(dDike, bru)), cast('brunetto', off(bru, 0, 0, -5.4), face(bru, dDike), 'point')] },
+    { dur: 5.5, from: v(-17.2, V + 1.7, -500.2), to: v(-17.5, V + 1.7, -500.6), look: v(-20.8, V + 0.4, -503), fov: 40, line: say('brunetto', 'Will make itself, for thy good deeds, thy foe;', 15, 64), cast: [cast('dante', off(dDike, 0, 0, -5.6), face(dDike, bru)), cast('brunetto', off(bru, 0, 0, -5.4), face(bru, dDike))] },
+    { dur: 6.5, from: v(-23.6, Y.sand + 2.7, -499.9), to: v(-23.2, Y.sand + 2.8, -500.3), look: v(-19.7, Y.dike + 1.5, -502.9), fov: 34, line: say('dante', 'Provided that my conscience do not chide me, For whatsoever Fortune I am ready.', 15, 92, 93), cast: [cast('dante', off(dDike, 0, 0, -5.6), face(dDike, bru)), cast('brunetto', off(bru, 0, 0, -5.4), face(bru, dDike))] },
     { dur: 6, from: v(-25.8, Y.sand + 1.5, -507.4), to: v(-25.3, Y.sand + 1.5, -506.8), look: v(-20.2, Y.sand + 1.1, -502.6), fov: 46, line: say('dante', 'For in my mind is fixed, and touches now My heart the dear and good paternal image', 15, 82, 83), cast: [cast('dante', off(dDike, 0, 0, -5.6), face(dDike, bru), 'kneel'), cast('brunetto', off(bru, 0, 0, -5.4), face(bru, dDike))] },
     { dur: 6, from: v(-17.4, V + 2.1, -505.6), to: v(-17.7, V + 2, -505.2), look: v(-21, V - 0.7, -502.9), fov: 44, line: say('dante', 'Of you, when in the world from hour to hour You taught me how a man becomes eternal;', 15, 84, 85), cast: [cast('dante', off(dDike, 0, 0, -5.6), face(dDike, bru), 'kneel'), cast('brunetto', off(bru, 0, 0, -5.4), face(bru, dDike))] },
     { dur: 7, from: v(-24.5, Y.sand + 1.7, -500.5), to: v(-24.2, Y.sand + 1.7, -500.9), look: v(-20.5, Y.sand + 2.3, -503.6), fov: 36, line: say('brunetto', 'A people comes with whom I may not be; Commended unto thee be my Tesoro, In which I still live, and no more I ask.', 15, 118, 120), cast: [cast('dante', off(dDike, 0, 0, -5.6), face(dDike, bru), 'kneel'), cast('brunetto', off(bru, 0, 0, -5.4), face(bru, dDike), 'reach')] },
@@ -86,8 +92,8 @@ export const SCENES: Record<string, FilmShot[]> = {
     { dur: 8, from: off(P.wheel, 3.6, 1.3, 3.4), to: off(P.wheel, 3.1, 1.4, 3.7), look: off(P.wheel, -0.2, 1.3, 0), fov: 40, line: say('dante', 'I of your city am; and evermore Your labours and your honourable names I with affection have retraced and heard.', 16, 58, 60), cast: wheelers },
   ],
   'violence.capaneus': [
-    { dur: 6, from: off(cap, 5, 5.5, 9), to: off(cap, 3.5, 4.4, 8), look: off(cap, -0.5, 0.8, -2.6), fov: 46, line: say('capaneus', 'Such as I was living, am I, dead.', 14, 51), cast: [cast('dante', dCap, face(dCap, off(cap, -1, 0, -3))), cast('virgil', vCap, face(vCap, off(cap, -1, 0, -3)))] },
-    { dur: 6.5, from: off(cap, -1.4, 5.6, 5), to: off(cap, -2, 4.6, 4), look: off(cap, -2.3, 0.6, -2.6), fov: 42, line: say('capaneus', 'And shot his bolts at me with all his might, He would not have thereby a joyous vengeance.', 14, 59, 60) },
+    { dur: 6, from: off(cap, 1.9, 0.8, 7.4), to: off(cap, 1.6, 1.1, 6.5), look: off(cap, 0.2, 2.7, -2.6), fov: 54, line: say('capaneus', 'Such as I was living, am I, dead.', 14, 51), cast: [cast('dante', dCap, face(dCap, off(cap, -1, 0, -3))), cast('virgil', vCap, face(vCap, off(cap, -1, 0, -3)))] },
+    { dur: 6.5, from: off(cap, -6.4, 3.9, 0.4), to: off(cap, -5.9, 3.4, 0.7), look: off(cap, 3, 1, -2.4), fov: 54, line: say('capaneus', 'And shot his bolts at me with all his might, He would not have thereby a joyous vengeance.', 14, 59, 60) },
     { dur: 5.5, from: off(vCap, 1.6, 2, 2.4), to: off(vCap, 1.1, 1.9, 2.1), look: off(cap, -1.4, 0.9, -2.4), fov: 40, line: say('virgil', 'O Capaneus, in that is not extinguished Thine arrogance, thou punished art the more;', 14, 63, 64), cast: [cast('virgil', vCap, face(vCap, off(cap, -1, 0, -3)), 'point'), cast('dante', dCap, face(dCap, off(cap, -1, 0, -3)))] },
     { dur: 6, from: off(cap, 7, 7.5, 11), to: off(cap, 9, 10, 15), look: off(cap, 0, 0.8, -1.6), fov: 44, line: say('virgil', 'Not any torment, saving thine own rage, Would be unto thy fury pain complete.', 14, 65, 66), cast: [cast('virgil', vCap, face(vCap, off(cap, -1, 0, -3)), 'point'), cast('dante', dCap, face(dCap, off(cap, -1, 0, -3)))] },
   ],

@@ -408,6 +408,9 @@ export class Malebranche extends Being<MalebrancheSpec> {
   private balked = -1;
 
   // --- after death, prompts, bot ---------------------------------------------
+  /** No save is made between their first kindness and the slide: the chase is one breath. */
+  override keep() { return this.won ? { won: true, out: this.devils.flatMap((d, i) => d.out ? [i] : []) } : this.begun ? null : {}; }
+  override restore(h: Host, was: Record<string, unknown>) { if (!was.won) return; this.begun = 1; const V = this.virgil, f = this.spec.foot, e = this.brink(this.spec.ledge.c), d = hdist(e, f) || 1; V.on = true; V.p = { x: f.x + (e.x - f.x) / d * 1.1, y: f.y, z: f.z + (e.z - f.z) / d * 1.1 }; for (const i of Array.isArray(was.out) ? was.out : []) if (this.devils[i as number]) this.devils[i as number]!.out = true; for (const q of this.devils) q.p = { ...e }; super.restore(h, was); }
   reset(h: Host) {
     const P = h.player, k = this.track, id = this.spec.id; this.s = this.prev = this.safe = k.near(P.p); this.jab = null; this.stab = null; this.grab = null; this.hoist = null; this.halted = false; this.idle = 0; this.far = this.s; this.trust = 0; this.camera = null;
     this.virgil.lie = this.virgil.hold = 0; const e = this.brink(this.spec.ledge.c); this.virgil.p = e; this.virgil.yaw = yawOf(this.spec.ledge.c.x - e.x, this.spec.ledge.c.z - e.z); if (!this.begun) return;

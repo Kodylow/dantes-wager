@@ -1,10 +1,17 @@
 import type { Solid } from '../../sim/types.ts';
-import { DEPTH, DITCH } from './layout.ts';
+import { DEPTH, DITCH, dikeTop, dikeZ } from './layout.ts';
 import type { Build } from './parts.ts';
 /** Every playable solid as authored. The level draws its own merged stone from this list, so the originals are left invisible. */
 export const STONES: Solid[] = [];
+/** Masonry that rises, sinks or slides. */
+export const MOVED: Solid[] = [];
+/** Those of them that wait far below until they are called. */
+export const RISES = new Set<string>();
 /** Lies dressed as plain dull stone, as `x,z`: from the tenth ditch, where the fair stone is the true one. */
 export const PLAIN = new Set<string>();
+/** The slope of the pendent rock (23.43-45): ten small steps to the foot, one tongue of rock to the eye. Its middle, at the height and the edge of the dike it hangs from. */
+export const PENDENT = { x: -290, y: dikeTop(5), z: dikeZ(5) - 7 };
+const hangs = (s: Solid) => Math.abs(s.h.z - 0.475) < 1e-6 && Math.abs(s.c.x - PENDENT.x) < 1 && s.c.z < PENDENT.z && s.c.z > PENDENT.z - 9;
 /** One unbroken cliff along the side of a strip: its inner face stands at `x` and it goes back toward `e`. `floor` lists what it stands on, outermost first. */
 export interface Cliff { x: number; e: number; floor: { z0: number; z1: number; y: number }[]; deep: number }
 export const CLIFFS: Cliff[] = []; export const ENDS: Solid[] = [];
@@ -30,6 +37,8 @@ export function dressStone(k: Build) {
   closeEnds(k);
   STONES.length = 0; PLAIN.clear(); for (const p of k.props) if (p.kind === 'malebolge:lie-plain') PLAIN.add(`${p.p.x},${p.p.z}`);
   const live = new Set(k.movers.map(m => m.solid));                          // what moves is drawn by the game, where it is
-  for (const s of k.solids) { if (live.has(s.id) || s.hidden || s.skin === 'none') continue; if (!ENDS.includes(s)) STONES.push({ ...s }); s.hidden = true; }
+  for (const s of k.solids) { if (live.has(s.id) || s.hidden || s.skin === 'none') continue; if (!ENDS.includes(s) && !hangs(s)) STONES.push({ ...s }); s.hidden = true; }
+  RISES.clear(); for (const m of k.movers) if (m.path.some(q => q.y > 15)) RISES.add(m.solid);
+  MOVED.length = 0; for (const s of k.solids) if (live.has(s.id) && s.skin === 'masonry') MOVED.push({ ...s });
   k.prop('malebolge:stone', 0, 0, 0); k.prop('malebolge:vista', 0, 0, 0); k.prop('malebolge:sinks', 0, 0, 0);
 }

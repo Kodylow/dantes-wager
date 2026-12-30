@@ -1,10 +1,10 @@
 import type { EnemyKind, EnemySpawn, RoutePoint, Strikes, Trigger, V3, Zone } from '../sim/types.ts';
 import { at, Kit, level, zone } from './kit.ts';
+import { NOW_AND_THEN } from '../sim/rivals/rivals.ts';
 import { arc, BOWL, course, crosser, face, goArc, Path, polar, roller, shell } from './avarice/layout.ts';
 
-// NEEDS: iron-bound stone weight 3.6 m; broken masonry wall 9 x 9 m and its rubble; timber wedge with a post; gilt wheel with
-// eight seats, 32 m and 24 m across; coins and treasure in drifts; locked chests, 1 m and 4 m; pushing figures, naked, seen from
-// behind; robed clerics in broad hats and a tiara, bowed; a dam of three courses; wet black rock for a gorge.
+// Stone, wood, gold, chests and Plutus are scanned or modelled:
+// tools/places/avarice*.py builds them round the boxes below. After moving a still box, run them again (docs/PLACES.md).
 
 /** The fourth circle (7.1-108). Down the crag, past Plutus, into the bowl, up its inside between the two crowds,
  *  and over the far bank to the boiling spring. Every fall inside the bowl is a death, so nobody is ever stranded low. */
@@ -53,8 +53,13 @@ triggers.push(
   { id: 'start', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Go down to the fourth circle' }] },
   { id: 'meet', zone: zone(0, PY + 2, 112, 34, 6, 12), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'avarice-plutus' }] },
   { id: 'hoard', after: 'avarice-plutus', actions: [{ do: 'spawn', group: 'hoard' }, { do: 'objective', text: 'His hoard has no end. Climb to his face' }, { do: 'hint', text: 'It turns your cuts. Parry its blow, then answer' }] },
-  { id: 'wolves', cleared: 'hoard', delay: 1, actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'spawn', group: 'wolves' }, { do: 'strikes', id: 'plutus', on: true }, { do: 'hint', text: 'His gold falls where you are about to be. Keep moving' }] },
-  { id: 'guard', cleared: 'wolves', delay: 1, actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'spawn', group: 'guard' }, { do: 'hint', text: 'This blow cannot be turned. Step aside late, then cut' }] },
+  { id: 'wolves', cleared: 'hoard', delay: 1, actions: [{ do: 'heal' }, { do: 'checkpoint' }] },
+  // A breath before each wave, so that whoever rises here finds his feet before the teeth do.
+  { id: 'wolves-come', after: 'wolves', delay: 3, actions: [{ do: 'spawn', group: 'wolves' }, { do: 'strikes', id: 'plutus', on: true }, { do: 'hint', text: 'His gold falls where you are about to be. Keep moving' }] },
+  { id: 'guard', cleared: 'wolves', delay: 1, actions: [{ do: 'heal' }, { do: 'strikes', id: 'plutus', on: false }, { do: 'checkpoint' }] },
+  { id: 'guard-comes', after: 'guard', delay: 3, actions: [{ do: 'spawn', group: 'guard' }, { do: 'hint', text: 'This blow cannot be turned. Step aside late, then cut' }] },
+  // He holds his gold back while his guard fights, and throws it again at whoever climbs.
+  { id: 'spite', cleared: 'guard', delay: 1, actions: [{ do: 'strikes', id: 'plutus', on: true }] },
   { id: 'fall', zone: zone(0.75, GY + 1, 90, 30, 5, 7.5), after: 'avarice-plutus', actions: [{ do: 'strikes', id: 'plutus', on: false }, { do: 'cutscene', id: 'avarice-plutus-falls' }] },
   { id: 'fallen', after: 'avarice-plutus-falls', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Follow the gallery through the gate' }] },
 );
@@ -91,7 +96,7 @@ for (const [id, z, seal, secs, wall] of [['ram-rim', around(29.6, 104, 0, 5), 's
   { id: `burst-${id}`, after: `wedge-${id}`, delay: secs + 0.05, actions: [{ do: 'switch', id: `${id}-stone`, on: false }, { do: 'switch', id: seal, on: false }, { do: 'checkpoint' }, { do: 'hint', text: `The ${wall} wall is down` }] });
 triggers.push({ id: 'unwalled', after: ['burst-ram-rim', 'burst-ram-hub'], actions: [{ do: 'objective', text: 'Climb the tower' }] }, { id: 'walled', zone: zone(17, 1.5, -14, 34, 3, 38), actions: [{ do: 'hint', text: 'The tower is walled up twice over. Two weights here stand wedged' }] });
 for (const [r, a] of [[12, -14], [11, 10]]) foe('spent', 'umbra', polar(r, a), Math.PI, { dormant: true });
-foe('watch', 'umbra', polar(14, 172), 0.6, { patrol: [polar(13, 165), polar(13, 195)] }); foe('watch', 'umbra', polar(29, 184), 1.6);
+/* `miser`: he stoops for a coin (`executions/coin.ts`). */ foe('watch', 'umbra', polar(14, 172), 0.6, { name: 'miser', patrol: [polar(13, 165), polar(13, 195)] }); foe('watch', 'umbra', polar(29, 184), 1.6, { name: 'miser' });
 foe('gleaner', 'hound', polar(28, 88), 2.5); foe('gleaner', 'hound', polar(14, 84), 1);
 checkpoint(zone(LAND.x, 2, LAND.z, 12, 6, 10), { do: 'spawn', group: 'spent' }, { do: 'objective', text: 'Break into the tower under the high flame' });
 k.go('fight', -3, 0, 14); goArc(k, 'run', 15, 327, 0);
@@ -115,12 +120,13 @@ arc(k, 41.1, t1.mid, 15, 17, 0.8, 1, { skin: 'masonry' });
 arc(k, 53.6, t1.mid + 5, 17, 3, 3, 3, { skin: 'masonry' }); foe('waste', 'archer', polar(53.6, t1.mid + 5, 17), t1.mid * D - Math.PI / 2, { dormant: true });
 foe('waste', 'umbra', polar(46, t1.mid + 2, 14), t1.mid * D - Math.PI / 2, { dormant: true });
 checkpoint(around(48, t1.a0 + 9, 14, 15), { do: 'heal' }, { do: 'spawn', group: 'waste' });
+triggers.push({ id: 'wasted', cleared: 'waste', delay: 0.5, actions: [{ do: 'heal' }, { do: 'checkpoint' }] });
 goArc(k, 'fight', 48, t1.a1 - 4, 14);
 // The lane: three weights thrown from side to side.
 const lane = east.seg(4, 22, 14, { d: 17 });
 for (const r of [39.9, 56.1]) arc(k, r, lane.mid, 15.6, r / 48 * 22, 0.7, 1.6, { skin: 'masonry' });     // parapets, so a blow does not also mean a fall
 checkpoint(around(48, lane.a0 + 2, 14, 5), { do: 'heal' }, { do: 'hint', text: 'Watch one go past, then go' });
-[6.5, 12.5, 18.5].forEach((m, i) => crosser(k, lane.a0 + m / 48 / D, i % 2 ? 52.6 : 43.4, i % 2 ? 43.4 : 52.6, 14, 3, { phase: i * 0.7 }));
+[6.5, 12.5, 18.5].forEach((m, i) => crosser(k, lane.a0 + m / 48 / D, i % 2 ? 52.6 : 43.4, i % 2 ? 43.4 : 52.6, 14, 3, { phase: i * 0.7, pause: 0.6 + i * 0.17 /* never in step for ever: whichever of them bars the way, an opening comes round */ }));
 east.seg(0, 4, 18.5, { climb: true, d: 9, mode: 'climb' });
 checkpoint(around(48, east.a - 2, 18.5, 5));
 // A wreck of beams, thrown from one side of the ring to the other.
@@ -150,7 +156,7 @@ checkpoint(around(57.5, sh + 18, 34, 6), { do: 'heal' }, { do: 'objective', text
 west.seg(3.5, 6, 34); west.seg(0, 3.5, 39, { climb: true, d: 8, mode: 'climb' });
 const c1 = west.seg(0, 17, 34, { d: 13 });                                                        // first strongroom: take them from the wall
 arc(k, 51.1, c1.mid, 35, 16, 0.8, 1, { skin: 'masonry' });
-foe('keep', 'umbra', polar(57, c1.a0 + 4.5, 34), 0, {}); foe('keep', 'umbra', polar(59, c1.mid + 4, 34), c1.mid * D + Math.PI / 2, {});
+foe('keep', 'umbra', polar(57, c1.a0 + 4.5, 34), 0, { name: 'miser' }); foe('keep', 'umbra', polar(59, c1.mid + 4, 34), c1.mid * D + Math.PI / 2, { name: 'miser' });
 west.seg(0, 3.5, 39.5, { climb: true, d: 13, mode: 'climb' });
 checkpoint(around(57, west.a - 2, 39.5, 6));
 // The deep vault: up its tower, then down through the open roof into what they saved.
@@ -175,14 +181,14 @@ west.seg(3, 5, 41);
 const c2 = west.seg(4, 22, 40, { d: 13 });                                                        // second strongroom
 arc(k, 51.1, c2.mid, 41, 21, 0.8, 1, { skin: 'masonry' });
 foe('vault', 'brute', polar(57, c2.mid + 5, 40), c2.mid * D - Math.PI / 2, { dormant: true });
-checkpoint(around(57, c2.a0 + 7.6, 40, 15), { do: 'heal' }, { do: 'spawn', group: 'vault' });
+checkpoint(around(57, c2.a0 + 7.6, 40, 15), { do: 'heal' }, { do: 'spawn', group: 'vault' }, { do: 'objective', text: 'Bring down the keeper. The last weight waits on him' });
 // The rule turned over: no hold on this wall, and the weight that has been trying to kill you is the only step up.
 {                                                                                                 // it stops a stride short, so nobody is pinned
   const a0 = c2.a1 - 14 / 57 / D, a1 = c2.a1 - 3.9 / 57 / D, p = polar(59.6, a0), path = course(59.6, a0, a1);
   goArc(k, 'run', 54, c2.mid - 1, 40);
   k.ride(k.mover(k.slab(p.x, 45.4, p.z, 4.6, 4.6, 5.4, { yaw: a1 * D, skin: 'iron', climb: true }), path, { speed: 2.2, pause: 3, off: true, id: 'step' }), path.length - 1, 0.3);
 }
-triggers.push({ id: 'last-room', cleared: 'vault', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'switch', id: 'step', on: true }, { do: 'hint', text: 'There is no hold on that wall. Use what they are pushing' }] });
+triggers.push({ id: 'last-room', cleared: 'vault', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'switch', id: 'step', on: true }, { do: 'objective', text: 'Ride the weight and climb the last wall' }, { do: 'hint', text: 'There is no hold on that wall. Use what they are pushing' }] });
 { const m = west.a + 2.5 / 57 / D; arc(k, 57, m, 48, 5.2, 13, 3.6, { climb: true, skin: 'marble' }); arc(k, 57, m, 44.4, 5, 13, 60.4, { skin: 'marble' }); goArc(k, 'climb', 57, m, 48); west.a += 5 / 57 / D; }
 
 // --- 7. Along the top, over the gate. Quiet, and the way up to the secret. -----------------------------------------
@@ -250,6 +256,7 @@ const wedgeAt = (id: string, z: Zone) => triggers.push({ id: `wedge-${id}`, zone
 strike('ram-east', 'wedge-ram-east', loose('ram-east', 13, 20, -214, [at(0, 0, 0), at(-13, 0, TO + 214)], 9), 'dam0'); wedgeAt('ram-east', zone(14, 21.5, -210.4, 5, 3, 4));
 foe('east', 'brute', at(13, 20, -208), Math.PI, { dormant: true });
 triggers.push({ id: 'east', zone: zone(12.5, 21.5, -203, 13, 4, 16), actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'east' }] });
+for (const g of ['east', 'coffer']) triggers.push({ id: `${g}-won`, cleared: g, delay: 0.5, actions: [{ do: 'heal' }, { do: 'checkpoint' }] });
 // One is on the height, and has to be dropped.
 k.tower(-13, 20, -202, 5, 5, 5); k.tower(-13, 20, -209, 6, 9, 11); foe('height', 'archer', at(-10.7, 31, -209), Math.PI);
 strike('ram-high', 'wedge-ram-high', loose('ram-high', -13, 31, -211.5, [at(0, 0, 0), at(0, 0, -5), at(0, -11, -6.5), at(13, -11, TO + 211.5)], 9), 'dam2'); wedgeAt('ram-high', zone(-13, 32.5, -207, 6, 3, 4));
@@ -294,15 +301,19 @@ triggers.push({ id: 'secret', zone: zone(SECRET.x, 78, 64.4, 5, 4, 5), interact:
 // The bowl, the cliffs and the floor under them are drawn by props; these boxes keep only their collision.
 for (const s of k.solids) if (s.skin === 'none') { s.skin = 'rock'; s.hidden = true; }
 export const STONE = k.solids.filter(s => !s.hidden && !k.movers.some(m => m.solid === s.id) && !/^(seal|dam|coffer|chock)/.test(s.id)).map(s => ({ ...s }));
+// Those are drawn from scans, by src/render/props/avarice/place.ts.
+for (const s of k.solids) if (STONE.some(q => q.id === s.id)) s.hidden = true;
 
 // --- Set dressing anchors. The props build themselves round these. -------------------------------------------------
 k.prop('avarice-bowl', 0, 0, 0); k.prop('avarice-rollers', 0, 0, 0); k.prop('avarice-wheel', 0, WHEEL.y, WHEEL.z); k.prop('avarice-crowds', 0, 0, 0); k.prop('avarice-gate', 0, PY, 84); k.prop('avarice-plutus', 0, PY, 88);
 k.prop('avarice-heap', LAND.x, 0, LAND.z); k.prop('avarice-heap', PIT.x, PIT.y, PIT.z, 0, 0.6); k.prop('avarice-drift', 0, 0, 0); k.prop('avarice-beacon', polar(36.6, 28.5).x, 17, polar(36.6, 28.5).z); k.prop('avarice-beacon', -7.6, 57, 161.5); k.prop('avarice-beacon', 5.6, 73, -112.5); k.prop('avarice-litter', 0, 0, 0); k.prop('avarice-spring', 0, 73, -112); k.prop('avarice-shade', SECRET.x, SECRET.y, SECRET.z); k.prop('avarice-clerks', CLERKS.x + 0.9, CLERKS.y, CLERKS.z); k.prop('avarice-beacon', CLERKS.x + 1.4, CLERKS.y, CLERKS.z - 3); k.prop('avarice-high-wheel', HIGH.x, HIGH.y, HIGH.z); k.prop('avarice-wreck', 0, 0, 0);
 
+// Pyres that nobody can reach: in the hoard round the floor, and along the ledge under the rim. They light the stone, and are baked into it.
+for (let i = 0; i < 8; i++) { const q = polar(45, i * 45 + 14, -12), t = polar(78, 40 + i * 40, BOWL.terrace); k.prop('avarice-pyre', q.x, q.y, q.z, 0, 2); k.prop('avarice-pyre', t.x, t.y, t.z, 0, 1.6); }
 export const MARKS = { t1: t1.mid, t2: t2.mid, shaft: sh, c1: c1.mid, pit: pit.mid, c2: c2.mid, join: j, bridge: bridge.mid, rest: rest.mid, wedge: wedge.mid };
 export default level(k, {
-  id: 'avarice', title: 'The Great Weights', canto: 'Canto VII', spawn: at(0, 64, START), yaw: 0, killY: -9,
-  mood: { sky: 0x3a2410, fog: 0x3a2410, fogDensity: 0.0062, key: 0xffe2b0, keyDir: at(0.55, 0.72, -0.42), ambient: 0x8f8372, accent: 0x7d4a1a, weather: 'ash' },
+  id: 'avarice', rivals: NOW_AND_THEN, title: 'The Great Weights', canto: 'Canto VII', spawn: at(0, 64, START), yaw: 0, killY: -9,
+  mood: { sky: 0x28303c, fog: 0x232a34, fogDensity: 0.0042, key: 0xb4ccff, sun: 5.2, keyDir: at(0.55, 0.72, -0.42), ambient: 0x4a5a72, accent: 0x94602f, weather: 'ash' },
   leaps: [{ zone: { ...around(57, lip - 1.5, 47, 5), h: at(2.6, 1.6, 2.6) }, to: PIT }, { zone: zone(-13.9, 78, 64, 1.6, 3, 5), to: BACK }, { zone: zone(0, GY + 1, 62.2, 9, 3, 3.6), to: LAND }, { zone: zone(CLERKS.x, CLERKS.y + 1, CLERKS.z - 2.8, 3.8, 3, 1.4), to: at(9, 20, -191) }],
   enemies, triggers, strikes,
 });

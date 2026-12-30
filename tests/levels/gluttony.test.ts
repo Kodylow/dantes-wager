@@ -8,7 +8,9 @@ import { NO_INPUT } from '../../src/sim/types.ts';
 const placed = (x: number, y: number, z: number) => { const s = new Sim({ ...gluttony, spawn: { x, y, z }, enemies: [], triggers: [], strikes: [] }); for (let i = 0; i < 30; i++) s.step(NO_INPUT); return s; };
 describe('gluttony', () => {
   for (const from of [1, 6, 11, 16]) it(`is finished by the expert on seeds ${from} to ${from + 4}`, () => { for (let s = from; s < from + 5; s++) { const r = play(new Sim(gluttony, s), EXPERT, s); expect(r.ok, JSON.stringify(r)).toBe(true); } });
-  it('is no trap for a novice', () => { let d = 0; for (let s = 1; s <= 10; s++) { const r = play(new Sim(gluttony, s), NOVICE, s); expect(r.ok, JSON.stringify(r)).toBe(true); d += r.deaths; } expect(d / 10).toBeLessThan(4); });
+  const falls: number[] = [];
+  it.each([1, 4, 7, 10])('is no trap for a novice, three runs from %i', a => { for (let i = a; i < Math.min(a + 3, 11); i++) { const r = play(new Sim(gluttony, i), NOVICE, i); expect(r.ok, JSON.stringify(r)).toBe(true); falls.push(r.deaths); } });
+  it('fells the novice less than four times on average', () => { expect(falls.length).toBe(10); expect(falls.reduce((a, d) => a + d, 0) / 10).toBeLessThan(4); });
   it('drowns whoever stands still in the mire, spares whoever stands on a table, and takes the full belly sooner', () => {
     const drown = (x: number, y: number, z: number, fed = false) => { const s = placed(x, y, z); if (fed) (s as unknown as { act(a: unknown): void }).act({ do: 'switch', id: 'glut', on: true }); for (let i = 0; i < 600; i++) { s.step(NO_INPUT); if (s.player.state === 'dead') return i; } return Infinity; };
     const hungry = drown(-4, 0, -70); expect(hungry).toBeLessThan(400); expect(drown(0, 1.8, -61)).toBe(Infinity); expect(drown(-4, 0, -70, true)).toBeLessThan(hungry * 0.7);
@@ -84,6 +86,13 @@ describe('gluttony', () => {
   it('brings both tables back for whoever is left ashore', () => {
     const s = new Sim({ ...gluttony, spawn: { x: 0, y: -5, z: G.torrent - 60 }, enemies: [], strikes: [], triggers: [] }), at = (id: string) => s.movers.find(m => m.solid === id)!, act = (id: string) => (s as unknown as { act(a: unknown): void }).act({ do: 'switch', id, on: true });
     act('raft-a-run'); for (let i = 0; i < 312; i++) s.step(NO_INPUT); act('raft-b-run'); const apart: number[] = []; for (let i = 0; i < 9000; i++) { s.step(NO_INPUT); const a = at('raft-a').c, b = at('raft-b').c; if (Math.abs(a.y - b.y) < 1.2 && Math.abs(a.z - b.z) < 7 && a.z < -505 && a.z > -540) apart.push(i); } expect(apart[apart.length - 1] - apart[0]).toBeGreaterThan(5000);
+  });
+  it('stops the grain pulling once the last hounds are down, so nobody drowns reading the way out', () => {
+    const bars = gluttony.triggers.find(t => t.id === 'bars')!; expect(bars.actions).toContainEqual({ do: 'switch', id: 'sift-3', on: false });
+  });
+  it('gives whoever has crossed half the aqueduct that half for good', () => {
+    const half = gluttony.triggers.find(t => t.id === 'aqueduct-half')!, z = half.zone!; expect(half.actions).toContainEqual({ do: 'checkpoint' });
+    const s = new Sim({ ...gluttony, spawn: { x: z.c.x, y: z.c.y - 0.8, z: z.c.z }, enemies: [], strikes: [], triggers: gluttony.triggers.filter(t => t.id === 'aqueduct-half').map(t => ({ ...t, after: undefined })) }); for (let i = 0; i < 60; i++) s.step(NO_INPUT); s.kill('caught'); for (let i = 0; i < 400; i++) s.step(NO_INPUT); expect(s.fired.has('aqueduct-half')).toBe(true); expect(Math.hypot(s.player.p.x - z.c.x, s.player.p.z - z.c.z)).toBeLessThan(2);
   });
   it('sends the dam after whoever stops on the aqueduct, and spares whoever runs', () => {
     const s = new Sim({ ...gluttony, spawn: { x: -5, y: 9.2, z: -206 }, enemies: [], strikes: [], triggers: gluttony.triggers.filter(t => t.id === 'aqueduct') }); for (let i = 0; i < 600; i++) s.step(NO_INPUT); expect(s.chases[0].on || s.player.state === 'dead').toBe(true); expect(s.cause).toBe('caught');

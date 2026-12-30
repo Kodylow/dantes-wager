@@ -1,13 +1,13 @@
 import { db, seeded } from './sfx/dsp.ts';
 import { hall, sample, want } from './score/instruments.ts';
 import { LAYERS, type Layer, type Line, type Note, type Score } from './score/craft.ts';
-import { score as filmed, softly, sting, type Sting } from './score/scenes.ts';
+import { phrased, score as filmed, softly, sting, type Sting } from './score/scenes.ts';
 import { compose, scoreOf } from './score/scores.ts';
 import type { Scene } from '../story/types.ts';
 
 /** Seconds of music written ahead of the clock: longer than any ordinary frame hitch, short enough that a fight is answered at once. */
 const AHEAD = 0.4;
-const SEND: Record<Layer, number> = { bed: 0.35, song: 0.9, pad: 0.9, toll: 0.8, pulse: 0.4, drive: 0.35, blaze: 0.7, war: 0.55, fury: 0.2 };
+const SEND: Record<Layer, number> = { bed: 0.35, song: 0.9, pad: 0.9, toll: 0.8, pulse: 0.4, drive: 0.35, blaze: 0.7, war: 0.55, fury: 0.2, rage: 0.35 };
 const ATT: Record<string, number> = { strings: 0.18, organ: 0.05, brass: 0.08, trem: 0.1, reed: 0.05 };
 const ease = (a: number, b: number, x: number) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 
@@ -23,6 +23,7 @@ export class Music {
   /** Resolves when the current level's instruments exist. Offline renders wait for it; the game does not need to. */
   ready: Promise<void> = Promise.resolve();
 
+  private heat = 0;
   constructor(ctx: AudioContext, out: AudioNode) {
     this.ctx = ctx; const G = (v: number) => { const g = ctx.createGain(); g.gain.value = v; return g; };
     this.bus = G(1); this.send = G(1); this.clean = G(1); this.dirty = G(0); this.bus.connect(this.clean).connect(out);
@@ -37,7 +38,7 @@ export class Music {
   get tonic() { return this.rigs.at(-1)?.s.tonic ?? 38; }
   /** Have these ready before they are needed: other scores the level may turn to, then its scenes, then the stings. */
   warm(scores: string[], scenes: Scene[], tonic: number) {
-    void this.ready.then(() => { for (const k of ['danger', 'won', 'secret', 'guardian'] as const) for (const x of sting(k, tonic, 'aeolian')) void want(x.i, x.m); for (const s of scenes) for (let i = 0; i <= s.shots.length; i++) if (i < s.shots.length || s.choice) for (const x of filmed(s, i, tonic)) void want(x.i, x.m); for (const id of scores) for (let n = 0; n < 3; n++) for (const x of compose(id, n).notes) void want(x.i, x.m); });
+    void this.ready.then(() => { for (const k of ['danger', 'won', 'secret', 'guardian'] as const) for (const x of sting(k, tonic, 'aeolian')) void want(x.i, x.m); for (const { s } of scenes.map(phrased)) for (let i = 0; i <= s.shots.length; i++) if (i < s.shots.length || s.choice) for (const x of filmed(s, i, tonic)) void want(x.i, x.m); for (const id of scores) for (let n = 0; n < 3; n++) for (const x of compose(id, n).notes) void want(x.i, x.m); });
   }
 
   /** Begin a score, crossfading from the last. Also takes 'ascend' (or 'end') for the way out. Asking again for what is already playing changes nothing. `quick` is for a turn within a level: the old one lets go at once, and coming back to a score takes it up a line further on. */
@@ -51,7 +52,8 @@ export class Music {
   }
 
   /** Follow a cutscene to shot `i`, `late` seconds in. One past the last shot is the wait while a choice is read. Null when it is over: the level's score then starts a fresh line. */
-  scene(s: Scene | null, i = 0, late = 0) {
+  scene(told: Scene | null, shot = 0, late = 0) {
+    const p = told && phrased(told), s = p && p.s, i = !p || shot >= told.shots.length ? p ? p.s.shots.length : 0 : p.at.indexOf(shot); if (i < 0) return; // the same phrase goes on over the cut
     const f = this.film, now = this.ctx.currentTime; if (!s && !f) return; if (f && s && f.s === s && f.i === i) return;
     if (f?.take) { const t = f.take, cutShort = t.end > now + 0.3 || !s; if (cutShort) for (const { gain: g } of [t.out, t.wet]) { g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(0, now + (s ? 0.5 : 1.4)); } }
     if (!s) { this.film = null; for (const r of this.rigs) if (r.end === Infinity && !isNaN(r.t0)) { r.n++; r.line = r.next; r.next = compose(r.id, r.n + 1); r.at = 0; r.t0 = now + 0.6; for (const x of r.next.notes) void want(x.i, x.m); } return; }
@@ -66,8 +68,8 @@ export class Music {
     setTimeout(() => { out.disconnect(); wet.disconnect(); }, (last - now) * 1000); return { out, wet, end };
   }
 
-  update(s: { intensity: number; wrath: boolean; cutscene: boolean }, dt: number) {
-    const c = this.ctx, now = c.currentTime; this.intensity = s.cutscene ? 0 : Math.min(1, Math.max(0, s.intensity)); this.wrath += ((s.wrath && !s.cutscene ? 1 : 0) - this.wrath) * (1 - Math.exp(-dt * 5)); if (this.wrath < 0.004) this.wrath = 0;
+  update(s: { intensity: number; /** The step of the killing streak, 0 to 3. */ heat?: number; wrath: boolean; cutscene: boolean }, dt: number) {
+    const c = this.ctx, now = c.currentTime; this.intensity = s.cutscene ? 0 : Math.min(1, Math.max(0, s.intensity)); const heat = s.cutscene ? 0 : s.heat ?? 0; this.heat += (heat - this.heat) * (1 - Math.exp(-dt * (heat > this.heat ? 3 : 0.7))); this.wrath += ((s.wrath && !s.cutscene ? 1 : 0) - this.wrath) * (1 - Math.exp(-dt * 5)); if (this.wrath < 0.004) this.wrath = 0;
     if (now - this.lastTick >= 0.08 || now < this.lastTick) { this.lastTick = now; this.balance(s.cutscene, now); }
     for (const r of this.rigs) if (now >= r.end) for (const n of r.nodes) n.disconnect(); if (this.rigs.some(r => now >= r.end)) this.rigs = this.rigs.filter(r => now < r.end);
     for (const r of this.rigs) if (r.end === Infinity && !isNaN(r.t0)) this.write(r, now);
@@ -75,7 +77,7 @@ export class Music {
 
   private levels(r: Rig, cutscene: boolean): Record<Layer, number> {
     const i = Math.min(r.s.ceil ?? 1, Math.max(r.s.floor?.(r.n) ?? 0, this.intensity)), w = r.s.ceil !== undefined && r.s.ceil < 0.5 ? this.wrath * 0.3 : this.wrath, hush = cutscene && !r.s.floor, up = ease(0, 0.55, i);
-    return { bed: 0.5 + 0.15 * up, song: (0.72 + 0.28 * up) * (hush ? 0.45 : 1), pad: 0.6 + 0.4 * up, toll: 0.65 * (hush ? 0.4 : 1), pulse: 0.85 * ease(0.08, 0.5, i), drive: 0.85 * ease(0.25, 0.6, i), blaze: 0.85 * ease(0.5, 0.9, i), war: 0.8 * ease(0.72, 0.95, i), fury: 0.8 * w };
+    return { bed: 0.5 + 0.15 * up, song: (0.72 + 0.28 * up) * (hush ? 0.45 : 1), pad: 0.6 + 0.4 * up, toll: 0.65 * (hush ? 0.4 : 1), pulse: 0.85 * ease(0.08, 0.5, i), drive: 0.85 * ease(0.25, 0.6, i), blaze: 0.85 * ease(0.5, 0.9, i), war: 0.8 * ease(0.72, 0.95, i), fury: 0.8 * w, rage: r.s.ceil === undefined && !cutscene ? 0.9 * ease(1.2, 3, this.heat) : 0 };
   }
   private balance(cutscene: boolean, now: number) {
     for (const r of this.rigs) { const want = this.levels(r, cutscene); if (this.film) for (const l of LAYERS) want[l] = 0; for (const l of LAYERS) { const was = r.set[l] ?? 0; if (Math.abs(want[l] - was) < 0.015 && (want[l] > 0 || was === 0)) continue; r.set[l] = want[l]; r.layers[l].gain.setTargetAtTime(want[l], now, want[l] > was ? 0.22 : this.film ? 0.5 : 0.9); } }
@@ -86,7 +88,7 @@ export class Music {
   private write(r: Rig, now: number) {
     for (let guard = 0; guard < 400; guard++) {
       if (r.at >= r.line.notes.length) { // The next line is written, and its instruments asked for, a whole line early.
-        const end = r.t0 + r.line.beats * r.spb; if (end > now + AHEAD) return; r.t0 = end; r.n++; r.line = r.next; r.next = compose(r.id, r.n + 1); r.at = 0; for (const x of r.next.notes) void want(x.i, x.m); r.spb = 60 / (r.s.bpm * (1 + (r.s.floor ? 0 : 0.07 * this.intensity))); continue;
+        const end = r.t0 + r.line.beats * r.spb; if (end > now + AHEAD) return; r.t0 = end; r.n++; r.line = r.next; r.next = compose(r.id, r.n + 1); r.at = 0; for (const x of r.next.notes) void want(x.i, x.m); r.spb = 60 / (r.s.bpm * (1 + (r.s.floor ? 0 : 0.07 * this.intensity + 0.035 * this.heat))); continue;
       }
       const x = r.line.notes[r.at]; let t = r.t0 + x.t * r.spb; if (t > now + AHEAD) return;
       if (t < now) { r.t0 += now + 0.03 - t; t = now + 0.03; } // The page stalled: pause the music rather than spill the missed notes at once.
