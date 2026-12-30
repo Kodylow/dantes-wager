@@ -6,7 +6,7 @@ import type { Hit } from '../combat/moves.ts';
 import { BREED, BREED_MOVES } from './moves.ts';
 
 /** A weight and whose it is. `p`: where it touches the ground. `v`: over the ground, metres a second. `spin`: how far it has rolled, in radians, about `axis` (a yaw: the way it rolls). */
-export interface Weight { id: string; who: string; r: number; p: V3; v: { x: number; z: number }; vy: number; spin: number; axis: number; mode: 'held' | 'loose' | 'lost'; /** Who set it rolling last. */ by: 'foe' | 'hero' | null; t: number; hit: string[]; /** Seconds for which he shoves back, once a strong blow has shaken him behind it. */ shook: number; /** Seconds something has stood in its way. */ jams: number; /** Dante has gone over it, on this one run of it. */ over: boolean }
+export interface Weight { id: string; who: string; r: number; p: V3; v: { x: number; z: number }; vy: number; spin: number; axis: number; mode: 'held' | 'loose' | 'lost'; /** Who set it rolling last. */ by: 'foe' | 'hero' | null; t: number; hit: string[]; /** Seconds for which he shoves back, once a strong blow has shaken him behind it. */ shook: number; /** Seconds something has stood in its way. */ jams: number; /** It is on its way, and a slope has a say in it. */ live?: boolean; /** Dante has gone over it, on this one run of it. */ over: boolean }
 const RUNS = new Set(['chase', 'circle', 'windup', 'strike', 'recover', 'idle']);
 export const roller = (e: Enemy) => e.spawn.breed === 'roller';
 
@@ -23,6 +23,11 @@ export class Rolls {
   keeps(e: Enemy) { return this.holds(e) ? BREED.roller.r * 2 : 0; }
   /** After a death or an old save everybody has his own again. */
   reset() { this.all.length = 0; this.wait = 1.6; }
+  /** Which way the floor falls about it, metres to the metre, or null where it is as good as level. */
+  private fall(w: Weight) {
+    const l = BREED.roller.feels, h = (x: number, z: number) => { const g = this.s.world.ground(w.p.x + x, w.p.z + z, w.p.y + 0.5, 0.05); return g && Math.abs(g.y - w.p.y) < 0.7 ? g.y : null; };
+    const by = (x: number, z: number) => { const a = h(x, z), b = h(-x, -z); return a === null || b === null ? 0 : (b - a) / (2 * l); }, x = by(l, 0), z = by(0, l); return Math.hypot(x, z) > 0.04 ? { x, z } : null;
+  }
   /** Something else has taken his eye: he lets go of it where it is. */
   leave(e: Enemy) { const w = this.of(e); if (w?.mode === 'held') { this.loose(w, fwd(e.yaw), 0.4, 'foe'); w.by = null; } this.rest.set(e, BREED.roller.fists * 0.5); }
   private man(w: Weight) { return this.s.enemies.find(e => e.id === w.who) ?? null; }
@@ -80,8 +85,11 @@ export class Rolls {
       if (w.p.y < s.level.killY || w.p.y < P.p.y - 60) { w.mode = 'lost'; continue; }
       if (sp > 0) {
         if (!this.move(w, w.v.x * DT, w.v.z * DT)) { if (sp > 3) this.say(w, 'wall'); w.v.x *= -0.28; w.v.z *= -0.28; w.by = null; }
-        const k = Math.max(0, 1 - (w.p.y > low + 0.02 ? 0 : C.drag * DT / Math.max(0.2, sp))); w.v.x *= k; w.v.z *= k;
+        const k = Math.max(0, 1 - (w.p.y > low + 0.02 ? 0 : C.drag * (w.live && this.fall(w) ? C.eases : 1) * DT / Math.max(0.2, sp))); w.v.x *= k; w.v.z *= k;
       }
+      if (sp > C.harm) w.live = true; else if (sp < 0.1 && w.live && !this.fall(w)) w.live = false;
+      // Downhill it gathers way; uphill it stops, and comes back.
+      const q = w.live && this.fall(w); if (q) { const up = w.v.x * q.x + w.v.z * q.z < 0; w.v.x += q.x * T.gravity * DT; w.v.z += q.z * T.gravity * DT; if (up && w.v.x * q.x + w.v.z * q.z >= 0) { w.by = null; w.hit = []; } }
       if (sp > C.harm) {
         for (const o of s.fight.live()) if (!(o.id === w.who && w.by === 'foe') && o.state !== 'held' && Math.abs(o.p.y - w.p.y) < 1.4 && hdist(o.p, w.p) < w.r + T.enemy[o.spawn.kind].r && (o.p.x - w.p.x) * w.v.x + (o.p.z - w.p.z) * w.v.z > 0) { this.run(w, o); const n = o.spawn.kind === 'brute' ? 0.55 : o.common ? 0.97 : 0.85; w.v.x *= n; w.v.z *= n; }
         for (const o of this.all) if (o !== w && o.mode !== 'lost' && Math.abs(o.p.y - w.p.y) < 1 && hdist(o.p, w.p) < w.r + o.r && (o.p.x - w.p.x) * (w.v.x - o.v.x) + (o.p.z - w.p.z) * (w.v.z - o.v.z) > 0) this.clash(w, o);
