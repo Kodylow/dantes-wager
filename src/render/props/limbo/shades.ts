@@ -28,21 +28,21 @@ export function company(rand: Rand): Spot[] {
   on('family', 'master', 1.45, 0, 0, 1.12, 0.24); on('family', 'horace', 0.9, -1.5, -1.9); on('family', 'lucan', 0.9, 1.5, 1.9); on('family', 'homer', 1.1, -2.7, -1.5, 0.98); on('family', 'ovid', 1.2, 2.7, 1.2); on('family', 'vestal', -0.5, -2.7, -2.2, 1.05);
   // On the grass, "speaking seldom, and with gentle voices": twos and threes, turned to one another and never to you.
   const talk = (a: number, r: number, who: Who[], gap = 0.85, turn = rand() * 6.28) => { const p = pol(a, r); who.forEach((w, i) => { const q = turn + i / who.length * 6.2832; put(w, p.x + Math.sin(q) * gap, H[7], p.z + Math.cos(q) * gap, q + (rand() - 0.5) * 0.5, 0.98 + rand() * 0.06); }); };
-  talk(243, 13.2, ['horace', 'ovid', 'lucan'], 0.95, 0.4); talk(20, 8.6, ['lucan', 'queen'], 0.7, 1.2); talk(100, 9.2, ['ovid', 'horace'], 0.75, 0.2); talk(84, 21.6, ['queen', 'vestal'], 0.8, 2); talk(114, 21.6, ['horace', 'lucan', 'ovid'], 0.9);
+  talk(236, 12.4, ['horace', 'ovid', 'lucan'], 0.95, 0.4); talk(20, 8.6, ['lucan', 'queen'], 0.7, 1.2); talk(100, 9.2, ['ovid', 'horace'], 0.75, 0.2); talk(84, 21.6, ['queen', 'vestal'], 0.8, 2); talk(114, 21.6, ['horace', 'lucan', 'ovid'], 0.9);
   talk(163, 21.8, ['queen', 'lucan'], 0.8); talk(284, 9.4, ['homer', 'horace'], 0.8, 2.6); talk(345, 21.4, ['ovid', 'queen'], 0.8); talk(212, 10.6, ['queen'], 0, 4.1); talk(226, 21.4, ['ovid', 'horace'], 0.8, 1); return out;
 }
 /** The files are packed in whole numbers; moving them needs real ones. */
-function floats(g: BufferGeometry) { const o = new BufferGeometry(); for (const n of ['position', 'normal', 'uv']) { const a = g.getAttribute(n); if (!a) continue; const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let j = 0; j < a.itemSize; j++) f[i * a.itemSize + j] = a.getComponent(i, j); o.setAttribute(n, new BufferAttribute(f, a.itemSize)); } o.setIndex(g.index); return o; }
+export function floats(g: BufferGeometry, keep = ['position', 'normal', 'uv']) { const o = new BufferGeometry(); for (const n of keep) { const a = g.getAttribute(n); if (!a) continue; const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let j = 0; j < a.itemSize; j++) f[i * a.itemSize + j] = a.getComponent(i, j); o.setAttribute(n, new BufferAttribute(f, a.itemSize)); } o.setIndex(g.index); return o; }
 function cloth(n: Texture) {
   const m = new MeshStandardNodeMaterial({ roughness: 0.82 }), t = texture(n, uv()), s = t.xy.mul(2).sub(1), id = float(instanceIndex); m.name = 'limbo:shade';
   // They breathe, and shift their weight as people do who have stood a long time and will stand longer.
   const up = smoothstep(0.05, 1.7, positionGeometry.y), ph = id.mul(2.399); m.positionNode = positionLocal.add(vec3(sin(time.mul(0.37).add(ph)).mul(0.022), sin(time.mul(1.43).add(ph)).mul(0.004), sin(time.mul(0.29).add(ph.mul(1.7))).mul(0.018)).mul(up.mul(up)));
   m.normalNode = normalMap(vec3(s, sqrt(float(1).sub(dot(s, s).min(0.95)))).normalize().mul(0.5).add(0.5)); const ao = t.z.mul(t.z), wear = mx_noise_float(positionWorld.mul(vec3(3.1, 1.1, 3.1))).mul(0.5).add(0.5);
   // Neither sorrowful nor glad (4.84): grey, with a little of the cold still in it where the fire does not reach.
-  const c = mix(vec3(0.2, 0.2, 0.215), vec3(0.5, 0.485, 0.47), wear.mul(0.5).add(0.4)).mul(mix(0.45, 1, ao)).mul(mix(0.72, 1, up)); m.colorNode = c; m.lightsNode = byFire(); m.envNode = vec3(0);
+  const c = mix(vec3(0.075, 0.08, 0.095), vec3(0.2, 0.195, 0.195), wear.mul(0.5).add(0.4)).mul(mix(0.45, 1, ao)).mul(mix(0.72, 1, up)); m.colorNode = c; m.lightsNode = byFire(); m.envNode = vec3(0);
   // One who stands between you and the eye of the camera thins to nothing: they are only shades.
   m.maskNode = positionWorld.sub(cameraPosition).length().sub(1).div(1.5).greaterThan(interleavedGradientNoise(screenCoordinate.xy));
-  const rim = float(1).sub(dot(normalView, positionViewDirection).max(0)).pow(3.2); m.emissiveNode = c.mul(guessed(positionWorld).mul(1.15)).mul(ao).add(vec3(0.05, 0.075, 0.13).mul(rim).mul(ao).mul(0.9)); return m;
+  const rim = float(1).sub(dot(normalView, positionViewDirection).clamp(0, 1)).pow(3.2); m.emissiveNode = c.mul(guessed(positionWorld).mul(1.15)).mul(ao).add(vec3(0.05, 0.075, 0.13).mul(rim).mul(ao).mul(0.9)); return m;
 }
 export function shades(rand: Rand) {
   const g = new Group(), spots = company(rand), far: Record<string, InstancedMesh> = {}, near: Record<string, InstancedMesh> = {}; let age = 9;

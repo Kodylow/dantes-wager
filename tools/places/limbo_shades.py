@@ -42,29 +42,29 @@ def head(o):
     def neck(me, lo, hi): v = np.empty(len(me.vertices) * 3, 'f'); me.vertices.foreach_get('co', v); v = v.reshape(-1, 3); q = v[(v[:, 2] > lo) & (v[:, 2] < hi)]; return (q.min(0) + q.max(0)) / 2
     top = bounds(o.data)[1][2]; a, c = neck(o.data, top - .05, top), neck(h.data, 1.45, 1.50); print('neck', a, c); h.data.transform(Matrix.Translation(Vector((float(a[0] - c[0]), float(a[1] - c[1]) - .02, float(top - 1.53)))))
     [q.select_set(q in (o, h)) for q in sc.objects]; bpy.context.view_layer.objects.active = o; bpy.ops.object.join()
-def cloak(o, amount=1.0):
-    """These were carved to stand against a wall, and their backs are hollow. A mantle is laid over: the hollow is bridged, and folds fall down it."""
-    from scipy.ndimage import grey_closing, gaussian_filter, minimum_filter
+def cloak(o):
+    """These were carved to stand against a wall, and their backs are hollow. A mantle is hung on them: it falls straight from the widest part of the shoulders, in folds that deepen toward the hem, and its edges go in behind the arms."""
+    from scipy.ndimage import grey_closing, gaussian_filter, gaussian_filter1d
     from mathutils.bvhtree import BVHTree
-    t = BVHTree.FromObject(o, bpy.context.evaluated_depsgraph_get()); lo, hi = bounds(o.data); st = .009; X = np.arange(lo[0] - .02, hi[0] + .02, st); Z = np.arange(.0, hi[2] + .02, st); D = np.full((len(Z), len(X)), -9., 'f')
+    t = BVHTree.FromObject(o, bpy.context.evaluated_depsgraph_get()); lo, hi = bounds(o.data); h = float(hi[2]); v = np.empty(len(o.data.vertices) * 3, 'f'); o.data.vertices.foreach_get('co', v); v = v.reshape(-1, 3)
+    q = v[(v[:, 2] > h * .45) & (v[:, 2] < h * .78)]; cx = float(np.median(q[:, 0])); cy = float(np.percentile(q[:, 1], 90)) - .13; TH = np.radians(np.linspace(-118, 118, 149)); Z = np.linspace(.012, h * .868, 150); E = np.zeros((len(Z), len(TH)), 'f')
     for j, z in enumerate(Z):
-        for i, x in enumerate(X):
-            q = t.ray_cast(Vector((x, 3, z)), Vector((0, -1, 0)))[0]
-            if q is not None: D[j, i] = q.y
-    on = D > -8; base = np.where(on, D, lo[1]); C = grey_closing(base, size=(5, 47)); C = grey_closing(C, size=(39, 9)); C = gaussian_filter(C, 3); deep = np.clip((C - base - .012) / .03, 0, 1) * on; k = gaussian_filter(np.maximum(deep, amount * (gaussian_filter(on.astype('f'), 5) > .985) * (Z[:, None] < hi[2] * .80)), 4) * on
-    inner = np.clip((gaussian_filter(on.astype('f'), 4) - .82) / .16, 0, 1); k = k * inner * np.clip((hi[2] * .84 - Z[:, None]) / .06, 0, 1)
-    x, z = np.meshgrid(X, Z); w = lambda f, p, s: np.sin(x * f + p + s * np.sin(z * 2.3 + p) + z * .9 * np.sin(p)); low = np.clip(1.15 - z / hi[2], .12, 1); fold = (.55 * np.abs(w(26, .7, 1.1)) + .3 * w(47, 2.1, 1.6) + .2 * w(13, 4, .8)) * .034 * low
-    S = C + (fold - .012) * k; hit = (k > .04) & on; idx = -np.ones(D.shape, int); v = []; f = []
-    for j, i in np.argwhere(hit): idx[j, i] = len(v); v += [(X[i], S[j, i], Z[j]), (X[i], base[j, i] - .03, Z[j])]
-    for j in range(len(Z) - 1):
-        for i in range(len(X) - 1):
-            q = [idx[j, i], idx[j, i + 1], idx[j + 1, i + 1], idx[j + 1, i]]
-            if min(q) < 0: continue
-            f += [tuple(q[::-1]), tuple(n + 1 for n in q)]
-            for (dj, di), (a, c) in (((-1, 0), (0, 1)), ((0, 1), (1, 2)), ((1, 0), (2, 3)), ((0, -1), (3, 0))):
-                J, I = j + dj, i + di
-                if J < 0 or I < 0 or J >= len(Z) - 1 or I >= len(X) - 1 or min(idx[J, I], idx[J, I + 1], idx[J + 1, I + 1], idx[J + 1, I]) < 0: f.append((q[a], q[c], q[c] + 1, q[a] + 1))
-    m = bpy.data.meshes.new('cloak'); m.from_pydata([tuple(map(float, p)) for p in v], [], [tuple(map(int, p)) for p in f]); m.update(); import bmesh; b = bmesh.new(); b.from_mesh(m); bmesh.ops.recalc_face_normals(b, faces=b.faces[:]); print('  open edges', sum(e.is_boundary or not e.is_manifold for e in b.edges)); b.to_mesh(m); b.free(); c = bpy.data.objects.new('cloak', m); sc.collection.objects.link(c); [q.select_set(q in (o, c)) for q in sc.objects]; bpy.context.view_layer.objects.active = o; bpy.ops.object.join(); o.data.shade_smooth()
+        for i, a in enumerate(TH):
+            d = Vector((math.sin(a), math.cos(a), 0)); p = t.ray_cast(Vector((cx, cy, float(z))) + d * 1.2, -d, 1.15)[0]; E[j, i] = 0 if p is None else (p - Vector((cx, cy, float(z)))).length
+    side = np.abs(TH) / TH.max(); E = np.minimum(E, .33 + .04 * (1 - side)); C = grey_closing(E, size=(41, 41)); C = np.maximum(C, .115); hang = np.zeros_like(C); top = C[-1]
+    for j in range(len(Z) - 1, -1, -1): top = np.maximum(C[j], top - (Z[1] - Z[0]) * .035); hang[j] = top
+    hang = gaussian_filter(hang, (5, 5), mode='nearest'); hang = np.maximum(hang, gaussian_filter(np.maximum(E, hang), 1.4)) + .012
+    z = Z[:, None] / h; low = np.clip(1.02 - z / .84, 0, 1) ** .7; w = lambda f, p, s: np.sin(TH[None] * f + p + s * np.sin(z * 2.9 + p)); r = R.uniform(0, 6, 4)
+    fold = (np.abs(w(7.5, r[0], .55)) ** .75 - .5) * .052 + (np.abs(w(13, r[1], .8)) - .5) * .024 + w(3.1, r[2], .3) * .014; S = hang + fold * low + .012 * low
+    # Shoulders are round, and slope up to the neck.
+    t = np.clip((Z[:, None] / h - .735) / .125, 0, 1); S = np.minimum(S, .105 + (hang.max(0)[None] - .085) * (1 - t ** 1.7) + .03 * (1 - t))
+    edge = np.clip((1 - side) / .09, 0, 1); edge = edge * edge * (3 - 2 * edge); up = np.clip((Z[-1] - Z) / .05, 0, 1)[:, None]; under = np.maximum(E - .035, .05); S = under + (S - under) * edge * (.35 + .65 * up)
+    n, m = S.shape; pt = lambda j, i, d: (cx + math.sin(TH[i]) * (S[j, i] - d), cy + math.cos(TH[i]) * (S[j, i] - d), float(Z[j])); V = [pt(j, i, d) for d in (0, .016) for j in range(n) for i in range(m)]; k = n * m; F = []
+    for j in range(n - 1):
+        for i in range(m - 1): a = j * m + i; F += [(a, a + m, a + m + 1, a + 1), (a + k, a + 1 + k, a + m + 1 + k, a + m + k)]
+    ring = [j * m for j in range(n)] + [(n - 1) * m + i for i in range(1, m)] + [j * m + m - 1 for j in range(n - 2, -1, -1)] + [i for i in range(m - 2, 0, -1)]; F += [(ring[i], ring[i] + k, ring[(i + 1) % len(ring)] + k, ring[(i + 1) % len(ring)]) for i in range(len(ring))]
+    me = bpy.data.meshes.new('cloak'); me.from_pydata([tuple(map(float, p)) for p in V], [], F); me.update(); import bmesh; b = bmesh.new(); b.from_mesh(me); bmesh.ops.recalc_face_normals(b, faces=b.faces[:]); b.to_mesh(me); b.free(); c = bpy.data.objects.new('cloak', me); sc.collection.objects.link(c); [q.select_set(q in (o, c)) for q in sc.objects]; bpy.context.view_layer.objects.active = o; bpy.ops.object.join(); o.data.shade_smooth()
+R = np.random.default_rng(4)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 1
 for n, (f, turn, tilt, cut, tall, tris) in FIGURES.items():
     if ONLY and n not in ONLY: continue

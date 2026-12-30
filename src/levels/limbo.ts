@@ -9,7 +9,7 @@ import { APART, BALCONY, COMPANIES, DAIS, DOWN, MARK, SEAT, H, k, ORBIT, ORGAN, 
  * hooded robed figures, standing, bowed and seated, seen from behind; grass; a stone seat; spears, a round shield, a bow; a balance pan 3 m across; black shallow water.
  */
 /** Cold and nearly lightless. All the warmth in this level comes from the fire on the summit (4.68-69). */
-const mood: Mood = { sky: 0x04060a, fog: 0x070b12, fogDensity: 0.0036, key: 0x7089ad, keyDir: at(0.35, 0.85, 0.55), ambient: 0x2a3650, accent: 0x0a0d14, weather: 'none' };
+const mood: Mood = { sky: 0x04060a, fog: 0x070b12, fogDensity: 0.005, key: 0x7089ad, keyDir: at(0.35, 0.85, 0.55), ambient: 0x2a3650, accent: 0x0a0d14, weather: 'none' };
 
 const cp = (id: string, z: Trigger['zone'], objective?: string, hint?: string): Trigger => ({ id, zone: z, actions: [{ do: 'checkpoint' }, ...(objective ? [{ do: 'objective' as const, text: objective }] : []), ...(hint ? [{ do: 'hint' as const, text: hint }] : [])] });
 for (const kind of ['castle', 'souls', 'fire', 'meadow', 'stream', 'sigh', 'air', 'shades']) k.prop(`limbo.${kind}`, 0, 0, 0);

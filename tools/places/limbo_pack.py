@@ -4,7 +4,7 @@ import numpy as np
 from PIL import Image
 SRC, BAKE, SHADES, OUT = sys.argv[1:5]; os.makedirs(OUT, exist_ok=True)
 def find(src, *keys): return next(p for k in keys for p in sorted(glob.glob(f'{SRC}/{src}/textures/*')) if k in p)
-for n, src, size in (('ashlar', 'large_sandstone_blocks_01', 2048), ('turf', 'leafy_grass', 1024)):
+for n, src, size in (('ashlar', 'large_sandstone_blocks_01', 1536), ('turf', 'leafy_grass', 1024)):
     Image.open(find(src, '_diff')).convert('RGB').resize((size, size), Image.LANCZOS).save(f'{OUT}/{n}-c.webp', quality=82, method=6)
     nor = np.asarray(Image.open(find(src, '_nor_gl')).convert('RGB').resize((size, size), Image.LANCZOS)).copy(); nor[..., 2] = np.asarray(Image.open(find(src, '_arm', '_rough')).convert('RGB').resize((size, size), Image.LANCZOS))[..., 1]; Image.fromarray(nor).save(f'{OUT}/{n}-n.webp', quality=84, method=6)
 rng = np.random.default_rng(1)
