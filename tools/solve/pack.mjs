@@ -1,0 +1,10 @@
+/** node tools/solve/pack.mjs OUT.bin name=RAW [name=RAW ...]: packs solved blood (from raw.py) into one file for the game: a length, a table in JSON, and pieces that meshoptimizer's decoder opens. */
+import { readFileSync, writeFileSync } from 'node:fs'; import { MeshoptEncoder } from 'meshoptimizer';
+await MeshoptEncoder.ready; const [out, ...want] = process.argv.slice(2), table = {}, bits = []; let at = 0; const put = b => { const o = [at, b.length]; bits.push(b, new Uint8Array((4 - b.length % 4) % 4)); at += b.length + (4 - b.length % 4) % 4; return o; };
+for (const w of want) {
+  const [name, raw] = w.split('='), j = JSON.parse(readFileSync(raw + '.json')), v = new Uint8Array(readFileSync(raw + '.v')), all = new Uint8Array(readFileSync(raw + '.f')), f = new Uint32Array(all.buffer, all.byteOffset, all.byteLength / 4), V = new Uint8Array(v.length), F = new Uint32Array(f.length);
+  // Each frame by itself is put in the order the card likes best; numbers stay good for the whole.
+  for (let k = 0; k + 1 < j.vs.length; k++) { const a = j.vs[k], b = j.vs[k + 1], c = j.fs[k] * 3, d = j.fs[k + 1] * 3, ix = f.slice(c, d), [to, n] = MeshoptEncoder.reorderMesh(ix, true, false); for (let i = 0; i < b - a; i++) if (to[i] !== 0xffffffff) V.set(v.subarray((a + i) * 16, (a + i + 1) * 16), (a + to[i]) * 16); for (let i = 0; i < ix.length; i++) F[c + i] = ix[i] + a; }
+  table[name] = { at: j.at, go: j.go, t: j.t, from: j.fs, n: v.length / 16, v: put(MeshoptEncoder.encodeGltfBuffer(V, V.length / 16, 16, 'ATTRIBUTES')), i: put(MeshoptEncoder.encodeGltfBuffer(new Uint8Array(F.buffer), F.length, 4, 'TRIANGLES')) }; console.log(name, V.length / 16, 'points', F.length / 3, 'triangles', j.t.length, 'frames', table[name].v[1] + table[name].i[1], 'bytes');
+}
+let head = new TextEncoder().encode(JSON.stringify(table)); head = Uint8Array.from([...head, ...new Array((4 - head.length % 4) % 4).fill(32)]); const buf = Buffer.concat([Buffer.from(new Uint32Array([head.length]).buffer), head, ...bits]); writeFileSync(out, buf); console.log(out, buf.length);
