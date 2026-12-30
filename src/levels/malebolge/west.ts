@@ -69,7 +69,9 @@ export function west(k: Build) {
   k.triggers.push({ id: 'fucci', zone: zone(-309, r + 1.5, -307, 7, 4, 14), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Put down the thief' }, { do: 'spawn', group: 'fucci1' }] },
     { id: 'ash1', cleared: 'fucci1', after: 'fucci', delay: 1.6, actions: [{ do: 'cutscene', id: 'malebolge-ashes' }, { do: 'heal' }, { do: 'spawn', group: 'fucci2' }] },
     { id: 'ash2', cleared: 'fucci2', after: 'ash1', delay: 1.6, actions: [{ do: 'heal' }, { do: 'hint', text: ASHES }, { do: 'spawn', group: 'fucci3' }] }, { id: 'cp-ash2', zone: firm(7), after: 'ash2', actions: [{ do: 'checkpoint' }] },
-    { id: 'cp-ash3', zone: firm(7), after: 'ash3', actions: [{ do: 'checkpoint' }] }, { id: 'ash3', cleared: 'fucci3', after: 'ash2', delay: 1.6, actions: [{ do: 'cutscene', id: 'malebolge-fucci' }, { do: 'heal' }, { do: 'objective', text: 'Three flames know the way. Two of them lie' }] });
+    { id: 'cp-ash3', zone: firm(7), after: 'ash3', actions: [{ do: 'checkpoint' }] }, { id: 'ash3', cleared: 'fucci3', after: 'ash2', delay: 1.6, actions: [{ do: 'cutscene', id: 'malebolge-fucci' }, { do: 'heal' }, { do: 'objective', text: 'Three flames know the way. Two of them lie' }] },
+    // What hunts him comes along the ridge (25.17-33). His boss fight will begin from this one trigger.
+    { id: 't-malebolge-cacus', zone: firm(7), after: 'ash3', delay: 1.4, actions: [{ do: 'cutscene', id: 'malebolge-cacus' }] });
   k.go('run', -310, r, -307); k.wait(-310, r, -307, 'ash1', 3); k.go('fight', -307, r, -305); k.wait(-309, r, -306, 'ash2', 3); k.go('fight', -315, r, -307); k.wait(-315, r, -307, 'ash3', 3);
   // Three flames, one question. Sense puts out the two false prompts; the true one brings up the step to the tower. The road is not there until it has been asked.
   k.go('run', -330, r, -307); k.go('interact', -337, r, -311.4, 1.2);
@@ -157,7 +159,7 @@ export function west(k: Build) {
     // Only once the floor has parted, or one of them walks over and stands on the wrong side.
     { id: 'parted', after: 'halves', delay: 2.7, actions: [{ do: 'spawn', group: 'halves' }, { do: 'spawn', group: 'half2' }] },
     { id: 'round', after: 'ream', actions: [{ do: 'heal' }, { do: 'switch', id: 'bar', on: true }, { do: 'objective', text: 'Leave before the next round' }] });
-  k.wait(-293, u, -372, 'ream', 3); k.go('run', -293, u, -383);
+  k.wait(-293, u, -372, 'ream', 3); k.scene('malebolge-mosca', -293, u, -379, 14, 8, { after: 'round' }); k.go('run', -293, u, -383);
   k.dx = 0; k.dike(9, dikeZ(9), -358, -226);
   k.go('run', -326, dikeTop(9), -395); k.street(9, -326, 1, 'Lw', 'way');
 
@@ -172,8 +174,11 @@ export function west(k: Build) {
   for (const [x, z] of [[-324, -414], [-289, -425], [-326, -424], [-280, -411]]) k.slab(x, w + 1.2, z, 4, 3, 2, { skin: 'earth' });
   k.foe('false1', 'umbra', -288, w, -417, 'falsifiers'); k.foe('false2', 'umbra', -280, w, -416, 'falsifiers');
   k.triggers.push({ id: 'listen', zone: zone(-283 + k.dx, w + 1.5, -412, 7, 4, 7), interact: 'Stay and hear them quarrel', lie: true, actions: [{ do: 'cutscene', id: 'malebolge-shame' }] });
-  k.foe('false3', 'archer', -276, w + 6, -427.5, 'falsifiers');
-  k.go('fight', -290, w, -416); k.go('run', -276, w, -419.4);
+  k.foe('false3', 'archer', -276, w + 6, -427.5, 'false3');
+  // Two who run and bite like boars let out of the sty (30.22-45). They come once the counterfeit men are down, on the open floor at the east end: nothing may stand within 9 m of (-268, -417).
+  k.foe('schicchi1', 'umbra', -266, w, -414, 'biters', { dormant: true, yaw: Math.PI / 2 }); k.foe('myrrha1', 'umbra', -264, w, -420, 'biters', { dormant: true, yaw: Math.PI / 2 });
+  k.triggers.push({ id: 't-malebolge-biters', cleared: 'falsifiers', zone: zone(-284 + k.dx, w + 1.5, -412, 34, 4, 19), delay: 1.2, actions: [{ do: 'cutscene', id: 'malebolge-biters' }, { do: 'checkpoint' }, { do: 'heal' }] }, { id: 'biters', after: 't-malebolge-biters', delay: 0.3, actions: [{ do: 'spawn', group: 'biters' }] });
+  k.go('fight', -290, w, -416); k.wait(-288, w, -414, 't-malebolge-biters', 2); k.go('fight', -268, w, -417); k.go('run', -276, w, -419.4);
   k.up(-276, w + 6, -427, 6, 5, 8, 'marble'); k.go('fight', -276, w + 6, -427); 
   k.rest('cp9b', -296 - k.dx, dikeTop(9), -395, undefined, 6, 12); k.rest('cp9c', -288, w, -415, undefined, 8, 8);
   // Master Adam's coin: a road struck from bad gold, and no other road. Every piece is false, sense says so, and you must run on it all the same.
