@@ -35,11 +35,11 @@ export function shore(k: Kit, box: Box, edge: number, bank: number) {
 
   const enemies: EnemySpawn[] = [[-6, -6], [6, 6], [-6, 6]].map(([x, z], i) => ({ id: `b${i + 1}`, kind: 'hound', p: at(B.x + x, B.top, B.z + z), yaw: i * 2, group: 'bay', dormant: true }));
   // The watcher by the middle lamp. It shoots at whoever rides or climbs, until somebody goes and puts it down.
-  enemies.push({ id: 'b4', kind: 'archer', p: at(C[0], C[1], B.z), yaw: Math.PI, group: 'watch', dormant: true });
+  enemies.push({ id: 'b4', kind: 'archer', p: at(C[0], C[1], B.z), yaw: Math.PI, group: 'watcher', dormant: true });
   const light = (id: string, p: V3, ...more: Action[]): Trigger => ({ id, zone: zone(p.x, p.y + 1, p.z, 5.4, 4, 5.4), interact: 'Light the lamp', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Two lamps are dark' }, ...more] });
   const ids = ['lampW', 'lampN', 'lampC'], left = ['west of the eddy, up the tower', 'north, along the broken beam', 'in the heart of the eddy'];
   const triggers: Trigger[] = [
-    { id: 'bay', zone: zone(B.x, bank + 1, edge + 5, 24, 4, 12), actions: [...hulks.map(h => ({ do: 'switch' as const, id: h.id, on: true })), { do: 'spawn', group: 'watch' }, { do: 'checkpoint' }, { do: 'hint', text: 'The hulks stir, and will not stop. Something keeps watch by the middle lamp' }] },
+    { id: 'bay', zone: zone(B.x, bank + 1, edge + 5, 24, 4, 12), actions: [...hulks.map(h => ({ do: 'switch' as const, id: h.id, on: true })), { do: 'spawn', group: 'watcher' }, { do: 'checkpoint' }, { do: 'hint', text: 'The hulks stir, and will not stop. Something keeps watch by the middle lamp' }] },
     { id: 'heart', zone: zone(B.x, B.top + 1, B.z, 18, 4, 18), actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'bay' }] },
     light('lampW', at(W[0], W[1], B.z)), light('lampN', at(N[0], N[1], nz - 4.5)), /* Not `cleared`: a hound that has lost him from the tower sleeps on the rim, and the lamp would never say why it stays dark. */ light('lampC', at(C[0], C[1], B.z), { do: 'hint', text: 'From the south edge you can leap back to the shore' }),
     ...ids.map((id, i): Trigger => ({ id: `dim${i}`, after: ids.filter(q => q !== id), actions: [{ do: 'objective', text: `One lamp is dark: ${left[i]}` }] })),
