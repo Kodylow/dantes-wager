@@ -15,7 +15,9 @@ import { Bodies, Forks } from './fall/body.ts';
 import { cl, mixn, sm, U, V } from './fall/kit.ts';
 import { Light } from './fall/light.ts';
 import { geryon } from './fall/load.ts';
-import { brink, crags, fires, river, shaft } from './fall/place-shaft.ts';
+import { river } from './fall/blood.ts';
+import { Near } from './fall/near.ts';
+import { brink, crags, fires, shaft } from './fall/place-shaft.ts';
 import { Seat } from './fall/seat.ts';
 import { Sheet } from './fall/sheet.ts';
 import { Smooth } from './fall/smooth.ts';
@@ -23,8 +25,8 @@ import { Coil, Neck } from './fall/third.ts';
 
 export function geryonFallRig(g: GeryonFall, sim: Sim): GuardianRig {
   const root = new Group(), P = geryon(); if (!P) { console.error('Geryon was not fetched before his level was built'); return { root, update() {} }; }
-  const wall = shaft(), rocks = crags(), blood = river(), pit = fires(), edge = brink(), bodies = new Bodies(P.all, P.second, P.skull), forks = new Forks(P.all), sheet = new Sheet(), coil = new Coil(), neck = new Neck(P.head), air = new Air(), light = new Light(sim.level.mood), seat = new Seat(), virgil = makeFigure('virgil'), man = new Group(); man.add(virgil.root);
-  root.add(wall.root, rocks.root, blood.root, pit.root, edge.root, bodies.root, forks.root, sheet.mesh, coil.mesh, neck.root, air.root, man); root.traverse(o => { if ((o as Mesh).isMesh && !(o as InstancedMesh).isInstancedMesh && o.name !== 'fall-brink') o.receiveShadow = false; });
+  const wall = shaft(), rocks = crags(), near = new Near(), blood = river(), pit = fires(), edge = brink(), bodies = new Bodies(P.all, P.second, P.skull), forks = new Forks(P.all), sheet = new Sheet(), coil = new Coil(), neck = new Neck(P.just), air = new Air(), light = new Light(sim.level.mood), seat = new Seat(), virgil = makeFigure('virgil'), man = new Group(); man.add(virgil.root);
+  root.add(wall.root, rocks.root, near.root, blood.root, pit.root, edge.root, bodies.root, forks.root, sheet.mesh, coil.mesh, neck.root, air.root, light.lamps, man); root.traverse(o => { if ((o as Mesh).isMesh && !(o as InstancedMesh).isInstancedMesh && o.name !== 'fall-brink') o.receiveShadow = false; });
   const a = new Smooth(), b = new Smooth(), eye = V(0, 6, 66), d = V(), vp = V(), vq = new Quaternion(), q = new Quaternion(), way = V(), x = V(), y = V(), z = V(), tip = V(); /** As the rules have him, but as deep as this very picture. */ const shown = Object.create(g) as GeryonFall; Object.defineProperty(shown, 'depth', { value: 0, writable: true }); let tick = -1, time = 0, hum = 0; const thrust = { tip, way: V(1, 0, 0), k: 0 }; let from = V();
   const kick = (k: number, w: V3 | null = null) => QUAKE.kicks.push({ k, dir: w });
   /** The end: where the fork is, and what it goes through: past them, the throat, the pale one, the hide. */
@@ -35,7 +37,7 @@ export function geryonFallRig(g: GeryonFall, sim: Sim): GuardianRig {
     update(s, dt) {
       const passed = tick < 0 ? 9 : s.tick - tick; tick = s.tick; const k = NOW.held ? 1 : NOW.k; time += dt; U.time.value = time % 3600; U.wake.value += (g.wake - U.wake.value) * (dt > 0 ? 1 - Math.exp(-dt * 6) : 1); a.update(g.a, k, passed); b.update(g.b, k, passed);
       const p = s.player.p; shown.depth = g.depth + g.v * DT * (k - 1); d.set(p.x, p.y, p.z); const shot = g.camera?.shot; if (shot) eye.set(shot.eye.x, shot.eye.y, shot.eye.z); else { const f = g.ahead; eye.set(d.x - f.x * 8, d.y + 4, d.z - f.z * 8); }
-      wall.update(shown); rocks.update(shown, dt); blood.update(shown); pit.update(shown); edge.update(shown); coil.update(g, shown.depth); light.update(g, root, dt, eye, p); neck.update(g, dt); bodies.update(g, a, b, dt); sheet.update(g, b, dt, eye);
+      wall.update(shown); rocks.update(shown, dt); near.update(shown, a, b, d, eye); blood.update(shown); pit.update(shown); edge.update(shown); coil.update(g, shown.depth); light.update(g, root, dt, eye, p); neck.update(g, dt); bodies.update(g, a, b, dt); sheet.update(g, b, dt, eye);
       forks.update(shown, last()); const falling = g.phase !== 'lie' && g.phase !== 'sleep' && g.phase !== 'won'; air.update(g, d, dt, falling ? cl(g.v / 22) * (g.floor < 8 ? 0 : 1) : 0);
       // Virgil, midway (17.83-84): behind him in the seat; in the air between him and the sting; and set down at his side.
       { const R = g.ride, end = R?.id === 'end' ? R.step : -1, sits = g.phase === 'lie' || R?.id === 'seat' && R.step < 4 || end > 4 && end < 7, stands = g.phase === 'won' || end >= 7; let how: 'embrace' | 'reach' | 'stand' = 'embrace';

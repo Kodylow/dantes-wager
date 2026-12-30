@@ -7,6 +7,7 @@ const { abs, cameraPosition, clamp, dot, exp, float, length, max, mix, normalize
 /** Told to everything each frame. */
 export const U = { time: uniform(0), /** Metres fallen, turned back to nought every `TURNS` metres. */ depth: uniform(0), /** 0 rock, 1 it is he. */ wake: uniform(0), /** 0 to 1: how near the fires are. */ heat: uniform(0), fast: uniform(0) };
 /** After so many metres the shaft is the same again. */ export const TURN = 40, TURNS = 240, ROUND = 7;
+/** Metres that the river has run. */ export const uniformRun = uniform(0) as N;
 const pics = new Map<string, Texture>();
 export const pic = (path: string, colour = false): Texture => { let t = pics.get(path); if (!t) { t = new TextureLoader().load(`assets/${path}.webp`); t.colorSpace = colour ? SRGBColorSpace : NoColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; pics.set(path, t); } return t; };
 /** His back, unrolled: colour; and slope with height in blue. */
@@ -18,6 +19,9 @@ export const slope = (t: N, wide: number, high: number): N => t.rg.sub(0.5).mul(
 
 /** A small lean of the surface, from the thing's own frame to the lens's. (`transformNormalToView` makes whatever it is given one long, and of nothing it makes black.) */
 export const lean = (d: N): N => tsl.cameraViewMatrix.mul(vec4(tsl.modelWorldMatrix.mul(vec4(d, 0)).xyz, 0)).xyz;
+
+/** Rope: three strands laid round one another, each of hairs, tarred in patches and worn pale in others. `lay`: how far round the lay, three turns to a strand's. `along`: a place that is nowhere else, for the dirt. */
+export const hemp = (lay: N, along: N): { c: N; deep: N } => { const f = tsl.fract(lay.div(Math.PI * 2)), crown = f.mul(f.oneMinus()).mul(4), hair = fog(vec2(lay.mul(0.9).add(along.mul(0.3)), along.mul(0.35))).g, wear = fog(vec2(along.mul(0.09), 0.31)).r, tar = ramp(0.42, 0.62, fog(vec2(along.mul(0.047), lay.mul(0.003).add(0.67))).g); return { c: mix(mix(vec3(0.11, 0.075, 0.043), vec3(0.3, 0.225, 0.135), hair.mul(0.8).add(wear.mul(0.35))), vec3(0.022, 0.015, 0.012), tar.mul(0.82)).mul(crown.mul(0.85).add(0.15)), deep: crown }; };
 
 /** The air: night above, and below the breath of the ten ditches. */
 export const airAt = (d: N): N => { const down = ramp(0.35, -0.98, d.y), up = smoothstep(0.1, 1, d.y); return mix(mix(vec3(0.026, 0.03, 0.045), vec3(0.03, 0.045, 0.085), up), mix(vec3(0.085, 0.032, 0.02), vec3(0.62, 0.17, 0.035), U.heat), down.pow(mix(float(2.4), float(1.5), U.heat))); };

@@ -7,5 +7,5 @@
    "licence": "ours"
   }
  ],
- "changes": "Drawn from our own words with Z-Image-Turbo (Apache-2.0), made into figures with TRELLIS.2 (MIT), then laid out straight, thinned and their detail put into pictures by our own code. The skull is carved by our own code alone."
+ "changes": "Drawn from our own words with Z-Image-Turbo (Apache-2.0), made into figures with TRELLIS.2 (MIT), then laid out straight, thinned and their detail put into pictures by our own code. The skull and the just man's great face are carved by our own code alone (tools/assets/geryon-skull.py, geryon-just.py)."
 }

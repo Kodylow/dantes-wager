@@ -75,7 +75,7 @@ def laid(v, size=21., stretch=1.3, line=GERYON, on=-.12, paws=None, arm=.4):
     e = np.linspace(0, 1.75, 80); body = limb < .05; m = np.array([np.median(q[body & (np.abs(z - k) < .03), 0]) if (body & (np.abs(z - k) < .03)).sum() > 50 else np.nan for k in e]); ok = ~np.isnan(m); m = np.interp(e, e[ok], m[ok]); m = np.convolve(np.pad(m, 4, 'edge'), np.ones(9) / 9, 'valid'); q[:, 0] -= np.interp(z, e, m) * np.clip((z - .3) / .2, 0, 1)
     q[:, 2] = np.where(z > .42, .42 + (z - .42) * stretch, z); return (q * size).astype(np.float32)
 SNAKE = dict(mend=laid, tall=1, grain=1500, tris=150000, cell=.0024, inside=[(0, 0, z) for z in (3, 7, 11, 15, 19, 23, 27)])
-WHO |= {'geryon-second': SNAKE | dict(mend=flayed, tris=130000, keep=lambda p: p[:, 2] > 4.7), 'geryon': SNAKE, 'geryon-head': SNAKE | dict(tris=70000, keep=lambda p: p[:, 2] < 6.4)}   # the head again by itself, for the time when it is as large as a church front
+WHO |= {'geryon-second': SNAKE | dict(mend=flayed, tris=130000, keep=lambda p: p[:, 2] > 4.7), 'geryon': SNAKE}
 LONG = 2.1   # grown.py's own tools think in men: whatever comes in is this long while they have it
 
 def read(path, turn=np.eye(3), n=1000):
