@@ -30,7 +30,10 @@ export const BLOW_ACTS: Record<string, Act> = {
   'hero/light4': { takes: [{ at: 0, clip: 'hero/five', map: [[0, 3.59], [0.31, 4.53], [0.45, 4.733], [0.95, 4.733]], flow: true, span: 0.1 }, { at: 0.52, clip: 'hero/stance', map: [[0.52, 0], [0.95, 0.12]], span: 0.34 }], go: [[0, 0], [0.25, 8], [0.4, 8], [0.95, 0]] },
   // One recording each, by the same tool: he draws back from where the sword hangs, and the hips bring it round.
   'hero/heavy': { takes: [{ at: 0, clip: 'hero/hew', map: [[0, 0.3], [0.22, 0.82], [0.4, 1.21], [0.5, 1.55], [0.62, 1.7], [1, 1.7]], flow: true, span: 0.12 }, { at: 0.6, clip: 'hero/stance', map: [[0.6, 0], [1, 0.12]], span: 0.34 }], go: [[0, 0], [0.3, 9], [0.55, 9], [0.95, 0]] },
-  'hero/riposte': { takes: [{ at: 0, clip: 'hero/riposte-cut', map: [[0, 0.12], [0.2, 0.41], [0.25, 0.56], [0.33, 0.82], [0.46, 1.04], [0.8, 1.38]], flow: true, span: 0.08 }], go: [[0, 0], [0.1, 0], [0.2, 6, -0.05], [0.25, 6, -0.05, 0, -0.16], [0.33, 4, -0.03, 0, -0.24], [0.6, 0]] },
+  'hero/riposte': { takes: [{ at: 0, clip: 'hero/riposte-cut', map: [[0, 0.16], [0.2, 0.45], [0.25, 0.6], [0.33, 0.86], [0.46, 1.08], [0.8, 1.42]], flow: true, span: 0.08 }], go: [[0, 0], [0.1, 0], [0.2, 6, -0.05], [0.25, 6, -0.05, 0, -0.16], [0.33, 4, -0.03, 0, -0.24], [0.6, 0]] },
+  // The same answer in two other ways, on the same clock. B: laid on his collar and drawn out through him with a turn of the hips. C: in under his arm, and through the belly from left to right.
+  'hero/riposte-b': { takes: [{ at: 0, clip: 'hero/draw-cut', map: [[0, 0.16], [0.2, 0.46], [0.25, 0.52], [0.33, 0.7], [0.46, 0.96], [0.8, 1.45]], flow: true, span: 0.08 }], go: [[0, 0], [0.1, 0], [0.2, 12, 0, -0.06, -0.1], [0.25, 12, 0, -0.08, -0.2], [0.33, 8, 0, -0.04, -0.2], [0.6, 0]] },
+  'hero/riposte-c': { takes: [{ at: 0, clip: 'hero/under-cut', map: [[0, 0.16], [0.2, 0.47], [0.25, 0.56], [0.33, 0.72], [0.46, 0.95], [0.8, 1.45]], flow: true, span: 0.08 }] },
   // A man behind him. The turn itself is the game's (22 radians a second), and the clip has just that much taken out of it.
   // Blade up, and behind it a man who stands: he does not cower from what he means to turn. The same take the beat is of, at the moment before it, and he breathes there for as long as it is held.
   'hero/parry': { takes: [WARD] }, 'hero/guard': { takes: [WARD] },
