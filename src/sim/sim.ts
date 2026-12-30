@@ -24,6 +24,7 @@ import { Grasp, type Hand, type Source } from './combat/grasp.ts';
 import { executionOf } from './combat/executions/index.ts';
 import { heroMove, quickOf, type FinishId, type Hit, type React, type Side } from './combat/moves.ts';
 import { Flight } from './flight.ts';
+import { Perils } from './perils.ts';
 import { Soar, type OnWall, type Soaring } from './soar.ts';
 import { Rites } from './arsenal/keeper.ts';
 import { Calling } from './warrior/calling.ts';
@@ -33,7 +34,7 @@ import { Boons } from './book/boons.ts';
 
 export interface Player {
   p: V3; vel: V3; yaw: number; state: PlayerState; t: number; hp: number; ire: number; wrath: number;
-  move: { kind: MoveKind; from: V3; to: V3; dur: number; arc: number; on: Solid | null } | null;
+  move: { kind: MoveKind; from: V3; to: V3; dur: number; arc: number; on: Solid | null; /** In her claws: seconds since he cut at her. */ cut?: number } | null;
   climb: { s: Solid; nx: number; nz: number } | null;
   combo: number; attackHit: boolean; assisted: boolean; dive: V3 | null; /** The stream of air ridden, and how far leaned across it: -1 to 1. */ stream: string | null; lean: number; sinceHurt: number; inWind: boolean;
   /** In the air: whether he judged this jump by hand and from what height, the speed gained by falling faster than the world does, whether a dash is left, and seconds of the one under way. */
@@ -101,7 +102,7 @@ export interface Snap {
   p: V3; yaw: number; clock: number; fired: Set<string>; seen: Set<string>; armed: Map<string, number>; off: Set<string>; strikes: Map<string, number>;
   woken: Set<string>; taken: Set<Verb>; objective: string; movers: [number, number][]; sieges: [number, number][]; ground: ReturnType<Ground['save']>; matter: ReturnType<Matter['save']>; forms: Forms; /** Prayers he has been given. */ prayers: PowerId[];
 }
-export interface Strike { p: V3; t: number; dur: number; r: number; dmg: number; what?: Strikes['what']; all?: boolean }
+export interface Strike { id?: string; p: V3; t: number; dur: number; r: number; dmg: number; what?: Strikes['what']; all?: boolean }
 type Btn = 'jump' | 'attack' | 'parry' | 'dodge' | 'interact' | 'heavy' | 'lock' | 'hand' | 'judge' | 'arm' | 'armBack';
 const BTNS: Btn[] = ['jump', 'attack', 'parry', 'dodge', 'interact', 'heavy', 'lock', 'hand', 'judge', 'arm', 'armBack'];
 const asking = (id: PowerId | 'wrath') => id === 'wrath' ? DOOM : POWERS[id];
@@ -120,7 +121,7 @@ export class Sim {
   /** Ids of solids that are absent now: switched off or fallen away. Do not draw them. */
   hidden = new Set<string>();
   /** False solids that are giving way: id to progress, 0 to 1. */
-  crumbling = new Map<string, number>();
+  crumbling = new Map<string, number>(); /** What springs at him while he is hunted. */ readonly perils = new Perils(this);
   /** Triggers counting down their `delay`: id to seconds left. */
   armed = new Map<string, number>();
   /** Verbs the story has taken. Ask `can(verb)`, which also knows about cold. */
@@ -281,7 +282,7 @@ export class Sim {
     this.shafts();
     this.ruin();
     this.burn(true);
-    this.dangers();
+    this.dangers(); this.perils.step();
     this.encounters();
     if (P.p.y < this.level.killY) this.kill('fall');
     for (const [id, t] of this.armed) this.armed.set(id, t - DT);
@@ -400,7 +401,7 @@ export class Sim {
     for (const b of ['jump', 'attack', 'parry', 'dodge'] as const) if (this.buf[b] > 0 && !this.can(b)) this.buf[b] = 0; if (!this.can('attack')) this.buf.heavy = 0;
     if (P.sink > T.mire.held) this.buf.jump = this.buf.dodge = 0;
     switch (P.state) {
-      case 'move': return this.scripted();
+      case 'move': if (this.breeds.talons.carry(inp, dx, dz, b => this.take(b))) return; return this.scripted();
       case 'dive': return this.diving();
       case 'climb': return this.climbing(inp, dx, dz);
       case 'fly': return this.flight.step(inp, dx, dz, b => this.take(b));
@@ -780,7 +781,7 @@ export class Sim {
     this.fired = new Set(s.fired); this.seenScenes = new Set(s.seen); this.armed = new Map(s.armed); this.strikeOn = new Map(s.strikes); this.woken = new Set(s.woken); this.taken = new Set(s.taken); this.objective = s.objective;
     this.fallen.clear(); this.crumbling.clear(); this.off = new Set(s.off); for (const id of this.solidIds) this.present(id, this.isOn(id));
     this.movers.forEach((m, i) => { [m.clock, m.travel] = s.movers[i]; m.on = this.isOn(m.id); m.c = this.tracks.get(m.solid)!.track.at(m.clock); m.prev = { ...m.c }; m.vel = v(); this.world.place(m.solid, m.c); });
-    this.player = this.freshPlayer(); this.flight.reset(); this.deck = v(); this.strikes = []; this.arrows = []; this.fight.reset(); this.horde.reset(); this.rivals.reset(); this.warrior.forms = { ...s.forms }; this.warrior.reset(); this.calling.reset(s.prayers); this.rites.arsenal.reset(); this.rites.dooms.reset(); this.rites.turners.reset(); if (this.rites.sent?.phase !== 'gone') this.rites.sent?.reset(); this.rites.falling = false; this.regrab = this.shot = this.bruised = this.stale = 0; this.mercy = T.again.safe; for (const b of BTNS) this.buf[b] = 0;
+    this.player = this.freshPlayer(); this.flight.reset(); this.deck = v(); this.strikes = []; this.arrows = []; this.perils.reset(); this.fight.reset(); this.horde.reset(); this.rivals.reset(); this.warrior.forms = { ...s.forms }; this.warrior.reset(); this.calling.reset(s.prayers); this.rites.arsenal.reset(); this.rites.dooms.reset(); this.rites.turners.reset(); if (this.rites.sent?.phase !== 'gone') this.rites.sent?.reset(); this.rites.falling = false; this.regrab = this.shot = this.bruised = this.stale = 0; this.mercy = T.again.safe; for (const b of BTNS) this.buf[b] = 0;
     // Groups already cleared stay cleared; everyone else resets.
     this.enemies = this.enemies.map(e => {
       if (this.groupCleared(e.spawn.group) || this.level.horde?.group === e.spawn.group && e.state === 'dead') return e;
@@ -792,7 +793,7 @@ export class Sim {
   }
   /** Checkpoints are taken only on firm, safe ground, so a respawn can never loop. */
   private settle() {
-    const P = this.player; if (!this.cpWanted || P.state !== 'ground' || !P.on || P.on.lie || P.sink > 0.2 || P.p.y < this.level.killY + 1) return;
+    const P = this.player; if (!this.cpWanted || P.state !== 'ground' || !P.on || P.on.lie || P.on.astray || P.sink > 0.2 || P.p.y < this.level.killY + 1) return;
     if (this.hazards.some(h => this.isOn(h.id) && exposed(P.p, h.hazard))) return;
     const under = this.world.ground(P.p.x, P.p.z, P.p.y + 0.5); if (!under || under.y < P.p.y - 0.6) return; // on the last few centimetres of an edge he would wake over the drop
     this.cpWanted = false; this.struggle = Math.max(0, this.struggle - 1); this.cp = { p: { ...P.p }, yaw: P.yaw }; this.snap = this.save(P.p, P.yaw); this.player.last.spent = false; this.at('checkpoint');
@@ -861,12 +862,14 @@ export class Sim {
   }
   /** Where one of the many stands, for whoever shoots at them. None so near him that he is hit for it. */
   private prey(): V3 | null { const many = this.enemies.filter(e => e.common && e.state !== 'dead' && e.state !== 'dormant' && e.state !== 'vault' && hdist(e.p, this.player.p) > 3.2); if (!many.length) return null; const e = many[Math.floor(this.rand() * many.length)]!; return { ...e.p }; }
+  /** Where he will be in so many seconds if he goes on as he is, no lower or higher than the floor there. */
+  ahead(secs: number): V3 { const P = this.player, x = P.p.x + P.vel.x * secs, z = P.p.z + P.vel.z * secs, g = secs > 0.5 ? this.world.ground(x, z, P.p.y + 1.6, 0.1) : null; return { x, y: g && Math.abs(g.y - P.p.y) < 3 ? g.y : P.p.y, z }; }
   private dangers() {
     const P = this.player;
     if (P.fin && P.state === 'finish' && executionOf(P.fin.id)) { this.strikes = []; return; } // Nothing falls on him while he ends a man: he cannot step aside.
     for (const s of this.level.strikes) {
-      const next = this.strikeOn.get(s.id); if (next === undefined || !inZone(P.p, s.zone)) continue;
-      if (next > s.every) { this.strikeOn.set(s.id, 0); const p = s.hunts ? this.prey() : { x: P.p.x + P.vel.x * 0.5, y: P.p.y, z: P.p.z + P.vel.z * 0.5 }; if (!p) continue; this.strikes.push({ p, t: 0, dur: s.warn, r: s.radius, dmg: s.damage, what: s.what, all: s.all }); this.emit({ t: 'warn', p, r: s.radius, dur: s.warn }); }
+      const next = this.strikeOn.get(s.id); if (next === undefined || !inZone(P.p, s.zone) || s.beast && this.perils.busy) continue;
+      if (next > s.every) { this.strikeOn.set(s.id, 0); const p = s.hunts ? this.prey() : this.ahead(s.lead ?? 0.5); if (!p) continue; this.strikes.push({ id: s.id, p, t: 0, dur: s.warn, r: s.radius, dmg: s.damage, what: s.what, all: s.all }); this.emit({ t: 'warn', p, r: s.radius, dur: s.warn, ...(s.beast ? { beast: true as const } : {}) }); }
       else this.strikeOn.set(s.id, next + DT);
     }
     for (const s of this.strikes) { s.t += DT; if (s.t >= s.dur) { this.emit({ t: 'strike', p: s.p, r: s.r, what: s.what }); if (hdist(s.p, P.p) < s.r && Math.abs(P.p.y - s.p.y) < 2.5) this.hurt(s.dmg * this.ease, s.p); if (s.all) this.fight.pierce(s.p, s.r); } }
@@ -906,6 +909,7 @@ export class Sim {
   private act(a: Action, by: Trigger) {
     const P = this.player;
     switch (a.do) {
+      case 'talk': if (!this.viewed.has(a.id)) this.emit({ t: 'talk', p: { ...P.p }, id: a.id }); this.seenScenes.add(a.id); break;
       case 'cutscene': if (this.viewed.has(a.id)) { this.seenScenes.add(a.id); break; } this.cutscene = a.id; this.scenedBy = by.id; this.emit({ t: 'cutscene', p: { ...P.p }, id: a.id }); break;
       case 'checkpoint': this.cpWanted = true; break;
       case 'objective': this.objective = a.text; this.emit({ t: 'objective', p: { ...P.p }, text: a.text }); break;
@@ -928,7 +932,7 @@ export class Sim {
   }
   /** Compact fingerprint for replay determinism tests. */
   hash(): string {
-    const P = this.player, n = [this.tick, P.p.x, P.p.y, P.p.z, P.hp, P.ire, P.sink, P.cold, this.clock, ...this.movers.flatMap(m => [m.c.x, m.c.y, m.c.z]), ...this.arrows.flatMap(a => [a.p.x, a.p.z]), ...this.chases.map(c => c.s), ...this.enemies.flatMap(e => [e.p.x, e.p.z, e.hp]), ...this.guardians.hash(), ...this.flight.hash(), ...this.rites.hash(), ...this.warrior.hash()];
+    const P = this.player, n = [this.tick, P.p.x, P.p.y, P.p.z, P.hp, P.ire, P.sink, P.cold, this.clock, ...this.movers.flatMap(m => [m.c.x, m.c.y, m.c.z]), ...this.arrows.flatMap(a => [a.p.x, a.p.z]), ...this.chases.map(c => c.s), ...this.perils.hash(), ...this.enemies.flatMap(e => [e.p.x, e.p.z, e.hp]), ...this.guardians.hash(), ...this.flight.hash(), ...this.rites.hash(), ...this.warrior.hash()];
     let h = 2166136261; for (const c of n.map(x => x.toFixed(6)).join('|')) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0).toString(16);
   }
 }

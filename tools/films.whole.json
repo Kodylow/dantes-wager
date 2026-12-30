@@ -1,0 +1,14 @@
+[
+  {"name": "wood-part-01", "whole": "wood", "args": "--from 0 --to 5460 --fps 60 --w 1600"},
+  {"name": "wood-part-02", "whole": "wood", "args": "--from 5460 --to 10920 --fps 60 --w 1600"},
+  {"name": "wood-part-03", "whole": "wood", "args": "--from 10920 --to 16380 --fps 60 --w 1600"},
+  {"name": "wood-part-04", "whole": "wood", "args": "--from 16380 --to 21840 --fps 60 --w 1600"},
+  {"name": "wood-part-05", "whole": "wood", "args": "--from 21840 --to 27300 --fps 60 --w 1600"},
+  {"name": "wood-part-06", "whole": "wood", "args": "--from 27300 --to 32760 --fps 60 --w 1600"},
+  {"name": "wood-part-07", "whole": "wood", "args": "--from 32760 --to 38220 --fps 60 --w 1600"},
+  {"name": "wood-part-08", "whole": "wood", "args": "--from 38220 --to 43680 --fps 60 --w 1600"},
+  {"name": "wood-part-09", "whole": "wood", "args": "--from 43680 --to 49140 --fps 60 --w 1600"},
+  {"name": "wood-part-10", "whole": "wood", "args": "--from 49140 --to 54600 --fps 60 --w 1600"},
+  {"name": "wood-part-11", "whole": "wood", "args": "--from 54600 --to 60060 --fps 60 --w 1600"},
+  {"name": "wood-part-12", "whole": "wood", "args": "--from 60060 --to 65508 --fps 60 --w 1600"}
+]
