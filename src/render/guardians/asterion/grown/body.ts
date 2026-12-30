@@ -5,11 +5,12 @@ import type { Sim } from '../../../../sim/sim.ts';
 import type { Asterion } from '../../../../sim/guardians/asterion.ts';
 import { A, CLIPS, PASSAGE, WOUND_ID, WOUNDS, type ClipId } from '../../../../sim/guardians/asterion/plan.ts';
 import type { GuardianEvent } from '../../../../sim/guardians/types.ts';
-import { bring, makeRig, part, prepare, ready } from '../../../assets/index.ts';
+import { bring, makeRig, prepare, ready } from '../../../assets/index.ts';
 import type { AsterionPart } from '../../asterion.ts';
 import { blend, cl, Foot, hash, mix, Pose, Puppet, reach, sm, Spring3, swing, UP, V } from './body-rig.ts';
 import { CANNON, FIG, SOLE } from './body-bull.ts';
 import { COAT, coat, dress, told, WOUND, type Part } from './body-skin.ts';
+import { carried, carriedPiece, hornShape } from './body-horn.ts';
 import { Cow } from './body-cow.ts';
 import { Souls } from '../body-souls.ts';
 import { Drops, Reek, Tail } from '../body-loose.ts';
@@ -27,7 +28,7 @@ const LOOK: Partial<Record<ClipId, number>> = { 'quad-idle': 1, idle: 1, walk: 1
 const q = new Quaternion(), q2 = new Quaternion(), q3 = new Quaternion(), M = new Matrix4(), a = V(), b = V(), c = V(), d = V(), e = V();
 
 class Body {
-  readonly group = new Group(); private holder = new Group(); private g: Asterion; private P = new Puppet(); private T = told(); private cow: Cow; private souls: Souls; private tail = new Tail(); private drops = new Drops(); private sheets = new Ribbons(); private reek = new Reek(); private horn: Mesh; /** The left one, in Dante's hand. */ private prize: Object3D; private palm: Object3D | null = null; private sword: Object3D | null = null; private seats = new Map<string, Matrix4>(); private toHip: Matrix4;
+  readonly group = new Group(); private holder = new Group(); private g: Asterion; private P = new Puppet(); private T = told(); private cow: Cow; private souls: Souls; private tail = new Tail(); private drops = new Drops(); private sheets = new Ribbons(); private reek = new Reek(); private horn: Mesh; /** The left one, in Dante's hand. */ private prize: Mesh; private palm: Object3D | null = null; private sword: Object3D | null = null; private seats = new Map<string, Matrix4>(); private toHip: Matrix4;
   private want: Pose; private from: Pose; private shown: Pose; private id: ClipId = 'quad-idle'; private at = 0; private fade = 1; private long = 0.12; private stance = 'four'; private phase = 0; private spin = 1;
   private lead = V(); private owed = V(); private was = V(); private speed = V(); private last = -1; private time = 40; private fresh = true; private warm = 5;
   private feet = { LH: new Foot(0.55), RH: new Foot(0.55), LF: new Foot(0.45), RF: new Foot(0.45) }; private look = V(); private jolt = new Spring3(2.1, 0.3); private lag = new Spring3(2.4, 0.22); private tip = V(); private tipV = V(); private wet = 1; private gore = 0.1; private pant = 0; private breath = 0; private tired = 0.2; private rage = 0; private flick = [0, 0]; private wayL = V(); private blood = 0; private drool = 0; private whip = 0; private stubs = 0; private hung = 0; private root = new Matrix4(); private spun = 0; /** Time was skipped since the last picture. */ private leapt = true; private bossV = V();
@@ -36,13 +37,14 @@ class Body {
     // From the sculpture as modelled into each bone's own frame, for what is stuck in him.
     const back = skin.bindMatrix.clone().multiply(P.still.get('skin')!.clone().invert()); for (const b of ['Chest', 'Head', 'Jaw', 'Hips', 'LeftForeArm', 'RightShoulder', 'RightArm', 'Spine2']) this.seats.set(b, skin.skeleton.boneInverses[P.ix.get(b)!].clone().multiply(back)); this.toHip = this.seats.get('Hips')!;
     for (const [name, m] of P.meshes) this.shave(m, P.still.get(name)!); this.comb(skin, skin.material as MeshStandardMaterial, P.still.get('skin')!);
-    for (const [name, m] of P.meshes) { const part: Part = /^(horn|stub)/.test(name) ? 'horn' : name as Part, old = m.material as MeshStandardMaterial; m.material = dress(part, old, P.still.get(name)!, this.T); m.castShadow = part === 'skin' || part === 'horn'; m.receiveShadow = true; m.frustumCulled = false; }
+    for (const [name, m] of P.meshes) if (/^(horn|stub)/.test(name)) this.regrow(name, m, P.still.get(name)!);
+    for (const [name, m] of P.meshes) { const part: Part = /^(horn|stub)/.test(name) ? 'horn' : name as Part, old = m.material as MeshStandardMaterial; m.material = dress(part, old, P.still.get(name)!, this.T, name.startsWith('stub')); m.castShadow = part === 'skin' || part === 'horn'; m.receiveShadow = true; m.frustumCulled = false; }
     for (const [, m] of P.meshes) if (m.castShadow) standIn(m).frustumCulled = false;
     this.gauge(); P.rig.root.scale.setScalar(S); this.holder.add(P.rig.root); this.group.add(this.holder); this.group.name = 'asterion-body';
-    this.horn = this.loose(); this.cow = this.shell(); this.cow.caul = this.sheets; this.souls = new Souls(g); this.prize = part('minotaur-horn'); this.prize.name = 'asterion-trophy'; this.prize.matrixAutoUpdate = false; this.prize.traverse(o => { o.frustumCulled = false; o.castShadow = true; }); this.group.add(this.prize, this.horn, this.cow.mesh, this.souls.mesh, this.tail.mesh, this.drops.mesh, this.sheets.mesh, this.reek.mesh);
+    this.horn = this.loose(); this.cow = this.shell(); this.cow.caul = this.sheets; this.souls = new Souls(g); this.prize = new Mesh(carriedPiece(), dress('horn', null, new Matrix4(), this.T)); this.prize.name = 'asterion-trophy'; this.prize.matrixAutoUpdate = false; this.prize.frustumCulled = false; this.prize.castShadow = this.prize.receiveShadow = true; this.group.add(this.prize, this.horn, this.cow.mesh, this.souls.mesh, this.tail.mesh, this.drops.mesh, this.sheets.mesh, this.reek.mesh);
     try { const w = makeRig('hero').hold('Right', 'sword'); if (w) { w.removeFromParent(); this.sword = this.stab(w); } } catch { /* a test page without the hero */ }
   }
-  dispose() { for (const m of [...this.P.meshes.values(), ...this.hair, this.horn]) { m.geometry.dispose(); (m.material as MeshStandardNodeMaterial).dispose(); } this.cow.dispose(); this.souls.dispose(); this.tail.dispose(); this.drops.dispose(); this.sheets.dispose(); this.reek.dispose(); }
+  dispose() { for (const m of [...this.P.meshes.values(), ...this.hair, this.horn, this.prize]) { m.geometry.dispose(); (m.material as MeshStandardNodeMaterial).dispose(); } this.cow.dispose(); this.souls.dispose(); this.tail.dispose(); this.drops.dispose(); this.sheets.dispose(); this.reek.dispose(); }
 
   // --- made once ----
   /** The end of his beard was grown fast to his breast, and his lip to his chin. They are cut free, or they would be drawn out in strings when he throws up his head and roars: a triangle goes that hangs partly on the one and partly on the other. */
@@ -57,14 +59,17 @@ class Body {
     const f = new BufferGeometry(); for (const n in g.attributes) f.setAttribute(n, g.attributes[n]); f.setIndex(keep); for (let i = 0; i < COAT; i++) { const m = new SkinnedMesh(f, coat((i + 1) / COAT, src, Q, this.T)); m.name = 'coat'; m.bind(skin.skeleton, skin.bindMatrix); m.position.copy(skin.position); m.quaternion.copy(skin.quaternion); m.scale.copy(skin.scale); m.receiveShadow = true; m.castShadow = m.frustumCulled = false; skin.parent!.add(m); this.hair.push(m); }
   }
   private hair: SkinnedMesh[] = [];
+  /** The horns the figure was grown with are thick, ringed and blunt. Ours stand in their place, held by the same head. */
+  private regrow(name: string, m: SkinnedMesh, Q: Matrix4) {
+    const left = name.endsWith('L'), g = carried(hornShape(name.startsWith('horn') ? 'whole' : 'stub', left ? 5 : 1), new Matrix4().makeScale(left ? -1 : 1, 1, 1).premultiply(Q.clone().invert())), n = g.getAttribute('position').count, J = new Uint8Array(n * 4), W = new Float32Array(n * 4), h = m.skeleton.bones.findIndex(b => b.name === 'Head'); for (let i = 0; i < n; i++) { J[i * 4] = h; W[i * 4] = 1; } g.setAttribute('skinIndex', new BufferAttribute(J, 4)); g.setAttribute('skinWeight', new BufferAttribute(W, 4)); m.geometry = g;
+  }
   /** The horn by itself, for when it is off his head: its point at the origin, its root along +Y. */
   private loose(): Mesh {
-    const s = this.P.meshes.get('hornR')!, Q = this.P.still.get('hornR')!, p = s.geometry.getAttribute('position'), n = s.geometry.getAttribute('normal'), uv = s.geometry.getAttribute('uv'), N = p.count, X = new Float32Array(N * 3), O = new Float32Array(N * 3), U = new Float32Array(N * 2), root = FIG.horn, tip = V(); let far = 0;
-    for (let i = 0; i < N; i++) { a.fromBufferAttribute(p, i).applyMatrix4(Q).toArray(X, i * 3); b.fromBufferAttribute(n, i).normalize().toArray(O, i * 3); U[i * 2] = uv.getX(i); U[i * 2 + 1] = uv.getY(i); const l = a.distanceTo(root); if (l > far) { far = l; tip.copy(a); } }
-    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(X, 3)); g.setAttribute('normal', new BufferAttribute(O, 3)); g.setAttribute('uv', new BufferAttribute(U, 2)); g.setIndex(s.geometry.index); const m = new Mesh(g, dress('horn', this.hornStuff, new Matrix4(), this.T)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; m.name = 'asterion-horn';
+    const g = hornShape('piece'), p = g.getAttribute('position'), root = FIG.horn, tip = V(); let far = 0; for (let i = 0; i < p.count; i++) { a.fromBufferAttribute(p, i); const l = a.distanceTo(root); if (l > far) { far = l; tip.copy(a); } }
+    const m = new Mesh(g, dress('horn', null, new Matrix4(), this.T)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false; m.name = 'asterion-horn';
     this.hornFrame.makeRotationFromQuaternion(q.setFromUnitVectors(a.subVectors(root, tip).normalize(), UP)).multiply(M.makeTranslation(-tip.x, -tip.y, -tip.z)); this.point.copy(tip); return m;
   }
-  private hornFrame = new Matrix4(); /** The point of his right horn, on the sculpture. */ private point = V(); private pin = 0; private get hornStuff() { const m = this.P.meshes.get('hornR')!.material as MeshStandardNodeMaterial; return m as unknown as MeshStandardMaterial; }
+  private hornFrame = new Matrix4(); /** The point of his right horn, on the sculpture. */ private point = V(); private pin = 0;
   /** His skin as he stands on all fours, so that the boards she leaves on him lie on his back. */
   private shell(): Cow {
     const P = this.P; P.put(P.read('quad-idle', 0, this.want)); this.bull('quad-idle', 0, true); this.holder.position.set(0, 0, 0); this.holder.rotation.y = 0; this.group.updateMatrixWorld(true); const s = P.meshes.get('skin')!, n = s.geometry.getAttribute('position').count, step = 3, k = Math.floor(n / step), p = new Float32Array(k * 3), bone = new Uint8Array(k), j = s.geometry.getAttribute('skinIndex'), w = s.geometry.getAttribute('skinWeight');
@@ -247,6 +252,6 @@ const a3 = { x: 0, y: 0, z: 0 }, V2 = new Vector3(), a4 = V(), c4 = V(), DOWN = 
 export function asterionBody(g: Asterion, sim: Sim): AsterionPart {
   const root = new Group(); let body: Body | null = null, over = false; root.name = 'asterion'; const make = () => { if (over) return; body = new Body(g); root.add(body.group); };
   // Behind the loading screen he is already here. A test page fetches him now.
-  if (ready('minotaur-grown') && ready('minotaur-cow') && ready('minotaur-horn') && ready('shade-far')) make(); else Promise.all([prepare(), bring(['minotaur-grown', 'minotaur-cow', 'minotaur-horn', 'shade-far'])]).then(make).catch(e => console.error('Asterion’s body could not be made', e));
+  if (ready('minotaur-grown') && ready('minotaur-cow') && ready('shade-far')) make(); else Promise.all([prepare(), bring(['minotaur-grown', 'minotaur-cow', 'shade-far'])]).then(make).catch(e => console.error('Asterion’s body could not be made', e));
   void sim; return { root, update(s) { body?.update(s); }, event(e) { body?.event(e); }, dispose() { over = true; body?.dispose(); } };
 }
