@@ -155,6 +155,7 @@ export class Bot {
     };
     return s.hazards.some(cross);
   }
+  private backs = 0;
   /** Look a second ahead for rolling weights; keep going if clear, else stand, else step aside. */
   private dodgeWeights(inp: Input) {
     const s = this.sim, P = s.player, near = this.weights.filter(m => m.on && s.world.present(m.solid) && hdist(m.c, P.p) < 24); if (!near.length) return;
@@ -166,6 +167,8 @@ export class Bot {
       return false;
     };
     const { mx, mz } = inp, sp = inp.sprint ? T.sprint : T.walk; if (!struck(mx, mz, sp, 1.1)) return;
+    // From a corner no way past it may ever be free: after a while he walks back up the road, and comes at it from its middle.
+    if (this.waited > 5) this.backs = this.n + 60; const was = s.level.route[this.i - 1]?.p; if (this.n < this.backs && was) { const x = was.x - P.p.x, z = was.z - P.p.z, l = Math.hypot(x, z); this.waited = 0; if (l > 0.8 && Math.abs(was.y - P.p.y) < 1 && !struck(x / l, z / l, T.walk, 0.7)) { inp.mx = x / l; inp.mz = z / l; inp.sprint = inp.jump = false; return; } }
     if (!struck(0, 0, 0, 0.7)) return this.hold(inp);
     for (const a of [0.8, -0.8, 1.57, -1.57, 2.3, -2.3, Math.PI]) {
       const x = mx * Math.cos(a) - mz * Math.sin(a), z = mx * Math.sin(a) + mz * Math.cos(a), g = s.world.ground(P.p.x + x * 2.5, P.p.z + z * 2.5, P.p.y + 0.5);
