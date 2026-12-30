@@ -15,6 +15,9 @@ const WARD: Take = { at: 0, clip: 'hero/beat', map: [[0, 0.12], [0.1, 0.17], ...
 /** What his own blows need that no recording has: the hips that go down into a cut and the shoulders that go on round after it, so that each leaves him wound for the next. The clips are the plain ones and keep their contacts.
  *  Keys are against the move's own clock (moves.ts); the blade has passed when the turn is in its middle. */
 export const BLOW_ACTS: Record<string, Act> = {
+  // He is struck, from each of four sides. The clip begins at the blow, for the blow is not his to prepare; what was struck gives at once, and he is upright behind his point again as the game hands him back.
+  ...Object.fromEntries((['front', 'back', 'left', 'right'] as const).flatMap((q): [string, Act][] => { const s = q[0].toUpperCase(); return [
+    [`hero/stagger/${q}`, { takes: [{ at: 0, clip: `hero/reel${s}`, map: [[0, 0.32], [0.06, 0.42], [0.16, 0.58], [0.36, 0.86], [0.6, 1.2]], flow: true, span: 0.05 }] }], [`hero/flinch/${q}`, { takes: [{ at: 0, clip: `hero/wince${s}`, map: [[0, 0.32], [0.05, 0.4], [0.12, 0.52], [0.32, 0.86]], flow: true, span: 0.05 }] }]]; })),
   // Nine metres in a quarter of a second. He is thrown flat out along the ground, one leg left behind, and comes up through the cut.
   'hero/dash': { takes: [{ at: 0, clip: 'hero/blow-dash', map: [[0, 0.17], [0.22, 0.54], [0.48, 0.88], [0.85, 1.3]], flow: true, span: 0.12 }], go: [[0, 0, 0, 0, 0, -8], [0.08, 12, 0, 0, 0, -16], [0.22, 12, 0, 0, 0, -4], [0.6, 0]] },
   // From twice as far: the whole of him goes in behind the point, as low as a man can go, and it is the point that arrives.
