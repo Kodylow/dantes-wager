@@ -64,15 +64,20 @@ export function rim(p: Plan): V3 {
   // The first fight he cannot climb over: one shade, alone, on ground that forgives.
   r.parapet(13, 1, 14); enemies.push({ id: 'rim1', kind: 'umbra', p: at(c.x + r.dir.x * 4, c.y, c.z + r.dir.z * 4), yaw: Math.atan2(r.dir.x, r.dir.z), group: 'rim' });
   go(p, 'fight', r.along(11));
+  // Then what the wind itself bears down on him, two and no more, so that he learns their dive before the crown is full of them. And three who come up over the wall behind them.
+  { const f = r.dir, o = r.outward, on = (d: number, side: number) => { const q = r.along(d); return at(q.x + o.x * side, q.y, q.z + o.z * side); }, yaw = Math.atan2(f.x, f.z);
+    for (const [i, side] of [[1, -3.4], [2, 3.4]] as const) enemies.push({ id: `gale${i}`, kind: 'umbra', p: on(12, side), yaw, group: 'rim-gale', dormant: true, breed: 'carried', rank: 'common' });
+    for (const [i, d, side] of [[1, 13.4, -2.6], [2, 13.8, 0.4], [3, 13.4, 3]] as const) enemies.push({ id: `drift${i}`, kind: 'umbra', p: on(d, side), yaw, group: 'rim-pack', dormant: true, rank: 'common' });
+    triggers.push({ id: 'gale-in', cleared: 'rim', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'rim-gale' }, { do: 'hint', text: 'The storm throws its dead at you. {parry} them out of the air' }] }, { id: 'pack-in', cleared: 'rim-gale', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'rim-pack' }] }, { id: 'rim-won', cleared: 'rim-pack', actions: [{ do: 'switch', id: 'lift', on: true }, { do: 'hint', text: 'Now the wind rises. {jump} into it and lean to the ledge' }, { do: 'checkpoint' }, { do: 'heal' }] }); const w = on(8, 0); go(p, 'fight', w); k.wait(w.x, w.y, w.z, 'rim-won', 1.6); }
   // "Upward": smooth rock no hand can climb, and a wind that rises.
-  r.ledge(5, 6, -20.6, 9); c = r.along(3.2); winds.push({ zone: zone(c.x, c.y + 4.9, c.z, 7, 11, 7), dir: at(0, 1, 0), strength: 27, period: 4.5, on: 2.2, phase: 0 }); const foot = r.along(3.6);
+  r.ledge(5, 6, -20.6, 9); c = r.along(3.2); winds.push({ id: 'lift', off: true, zone: zone(c.x, c.y + 4.9, c.z, 7, 11, 7), dir: at(0, 1, 0), strength: 27, period: 4.5, on: 2.2, phase: 0 }); const foot = r.along(3.6);
   triggers.push({ id: 'up-hint', zone: zone(c.x, c.y + 1, c.z, 6, 3, 6), actions: [{ do: 'hint', text: 'Jump as the wind rises, and lean toward the ledge' }] }); go(p, 'run', foot);
   c = r.ledge(9, 6, -8.6, 22, { skin: 'ice' }); go(p, 'run', r.along(2.5), 1.6); go(p, 'run', r.along(6)); p.check('cp-rim5', c.x, c.y, c.z, 4, 4, [{ do: 'heal' }]);
   // A watcher in the wind: gust to a face, climb it in the breaths between, and come over the lip behind them.
   from = r.edge; r.stone(6); r.gap(9.2); r.ledge(5, 6, -11, 12); p.gust(from, r.a, { phase: 1.5 }); go(p, 'gust', r.along(2), 1.6); c = r.along(4);
   winds.push({ zone: zone(c.x, c.y + 5.5, c.z, 4.5, 7, 4.5), dir: r.outward, strength: 9, period: 4, on: 1.5, phase: 0 });
   r.ledge(4, 11, -2.6, 26, { climb: true, skin: 'masonry' }); r.parapet(11, 0.6, 4); go(p, 'climb', r.along(1.5)); c = r.ledge(14, 11, -2.6, 14); r.parapet(11, 0, 12.6); { const q = r.along(1.8); p.check('cp-watch', q.x, q.y, q.z, 3, 3); }
-  enemies.push({ id: 'lone1', kind: 'umbra', p: r.along(7), yaw: Math.atan2(-r.dir.x, -r.dir.z), group: 'lone', patrol: [r.along(4.5), r.along(9.5)] }); go(p, 'run', r.along(8)); go(p, 'fight', r.along(9));
+  enemies.push({ id: 'lone1', kind: 'umbra', p: r.along(7), yaw: Math.atan2(-r.dir.x, -r.dir.z), group: 'lone', patrol: [r.along(4.5), r.along(9.5)] }); { const o = r.outward; for (const [i, d, side] of [[2, 12, -2.2], [3, 11.5, 0.6], [4, 10.5, 3.2]] as const) { const q = r.along(d); enemies.push({ id: `lone${i}`, kind: 'umbra', p: at(q.x + o.x * side, q.y, q.z + o.z * side), yaw: Math.atan2(r.dir.x, r.dir.z), group: 'lone', rank: 'common' }); } } go(p, 'run', r.along(8)); go(p, 'fight', r.along(9));
   // Three in a row, timed so that whoever starts well is carried through without stopping.
   for (let i = 0; i < 3; i++) { from = r.edge; r.stone(i ? 5.5 : 7); r.gap(9.3); c = r.ledge(i < 2 ? 7.5 : 9, 5.5, -5.4 - i * 2.8, 10); p.gust(from, r.a, { phase: 4.5 - i * 1.9 % 4.5, on: 2.1 }); go(p, 'gust', r.along(2)); if (i < 2) go(p, 'run', r.along(4)); }
   p.check('cp-rim6', c.x, c.y, c.z, 4, 4); go(p, 'run', r.along(6)); return r.along(6);
