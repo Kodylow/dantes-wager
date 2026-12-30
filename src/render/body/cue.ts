@@ -75,6 +75,7 @@ export interface Bout { id: FinishId; foe: string; t: number; /** Another who di
 /** A foe's cue. Wounds run on a clock of their own that stops while the body is held at contact. */
 export class FoeReader {
   private pain: Pain | null = null; private st = ''; private id = ''; private from = ''; /** Seconds in this state, and since the latest wound. */ in = 0; since = 9; private span = 1; private last = 0; private fin: FinishId | null = null; private ran: { t: number; e: number } | null = null; private act = ''; private how = ''; private shy = 0; private tossed = false; private tip: Side = 'front'; /** It lies on its face. */ private face = false; /** Its body adds a light wound to what it is doing, and needs no other motion for it. */ adds = false;
+  /** Dead by a long kill that is not being acted any more. */ get loose() { return this.st === 'dead' && !!this.fin && !!executionOf(this.fin) && !!this.ran; }
   /** Whether a wound came this very frame. */ hit = false; /** Changes hand with every wound, for bodies struck from the front. */ flip = false;
   private two = false; /** Seconds on the wind. */ private air = 0;
   read(e: Enemy, dt: number, bout: Bout | null): Cue | null {
