@@ -4,7 +4,7 @@ import { angDiff, clamp, DT, fwd, hdist, lerp, turn, v, yawOf } from '../math.ts
 import { Being } from './base.ts';
 import type { CacusSpec, Carry, Host } from './types.ts';
 import { lens } from './cacus/lens.ts';
-import { A, box, COUNT, floorAt, PILLARS, SAID, stride, trunk, WOUNDS, type RideId, type Wound } from './cacus/plan.ts';
+import { A, box, COUNT, floorAt, IN, PILLARS, SAID, stride, trunk, WOUNDS, type RideId, type Wound } from './cacus/plan.ts';
 
 /** Seconds, metres and wounds. */
 export const K = {
@@ -20,19 +20,21 @@ export const K = {
   fire: { half: 1.35, life: 15, dmg: 7, again: 0.7, most: 4 },
   /** Dante's own cuts, at seven metres' height, with fire along the edge. */ cut: { tell: 0.85, next: 0.68, dur: 1.5, reach: 8.6, arc: 1.15, dmg: 21 }, cleave: { tell: 1, long: 9.4, half: 1.35, dmg: 30, stuck: 1.8, dur: 3.1 },
   /** So many of his blows come to nothing, and he breaks the road. */ foils: 6, doom: 1.35,
+  /** But only at the top of that half of it which Dante came by, so that there is a whole street to fall down. Whoever is not there, between `least` and `most`, he takes there: by the serpents of his croup, backwards, as he drove the cattle. `reach`, `wide`: how far they are thrown; `to`: there he stops, coming from the one side or from the other, and what he drags flies on. */ herd: { least: 1, most: 22, reach: 8.2, wide: 4.4, to: [-3, 23] }, /** Down the chute: seconds the road takes to fall, and Dante to go down it; and how long he may think about what comes over him. */ chute: { falls: 2.6, secs: 5, late: 0.95 },
   /** The dark. How long he walks in it; what a pillar does to him. */ lurk: { most: 5, speed: 8 }, stun: 3, sweep: { tell: 1.25, dur: 2.5, wide: 2.3, half: 1.2, dmg: 18 }, rubble: { r: 2.1, warn: 1, dmg: 13 },
   /** He bolts past Dante for the light. `near`: from here a hand has him by the tail. */ bolt: { speed: 10.5, side: 2.5, near: 4.7, ahead: 2.4, behind: 5.2, early: 0.3 },
-  answer: 1.8, slip: 12, ride: 13, slide: { secs: 3.7, long: 28 }, ditch: 20, ends: 8, stale: { hint: 24, after: 42, every: 1.1, dmg: 7 },
+  answer: 1.8, /** Seconds he is still seen running when all is over. */ gone: 1.5, slip: 12, ride: 13, slide: { secs: 3.7, long: 28 }, ditch: 20, ends: 8, stale: { hint: 24, after: 42, every: 1.1, dmg: 7 },
 } as const;
 export type Phase = 'sleep' | 'road' | 'blade' | 'cave' | 'roof' | 'won';
-export type ActKind = 'come' | 'cry' | 'pass' | 'wheel' | 'rear' | 'pant' | 'stumble' | 'off' | 'kick' | 'swat' | 'gout' | 'cutR' | 'cutL' | 'cleave' | 'doom' | 'lurk' | 'stun' | 'sweep' | 'bolt' | 'coil' | 'walk';
+export type ActKind = 'come' | 'cry' | 'pass' | 'wheel' | 'rear' | 'pant' | 'stumble' | 'off' | 'kick' | 'swat' | 'gout' | 'cutR' | 'cutL' | 'cleave' | 'herd' | 'doom' | 'lurk' | 'stun' | 'sweep' | 'bolt' | 'coil' | 'walk';
 /** What he is doing. */
 export interface Act { kind: ActKind; t: number; dur: number; hit: boolean; got: 'hit' | 'miss' | 'parried' | 'blocked' | null; /** Where it is meant for. */ to: V3; /** Which arm, which way round, or which way the fire goes: -1 or 1. 0: neither. */ side: number; /** Blows still to come after this. */ more: ActKind[]; roll: number; /** Metres gone in a run, or the way the fire looks. */ far: number; /** Cut as he went by. */ cut: boolean }
 export interface Beat { dur: number; ask?: 'attack' | 'interact' | 'jump' | 'dodge'; cue: string; hint?: string; /** So many presses, each a whole blow. */ n?: number }
 export const RIDES: Record<RideId, Beat[]> = {
   // The third deep cut. The serpents close on the blade, and it stays with him.
   theft: [{ dur: 0.75, cue: 'bitten' }, { dur: 0.7, ask: 'attack', cue: 'pull', hint: '{attack} Pull it out' }, { dur: 0.75, ask: 'attack', cue: 'drag', hint: '{attack} Pull' }, { dur: 0.8, ask: 'dodge', cue: 'let', hint: '{dodge} Let go' }, { dur: 3.5, cue: 'look' }],
-  tip: [{ dur: 1.15, cue: 'breaks' }, { dur: 1.7, cue: 'slides' }, { dur: 1.1, ask: 'jump', cue: 'leaps', hint: '{jump} Jump' }],
+  haul: [{ dur: 0.6, cue: 'caught' }, { dur: 30, cue: 'drags' }, { dur: 0.85, cue: 'thrown' }, { dur: 0.85, cue: 'stamp' }],
+  tip: [{ dur: 1.3, cue: 'breaks' }, { dur: 1.7, cue: 'slides' }, { dur: 1.15, ask: 'dodge', cue: 'slab', hint: '{dodge} Aside' }, { dur: 1.1, cue: 'chute' }, { dur: 1.1, ask: 'jump', cue: 'leaps', hint: '{jump} Jump' }],
   sky: [{ dur: 1, cue: 'dive' }, { dur: 4, cue: 'light' }],
   back: [{ dur: 0.95, cue: 'catch' }, { dur: 1.1, ask: 'interact', cue: 'haul', hint: '{interact} Up' }, { dur: 1, ask: 'attack', cue: 'tear', hint: '{attack} Tear them off' }, { dur: 1.1, ask: 'interact', cue: 'climb', hint: '{interact} On' }, { dur: 1.05, ask: 'dodge', cue: 'duck', hint: '{dodge} Down' }, { dur: 1, ask: 'interact', cue: 'horns', hint: '{interact} By the horns' }, { dur: 1.5, ask: 'attack', cue: 'snakes', hint: '{attack} Turn its head' }, { dur: 1.7, ask: 'attack', cue: 'ahead', hint: '{attack} Burn the road' }, { dur: 1.7, ask: 'attack', cue: 'him', hint: '{attack} Burn him' }],
   end: [{ dur: 0.8, cue: 'reach' }, { dur: 1.15, ask: 'interact', cue: 'sword', hint: '{interact} It is yours' }, { dur: 1.25, ask: 'attack', cue: 'drive', hint: '{attack} Drive it in' }, { dur: 12, cue: 'falter' }, { dur: K.slide.secs, cue: 'fall' }, { dur: 1.2, cue: 'rolls' }, { dur: 1.5, ask: 'interact', cue: 'club', hint: '{interact} The mace of Hercules' }, { dur: 0.62, ask: 'attack', cue: 'blow', hint: '{attack}', n: COUNT }, { dur: 4.2, cue: 'on' }],
@@ -61,7 +63,6 @@ export class Cacus extends Being<CacusSpec> {
   /** Prints in the wet, with the toes the wrong way. */ prints: { p: V3; yaw: number; t: number; side: number }[] = [];
   /** 0 to 1: how far the road has tipped; how thick the smoke is; how far the roof is gone. */ tip = 0; smoke = 0; sky = 0; pillars = PILLARS.map(() => -1);
   /** The dead wood: where it stands in the rock, and whether Dante has it. */ club: { p: V3; yaw: number; held: boolean } | null = null; /** Blows he has felt, and all there were. */ count = 0; blows = 0; /** How tight the serpents have him, 0 to 1. */ bound = 0; /** One of them goes in at the neck, 0 to 1; he burns; he is ash. */ fang = 0; burning = 0; ash = 0;
-  /** The fight's frame has been turned half round, so that the cave lies under +Z. */ turned = false;
   /** Deep cuts so far, and what counts towards the next. */ deep = 0; wear = 0; foiled = 0;
   private lull = 0.5; private n = 0; private glance = 0; private told = new Set<string>(); private was = v(); private vel = v(); private spat = 0; private burnt = 0; private track: Cacus['fires'][number] | null = null; private near = 0; private asked = 0; private missed = 0; heading = -1; private wheeling = 0; private gone = 0; private foot = 0; private sayRide = -1; private drove = 0; /** Seconds since the last pillar fell, or since the hill came off. */ private stale = 0; private bitten = 0;
   /** Seconds since Dante last did him any harm. */ private spared = 0;
@@ -74,18 +75,18 @@ export class Cacus extends Being<CacusSpec> {
   get tender() { const a = this.act; return !!a && (a.kind === 'rear' && a.t > 0.2 || a.kind === 'pant' || a.kind === 'stumble' || a.kind === 'stun' || a.kind === 'cleave' && a.hit && a.got !== 'hit' && a.t < K.cleave.tell + K.cleave.stuck || (a.kind === 'swat' || a.kind === 'kick') && a.hit && a.got !== 'hit' && a.got !== 'blocked'); }
 
   // --- frames ----
-  get turnedYaw() { return this.spec.yaw + (this.turned ? Math.PI : 0); }
-  world(q: V3): V3 { const { p } = this.spec, yaw = this.turnedYaw, c = Math.cos(yaw), s = Math.sin(yaw); return v(p.x + q.x * c + q.z * s, p.y + q.y, p.z - q.x * s + q.z * c); }
-  mine(q: V3): V3 { const { p } = this.spec, yaw = this.turnedYaw, c = Math.cos(yaw), s = Math.sin(yaw), x = q.x - p.x, z = q.z - p.z; return v(x * c - z * s, q.y - p.y, x * s + z * c); }
-  private dir(x: number, z: number) { const yaw = this.turnedYaw, c = Math.cos(yaw), s = Math.sin(yaw); return { x: x * c + z * s, z: -x * s + z * c }; }
-  private solid(id: string, c: V3, hx: number, hy: number, hz: number): Solid { return box(`${this.spec.id}.${id}`, this.world(c), hx, hy, hz, this.turnedYaw); }
+  world(q: V3): V3 { const { p, yaw } = this.spec, c = Math.cos(yaw), s = Math.sin(yaw); return v(p.x + q.x * c + q.z * s, p.y + q.y, p.z - q.x * s + q.z * c); }
+  mine(q: V3): V3 { const { p, yaw } = this.spec, c = Math.cos(yaw), s = Math.sin(yaw), x = q.x - p.x, z = q.z - p.z; return v(x * c - z * s, q.y - p.y, x * s + z * c); }
+  private dir(x: number, z: number) { const { yaw } = this.spec, c = Math.cos(yaw), s = Math.sin(yaw); return { x: x * c + z * s, z: -x * s + z * c }; }
+  private solid(id: string, c: V3, hx: number, hy: number, hz: number): Solid { return box(`${this.spec.id}.${id}`, this.world(c), hx, hy, hz, this.spec.yaw); }
   private build(): Solid[] {
     const out: Solid[] = [...this.legs], R = A.road, C = A.cave, n = 26, d = 2 * R.long / n, fell = this.tip >= 1;
     for (let i = 0; i < n; i++) { const z = -R.long + (i + 0.5) * d; if (!fell || z < 0) out.push(this.solid(`road${i}`, v(0, -R.thick / 2, z), HALF, R.thick / 2, d / 2)); }
+    /* In a level's own ditch the dike has sides, and a foot. */ const D = this.spec.ditch; if (D) for (const [z0, z1] of fell ? [[-R.long, 0]] : [[-R.long, 0], [0, R.long]]) { const z = (z0 + z1) / 2, l = (z1 - z0) / 2; out.push(this.solid(`core${z0}`, v(0, -(D.deep + 1 + R.thick) / 2, z), HALF, (D.deep + 1 - R.thick) / 2, l), this.solid(`foot${z0}`, v(0, 1 - D.deep, z), HALF + 2.6, 2, l)); }
     if (fell) {
-      const m = 52, w = C.foot / m; for (let i = 0; i < m; i++) { const z = (i + 0.5) * w; out.push(this.solid(`way${i}`, v(0, floorAt(z, 1) - 1, z), HALF, 1, w / 2)); }
-      const y = -C.deep, mid = (C.from + C.to) / 2; out.push(this.solid('floor', v(0, y - 1.5, mid + 1), C.half + 2, 1.5, (C.to - C.from) / 2 + 3), this.solid('back', v(0, y + 7, C.to + 1), C.half + 2, 8, 1)); for (const s of [-1, 1]) out.push(this.solid(`side${s}`, v(s * (C.half + 1), y + 7, mid), 1, 8, (C.to - C.from) / 2 + 2), this.solid(`jamb${s}`, v(s * (HALF + 7.5), y + 7, C.from - 1), 7.5, 8, 1), this.solid(`cheek${s}`, v(s * (HALF + 0.8), y + 7, C.from / 2), 0.8, 9.5, C.from / 2));
-      if (this.phase === 'cave' || this.phase === 'roof') out.push(this.solid('choke', v(0, y + 6, 24.5), HALF, 9, 1));
+      const m = 172, w = C.foot / m; /* No step of it is more than a man takes without lifting his foot. */ for (let i = 0; i < m; i++) { const z = (i + 0.5) * w; out.push(this.solid(`way${i}`, v(0, floorAt(z, 1) - 1, z), HALF, 1, w / 2)); }
+      const y = -C.deep, mid = (C.from + C.to) / 2; out.push(this.solid('floor', v(0, y - 1.5, mid + 1), C.half + 2, 1.5, (C.to - C.from) / 2 + 3), this.solid('back', v(0, y + 7, C.to + 1), C.half + 2, 8, 1)); /* Over the door there is rock, up to where the road was. */ out.push(this.solid('lintel', v(0, (y + C.sky) / 2, C.from + 0.6), HALF + 1.6, -(y + C.sky) / 2, 0.6)); for (const s of [-1, 1]) out.push(this.solid(`side${s}`, v(s * (C.half + 1), y + 7, mid), 1, 8, (C.to - C.from) / 2 + 2), this.solid(`jamb${s}`, v(s * (HALF + 7.5), y + 7, C.from - 1), 7.5, 8, 1), this.solid(`cheek${s}`, v(s * (HALF + 1.3), y / 2 - 0.7, C.from / 2), 1.3, C.deep / 2 + 0.7, C.from / 2));
+      if (this.phase === 'cave' || this.phase === 'roof') out.push(this.solid('choke', v(0, y + 6, C.from + 0.5), HALF, 9, 1));
       PILLARS.forEach((p, i) => { if (this.pillars[i] < 0) out.push(this.solid(p.id, v(p.p.x, y + 6, p.p.z), A.pillar.r * 0.86, 6.5, A.pillar.r * 0.86)); });
     }
     return out;
@@ -110,11 +111,12 @@ export class Cacus extends Being<CacusSpec> {
   /** Where he stood a tick ago: only for whoever draws him, and Dante on him, between two ticks. */ readonly past = { p: v(0, 0, -K.coming.from), yaw: Math.PI };
   tick(h: Host, inp: Input) { this.past.p.x = this.p.x; this.past.p.y = this.p.y; this.past.p.z = this.p.z; this.past.yaw = this.yaw;
     this.pt += DT; h.rouse(); void inp; const P = this.mine(h.player.p); this.vel = v((P.x - this.was.x) / DT, 0, (P.z - this.was.z) / DT); if (Math.hypot(this.vel.x, this.vel.z) > 14) this.vel = v(); this.was = P; const yaw0 = this.yaw;
-    if (this.phase === 'sleep') { this.go(h, 'road'); this.begin('come', { dur: 99 }); h.say('objective', SAID.name.text); h.cue('comes', this.world(this.p)); }
+    if (this.phase === 'sleep') { this.go(h, 'road'); /* As far off as the dike lets him be. */ this.p.z = this.past.p.z = clamp(P.z - 66, 5 - A.road.long, -K.coming.from); this.begin('come', { dur: 99 }); h.say('objective', SAID.name.text); h.cue('comes', this.world(this.p)); }
     if (!this.sat || h.player.state === 'dead') this.on0 = null; this.sat = false; if (h.player.state === 'dead') this.setting = null; if (this.setting) this.sets(h, this.setting);
     this.asked = h.pressed('interact') ? K.bolt.early : this.asked - DT; this.spared = this.ride ? 0 : this.spared + DT; this.breath.k = Math.max(0, this.breath.k - DT * 4); let up = 0;
     if (this.ride) up = this.riding(h) ?? 0;
     else if (this.phase !== 'won') { this.feel(h, P); this.stifles(h); if (!this.ride) { if (this.act) this.doing(h, P, this.act); else if ((this.lull -= DT) <= 0) this.choose(h, P); else { this.speed = Math.max(0, this.speed - K.brake * DT); this.face(P, 1.8); } } up = this.lift(); }
+    else if (this.pt < K.gone) { /* He runs on till the smoke has him. */ const f = fwd(this.yaw); this.p.x += f.x * this.speed * DT; this.p.z += f.z * this.speed * DT; }
     // His weight goes up and comes down as a weight does.
     { const w = up > this.rear ? 7.5 : 11, d = this.rear - up, a = (this.rearV + w * d) * DT, e = Math.exp(-w * DT); this.rearV = (this.rearV - w * a) * e; this.rear = Math.max(0, up + (d + a) * e); }
     this.step += this.speed * DT / stride(this.speed); this.bend += (angDiff(this.yaw, yaw0) / DT - this.bend) * (1 - Math.exp(-9 * DT)); if (Math.abs(this.bend) > 0.35 && this.speed > 4) this.lead = this.bend > 0 ? -1 : 1; this.p.y = this.floor(this.p.z) * (this.ride?.id === 'tip' ? 1 : 1);
@@ -130,10 +132,10 @@ export class Cacus extends Being<CacusSpec> {
   private lift() { const a = this.act; if (!a) return 0; if (a.kind === 'rear') return a.t < K.rear.down - 0.14 ? 1 : 0; if (a.kind === 'cry') return a.t < K.pass.tell * 0.55 ? 0.42 : 0; if (a.kind === 'doom') return a.t < K.doom - 0.16 ? 1.08 : 0; if (a.kind === 'come') return a.side === 1 && a.t - a.roll < 0.3 ? 0.5 : this.speed < 1 && a.t - a.far < 1.05 && a.far > 0 ? 1 : 0; if (a.kind === 'cleave') return !a.hit && a.t > 0.25 && a.t < K.cleave.tell - 0.12 ? 0.5 : 0; if (a.kind === 'kick') return Math.abs(a.t - K.kick.tell) < 0.2 ? -0.32 : 0; return a.kind === 'wheel' ? 0.3 * Math.sin(Math.min(1, a.t / K.wheel) * Math.PI) : 0; }
   /** Forward, on the road or in the hall. True if its edge has stopped him. */
   private move(most: number, acc: number = K.acc) {
-    this.speed = most > this.speed ? Math.min(most, this.speed + acc * DT) : Math.max(most, this.speed - K.brake * DT); const f = fwd(this.yaw), x = this.p.x + f.x * this.speed * DT, z = this.p.z + f.z * this.speed * DT, [wx, z0, z1] = this.phase === 'cave' || this.phase === 'roof' ? [A.cave.half - 2.6, 29.5, A.cave.to - 4] : [W, -A.road.long + 3, A.road.long - 3]; this.p.x = clamp(x, -wx, wx); this.p.z = this.act?.kind === 'come' ? z : clamp(z, z0, z1); return z < z0 || z > z1 || (this.phase === 'cave' || this.phase === 'roof') && Math.abs(x) > wx;
+    this.speed = most > this.speed ? Math.min(most, this.speed + acc * DT) : Math.max(most, this.speed - K.brake * DT); const f = fwd(this.yaw), x = this.p.x + f.x * this.speed * DT, z = this.p.z + f.z * this.speed * DT, [wx, z0, z1] = this.phase === 'cave' || this.phase === 'roof' ? [A.cave.half - 2.6, IN + 29.5, A.cave.to - 4] : [W, -A.road.long + 3, A.road.long - 3]; this.p.x = clamp(x, -wx, wx); this.p.z = this.act?.kind === 'come' ? z : clamp(z, z0, z1); return z < z0 || z > z1 || (this.phase === 'cave' || this.phase === 'roof') && Math.abs(x) > wx;
   }
   /** His legs are in the way of feet while he stands. */
-  private place(h: Host) { const a = this.act, still = !this.ride && this.phase !== 'won' && this.speed < 1.5 && this.down === 0 && a?.kind !== 'coil' && a?.kind !== 'kick', B = A.body; void B; this.legs.forEach((s, i) => { const up = still && !(i === 0 && this.rear > 0.12), q = ahead(this.p, this.yaw, i ? -1.35 : 1.15); h.move(s, this.world(v(q.x, up ? this.p.y + 2.3 : -500, q.z)), this.yaw + this.turnedYaw); }); }
+  private place(h: Host) { const a = this.act, still = !this.ride && this.phase !== 'won' && this.speed < 1.5 && this.down === 0 && a?.kind !== 'coil' && a?.kind !== 'kick', B = A.body; void B; this.legs.forEach((s, i) => { const up = still && !(i === 0 && this.rear > 0.12), q = ahead(this.p, this.yaw, i ? -1.35 : 1.15); h.move(s, this.world(v(q.x, up ? this.p.y + 2.3 : -500, q.z)), this.yaw + this.spec.yaw); }); }
   /** What of his feet is heard and what is left on the ground. */
   private treads(h: Host) {
     if (this.speed < 1) return; const beats = this.speed > 5 ? [0, 0.11, 0.32, 0.46] : [0, 0.25, 0.5, 0.75], u = this.step % 1, was = this.foot; this.foot = u; for (const [i, b] of beats.entries()) if (was <= b && u > b || was > u && (b >= was || b < u)) { h.cue('hoof', this.world(this.p), this.speed > 5 ? 1 : 0.4); if (this.phase === 'cave' && this.ride === null) { const s = i % 2 ? 1 : -1; this.prints.push({ p: ahead(this.p, this.yaw, i < 2 ? A.body.hind : A.body.fore, s * 0.55), yaw: this.yaw + Math.PI, t: 0, side: s }); if (this.prints.length > 48) this.prints.shift(); } }
@@ -180,9 +182,9 @@ export class Cacus extends Being<CacusSpec> {
     if (this.phase === 'road') {
       if (d > 17) { this.cries(h, P); return; } if (q.z < -0.5 && d < 6) { this.kicks(h); return; } const set = NEAR[this.near++ % NEAR.length]; if (set[0] === 'off' || d > 9 && set[0] !== 'gout') { this.near = 0; this.offs(h, P); return; } this.does(h, set[0], set.slice(1), P); return;
     }
-    if (this.phase === 'blade') { if (this.foiled >= K.foils || this.pt > 42) { this.begin('doom', { dur: K.doom }); h.cue('doom-tell', this.world(this.head)); return; } if (q.z < -0.5 && d < 6) { this.kicks(h); return; } const set = BLADE[this.near % BLADE.length]; if (set[0] === 'cry') { this.near++; if (d < 17) { this.offs(h, P); return; } this.cries(h, P); return; } if (d > 9.5 && set[0] !== 'gout') { this.begin('walk', { dur: 2.5, roll: h.rand() }); return; } this.near++; this.does(h, set[0], set.slice(1), P); return; }
+    if (this.phase === 'blade') { if (this.foiled >= K.foils || this.pt > 42) { if (P.z < K.herd.least || P.z > K.herd.most) { this.begin('herd', { dur: 99, roll: h.rand() }); h.cue('scream', this.world(this.head)); return; } this.begin('doom', { dur: K.doom }); h.cue('doom-tell', this.world(this.head)); return; } if (q.z < -0.5 && d < 6) { this.kicks(h); return; } const set = BLADE[this.near % BLADE.length]; if (set[0] === 'cry') { this.near++; if (d < 17) { this.offs(h, P); return; } this.cries(h, P); return; } if (d > 9.5 && set[0] !== 'gout') { this.begin('walk', { dur: 2.5, roll: h.rand() }); return; } this.near++; this.does(h, set[0], set.slice(1), P); return; }
     if (this.phase === 'cave') { const set = DARK[this.near++ % DARK.length]; if (d < 8 && this.near % 2) { this.does(h, this.near % 4 === 1 ? 'cutR' : 'cutL', this.near % 3 ? [] : ['cleave'], P); return; } if (set[0] === 'sweep') { const to = yawOf(P.x - this.p.x, P.z - this.p.z), s = h.rand() < 0.5 ? -1 : 1; this.begin('sweep', { dur: K.sweep.tell + K.sweep.dur, side: s, far: to - s * K.sweep.wide / 2, roll: h.rand() }); h.cue('sweep-tell', this.world(this.maw)); this.hint(h, 'sweep', 'Behind a pillar'); return; } this.lurks(h, P); return; }
-    if (this.phase === 'roof') { if (this.p.z < 50) { this.lurks(h, P, true); return; } this.cries(h, P); }
+    if (this.phase === 'roof') { if (this.p.z < IN + 50) { this.lurks(h, P, true); return; } this.cries(h, P); }
   }
   private does(h: Host, k: ActKind, more: ActKind[], P: V3) { const s = k === 'cutR' ? 1 : k === 'cutL' ? -1 : this.rel(P).x < 0 ? -1 : 1; this.speed = Math.min(this.speed, 2); this.begin(k, { more, side: s, to: { ...P }, roll: h.rand(), far: yawOf(P.x - this.p.x, P.z - this.p.z), dur: k === 'swat' ? K.swat.dur : k === 'cleave' ? K.cleave.dur : k === 'gout' ? K.gout.tell + K.gout.burn + 0.3 : K.cut.dur }); h.cue(`${k}-tell`, this.world(k === 'gout' ? this.maw : this.head)); if (k === 'gout') this.hint(h, 'gout', 'The dragon'); if (k === 'cutR') this.hint(h, 'blade', 'Your own cuts. {parry}'); if (k === 'cleave') this.hint(h, 'cleave', 'Aside'); }
   private kicks(h: Host) { this.begin('kick', { dur: K.kick.dur, roll: h.rand() }); h.cue('kick-tell', this.world(this.p)); }
@@ -192,7 +194,7 @@ export class Cacus extends Being<CacusSpec> {
   private offs(h: Host, P: V3) { const L = A.road.long - 5, own = this.p.z >= P.z ? 1 : -1, room = (s: number) => s > 0 ? L - P.z : P.z + L, s = room(own) > 23 ? own : -own, x = clamp(P.x > 0 ? P.x - 6.4 : P.x + 6.4, -W, W); this.begin('off', { dur: 7, to: v(s === own ? this.p.x * 0.5 : x, 0, clamp(P.z + s * 28, -L, L)), roll: h.rand() }); this.spat = 0.5; h.cue('off', this.world(this.p)); }
   /** In the smoke, to where nobody looks for him. He leaves prints, and they point where he has come from. */
   private lurks(h: Host, P: V3, far = false) {
-    let to = v(0, 0, 58), b = -99; const y = -A.cave.deep; for (let i = 0; i < 9; i++) { const q = v([-14, 0, 14][i % 3], y, far ? 58 : [33, 46, 60][Math.floor(i / 3)]), d = hdist(q, P), j = this.pillarOn(q, P, 3), c = far || j < 0 ? 0 : hdist(PILLARS[j].p, q) < 9 ? -12 : 3, k = Math.min(d, 26) + c - (hdist(q, this.p) < 7 ? 9 : 0) - (d < 13 ? 20 : 0) - this.passes(this.p, q, P) + h.rand() * 5; if (k > b) { b = k; to = q; } }
+    let to = v(0, 0, IN + 58), b = -99; const y = -A.cave.deep; for (let i = 0; i < 9; i++) { const q = v([-14, 0, 14][i % 3], y, IN + (far ? 58 : [33, 46, 60][Math.floor(i / 3)])), d = hdist(q, P), j = this.pillarOn(q, P, 3), c = far || j < 0 ? 0 : hdist(PILLARS[j].p, q) < 9 ? -12 : 3, k = Math.min(d, 26) + c - (hdist(q, this.p) < 7 ? 9 : 0) - (d < 13 ? 20 : 0) - this.passes(this.p, q, P) + h.rand() * 5; if (k > b) { b = k; to = q; } }
     this.begin('lurk', { dur: K.lurk.most, to, roll: h.rand() }); h.cue('lurk', this.world(this.p)); if (!far) this.hint(h, 'prints', 'His prints lie');
   }
   private passes(a: V3, b: V3, P: V3) { const u = clamp(((P.x - a.x) * (b.x - a.x) + (P.z - a.z) * (b.z - a.z)) / (hdist(a, b) ** 2 || 1), 0, 1), d = hdist(mix(a, b, u), P); return d < 5 ? 12 - d * 2 : 0; }
@@ -239,7 +241,14 @@ export class Cacus extends Being<CacusSpec> {
       case 'lurk': {
         const D = hdist(a.to, this.p); let y = yawOf(a.to.x - this.p.x, a.to.z - this.p.z); const i = this.pillarOn(this.p, a.to, 3.2); if (i >= 0 && hdist(PILLARS[i].p, this.p) < 9) { const c = this.rel(PILLARS[i].p); y += c.x > 0 ? 0.75 : -0.75; } this.yaw = turn(this.yaw, y, 2.6 * DT); this.move(D < 2 ? 0 : K.lurk.speed); if (D < 2.2 && this.speed < 1 || a.t > a.dur) { if (this.phase === 'roof') { if (this.p.z > 48) this.cries(h, P); else if (a.t > 5) this.done(0); return; } this.cries(h, P); } return;
       }
-      case 'doom': slow(); if (a.t >= K.doom) { h.cue('doom', this.world(ahead(this.p, this.yaw, 2.3)), 1); this.start(h, 'tip', P); } return;
+      case 'herd': {
+        /* Which way it is to go: 1 is +Z. */ const H = K.herd, w = P.z < (H.least + H.most) / 2 ? 1 : -1, off = Math.abs(angDiff(this.yaw, w > 0 ? Math.PI : 0)), slowly = this.speed < 4, past = (this.p.z - P.z) * w; if (P.z > H.least + 4 && P.z < H.most - 3 && q.z > 0) { this.begin('doom', { dur: K.doom }); h.cue('doom-tell', this.world(this.head)); return; }
+        if (off < 0.8 && q.z < 0.4 && q.z > -H.reach && Math.abs(q.x) < H.wide && h.player.state !== 'dead') { this.start(h, 'haul', P); return; }
+        // To him, if he is on the far side; and then away from him with the serpents out behind.
+        if (a.side === 0) { if (past < -4 || d < 6.6) a.side = 1; else { this.face(P, slowly ? 3.4 : 2); this.move(q.z > 0 ? K.canter : 2); } return; }
+        const by = past < 1 ? P.x + (P.x > 0 ? -3.2 : 3.2) : P.x * 0.6, to = yawOf(clamp(by, -W, W) - this.p.x, 11 * w); this.yaw = turn(this.yaw, to, (slowly ? 3.8 : 1.8) * DT); this.move(off < 0.6 && past < 0 ? K.gallop : off < 0.6 ? 6 : 1.5); if (past > H.reach + 2) a.side = 0; return;
+      }
+      case 'doom': slow(); if (a.t >= K.doom) { h.cue('doom', this.world(ahead(this.p, this.yaw, 2.3)), 1); if (P.z < 0 || P.z > K.herd.most + 5) { this.begin('herd', { dur: 99, roll: h.rand() }); return; } this.start(h, 'tip', P); } return;
       case 'coil': { const B = K.coil, at = this.on(-0.9, a.side * (1.5 + 0.12 * Math.sin(a.t * 13)), 2.5 + 0.1 * Math.sin(a.t * 9)); slow(); this.seat(h, v(at.x, Math.max(this.p.y, at.y - 1.6), at.z), this.yaw + a.side * Math.PI / 2); if (h.pressed('attack')) { a.far++; h.cue('tear', h.player.p); } if (a.far >= B.tugs || a.t > B.hold) { const out = a.far >= B.tugs, s = a.side, to = ahead(this.p, this.yaw, -0.9, s * 3.4, 0.05); if (!out) { h.cue('constricted', h.player.p); h.hurt(B.dmg, null); if (h.player.hp <= 0) return; } else h.cue('loosed', h.player.p); const f = this.dir(Math.cos(this.yaw) * s, -Math.sin(this.yaw) * s); this.act = null; this.lull = 0.9; this.lets(h, this.within(to), f.x * 4, 3, f.z * 4); this.takes(h, B.deep, P); } return; }
     }
   }
@@ -272,12 +281,12 @@ export class Cacus extends Being<CacusSpec> {
   /** Blind in his own smoke he runs into the rock; and that was what held up the hill. */
   private meets(h: Host, i: number) {
     this.speed = this.stale = 0; const fell = [i]; if (this.wear >= 14) { this.wear = 0; const j = PILLARS.findIndex((_, k) => k !== i && this.pillars[k] < 0); if (j >= 0 && this.pillars.filter(t => t < 0).length > 2) fell.push(j); } for (const k of fell) { this.pillars[k] = 0; h.cue('pillar', this.world(v(PILLARS[k].p.x, -A.cave.deep + 3, PILLARS[k].p.z)), k); } this.renew(h); this.wounds.head = Math.min(0.4, this.wounds.head + 0.1);
-    if (this.pillars.every(t => t >= 0)) { this.start(h, 'sky', this.mine(h.player.p)); return; } this.begin('stun', { dur: K.stun }); h.cue('stun', this.world(this.head)); const P = this.mine(h.player.p); for (let k = 0; k < 3; k++) { const x = clamp(lerp(PILLARS[i].p.x, P.x, k * 0.4) + (h.rand() - 0.5) * 9, -18, 18), z = clamp(lerp(PILLARS[i].p.z, P.z, k * 0.4) + (h.rand() - 0.5) * 9, 31, 63); if (hdist(v(x, 0, z), this.p) > 4.5) { const at = v(x, -A.cave.deep, z); h.strike(this.world(at), K.rubble.r, K.rubble.warn + k * 0.25, K.rubble.dmg); h.cue('rubble', this.world(at), K.rubble.warn + k * 0.25); } }
+    if (this.pillars.every(t => t >= 0)) { this.start(h, 'sky', this.mine(h.player.p)); return; } this.begin('stun', { dur: K.stun }); h.cue('stun', this.world(this.head)); const P = this.mine(h.player.p); for (let k = 0; k < 3; k++) { const x = clamp(lerp(PILLARS[i].p.x, P.x, k * 0.4) + (h.rand() - 0.5) * 9, -18, 18), z = clamp(lerp(PILLARS[i].p.z, P.z, k * 0.4) + (h.rand() - 0.5) * 9, IN + 31, IN + 63); if (hdist(v(x, 0, z), this.p) > 4.5) { const at = v(x, -A.cave.deep, z); h.strike(this.world(at), K.rubble.r, K.rubble.warn + k * 0.25, K.rubble.dmg); h.cue('rubble', this.world(at), K.rubble.warn + k * 0.25); } }
   }
   /** There is light, and he runs for it, and Dante is in between. */
   private bolts(h: Host, P: V3, a: Act, q: { x: number; z: number }) {
-    const B = K.bolt; if (q.z > 9) { a.to = v(clamp(P.x + a.side * B.side, -12, 12), 0, P.z); this.face(q.z > 14 ? a.to : v(a.to.x, 0, a.to.z), 1.8); } else if (q.z < 0) this.face(v(0, 0, 30), 1.3); this.move(B.speed); if (this.holds(h, P)) return; this.tramples(h, a, q);
-    if (this.p.z < 32.5) { this.wheels(h, P, { got: null }); this.begin('pant', { dur: 2.4 }); h.cue('snort', this.world(this.head)); } else if (a.t > 7) this.done(0.2);
+    const B = K.bolt; if (q.z > 9) { a.to = v(clamp(P.x + a.side * B.side, -12, 12), 0, P.z); this.face(q.z > 14 ? a.to : v(a.to.x, 0, a.to.z), 1.8); } else if (q.z < 0) this.face(v(0, 0, IN + 30), 1.3); this.move(B.speed); if (this.holds(h, P)) return; this.tramples(h, a, q);
+    if (this.p.z < IN + 32.5) { this.wheels(h, P, { got: null }); this.begin('pant', { dur: 2.4 }); h.cue('snort', this.world(this.head)); } else if (a.t > 7) this.done(0.2);
   }
   private inReach(P: V3) { const B = K.bolt, q = this.rel(P), a = this.act?.kind; return this.phase === 'roof' && (a === 'bolt' || a === 'pant') && Math.abs(q.x) < B.near && q.z < B.ahead && q.z > -B.behind; }
   private holds(h: Host, P: V3) { if (this.asked > 0 && this.inReach(P) && h.player.state !== 'dead') { this.asked = 0; this.start(h, 'back', P); return true; } return false; }
@@ -286,19 +295,19 @@ export class Cacus extends Being<CacusSpec> {
   private start(h: Host, id: RideId, P: V3) {
     this.ride = { id, step: 0, t: 0, go: true, wait: 0, from: { ...P }, n: 0, age: 0, at: { ...this.p }, yaw: this.yaw, side: P.x > 0 ? -1 : 1 }; this.setting = null; this.sayRide = -1; this.act = null; this.track = null; h.flag(`${this.spec.id}.${id}`);
     if (id === 'theft') { this.ride.side = this.rel(P).x < 0 ? -1 : 1; this.speed = 0; }
-    if (id === 'tip') { if (P.z < 0) { this.flip(); this.ride.from = this.mine(h.player.p); this.ride.at = { ...this.p }; this.ride.yaw = this.yaw; } this.fires = []; this.speed = 0; }
+    if (id === 'haul') { this.ride.side = P.z < (K.herd.least + K.herd.most) / 2 ? 1 : -1; }
+    if (id === 'tip') { this.fires = []; this.speed = 0; }
     if (id === 'sky') { this.speed = 0; }
     if (id === 'back') { this.heading = -1; this.wheeling = 0; this.renew(h); }
   }
-  private flip() { this.turned = !this.turned; const o = (q: V3) => { q.x = -q.x; q.z = -q.z; }; o(this.p); this.yaw += Math.PI; o(this.was); this.on0 = null; for (const f of this.fires) { f.x = -f.x; f.z0 = -f.z0; f.z1 = -f.z1; } this.breath.yaw += Math.PI; }
   /** Dante is held there, facing that way. However far off that is, he is brought to it and not put there: what he lacks of it runs out in a third of a second. */
   private seat(h: Host, q: V3, yaw: number) {
     const w = 16, o = this.owed, u = this.owedV, e = Math.exp(-w * DT), P = this.on0 ?? this.mine(h.player.p), goal = this.on0 ? v(this.on0.x + this.pace0.x, this.on0.y + this.pace0.y, this.on0.z + this.pace0.z) : null;
-    if (!goal) { o.x = P.x - q.x; o.y = P.y - q.y; o.z = P.z - q.z; u.x = u.y = u.z = 0; this.owedYaw = angDiff(h.player.yaw - this.turnedYaw, yaw); }
+    if (!goal) { o.x = P.x - q.x; o.y = P.y - q.y; o.z = P.z - q.z; u.x = u.y = u.z = 0; this.owedYaw = angDiff(h.player.yaw - this.spec.yaw, yaw); }
     else { if (Math.hypot(q.x - goal.x, q.y - goal.y, q.z - goal.z) > 0.2) { o.x += goal.x - q.x; o.y += goal.y - q.y; o.z += goal.z - q.z; } const d = angDiff(this.onYaw, yaw); if (Math.abs(d) > 0.3) this.owedYaw = angDiff(this.owedYaw + d, 0); }
     if (this.on0) { const far = Math.hypot(q.x - this.on0.x, q.y - this.on0.y, q.z - this.on0.z), k = far > 0.6 ? 0 : 1; this.pace0 = v((q.x - this.on0.x) * k, (q.y - this.on0.y) * k, (q.z - this.on0.z) * k); } else this.pace0 = v();
     for (const c of ['x', 'y', 'z'] as const) { const k = (u[c] + w * o[c]) * DT; u[c] = (u[c] - w * k) * e; o[c] = (o[c] + k) * e; } this.owedYaw *= Math.exp(-12 * DT);
-    this.on0 = { ...q }; this.onYaw = yaw; this.sat = true; h.seat(this.world(v(q.x + o.x, q.y + o.y, q.z + o.z)), yaw + this.owedYaw + this.turnedYaw);
+    this.on0 = { ...q }; this.onYaw = yaw; this.sat = true; h.seat(this.world(v(q.x + o.x, q.y + o.y, q.z + o.z)), yaw + this.owedYaw + this.spec.yaw);
   }
   private lets(h: Host, to: V3, x = 0, y = 0, z = 0) { this.setting = { to, yaw: this.onYaw, t: 0, v: v(x, y, z) }; this.sets(h, this.setting); }
   private sets(h: Host, s: NonNullable<Cacus['setting']>) { s.t += DT; this.seat(h, s.to, s.yaw); if (Math.hypot(this.owed.x, this.owed.y, this.owed.z) < 0.12 || s.t > 0.4) { this.setting = null; this.on0 = null; h.release(s.v.x, s.v.y, s.v.z); } }
@@ -306,14 +315,15 @@ export class Cacus extends Being<CacusSpec> {
   private riding(h: Host): number | undefined {
     const R = this.ride!, L = RIDES[R.id], B = L[R.step]; if (h.player.state === 'dead') return;
     if (this.sayRide !== R.step) { this.sayRide = R.step; R.go = !B.ask; R.wait = R.t = R.n = 0; if (B.hint) h.say('hint', B.hint); if (!B.ask) this.beat(h, B); }
-    R.age += DT; if (!R.go) { R.wait += DT; if (h.pressed(B.ask!)) { R.go = true; this.beat(h, B); } else if (R.wait > K.answer) { R.wait = 0; h.cue('slipped', h.player.p); h.hurt(K.slip, null); if (h.player.hp <= 0) return; } } else R.t += DT;
-    const up = R.id === 'theft' ? this.stolen(h, R, B) : R.id === 'tip' ? this.tips(h, R) : R.id === 'sky' ? this.opens(h, R) : R.id === 'back' ? this.rides(h, R) : R.id === 'end' ? this.ends(h, R) : this.dies(h, R);
+    R.age += DT; if (!R.go) { R.wait += DT; if (h.pressed(B.ask!)) { R.go = true; this.beat(h, B); } else if (B.cue === 'slab' && R.wait > K.chute.late) { R.go = true; h.cue('slipped', h.player.p); h.hurt(K.slip, null); if (h.player.hp <= 0) return; this.beat(h, B); } else if (R.wait > K.answer) { R.wait = 0; h.cue('slipped', h.player.p); h.hurt(K.slip, null); if (h.player.hp <= 0) return; } } else R.t += DT;
+    const up = R.id === 'theft' ? this.stolen(h, R, B) : R.id === 'haul' ? this.hauls(h, R) : R.id === 'tip' ? this.tips(h, R) : R.id === 'sky' ? this.opens(h, R) : R.id === 'back' ? this.rides(h, R) : R.id === 'end' ? this.ends(h, R) : this.dies(h, R);
     const over = R.go && R.t >= this.long(R, B) && !(R.id === 'end' && B.cue === 'falter' && !this.gone); if (!over) return up;
     if (B.n && ++R.n < B.n) { R.go = false; R.t = R.wait = 0; return up; }
     if (++R.step < L.length) { R.go = !L[R.step].ask; R.t = R.wait = 0; R.n = 0; R.from = { ...this.on0! }; return up; }
     this.ride = null; const id = R.id;
     if (id === 'theft') { h.release(); this.deep = 3; this.go(h, 'blade'); h.say('objective', SAID.theft.text); this.lull = 0.15; }
-    else if (id === 'tip') { h.release(); this.tip = 1; this.wear = 0; this.go(h, 'cave'); h.place(h.player.p); h.say('objective', SAID.lake.text); this.p = v(2, -A.cave.deep, 58); this.lull = 0.7; }
+    else if (id === 'haul') { this.start(h, 'tip', this.on0!); }
+    else if (id === 'tip') { h.release(); this.tip = 1; this.wear = 0; this.go(h, 'cave'); h.place(h.player.p); h.say('objective', SAID.lake.text); this.p = v(2, -A.cave.deep, IN + 58); this.lull = 0.7; }
     else if (id === 'sky') { h.release(); this.sky = 1; this.go(h, 'roof'); h.say('objective', 'He runs. Go with him'); this.lull = 0.1; }
     else if (id === 'back') { this.start(h, 'end', this.on0!); }
     else if (id === 'end') { this.start(h, 'after', this.on0!); }
@@ -332,28 +342,40 @@ export class Cacus extends Being<CacusSpec> {
     const q = this.within(ahead(this.p, this.yaw, -0.95, s * 4.9, 0.02)); if (!R.n) { R.n = 1; R.at = q; } if (!this.armed && R.t > 0.75) { this.armed = true; h.cue('drawn', this.world(this.on(0.6, s * 1.6, 4.6))); } if (R.t > 1.9 && R.t - DT <= 1.9) h.cue('kindled', this.world(this.maw)); if (R.t > 1.9 && R.t < 2.7) { this.breath.k = 0.8; this.breath.yaw = this.yaw; this.breath.up = -0.2; }
     if (R.t > 2.3) this.face(R.at, 1.6); this.seat(h, R.at, yawOf(this.p.x - R.at.x, this.p.z - R.at.z)); return R.t > 2.9 ? 0.35 : 0;
   }
-  /** Both of them go down with the road. */
-  private tips(h: Host, R: NonNullable<Cacus['ride']>): number {
-    this.tip = smooth(R.age / 1.25) ** 1.3; const t = Math.max(0, R.age - 0.55), z1 = clamp(R.from.z, 35, 46), z0 = this.ride!.at.x === 999 ? 0 : 0; void z0;
-    // Down the slope of it, faster and faster, and over the last of it with a leap.
-    const o = this.origin ??= { P: { ...R.from }, p: { ...this.p } }, u = smooth(t / 2.7), z = lerp(o.P.z, z1, u), x = lerp(o.P.x, clamp(o.P.x, -3.5, 3.5), u), leap = R.step === 2 && R.go ? Math.sin(clamp(R.t / 0.85, 0, 1) * Math.PI) * 1.9 : 0, q = v(x, this.floor(z) + leap + 0.02, z);
-    this.seat(h, q, turn(Math.PI, Math.PI, 0)); const w = smooth((R.age - 0.4) / 2.3), was = this.p.z; this.p.z = lerp(o.p.z, 60, w); this.p.x = lerp(o.p.x, o.P.x > 0 ? -9 : 9, w); this.speed = Math.abs(this.p.z - was) / DT; this.yaw = turn(this.yaw, Math.PI, 1.6 * DT); if (R.step === 2 && !R.go) R.from = q; if (R.step === 2 && R.go && R.t > 0.8 && R.t - DT <= 0.8) h.cue('landed', h.player.p); if (R.step === 2 && R.go && R.t >= RIDES.tip[2].dur) this.origin = null; return R.age < 0.9 ? 0.4 : 0;
+  /** "Dragging them backward by the tail" (Aeneid 8.210): and so he takes Dante, to where the road will break. */
+  private hauls(h: Host, R: NonNullable<Cacus['ride']>): number {
+    const k = RIDES.haul[R.step].cue, w = R.side, b = SEAT.back[0], /* Behind his quarter, where he is seen, and not behind the tail. */ tail = () => this.on(b[0] - 0.25, 0.95 + 0.16 * Math.sin(R.age * 6), b[2] - 0.15), on = () => { this.yaw = turn(this.yaw, yawOf(clamp(this.p.x, -2.5, 2.5) - this.p.x, 9 * w), 2 * DT); };
+    if (k === 'caught') { on(); this.move(R.t > 0.2 ? 7 : 2); const u = smooth(R.t / 0.55), q = mix(R.from, tail(), u); q.y += 0.5 * Math.sin(u * Math.PI); this.seat(h, q, this.yaw); return 0; }
+    if (k === 'drags') { on(); this.move(K.gallop); this.seat(h, tail(), this.yaw); if ((w > 0 ? this.p.z > K.herd.to[0] : this.p.z < K.herd.to[1]) && R.t > 0.3) R.t = RIDES.haul[1].dur; return 0; }
+    if (k === 'thrown') {
+      // He stops, and what was behind him does not.
+      if (R.n === 0) { R.n = 1; const s = this.p.x > 0 ? -1 : 1; R.at = v(clamp(this.p.x + s * 2.9, -4.6, 4.6), 0, this.p.z + 11.5 * w); h.cue('flung', h.player.p); } this.move(0); const u = clamp(R.t / 0.8, 0, 1), q = v(lerp(R.from.x, R.at.x, smooth(u * 1.9)), lerp(R.from.y, 0.02, u * u) + 0.9 * Math.sin(u * Math.PI), lerp(R.from.z, R.at.z, u * (1.25 - 0.25 * u))); this.seat(h, q, this.yaw); if (u >= 1 && R.t - DT < 0.8) h.cue('landed', h.player.p); return 0;
+    }
+    this.speed = 0; this.face(R.at, 3); this.seat(h, R.at, this.onYaw + clamp(angDiff(Math.PI, this.onYaw), -5 * DT, 5 * DT)); if (R.t > 0.8 && R.t - DT <= 0.8) h.cue('doom', this.world(ahead(this.p, this.yaw, 2.3)), 1); return R.t < 0.62 ? 1.08 : 0;
   }
+  /** Both of them go down with the road: it falls to the length of a street, and lies, and they go down it with what is left of it behind them. */
+  private tips(h: Host, R: NonNullable<Cacus['ride']>): number {
+    const C = K.chute, foot = A.cave.foot - 3; this.tip = smooth(R.age / C.falls) ** 1.2;
+    const o = this.origin ??= { P: { ...R.from }, p: { ...this.p } }, t = Math.max(0, R.age - 0.7), u = smooth(t / C.secs), z = lerp(o.P.z, foot, u), s = this.side0 = o.P.x > 0 ? 1 : -1, last = R.step === 4 && R.go, j = last ? clamp(R.t / 0.85, 0, 1) : 0, dodge = R.step === 2 && R.go ? smooth(R.t / 0.3) : R.step > 2 ? 1 : 0, q = v(lerp(lerp(o.P.x, clamp(o.P.x, -2.4, 2.4), u), -s * 2.2, dodge), 0, lerp(z, IN + 38, j)); q.y = this.floor(q.z) + 0.02 + Math.sin(j * Math.PI) * 1.9;
+    this.seat(h, q, Math.PI); const w = smooth((R.age - 0.4) / (C.secs + 0.2)), was = this.p.z, wide = smooth((this.p.z - IN - 28) / 14); this.p.z = lerp(o.p.z, IN + 60, w); this.p.x = lerp(lerp(o.p.x, s * 3.4, smooth(w * 3)), s * 9, wide); this.speed = Math.min(K.gallop, Math.abs(this.p.z - was) / DT); this.yaw = turn(this.yaw, Math.PI, 1.6 * DT);
+    if (R.step === 2 && R.go && R.t > 0.28 && R.t - DT <= 0.28) h.cue('over-him', h.player.p); if (last && R.t > 0.8 && R.t - DT <= 0.8) h.cue('landed', h.player.p); if (last && R.t >= RIDES.tip[4].dur) this.origin = null; return R.age < 0.9 ? 0.4 : 0;
+  }
+  /** Which side of the chute Dante goes down first, 1 or -1 of X: there the slab comes, and he goes to the other. */ side0 = 1;
   private origin: { P: V3; p: V3 } | null = null;
   /** The last pillar, and the hill comes off as it did for Hercules (Aeneid 8.233-246). */
   private opens(h: Host, R: NonNullable<Cacus['ride']>): number {
-    const o = this.origin ??= { P: { ...R.from }, p: { ...this.p } }, s = o.P.x > 0 ? 1 : -1, to = v(s * 13.5, -A.cave.deep + 0.02, clamp(o.P.z, 34, 46)), u = R.step === 0 ? smooth(R.t / 0.95) : 1, q = mix(o.P, to, u); q.y += Math.sin(u * Math.PI) * 0.7; this.seat(h, q, R.step === 0 ? yawOf(to.x - o.P.x || s, to.z - o.P.z) : yawOf(-to.x, 46 - to.z)); if (R.step === 1) this.sky = clamp((R.t - 0.25) / 2.6, 0, 1); if (R.step === 1 && R.t > 0.25 && R.t - DT <= 0.25) h.cue('hill', this.world(v(0, -2, 46)));
+    const o = this.origin ??= { P: { ...R.from }, p: { ...this.p } }, s = o.P.x > 0 ? 1 : -1, to = v(s * 13.5, -A.cave.deep + 0.02, clamp(o.P.z, IN + 34, IN + 46)), u = R.step === 0 ? smooth(R.t / 0.95) : 1, q = mix(o.P, to, u); q.y += Math.sin(u * Math.PI) * 0.7; this.seat(h, q, R.step === 0 ? yawOf(to.x - o.P.x || s, to.z - o.P.z) : yawOf(-to.x, IN + 46 - to.z)); if (R.step === 1) this.sky = clamp((R.t - 0.25) / 2.6, 0, 1); if (R.step === 1 && R.t > 0.25 && R.t - DT <= 0.25) h.cue('hill', this.world(v(0, -A.cave.deep + 12, IN + 46)));
     // Struck blind by it, he gives ground to the back of his hall.
-    this.speed = 0; const g = v(-s * 6, 0, 57), k = clamp((R.age - 0.6) / 3, 0, 1); if (k > 0 && k < 1) { const d = hdist(g, this.p); if (d > 0.5) { const m = Math.min(4.2, d) * DT, x = (g.x - this.p.x) / d, z = (g.z - this.p.z) / d; this.p.x += x * m; this.p.z += z * m; this.speed = m / DT; this.face(g, 2); } } else if (k >= 1) this.face(to, 2.4); if (R.step === 1 && R.t >= RIDES.sky[1].dur) this.origin = null; return R.step === 1 && R.t > 0.7 && R.t < 1.8 ? 0.75 : 0;
+    this.speed = 0; const g = v(-s * 6, 0, IN + 57), k = clamp((R.age - 0.6) / 3, 0, 1); if (k > 0 && k < 1) { const d = hdist(g, this.p); if (d > 0.5) { const m = Math.min(4.2, d) * DT, x = (g.x - this.p.x) / d, z = (g.z - this.p.z) / d; this.p.x += x * m; this.p.z += z * m; this.speed = m / DT; this.face(g, 2); } } else if (k >= 1) this.face(to, 2.4); if (R.step === 1 && R.t >= RIDES.sky[1].dur) this.origin = null; return R.step === 1 && R.t > 0.7 && R.t < 1.8 ? 0.75 : 0;
   }
 
   /** At a gallop with Dante on his back: out of the hall, up the fallen road, along the dike to its end, round on his haunches, and back. */
   private runs(h: Host, dt = DT): number {
     const p = this.p, H = this.heading, end = H < 0 ? -58 : -7; let up = 0; if (this.wheeling > 0) { this.wheeling -= dt; const by = Math.PI / 1.15; this.yaw += by * dt * (H < 0 ? 1 : -1); this.speed = Math.max(2.6, this.speed - 20 * dt); up = 0.42 * Math.sin(clamp(this.wheeling / 1.15, 0, 1) * Math.PI); if (this.wheeling <= 0) { this.wheeling = 0; } }
     else {
-      const up_ = p.z > 1, to = p.z > 31 ? v(clamp(p.x * 0.4, -2.5, 2.5), 0, 29) : up_ ? v(0, 0, p.z - 12) : v(H < 0 ? 2.4 : -2.4, 0, p.z + H * 11), left = (end - p.z) * H; const want = left < 12 && !up_ ? 4.5 : K.ride; this.yaw = turn(this.yaw, yawOf(to.x - p.x, to.z - p.z), 1.7 * dt); this.speed = want > this.speed ? Math.min(want, this.speed + 12 * dt) : Math.max(want, this.speed - 10 * dt); if (left < 1.5 && !up_) { this.wheeling = 1.15; this.heading = -H; h.cue('wheels', this.world(p)); }
+      const up_ = p.z > 1, to = p.z > IN + 31 ? v(clamp(p.x * 0.4, -2.5, 2.5), 0, IN + 29) : up_ ? v(0, 0, p.z - 12) : v(H < 0 ? 2.4 : -2.4, 0, p.z + H * 11), left = (end - p.z) * H; const want = left < 12 && !up_ ? 4.5 : K.ride; this.yaw = turn(this.yaw, yawOf(to.x - p.x, to.z - p.z), 1.7 * dt); this.speed = want > this.speed ? Math.min(want, this.speed + 12 * dt) : Math.max(want, this.speed - 10 * dt); if (left < 1.5 && !up_) { this.wheeling = 1.15; this.heading = -H; h.cue('wheels', this.world(p)); }
     }
-    const f = fwd(this.yaw), k = this.phase === 'cave' || this.phase === 'roof' ? 0 : 0; void k; p.x = clamp(p.x + f.x * this.speed * dt, p.z > 30 ? -17 : -W, p.z > 30 ? 17 : W); p.z = clamp(p.z + f.z * this.speed * dt, -61, 63); return up;
+    const f = fwd(this.yaw), k = this.phase === 'cave' || this.phase === 'roof' ? 0 : 0; void k; p.x = clamp(p.x + f.x * this.speed * dt, p.z > IN + 30 ? -17 : -W, p.z > IN + 30 ? 17 : W); p.z = clamp(p.z + f.z * this.speed * dt, -61, IN + 63); return up;
   }
   private rides(h: Host, R: NonNullable<Cacus['ride']>): number {
     let up = this.runs(h); const k = RIDES.back[R.step].cue, S = SEAT.back, i = R.step, u = R.go ? smooth(R.t / (RIDES.back[i].dur * 0.75)) : 0, a = S[Math.max(0, i - 1)], b = S[i], wild = 0.09 * Math.sin(R.age * 5.1);
@@ -404,13 +426,13 @@ export class Cacus extends Being<CacusSpec> {
   reset(h: Host) {
     const p = this.phase === 'sleep' || this.phase === 'won' ? 'road' : this.phase; this.ride = null; this.act = null; this.setting = this.on0 = this.origin = this.stood = this.track = null; this.fires = []; this.prints = []; this.leap = this.down = this.bound = this.fang = this.burning = this.ash = this.count = this.blows = this.scorched = this.gone = 0; this.club = null; this.lodged = false; this.speed = this.rear = this.rearV = 0; this.breath.k = 0;
     if (p === 'road') { this.bare = this.armed = false; this.deep = this.wear = 0; for (const w of WOUNDS) this.wounds[w] = 0; } else { this.bare = this.armed = true; this.wounds.shoulder = this.wounds.burnt = 0; this.wounds.head = p === 'roof' ? 0.4 : 0; }
-    if (p === 'road' || p === 'blade') { this.tip = 0; this.p = v(0, 0, -14); this.yaw = Math.PI; } else { this.tip = 1; this.p = v(4, -A.cave.deep, 58); this.yaw = 0; this.wear = 0; if (p === 'cave') { this.pillars = PILLARS.map(() => -1); this.sky = 0; } else { this.pillars = PILLARS.map(() => 9); this.sky = 1; } }
-    this.go(h, p); h.place(this.world(p === 'road' || p === 'blade' ? v(0, 0.05, 10) : v(0, -A.cave.deep + 0.05, 36)), this.turnedYaw + (this.tip ? Math.PI : 0)); this.was = this.mine(h.player.p); this.lull = 1;
+    if (p === 'road' || p === 'blade') { this.tip = 0; this.p = v(0, 0, -14); this.yaw = Math.PI; } else { this.tip = 1; this.p = v(4, -A.cave.deep, IN + 58); this.yaw = 0; this.wear = 0; if (p === 'cave') { this.pillars = PILLARS.map(() => -1); this.sky = 0; } else { this.pillars = PILLARS.map(() => 9); this.sky = 1; } }
+    this.go(h, p); h.place(this.world(p === 'road' || p === 'blade' ? v(0, 0.05, 10) : v(0, -A.cave.deep + 0.05, IN + 36)), this.spec.yaw + (this.tip ? Math.PI : 0)); this.was = this.mine(h.player.p); this.lull = 1;
   }
-  /** A save knows how far down it has come, and which way the road broke. */
-  override keep(): object | null { const p = this.phase; return p === 'sleep' ? {} : p === 'won' || this.won ? { won: true, tip: this.tip, turned: this.turned } : this.ride ? null : { phase: p, turned: this.turned }; }
+  /** A save knows how far down it has come. */
+  override keep(): object | null { const p = this.phase; return p === 'sleep' ? {} : p === 'won' || this.won ? { won: true, tip: this.tip } : this.ride ? null : { phase: p }; }
   override restore(h: Host, was: Record<string, unknown>) {
-    super.restore(h, was); this.turned = was.turned === true; if (this.won) { this.phase = 'won'; this.pt = 99; this.tip = was.tip === 1 ? 1 : 0; if (this.tip) { this.pillars = PILLARS.map(() => 9); this.sky = 1; } this.renew(h); return; }
+    super.restore(h, was); if (this.won) { /* A save from when the road could break behind him: he stood on the half that now is gone. */ if (was.turned === true) { const q = this.mine(h.player.p); h.place(this.world(v(-q.x, q.y, -q.z)), h.player.yaw + Math.PI); } this.phase = 'won'; this.pt = 99; this.tip = was.tip === 1 ? 1 : 0; if (this.tip) { this.pillars = PILLARS.map(() => 9); this.sky = 1; } this.renew(h); return; }
     if (was.phase === 'road' || was.phase === 'blade' || was.phase === 'cave' || was.phase === 'roof') { this.phase = was.phase; this.reset(h); }
   }
   override prompt(h: Host) { const R = this.ride; if (R) { const B = RIDES[R.id][R.step]; return B.ask === 'interact' && !R.go ? B.hint!.replace('{interact} ', '') : null; } return this.inReach(this.mine(h.player.p)) ? 'By the tail' : null; }
@@ -452,6 +474,6 @@ export class Cacus extends Being<CacusSpec> {
     if (this.tender) return cut(); if (this.phase === 'cave') return this.shelter(P, inp, run); if (a.kind === 'wheel') return run(ahead(this.p, this.yaw, -0.5, (q.x < 0 ? -1 : 1) * 3)); return idle();
   }
   /** To where the nearest pillar stands between them. */
-  private shelter(P: V3, inp: Input, run: (q: V3, s?: boolean) => Input) { let to: V3 | null = null, b = 1e9; PILLARS.forEach((p, i) => { if (this.pillars[i] >= 0) return; const l = hdist(p.p, this.p) || 1, q = v(p.p.x + (p.p.x - this.p.x) / l * 3.3, 0, p.p.z + (p.p.z - this.p.z) / l * 3.3), d = hdist(q, P) + (Math.abs(q.x) > A.cave.half - 1 || q.z < 31 || q.z > A.cave.to - 1 ? 14 : 0) + (l < 7 ? 12 : 0); if (d < b) { b = d; to = q; } }); return to && hdist(to, P) > 0.7 ? run(to, hdist(to, P) > 2) : inp; }
-  override hash() { return [this.pt, this.phase.length, this.p.x, this.p.z, this.yaw, this.speed, this.step, this.rear, this.wear, this.foiled, this.tip, this.sky, this.down, this.count, this.ash, +this.turned, this.fires.length, this.ride?.step ?? -1, this.act?.t ?? -1]; }
+  private shelter(P: V3, inp: Input, run: (q: V3, s?: boolean) => Input) { let to: V3 | null = null, b = 1e9; PILLARS.forEach((p, i) => { if (this.pillars[i] >= 0) return; const l = hdist(p.p, this.p) || 1, q = v(p.p.x + (p.p.x - this.p.x) / l * 3.3, 0, p.p.z + (p.p.z - this.p.z) / l * 3.3), d = hdist(q, P) + (Math.abs(q.x) > A.cave.half - 1 || q.z < IN + 31 || q.z > A.cave.to - 1 ? 14 : 0) + (l < 7 ? 12 : 0); if (d < b) { b = d; to = q; } }); return to && hdist(to, P) > 0.7 ? run(to, hdist(to, P) > 2) : inp; }
+  override hash() { return [this.pt, this.phase.length, this.p.x, this.p.z, this.yaw, this.speed, this.step, this.rear, this.wear, this.foiled, this.tip, this.sky, this.down, this.count, this.ash, this.fires.length, this.ride?.step ?? -1, this.act?.t ?? -1]; }
 }

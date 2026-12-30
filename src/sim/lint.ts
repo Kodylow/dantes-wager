@@ -1,11 +1,13 @@
 import type { Level, V3, Zone } from './types.ts';
 import type { GuardianKind } from './guardians/types.ts';
 import { make } from './guardians/index.ts';
+import { A, ROOMS } from './guardians/cacus/plan.ts';
 import { World } from './world.ts';
 import { Track } from './movers.ts';
+import { v } from './math.ts';
 
 /** Flags a guardian raises besides `awake` and `won`: see docs/GUARDIANS.md. */
-const GUARDIAN_FLAGS: Record<GuardianKind, string[]> = { cacus: ['road', 'theft', 'blade', 'tip', 'cave', 'sky', 'roof', 'back', 'end', 'after'], cerberus: ['fed1', 'fed2'], minotaur: ['bar1', 'bar2', 'bar3'], malebranche: ['betrayed', 'grappled', 'bank'], geryon: ['mounted'], 'geryon-fall': ['lie', 'seat', 'hang', 'fall', 'skin', 'blind', 'pale', 'walls', 'neck', 'end'], lucifer: ['turned'], emperor: ['mill', 'gales', 'eyes', 'bone', 'healed', 'lift', 'beast', 'jaws', 'wound', 'disarmed', 'descent', 'sphere', 'rise', 'turn'], nimrod: ['rise', 'hunt', 'flay', 'flayedL', 'flayedR', 'heaven', 'pierce', 'babel', 'horn', 'strap', 'ruin'], minos: ['wake', 'court', 'seam', 'judge', 'grade3', 'grade6', 'weigh', 'coils', 'duel', 'gorge'], charon: ['wake', 'deck', 'rise', 'hull', 'stave', 'halves', 'over', 'keel', 'vex', 'raise', 'lower', 'word', 'quiet', 'quake', 'sleep'], worm: ['wake', 'field', 'gulp', 'throat', 'burst', 'chain', 'back', 'earth', 'scoop', 'first', 'leap', 'whirl', 'miss', 'dive', 'ram', 'sinks', 'quiet'], asterion: ['cow', 'maze', 'horns', 'neck', 'fists', 'bout', 'slide', 'taken'] };
+const GUARDIAN_FLAGS: Record<GuardianKind, string[]> = { cacus: ['road', 'theft', 'blade', 'haul', 'tip', 'cave', 'sky', 'roof', 'back', 'end', 'after'], cerberus: ['fed1', 'fed2'], minotaur: ['bar1', 'bar2', 'bar3'], malebranche: ['betrayed', 'grappled', 'bank'], geryon: ['mounted'], 'geryon-fall': ['lie', 'seat', 'hang', 'fall', 'skin', 'blind', 'pale', 'walls', 'neck', 'end'], lucifer: ['turned'], emperor: ['mill', 'gales', 'eyes', 'bone', 'healed', 'lift', 'beast', 'jaws', 'wound', 'disarmed', 'descent', 'sphere', 'rise', 'turn'], nimrod: ['rise', 'hunt', 'flay', 'flayedL', 'flayedR', 'heaven', 'pierce', 'babel', 'horn', 'strap', 'ruin'], minos: ['wake', 'court', 'seam', 'judge', 'grade3', 'grade6', 'weigh', 'coils', 'duel', 'gorge'], charon: ['wake', 'deck', 'rise', 'hull', 'stave', 'halves', 'over', 'keel', 'vex', 'raise', 'lower', 'word', 'quiet', 'quake', 'sleep'], worm: ['wake', 'field', 'gulp', 'throat', 'burst', 'chain', 'back', 'earth', 'scoop', 'first', 'leap', 'whirl', 'miss', 'dive', 'ram', 'sinks', 'quiet'], asterion: ['cow', 'maze', 'horns', 'neck', 'fists', 'bout', 'slide', 'taken'] };
 
 /** Mistakes in level data that would otherwise show up as a stuck bot or a silent nothing. Empty means none found. */
 export function lint(l: Level): string[] {
@@ -55,6 +57,11 @@ export function lint(l: Level): string[] {
   // What a guardian brings with it is ground from the first tick: the ferryman's deck, and there is no other in the river.
   const w = new World([...l.solids.map(s => s.off ? { ...s, off: false } : s), ...(l.guardians ?? []).flatMap(g => make(g).solids)]), stands = (p: V3, slack: number) => { const g = w.ground(p.x, p.z, p.y + 0.3); return !!g && p.y - g.y < slack; };
   if (!stands(l.spawn, 3)) say(`spawn ${at(l.spawn)} is not over ground`);
+  // Cacus opens a cave under his dike, and whatever the level had there would stand in it.
+  for (const g of l.guardians ?? []) if (g.kind === 'cacus') {
+    const c = Math.cos(g.yaw), s = Math.sin(g.yaw); if (l.killY > g.p.y - A.cave.deep - 4) say(`killY ${l.killY} is over the floor of the cave of "${g.id}" (${g.p.y - A.cave.deep}), or too near it`);
+    for (const o of l.solids) { const x = o.c.x - g.p.x, z = o.c.z - g.p.z, q = v(x * c - z * s, o.c.y - g.p.y, x * s + z * c), a = o.yaw - g.yaw, ca = Math.abs(Math.cos(a)), sa = Math.abs(Math.sin(a)), hx = o.h.x * ca + o.h.z * sa, hz = o.h.x * sa + o.h.z * ca; if (ROOMS.some(r => Math.abs(q.x - r.c.x) < r.h.x + hx - 0.02 && Math.abs(q.y - r.c.y) < r.h.y + o.h.y - 0.02 && Math.abs(q.z - r.c.z) < r.h.z + hz - 0.02)) say(`solid "${o.id}" stands in the road or the cave of "${g.id}"`); }
+  }
   // A sleeping enemy may be placed where a boat or lift will carry its deck.
   const decks = l.movers.map(m => { const s = l.solids.find(o => o.id === m.solid); return s && { s, t: new Track(m, s) }; }).filter(x => !!x);
   const aboard = (p: V3) => decks.some(({ s, t }) => { for (let k = 0; k < 3600; k++) { const c = t.at(k / 4); if (Math.abs(c.x - p.x) < Math.hypot(s.h.x, s.h.z) && Math.abs(c.z - p.z) < Math.hypot(s.h.x, s.h.z) && Math.abs(c.y + s.h.y - p.y) < 0.3) return true; } return false; });

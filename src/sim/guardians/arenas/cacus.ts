@@ -7,7 +7,7 @@ const k = new Kit(), L = A.road.long;
 for (const s of [1, -1]) { k.slab(0, 0, s * (L + 11), 30, 22, 6); for (const x of [-1, 1]) k.slab(x * 11.5, 13, s * (L + 11), 7, 22, 16, { skin: 'none' }); k.slab(0, 14, s * (L + 23), 30, 3, 20, { skin: 'none' }); }
 k.go('run', 0, 0, L + 12); k.go('run', 0, 0, L + 1); k.go('run', 0, 0, -L - 8);
 export default level(k, {
-  id: 'arena-cacus', title: 'Cacus', canto: 'Canto XXV', killY: -60, spawn: at(0, 0, L + 14), yaw: 0,
+  id: 'arena-cacus', title: 'Cacus', canto: 'Canto XXV', killY: -80, spawn: at(0, 0, L + 14), yaw: 0,
   mood: { sky: 0x04070e, fog: 0x0b1422, fogDensity: 0.0125, key: 0x8ea8d0, keyDir: v(-0.62, 0.55, 0.42), ambient: 0x26324a, accent: 0xff6a22, weather: 'ash', sun: 2.5 },
   guardians: [{ kind: 'cacus', id: 'cacus', wake: 'dike', p: at(0, 0, 0), yaw: 0 }],
   triggers: [

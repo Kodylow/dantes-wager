@@ -206,7 +206,9 @@ export class Sim {
     const dead = new Set(rest.dead); for (const e of this.enemies) if (dead.has(e.id)) { e.state = 'dead'; e.hp = 0; e.t = 99; e.p = { ...e.p, y: this.level.killY - 60 }; }
     this.breeds.tombs.reset(); /* whoever is gone for good lies under his lid, or his group would count as living */ this.respawn(); this.guardians.restore(rest.guardians); this.events = []; this.mercy = 2;
     // The level may have been rebuilt since. If there is nothing under his feet, or something about his ears, the save is worth nothing.
-    const under = this.world.ground(snap.p.x, snap.p.z, snap.p.y + 0.5); return !!under && under.y > snap.p.y - 3 && !this.world.blocked(snap.p.x, snap.p.y + T.step + 0.1, snap.p.z, 0.2, 1);
+    // A guardian whose place has been rebuilt sets him down himself, and there he comes back to from now on.
+    const p = this.player.p; if (Math.hypot(p.x - snap.p.x, p.y - snap.p.y, p.z - snap.p.z) > 0.5) { snap.p = { ...p }; this.cp = { p: { ...p }, yaw: this.player.yaw }; }
+    const under = this.world.ground(p.x, p.z, p.y + 0.5); return !!under && under.y > p.y - 3 && !this.world.blocked(p.x, p.y + T.step + 0.1, p.z, 0.2, 1);
   }
   private freshPlayer(): Player {
     return { p: { ...this.cp.p }, vel: v(), yaw: this.cp.yaw, down: v(0, -1, 0), state: 'air', t: 0, hp: T.hp, ire: 20, wrath: 0, move: null, climb: null, combo: 0, attackHit: false, assisted: false, dive: null, stream: null, lean: 0, sinceHurt: 99, inWind: false, air: { hand: false, from: 0, extra: 0, ready: true, dash: 0, leap: true, wall: null, soar: '' }, last: { spent: false, quiet: 0, kills: 0 }, on: null, surface: null, sink: 0, cold: 0, act: null, fin: null, pain: null, lock: null, guard: T.block.most, still: 0, edge: 0, met: null, hand: null, sinceGuard: 99, sinceDodge: 99, plunge: false, sky: null, streak: { n: 0, t: 0, tier: 0, best: this.player?.streak.best ?? 0 }, weapon: this.player?.weapon ?? 'blade', ask: null, lastHit: null };

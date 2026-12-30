@@ -1,3 +1,4 @@
+import { A as CACUS } from '../sim/guardians/cacus/plan.ts';
 import { BackSide, BufferAttribute, BufferGeometry, FrontSide, InstancedBufferAttribute, MeshBasicNodeMaterial, SphereGeometry, type Mesh, type Scene } from 'three/webgpu';
 import { attribute, cameraPosition, float, Fn, max, mix, dFdx, dFdy, normalize, normalGeometry, positionGeometry, positionWorld, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { readScan } from './skins/scans.ts';
@@ -24,6 +25,7 @@ export class Sky {
   constructor(scene: Scene, env: Env, level: Level) {
     this.scene = scene; this.env = env; let seed = 7; for (const c of level.id) seed = Math.imul(seed, 31) + c.charCodeAt(0);
     let low = Infinity; for (const s of level.solids) low = Math.min(low, s.c.y + s.h.y); if (!Number.isFinite(low)) low = level.spawn.y;
+    /* A cave that a guardian opens is part of the level, and no smoke lies in it. */ for (const g of level.guardians ?? []) if (g.kind === 'cacus') low = Math.min(low, g.p.y - CACUS.cave.deep);
     const open = OPEN.has(level.id); this.meshes = [this.cliffs(rng(seed), open), this.smoke()]; this.meshes.push(open ? this.dawn() : this.abyss(low - 14)); if (!open && !EMPTY.has(level.id)) this.meshes.push(this.walkers(rng(seed + 5))); scene.add(...this.meshes);
     // They stand round the eye, so three.js would draw them first, every pixel of them, and then the level over the top. Last, they cost only what is seen.
     // A level that hides them finds them by `common`: their order has changed once and may again.

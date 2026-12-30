@@ -13,7 +13,7 @@ export function lands(p: Pick<Puff, 'y' | 'vy' | 'floor' | 'gravity' | 'drag' | 
   if (p.floor < -9e3 || p.gravity >= 0) return NEVER; const k = Math.max(0.01, p.drag), n = 24, f = p.floor + 0.012, y = (t: number) => p.y + p.vy * (1 - Math.exp(-k * t)) / k + p.gravity * t * t / 2; let was = p.y;
   for (let i = 1; i <= n; i++) { const t = i / n * p.life, now = y(t); if (now <= f && now < was) return (i - 1 + Math.min(1, Math.max(0, (was - f) / (was - now)))) / n * p.life; was = now; } return NEVER;
 }
-/** A spark that has a floor skips off it once and dies where it next comes down; for those `grow` is not read. `size` grows to `grow` over life. `floor` is the ground height that hides smoke below it. `stretch` lengthens sparks by speed; for smoke it is softness, 0 a hard billow, 1 thin dust. */
+/** A spark that has a floor skips off it once and dies where it next comes down; for those `grow` is not read. `size` grows to `grow` over life. `floor` is the ground height that hides smoke below it. `stretch` lengthens sparks by speed; for smoke it is softness, 0 a hard billow, 1 thin dust; a flame that has any lies along its way. */
 export interface Puff {
   kind: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; life: number; size: number; grow: number;
   r: number; g: number; b: number; a: number; floor: number; gravity: number; drag: number; stretch: number; delay: number;
@@ -69,9 +69,11 @@ function paint(E: Env): MeshBasicNodeMaterial {
       const axis = normalize(now.add(vec3(0, 0.0001, 0))), side = normalize(axis.cross(cameraPosition.sub(at)).add(vec3(0.0001, 0, 0)));
       const streak = axis.mul(q.x.mul(size.add(now.length().mul(body.w)).min(select(fine, size.mul(3).add(0.09), size.mul(3).add(0.3))))).add(side.mul(q.y.mul(thick).mul(0.75)).mul(q.x.add(0.5).max(0).pow(0.6)));
       const spin = form.w.sub(0.5).mul(t).mul(select(form.z.greaterThan(3.5).and(form.z.lessThan(4.5)), float(24), float(0.9))).add(form.w.mul(6.283)), a = select(form.z.greaterThan(1.5).and(form.z.lessThan(3.5)).or(form.z.greaterThan(4.5)), float(0), spin).toVar(), tall = select(form.z.greaterThan(4.5), float(2.1), float(1)), flat = vec3(q.x, 0, q.y).mul(size).add(vec3(0, 0.05, 0));
+      // A flame stands up; one with `stretch` is blown, and lies along its way as the eye sees it, the longer the faster it goes.
+      const V = normalize(at.sub(cameraPosition)), W = now.sub(V.mul(now.dot(V))), blown = form.z.greaterThan(4.5).and(form.z.lessThan(5.5)).and(body.w.greaterThan(0)), up = normalize(W.add(camUp().mul(now.length().mul(0.12).add(0.05)))), lick = up.mul(q.y.mul(size.mul(2.1).add(W.length().mul(body.w)))).add(normalize(up.cross(V)).mul(q.x.mul(size)));
       const board = camRight().mul(q.x.mul(a.cos()).sub(q.y.mul(a.sin()))).add(camUp().mul(q.x.mul(a.sin()).add(q.y.mul(a.cos()).mul(tall)))).mul(size);
       const alive = step(0, age).mul(step(age, vel.w)).mul(select(spent, 0, 1));
-      return at.add(select(isSpark, streak, select(form.z.greaterThan(5.5), flat, board)).mul(alive));
+      return at.add(select(isSpark, streak, select(form.z.greaterThan(5.5), flat, select(blown, lick, board))).mul(alive));
     })();
     m.colorNode = Fn(() => {
       const p = uv().sub(0.5).mul(2).toVar(), r = p.length().toVar(), left = u.oneMinus().toVar(), clear = E.clear().toVar(), lens = ramp(0.3, 1.5, positionWorld.distance(cameraPosition));

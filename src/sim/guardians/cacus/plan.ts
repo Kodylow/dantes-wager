@@ -2,15 +2,19 @@ import type { Solid, V3 } from '../../types.ts';
 import { clamp, lerp, v } from '../../math.ts';
 
 /** Every measure of Cacus' fight, in metres and seconds, shared by the rules and the picture. All of it is in the fight's own frame: the middle of the dike is the origin and the dike runs along Z.
- *  From the moment the road breaks the frame may have been turned half round (see `turned` in cacus.ts), so that the cave always lies under +Z and the road that is left runs to -Z. */
+ *  Dante comes by +Z. That half of the road breaks at `hinge`, and lies as a chute 48 m down into the hall under the bank he came by; the half that goes on, to -Z, stays. */
 export const A = {
   /** The dike of the seventh ditch: half as wide, and half as long, as it is; how deep the serpents lie on either side. */ road: { half: 7, long: 65, thick: 3, ditch: 5.2 },
-  /** The hall under it. The road tips from `hinge` down to `foot`: that is the way in, and at the end the way out. */ cave: { deep: 14, hinge: 0, foot: 30, from: 24, to: 66, half: 20, sky: 11 },
+  /** The hall under it. The road tips from `hinge` down to `foot`, some 37 degrees, between walls of rock: that is the way in, and at the end the way out. */ cave: { deep: 48, hinge: 0, foot: 68.5, from: 62.5, to: 104.5, half: 20, sky: 11 },
   /** Four pillars nobody hewed. */ pillar: { r: 1.45, tall: 13 },
   /** His own: metres forward (+) and up from the middle of the ground under him. `hip` and `chest`: what the hind and the forelegs hang from. */
   body: { half: 1.15, long: 3.1, belly: 2.75, back: 4.75, crown: 6.95, fore: 1.95, hind: -1.95, hip: { f: -1.7, y: 4.1 }, chest: { f: 1.75, y: 3.9 }, waist: { f: 1.3, y: 4.7 }, nape: { f: 1.55, y: 6.35 } },
 } as const;
-export const PILLARS = [v(-9, 0, 37), v(9, 0, 39.5), v(-8, 0, 53.5), v(8.5, 0, 55)].map((p, i) => ({ id: `pillar${i}`, p: v(p.x, -A.cave.deep, p.z) }));
+/** All that stands in the hall is measured from here: `IN + 24` is its door, `IN + 66` its back wall. */ export const IN = A.cave.from - 24;
+export const PILLARS = [v(-9, 0, IN + 37), v(9, 0, IN + 39.5), v(-8, 0, IN + 53.5), v(8.5, 0, IN + 55)].map((p, i) => ({ id: `pillar${i}`, p: v(p.x, -A.cave.deep, p.z) }));
+
+/** The rooms he opens under a level, in the fight's frame: middle and half sizes. Nothing of the level's may stand in them, for it would stand in his hall; `lint` says so if it does. The road; the chute; the hall, and all that is torn out over it. */
+export const ROOMS: { c: V3; h: V3 }[] = [{ c: v(0, 4, 0), h: v(A.road.half, 3.8, A.road.long - 1) }, { c: v(0, -A.cave.deep / 2 - 0.5, A.cave.from / 2), h: v(A.road.half + 1.9, A.cave.deep / 2, A.cave.from / 2) }, { c: v(0, -39.5, (A.cave.from + A.cave.to) / 2 + 0.5), h: v(A.cave.half + 2, 10.5, (A.cave.to - A.cave.from) / 2 + 1.5) }];
 
 const smooth = (u: number) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
 /** How high the ground is at `z`. `tip`: 0 while the road is whole, 1 when that part of it lies in the cave. */
@@ -36,7 +40,7 @@ export function trunk(u: number, speed: number): { y: number; pitch: number } {
 export type Wound = 'thigh' | 'ribs' | 'flank' | 'burnt' | 'shoulder' | 'head';
 export const WOUNDS: readonly Wound[] = ['thigh', 'ribs', 'flank', 'burnt', 'shoulder', 'head'];
 /** A run of steps with Dante on him or in his power, one handing on to the next. */
-export type RideId = 'theft' | 'tip' | 'sky' | 'back' | 'end' | 'after';
+export type RideId = 'theft' | 'haul' | 'tip' | 'sky' | 'back' | 'end' | 'after';
 /** What the poem says, word for word (Longfellow). */
 export const SAID = {
   comes: { text: 'Where is, where is the scoffer?', ref: [25, 18, 18] }, name: { text: 'That one is Cacus', ref: [25, 25, 25] }, fire: { text: 'And he sets fire to all that he encounters', ref: [25, 24, 24] }, theft: { text: 'the fraudulent theft he made', ref: [25, 29, 29] },

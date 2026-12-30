@@ -37,7 +37,9 @@ function clear(g: Cacus, d: V3, m: Mark, r: Rig): Mark {
   let best = 0, cost = 1e9; for (let o = -150; o <= 150; o += 6) { const c = bad(o) * 90 + Math.abs(o) + Math.abs(o - r.round) * 0.7; if (c < cost) { cost = c; best = o; } } r.round = best; if (!best) return m; const a = best * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return { ...m, az: m.az + best, look: v(m.look.x * c + m.look.z * s, m.look.y, m.look.z * c - m.look.x * s) };
 }
 /** Between the cheeks of the broken road, and within the walls of the hall. */
-function narrow(g: Cacus, e: V3) { if (g.tip < 0.5) return; const C = A.cave, k = S((e.z + 1) / 2) * S((C.from + 1.5 - e.z) / 2); if (k > 0 && e.y < 3) e.x = lerp(e.x, clamp(e.x, -6.3, 6.3), k); if (e.z > C.from) { e.x = clamp(e.x, 0.7 - C.half, C.half - 0.7); e.z = Math.min(e.z, C.to - 0.7); } e.y = Math.max(e.y, g.floor(e.z) + (g.phase === 'cave' ? 0.95 : 0.4)); }
+function narrow(g: Cacus, e: V3) {
+  /* What the level has standing at the edge. */ for (const b of g.spec.beside ?? []) if (e.y < b.top + 1) { const k = S((e.z - b.z0 + 5) / 4) * S((b.z1 + 5 - e.z) / 4), over = e.x * b.side - (A.road.half - 0.8); if (over > 0) e.x -= over * k * b.side; }
+  if (g.tip < 0.5) return; const C = A.cave, k = S((e.z + 1) / 2) * S((C.from + 1.5 - e.z) / 2); if (k > 0 && e.y < 3) e.x = lerp(e.x, clamp(e.x, -6.3, 6.3), k); if (e.z > C.from) { e.x = clamp(e.x, 0.7 - C.half, C.half - 0.7); e.z = Math.min(e.z, C.to - 0.7); } /* Under the lintel, and under the roof. */ const roof = S((e.z - C.from + 3) / 3); if (roof > 0) e.y = Math.min(e.y, lerp(e.y, C.sky - C.deep - 2.2, roof)); e.y = Math.max(e.y, g.floor(e.z) + (g.phase === 'cave' ? 0.95 : 0.4)); }
 
 /** Given from Dante in the horse's heading: ahead of him, to his right, up; `to`: what it looks at, in the fight's frame. */
 const by = (d: V3, yaw: number, f: number, x: number, y: number, to: V3, fov: number, time: number, o: Partial<Mark> = {}): Mark => mark(d, off(v(d.x, d.y + y, d.z), yaw, f, x, 0), to, fov, time, o);
@@ -58,15 +60,23 @@ function staged(g: Cacus, d: V3, r: Rig): Mark | null {
     case 'theft-pull': case 'theft-drag': return by(d, y, -2.5, 2.7 * s, 1.3, mix(breast, H, 0.22), 60, 0.45);
     case 'theft-let': return by(d, y, -3.4, 3.6 * s, 1.3, mix(breast, H, 0.24), 66, 0.4);
     case 'theft-look': { const x = d.x - g.p.x, z = d.z - g.p.z, near = S((t - 0.4) / 1.4); return { az: deg(Math.atan2(x, z)) + 24 * s, el: 2, far: lerp(6.2, 5.6, near), look: mix(v(0, 0.3, 0), v(-x, 5 - HUB, -z), 0.55), fov: lerp(68, 62, near), time: 0.55 }; }
+    // He is taken by what hangs down behind, and dragged off backwards; then over the horse's shoulder at what is thrown down before it, and what goes up over that.
+    case 'haul-caught': case 'haul-drags': return by(d, y, -2.7, 3.3, 0.9, mix(breast, H, 0.25), 72, 0.45);
+    case 'haul-thrown': { const u = S(t / 0.7), w = R.side; return mark(d, v(d.x + 2.5, d.y + lerp(1.6, 1.3, u), d.z + lerp(3.4, 4.4, u) * w), mix(breast, H, 0.35), 72, 0.55); }
+    case 'haul-stamp': return mark(d, v(d.x + 2.4, d.y + 0.9, d.z + 4.4 * R.side), mix(breast, H, 0.5), lerp(72, 78, S(t / 0.5)), 0.5);
     // The road goes like a plank. From up the slope behind Dante, down past him, into the dark that opens.
-    case 'tip-breaks': return mark(d, v(d.x + 1.5, d.y + 2.6, d.z - 4.6), v(d.x * 0.7 + g.p.x * 0.3, d.y - 0.6, d.z + 5), 74, 0.52);
-    case 'tip-slides': return mark(d, v(d.x + 1, d.y + 2.9, d.z - 4.4), v(d.x * 0.8 + g.p.x * 0.2, d.y - 0.9, d.z + 6), 72, 0.4);
-    case 'tip-leaps': return mark(d, v(d.x + 1.8, d.y + 1.5, d.z - 5), v(d.x * 0.8, d.y + 1.4, d.z + 5), 64, 0.5);
+    case 'tip-breaks': return mark(d, v(d.x + 1.6, d.y + 2.7 + 3.4 * g.tip, d.z - 4.6), v(d.x * 0.7 + g.p.x * 0.3, d.y - 0.4 - 4.6 * g.tip, d.z + 7), 76, 0.5);
+    case 'tip-slides': return mark(d, v(d.x + 1.7, d.y + 1.7 + 2.7 * g.tip, d.z - 3.7), v(d.x * 0.7, d.y - 0.2 - 5 * g.tip, d.z + 7.5), 74, 0.4);
+    // And round before him, looking up: Dante, and over him what comes after, and the day it came from.
+    case 'tip-slab': return mark(d, v(d.x - 2.4 * g.side0, d.y - 2.3, d.z + 4.6), v(d.x + 0.4 * g.side0, d.y + 2.1, d.z - 3), 74, 0.5);
+    // Then past him again, at the door.
+    case 'tip-chute': return mark(d, v(d.x + 3.2 * g.side0, d.y + 3.9, d.z - 2.9), v(d.x * 0.5, d.y - 3.4, d.z + 6.5), 74, 0.7);
+    case 'tip-leaps': return mark(d, v(d.x + 1.9, d.y + 2.6, d.z - 4.8), v(d.x * 0.8, d.y + 0.9, d.z + 5), 68, 0.5);
     // Dante is thrown against the wall; then up, where the hill was; then down again to him, who cannot bear it.
     case 'sky-dive': { const w = d.x > 0 ? 1 : -1; return mark(d, v(d.x + 3.6 * w, d.y + 1.5, d.z - 4.2), v(d.x - 4 * w, d.y + 2.2, d.z + 4), 70, 0.45); }
     case 'sky-light': { const w = d.x > 0 ? 1 : -1, up = S(t / 1.1) * (1 - S((t - 2.3) / 1)); return mark(d, v(d.x + 3.9 * w, d.y + lerp(1.4, 0.75, up), d.z - 3.4), mix(mix(breast, H, 0.5), v(d.x - 5 * w, d.y + 5.6, d.z + 4), up), lerp(64, 78, up), 0.7); }
   }
-  /** On his back. */ const side = R.id === 'back' ? s : 1, on = (f: number, x: number, up: number, to: V3, fov: number, time = 0.5, o: Partial<Mark> = {}) => by(d, y, f, x * side, up, to, fov, time, o), to = (n: number) => mix(breast, H, n);
+  /** On his back. */ const side = R.id === 'back' ? s : 1, rise = Math.tan(g.trunk.slope) * 0.3, on = (f: number, x: number, up: number, to: V3, fov: number, time = 0.5, o: Partial<Mark> = {}) => by(d, y, f, x * side, up + /* On the slope the lens goes up with him. */ f * rise, to, fov, time, o), to = (n: number) => mix(breast, H, n);
   switch (k) {
     case 'back-catch': return on(-3.6, 3, 1.6, to(0.35), 70, 0.5);
     case 'back-haul': return on(-3.3, 2.3, 1.5, to(0.3), 64, 0.5);

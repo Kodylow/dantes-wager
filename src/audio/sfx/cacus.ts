@@ -122,6 +122,8 @@ function said(what: string, k: number | undefined, rnd: () => number): Said | un
     case 'theft-let': return near(add => { add('c_strike', 3); add('t_swish', 0, { rate: 0.6 }); }, [10, 0.6]);
     case 'theft-look': return there(add => { add('c_snort', 1, { rate: 0.8 }); add('c_snakes', 1); }, [12, 2]);
     case 'tip-breaks': return near(add => { add('b_sub', 5); run(add, 't_stone', 4, [0, 0.2, 0.45, 0.8], { rate: 0.36 }); run(add, 't_rubble', 2, [0.1, 0.6, 1.1], { rate: 0.5 }); }, [16, 1.2]);
+    case 'haul-caught': return near(add => { add('t_leather', 3, { rate: 0.8 }); add('c_coil', 3); add('c_snakes', 1); }, [8, 0.4]); case 'haul-drags': return near(add => { add('g_slide', 0, { rate: 1.3 }); add('c_snort', -2); }); case 'haul-stamp': return near(add => { add('c_snort', 0, { rate: 0.8 }); }); case 'flung': case 'haul-thrown': return near(add => { add('gust', 0, { rate: 1.3 }); add('t_leather', -2); });
+    case 'tip-slab': return near(add => { add('t_stone', 3, { rate: 0.5 }); add('gust', 1, { rate: 0.6, at: 0.2 }); run(add, 't_rocks', 0, [0.3, 0.6, 0.9], { rate: 0.7 }); }); case 'tip-chute': return near(add => { add('g_slide', 2, { rate: 0.9 }); run(add, 't_rubble', 1, [0.1, 0.5, 0.9], { rate: 0.7 }); });
     case 'tip-slides': return near(add => { add('g_slide', 3); run(add, 't_rocks', 0, [0.2, 0.6, 1, 1.4], { rate: 0.8 }); });
     case 'tip-leaps': case 'sky-dive': return near(add => { add('leap', 2); add('t_leather', -2); });
     case 'sky-light': return near(add => { add('b_vast', 2); add('c_scream', 1, { at: 0.9, wet: 2 }); });

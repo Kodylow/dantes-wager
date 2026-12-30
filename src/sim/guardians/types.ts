@@ -70,6 +70,8 @@ export interface CacusSpec extends Base {
   kind: 'cacus';
   /** The middle of the dike, on its top. At yaw 0 it runs along Z, and he comes from -Z. */
   p: V3; yaw: number;
+  /** The ditches are the level's own, and lie so far under the road and run so far out from its middle, metres: the serpents come up in them when he wakes, and go down again when it is over. Left out, he brings ditches of his own. */ ditch?: { deep: number; wide: number };
+  /** What of the level's stands by the edge of the road: from `z0` to `z1` along it, `side` 1 or -1 of X, so high. The lens keeps off it. */ beside?: { side: 1 | -1; z0: number; z1: number; top: number }[];
 }
 /** The judge of Hell, whose tail is the pillars of his hall (5.4-24). Rules and measures: `minos/plan.ts`. */
 export interface MinosSpec extends Base {

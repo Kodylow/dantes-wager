@@ -63,7 +63,7 @@ export function bull(g: Bull): [score: string, floor: number, air: number] {
 /** Cacus: the gallop; the same with Dante's own steel in it; the cave, where it all but stops so that he can be heard; and the ride. Then the count, which needs no music, and after it none. */
 interface Thief { phase: string; tip: number; ride: { id: string; step: number } | null; act: { kind: string } | null }
 export function thief(g: Thief): [score: string, floor: number, air: number] {
-  const R = g.ride; if (R) switch (R.id) { case 'theft': return ['cacus', R.step < 4 ? 0.8 : 0.1, R.step < 4 ? 1 : 0.4]; case 'tip': return ['cacus', 1, 1]; case 'sky': return ['gallop', R.step ? 0.7 : 0.2, 1]; case 'back': return ['gallop', 1, 1]; case 'end': return R.step < 5 ? ['gallop', 1, 1] : ['level', 0, 0.3]; default: return ['level', 0, 0.15]; }
+  const R = g.ride; if (R) switch (R.id) { case 'theft': return ['cacus', R.step < 4 ? 0.8 : 0.1, R.step < 4 ? 1 : 0.4]; case 'haul': case 'tip': return ['cacus', 1, 1]; case 'sky': return ['gallop', R.step ? 0.7 : 0.2, 1]; case 'back': return ['gallop', 1, 1]; case 'end': return R.step < 5 ? ['gallop', 1, 1] : ['level', 0, 0.3]; default: return ['level', 0, 0.15]; }
   switch (g.phase) { case 'road': return ['cacus', 0.8, 1]; case 'blade': return ['cacus', 0.95, 1]; case 'cave': return g.act && g.act.kind !== 'lurk' ? ['lair', 0.8, 0.8] : ['lair', 0.06, 0.35]; case 'roof': return ['gallop', 0.9, 1]; default: return ['level', 0, 0.5]; }
 }
 /** Scores a level may turn to, so their instruments can be built while it is still quiet. */
