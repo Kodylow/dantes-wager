@@ -36,6 +36,7 @@ export interface Execution {
   /** How far behind the foe's starting place the stone, or the drop, must be. The sim slides the foe a little so that it is. */ wall?: number; edge?: number;
   /** Another foe held through it: where on the stage and which way it is turned, degrees to its left from facing him, and when it dies. It plays `finish/<id>/foe2`. */ second?: { at: P3; dies: number };
   /** The foe is swung about him like a flail: whoever is within `r` metres of him where it passes is thrown the way it goes. `turns`: [second, degrees to his left]. `ring`: when it dies, whoever is so near is thrown outward. */ swing?: Thrown & { turns: readonly (readonly [number, number])[] }; ring?: Thrown;
+  /** Kept for the first of its sort that he ever kills (`sim/known.ts`), which then dies no other way if there is room. Afterwards it is one among the rest. */ first?: readonly string[];
   /** Kept for one man, or for one kind of man, by the `name` of the spawn, and never given to another. */ named?: string;
   /** Only for those guilty of one of these. */ sin?: readonly SinId[];
   on: readonly FoeKind[]; /** Clear floor needed about the foe, in metres. */ room: number; /** All of these, or it is not offered. `behind`, `lying` and `unaware` are never offered to those that do not ask for them. */ when?: readonly When[]; /** The streak must stand at least so high, 0 to 3. */ tier?: number;

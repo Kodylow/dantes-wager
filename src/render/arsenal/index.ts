@@ -26,7 +26,7 @@ interface Said { bone: Object3D; base: number; tip: number }
 interface Fist { root: Object3D; grip: Object3D; sword: Said }
 const fistOf = (root: Object3D): Fist | null => { const grip = root.getObjectByName('RightGrip'), sword = root.userData.blade as Said | undefined; return grip && sword ? { root, grip, sword } : null; };
 /** Blows whose chain is worked out beforehand; once it is let go, it is let go. */
-const LED = { ring1: 1, ring2: 1, ring3: 1, mill: 1, crash: 1, peel: 1 };
+const LED = { ring1: 1, ring2: 1, ring3: 1, mill: 1, crash: 1, peel: 1, airring1: 1, airring2: 1, airring3: 1, aircrash: 1 };
 const at = new Vector3(), HAND: V3 = { x: 0, y: 0, z: 0 };
 
 /** Puts the other weapons in the hands that carry them, and fire in the bodies that are made of it. It only reads the sim, and touches bodies from outside: it hides the sword they were made with and hangs its own thing on the same grip. */
@@ -48,10 +48,10 @@ export class Arms {
   private palm(f: Fist): V3 { f.grip.updateWorldMatrix(true, false); at.setFromMatrixPosition(f.grip.matrixWorld); HAND.x = at.x; HAND.y = at.y; HAND.z = at.z; return HAND; }
   event(e: SimEvent) { this.star.hear(e); this.aura.event(e); }
   update(sim: Sim, dt: number, eye: Object3D | null = null) {
-    this.herald?.update(dt, !!sim.cutscene); const P = sim.player, W = sim.warrior, w = W.armed, idle = P.weapon === 'spear' && w === 'blade' && P.state !== 'guard' && P.state !== 'parry' && !P.fin && (!P.act || P.act.id === 'hurl' || P.act.id === 'recall'), held = idle ? 'none' : w; if (held !== this.worn) this.swap(held); /* With the spear away his hand is empty until he strikes or guards. */ const away = !!sim.cutscene, floor = (y: number) => (x: number, z: number) => sim.world.ground(x, z, y + 0.6, 0)?.y ?? y - 6;
+    this.herald?.update(dt, !!sim.cutscene); const P = sim.player, W = sim.warrior, w = W.armed, idle = P.weapon === 'spear' && w === 'blade' && P.state !== 'guard' && P.state !== 'parry' && !P.fin && (!P.act || P.act.id === 'hurl' || P.act.id === 'recall'), held = P.fin ? 'blade' : idle ? 'none' : w; /* Every finisher is the sword's: whatever he fought with, that is what goes in. */ if (held !== this.worn) this.swap(held); /* With the spear away his hand is empty until he strikes or guards. */ const away = !!sim.cutscene, floor = (y: number) => (x: number, z: number) => sim.world.ground(x, z, y + 0.6, 0)?.y ?? y - 6;
     if (this.hero) this.spear.update(sim, this.hero.grip, this.hero.root.visible, dt); this.star.update(sim, dt); this.aim.update(sim, dt); this.aura.update(sim, dt, eye); if (W.forms.chain && !this.chain) { this.chain = new Lash(CHAIN); this.scene.add(this.chain.root); this.wound = bracer(); this.hero?.root.getObjectByName('LeftForeArm')?.add(this.wound); }
     TAIL_END.on = false; if (this.chain && this.hero) {
-      const on = this.chain.root.visible = this.hero.root.visible && !away && w === 'chain'; if (on) {
+      const on = this.chain.root.visible = this.hero.root.visible && !away && w === 'chain' && !P.fin; if (on) {
         const A = P.act, C = W.chain, still = P.still > 0 || sim.hitstop > 0 ? 0 : dt; if (C.phase === 'out' || C.phase === 'taut') this.chain.taut(still, this.palm(this.hero), C.p, floor(P.p.y));
         else { const led = ledBy(heroNow(P)), R = this.hero.root; if (led) this.chain.led(still, this.palm(this.hero), R.position, R.rotation.y, led, floor(P.p.y)); else { const m = A && A.id in ARMS && A.id !== 'hook' ? heroMove(A.id) : null, h = m?.hits[Math.min(A!.n, m.hits.length - 1)], pull = h && h.push < 0 && A!.t >= h.from ? this.hauled(sim, h) : null; this.chain.update(still, this.palm(this.hero), P.yaw, floor(P.p.y), h && !(A!.id in LED) ? crack(h) : null, A?.t ?? 0, pull); } } const { p, n } = this.chain.strand, z = (n - 1) * 3, a = Math.floor((n - 1) * 0.88) * 3, b = z - 9; TAIL_END.on = true; for (let j = 0; j < 3; j++) { TAIL_END.e[j] = p[a + j]!; TAIL_END.tip[j] = p[b + j]!; TAIL_END.e[j + 3] = TAIL_END.tip[j + 3] = p[z + j]!; } TAIL_END.tip[4] -= 0.02;
       }

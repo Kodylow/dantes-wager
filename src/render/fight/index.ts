@@ -6,6 +6,7 @@ import { FINISH, heroMove, type FinishId, type Hit, type HeroMoveId, type Way } 
 import type { Element } from '../../sim/combat/elements.ts';
 import type { Enemy, Sim } from '../../sim/sim.ts';
 import { T } from '../../sim/tuning.ts';
+import { heroNow } from '../body/flow.ts';
 import type { SimEvent, V3 } from '../../sim/types.ts';
 import type { Env } from '../fx/env.ts';
 import type { Particles } from '../fx/particles.ts';
@@ -128,6 +129,7 @@ export class Fight {
   update(sim: Sim, dt: number, real = dt) {
     this.sim = sim; this.cores.begin(); const quiet = !!sim.cutscene || sim.time <= 0, P = sim.player; this.tells.begin(); this.shine.begin(); this.openings.begin(); this.touch.begin();
     if (!quiet) { this.armed = this.blades.hero(sim, this.mine); Object.assign(this.bow, this.blades.mid); if (this.armed) this.touch.blade('hero', this.mine, dt, !!P.act || !!P.fin); /* The chain's end rings on whatever it meets, and scores the floor when he drags it. */ if (TAIL_END.on) this.touch.blade('chain', TAIL_END.tip, dt, true); this.heroes(sim, dt); this.hold.update(sim, dt, this.blades, this.armed ? this.mine : null, this.bow, this.shine, P.p.y); this.resting(dt); this.soonest(sim); for (const e of sim.enemies) if (!SHOW.on || !this.theirs(e)) this.watch(sim, e, dt); /* The sparks light the stone from a hand's breadth off it. */ for (const r of this.touch.rang) this.flash({ x: r.x + r.on.x * 0.3, y: r.y + r.on.y * 0.3 + 0.05, z: r.z + r.on.z * 0.3 }, HOT, 3 + 5 * r.k, 0.13, true); }
+    { const a = P.act, f = a && sim.enemies.find(q => q.id === (a.struck[0] ?? a.foe)); this.gore.blade(this.armed && a && !P.fin ? this.mine : null, f ? f.p : null); }
     this.gore.blood.near = SHOW.on; SHOW.play(sim);
     this.gore.update(sim, dt, dt > 0 ? Math.max(dt, Math.min(0.05, real) * (SHOW.on ? 0.8 : 0.5)) : 0);
     this.trails.update(dt, k => sim.hitstop > 0 || (k === P.act ? P.still > 0 : sim.enemies.some(e => e.act === k && e.still > 0)));
@@ -140,7 +142,7 @@ export class Fight {
     // Each step of the streak changes the steel itself: the edge catches first, then runs red, then glows as iron does.
     this.tier = sim.player.streak.tier; this.rose *= Math.exp(-dt * 2.4); if (this.tier && this.armed) { const h = STEP[this.tier - 1], q = 0.92 + 0.08 * Math.sin(sim.time * 7), up = 1 + this.rose * 1.6; this.shine.gleam(this.mine, this.bow, h.k * q * up, 1.2, false, h.edge); }
     const P = sim.player, A = P.act, held = P.still > 0 || sim.hitstop > 0; if (!A) { this.full = 0; return; } const m = heroMove(A.id), band = sim.level.ire ? sim.band : 'calm';
-    /* The chain is its own trail (any ribbon behind it reads as a rope), and what is thrown leaves none in the hand. */ if (sim.warrior.armed !== 'chain') m.hits.forEach((h, n) => h.reach > 0 && this.trails.follow(A, n, { hit: h, t: A.t, p: P.p, yaw: P.yaw, since: n ? m.hits[n - 1].to + 0.03 : 0, edge: this.armed ? this.mine : null }, () => { const w = weight(h.stop, h.push), c: RGB = band === 'wrath' ? [2.2, 0.62, 0.18] : band === 'righteous' ? [1.5, 1.15, 0.7] : this.tier ? STEP[this.tier - 1].trail : [1, 1.1, 1.28]; return this.paint(c, (band === 'sullen' ? 0.5 : 0.8) + w * 0.6 + this.tier * 0.08, 0.09 + w * 0.025 + this.tier * 0.014, LEAN[A.id] ?? 0, 1, w > 0.4 ? w : 0, this.hold.carried(sim)); }));
+    /* The chain is its own trail, and what is thrown leaves none in the hand. */ if (sim.warrior.armed !== 'chain') m.hits.forEach((h, n) => h.reach > 0 && this.trails.follow(A, n, { hit: h, t: heroNow(P).act?.t ?? A.t, p: P.p, yaw: P.yaw, since: n ? m.hits[n - 1].to + 0.03 : 0, edge: this.armed ? this.mine : null }, () => { const w = weight(h.stop, h.push), c: RGB = band === 'wrath' ? [1.3, 1.02, 0.86] : band === 'righteous' ? [1.16, 1.1, 1] : this.tier ? STEP[this.tier - 1].trail : [1, 1.1, 1.28]; return this.paint(c, /* a smear of steel as film would catch it, never a ribbon */ (band === 'sullen' ? 0.28 : 0.4) + w * 0.25 + this.tier * 0.05, 0.055 + w * 0.015 + this.tier * 0.008, LEAN[A.id] ?? 0, 1, w > 0.4 ? w : 0, this.hold.carried(sim)); }));
     // A held heavy draws light in along the blade, and rings once when it is full.
     if (A.id === 'heavy' && A.gather > 0) { const k = Math.min(1, A.gather / T.gather2.full), e = this.mine; if (this.armed) { this.tells.gleam(e, this.bow, 0.25 + k * 0.6, k, false); if (this.full < 1 && k >= 1) { this.spray.flare({ x: e[3], y: e[4], z: e[5] }, 1.1, 0.16, PALE, 1); this.flash({ x: e[3], y: e[4], z: e[5] }, COLD, 14, 0.16); } } this.full = k; }
     const h = m.hits.find(h => h.way === 'down') ?? m.hits[m.hits.length - 1], f = this.look(), far = lands(A.id, h.reach) ?? 1.75;
@@ -156,7 +158,7 @@ export class Fight {
     const m = actOf(e), A = e.act; k.has = (kind !== 'hound' && !!A || e.state === 'held') && this.blades.foe(e, k.edge); if (k.has) Object.assign(k.mid, this.blades.mid); if (k.has) this.touch.blade(e.id, k.edge, e.still > 0 ? 0 : dt, !!A); if (k.act !== A) { k.act = A; k.n = 0; }
     if (m && A) {
       const red = m.tell === 'red', bladed = kind === 'umbra' || kind === 'brute' && (A.id === 'slam' || A.id === 'swipes'), held = e.still > 0 || sim.hitstop > 0;
-      if (bladed) m.hits.forEach((h, n) => this.trails.follow(A, n, { hit: h, t: A.t, p: e.p, yaw: e.yaw, since: n ? m.hits[n - 1].to + 0.03 : 0, edge: k.has ? k.edge : null }, () => { const w = weight(h.stop, h.push); return this.paint(red ? [2.3, 0.2, 0.06] : [0.72, 0.74, 0.8], red ? (1.15 + w * 0.4) / this.day : 0.6 + w * 0.4, 0.09 + w * 0.025, LEAN[A.id] ?? 0, s, w > 0.5 ? w * 0.7 : 0); }));
+      if (bladed) m.hits.forEach((h, n) => this.trails.follow(A, n, { hit: h, t: A.t, p: e.p, yaw: e.yaw, since: n ? m.hits[n - 1].to + 0.03 : 0, edge: k.has ? k.edge : null }, () => { const w = weight(h.stop, h.push); return this.paint(red ? [1.5, 0.42, 0.26] : [0.72, 0.74, 0.8], red ? (0.6 + w * 0.3) / this.day : 0.32 + w * 0.22, 0.06 + w * 0.015, LEAN[A.id] ?? 0, s, w > 0.5 ? w * 0.7 : 0); }));
       // A hound has no blade: its whole body is the stroke, and draws the dark out behind it.
       if (kind === 'hound') { const h = m.hits[0]; this.trails.follow(A, 0, { hit: h, t: A.t, p: e.p, yaw: e.yaw, since: 0, edge: null }, () => this.paint([0.62, 0.7, 0.9], 0.7, 0.115, 0, s)); if (A.t > m.go.from && A.t < m.go.to && !held) { k.leak += dt * 80; const f = this.facing(e); for (; k.leak >= 1; k.leak--) this.spray.ink({ x: e.p.x - f.x * 0.3, y: e.p.y + 0.45 + 0.6 * Math.sin(Math.min(1, (A.t - m.go.from) / (m.go.to - m.go.from)) * Math.PI), z: e.p.z - f.z * 0.3 }, { x: f.x, y: 0.1, z: f.z }, 1, 3, 0.3, 0.32, e.p.y, 0.85, 0.16, 0.2); } }
       this.warnOf(e, k, red); while (k.n < m.hits.length && A.t >= m.hits[k.n].from) this.lands(e, A.id, m.hits[k.n++], s);
@@ -169,7 +171,7 @@ export class Fight {
     else if (onFloor && kind === 'brute' && k.walked > 1.25) { k.walked = 0; this.spray.skirt(this.low(e.p), UP, 7, 1.7, 0.5, 0.8, 0.34, e.p.y, 0.35); }
     if (e.state === 'down' && k.state !== 'down' && k.state !== 'launch' && onFloor) { this.spray.skirt(this.low(e.p), UP, 14, 3, 0.55, 0.9, 0.42, e.p.y, 0.4); this.scrape(e.p, Math.cos(e.yaw), -Math.sin(e.yaw), 1.5, 0.7); }
     if (e.state === 'kneel') this.kneeling(e, k, s, dt); else if (e.state !== 'held' && e.state !== 'dead') k.knelt = false;
-    if (e.state === 'broken') { const left = Math.max(0, e.t / T.broken), beat = left < 0.3 ? 0.72 + 0.28 * Math.sin(e.t * 22) : 0.9 + 0.1 * Math.sin(e.t * 6); this.openings.open(e.p, 1.7 * s, (0.5 + 0.5 * left) * beat, left); k.leak += dt * 12 * s; for (; k.leak >= 1; k.leak--) { this.spray.coals({ x: e.p.x, y: e.p.y + 0.7 * s, z: e.p.z }, 1, 0.32 * s, 0.9 * s, 0.9, EMBER, 1.2); } }
+    if (e.state === 'broken') { const left = Math.max(0, e.t / T.broken), beat = left < 0.3 ? 0.72 + 0.28 * Math.sin(e.t * 22) : 0.9 + 0.1 * Math.sin(e.t * 6); this.openings.open(e.p, 1.7 * s, (0.5 + 0.5 * left) * beat * 0.35, left); k.leak += dt * 4 * s; for (; k.leak >= 1; k.leak--) { this.spray.coals({ x: e.p.x, y: e.p.y + 0.7 * s, z: e.p.z }, 1, 0.32 * s, 0.9 * s, 0.9, EMBER, 1.2); } }
     k.state = e.state; k.x = e.p.x; k.y = e.p.y; k.z = e.p.z;
   }
   /** Of the many, only the one whose blow lands first may show a star to be parried. */
@@ -183,7 +185,7 @@ export class Fight {
     const g = glint(left, red ? 'red' : 'white'), P = this.sim.player.p, s = this.size(e), chest = { x: e.p.x, y: e.p.y + 1.3 * s, z: e.p.z }; if (g <= 0 && !red) return; if (this.sim.world.ray({ x: P.x, y: P.y + 1.5, z: P.z }, chest) < 0.98) return;
     const sword = k.has && e.spawn.kind !== 'archer' && A.id !== 'charge' && A.id !== 'stamp', f = this.facing(e), q = k.edge, x = sword ? q[0] + (q[3] - q[0]) * 0.55 : chest.x + f.x * 0.5, y = sword ? Math.min(e.p.y + 1.6 * s, Math.max(e.p.y + 0.7, q[1] + (q[4] - q[1]) * 0.55)) : e.p.y + (e.spawn.kind === 'hound' ? 0.8 : 1.45 * s), z = sword ? q[2] + (q[5] - q[2]) * 0.55 : chest.z + f.z * 0.5;
     // A red blade smoulders from the start, so that it is known early; the moment is told by the cross alone.
-    if (sword) this.tells.gleam(q, k.mid, red ? Math.min(0.3, A.t * 0.6) + g * 0.35 : g, Math.min(1, Math.max(0, 1.15 - (left - PEAK) / 0.3)), red); if (red || !e.common || this.next === e.id) this.tells.star(x, y, z, g, Math.max(0, (left - PEAK) / 0.3), red, (red ? 1.7 : 1.35) * (s > 1.2 ? 1.25 : 1));
+    if (sword) this.tells.gleam(q, k.mid, red ? Math.min(0.3, A.t * 0.6) + g * 0.35 : g, Math.min(1, Math.max(0, 1.15 - (left - PEAK) / 0.3)), red); if (red || !e.common || this.next === e.id) this.tells.star(x, y, z, g, Math.max(0, (left - PEAK) / 0.3), red, (red ? 0.95 : 0.7) * (s > 1.2 ? 1.25 : 1));
   }
   /** A foe's blow comes down, whether or not it finds anyone. */
   private lands(e: Enemy, id: string, h: Hit, s: number) {

@@ -32,7 +32,7 @@ class Body:
         s.v = g.acc(A['POSITION']).astype(float); s.n = g.acc(A['NORMAL']).astype(float); s.uv = g.acc(A['TEXCOORD_0']).astype(float); s.jn = g.acc(A['JOINTS_0']).astype(int); w = g.acc(A['WEIGHTS_0']).astype(float); s.w = w / w.sum(1, keepdims=True); s.f = g.acc(p['indices']).reshape(-1, 3).astype(int); s.mat = g.j['materials'][p.get('material', 0)]
         s.order = []; todo = [i for i, q in enumerate(s.par) if q < 0]
         while todo: i = todo.pop(0); s.order.append(i); todo += [k for k, q in enumerate(s.par) if q == i]
-        s.hip = s.off[s.at['Hips']][1]; s.grip = np.array(next((n.get('translation') for n in N if n.get('name') == 'RightGrip'), (.085, -.03, 0)), float)
+        s.hip = s.off[s.at['Hips']][1]; s.steel = quat(next((n['rotation'] for n in N if n.get('name') == 'RightGrip' and 'rotation' in n), (0, 0, 0, 1))); s.grip = np.array(next((n.get('translation') for n in N if n.get('name') == 'RightGrip'), (.085, -.03, 0)), float)
     def fk(s, rot, root=(0, 0, 0), hips=(0, 0, 0), yaw=0.):
         """rot: joint -> 3x3 against the joint above. root: metres. hips: in units of this body's hip height. Gives the place and turn of every joint."""
         n = len(s.joint); P, R = np.zeros((n, 3)), np.zeros((n, 3, 3)); c, z = np.cos(yaw), np.sin(yaw); W = np.array([[c, 0, z], [0, 1, 0], [-z, 0, c]])

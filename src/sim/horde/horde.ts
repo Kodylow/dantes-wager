@@ -59,6 +59,7 @@ export class Horde {
   /** The surge now running: its bearing from him, and seconds left. */ wave: { a: number; t: number } = { a: 0, t: 0 };
   /** What has been broken, in order: which of `things`, where it was struck and how fast. */ readonly smashed: { i: number; p: V3; v: V3 }[] = []; private things: { o: Prop; whole: boolean; /** How many hang on it. */ men: number }[];
   private blasts: { p: V3; f: { x: number; z: number } | null; r: number; t: number; n: number }[] = []; /** Which burst is being felt now, counted from the first; 0: none. */ private link = 0; private shares = 0; /** Piers on their way down. */ private falls: { o: Prop; f: { x: number; z: number }; t: number }[] = [];
+  /** The blocks of the piers, also of those that have fallen: ask the world which still stand. */ get piers(): Solid[] { return this.things.flatMap((t, i) => t.o.kind === 'pier' ? [block(t.o, i)] : []); }
   /** How far through its fall the pier at `i` is, 0 to 1; 1 once it lies. */ fallen(i: number) { const q = this.falls.find(k => k.o === this.things[i]?.o); return q ? Math.min(q.t / HORDE.pier.secs, 1) : 1; }
   /** How many of the many are awake, and how many are running from him. */ awake = 0; routed = 0; /** How many are within five metres of him. */ close = 0; dead = 0;
   constructor(s: Sim) { this.s = s; this.things = (s.level.horde?.things ?? []).map(o => ({ o, whole: true, men: 0 })); this.things.forEach((t, i) => { if (t.o.kind === 'pier') s.world.add(block(t.o, i)); }); }
