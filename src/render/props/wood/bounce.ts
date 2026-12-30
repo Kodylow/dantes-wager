@@ -8,7 +8,7 @@ export function bounce() {
   // Seven sheets one behind the other, each with its first and last layer twice, so that no sheet runs into the next.
   const deep = nz + 2, data = new Uint16Array(nx * ny * deep * 7 * 4), t = new Data3DTexture(data, nx, ny, deep * 7); t.format = RGBAFormat; t.type = HalfFloatType; t.minFilter = t.magFilter = LinearFilter; t.needsUpdate = true;
   g.dispose(); g.texture = t; // The one it made for itself is for baking in place.
-  const ready = fetch('/assets/places/wood/bounce.bin').then(r => { if (!r.ok) throw new Error(`bounce.bin: ${r.status}`); return r.arrayBuffer(); }).then(b => {
+  const ready = fetch(new URL('assets/places/wood/bounce.bin', new URL(import.meta.env.BASE_URL, document.baseURI)).href).then(r => { if (!r.ok) throw new Error(`bounce.bin: ${r.status}`); return r.arrayBuffer(); }).then(b => {
     const said = new Float32Array(b, 0, 10), all = nx * ny * nz, body = new Uint16Array(b, 40); if ([...LO, ...HI, ...N].some((v, i) => v !== said[i]) || body.length !== all * 27) throw new Error('bounce.bin was made for another lattice: run tools/places/bounce.mjs');
     for (let s = 0; s < 7; s++) for (let k = 0; k < deep; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const from = (i + nx * (j + ny * Math.max(0, Math.min(nz - 1, k - 1)))) * 27 + s * 4, to = (i + nx * (j + ny * (k + s * deep))) * 4; for (let c = 0; c < 4; c++) data[to + c] = s === 6 && c === 3 ? 0 : body[from + c]!; }
     t.needsUpdate = true; });
