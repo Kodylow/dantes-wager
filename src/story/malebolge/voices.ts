@@ -1,5 +1,7 @@
 import type { Cast, Scene, Shot } from '../types.ts';
 import type { V3 } from '../../sim/types.ts';
+import { cutIn } from '../frame.ts';
+import { at, FLAME } from './faces.ts';
 import { SETS } from '../../levels/malebolge/layout.ts';
 /** Scenes that stop the road: the thieves, Ulysses, Bertran de Born.
  *  Each is played on its own stage at SETS, which acts it shot by shot (render/props/malebolge/sets*.ts): keep shot order in step there. */
@@ -16,7 +18,7 @@ const above: S['cast'] = [['dante', [-5.7, 3.2, 7.0], -0.7], ['virgil', [-7, 3.2
 const thieves: Scene = {
   id: 'malebolge-thieves', canto: 'Canto XXV',
   teach: { point: 'A thief ignores the line between mine and yours. Here the line between me and you is what he loses.', source: 'Canto 25.61-78; the reading is ours' },
-  shots: cut(SETS.thieves, [
+  shots: cutIn(cut(SETS.thieves, [
     { d: 6, f: [-5.2, 5.6, 13], t: [-4.7, 5.1, 12], l: [-3.6, 1.6, 0], fov: 40, who: 'thief', ref: [25, 43, 43], text: 'Where can Cianfa have remained?', cast: above },
     { d: 5, f: [-5.2, 0.45, 6.4], t: [-3.6, 0.5, 5.2], l: [0, 1, 0], fov: 48, who: 'dante', ref: [25, 50, 51], text: 'a serpent with six feet darts forth\nIn front of one, and fastens wholly on him.' },
     { d: 6, f: [-3.2, 1.0, 3.4], t: [-2.4, 1.5, 2.6], l: [0, 1.0, 0], fov: 40, who: 'dante', ref: [25, 58, 59], text: 'Ivy was never fastened by its barbs\nUnto a tree so' },
@@ -24,14 +26,17 @@ const thieves: Scene = {
     { d: 6, f: [0.6, 0.35, 4.6], t: [0.3, 0.6, 3.9], l: [0, 1.05, 0], fov: 36, who: 'dante', ref: [25, 65, 66], text: 'Upward along the paper a brown colour,\nWhich is not black as yet, and the white dies.' },
     { d: 6, f: [5.6, 1.8, -3.1], t: [5.2, 1.75, -2.9], l: [0, 0.9, 0.2], fov: 40, who: 'thief', ref: [25, 68, 69], text: 'O me, Agnello, how thou changest!\nBehold, thou now art neither two nor one.' },
     { d: 8, f: [-0.7, 0.55, 3.9], t: [-0.8, 0.7, 3.4], l: [0.45, 1.05, -3], fov: 40, who: 'dante', ref: [25, 77, 78], text: 'Two and yet none did the perverted image\nAppear, and such departed with slow pace.' },
-  ]),
+  ]), {
+    0: { own: { dur: 4 }, then: [at('dante', on(SETS.thieves)([-5.7, 3.2, 7]), on(SETS.thieves)([0, 3, 0]), 28, 3, { power: 26 })] },
+    3: { own: { dur: 4.4 }, then: [at('dante', on(SETS.thieves)([-5.7, 3.2, 7]), on(SETS.thieves)([0, 3, 0]), -28, 3, { h: 0.36, power: 26 })] },
+  }),
 };
 
 const bank: S['cast'] = [['virgil', [-5.2, 3, 5.4], -0.7], ['dante', [-3.9, 3, 5.9], -0.55]];
 const ulysses: Scene = {
   id: 'malebolge-ulysses', canto: 'Canto XXVI',
   teach: { point: 'The noblest speech in Hell is the sin itself. He asks his men to follow virtue and knowledge, and spends their lives on it. He burns for the counsel, not for the curiosity alone.', source: 'Canto 26.55-63 and 26.112-142; the reading is ours' },
-  shots: cut(SETS.sea, [
+  shots: cutIn(cut(SETS.sea, [
     { d: 6, f: [-3.2, 5.0, 13.6], t: [-3.0, 4.8, 12.2], l: [-1.4, 3.0, -4], fov: 46, who: 'virgil', ref: [26, 83, 84], text: 'one of you declare\nWhither, being lost, he went away to die.', cast: bank },
     { d: 5, f: [4.6, 1.2, 4.6], t: [3.7, 1.7, 3.5], l: [0, 3.6, -4], fov: 44, who: 'dante', ref: [26, 85, 86], text: 'Then of the antique flame the greater horn,\nMurmuring, began to wave itself about' },
     { d: 5.5, f: [-0.4, 3.8, 4], t: [-0.55, 4.3, -1.7], l: [-0.6, 4.4, -4], fov: 42, who: 'ulysses', ref: [26, 90, 91], text: 'When I\nFrom Circe had departed' },
@@ -48,14 +53,17 @@ const ulysses: Scene = {
     { d: 6.5, f: [30, 23, 34], t: [25, 18, 28], l: [0, -4, 0], fov: 46, who: 'ulysses', ref: [26, 139, 139], text: 'Three times it made her whirl with all the waters,' },
     { d: 5.5, f: [-22, 5, 15], t: [-19.5, 4.2, 13], l: [0, 1.5, 0], m: [0, -0.5, 0], fov: 44, who: 'ulysses', ref: [26, 140, 141], text: 'At the fourth time it made the stern uplift,\nAnd the prow downward go, as pleased Another,' },
     { d: 7, f: [-16, 7, 27], t: [-17, 9, 31], l: [0, 1, 0], m: [0, 9, -30], fov: 48, who: 'ulysses', ref: [26, 142, 142], text: 'Until the sea above us closed again.' },
-  ]),
+  ]), {
+    0: { first: [at('virgil', on(SETS.sea)([-5.2, 3, 5.4]), on(SETS.sea)([-0.6, 5, -4]), 28, 3, { ...FLAME, power: 30 })], own: { dur: 3.6 } },
+    1: { own: { dur: 3.6 }, then: [at('dante', on(SETS.sea)([-3.9, 3, 5.9]), on(SETS.sea)([-0.6, 5, -4]), -28, 3, { ...FLAME, power: 30 })] },
+  }),
 };
 
 const foot: S['cast'] = [['virgil', [-1.1, 1.2, 7.6], 0.12], ['dante', [0.5, 1.2, 7.3], -0.05]];
 const bertran: Scene = {
   id: 'malebolge-bertran', canto: 'Canto XXVIII',
   teach: { point: 'The counterpoise, contrapasso: he parted father from son, so he carries his own head apart. The punishment is the sin made visible.', source: 'Canto 28.136-142' },
-  shots: cut(SETS.bertran, [
+  shots: cutIn(cut(SETS.bertran, [
     { d: 7, f: [-11, 4.4, 10], t: [-9.8, 3.9, 8.8], l: [0, 1.1, -6], fov: 42, who: 'dante', ref: [28, 118, 119], text: 'I truly saw, and still I seem to see it,\nA trunk without a head walk in like manner' },
     { d: 6, f: [-3.4, 0.9, -12.6], t: [-3.0, 1.1, -10.6], l: [0, 1.3, -6], fov: 40, who: 'dante', ref: [28, 121, 122], text: 'And by the hair it held the head dissevered,\nHung from the hand in fashion of a lantern,' },
     { d: 5.5, f: [-5.2, 1.5, -3.6], t: [-4.7, 1.4, -2.6], l: [0, 1.1, -2.6], m: [0, 1.1, -1.6], fov: 38, who: 'dante', ref: [28, 124, 125], text: 'It of itself made to itself a lamp,\nAnd they were two in one, and one in two;' },
@@ -63,6 +71,9 @@ const bertran: Scene = {
     { d: 6, f: [-6.2, 0.7, 1.8], t: [-5.4, 0.8, 1.4], l: [0, 1.8, 0.3], fov: 42, who: 'bertran', ref: [28, 134, 135], text: 'Know that Bertram de Born am I, the same\nWho gave to the Young King the evil comfort.' },
     { d: 5.5, f: [2.7, 3.1, 11.4], t: [2.4, 2.9, 10.8], l: [-0.2, 1.7, 0], fov: 38, who: 'bertran', ref: [28, 139, 140], text: 'Because I parted persons so united,\nParted do I now bear my brain, alas!', cast: [['dante', [0.5, 1.2, 7.3], -0.05], ['virgil', [2.3, 1.2, 7.6], 0.1]] },
     { d: 7, f: [0.8, 2.1, 5.4], t: [0.9, 2.7, 7], l: [0, 1.2, -6], m: [0, 1.4, -12], fov: 42, who: 'bertran', ref: [28, 142, 142], text: 'Thus is observed in me the counterpoise.' },
-  ]),
+  ]), {
+    0: { own: { dur: 5 }, then: [at('dante', on(SETS.bertran)([0.5, 1.2, 7.3]), on(SETS.bertran)([0, 2.4, -6]), 28, 3, { power: 24 })] },
+    5: { own: { dur: 3.4 }, then: [at('dante', on(SETS.bertran)([0.5, 1.2, 7.3]), on(SETS.bertran)([-0.2, 2.5, 0]), -28, 3.2, { ...FLAME, h: 0.36 })] },
+  }),
 };
 export const voices: Scene[] = [thieves, ulysses, bertran];

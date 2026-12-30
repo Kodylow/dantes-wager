@@ -12,7 +12,7 @@ import { Ground } from './ground.ts';
 import { SCENES } from '../../story/index.ts';
 import { before, keyOf } from '../../story/spoken.ts';
 import { fetchLips } from '../face/lips.ts';
-import { type Blaze, type Burst, Force, type Glow, list, type Noise, passed } from './beats.ts';
+import { type Beat, type Blaze, type Burst, Force, type Glow, LAMP, list, type Noise, passed } from './beats.ts';
 import { Rubble } from './rubble.ts';
 import { Shaft } from './shaft.ts';
 
@@ -30,7 +30,11 @@ export interface Crew {
   blaze?(b: Blaze, age?: number): void; glow?(b: Glow, age?: number): void; burst?(b: Burst): void; noise?(n: Noise): void;
   /** The scene begins or is over: whatever burned for it goes out. A cut inside it leaves the fire burning. */
   hush?(): void;
+  /** A cut: the lamps set for the last picture are taken away (`LAMP`). */
+  dim?(): void;
 }
+/** A lamp that is there from the first frame of its picture, lit at the cut itself. */
+const standing = (b: Beat, g: Glow) => b.at === 0 && g.secs >= LAMP;
 /** Focus for the lens, and who in the picture is a body and not stone. The image may use them or not. */
 export interface Lens { focus?: { dist: number; amount: number } | null; figures?: { x: number; y: number; z: number; r: number }[] | null }
 
@@ -105,7 +109,7 @@ export class Director {
   /** Drop the scene at once, as when a level is left or a run is replayed without pictures. */
   stop() { if (!this.s) return; this.s = null; this.rate = 1; this.force.clear(); this.rubble.clear(); this.shaft.clear(); this.crew.hush?.(); this.open = 1; this.crew.veil(1); for (const a of this.troupe.values()) a.rig.root.visible = false; }
   /** For photographs: the shot as it stands at `u`, with nothing fading. */
-  show(s: Scene, i: number, u = 0.5) { this.begin(s, false); this.clock = 5; this.cut(clamp(i, 0, s.shots.length - 1)); this.t = this.dur * u; for (const b of passed(this.shot, 0, u)) { const age = (u - b.at) * this.dur; if (b.shaft) this.shaft.shine(b.shaft, age); for (const q of list(b.glow)) this.crew.glow?.(q, age); for (const q of list(b.fire)) this.crew.blaze?.(q, age); for (const q of list(b.rubble)) { this.rubble.throw(q); for (let k = 0; k < age * 30; k++) this.rubble.update(1 / 30); } } for (const c of this.shot.cast ?? []) this.settle(this.troupe.get(c.who.toLowerCase())!.rig, c, u); this.open = 1; for (const a of this.troupe.values()) a.turn = 9; }
+  show(s: Scene, i: number, u = 0.5) { this.begin(s, false); this.clock = 5; this.cut(clamp(i, 0, s.shots.length - 1)); this.t = this.dur * u; for (const b of passed(this.shot, 0, u)) { const age = (u - b.at) * this.dur; if (b.shaft) this.shaft.shine(b.shaft, age); for (const q of list(b.glow)) if (!standing(b, q)) this.crew.glow?.(q, age); for (const q of list(b.fire)) this.crew.blaze?.(q, age); for (const q of list(b.rubble)) { this.rubble.throw(q); for (let k = 0; k < age * 30; k++) this.rubble.update(1 / 30); } } for (const c of this.shot.cast ?? []) this.settle(this.troupe.get(c.who.toLowerCase())!.rig, c, u); this.open = 1; for (const a of this.troupe.values()) a.turn = 9; }
   /** Hands focus and figures to the image, if the image has a use for them. */
   dress(image: object) {
     const lens = image as Lens; if (!('focus' in lens) && !('figures' in lens)) return; if (!this.rolling) { lens.focus = null; lens.figures = null; return; }
@@ -118,7 +122,7 @@ export class Director {
     const far = (p: V3) => Math.hypot(p.x - f.eye.x, p.y - f.eye.y, p.z - f.eye.z); lens.figures.sort((a, b) => far(a) - far(b));
   }
   /** Everything the shot asks for between these two moments. */
-  private strike(from: number, to: number) { for (const b of passed(this.shot, from, to)) { this.force.take(b); for (const q of list(b.rubble)) this.rubble.throw(q); if (b.shaft) this.shaft.shine(b.shaft); for (const q of list(b.glow)) this.crew.glow?.(q); for (const q of list(b.fire)) this.crew.blaze?.(q); for (const q of list(b.burst)) this.crew.burst?.(q); for (const q of list(b.sound)) this.crew.noise?.(q); } }
+  private strike(from: number, to: number) { for (const b of passed(this.shot, from, to)) { this.force.take(b); for (const q of list(b.rubble)) this.rubble.throw(q); if (b.shaft) this.shaft.shine(b.shaft); for (const q of list(b.glow)) if (!standing(b, q)) this.crew.glow?.(q); for (const q of list(b.fire)) this.crew.blaze?.(q); for (const q of list(b.burst)) this.crew.burst?.(q); for (const q of list(b.sound)) this.crew.noise?.(q); } }
   dispose() { this.rubble.dispose(); this.shaft.dispose(); this.stop(); this.lights.dispose(); for (const a of this.troupe.values()) a.rig.root.removeFromParent(); this.troupe.clear(); }
 
   private begin(s: Scene, close: boolean) { this.force.clear(); this.rubble.clear(); this.shaft.clear(); this.crew.hush?.(); this.rate = 1; for (const a of this.troupe.values()) { a.rig.root.visible = false; a.seen = -9; } this.s = s; this.i = 0; this.t = this.clock = this.push = 0; this.phase = 'close'; this.open = !close ? 0 : this.fade < T.open ? ease(this.fade / T.open) : 1; this.fade = 9; this.lights.refresh(); for (const x of s.shots) if (x.line?.ref) void fetchLips(keyOf(x.line)); }
@@ -133,6 +137,7 @@ export class Director {
   private cut(i: number) {
     const b = this.phase === 'roll' && i === this.i + 1 ? this.shot : null, x = this.s!.shots[i], step = this.step, end = b ? frame(b, Math.min(1, this.t / shotLength(b))) : null;
     this.joined = b && end && !x.film?.cut && unbroken(b, x) && alike(b, x) ? { eye: mixV(end.eye, end.look, step), look: end.look, fov: b.fov ?? 42 } : null;
+    this.crew.dim?.(); for (const b of this.s!.shots[i].film?.beats ?? []) for (const q of list(b.glow)) if (standing(b, q)) this.crew.glow?.(q);
     this.i = i; this.t = 0; this.phase = 'roll'; const s = this.shot, f = frame(s, 0); if (!this.joined) { const on = this.about(s, f); this.lights.set(f.eye, f.look, s.film, on?.far, s.fov, on?.c.yaw); }
     for (const a of this.troupe.values()) a.rig.root.visible = false;
     for (const c of s.cast ?? []) {

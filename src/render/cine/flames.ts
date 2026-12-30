@@ -2,7 +2,7 @@ import { Vector3 } from 'three/webgpu';
 import type { Hearth } from '../elements/hearth.ts';
 import type { Fire } from '../elements/index.ts';
 import { clamp } from '../../sim/math.ts';
-import type { Blaze, Glow } from './beats.ts';
+import { type Blaze, type Glow, LAMP } from './beats.ts';
 
 interface Tongue { x: number; y: number; z: number; size: number; seed: number; late: number; vx: number }
 interface Lit { b: Blaze; age: number; tongues: Tongue[] }
@@ -14,7 +14,8 @@ export class Flames {
     const n = b.n ?? 12, h = (i: number) => { const s = Math.sin((i + this.n * 17) * 91.7) * 43758.5; return s - Math.floor(s); }, c = Math.cos(b.yaw ?? 0), s = Math.sin(b.yaw ?? 0); this.n++;
     this.lit.push({ b, age, tongues: Array.from({ length: n }, (_, i) => { const x = ((i + h(i)) / n - 0.5) * (b.wide ?? b.size), z = (h(i + 50) - 0.5) * (b.deep ?? b.size * 0.5); return { x: b.p.x + x * c + z * s, y: b.p.y, z: b.p.z + z * c - x * s, size: b.size * (0.55 + 0.6 * h(i + 100)), seed: 1 + h(i + 150), late: h(i + 200) * 0.35, vx: (h(i + 250) - 0.5) * 0.6 }; }) });
   }
-  glow(b: Glow, age = 0) { this.glows.push({ b, age }); }
+  glow(b: Glow, age = 0) { this.glows.push({ b, age: b.secs >= LAMP ? Math.max(age, 0.06) : age }); }
+  dim() { this.glows = this.glows.filter(g => g.b.secs < LAMP); }
   clear() { this.glows.length = this.lit.length = this.hearths.length = this.lamps.length = 0; }
   update(dt: number) {
     this.hearths.length = this.lamps.length = 0; for (const g of this.glows) { g.age += dt; const k = Math.min(1, g.age / 0.06) * clamp(1 - g.age / g.b.secs, 0, 1) ** 1.5; if (k > 0.01) this.lamps.push({ p: new Vector3(g.b.p.x, g.b.p.y, g.b.p.z), colour: g.b.colour, power: g.b.power * k, radius: g.b.radius, flicker: -1 }); } this.glows = this.glows.filter(g => g.age < g.b.secs);
