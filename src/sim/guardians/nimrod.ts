@@ -9,19 +9,19 @@ import { box, CHEEK, elbowOf, FLAGS, HANDS, HANG, KEPT, N, PUNCHES, RAFT, RAMP, 
 /** Seconds, metres and wounds. */
 export const K = {
   rise: 6.5,
-  slam: { aim: 1.05, fall: 0.2, stuck: 2.8, up: 0.7, r: 4.7, dmg: 38 },
-  sweep: { set: 1.15, go: 1.25, back: 0.7, high: 2.4, dmg: 30 },
-  gale: { breathe: 1.3, blow: 2.7, push: 10, chip: 5, brace: 0.3 },
+  slam: { aim: 1.15, fall: 0.2, stuck: 2.8, up: 0.7, r: 4.7, dmg: 38 },
+  sweep: { set: 1.15, go: 1.25, back: 0.7, high: 2.4, dmg: 22 },
+  gale: { /** How far round Dante his labourers are thrown by it. */ sweeps: 11, breathe: 1.3, blow: 2.7, push: 10, chip: 5, brace: 0.3 },
   grab: { open: 0.9, seek: 1.5, r: 2.7, speed: 9, hold: 3.2, tugs: 5, dmg: 36 },
   /** Blows it takes to open an arm: a light one counts 1, a heavy one 2. */
   open: 8, /** The most that one opening gives before he tears the hand away. */ window: 5, lull: 0.55, linger: 4.5,
   /** The stump turned on him: kiln fire in a stream that swings after Dante. */
   spout: { aim: 1.1, pour: 2.6, turn: 0.62, half: 0.13, dps: 34 },
-  cast: { wind: 1, air: 2.5, r: 3, dmg: 34, tall: 9 }, bait: 4.2, pinned: 9,
+  cast: { wind: 1, air: 2.5, r: 3, dmg: 28, tall: 9 }, bait: 4.2, pinned: 9,
   fall: { from: 2.5, rate: 2.5, rush: 8, /** While his fist props the wall. */ propped: 0.75 }, fist: { cuts: 6, reach: 4.6 }, punch: { see: 7, tell: 0.95, out: 0.5, reach: 1.7, dmg: 28 },
   horn: { /** How far he hauls himself up to meet Dante on the crown. */ heave: 18, /** And how far he leans over to him. */ lean: 9.5, breathe: 1.4, blow: 2.2, rest: 3.4, chip: 34, /** Rounds after which the crown itself goes. */ rounds: 6, slap: 1.25, r: 3.9, dmg: 30 },
   /** "Never was an earthquake of such might ... as Ephialtes suddenly shook himself" (31.106-108): `first` seconds into a phase, then `every` so many. His chains are heard at once, the first stone lands at `warn`, the others `gap` apart. */
-  shake: { first: 15, every: 24, warn: 1.8, gap: 0.3, stones: 4, r: 2.7, dmg: 20, still: 1.1, over: 3.4 },
+  shake: { first: 15, every: 24, warn: 2.6, gap: 0.3, stones: 4, r: 2.7, dmg: 20, still: 1.1, over: 3.4 },
   /** How long he is given to answer in a ride, and what a slip costs. */
   answer: 1.9, slip: 14, /** The farthest a ride may carry him in one tick: 36 m a second. */ leash: 0.6, /** In the burst: when Dante is struck off him. */ gone: 0.36, /** Seconds in which the tower stands up. */ raise: 4.6, /** His other hand comes for Dante while he works. */ swat: { t: 1.05, dmg: 18 },
 } as const;
@@ -222,7 +222,7 @@ export class Nimrod extends Being<NimrodSpec> {
       else if (a.t > S.set + S.go + S.back) this.done();
       return;
     }
-    if (a.kind === 'gale') { const G = K.gale; if (a.t < G.breathe) { if (a.t <= DT * 1.5) h.cue('inhale', this.world(N.mouth)); this.once(h, 'gale', 'Get behind stone, or hold {parry}'); return; } if (a.t < G.breathe + G.blow) { if (!a.hit) { a.hit = true; h.cue('horn', this.world(N.mouth)); } this.blast(h, inp, v(0, 0.02, 1), G.push, G.chip); } else if (a.t > G.breathe + G.blow + 0.8) this.done(); return; }
+    if (a.kind === 'gale') { const G = K.gale; if (a.t < G.breathe) { if (a.t <= DT * 1.5) h.cue('inhale', this.world(N.mouth)); this.once(h, 'gale', 'Get behind stone, or hold {parry}'); return; } if (a.t < G.breathe + G.blow) { if (!a.hit) { a.hit = true; h.cue('horn', this.world(N.mouth)); /* His own people are blown off their feet by it. */ h.crush(this.world(v(P.x, 0, P.z - 5)), G.sweeps); } this.blast(h, inp, v(0, 0.02, 1), G.push, G.chip); } else if (a.t > G.breathe + G.blow + 0.8) this.done(); return; }
     if (a.kind === 'grab') {
       const G = K.grab;
       if (a.mark === 'held') {
