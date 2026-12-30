@@ -219,20 +219,20 @@ def undressed(v, f, a):
     from scipy.spatial import cKDTree; r = .015   # rags hang on where the cloth was cut away: whatever is narrower than two fingers goes
     rim = rim[rim[:, 2] > 1.20]; firm = cKDTree(rim).query(v, workers=-1, distance_upper_bound=.05)[0] > r
     on = cKDTree(v[firm]).query(v, workers=-1, distance_upper_bound=.05)[0] < r * 1.05; v, f, a = kept(v, f, a, on); n = len(v); e = np.r_[f[:, :2], f[:, 1:]]; c = connected_components(coo_matrix((np.ones(len(e)), e.T), (n, n)), directed=False)[1]; return kept(v, f, a, np.bincount(c)[c] > 15000)
-def trousered(v, f, a, top=.897):
+def trousered(v, f, a, top=.897, foot=.50, own=.575):
     """His legs without the coat: every panel, strap and buckle below the belt goes, and what was hidden behind them is closed. A leg's own skin is whatever lies nearest its bone; that is measured round each bone, smoothed and made into one closed tube. Below the hem his own knees and greaves stay as they were."""
     K_ = lambda s, n: np.array(J[s + n]); tubes = []; near = np.zeros(len(v), bool); body = np.abs(v[:, 0]) < .32
     def tube(z0, z1, axis, mine, wide, sides=120, step=.004):
         nonlocal near; zs = np.arange(z0, z1 + step / 2, step); m = np.flatnonzero(mine & (v[:, 2] > z0 - .01) & (v[:, 2] < z1 + .01)); d = v[m, :2] - axis(v[m, 2]); r = np.hypot(*d.T); t = np.arctan2(d[:, 1], d[:, 0]); i = np.clip(np.round((v[m, 2] - z0) / step).astype(int), 0, len(zs) - 1); j = np.round((t / (2 * np.pi) + .5) * sides).astype(int) % sides
         R = np.full((len(zs), sides), wide); ok = r > .035; np.minimum.at(R, (i[ok], j[ok]), r[ok]); big = np.pad(R, ((4, 4), (6, 6)), 'edge'); big[:, :6], big[:, -6:] = big[:, -12:-6], big[:, 6:12]; med = N.median_filter(big, (9, 11))[4:-4, 6:-6]; R = np.minimum(R, med + .008); R = np.maximum(R, med - .010)
-        S = N.gaussian_filter(N.median_filter(np.pad(np.pad(R, ((0, 0), (4, 4)), 'wrap'), ((4, 4), (0, 0)), 'edge'), 5)[4:-4, 4:-4], (1.6, 1.2), mode=('nearest', 'wrap')); near[m[(r < S[i, j] + .012) & (r > S[i, j] - .012) & (v[m, 2] < .575)]] = True
+        S = N.gaussian_filter(N.median_filter(np.pad(np.pad(R, ((0, 0), (4, 4)), 'wrap'), ((4, 4), (0, 0)), 'edge'), 5)[4:-4, 4:-4], (1.6, 1.2), mode=('nearest', 'wrap')); near[m[(r < S[i, j] + .012) & (r > S[i, j] - .012) & (v[m, 2] < own)]] = True
         S = N.zoom(np.concatenate([S, S[:, :1]], 1), (3, (sides * 3 + 1) / (sides + 1)), order=1)[:, :-1]; zs = np.linspace(zs[0], zs[-1], len(S)); sides = S.shape[1]; w = np.arange(sides) / sides * 2 * np.pi - np.pi; rr = S - (.004 * ease(zs, .600, .570) + (.016 * ease(zs, .850, .885) if wide < .15 else .020 * ease(zs, .862, .824)))[:, None];   # as fine as the cells it is remade in
         p = np.stack([rr * np.cos(w), rr * np.sin(w), np.zeros_like(rr) + zs[:, None]], -1); p[..., :2] += axis(zs)[:, None]; q = np.arange(len(zs) * sides).reshape(len(zs), sides); n = np.roll(q, -1, 1); tubes.append((p.reshape(-1, 3), np.concatenate([np.stack([q[:-1], n[:-1], n[1:]], -1).reshape(-1, 3), np.stack([q[:-1], n[1:], q[1:]], -1).reshape(-1, 3)])))
         print('tube', z0, z1, 'radius', S[::12].mean(1).round(3))
     for s, k in (('Left', 1), ('Right', -1)):
         h, e, t = K_(s, 'Leg'), K_(s, 'Shin'), K_(s, 'Foot'); tube(.42, .885, lambda z, h=h, e=e, t=t: np.stack([np.interp(z, [t[2], e[2], h[2]], [t[c], e[c], h[c]]) for c in (0, 1)], -1), body & (v[:, 0] * k > .002), .12)
     tube(.822, .945, lambda z: np.zeros((np.size(z), 2)) + [0, J['Hips'][1]], body, .19)
-    low = body & (v[:, 2] < top) & (v[:, 2] > .50); v, f, a = kept(v, f, a, ~low | near); print('trousers keep', int(near.sum()), 'of', int(low.sum()))
+    low = body & (v[:, 2] < top) & (v[:, 2] > foot); v, f, a = kept(v, f, a, ~low | near); print('trousers keep', int(near.sum()), 'of', int(low.sum()))
     from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components; n = len(v); e = np.r_[f[:, :2], f[:, 1:]]; c = connected_components(coo_matrix((np.ones(len(e)), e.T), (n, n)), directed=False)[1]; v, f, a = kept(v, f, a, np.bincount(c)[c] > 4000)
     for p, g in tubes: f = np.concatenate([f, g + len(v)]); v = np.concatenate([v, p.astype(v.dtype)]); a = np.concatenate([a, np.tile(np.array([[.12, .08, .06, 0, .8, 1]], a.dtype)[:, :a.shape[1]], (len(p), 1))])
     return v, f, a
