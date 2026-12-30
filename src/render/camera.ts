@@ -482,6 +482,8 @@ export class Rail {
       // Running at the camera is a choice, so the pull fades out before the view would have to flip.
       yaw = angDiff(this.heading, this.yaw); wy = 1 - smooth((Math.abs(yaw) - 2.1) / 0.7); pitch = C.pitch - this.pitch; wp = 0.6;
     }
+    // The counter has gone in: the lens stays where it saw it land, and looks for the next man only when the blow is over.
+    if (fight !== null && P.act?.id === 'riposte' && sim.enemies.some(o => o.id === P.act!.foe && o.state === 'dead')) wy *= lerp(0.15, 1, this.alarm);
     if (this.idle > 0.35 && Math.abs(this.avoid.x) > 0.02) { const k = Math.min(1, Math.abs(this.avoid.x)); yaw = yaw * wy * (1 - k) + this.avoid.x; wy = 1; }
     this.turnTo(yaw, pitch, wy, wp, dt, C.turnFight * (fight === null ? 1 : 1 - (1 - C.crowd.turn) * this.mass.x * (1 - this.alarm)) + (fight === null ? 0 : 1.6 * this.alarm + (P.act ? 1 - this.alarm : 0)), 2.5);
   }
