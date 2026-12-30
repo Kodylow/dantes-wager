@@ -168,3 +168,429 @@ s|beatrice|2.72|Amor mi mosse, che mi fa parlare.
 31|angel|9.93-96|Ond'esta oltracotanza in voi s'alletta? Perché recalcitrate a quella voglia, a cui non puote il fin mai esser mozzo, e che più volte v'ha cresciuta doglia?
 31|elder|9.100-101|Poi si rivolse per la strada lorda, e non fé motto a noi.
 31|elder|9.104-105|E noi movemmo i piedi inver' la terra, sicuri appresso le parole sante.
+# From Lust to the stars, by the names of the scenes.
+gate-choir|virgil|3.40|Caccianli i ciel per non esser men belli,
+gate-choir|virgil|3.41-42|né lo profondo inferno li riceve, ch'alcuna gloria i rei avrebber d'elli.
+lust-minos|elder|5.4-5|Stavvi Minòs orribilmente, e ringhia: essamina le colpe ne l'intrata;
+lust-minos|elder|5.13-14|Sempre dinanzi a lui ne stanno molte: vanno a vicenda ciascuna al giudizio,
+lust-minos|elder|5.11-12|cignesi con la coda tante volte quantunque gradi vuol che giù sia messa.
+lust-minos|minos|5.19-20|guarda com'entri e di cui tu ti fide; non t'inganni l'ampiezza de l'intrare!
+lust-minos|virgil|5.21-22|Perché pur gride? Non impedir lo suo fatale andare:
+lust-minos|virgil|5.23-24|vuolsi così colà dove si puote ciò che si vuole, e più non dimandare.
+lust-judged|elder|5.7-8|Dico che quando l'anima mal nata li vien dinanzi, tutta si confessa;
+lust-judged|elder|5.15|dicono e odono e poi son giù volte.
+lust-storm|elder|5.28-29|Io venni in loco d'ogne luce muto, che mugghia come fa mar per tempesta,
+lust-storm|elder|5.31-32|La bufera infernal, che mai non resta, mena li spirti con la sua rapina;
+lust-storm|elder|5.40-42|E come li stornei ne portan l'ali nel freddo tempo, a schiera larga e piena, così quel fiato li spiriti mali
+lust-storm|elder|5.37-39|Intesi ch'a così fatto tormento enno dannati i peccator carnali, che la ragion sommettono al talento.
+lust-semiramis|virgil|5.52-53|La prima di color di cui novelle tu vuo' saper,
+lust-semiramis|virgil|5.54|fu imperadrice di molte favelle.
+lust-semiramis|virgil|5.55-57|A vizio di lussuria fu sì rotta, che libito fé licito in sua legge, per tòrre il biasmo in che era condotta.
+lust-semiramis|virgil|5.58|Ell'è Semiramìs, di cui si legge
+lust-dido|virgil|5.61|L'altra è colei che s'ancise amorosa,
+lust-dido|virgil|5.62|e ruppe fede al cener di Sicheo;
+lust-cleopatra|virgil|5.63|poi è Cleopatràs lussuriosa.
+lust-helen|elder|5.64-65|Elena vedi, per cui tanto reo tempo si volse, e vedi 'l grande Achille,
+lust-achilles|elder|5.66|che con amore al fine combatteo.
+lust-francesca|young|5.73-75|Poeta, volontieri parlerei a quei due che 'nsieme vanno, e paion sì al vento esser leggeri.
+lust-francesca|young|5.80-81|O anime affannate, venite a noi parlar, s'altri nol niega!
+lust-francesca|elder|5.82-84|Quali colombe dal disio chiamate con l'ali alzate e ferme al dolce nido vegnon per l'aere, dal voler portate;
+lust-francesca|francesca|5.88-90|O animal grazioso e benigno che visitando vai per l'aere perso noi che tignemmo il mondo di sanguigno,
+lust-francesca|francesca|5.91-92|se fosse amico il re de l'universo, noi pregheremmo lui de la tua pace,
+lust-francesca|francesca|5.100-102|Amor, ch'al cor gentil ratto s'apprende, prese costui de la bella persona che mi fu tolta; e 'l modo ancor m'offende.
+lust-francesca|francesca|5.103-105|Amor, ch'a nullo amato amar perdona, mi prese del costui piacer sì forte, che, come vedi, ancor non m'abbandona.
+lust-francesca|francesca|5.106|Amor condusse noi ad una morte.
+lust-francesca|virgil|5.111|Che pense?
+lust-book|young|5.112-114|Oh lasso, quanti dolci pensier, quanto disio menò costoro al doloroso passo!
+lust-book|young|5.118-120|Ma dimmi: al tempo d'i dolci sospiri, a che e come concedette amore che conosceste i dubbiosi disiri?
+lust-book|francesca|5.121-123|Nessun maggior dolore che ricordarsi del tempo felice ne la miseria; e ciò sa 'l tuo dottore.
+lust-book|francesca|5.127-129|Noi leggiavamo un giorno per diletto di Lancialotto come amor lo strinse; soli eravamo e sanza alcun sospetto.
+lust-book|francesca|5.133-135|Quando leggemmo il disiato riso esser basciato da cotanto amante, questi, che mai da me non fia diviso,
+lust-book|francesca|5.136|la bocca mi basciò tutto tremante.
+lust-book|francesca|5.137-138|Galeotto fu 'l libro e chi lo scrisse: quel giorno più non vi leggemmo avante.
+lust-book|elder|5.141-142|io venni men così com'io morisse. E caddi come corpo morto cade.
+gluttony-wake|elder|6.1-2|Al tornar de la mente, che si chiuse dinanzi a la pietà d'i due cognati,
+gluttony-wake|elder|6.4-5|novi tormenti e novi tormentati mi veggio intorno, come ch'io mi mova
+gluttony-wake|elder|6.7-8|Io sono al terzo cerchio, de la piova etterna, maladetta, fredda e greve;
+gluttony-wake|elder|6.10-11|Grandine grossa, acqua tinta e neve per l'aere tenebroso si riversa;
+gluttony-table|elder|6.12|pute la terra che questo riceve.
+gluttony-rends|elder|6.14-15|con tre gole caninamente latra sovra la gente che quivi è sommersa.
+gluttony-rends|elder|6.18|graffia li spirti ed iscoia ed isquatra.
+gluttony-shelter|elder|6.19|Urlar li fa la pioggia come cani;
+gluttony-shelter|elder|6.20|de l'un de' lati fanno a l'altro schermo;
+gluttony-shelter|elder|6.21|volgonsi spesso i miseri profani.
+gluttony-cerberus|elder|6.13-14|Cerbero, fiera crudele e diversa, con tre gole caninamente latra
+gluttony-cerberus|elder|6.16-17|Li occhi ha vermigli, la barba unta e atra, e 'l ventre largo, e unghiate le mani;
+gluttony-earth|elder|6.22-23|Quando ci scorse Cerbero, il gran vermo, le bocche aperse e mostrocci le sanne;
+gluttony-earth|elder|6.25-26|E 'l duca mio distese le sue spanne, prese la terra, e con piene le pugna
+gluttony-earth|elder|6.27|la gittò dentro a le bramose canne.
+gluttony-quiet|elder|6.29-30|e si racqueta poi che 'l pasto morde, ché solo a divorarlo intende e pugna,
+gluttony-ciacco|elder|6.35-36|e ponavam le piante sovra lor vanità che par persona.
+gluttony-ciacco|ciacco|6.41-42|Riconoscimi, se sai: tu fosti, prima ch'io disfatto, fatto.
+gluttony-ciacco|young|6.43-44|L'angoscia che tu hai forse ti tira fuor de la mia mente,
+gluttony-ciacco|ciacco|6.52-54|Voi cittadini mi chiamaste Ciacco: per la dannosa colpa de la gola, come tu vedi, a la pioggia mi fiacco.
+gluttony-ciacco|young|6.58-59|Ciacco, il tuo affanno mi pesa sì, ch'a lagrimar mi 'nvita;
+gluttony-ciacco|young|6.60-61|ma dimmi, se tu sai, a che verranno li cittadin de la città partita;
+gluttony-ciacco|ciacco|6.64-66|Dopo lunga tencione verranno al sangue, e la parte selvaggia caccerà l'altra con molta offensione.
+gluttony-ciacco|ciacco|6.74-75|superbia, invidia e avarizia sono le tre faville c'hanno i cuori accesi.
+gluttony-ciacco|ciacco|6.85-86|Ei son tra l'anime più nere; diverse colpe giù li grava al fondo:
+gluttony-ciacco|ciacco|6.88-89|Ma quando tu sarai nel dolce mondo, priegoti ch'a la mente altrui mi rechi:
+gluttony-wakes-no-more|elder|6.92-93|guardommi un poco e poi chinò la testa: cadde con essa a par de li altri ciechi.
+gluttony-wakes-no-more|virgil|6.94-95|Più non si desta di qua dal suon de l'angelica tromba,
+gluttony-wakes-no-more|virgil|6.98-99|ripiglierà sua carne e sua figura, udirà quel ch'in etterno rimbomba.
+gluttony-science|young|6.103-104|Maestro, esti tormenti crescerann'ei dopo la gran sentenza,
+gluttony-science|virgil|6.106-108|Ritorna a tua scienza, che vuol, quanto la cosa è più perfetta, più senta il bene, e così la doglienza.
+gluttony-like-sin|ciacco|6.55|E io anima trista non son sola,
+gluttony-like-sin|ciacco|6.56-57|ché tutte queste a simil pena stanno per simil colpa.
+gluttony-descent|elder|6.114|venimmo al punto dove si digrada:
+gluttony-descent|elder|6.115|quivi trovammo Pluto, il gran nemico.
+avarice-plutus|plutus|7.1|Pape Satàn, pape Satàn aleppe!
+avarice-plutus|virgil|7.4-6|Non ti noccia la tua paura; ché, poder ch'elli abbia, non ci torrà lo scender questa roccia.
+avarice-plutus-falls|virgil|7.8-9|Taci, maladetto lupo! Consuma dentro te con la tua rabbia.
+avarice-plutus-falls|virgil|7.11-12|vuolsi ne l'alto, là dove Michele fé la vendetta del superbo strupo.
+avarice-plutus-falls|elder|7.13-14|Quali dal vento le gonfiate vele caggiono avvolte, poi che l'alber fiacca,
+avarice-plutus-falls|elder|7.15|tal cadde a terra la fiera crudele.
+avarice-dance|elder|7.19-20|Ahi giustizia di Dio! tante chi stipa nove travaglie e pene quant'io viddi?
+avarice-dance|elder|7.24|così convien che qui la gente riddi.
+avarice-dance|elder|7.26-27|e d'una parte e d'altra, con grand'urli, voltando pesi per forza di poppa.
+avarice-clash|squanderers|7.30|Perché tieni?
+avarice-clash|hoarders|7.30|Perché burli?
+avarice-clash|elder|7.28-29|Percoteansi 'ncontro; e poscia pur lì si rivolgea ciascun, voltando a retro,
+avarice-fortune|young|7.37-38|Maestro mio, or mi dimostra che gente è questa,
+avarice-fortune|virgil|7.40-41|Tutti quanti fuor guerci sì de la mente in la vita primaia,
+avarice-fortune|virgil|7.64-65|ché tutto l'oro ch'è sotto la luna e che già fu,
+avarice-fortune|virgil|7.65-66|di quest'anime stanche non poterebbe farne posare una.
+avarice-fortune|young|7.68-69|questa fortuna di che tu mi tocche, che è, che i ben del mondo ha sì tra branche?
+avarice-fortune|virgil|7.79-80|che permutasse a tempo li ben vani di gente in gente e d'uno in altro sangue,
+avarice-fortune|virgil|7.94|ma ella s'è beata e ciò non ode:
+avarice-fortune|virgil|7.96|volve sua spera e beata si gode.
+avarice-fortune|virgil|7.97|Or discendiamo omai a maggior pieta;
+avarice-secret|young|7.50-51|dovre'io ben riconoscere alcuni che furo immondi di cotesti mali.
+avarice-secret|virgil|7.53-54|la sconoscente vita che i fé sozzi, ad ogne conoscenza or li fa bruni.
+avarice-clerks|virgil|7.46-47|Questi fuor cherci, che non han coperchio piloso al capo, e papi e cardinali,
+avarice-clerks|virgil|7.48|in cui usa avarizia il suo soperchio.
+styx-fen|elder|7.106|In la palude va c'ha nome Stige
+styx-fen|elder|7.112-113|Queste si percotean non pur con mano, ma con la testa e col petto e coi piedi,
+styx-fen|virgil|7.115-116|Figlio, or vedi l'anime di color cui vinse l'ira;
+styx-sullen|virgil|7.118-119|che sotto l'acqua è gente che sospira, e fanno pullular quest'acqua al summo,
+styx-sullen|sullen|7.121-122|Tristi fummo ne l'aere dolce che dal sol s'allegra,
+styx-sullen|sullen|7.123-124|portando dentro accidioso fummo: or ci attristiam ne la belletta negra.
+styx-sullen|virgil|7.126|ché dir nol posson con parola integra.
+styx-phlegyas|elder|8.4-5|per due fiammette che i vedemmo porre, e un'altra da lungi render cenno,
+styx-phlegyas|elder|8.13-14|Corda non pinse mai da sé saetta che sì corresse via per l'aere snella,
+styx-phlegyas|phlegyas|8.18|Or se' giunta, anima fella!
+styx-phlegyas|virgil|8.19-20|Flegiàs, Flegiàs, tu gridi a vòto, a questa volta:
+styx-argenti|elder|8.31-32|Mentre noi corravam la morta gora, dinanzi mi si fece un pien di fango,
+styx-argenti|argenti|8.33|Chi se' tu che vieni anzi ora?
+styx-argenti|young|8.37-38|Con piangere e con lutto, spirito maladetto, ti rimani;
+styx-argenti|virgil|8.42|Via costà con li altri cani!
+styx-argenti|virgil|8.44-45|Alma sdegnosa, benedetta colei che 'n te s'incinse!
+styx-argenti|elder|8.58-59|Dopo ciò poco vid'io quello strazio far di costui a le fangose genti,
+styx-hymn|virgil|7.125|Quest'inno si gorgoglian ne la strozza,
+styx-hymn|elder|7.129|con li occhi vòlti a chi del fango ingozza.
+styx-kings|virgil|8.49-50|Quanti si tegnon or là sù gran regi che qui staranno come porci in brago,
+styx-kings|virgil|8.51|di sé lasciando orribili dispregi!
+styx-refused|virgil|8.67-68|Omai, figliuolo, s'appressa la città c'ha nome Dite,
+styx-refused|fallen|8.84-85|Chi è costui che sanza morte va per lo regno de la morta gente?
+styx-refused|fallen|8.89-90|Vien tu solo, e quei sen vada che sì ardito intrò per questo regno.
+styx-refused|fallen|8.91-92|Sol si ritorni per la folle strada: pruovi, se sa;
+styx-refused|young|8.97-98|O caro duca mio, che più di sette volte m'hai sicurtà renduta,
+styx-refused|young|8.100-102|non mi lasciar così disfatto; e se 'l passar più oltre ci è negato, ritroviam l'orme nostre insieme ratto.
+styx-refused|virgil|8.104-105|Non temer; ché 'l nostro passo non ci può tòrre alcun: da tal n'è dato.
+styx-refused|virgil|8.106-108|Ma qui m'attendi, e lo spirito lasso conforta e ciba di speranza buona, ch'i' non ti lascerò nel mondo basso.
+styx-refused|elder|8.109-110|Così sen va, e quivi m'abbandona lo dolce padre, e io rimagno in forse,
+styx-refused|virgil|8.120|Chi m'ha negate le dolenti case!
+styx-refused|virgil|8.121-122|Tu, perch'io m'adiri, non sbigottir, ch'io vincerò la prova,
+styx-refused|virgil|8.128-129|e già di qua da lei discende l'erta, passando per li cerchi sanza scorta,
+styx-refused|virgil|8.130|tal che per lui ne fia la terra aperta.
+styx-furies|elder|9.37-38|furon dritte ratto tre furie infernal di sangue tinte,
+styx-furies|furies|9.52|Vegna Medusa: sì 'l farem di smalto,
+styx-furies|virgil|9.55|Volgiti 'n dietro e tien lo viso chiuso;
+styx-furies|virgil|9.56-57|ché se 'l Gorgón si mostra e tu 'l vedessi, nulla sarebbe di tornar mai suso.
+styx-messenger|elder|9.58-59|ed elli stessi mi volse, e non si tenne a le mie mani,
+styx-messenger|elder|9.64-66|E già venìa su per le torbide onde un fracasso d'un suon, pien di spavento, per cui tremavano amendue le sponde,
+styx-messenger|elder|9.79-81|vid'io più di mille anime distrutte fuggir così dinanzi ad un ch'al passo passava Stige con le piante asciutte.
+styx-messenger|elder|9.82-84|Dal volto rimovea quell'aere grasso, menando la sinistra innanzi spesso; e sol di quell'angoscia parea lasso.
+styx-messenger|elder|9.88|Ahi quanto mi parea pien di disdegno!
+heresy-plain|elder|9.110-111|e veggio ad ogne man grande campagna, piena di duolo e di tormento rio.
+heresy-plain|young|10.7-9|La gente che per li sepolcri giace potrebbesi veder? già son levati tutt'i coperchi, e nessun guardia face.
+heresy-plain|virgil|10.10-12|Tutti saran serrati quando di Iosafàt qui torneranno coi corpi che là sù hanno lasciati.
+heresy-plain|virgil|10.13-15|Suo cimitero da questa parte hanno con Epicuro tutti suoi seguaci, che l'anima col corpo morta fanno.
+heresy-farinata|tombs|10.22-24|O Tosco che per la città del foco vivo ten vai così parlando onesto, piacciati di restare in questo loco.
+heresy-farinata|virgil|10.31-33|Volgiti! Che fai? Vedi là Farinata che s'è dritto: da la cintola in sù tutto 'l vedrai.
+heresy-farinata|elder|10.35-36|ed el s'ergea col petto e con la fronte com'avesse l'inferno a gran dispitto.
+heresy-farinata|virgil|10.39|Le parole tue sien conte.
+heresy-farinata|farinata|10.42|Chi fuor li maggior tui?
+heresy-cavalcante|farinata|10.46-48|Fieramente furo avversi a me e a miei primi e a mia parte, sì che per due fiate li dispersi.
+heresy-cavalcante|young|10.49|ei tornar d'ogne parte,
+heresy-cavalcante|young|10.51|ma i vostri non appreser ben quell'arte.
+heresy-cavalcante|cavalcante|10.58-60|Se per questo cieco carcere vai per altezza d'ingegno, mio figlio ov'è? E perché non è teco?
+heresy-cavalcante|young|10.62-63|colui ch'attende là, per qui mi mena forse cui Guido vostro ebbe a disdegno.
+heresy-cavalcante|cavalcante|10.67-69|Come? Dicesti elli ebbe? Non viv'elli ancora? Non fiere li occhi suoi lo dolce lume?
+heresy-cavalcante|elder|10.71-72|supin ricadde e più non parve fora.
+heresy-cavalcante|elder|10.74-75|non mutò aspetto, né mosse collo, né piegò sua costa;
+heresy-cavalcante|farinata|10.78|ciò mi tormenta più che questo letto.
+heresy-cavalcante|farinata|10.79-81|Ma non cinquanta volte fia raccesa la faccia de la donna che qui regge, che tu saprai quanto quell'arte pesa.
+heresy-cavalcante|farinata|10.91-93|Ma fu'io solo, là dove sofferto fu per ciascun di tòrre via Fiorenza, colui che la difesi a viso aperto.
+heresy-cavalcante|farinata|10.100-101|Noi veggiam, come quei c'ha mala luce, le cose che ne son lontano;
+heresy-cavalcante|farinata|10.106-108|Però comprender puoi che tutta morta fia nostra conoscenza da quel punto che del futuro fia chiusa la porta.
+heresy-cavalcante|young|10.110-111|Or direte dunque a quel caduto che 'l suo nato è co' vivi ancor congiunto;
+heresy-finger|virgil|10.125|Perché se' tu sì smarrito?
+heresy-finger|virgil|10.127-128|La mente tua conservi quel ch'udito hai contra te,
+heresy-finger|virgil|10.130-131|quando sarai dinanzi al dolce raggio di quella il cui bell'occhio tutto vede,
+heresy-finger|virgil|10.132|da lei saprai di tua vita il viaggio.
+heresy-frederick|farinata|10.119|qua dentro è 'l secondo Federico
+heresy-cardinal|farinata|10.120|e 'l Cardinale;
+heresy-epicurus|virgil|10.15|che l'anima col corpo morta fanno.
+heresy-guido|young|10.112-113|e s'i' fui, dianzi, a la risposta muto, fate i saper che 'l fei perché pensava
+heresy-guido|young|10.111|che 'l suo nato è co' vivi ancor congiunto;
+heresy-order|writing|11.8-9|Anastasio papa guardo, lo qual trasse Fotin de la via dritta.
+heresy-order|virgil|11.10-12|Lo nostro scender conviene esser tardo, sì che s'ausi un poco in prima il senso al tristo fiato;
+heresy-order|virgil|11.17-18|son tre cerchietti di grado in grado, come que' che lassi.
+heresy-order|virgil|11.22-24|D'ogne malizia, ch'odio in cielo acquista, ingiuria è 'l fine, ed ogne fin cotale o con forza o con frode altrui contrista.
+heresy-order|virgil|11.25-27|Ma perché frode è de l'uom proprio male, più spiace a Dio; e però stan di sotto li frodolenti, e più dolor li assale.
+heresy-order|virgil|11.64-66|onde nel cerchio minore, ov'è 'l punto de l'universo in su che Dite siede, qualunque trade in etterno è consunto.
+heresy-order|virgil|11.112|Ma seguimi oramai che 'l gir mi piace;
+violence-minotaur|elder|12.11-12|e 'n su la punta de la rotta lacca l'infamia di Creti era distesa
+violence-minotaur|elder|12.14-15|e quando vide noi, sé stesso morse, sì come quei cui l'ira dentro fiacca.
+violence-minotaur|virgil|12.19-21|Pàrtiti, bestia, ché questi non vene ammaestrato da la tua sorella, ma vassi per veder le vostre pene.
+violence-minotaur|virgil|12.26-27|Corri al varco; mentre ch'e' 'nfuria, è buon che tu ti cale.
+violence-chiron|nessus|12.61-63|A qual martiro venite voi che scendete la costa? Ditel costinci; se non, l'arco tiro.
+violence-chiron|virgil|12.64-65|La risposta farem noi a Chirón costà di presso:
+violence-chiron|chiron|12.80-82|Siete voi accorti che quel di retro move ciò ch'el tocca? Così non soglion far li piè d'i morti.
+violence-chiron|virgil|12.85-87|Ben è vivo, e sì soletto mostrar li mi convien la valle buia; necessità 'l ci 'nduce, e non diletto.
+violence-chiron|virgil|12.93-95|danne un de' tuoi, a cui noi siamo a provo, e che ne mostri là dove si guada, e che porti costui in su la groppa,
+violence-chiron|nessus|12.104-105|E' son tiranni che dier nel sangue e ne l'aver di piglio.
+violence-chiron|elder|12.49-51|Oh cieca cupidigia e ira folle, che sì ci sproni ne la vita corta, e ne l'etterna poi sì mal c'immolle!
+violence-guy|elder|12.118|Mostrocci un'ombra da l'un canto sola,
+violence-guy|nessus|12.119-120|Colui fesse in grembo a Dio lo cor che 'n su Tamisi ancor si cola.
+violence-pier|elder|13.22-23|Io sentia d'ogne parte trarre guai e non vedea persona che 'l facesse;
+violence-pier|elder|13.31-32|Allor porsi la mano un poco avante e colsi un ramicel da un gran pruno;
+violence-pier|pier|13.35-37|Perché mi scerpi? Non hai tu spirto di pietade alcuno? Uomini fummo, e or siam fatti sterpi:
+violence-pier|virgil|13.52-53|Ma dilli chi tu fosti, sì che 'n vece d'alcun'ammenda tua fama rinfreschi
+violence-pier|pier|13.58-60|Io son colui che tenni ambo le chiavi del cor di Federigo, e che le volsi, serrando e diserrando, sì soavi,
+violence-pier|pier|13.70-72|L'animo mio, per disdegnoso gusto, credendo col morir fuggir disdegno, ingiusto fece me contra me giusto.
+violence-pier|pier|13.76-78|E se di voi alcun nel mondo riede, conforti la memoria mia, che giace ancor del colpo che 'nvidia le diede.
+violence-pier|young|13.82-84|Domandal tu ancora di quel che credi ch'a me satisfaccia; ch'i' non potrei, tanta pietà m'accora.
+violence-hounds|elder|13.111|quando noi fummo d'un romor sorpresi,
+violence-hounds|runner|13.118|Or accorri, accorri, morte!
+violence-hounds|elder|13.130|Presemi allor la mia scorta per mano,
+violence-hounds|elder|13.131-132|e menommi al cespuglio che piangea per le rotture sanguinenti in vano.
+violence-hounds|bush|13.139-142|O anime che giunte siete a veder lo strazio disonesto c'ha le mie fronde sì da me disgiunte, raccoglietele al piè del tristo cesto.
+violence-leaves|elder|14.1-3|Poi che la carità del natio loco mi strinse, raunai le fronde sparte e rende'le a colui, ch'era già fioco.
+violence-crete|virgil|14.94-95|In mezzo mar siede un paese guasto,
+violence-crete|virgil|14.103-104|Dentro dal monte sta dritto un gran veglio, che tien volte le spalle inver' Dammiata
+violence-crete|virgil|14.106-107|La sua testa è di fin oro formata, e puro argento son le braccia e 'l petto,
+violence-crete|virgil|14.109-110|da indi in giuso è tutto ferro eletto, salvo che 'l destro piede è terra cotta;
+violence-crete|virgil|14.112-113|Ciascuna parte, fuor che l'oro, è rotta d'una fessura che lagrime goccia,
+violence-crete|virgil|14.114-115|le quali, accolte, fóran quella grotta. Lor corso in questa valle si diroccia;
+violence-crete|virgil|14.116-118|fanno Acheronte, Stige e Flegetonta; poi sen van giù per questa stretta doccia,
+violence-brunetto|elder|15.23-24|fui conosciuto da un, che mi prese per lo lembo e gridò: Qual maraviglia!
+violence-brunetto|young|15.30|Siete voi qui, ser Brunetto?
+violence-brunetto|brunetto|15.37-39|Qual di questa greggia s'arresta punto, giace poi cent'anni sanz'arrostarsi quando 'l foco il feggia.
+violence-brunetto|brunetto|15.55-56|Se tu segui tua stella, non puoi fallire a glorioso porto,
+violence-brunetto|brunetto|15.61-62|Ma quello ingrato popolo maligno che discese di Fiesole ab antico,
+violence-brunetto|brunetto|15.64|ti si farà, per tuo ben far, nimico;
+violence-brunetto|young|15.92-93|pur che mia coscienza non mi garra, ch'a la Fortuna, come vuol, son presto.
+violence-brunetto|young|15.82-83|ché 'n la mente m'è fitta, e or m'accora, la cara e buona imagine paterna
+violence-brunetto|young|15.84-85|di voi quando nel mondo ad ora ad ora m'insegnavate come l'uom s'etterna:
+violence-brunetto|brunetto|15.118-120|Gente vien con la quale esser non deggio. Sieti raccomandato il mio Tesoro, nel qual io vivo ancora, e più non cheggio.
+violence-brunetto|elder|15.121|Poi si rivolse,
+violence-brunetto|elder|15.123-124|e parve di costoro quelli che vince, non colui che perde.
+violence-wheel|elder|16.21|fenno una rota di sé tutti e trei.
+violence-wheel|rusticucci|16.31-33|la fama nostra il tuo animo pieghi a dirne chi tu se', che i vivi piedi così sicuro per lo 'nferno freghi.
+violence-wheel|young|16.58-60|Di vostra terra sono, e sempre mai l'ovra di voi e li onorati nomi con affezion ritrassi e ascoltai.
+violence-capaneus|capaneus|14.51|Qual io fui vivo, tal son morto.
+violence-capaneus|capaneus|14.59-60|e me saetti con tutta sua forza: non ne potrebbe aver vendetta allegra.
+violence-capaneus|virgil|14.63-64|O Capaneo, in ciò che non s'ammorza la tua superbia, se' tu più punito;
+violence-capaneus|virgil|14.65-66|nullo martiro, fuor che la tua rabbia, sarebbe al tuo furor dolor compito.
+violence-cord|elder|16.1-2|Già era in loco onde s'udia 'l rimbombo de l'acqua che cadea ne l'altro giro,
+violence-cord|elder|16.106-108|Io avea una corda intorno cinta, e con essa pensai alcuna volta prender la lonza a la pelle dipinta.
+violence-cord|elder|16.113-114|e alquanto di lunge da la sponda la gittò giuso in quell'alto burrato.
+violence-cord|virgil|16.121-123|Tosto verrà di sovra ciò ch'io attendo e che il tuo pensier sogna; tosto convien ch'al tuo viso si scovra.
+violence-cord|elder|16.130-132|ch'i' vidi per quell'aere grosso e scuro venir notando una figura in suso, maravigliosa ad ogne cor sicuro,
+violence-cord|virgil|17.1-3|Ecco la fiera con la coda aguzza, che passa i monti e rompe i muri e l'armi! Ecco colei che tutto 'l mondo appuzza!
+violence-cord|elder|17.10-11|La faccia sua era faccia d'uom giusto, tanto benigna avea di fuor la pelle,
+violence-cord|elder|17.12|e d'un serpente tutto l'altro fusto;
+violence-cord|elder|17.25-27|Nel vano tutta sua coda guizzava, torcendo in sù la venenosa forca ch'a guisa di scorpion la punta armava.
+violence-usurers|elder|17.54-55|non ne conobbi alcun; ma io m'accorsi che dal collo a ciascun pendea una tasca
+violence-usurers|usurer|17.66-67|Che fai tu in questa fossa? Or te ne va;
+violence-usurers|elder|17.78|torna'mi in dietro da l'anime lasse.
+violence-mount|virgil|17.83-84|monta dinanzi, ch'i' voglio esser mezzo, sì che la coda non possa far male.
+violence-flight|virgil|17.97-99|Gerión, moviti omai: le rote larghe, e lo scender sia poco; pensa la nova soma che tu hai.
+violence-flight|elder|17.112-114|quando vidi ch'i' era ne l'aere d'ogne parte, e vidi spenta ogne veduta fuor che de la fera.
+violence-landed|elder|17.133-134|così ne puose al fondo Gerione al piè al piè de la stagliata rocca,
+violence-landed|elder|17.136|si dileguò come da corda cocca.
+malebolge-arrival|elder|18.1-3|Luogo è in inferno detto Malebolge, tutto di pietra di color ferrigno,
+malebolge-arrival|elder|18.4-5|Nel dritto mezzo del campo maligno vaneggia un pozzo assai largo e profondo,
+malebolge-arrival|elder|18.19-21|In questo luogo, de la schiena scossi di Gerión, trovammoci;
+malebolge-pity|elder|20.7-9|e vidi gente per lo vallon tondo venir, tacendo e lagrimando,
+malebolge-pity|elder|20.25-26|Certo io piangea, poggiato a un de' rocchi del duro scoglio,
+malebolge-pity|virgil|20.27|Ancor se' tu de li altri sciocchi?
+malebolge-pity|virgil|20.28|Qui vive la pietà quand'è ben morta;
+malebolge-pity|virgil|20.31|Drizza la testa, drizza,
+malebolge-pity-same|young|5.116-117|Francesca, i tuoi martìri a lagrimar mi fanno tristo e pio.
+malebolge-malacoda|virgil|21.23|Guarda, guarda!
+malebolge-malacoda|elder|21.70-71|usciron quei di sotto al ponticello, e volser contra lui tutt'i runcigli;
+malebolge-malacoda|virgil|21.72|Nessun di voi sia fello!
+malebolge-malacoda|malacoda|21.106-108|Più oltre andar per questo iscoglio non si può, però che giace tutto spezzato al fondo l'arco sesto.
+malebolge-malacoda|malacoda|21.125-126|costor sian salvi infino a l'altro scheggio che tutto intero va sovra le tane.
+malebolge-malacoda|young|21.131-132|non vedi tu ch'e' digrignan li denti e con le ciglia ne minaccian duoli?
+malebolge-malacoda|virgil|21.133-134|Non vo' che tu paventi; lasciali digrignar pur a lor senno,
+malebolge-rim|elder|23.37-40|Lo duca mio di sùbito mi prese, come la madre
+malebolge-rim|elder|23.50-51|portandosene me sovra 'l suo petto, come suo figlio, non come compagno.
+malebolge-rim|elder|23.57|poder di partirs'indi a tutti tolle.
+malebolge-friars|elder|23.58-60|Là giù trovammo una gente dipinta che giva intorno assai con lenti passi,
+malebolge-friars|catalano|23.100-102|Le cappe rance son di piombo sì grosse, che li pesi fan così cigolar le lor bilance.
+malebolge-friars|catalano|23.137-138|montar potrete su per la ruina, che giace in costa e nel fondo soperchia.
+malebolge-friars|virgil|23.140-141|Mal contava la bisogna colui che i peccator di qua uncina.
+malebolge-friars|catalano|23.142-144|Io udi' già dire a Bologna del diavol vizi assai, tra' quali udi' ch'elli è bugiardo, e padre di menzogna.
+malebolge-capocchio|capocchio|29.133-135|aguzza ver' me l'occhio, sì che la faccia mia ben ti risponda:
+malebolge-capocchio|capocchio|29.136-137|sì vedrai ch'io son l'ombra di Capocchio, che falsai li metalli con l'alchìmia;
+malebolge-guido|guido|27.61-63|S'i' credesse che mia risposta fosse a persona che mai tornasse al mondo,
+malebolge-guido|guido|27.64-66|ma però che già mai di questo fondo non tornò vivo alcun, s'i' odo il vero,
+malebolge-shame|adam|30.60-63|Guardate e attendete a la miseria del maestro Adamo; io ebbi, vivo, assai di quel ch'i' volli, e ora, lasso, un gocciol d'acqua bramo.
+malebolge-shame|adam|30.64-67|Li ruscelletti che d'i verdi colli del Casentin discendon giuso in Arno, faccendo i lor canali freddi e molli, sempre mi stanno innanzi,
+malebolge-shame|adam|30.118|Ricorditi, spergiuro, del cavallo,
+malebolge-shame|sinon|30.121-122|E te sia rea la sete onde ti crepa la lingua,
+malebolge-shame|virgil|30.131-132|Or pur mira, che per poco che teco non mi risso!
+malebolge-shame|virgil|30.148|ché voler ciò udire è bassa voglia.
+malebolge-thieves|thief|25.43|Cianfa dove fia rimaso?
+malebolge-thieves|elder|25.50-51|e un serpente con sei piè si lancia dinanzi a l'uno, e tutto a lui s'appiglia.
+malebolge-thieves|elder|25.58-59|Ellera abbarbicata mai non fue ad alber sì,
+malebolge-thieves|elder|25.61-62|Poi s'appiccar, come di calda cera fossero stati, e mischiar lor colore,
+malebolge-thieves|elder|25.65-66|per lo papiro suso, un color bruno che non è nero ancora e 'l bianco more.
+malebolge-thieves|thief|25.68-69|Omè, Agnel, come ti muti! Vedi che già non se' né due né uno.
+malebolge-thieves|elder|25.77-78|due e nessun l'imagine perversa parea; e tal sen gio con lento passo.
+malebolge-ulysses|virgil|26.83-84|ma l'un di voi dica dove, per lui, perduto a morir gissi.
+malebolge-ulysses|elder|26.85-86|Lo maggior corno de la fiamma antica cominciò a crollarsi mormorando,
+malebolge-ulysses|ulysses|26.90-91|Quando mi diparti' da Circe,
+malebolge-ulysses|ulysses|26.97-98|vincer potero dentro a me l'ardore ch'i' ebbi a divenir del mondo esperto
+malebolge-ulysses|ulysses|26.100-101|ma misi me per l'alto mare aperto sol con un legno,
+malebolge-ulysses|ulysses|26.107-108|quando venimmo a quella foce stretta dov'Ercule segnò li suoi riguardi
+malebolge-ulysses|ulysses|26.112-113|O frati, dissi, che per cento milia perigli siete giunti a l'occidente,
+malebolge-ulysses|ulysses|26.118|Considerate la vostra semenza:
+malebolge-ulysses|ulysses|26.119-120|fatti non foste a viver come bruti, ma per seguir virtute e canoscenza.
+malebolge-ulysses|ulysses|26.124-125|e volta nostra poppa nel mattino, de' remi facemmo ali al folle volo,
+malebolge-ulysses|ulysses|26.127-128|Tutte le stelle già de l'altro polo vedea la notte,
+malebolge-ulysses|ulysses|26.133-134|quando n'apparve una montagna, bruna per la distanza, e parvemi alta tanto
+malebolge-ulysses|ulysses|26.136-137|Noi ci allegrammo, e tosto tornò in pianto; ché de la nova terra un turbo nacque
+malebolge-ulysses|ulysses|26.139|Tre volte il fé girar con tutte l'acque;
+malebolge-ulysses|ulysses|26.140-141|a la quarta levar la poppa in suso e la prora ire in giù, com'altrui piacque,
+malebolge-ulysses|ulysses|26.142|infin che 'l mar fu sovra noi richiuso.
+malebolge-bertran|elder|28.118-119|Io vidi certo, e ancor par ch'io 'l veggia, un busto sanza capo andar,
+malebolge-bertran|elder|28.121-122|e 'l capo tronco tenea per le chiome, pesol con mano a guisa di lanterna:
+malebolge-bertran|elder|28.124-125|Di sé facea a sé stesso lucerna, ed eran due in uno e uno in due;
+malebolge-bertran|bertran|28.130-131|Or vedi la pena molesta, tu che, spirando, vai veggendo i morti:
+malebolge-bertran|bertran|28.134-135|sappi ch'i' son Bertram dal Bornio, quelli che diedi al re giovane i ma' conforti.
+malebolge-bertran|bertran|28.139-140|Perch'io parti' così giunte persone, partito porto il mio cerebro, lasso!
+malebolge-bertran|bertran|28.142|Così s'osserva in me lo contrapasso.
+malebolge-nicholas|nicholas|19.53|Se' tu già costì ritto, Bonifazio?
+malebolge-nicholas|virgil|19.61-62|Dilli tosto: Non son colui, non son colui che credi;
+malebolge-nicholas|nicholas|19.71-72|cupido sì per avanzar li orsatti, che sù l'avere e qui me misi in borsa.
+malebolge-nicholas|young|19.90-92|Deh, or mi dì: quanto tesoro volle Nostro Segnore in prima da san Pietro?
+malebolge-nicholas|young|19.93|Certo non chiese se non: Viemmi retro.
+malebolge-nicholas|young|19.112|Fatto v'avete dio d'oro e d'argento;
+malebolge-nicholas|elder|19.120|forte spingava con ambo le piote.
+malebolge-grafter|ciampolo|22.99-100|Toschi o Lombardi, io ne farò venire; ma stieno i Malebranche un poco in cesso,
+malebolge-grafter|cagnazzo|22.107-108|Odi malizia ch'elli ha pensata per gittarsi giuso!
+malebolge-grafter|alichino|22.113-115|Se tu ti cali, io non ti verrò dietro di gualoppo, ma batterò sovra la pece l'ali.
+malebolge-grafter|elder|22.122-123|fermò le piante a terra, e in un punto saltò e dal proposto lor si sciolse.
+malebolge-grafter|elder|22.130-131|non altrimenti l'anitra di botto, quando 'l falcon s'appressa, giù s'attuffa,
+malebolge-grafter|elder|22.124|Di che ciascun di colpa fu compunto,
+malebolge-rise|elder|24.44-45|ch'i' non potea più oltre, anzi m'assisi ne la prima giunta.
+malebolge-rise|virgil|24.46|Omai convien che tu così ti spoltre,
+malebolge-rise|virgil|24.52-53|E però leva sù; vinci l'ambascia con l'animo che vince ogne battaglia,
+malebolge-rise|young|24.60|Va, ch'i' son forte e ardito.
+malebolge-ashes|elder|24.101-102|com'el s'accese e arse, e cener tutto convenne che cascando divenisse;
+malebolge-ashes|elder|24.104-105|la polver si raccolse per sé stessa e 'n quel medesmo ritornò di butto.
+malebolge-ashes|elder|24.115-116|quando si leva, che 'ntorno si mira tutto smarrito de la grande angoscia
+malebolge-ashes|elder|24.119|Oh potenza di Dio, quant'è severa,
+malebolge-fucci|fucci|24.125-126|Son Vanni Fucci bestia, e Pistoia mi fu degna tana.
+malebolge-fucci|fucci|24.137-138|in giù son messo tanto perch'io fui ladro a la sagrestia d'i belli arredi,
+malebolge-fucci|fucci|24.149-150|ond'ei repente spezzerà la nebbia, sì ch'ogne Bianco ne sarà feruto.
+malebolge-fucci|fucci|24.151|E detto l'ho perché doler ti debbia!
+malebolge-fucci|fucci|25.3|Togli, Dio, ch'a te le squadro!
+malebolge-fucci|elder|25.5-6|perch'una li s'avvolse allora al collo, come dicesse: Non vo' che più diche;
+malebolge-logician|guido|27.67|Io fui uom d'arme, e poi fui cordigliero,
+malebolge-logician|guido|27.112-114|Francesco venne poi, com'io fu' morto, per me; ma un d'i neri cherubini li disse: Non portar: non mi far torto.
+malebolge-logician|cherub|27.118-119|ch'assolver non si può chi non si pente, né pentere e volere insieme puossi
+malebolge-logician|guido|27.121-122|Oh me dolente! Come mi riscossi quando mi prese!
+malebolge-geri|virgil|29.26-27|mostrarti e minacciar forte col dito, e udi' 'l nominar Geri del Bello.
+malebolge-geri|young|29.31-32|la violenta morte che non li è vendicata ancor,
+malebolge-geri|young|29.36|e in ciò m'ha el fatto a sé più pio.
+cocytus-towers|young|31.21|Maestro, dì, che terra è questa?
+cocytus-towers|virgil|31.25-26|Tu vedrai ben, se tu là ti congiungi, quanto 'l senso s'inganna di lontano;
+cocytus-towers|virgil|31.31-33|sappi che non son torri, ma giganti, e son nel pozzo intorno da la ripa da l'umbilico in giuso tutti quanti.
+cocytus-towers|elder|31.39|fuggiemi errore e cresciemi paura;
+cocytus-nimrod|nimrod|31.67|Raphèl maì amècche zabì almi!
+cocytus-nimrod|virgil|31.70-72|Anima sciocca, tienti col corno, e con quel ti disfoga quand'ira o altra passion ti tocca!
+cocytus-nimrod|virgil|31.80-81|ché così è a lui ciascun linguaggio come 'l suo ad altrui, ch'a nullo è noto.
+cocytus-briareus|young|31.97-99|S'esser puote, io vorrei che de lo smisurato Briareo esperienza avesser li occhi mei.
+cocytus-briareus|virgil|31.103-105|Quel che tu vuo' veder, più là è molto ed è legato e fatto come questo, salvo che più feroce par nel volto.
+cocytus-antaeus|virgil|31.122-123|mettine giù, e non ten vegna schifo, dove Cocito la freddura serra.
+cocytus-antaeus|virgil|31.127-128|Ancor ti può nel mondo render fama, ch'el vive, e lunga vita ancor aspetta,
+cocytus-antaeus|virgil|31.134|Fatti qua, sì ch'io ti prenda;
+cocytus-antaeus|elder|31.139-141|tal parve Anteo a me che stava a bada di vederlo chinare, e fu tal ora ch'i' avrei voluto ir per altra strada.
+cocytus-mast|elder|31.142-143|Ma lievemente al fondo che divora Lucifero con Giuda, ci sposò;
+cocytus-mast|elder|31.145|e come albero in nave si levò.
+cocytus-brothers|camicion|32.54|Perché cotanto in noi ti specchi?
+cocytus-brothers|camicion|32.58-60|D'un corpo usciro; e tutta la Caina potrai cercare, e non troverai ombra degna più d'esser fitta in gelatina:
+cocytus-bocca|bocca|32.79|Perché mi peste?
+cocytus-bocca|young|32.98-99|El converrà che tu ti nomi, o che capel qui sù non ti rimagna.
+cocytus-bocca|bocca|32.100-101|Perché tu mi dischiomi, né ti dirò ch'io sia, né mosterrolti,
+cocytus-bocca|elder|32.103-104|Io avea già i capelli in mano avvolti, e tratti glien'avea più d'una ciocca,
+cocytus-bocca|neighbour|32.106|Che hai tu, Bocca?
+cocytus-ugolino|young|32.133-134|O tu che mostri per sì bestial segno odio sovra colui che tu ti mangi,
+cocytus-ugolino|ugolino|33.4-6|Tu vuo' ch'io rinovelli disperato dolor che 'l cor mi preme già pur pensando, pria ch'io ne favelli.
+cocytus-ugolino|ugolino|33.13-14|Tu dei saper ch'i' fui conte Ugolino, e questi è l'arcivescovo Ruggieri:
+cocytus-ugolino|ugolino|33.22-23|Breve pertugio dentro da la Muda, la qual per me ha 'l titol de la fame,
+cocytus-ugolino|ugolino|33.46-48|e io senti' chiavar l'uscio di sotto a l'orribile torre; ond'io guardai nel viso a' mie' figliuoi sanza far motto.
+cocytus-ugolino|ugolino|33.49-50|Io non piangea, sì dentro impetrai: piangevan elli;
+cocytus-ugolino|anselm|33.51|Tu guardi sì, padre! Che hai?
+cocytus-ugolino|ugolino|33.65|lo dì e l'altro stemmo tutti muti;
+cocytus-ugolino|gaddo|33.69|Padre mio, ché non m'aiuti?
+cocytus-ugolino|ugolino|33.71-72|vid'io cascar li tre ad uno ad uno tra 'l quinto dì e 'l sesto;
+cocytus-ugolino|ugolino|33.74|e due dì li chiamai, poi che fur morti.
+cocytus-ugolino|ugolino|33.75|Poscia, più che 'l dolor, poté 'l digiuno.
+cocytus-branca|alberigo|33.134-135|e forse pare ancor lo corpo suso de l'ombra che di qua dietro mi verna.
+cocytus-branca|young|33.140-141|ché Branca Doria non morì unquanche, e mangia e bee e dorme e veste panni.
+cocytus-alberigo|young|33.104|Maestro mio, questo chi move?
+cocytus-alberigo|virgil|33.106-107|Avaccio sarai dove di ciò ti farà l'occhio la risposta,
+cocytus-alberigo|alberigo|33.112-114|levatemi dal viso i duri veli, sì ch'io sfoghi 'l duol che 'l cor m'impregna, un poco,
+cocytus-alberigo|young|33.116-117|dimmi chi se', e s'io non ti disbrigo, al fondo de la ghiaccia ir mi convegna.
+cocytus-alberigo|alberigo|33.118|I' son frate Alberigo;
+cocytus-alberigo|alberigo|33.129-131|sappie che, tosto che l'anima trade come fec'io, il corpo suo l'è tolto da un demonio, che poscia il governa
+cocytus-alberigo|alberigo|33.148-149|Ma distendi oggimai in qua la mano; aprimi li occhi.
+cocytus-unkept|elder|33.149|E io non gliel'apersi;
+cocytus-unkept|elder|33.150|e cortesia fu lui esser villano.
+dis-mill|virgil|34.1-2|Vexilla regis prodeunt inferni verso di noi; però dinanzi mira,
+dis-mill|elder|34.6-7|par di lungi un molin che 'l vento gira, veder mi parve un tal dificio allotta;
+dis-mill|elder|34.11-12|là dove l'ombre tutte eran coperte, e trasparien come festuca in vetro.
+dis-behold|virgil|34.20|Ecco Dite, ed ecco il loco
+dis-behold|virgil|34.21|ove convien che di fortezza t'armi.
+dis-behold|elder|34.28-29|Lo 'mperador del doloroso regno da mezzo 'l petto uscia fuor de la ghiaccia;
+dis-behold|elder|34.25|Io non mori' e non rimasi vivo;
+dis-straws|elder|34.13-14|Altre sono a giacere; altre stanno erte, quella col capo e quella con le piante;
+dis-straws|elder|34.15|altra, com'arco, il volto a' piè rinverte.
+dis-hand|elder|34.10-11|Già era, e con paura il metto in metro, là dove l'ombre tutte eran coperte,
+dis-mouths|elder|34.53-54|Con sei occhi piangea, e per tre menti gocciava 'l pianto e sanguinosa bava.
+dis-mouths|elder|34.61-62|Quell'anima là sù c'ha maggior pena, disse 'l maestro, è Giuda Scariotto,
+dis-mouths|virgil|34.63|che 'l capo ha dentro e fuor le gambe mena.
+dis-mouths|virgil|34.66|vedi come si storce, e non fa motto!
+dis-mouths|virgil|34.67|e l'altro è Cassio, che par sì membruto.
+dis-mouths|virgil|34.68-69|Ma la notte risurge, e oramai è da partir, ché tutto avem veduto.
+dis-turn|elder|34.76-77|Quando noi fummo là dove la coscia si volge, a punto in sul grosso de l'anche,
+dis-turn|elder|34.78-79|lo duca, con fatica e con angoscia, volse la testa ov'elli avea le zanche,
+dis-turn|elder|34.81|sì che 'n inferno i' credea tornar anche.
+dis-turn|virgil|34.84|conviensi dipartir da tanto male.
+dis-fall|virgil|34.121|Da questa parte cadde giù dal cielo;
+dis-fall|virgil|34.122-123|e la terra, che pria di qua si sporse, per paura di lui fé del mar velo,
+dis-fall|virgil|34.126|quella ch'appar di qua, e sù ricorse.
+dis-legs|elder|34.88-89|Io levai li occhi e credetti vedere Lucifero com'io l'avea lasciato,
+dis-legs|elder|34.90|e vidili le gambe in sù tenere;
+dis-legs|virgil|34.110-111|quand'io mi volsi, tu passasti 'l punto al qual si traggon d'ogne parte i pesi.
+dis-legs|virgil|34.95|la via è lunga e 'l cammino è malvagio,
+dis-stars|elder|34.133-134|Lo duca e io per quel cammino ascoso intrammo a ritornar nel chiaro mondo;
+dis-stars|elder|34.137-138|tanto ch'i' vidi de le cose belle che porta 'l ciel, per un pertugio tondo.
+dis-stars|elder|34.139|E quindi uscimmo a riveder le stelle.

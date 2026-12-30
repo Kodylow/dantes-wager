@@ -4,16 +4,17 @@
  *  A cue is shown by the clip of its own name or by the one `NAMED` gives for it. Walking and running are not cues: gait.ts says which recorded steps to lay together, and `stride` below does it.
  *  Everything is worked out in the body's own space, so the world is only asked for where feet are planted. */
 import { SADDLE } from './ridecuts.ts';
-import { BufferGeometry, Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, DoubleSide, Euler, Float32BufferAttribute, Group, Matrix4, Mesh, MeshStandardNodeMaterial, Quaternion, SkinnedMesh, Sphere, Vector3, type AnimationClip, type MeshStandardMaterial, type Object3D } from 'three/webgpu';
-import { attribute, float, normalMap, vec2, frontFacing, luminance, materialMetalness, normalGeometry, materialRoughness, mix, normalView, output, positionView, positionViewDirection, smoothstep, texture, time, uniform, uv, vec3, vec4 } from 'three/tsl';
+import { BufferGeometry, Color, DataArrayTexture, ImageLoader, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, DoubleSide, Euler, Float32BufferAttribute, Group, Matrix4, Mesh, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, Quaternion, SkinnedMesh, Sphere, Vector3, type AnimationClip, type MeshStandardMaterial, type Object3D } from 'three/webgpu';
+import { attribute, float, normalMap, frontFacing, luminance, materialMetalness, materialNormal, normalGeometry, materialRoughness, mix, normalView, output, positionView, positionViewDirection, smoothstep, texture, time, uniform, uv, vec3, vec4 } from 'three/tsl';
 import { onlyIf, speck } from './speck.ts';
-import { afar, standIn, standIns, stood } from './shade.ts';
+import { afar, plain, standIn, standIns, stood } from './shade.ts';
 import { BIG, bloodied, FIEND, FIGURE, bloodyWeapon, gore, HUNCH, TEE } from './sever.ts';
-import { clipIds, makeRig, marksOf, search, type BodyId, type Marks, type Rig, type WeaponId, wearing } from '../assets/index.ts';
+import { clipIds, faceOf, makeRig, marksOf, search, type BodyId, type Marks, type Rig, type WeaponId, wearing } from '../assets/index.ts';
 import { signLight } from '../warrior/aura.ts';
 import type { Cue } from './cue.ts';
 import { ease } from './anim.ts';
-import { Wounds, type Jar } from './wound.ts';
+import { PLAIN, type Wear } from './wear.ts';
+import { stepsOn, Wounds, type Jar } from './wound.ts';
 import { Blend } from './blend.ts';
 import { BLOW_ACTS } from './blows.ts';
 import { PRAY_ACTS } from './prayers.ts';
@@ -29,6 +30,9 @@ import { clockOf, mixOf, PARTS, type Cycle, type Gait } from './gait.ts';
 import type { Frame } from './cloth.ts';
 import { ankle, near, roll, wrist, QUICK } from './man.ts';
 import { FREE, GRIP, LEANT, settle, sound, type Arm, type Hold, type Memory } from './arm.ts';
+import { Face } from '../face/face.ts';
+import { lipsAt } from '../face/lips.ts';
+import type { Mood } from '../../story/types.ts';
 import { Mover, type Trip } from './mover.ts';
 import { VEIL, veiled, type Look } from './material.ts';
 import { B, limbQuat, P, side, type Pose, type Skel } from './skel.ts';
@@ -51,7 +55,7 @@ function scabbard() {
 }
 const DEAD = { id: 'corpse-sword', base: 0.14, tip: 0.885 } as const, SWORD: Record<string, { id: WeaponId; base: number; tip: number }> = { fiend: { id: 'cleaver', base: 0.2, tip: 0.72 }, horned: { id: 'cleaver', base: 0.2, tip: 0.72 }, boar: { id: 'cleaver', base: 0.2, tip: 0.72 }, dog: { id: 'cleaver', base: 0.2, tip: 0.72 }, 'umbra-skull': DEAD, 'umbra-hood': DEAD, cherub: DEAD, carried: DEAD, 'clasped-a': DEAD, 'clasped-b': DEAD, hurler: { id: 'axe', base: 0.95, tip: 1.5 }, homer: { id: 'arming', base: 0.12, tip: 0.83 }, brute: { id: 'axe', base: 0.95, tip: 1.5 }, hero: { id: 'sword', base: 0.12, tip: 0.83 }, umbra: { id: 'corpse-sword', base: 0.14, tip: 0.885 } };
 /** Between the eyes, and half the distance between them, in the body at rest. */
-const EYES: Record<string, [number, number, number, number] | null> = { hero: null, umbra: [0, 1.735, -0.13, 0.034], 'umbra-skull': [0, 1.737, -0.122, 0.04], 'umbra-hood': [0, 1.737, -0.122, 0.04], cherub: [0, 1.737, -0.122, 0.04], carried: [0, 1.69, -0.1, 0.034], 'clasped-a': [0, 1.775, -0.14, 0.034], 'clasped-b': [0, 1.75, -0.12, 0.034], hurler: [0, 2.33, -0.055, 0.06], brute: [0, 2.17, -0.28, 0.14], horned: [0, 1.85, -0.285, 0.072], boar: [0, 1.765, -0.24, 0.078], dog: [0, 1.905, -0.17, 0.055], burnt: [0, 1.86, -0.185, 0.056], archer: [0.02, 1.86, -0.16, 0.062], fiend: [0, 1.905, -0.17, 0.055] };
+const EYES: Record<string, [number, number, number, number] | null> = { hero: null, umbra: [0, 1.735, -0.13, 0.034], 'umbra-skull': [0, 1.737, -0.122, 0.04], 'umbra-hood': [0, 1.737, -0.122, 0.04], cherub: [0, 1.737, -0.122, 0.04], carried: [0, 1.69, -0.1, 0.034], 'clasped-a': [0, 1.775, -0.14, 0.034], 'clasped-b': [0, 1.75, -0.12, 0.034], hurler: [0, 2.33, -0.055, 0.06], harpy: null, brute: [0, 2.17, -0.28, 0.14], horned: [0, 1.85, -0.285, 0.072], boar: [0, 1.765, -0.24, 0.078], dog: [0, 1.905, -0.17, 0.055], burnt: [0, 1.86, -0.185, 0.056], archer: [0.02, 1.86, -0.16, 0.062], fiend: [0, 1.905, -0.17, 0.055] };
 const X = new Vector3(1, 0, 0), UP = new Vector3(0, 1, 0), FWD = new Vector3(0, 0, 1), CYCLES = new Map<string, Cycle | null>();
 const a1 = new Vector3(), a2 = new Vector3(), a3 = new Vector3(), mid = new Vector3(), end = new Vector3(), pole = new Vector3(), GUST = new Vector3(), q1 = new Quaternion(), q2 = new Quaternion(), m4 = new Matrix4();
 
@@ -108,24 +112,27 @@ export function when(c: Cue, m: Marks, id = c.id): number {
 
 // --- look -----------------------------------------------------------------------
 const HM = new Matrix4(), BM = new Matrix4(), HV = new Vector3();
-export interface SkinLook extends Look { flash?: number; /** 0 to 1: how far fire has run down inside it, from the throat to the belly. It shows between the ribs. Below 0: burnt black, by so much. */ fire?: number; /** 0 to 1: how far ice has crept over it. */ frost?: number }
+export interface SkinLook extends Look { /** The colours of his plate and cloth, and his mud. */ wear?: Wear; flash?: number; /** 0 to 1: how far fire has run down inside it, from the throat to the belly. It shows between the ribs. Below 0: burnt black, by so much. */ fire?: number; /** 0 to 1: how far ice has crept over it. */ frost?: number }
 const mats = new Map<string, MeshStandardNodeMaterial>();
-let threads: DataTexture | null = null;
-/** What the eye looks for at arm's length and no figure of this size can carry: the grain of leather (red, green: which way it leans) and the twill of wool (blue, alpha). Drawn here once, and tiles. */
-function grains(): DataTexture {
-  if (threads) return threads; const N = 256, h = [new Float32Array(N * N), new Float32Array(N * N)]; let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647, cells = 22, at: [number, number][] = []; for (let i = 0; i < cells * cells; i++) at.push([rnd(), rnd()]);
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const u = x / N * cells, v = y / N * cells, i = Math.floor(u), j = Math.floor(v); let a = 9, b = 9; for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) { const c = at[((j + q + cells) % cells) * cells + (i + p + cells) % cells], d = Math.hypot(i + p + c[0] - u, j + q + c[1] - v); if (d < a) { b = a; a = d; } else if (d < b) b = d; }
-    h[0][y * N + x] = Math.min(1, (b - a) * 2.6); const t = 32, w = (x / N * t + y / N * t) % 1, k = (x / N * t * 2 - y / N * t * 2 + 64) % 1; h[1][y * N + x] = Math.sin(w * Math.PI) ** 0.7 * (0.72 + 0.28 * Math.sin(k * Math.PI));
-  }
-  const out = new Uint8Array(N * N * 4), g = (f: Float32Array, x: number, y: number) => f[((y + N) % N) * N + (x + N) % N], put = (d: number) => Math.max(0, Math.min(255, Math.round(127.5 + d * 127.5)));
-  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) h.forEach((f, c) => { const o = (y * N + x) * 4 + c * 2; out[o] = put(g(f, x - 1, y) - g(f, x + 1, y)); out[o + 1] = put(g(f, x, y - 1) - g(f, x, y + 1)); });
-  threads = new DataTexture(out, N, N, RGBAFormat); threads.wrapS = threads.wrapT = RepeatWrapping; threads.minFilter = LinearMipmapLinearFilter; threads.magFilter = LinearFilter; threads.anisotropy = 8; threads.generateMipmaps = true; threads.needsUpdate = true; return threads;
+/** How wide one repeat is, in repeats for each unit of his atlas, so that every thread and scratch has its true size. By quarter: coat and legs, hood and breastplate, face; last, cape and gloves. */
+const FINE = { wool: 52, leather: [80, 63, 80, 44], steel: [33, 26, 33, 17], skin: 40 };
+let fine: DataArrayTexture | null = null;
+/** What the eye looks for at arm's length and no figure of this size can carry: twill, the grain of leather, scratches, pores. Four layers in that order; red and green lean the light, blue is roughness, alpha is what lies deep. Flat until the picture is here. */
+function closeUp(): DataArrayTexture {
+  if (fine) return fine; const N = 512, data = new Uint8Array(N * N * 16); for (let i = 0; i < data.length; i += 4) { data[i] = data[i + 1] = data[i + 2] = 128; data[i + 3] = 255; }
+  const t = fine = new DataArrayTexture(data, N, N, 4); t.wrapS = t.wrapT = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.anisotropy = 8; t.generateMipmaps = true; t.needsUpdate = true;
+  if (typeof document !== 'undefined') new ImageLoader().loadAsync('assets/skins/close.webp').then(im => {
+    const c = document.createElement('canvas'); c.width = N * 4; c.height = N * 2; const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(im, 0, 0); const px = g.getImageData(0, 0, N * 4, N * 2).data;
+    for (let l = 0; l < 4; l++) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const a = (y * N * 4 + l * N + x) * 4, b = a + N * N * 16, o = ((l * N + y) * N + x) * 4; data[o] = px[a]; data[o + 1] = px[a + 1]; data[o + 2] = px[a + 2]; data[o + 3] = px[b]; } t.needsUpdate = true;
+  }).catch(() => {}); return t;
 }
-/** Dante alone gets this: grain on his leather and a weave in his wool, which fade by themselves as he goes further off. Which is which is read from how rough each is. */
+/** Dante alone gets this: wool, leather, steel and skin each answer the light in their own way, down to the thread. Which is which is read from where it lies in his atlas and whether it is metal. */
 function close(src: MeshStandardMaterial) {
-  const p = uv(), orm = texture(src.roughnessMap!, p), n = texture(src.normalMap!, p), t = texture(grains(), p.mul(vec2(2, 1)).mul(26)), fine = t.sub(0.5).mul(2), wool = smoothstep(0.68, 0.82, orm.g), soft = float(1).sub(smoothstep(0.2, 0.6, orm.b)).mul(/* The lower left quarter of the texture is his face, and skin has its own grain. */ p.x.lessThan(0.5).and(p.y.greaterThan(0.5)).select(float(0), float(1))), lean = mix(fine.xy.mul(0.55), fine.zw.mul(0.5), wool).mul(soft);
-  return { normal: normalMap(vec3(n.xy.add(lean.mul(0.5)), n.z)), rough: materialRoughness.add(lean.length().mul(0.16)).clamp(0.2, 1) };
+  const p = uv(), orm = texture(src.roughnessMap!, p), n = texture(src.normalMap!, p), right = p.x.greaterThan(0.5), low = p.y.greaterThan(0.5), metal = smoothstep(0.35, 0.6, orm.b), steel = orm.b.greaterThan(0.45), skin = right.not().and(low), wool = right.and(low.not().or(p.x.lessThan(0.75))).and(steel.not());
+  const by = (a: number[]) => low.select(right.select(float(a[3]), float(a[2])), right.select(float(a[1]), float(a[0]))), kind = <T,>(w: T, l: T, i: T, f: T) => (wool as never as { select(a: unknown, b: unknown): ReturnType<typeof float> }).select(w, skin.select(f as never, steel.select(i as never, l as never)));
+  const layer = kind(float(0), float(1), float(2), float(3)), many = kind(float(FINE.wool), by(FINE.leather), by(FINE.steel), float(FINE.skin)), t = texture(closeUp(), p.mul(many)).depth(layer.toInt() as never), lean = t.xy.sub(0.5).mul(2).mul(kind(float(2.2), float(1), float(0.8), float(0.45))), rub = t.z.sub(0.5).mul(2);
+  return { normal: normalMap(vec3(n.xy.add(lean.mul(0.5)), n.z)), deep: mix(float(1), t.w, kind(float(0.75), float(0.8), float(0.35), float(0.3))), wool: wool.select(float(1), float(0)).mul(metal.oneMinus()),
+    rough: kind(float(0.9).add(rub.mul(0.3)), orm.g.mul(0.8).add(rub.mul(0.7)).clamp(0.34, 0.82), orm.g.mul(0.92).add(rub.mul(0.55)), materialRoughness.add(rub.mul(0.2))).clamp(0.16, 1) };
 }
 /** 1 on the outside of him, almost nothing on his lining: the back of any cloth, and whatever within the hood faces inward or is not the hood's own red. No lamp may show it: they shine through cloth, and lit it reads as a pale mask. */
 function lining(g: ReturnType<typeof vec3>, c: ReturnType<typeof vec3>) {
@@ -134,12 +141,15 @@ function lining(g: ReturnType<typeof vec3>, c: ReturnType<typeof vec3>) {
 }
 /** The sculptor's own surface, with what the game needs of it: it burns away, its eyes and edges light, and it flares when struck. */
 function skinMaterial(id: BodyId, src: MeshStandardMaterial, whole = false): MeshStandardNodeMaterial {
-  const dress = id === 'hero' ? wearing() : id, old = dress === 'pilgrim', key = whole ? `${dress}/whole` : dress, had = mats.get(key); if (had) return had; const m = new MeshStandardNodeMaterial({ side: DoubleSide }); m.map = src.map; m.normalMap = src.normalMap; m.normalScale.copy(src.normalScale); m.roughnessMap = src.roughnessMap; m.metalnessMap = src.metalnessMap; m.roughness = src.roughness; m.metalness = src.metalness; m.color.copy(src.color); m.alphaTest = whole ? 0 : src.alphaTest;
+  const dress = id === 'hero' ? wearing() : id, old = dress === 'pilgrim', key = whole ? `${dress}/whole` : dress, had = mats.get(key); if (had) return had; const m: MeshStandardNodeMaterial = id === 'hero' && !old ? new MeshPhysicalNodeMaterial({ side: DoubleSide }) : new MeshStandardNodeMaterial({ side: DoubleSide }); m.map = src.map; m.normalMap = src.normalMap; m.normalScale.copy(src.normalScale); m.roughnessMap = src.roughnessMap; m.metalnessMap = src.metalnessMap; m.roughness = src.roughness; m.metalness = src.metalness; m.color.copy(src.color); m.alphaTest = whole ? 0 : src.alphaTest;
   const of = (o: Object3D | null | undefined) => o?.userData.look as SkinLook | undefined, grain = attribute<'vec3'>('grain', 'vec3'), glow = uniform(new Color()).onObjectUpdate(({ object }, self) => { const l = of(object); if (l) self.value.copy(l.glow); });
   const dis = uniform(0).onObjectUpdate(({ object }) => of(object)?.dissolve ?? 0), heat = uniform(0).onObjectUpdate(({ object }) => of(object)?.heat ?? 0), edge = uniform(0).onObjectUpdate(({ object }) => of(object)?.edge ?? 0);
   const rise = uniform(0).onObjectUpdate(({ object }) => of(object)?.rise ?? 0), gone = dis.mul(1.05).mul(float(1).sub(rise)).add(dis.mul(2.6).sub(grain.y.mul(0.85)).clamp(0, 1.05).mul(rise)), /* Nothing is worked out for a body that is all there. */ left = onlyIf(dis.greaterThan(0), float(1), () => speck(grain.mul(vec3(9, 5, 9)).add(vec3(0, time.mul(-0.5), 0))).x.mul(0.62).add(speck(grain.mul(27)).y.mul(0.3)).add(0.5).clamp(0.02, 0.98).sub(gone)), cut = bloodied(grain, id === 'hero'), plain = src.map ? texture(src.map, uv()) : vec4(1), /* His tunic was painted pure red, with nothing else in it, and glowed beside a dyed cloak. */ vivid = plain.r.sub(plain.g.max(plain.b)), raw = old ? vec4(plain.rgb.mul(smoothstep(0.05, 0.16, vivid).mul(-0.68).add(1)).add(vec3(0, 0.004, 0.0035).mul(smoothstep(0.05, 0.16, vivid))), plain.a) : plain, skin = raw, lined = old ? lining(grain as never, plain.rgb as never) : id === 'hero' ? frontFacing.or(uv().x.max(uv().y).lessThan(0.5)).select(float(1), float(0.2)) : float(1) /* The first quarter of his picture is coat and legs: thin layers that push through each other when he walks, and must not show as black holes. */, here = left.greaterThan(0).and(cut.here); if (id !== 'hero') { m.maskShadowNode = here; m.maskNode = here.and(veiled()); }
   const cold = uniform(0).onObjectUpdate(({ object }) => of(object)?.frost ?? 0), icy = id === 'hero' ? float(0) : onlyIf(cold.greaterThan(0), float(0), () => smoothstep(0, 0.16, cold.mul(1.3).sub(speck(grain.mul(vec3(7, 5, 7))).x.mul(0.5).add(speck(grain.mul(31)).y.mul(0.22)).add(0.5).clamp(0.02, 1.1)))), vein = id === 'hero' ? float(0) : onlyIf(cold.greaterThan(0), float(0), () => smoothstep(0.07, 0, speck(grain.mul(19)).x.abs()));
-  const char = id === 'hero' ? float(0) : uniform(0).onObjectUpdate(({ object }) => Math.max(0, -(of(object)?.fire ?? 0))), flesh = mix(cut.colour(skin.rgb.mul(uniform(src.color))), vec3(0.009, 0.007, 0.006), char.mul(0.94)); m.colorNode = vec4(mix(flesh, mix(flesh.mul(vec3(0.25, 0.4, 0.55)).add(vec3(0.16, 0.3, 0.4)), vec3(0.8, 0.93, 1), vein.mul(0.7)), icy.mul(0.92)), skin.a); const near = id === 'hero' && !old ? close(src) : null; if (near) m.normalNode = near.normal; m.roughnessNode = mix(cut.rough(near ? near.rough : materialRoughness), float(0.12), icy.mul(0.85)); m.metalnessNode = cut.metal(materialMetalness).mul(icy.mul(0.7).oneMinus());
+  // Plate and cloth are told apart by what shines. Mud lies thickest at the feet, and what it covers is dull.
+  const wears = id.startsWith('umbra'), w3 = (f: (w: Wear) => readonly number[]) => uniform(new Vector3(1, 1, 1)).onObjectUpdate(({ object }, self) => { const v = f(of(object)?.wear ?? PLAIN); self.value.set(v[0], v[1], v[2]); }), mire = uniform(0).onObjectUpdate(({ object }) => of(object)?.wear?.mud ?? 0), mud = wears ? smoothstep(-0.12, 0.16, mire.mul(1.15).sub(grain.y).add(speck(grain.mul(vec3(16, 9, 16))).x.mul(0.22)).add(speck(grain.mul(41)).y.mul(0.1))).mul(smoothstep(0, 0.02, mire)).mul(0.86) : float(0);
+  type C3 = ReturnType<typeof vec3>; const worn = (c: C3): C3 => wears ? mix(c.mul(mix(w3(w => w.cloth), w3(w => w.metal), smoothstep(0.3, 0.6, materialMetalness))), vec3(0.034, 0.024, 0.016).mul(speck(grain.mul(23)).x.mul(0.35).add(1)), mud) as unknown as C3 : c;
+  const char = id === 'hero' ? float(0) : uniform(0).onObjectUpdate(({ object }) => Math.max(0, -(of(object)?.fire ?? 0))), flesh = mix(cut.colour(worn(skin.rgb.mul(uniform(src.color)) as never) as never), vec3(0.009, 0.007, 0.006), char.mul(0.94)); const near = id === 'hero' && !old ? close(src) : null; m.colorNode = vec4(mix(near ? flesh.mul(near.deep) : flesh, mix(flesh.mul(vec3(0.25, 0.4, 0.55)).add(vec3(0.16, 0.3, 0.4)), vec3(0.8, 0.93, 1), vein.mul(0.7)), icy.mul(0.92)), skin.a); if (near) { m.normalNode = near.normal; const nap = m as MeshPhysicalNodeMaterial; /* The down on wool catches the light at its edge. */ nap.sheenNode = flesh.mul(1.5).add(vec3(0.012, 0.008, 0.008)).mul(near.wool); nap.sheenRoughnessNode = float(0.55); } else if (cut.normal) m.normalNode = cut.normal(materialNormal as never); m.roughnessNode = mix(cut.rough((near ? near.rough : wears ? mix(materialRoughness, float(0.92), mud) : materialRoughness) as never), float(0.12), icy.mul(0.85)); m.metalnessNode = cut.metal((wears ? materialMetalness.mul(mud.oneMinus()) : materialMetalness) as never).mul(icy.mul(0.7).oneMinus());
   const burn = smoothstep(0.12, 0.0, left).mul(smoothstep(0.0, 0.05, dis)), rim = float(1).sub(normalView.dot(positionViewDirection).abs()), thin = rim.pow(4), wide = rim.pow(2);
   let light = glow.mul(burn.mul(1.6).add(thin.mul(edge).mul(0.05)).add(wide.mul(heat).mul(0.2))).add((id === 'hero' ? /* Among eighty of them the eye must find him at once. */ old ? vec3(0.13, 0.085, 0.08) : vec3(0.075, 0.066, 0.07) : vec3(0.0175, 0.019, 0.026)).mul(rim.pow(id === 'hero' ? 4 : 3)).mul(id === 'hero' ? smoothstep(2.2, 4.5, positionView.z.negate()) : float(1))).add(id === 'hero' ? /* And his red carries across a court. */ flesh.mul(smoothstep(2.5, 4.5, positionView.z.negate()).mul(smoothstep(0.02, 0.12, vivid)).mul(old ? 0.95 : 0.12)) : vec3(0)).add(cut.flash).add(vec3(0.16, 0.42, 0.62).mul(icy).mul(wide.mul(0.5).add(vein.mul(0.12))));
   const e = EYES[id]; if (e) { const big = huge(id) ? 0.7 : 1, p = vec3(grain.x.abs().sub(e[3]), grain.y.sub(e[1]), grain.z.sub(e[2])), d = p.mul(vec3(1, 1.5, 0.55)).length().mul(big); light = light.add(glow.mul(smoothstep(0.022, 0.004, d).mul(3.2).add(smoothstep(0.05, 0.0, d).mul(0.35)))); }
@@ -160,6 +170,11 @@ function parted(g: BufferGeometry) {
   for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i), b = ix.getX(i + 1), c = ix.getX(i + 2); (holed(a) || holed(b) || holed(c) ? torn : solid).push(a, b, c); }
   g.setIndex([...solid, ...torn]); g.addGroup(0, solid.length, 0); if (torn.length) g.addGroup(solid.length, torn.length, 1);
 }
+/** The still head and eyes that a body was built with are left out where a living face takes their place. They go on throwing its shadow. */
+function behead(g: BufferGeometry, still: readonly (readonly [number, number, number, number])[], cell: number) {
+  if (g.userData.headless || !g.index) return; g.userData.headless = true; plain(g, cell); const t = g.getAttribute('uv'), ix = g.index, keep: number[] = [], of = (i: number) => { const x = t.getX(i), y = t.getY(i); return still.findIndex(s => x >= s[0] && y >= s[1] && x <= s[2] && y <= s[3]); };
+  for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i), b = ix.getX(i + 1), c = ix.getX(i + 2); const n = of(a); if (n < 0 || of(b) !== n || of(c) !== n) keep.push(a, b, c); } g.setIndex(keep);
+}
 /** Where each point is on the body at rest, in metres: the file packs positions into its own units. */
 function grain(m: SkinnedMesh) {
   if (!m.userData.rest) { const at = new Vector3(); m.updateWorldMatrix(true, false); m.userData.rest = Object.fromEntries(m.skeleton.bones.map(b => [b.name, b.getWorldPosition(at).toArray()])); }
@@ -178,14 +193,16 @@ interface Shoe { on: boolean; x: number; z: number; dx: number; dz: number; /** 
 export class Skin {
   /** Whether to draw him in fewer triangles: for one who is some way off. */ coarse: (on: boolean) => void = () => {};
   readonly model = new Group(); readonly mesh: SkinnedMesh; /** The sword. Its own -Z runs to the point. */ readonly blade = new Group();
+  /** His face, if he has one that lives. */ face: Face | null = null;
   /** Name of the clip on show, or '' when the body follows the procedural pose. */ playing = '';
   private id: BodyId; private rig: Rig; private parts: Part[] = []; private n = new Map<string, number>(); private q: Quaternion[] = []; private shown: Quaternion[] = []; private gp: Vector3[] = []; private gq: Quaternion[] = [];
   private hips = new Vector3(); private hipsShown = new Vector3(); private blend: Blend; private first = true; private clips = new Map<string, Track[]>(); private fist: Quaternion[] = []; private open: Quaternion[] = [];
   private shoe: Shoe[] = [0, 1].map(() => ({ on: false, x: 0, z: 0, dx: 0, dz: 0, sw: 0 })); private grip: { p: Vector3; q: Quaternion }[]; private len: { up: number; low: number; leg: number; ankle: number; thigh: number; shin: number }; private bindArm: Quaternion[]; private sheathQ = new Quaternion(); private left = false; private stays = new Matrix4(); private under = LEFT.map(() => new Quaternion()); private look: SkinLook; private skip = 0; private wx = 0; private wz = 0; private cx = 0; private cz = 0;
   constructor(id: BodyId, k: Skel, look: SkinLook, unit = 1, nth = 0) {
     this.id = id; this.look = look; this.unit = unit; this.nth = nth; const rig = this.rig = makeRig(id); this.model.add(rig.root); rig.root.updateMatrixWorld(true); let mesh!: SkinnedMesh; rig.root.traverse(o => { if (o instanceof SkinnedMesh) mesh = o; }); this.mesh = mesh;
-    grain(mesh); { const src = mesh.material as MeshStandardMaterial; if (id === 'hero') { parted(mesh.geometry); mesh.material = [skinMaterial(id, src, true), skinMaterial(id, src)]; } else mesh.material = skinMaterial(id, src); } mesh.userData.look = look; if (id === 'hero') VEIL.spare = look; mesh.userData.gore = gore((id as string) === 'brute' ? HUNCH : huge(id) ? BIG : (id as string) === 'fiend' ? FIEND : TEE); mesh.boundingSphere = new Sphere(new Vector3(0, 1, 0), 2.6); mesh.frustumCulled = true; standIn(mesh, id === 'hero' ? 0.045 : huge(id) ? 0.09 : 0.06); if (id !== 'hero') this.coarse = afar(mesh);
-    const walk = (o: Object3D, up: number) => { if (/^(Cape|Skirt|Body)/.test(o.name) || /Grip$/.test(o.name)) return; const i = this.parts.length; this.parts.push({ o, up, rest: o.position.clone() }); this.n.set(o.name, i); for (const c of o.children) walk(c, i); }; walk(rig.bone('Root'), -1);
+    grain(mesh); { const src = mesh.material as MeshStandardMaterial; const f = faceOf(id); if (f) behead(mesh.geometry, f.still, id === 'hero' ? 0.045 : 0.06); if (id === 'hero') { parted(mesh.geometry); mesh.material = [skinMaterial(id, src, true), skinMaterial(id, src)]; } else mesh.material = skinMaterial(id, src); } mesh.userData.look = look; if (id === 'hero') VEIL.spare = look; mesh.userData.gore = gore((id as string) === 'brute' ? HUNCH : huge(id) ? BIG : (id as string) === 'fiend' ? FIEND : TEE); mesh.boundingSphere = new Sphere(new Vector3(0, 1, 0), 2.6); mesh.frustumCulled = true; standIn(mesh, id === 'hero' ? 0.045 : huge(id) ? 0.09 : 0.06); if (id !== 'hero') this.coarse = afar(mesh);
+    { const f = faceOf(id); if (f) { mesh.updateWorldMatrix(true, false); this.face = new Face(id === 'hero' ? wearing() : id, f.scene, mesh, closeUp(), nth + 1); } }
+    const walk = (o: Object3D, up: number) => { if (/^(Cape|Skirt|Body|Eye)/.test(o.name) || /(Grip|Twist|Elbow|Knee)$/.test(o.name)) return; const i = this.parts.length; this.parts.push({ o, up, rest: o.position.clone() }); this.n.set(o.name, i); for (const c of o.children) walk(c, i); }; walk(rig.bone('Root'), -1);
     for (const _ of this.parts) { this.q.push(new Quaternion()); this.shown.push(new Quaternion()); this.gp.push(new Vector3()); this.gq.push(new Quaternion()); this.fist.push(new Quaternion()); this.open.push(new Quaternion()); }
     { const limb = new Array<number>(this.parts.length).fill(-1); SIDES.forEach((n, i) => { for (const [k, on] of [[0, ['Arm', 'ForeArm', 'Hand']], [2, ['Leg', 'Shin', 'Foot']]] as const) for (const b of on) limb[this.n.get(n + b)!] = i + k; }); this.blend = new Blend(this.parts.length, limb); } this.grip = SIDES.map(s => { const g = rig.bone(`${s}Grip`); return { p: g.position.clone(), q: g.quaternion.clone() }; }); const L = (n: string) => this.parts[this.n.get(n)!].rest, shin = L('LeftShin').length(), low = L('LeftFoot').length(), ankle = rig.bone('LeftFoot').getWorldPosition(new Vector3()).y;
     this.hipsUp = rig.bone('Hips').getWorldPosition(new Vector3()).y; this.len = { up: L('LeftForeArm').length(), low: L('LeftHand').length(), thigh: shin, shin: low, leg: (shin + low) / (k.thigh + k.shin), ankle };
@@ -486,7 +503,7 @@ export class Skin {
   // --- wounds and weight ---
   readonly wounds = new Wounds(); private bare: Quaternion[] = []; private bareHips = new Vector3(); private mirror = false; private then = 0; private when = 0; /** Which of the reelings this is, in a run of them. */ private turn = 0; private warm = 0; /** Seconds since his last blow. */ private idler = 9; private heft = false; private pairs: [number, number][] | null = null;
   /** Called at each wound. `x`, `z`: which way it drives the body, in the world. */
-  hurt(x: number, z: number, way: Way, amp: number, w: Frame) { this.wounds.take(x * w.cos - z * w.sin, x * w.sin + z * w.cos, way, amp, this.id !== 'hero' && !huge(this.id)); this.turn++; }
+  hurt(x: number, z: number, way: Way, amp: number, w: Frame, open = false) { this.wounds.take(x * w.cos - z * w.sin, x * w.sin + z * w.cos, way, amp, this.id !== 'hero' && !huge(this.id), open); this.turn++; }
   private ran = false;
   private pick(c: Cue) { const id = this.find(c.id); /* A blow begun at a run is the end of the run. */ if (id === 'umbra/high') { if (c.fresh) this.ran = this.pace > 2.4; if (this.ran && this.has('umbra/charge')) return 'umbra/charge'; } return id === 'brute/staggerF' && this.turn > 1 && !(this.turn & 1) && this.has('umbra/staggerF') ? 'umbra/staggerF' : id; }
   /** The pose just sampled, seen in a glass. The fingers stay as they were: the sword is still in the right hand. */
@@ -497,6 +514,13 @@ export class Skin {
   /** A recorded turn begins in the way he was facing and ends in the new one, whatever the game has made of the turning in between. */
   private about(w: Frame, t: number) {
     if (this.from === null) return; const e = clamp((t - 0.01) / 0.17), u = e * e * (3 - 2 * e), d = this.from - Math.atan2(w.sin, w.cos), back = ((d % TAU) - TAU) % TAU, a = back * (1 - u) - Math.PI * u; q1.setFromAxisAngle(UP, a); this.hips.applyAxisAngle(UP, a); this.q[this.n.get('Hips')!].premultiply(q1);
+  }
+  /** For the scenes: what is on his mind, and which recorded line he is in the middle of, by how many seconds. */ mood: Mood = 'calm'; say: { key: string; t: number } | null = null; private ire = 0; private toil = 0;
+  /** What his face makes of all this: teeth bared for the blow, eyes shut when he is hit, hard breath long after. */
+  private mien(f: Face, cue: Cue | null, dt: number, live: number, w: Frame, cold: boolean) {
+    const A = f.acting, id = cue?.id ?? '', near = cue?.hits.reduce((n, h) => { const d = cue.t - h; return Math.max(n, d < 0 ? 1 + d / 0.24 : 1 - Math.max(0, d - 0.06) / 0.3); }, 0) ?? 0, hit = /flinch|stagger|down|launch/.test(id) ? clamp(1 - (cue!.t - 0.12) / 0.45) : 0, fights = !!cue && (cue.hits.length > 0 || /guard|parry/.test(id)); this.ire = fights ? Math.min(1, this.ire + dt * 5) : this.ire * Math.exp(-dt * 0.3); this.toil = clamp(this.toil + dt * (fights ? 0.22 : this.pace > 5 ? 0.1 : -0.06));
+    A.mood = this.mood; A.ire = this.ire < 0.05 ? 0 : this.ire; A.strike = clamp(near); A.hurt = hit; A.toil = this.toil; A.dead = /death|^die/.test(id); const s = this.say; A.lips = s && s.t >= 0 ? lipsAt(s.key, s.t) : null; A.soon = s && s.t < 0 ? -s.t : undefined;
+    if (this.look2) { const p = this.look2; a1.set(w.x + (p[0] * w.cos + p[2] * w.sin) * w.s, w.y + p[1] * w.s, w.z + (-p[0] * w.sin + p[2] * w.cos) * w.s); f.look(a1); } else f.look(null); f.step(live, cold);
   }
   private from: number | null = null; private other = false; private away = false; /** How fast he is going, in metres a second. */ private pace = 0;
   private carry(a: Act, t: number) {
@@ -546,7 +570,9 @@ export class Skin {
       const m = stands ? 1 : 0.55; if (stands) { this.hipsShown.x += j.hx * U; this.hipsShown.y += j.hy * U; this.hipsShown.z += j.hz * U; } this.fk(Q, this.hipsShown); if (stands) turn('Hips', j.bend * 0.2, j.twist * 0.25, j.roll * 0.25); turn('Spine2', j.bend * 0.4 * m, j.twist * 0.4 * m, j.roll * 0.4 * m); turn('Chest', j.bend * 0.4 * m, j.twist * 0.35 * m, j.roll * 0.35 * m); turn('Neck1', j.nod * 0.45 * m, j.turn * 0.4 * m, j.tilt * 0.45 * m); turn('Head', j.nod * 0.55 * m, j.turn * 0.6 * m, j.tilt * 0.55 * m);
       turn('LeftArm', -j.bend * 0.5, 0, -j.fling * m); if (!huge(this.id)) turn('RightArm', -j.bend * 0.4, 0, j.fling * 0.5 * m);
     }
-    if (!stands) return; feet.forEach((f, s) => { const up = j ? j.lift[s] * U : 0; if (f.at.y > this.len.ankle * 2.6 && !up) return; f.at.y += up; if (up) f.q.premultiply(q1.setFromAxisAngle(X, -up * 2.4)); const toe = i(`${SIDES[s]}ToeBase`), tq = Q[toe].clone(); this.leg(s, f.at, Q, k, f.knee, f.hinge, f.q); Q[toe].copy(tq); });
+    if (!stands) return; /* He steps with one foot only while the other carries him. */ const high = SIDES.map((n, s) => Math.min(this.gp[i(`${n}ToeBase`)].y, feet[s].at.y - this.len.ankle * 0.8)), bears = high.map(h => stepsOn(h / U)); feet.forEach((f, s) => { const up = j ? j.lift[s] * U * (this.id === 'hero' ? 1 : bears[1 - s]) : 0; if (f.at.y > this.len.ankle * 2.6 && !up) return; f.at.y += up; if (up) f.q.premultiply(q1.setFromAxisAngle(X, -up * 2.4)); const toe = i(`${SIDES[s]}ToeBase`), tq = Q[toe].clone(); this.leg(s, f.at, Q, k, f.knee, f.hinge, f.q); Q[toe].copy(tq); });
+    // Hips driven further back than the leg is long would hang him from them: he comes down until the leg reaches.
+    if (this.id !== 'hero' && feet.some((f, s) => f.at.y < this.len.ankle * 2.6 || high[s] < 0.06 * U)) { this.fk(Q, this.hipsShown); const over = Math.min(...SIDES.map(n => this.gp[i(`${n}ToeBase`)].y)) - 0.03; if (over > 0) this.hipsShown.y -= over; }
   }
 
   /** Turned about by his seat, and not by himself. */
@@ -563,12 +589,12 @@ export class Skin {
       // One already reeling is caught part of the way through the next one.
       const at = (ago: number) => tk ? mapped(tk, cue!.t - ago, m) ?? when({ ...c!, t: Math.max(0, c!.t - ago) }, tk.hit ? { ...m, hit: [tk.hit[1]] } : m, on) : when(ago ? { ...c!, t: Math.max(0, c!.t - ago) } : c!, m, on) + (r && this.turn > 1 && this.warm > 0 ? 0.09 : 0), lay = (t: number, ago: number) => { this.sample(on, Math.min(m.dur, t)); if (r && /[LR]$/.test(on) && this.turn & 1) this.stir(on.slice(0, -1) + 'F', t, 0.4); if (this.mirror) this.flip(); if (tk?.whole) { this.along(m, t, w.s); if (tk.fallen !== undefined && cue!.t > tk.fallen) this.sink(clamp((cue!.t - tk.fallen) * 8)); } if (on === 'hero/behind') this.about(w, cue!.t - ago); if (act) this.carry(act, cue!.t - ago); };
       if (begins && live > 0 && !this.first && c!.t > live * 0.5) { lay(at(live), live); this.blend.before(this.q, this.hips); }
-      this.when = at(0); lay(this.when, 0); const rests = RESTS.test(on); if (rests) { this.bed(); this.sink(1); } else if (/death|down|launch/.test(on) || tk?.loose) this.bed(); if (tk?.legs) this.dangle(tk.legs, cue!.t, k); else if (tk?.loose) this.spare(k); if (cue!.id.startsWith('air/')) this.clench(cue!.id); else if (this.bared) this.blade.visible = !(this.bared = false); if (r) this.warm = 0.9; this.skim = c!.hits.length ? clamp((c!.hits[0] - 0.02 - c!.t) / 0.05) : 1; if (!rests && !tk?.loose && !tk?.whole) {
+      this.when = at(0); lay(this.when, 0); const rests = RESTS.test(on); if (rests) { this.bed(); this.sink(1); }  else if (r && this.id !== 'hero') this.sink(1); /* the recorded man springs off both feet; one who is struck has the ground under one of them */ if (tk?.legs) this.dangle(tk.legs, cue!.t, k); else if (tk?.loose) this.spare(k); if (cue!.id.startsWith('air/')) this.clench(cue!.id); else if (this.bared) this.blade.visible = !(this.bared = false); if (r) this.warm = 0.9; this.skim = c!.hits.length ? clamp((c!.hits[0] - 0.02 - c!.t) / 0.05) : 1; if (!rests && !tk?.loose && !tk?.whole) {
         if (begins) for (const l of this.land) l.d = 0; const rem = c!.hits.length ? Math.max(0, c!.hits[0] + (cue!.id === 'hero/dash' ? 0.035 : 0) - c!.t) : 0; let to: { x: number; z: number; first: boolean }[] | null = null;
         if (dt > 0 && rem > 0.01 && rem < 0.13 && !this.land.some(l => l.d > 0) && !/death|down|launch|getup/.test(on)) {
           const vx = (w.x - this.px) / dt, vz = (w.z - this.pz) / dt, sp = Math.hypot(vx, vz); if (sp > 2.5 && sp < 40) { lay(at(-rem), -rem); this.fk(this.q, this.hips); to = SIDES.map(n => { const p = this.gp[this.n.get(`${n}Foot`)!]; return { x: p.x, z: p.z, first: false }; }); const far = to.map(p => (p.x * w.cos + p.z * w.sin) * vx + (-p.x * w.sin + p.z * w.cos) * vz); to[far[0] >= far[1] ? 0 : 1].first = true; lay(this.when, 0); }
         }
-        this.plant(on, this.when, w, dt, k, begins, rem, to);
+        this.plant(on, this.when, w, dt, k, begins, rem, to); if (r && this.id !== 'hero') this.sink(1); /* and again, when one foot steps after him while the recorded man has the other in the air */
       }
     } else if (trip && !cue) { again = this.travel(trip, w, dt, live, o[P.drawn], was !== 'go'); } else if (gait && !cue) this.stride(gait, k, o, w, dt, was !== 'walk'); else { this.follow(k, o); if (act) this.carry(act, cue!.t); else if (cue && ABOVE[cue.id] && marksOf(ABOVE[cue.id])) this.above(cue, ABOVE[cue.id]); }
     if (!on || !REEL.test(cue!.id)) { this.warm -= dt; if (this.warm <= 0) this.turn = 0; }
@@ -593,6 +619,7 @@ export class Skin {
     const sh = k.b.sheath, d = on && !RESTS.test(on) ? 1 : o[P.drawn]; if (sh && d < 0.999 && !this.left) { const h = this.n.get('Hips')!; a1.set(...sh.p).sub(k.bindP[B.pelvis]).applyQuaternion(this.gq[h]).add(this.gp[h]); this.blade.position.lerp(a1, 1 - d); this.blade.quaternion.slerp(q1.copy(this.gq[h]).multiply(this.sheathQ), 1 - d); } if (held > 0) { this.blade.position.lerp(this.cross.p, held); this.blade.quaternion.slerp(this.cross.q, held); } for (const [j, q] of this.held6) this.shown[j].copy(q); if (this.id === 'hero') for (const [j, q] of this.eased) this.shown[j].copy(q); if (this.arms6) { for (const a of this.arms6) this.shown[a.j].copy(a.q); this.arms6 = null; }
     // Cloth lives in a world that goes part of the way with the body, or a cloak would be left behind by a sprint and then crack like a whip.
     const top = this.model.parent?.parent, at = top?.position; if (cold || Math.hypot(w.x - this.wx, w.z - this.wz) > 2) this.cx = this.cz = 0; else { this.cx += (w.x - this.wx) * 0.78; this.cz += (w.z - this.wz) * 0.78; } this.wx = w.x; this.wz = w.z;
+    if (this.face) this.mien(this.face, cue, dt, live, w, cold);
     // The pose under the arm is what the next blend starts from.
     if (left) LEFT.forEach((n, i) => { const j = this.n.get(n); if (j !== undefined) this.shown[j].copy(this.under[i]); });
     if (moved) { this.shown.forEach((q, i) => q.copy(bare[i])); this.hipsShown.copy(this.bareHips); }
@@ -611,6 +638,6 @@ export class Skin {
   bones(): { names: string[]; parents: number[]; at: Float32Array } { const at = new Float32Array(this.parts.length * 16); this.parts[0].o.updateWorldMatrix(true, true); this.parts.forEach((p, i) => p.o.matrixWorld.toArray(at, i * 16)); return { names: this.parts.map(p => p.o.name), parents: this.parts.map(p => p.up), at }; }
   /** Tells the procedural pose where this body has its feet, so that it can take them over without a slip. */
   feet(o: Pose) { for (let i = 0; i < 2; i++) { const p = this.gp[this.n.get(`${SIDES[i]}Foot`)!], f = P.foot[i]; o[f] = p.x / this.unit; o[f + 1] = 0.08; o[f + 2] = p.z / this.unit; } }
-  set cast(on: boolean) { this.model.traverse(o => { if ((o as Mesh).isMesh && (o.name === 'stand-in' || o.name !== 'from-afar' && !stood(o as Mesh))) o.castShadow = on; }); }
+  set cast(on: boolean) { this.model.traverse(o => { if ((o as Mesh).isMesh && (o.name === 'stand-in' || o.name !== 'from-afar' && !o.name.startsWith('face-') && !stood(o as Mesh))) o.castShadow = on; }); }
   get flash() { return this.look.flash ?? 0; } set flash(v: number) { this.look.flash = v; }
 }

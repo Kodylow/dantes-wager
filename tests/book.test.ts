@@ -29,7 +29,7 @@ describe('the book', () => {
   });
   it('asks nine things in every canto, three for each hand, of scenes that are there', () => {
     for (const level of ORDER) { const D = DEEDS[level]!; expect(D.map(d => d.hand)).toEqual(HANDS.flatMap(h => [h, h, h])); expect(new Set(D.map(d => d.id)).size).toBe(9);
-      const there = new Set(LEVELS[level]!.triggers.flatMap(t => t.actions.flatMap(a => a.do === 'cutscene' ? [a.id] : []))); for (const d of D) { expect(d.of, `${level} ${d.id}`).toBeGreaterThan(0); for (const id of d.ids ?? []) { if (d.by === 'learn') { expect(canto(+id)?.level).toBe(level); continue; } expect(there.has(id), `${level}: ${id}`).toBe(true); expect(id in SCENES, id).toBe(true); } } }
+      const there = new Set(LEVELS[level]!.triggers.flatMap(t => t.actions.flatMap(a => a.do === 'cutscene' || a.do === 'talk' ? [a.id] : []))); for (const d of D) { expect(d.of, `${level} ${d.id}`).toBeGreaterThan(0); for (const id of d.ids ?? []) { if (d.by === 'learn') { expect(canto(+id)?.level).toBe(level); continue; } expect(there.has(id), `${level}: ${id}`).toBe(true); expect(id in SCENES, id).toBe(true); } } }
   });
   it('comes to every line when everything is done, and no more however long he goes on', () => { const b = new Book(); all(b); for (const l of ORDER) expect(b.lines(l), l).toBe(pool(l)); expect(b.written).toBe(4720); all(b); expect(b.written).toBe(4720); });
   it('pays for part of a deed, and pays it once', () => {
