@@ -3,7 +3,8 @@ import type { Solid } from '../../../sim/types.ts';
 import { rng } from '../../../sim/math.ts';
 import { FIRE_Y, LOOK, MOVING, PLAN, SIGHT } from '../../../levels/heresy/plan.ts';
 import type { Tick } from '../types.ts';
-import { Bag, block, boulder, cliff, laid, noise, type Laid } from './geo.ts';
+import { Bag, block, boulder, laid, ledger, noise, type Laid } from './geo.ts';
+import { broken, rock, type Fallen } from './rock.ts';
 import { EMBER, FUSED, GHOST, GLOW, MATTER, RIM, SEEN, TRAVEL, U, VOID } from './matter.ts';
 
 type Box = { x: number; z: number; w: number; d: number; top: number; h: number };
@@ -50,8 +51,8 @@ function rampart(bag: Bag, b: Box, r: () => number) {
 /** A sarcophagus on a tall pier, its lid propped open on stubs, burning inside. */
 function tomb(bag: Bag, b: Box, r: () => number) {
   const T = MATTER.tomb, { x, z, w, d, top } = b;
-  if (Math.min(w, d) > 8) { bag.add(MATTER.road, block(w - 1.7, 0.4, d - 1.7, 0.02), x, top - 0.2, z); for (const s of [-1, 1]) { const n = Math.round(w / 2.2), m = Math.round((d - 1.7) / 2.2); for (let i = 0; i < n; i++) bag.add(MATTER.slab, block((w + 0.3) / n - 0.03, 0.4, 1, 0.07), x + ((i + 0.5) / n - 0.5) * (w + 0.3), top - 0.2, z + s * (d / 2 - 0.35)); for (let i = 0; i < m; i++) bag.add(MATTER.slab, block(1, 0.4, (d - 1.7) / m - 0.03, 0.07), x + s * (w / 2 - 0.35), top - 0.2, z + ((i + 0.5) / m - 0.5) * (d - 1.7)); } }
-  else bag.add(MATTER.slab, block(w + 0.3, 0.4, d + 0.3, 0.08), x, top - 0.2, z);
+  if (Math.min(w, d) > 8) { bag.add(MATTER.slab, ledger(w - 1.7, 0.4, d - 1.7, r), x, top - 0.2, z); for (const s of [-1, 1]) { const n = Math.round(w / 2.2), m = Math.round((d - 1.7) / 2.2); for (let i = 0; i < n; i++) bag.add(MATTER.slab, block((w + 0.3) / n - 0.03, 0.4, 1, 0.07), x + ((i + 0.5) / n - 0.5) * (w + 0.3), top - 0.2, z + s * (d / 2 - 0.35)); for (let i = 0; i < m; i++) bag.add(MATTER.slab, block(1, 0.4, (d - 1.7) / m - 0.03, 0.07), x + s * (w / 2 - 0.35), top - 0.2, z + ((i + 0.5) / m - 0.5) * (d - 1.7)); } }
+  else bag.add(MATTER.slab, ledger(w + 0.3, 0.4, d + 0.3, r), x, top - 0.2, z);
   bag.add(T, block(w, 0.16, d, 0.05), x, top - 0.48, z); rim(bag, b);
   bag.add(EMBER, block(w - 0.7, 0.66, d - 0.7), x, top - 0.86, z, 0, false);
   sides(b, 1.9, 0.4, (px, pz) => bag.add(T, block(0.34, 0.62, 0.34, 0.04), x + (px - x) * 0.93, top - 0.86, z + (pz - z) * 0.93));
@@ -69,7 +70,7 @@ function chest(bag: Bag, b: Box, r: () => number) {
   // Uprights, each a slab of its own, on a plinth, with a moulding under the lid.
   const n = Math.max(2, Math.round(len / 1.7)), one = len / n; for (let i = 0; i < n; i++) at(T, (i + 0.5) * one - len / 2, y0 + tall / 2 - 0.01, one - 0.035, tall - 0.02, deep - 0.24 - r() * 0.06, 0.05); at(MATTER.tomb, 0, y0 + 0.1, len, 0.2, deep - 0.04, 0.05); if (tall > 1) { at(MATTER.tomb, 0, b.top - lid - 0.1, len - 0.06, 0.16, deep - 0.1, 0.05); for (let i = 0; i <= n; i++) at(MATTER.tomb, Math.max(-len / 2 + 0.17, Math.min(len / 2 - 0.17, i * one - len / 2)), y0 + tall / 2, 0.3, tall - 0.2, deep - 0.08, 0.06); }
   // The lid, broken in two to four, no piece quite true to the next.
-  let o = -len / 2; const parts = Math.max(2, Math.round(len / 3)); for (let i = 0; i < parts; i++) { const l = i === parts - 1 ? len / 2 - o : len / parts * (0.75 + r() * 0.5), gapOf = 0.05 + r() * 0.09; at(T, o + l / 2, b.top - lid / 2 - r() * 0.02, l - gapOf, lid, deep, 0.07, 0, (r() - 0.5) * 0.02); o += l; }
+  let o = -len / 2; const parts = Math.max(2, Math.round(len / 3)); for (let i = 0; i < parts; i++) { const l = i === parts - 1 ? len / 2 - o : len / parts * (0.75 + r() * 0.5), gapOf = 0.05 + r() * 0.09; bag.add(T, ledger(wide ? l - gapOf : deep, lid, wide ? deep : l - gapOf, r, 2.6), b.x + (wide ? o + l / 2 : 0), b.top - lid / 2 - r() * 0.012, b.z + (wide ? 0 : o + l / 2), (r() - 0.5) * 0.02); o += l; }
 }
 
 function iron(bag: Bag, b: Box, r: () => number) {
@@ -92,7 +93,7 @@ export function lids(): Object3D {
   const g = new Group(), parts = PLAN.movers.map((m, i) => {
     const s = PLAN.solids.find(q => q.id === m.solid)!, up = Math.max(...m.path.map(p => p.y)), b = boxOf(s), o = new Group(), bag = new Bag();
     if (b.h < 3) { // a lid adrift: it hangs in the air on its own fire
-      const t = b.top + up; bag.add(MATTER.slab, block(b.w, 0.5, b.d, 0.1), b.x, t - 0.25, b.z); bag.add(EMBER, block(b.w - 0.8, 0.3, b.d - 0.8, 0.02), b.x, t - 0.6, b.z, 0, false); bag.add(MATTER.tomb, block(b.w - 0.5, 0.5, b.d - 0.5, 0.15), b.x, t - 0.95, b.z); rim(bag, { ...b, top: t });
+      const t = b.top + up; bag.add(MATTER.slab, ledger(b.w, 0.5, b.d, rng(i * 97 + 3)), b.x, t - 0.25, b.z); bag.add(EMBER, block(b.w - 0.8, 0.3, b.d - 0.8, 0.02), b.x, t - 0.6, b.z, 0, false); bag.add(MATTER.tomb, block(b.w - 0.5, 0.5, b.d - 0.5, 0.15), b.x, t - 0.95, b.z); rim(bag, { ...b, top: t });
     } else tomb(bag, { ...b, top: b.top + up }, rng(i * 97 + 3));
     bag.fuse(o, TRAVEL, GHOST); g.add(o); return { id: m.id, o, c: { ...s.c }, up };
   });
@@ -119,6 +120,8 @@ export function sight(): Object3D {
   }) satisfies Tick;
   return g;
 }
+/** What stands behind the scanned rock of a bank (rock.ts): its flat top, and something dark within, so that nothing shows through. */
+export function bank(bag: Bag, x: number, top: number, z: number, w: number, h: number, d: number) { bag.add(MATTER.crag, block(w - 0.24, 0.3, d - 0.24, 0.1), x, top - 0.15, z); bag.add(MATTER.crag, block(w - 1.3, h, d - 1.3, 0.2), x, top - 0.2 - h / 2, z); }
 /** Every solid of the level, drawn once, as the city it stands for. */
 export function city(): Object3D {
   const g = new Group(), bag = new Bag();
@@ -126,25 +129,26 @@ export function city(): Object3D {
     if (MOVING.has(s.id)) return;
     const b = boxOf(s), r = rng(i * 131 + 7), look = LOOK.get(s.id);
     switch (look) {
-      case 'lid': if (b.h < 3) { bag.add(MATTER.slab, block(b.w, b.h, b.d, 0.1), b.x, b.top - b.h / 2, b.z); rim(bag, b, 0.2); for (const e of [-1, 1]) if (b.d > 10) bag.add(MATTER.tomb, block(b.w + 0.5, 0.5, 0.6, 0.08), b.x, b.top - b.h - 0.2, b.z + e * b.d * 0.3); } else tomb(bag, b, r); break;
+      case 'lid': if (b.h < 3) { bag.add(MATTER.slab, ledger(b.w, 0.4, b.d, r), b.x, b.top - 0.2, b.z); if (b.h > 0.45) bag.add(MATTER.slab, block(b.w - 0.1, b.h - 0.38, b.d - 0.1, 0.05), b.x, b.top - (b.h + 0.38) / 2, b.z); rim(bag, b, 0.2); for (const e of [-1, 1]) if (b.d > 10) bag.add(MATTER.tomb, block(b.w + 0.5, 0.5, 0.6, 0.08), b.x, b.top - b.h - 0.2, b.z + e * b.d * 0.3); } else tomb(bag, b, r); break;
       case 'stack': rampart(bag, b, r); break;
       case 'unseen': case 'court': break; // court.ts draws those
       case 'plinth': bag.add(MATTER.slab, block(b.w, b.h, b.d, 0.15), b.x, b.top - b.h / 2, b.z); bag.add(MATTER.slab, block(b.w + 0.4, 0.4, b.d + 0.4, 0.1), b.x, b.top - b.h + 0.3, b.z); break;
-      case 'tomb': if (s.climb) { rampart(bag, { ...b, top: b.top - 0.4, h: b.h - 0.4 }, r); bag.add(MATTER.road, block(b.w + 0.3, 0.4, b.d + 0.3, 0.08), b.x, b.top - 0.2, b.z); rim(bag, b); } else chest(bag, b, r); break;
+      case 'tomb': if (s.climb) { rampart(bag, { ...b, top: b.top - 0.4, h: b.h - 0.4 }, r); bag.add(MATTER.slab, ledger(b.w + 0.3, 0.4, b.d + 0.3, r), b.x, b.top - 0.2, b.z); rim(bag, b); } else chest(bag, b, r); break;
       case 'grave': chest(bag, b, r); break;
       case 'great': great(bag, b); break;
       case 'iron': iron(bag, b, r); break;
       case 'house': house(bag, b, r); break;
-      case 'crag': bag.add(MATTER.crag, cliff(b.w, b.h, b.d, i), b.x, b.top, b.z); break;
-      default: bag.add(look === 'ash' ? MATTER.crag : MATTER.road, look === 'ash' ? cliff(b.w, b.h, b.d, i) : block(b.w, b.h, b.d, 0.12), b.x, look === 'ash' ? b.top : b.top - b.h / 2, b.z);
+      case 'crag': case 'ash': bank(bag, b.x, b.top, b.z, b.w, b.h, b.d); break;
+      default: bag.add(MATTER.road, block(b.w, b.h, b.d, 0.12), b.x, b.top - b.h / 2, b.z);
     }
   });
   // "Great rocks broken in a circle" (11.2), and fallen stone along the foot of the wall. All of it off the playable footprint.
-  const r = rng(11); for (let i = 0; i < 26; i++) { const a = (i % 2 ? 1 : -1) * (0.95 + Math.floor(i / 2) / 12 * 1.35), q = 22 + r() * 7; // north and south only: the way in and the way down stay open
-    bag.add(MATTER.crag, boulder(3 + r() * 4.5, i, 3), -238 + Math.cos(a) * q * 0.95, -9 + r() * 5, -279 + Math.sin(a) * q); }
+  const r = rng(11), fallen: Fallen[] = []; for (let i = 0; i < 26; i++) { const a = (i % 2 ? 1 : -1) * (0.95 + Math.floor(i / 2) / 12 * 1.35), q = 22 + r() * 7; // north and south only: the way in and the way down stay open
+    fallen.push({ r: 3 + r() * 4.5, x: -238 + Math.cos(a) * q * 0.95, y: -9 + r() * 5, z: -279 + Math.sin(a) * q }); }
+  const heap = broken(fallen, 12, true); if (heap) g.add(heap); else fallen.forEach((f, i) => bag.add(MATTER.crag, boulder(f.r, i, 3), f.x, f.y, f.z));
   // Lamp-stones down the crag: each stands on the next step and shows over the edge of the one before.
   for (const [x, y, z] of [[-255.5, -3, -286.5], [-263.5, -6.5, -272.5], [-272, -9.5, -284.8]]) { bag.add(MATTER.slab, block(0.9, 6.4, 0.9, 0.14), x, y + 3.2, z); bag.add(EMBER, block(0.94, 1.3, 0.4, 0.03), x, y + 5.4, z, 0, false); bag.add(EMBER, block(0.4, 1.3, 0.94, 0.03), x, y + 5.4, z, 0, false); bag.add(MATTER.slab, block(1.3, 0.3, 1.3, 0.08), x, y + 6.5, z); }
-  bag.fuse(g, FUSED, GHOST); return g;
+  bag.fuse(g, FUSED, GHOST); const cliffs = rock(); g.add(cliffs); g.userData.ready = cliffs.userData.ready; g.userData.tick = cliffs.userData.tick; return g;
 }
 function great(bag: Bag, b: Box) {
   const T = MATTER.slab, y0 = b.top - b.h; bag.add(T, block(b.w + 1.6, 0.4, b.d + 1.2, 0.1), b.x, y0 + 0.2, b.z);

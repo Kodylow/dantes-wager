@@ -45,12 +45,12 @@ export const LAND = { x: -345, z: -450, w: 450, d: 500, top: 3, map: null as any
 LAND.map = texture(spare(0, 255, 0, 255, true)); // eslint-disable-line
 const onLand = (q: any) => q.sub(vec2(LAND.x, LAND.z)).div(vec2(LAND.w, LAND.d));
 
-/** The court's own scans, shared and never copied: rubble walls, flagstones, dressed stone. */
-const SCANS = { wall: 9, floor: 3.6, stone: 2.6 } as const; type ScanName = keyof typeof SCANS;
+/** The court's own scans, shared and never copied: rubble walls, flagstones, dressed stone; and the worn stone of the statues, which has no cracks in it, for slabs whose cracks are real. */
+const SCANS = { wall: 9, floor: 3.6, stone: 2.6, marble: 2.9 } as const; type ScanName = keyof typeof SCANS;
 const scans = Object.fromEntries(Object.keys(SCANS).map(k => [k, { c: texture(spare(110, 105, 105)), n: texture(spare(128, 128, 217)) }])) as unknown as Record<ScanName, { c: any; n: any }>;
 let asked: Promise<unknown> | null = null;
 export function loadStone(): Promise<unknown> {
-  const l = new TextureLoader(), get = async (f: string, to: any, srgb: boolean) => { try { const t = await l.loadAsync(`assets/places/arena/${f}.webp`); t.flipY = false; if (srgb) t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; to.value = t; } catch (e) { console.error(`${f} could not be fetched`, e); } };
+  const l = new TextureLoader(), get = async (f: string, to: any, srgb: boolean) => { try { const t = await l.loadAsync(`assets/${f.startsWith('marble') ? 'skins' : 'places/arena'}/${f}.webp`); t.flipY = false; if (srgb) t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; to.value = t; } catch (e) { console.error(`${f} could not be fetched`, e); } };
   return asked ??= Promise.all((Object.keys(SCANS) as ScanName[]).flatMap(k => [get(`${k}-c`, scans[k].c, true), get(`${k}-n`, scans[k].n, false)]));
 }
 interface Clad { side: ScanName; top: ScanName; tint: number; light?: number; deep?: number; size?: number; rough?: number; metal?: number; /** Firelight caught from the plain below. */ warm?: number; travels?: boolean; /** Tint, depth and scale come with each corner (`tStuff`, `tTint`), so that stones of several kinds are drawn as one. */ fused?: boolean }
@@ -61,13 +61,18 @@ function clad(o: Clad): MeshStandardNodeMaterial {
   const s = (t: any): any => t.xy.mul(2).sub(1), n1: any = S.n.sample(U1), n2: any = S.n.sample(U2), n3: any = F.n.sample(U3), a1 = s(n1), a2 = s(n2), a3 = s(n3);
   const g = vec3(0, a1.y, a1.x).mul(k.x).add(vec3(a2.x, a2.y, 0).mul(k.z)).add(vec3(a3.x, 0, a3.y.negate()).mul(k.y)).mul(stuff ? stuff.x : o.deep ?? 1.25), nw: any = N.add(g.sub(N.mul(dot(g, N)))).normalize();
   // A second, larger reading of the same wall hides where the first repeats.
-  const c1 = S.c.sample(U1).rgb.mul(k.x).add(S.c.sample(U2).rgb.mul(k.z)), c2 = S.c.sample(U1.mul(0.41).add(0.13)).rgb.mul(k.x).add(S.c.sample(U2.mul(0.41).add(0.71)).rgb.mul(k.z)), top = F.c.sample(U3).rgb.mul(k.y).mul(1.15), base: any = mix(c1, c1.mul(c2).mul(5.5), smoothstep(0.35, 0.65, slow)).add(top);
+  const c1 = S.c.sample(U1).rgb.mul(k.x).add(S.c.sample(U2).rgb.mul(k.z)), c2 = S.c.sample(U1.mul(0.41).add(0.13)).rgb.mul(k.x).add(S.c.sample(U2.mul(0.41).add(0.71)).rgb.mul(k.z)), top: any = (o.top === 'marble' ? F.c.sample(U3).rgb.mul(F.c.sample(U3.mul(0.23).add(0.31)).rgb).mul(vec3(3.5, 2.85, 2.35)) : F.c.sample(U3).rgb.mul(1.15)).mul(k.y), base: any = mix(c1, c1.mul(c2).mul(5.5), smoothstep(0.35, 0.65, slow)).add(top);
   const soot = smoothstep(FIRE_Y - 2, FIRE_Y + 13, w.y).mul(0.6).add(0.4), runs = smoothstep(0.72, 0.42, broad).mul(k.y.oneMinus()).mul(0.42), dust = k.y.mul(smoothstep(0.45, 0.8, slow)).mul(0.4), col: any = mix(base.mul(o.fused ? varying(attribute('tTint', 'vec3')) as any : rgb(o.tint).mul(o.light ?? 1)).mul(1.9).mul(slow.mul(0.5).add(0.72)).mul(soot).mul(float(1).sub(runs)), vec3(0.23, 0.215, 0.205), dust);
   const lit: any = LAND.map.sample(onLand(w.xz.add(N.xz.mul(2.5)))).level(3), h: any = w.y.sub(FIRE_Y + 1.5).max(0), warm: any = lit.x.mul(lit.x).mul(LAND.top).mul(h.mul(-0.21).exp()).mul(float(0.62).sub(nw.y.mul(0.5)));
   const r = n1.z.mul(k.x).add(n2.z.mul(k.z)).add(n3.z.mul(k.y)); m.colorNode = col; m.metalness = o.metal ?? 0; m.roughnessNode = (o.rough ? mix(float(o.rough), r, 0.5) : r) as never; m.normalNode = (cameraViewMatrix as any).mul(vec4(nw, 0)).xyz.normalize();
   const flicker = sin(U.fire.mul(6.1).add(w.x.mul(0.3))).mul(0.08).add(1); m.emissiveNode = col.mul(vec3(1, 0.3, 0.055)).mul(warm).mul((o.warm ?? 1) * 3.4).mul(flicker).mul(float(1).sub(U.still.mul(0.6))).mul(alive(w.x)); return m;
 }
-const TOMB: Clad = { side: 'stone', top: 'stone', tint: 0xd8cabb }, SLAB: Clad = { side: 'stone', top: 'stone', tint: 0xcfc6c0, light: 0.9 };
+/** Lets a bought-in stone catch the firelight from the plain, as `clad` does. */
+export function warmed(m: MeshStandardNodeMaterial, by = 1) {
+  const w: any = positionWorld, N: any = normalWorld, lit: any = LAND.map.sample(onLand(w.xz.add(normalWorldGeometry.xz.mul(2.5)))).level(3), up: any = w.y.sub(FIRE_Y + 1.5).max(0);
+  m.emissiveNode = (m.colorNode as any).mul(vec3(1, 0.3, 0.055)).mul(lit.x.mul(lit.x).mul(LAND.top).mul(up.mul(-0.21).exp()).mul(float(0.62).sub(N.y.mul(0.5)))).mul(by * 3.4).mul(float(1).sub(U.still.mul(0.6))).mul(alive(w.x)); m.needsUpdate = true;
+}
+const TOMB: Clad = { side: 'stone', top: 'marble', tint: 0xd8cabb }, SLAB: Clad = { side: 'stone', top: 'marble', tint: 0xcfc6c0, light: 0.9 };
 const CLIMB: Clad = { side: 'wall', top: 'floor', tint: 0xe6d6c2, light: 1.05, deep: 1.5 }, ROAD: Clad = { side: 'wall', top: 'floor', tint: 0xb9b1b0, deep: 1.4 }, IRON: Clad = { side: 'wall', top: 'floor', tint: 0x9a9298, light: 0.8, deep: 1.5, size: 11 };
 export const MATTER = {
   tomb: clad(TOMB),

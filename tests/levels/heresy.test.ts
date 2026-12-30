@@ -1,4 +1,6 @@
 import { nearest, ROOM } from '../../src/render/props/heresy/room.ts';
+import { rng } from '../../src/sim/math.ts';
+import { ledger } from '../../src/render/props/heresy/geo.ts';
 import { describe, expect, it } from 'vitest';
 import heresy from '../../src/levels/heresy.ts';
 import { Bot, EXPERT, play } from '../../src/bot/bot.ts';
@@ -120,5 +122,15 @@ describe('the burning tombs', () => {
   it('leaves room among the flames for his braziers, his powers and the fire Farinata rises in', () => {
     const lit = Array.from({ length: 1500 }, (_, i) => ({ at: { x: (i % 40) * 3 - 60, y: -12, z: Math.floor(i / 40) * -3 }, f: { power: 0, great: false }, full: 0.9, great: i % 8 === 0, d: 0 }));
     for (const P of [{ x: 0, y: 2, z: -50 }, { x: -60, y: -12, z: 0 }]) { nearest(lit, P); const on = lit.filter(q => q.f.power > 0); expect(on.length).toBeGreaterThan(80); expect(on.reduce((n, q) => n + (q.f.great ? 4 : 1), 0)).toBeLessThanOrEqual(ROOM); }
+  });
+});
+describe('a slab broken into plates', () => {
+  it('has its top where he stands, keeps within its edges, and leaves no hole a foot could go through', () => {
+    for (let k = 0; k < 40; k++) {
+      const w = 2 + (k % 8) * 1.4, d = 2 + (k % 5) * 2.1, h = 0.4, g = ledger(w, h, d, rng(k * 31 + 1)), p = g.getAttribute('position'), n = g.getAttribute('normal'), ix = g.index!; let flat = 0, low = 0;
+      for (let i = 0; i < p.count; i++) { expect(p.getY(i)).toBeLessThanOrEqual(h / 2 + 1e-6); expect(Math.abs(p.getX(i))).toBeLessThanOrEqual(w / 2 + 1e-4); expect(Math.abs(p.getZ(i))).toBeLessThanOrEqual(d / 2 + 1e-4); expect(Number.isFinite(n.getX(i) + n.getY(i) + n.getZ(i))).toBe(true); }
+      for (let i = 0; i < ix.count; i += 3) { const [a, b, c] = [0, 1, 2].map(q => ix.getX(i + q)); if ([a, b, c].some(q => n.getY(q) < 0.99)) continue; const up = (p.getZ(b) - p.getZ(a)) * (p.getX(c) - p.getX(a)) - (p.getX(b) - p.getX(a)) * (p.getZ(c) - p.getZ(a)); expect(up).toBeGreaterThan(-1e-6); flat += up / 2; low = Math.min(low, p.getY(a) - h / 2); }
+      expect(flat / (w * d)).toBeGreaterThan(0.72); expect(low).toBeGreaterThan(-0.05);
+    }
   });
 });
