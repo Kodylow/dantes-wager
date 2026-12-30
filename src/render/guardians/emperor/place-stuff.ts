@@ -1,4 +1,5 @@
-import { DataTexture, MeshStandardNodeMaterial, NoColorSpace, RepeatWrapping, TextureLoader, Vector3, Vector4, type Texture } from 'three/webgpu';
+import { MeshStandardNodeMaterial, NoColorSpace, RepeatWrapping, TextureLoader, Vector3, Vector4, type Texture } from 'three/webgpu';
+import { spare } from '../../spare.ts';
 import { mx_noise_float } from '../../noise.ts';
 import { loadScans, readScan } from '../../skins/scans.ts';
 import { h11, Marks, Mason, put, rock, T, turn, V, wob, type Q } from '../asterion/place-stuff.ts';
@@ -16,8 +17,8 @@ export const ragged = (t: number) => 1 + 0.1 * Math.sin(3 * t + 1) + 0.06 * Math
 const inside = (p: Q): Q => { const q = p.sub(vec2(HOLE.x, HOLE.z)).div(vec2(HOLE.a, HOLE.b)), t = atan(q.y, q.x), w = sin(t.mul(3).add(1)).mul(0.1).add(sin(t.mul(7)).mul(0.06)).add(sin(t.mul(17).add(2)).mul(0.035)).add(sin(t.mul(41)).mul(0.02)).add(1); return torn.mul(w).sub(length(q)); };
 
 // ---- pictures shared with the level: cracks in ice, slopes of snow, the shapes of the dead ----
-const grey = () => { const t = new DataTexture(new Uint8Array([60, 60, 60, 255]), 1, 1); t.needsUpdate = true; return t; }, pics = new Map<string, Q>();
-const pic = (name: string): Q => { let q = pics.get(name); if (!q) { q = texture(grey()) as Q; pics.set(name, q); const n = q; new TextureLoader().loadAsync(`assets/places/dis/${name}.webp`).then((t: Texture) => { t.colorSpace = NoColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; n.value = t; }).catch(e => console.error('missing picture', name, e)); } return q; };
+const pics = new Map<string, Q>();
+const pic = (name: string): Q => { let q = pics.get(name); if (!q) { q = texture(spare(60, 60, 60)) as Q; pics.set(name, q); const n = q; new TextureLoader().loadAsync(`assets/places/dis/${name}.webp`).then((t: Texture) => { t.colorSpace = NoColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; n.value = t; }).catch(e => console.error('missing picture', name, e)); } return q; };
 
 /** The key of the hour, which the place turns to by itself: what the depth of the ice is steeped in, what lies white, the air the far walls stand in, and the light that comes from him, with how strong it is. */
 export const tone = { deep: uniform(new Vector3(0.7, 0.85, 1)) as Q, white: uniform(new Vector3(0.8, 0.86, 0.93)) as Q, air: uniform(new Vector3(0.03, 0.045, 0.06)) as Q, /** Light that has soaked into the ice and turned it to milk. */ milk: uniform(new Vector3(0, 0, 0)) as Q, /** How far its blue has gone to bone, 0 to 1. */ bleach: uniform(0) as Q, heart: uniform(new Vector3(0, 0, 0)) as Q, /** Where that light is, metres up. */ high: uniform(70) as Q };

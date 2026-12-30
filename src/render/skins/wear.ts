@@ -1,4 +1,5 @@
-import { BufferAttribute, DataTexture, RepeatWrapping, type BufferGeometry, TextureLoader } from 'three/webgpu';
+import { BufferAttribute, RepeatWrapping, type BufferGeometry, TextureLoader } from 'three/webgpu';
+import { spare } from '../spare.ts';
 import * as TSL from 'three/tsl';
 import { bare, wearing } from '../without.ts';
 // TSL's published types do not follow long chains; see post/nodes.ts.
@@ -34,7 +35,7 @@ export function bakeWear(g: BufferGeometry, reach = 0.35): BufferGeometry {
   const was = g.getAttribute('wear'), out = new Uint8Array(p.count * 4); for (let i = 0; i < p.count; i++) { const q = id[i]!, k = sum[q] ? bend[q]! / sum[q]! / reach : 0; out[i * 4] = Math.round(255 * Math.min(1, Math.max(0, -k))); out[i * 4 + 1] = Math.round(255 * Math.min(1, Math.max(0, k))); out[i * 4 + 2] = was ? Math.round(255 * was.getZ(i)) : 255; }
   g.setAttribute('wear', new BufferAttribute(out, 4, true)); return g;
 }
-const fine = texture((() => { const t = new DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); t.needsUpdate = true; return t; })()) as N; let asked: Promise<void> | null = null;
+const fine = texture(spare(128, 128, 128)) as N; let asked: Promise<void> | null = null;
 export const fetchScratches = (): Promise<void> => asked ??= new TextureLoader().loadAsync('assets/skins/scratch.webp').then(t => { t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; fine.value = t; }, e => { console.error('the scratches could not be fetched', e); });
 /** Fine scratches and pits on the plane `p` in metres, gone eight metres from the eye: slope to add, and change of roughness. One read. */
 export function scratches(p: N, size = 0.31): { slope: N; rough: N } {
