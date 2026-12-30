@@ -12,7 +12,7 @@ import { newId, Post, type Note, type Pictures, type Shelf, type Store } from '.
 import { attic } from './notes/attic.ts';
 import { NotePad } from './ui/note.ts';
 import { codeName } from './ui/input.ts';
-import { readSave, writeSave } from './save.ts';
+import { readKnown, readSave, writeKnown, writeSave } from './save.ts';
 import { loadPrefs, savePrefs, type Prefs } from './ui/prefs.ts';
 
 const q = new URLSearchParams(location.search), test = q.has('test'), ui = document.getElementById('ui')!, view = document.getElementById('view') as HTMLCanvasElement;
@@ -83,7 +83,8 @@ const host: Host = {
 };
 /** The page is painted black before the work of building a level holds up the browser. */
 function begin(id: string, kept: unknown = null) {
-  reaching = !test; g.saves = !test; if (!kept && g.id === id && g.sim?.tick === 0 && !g.resumed && !g.opening) { play(); return; } // it lies open already, untouched
+  reaching = !test; g.saves = !test; const anew = g.saves && id === ORDER[0] && !kept, met = anew && readKnown().met.length > 0; if (anew) writeKnown(null); // a new story: nobody has been met
+  if (!kept && !met && g.id === id && g.sim?.tick === 0 && !g.resumed && !g.opening) { play(); return; } // it lies open already, untouched
   menus.close(); hud.halted = true; g.audio.start(); grab(); hud.cover(true, 'Descending'); setTimeout(async () => { await g.load(id, 1, kept); hud.cover(false); play(false); }, 60);
 }
 /** Loads a canto where the story left it, if this is the one it stands in. */

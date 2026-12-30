@@ -709,6 +709,14 @@
     "author": "Inferno",
     "source": "tools/assets/grown.py",
     "licence": "ours",
-    "changed": "Drawn from our own words with Z-Image-Turbo (Apache-2.0), made into a figure with TRELLIS.2 (MIT), then closed and thinned by our own code."
+    "changed": "Drawn from our own words with FLUX.2 klein 4B (Apache-2.0), made into a figure with TRELLIS.2 (MIT), then closed and thinned by our own code."
+  },
+  {
+    "file": "places/styx/fallen.glb",
+    "title": "Three of the fallen, for the gate of Dis",
+    "author": "Inferno",
+    "source": "tools/assets/grown.py",
+    "licence": "ours",
+    "changed": "Two drawn from our own words with Z-Image-Turbo and the crouching one with FLUX.2 klein 4B (both Apache-2.0), made into figures with TRELLIS.2 (MIT), then thinned and given the grey of ash by our own code."
   }
 ]

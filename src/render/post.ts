@@ -117,14 +117,14 @@ export class Post {
 
       const l = () => luma(y);
       // Sullen: the colour goes out of the world, less so on figures.
-      y.assign(mix(y, vec3(0.93, 1.0, 1.08).mul(l()), u.sullen.mul(mix(0.85, 0.5, body)))); y.mulAssign(float(1).sub(u.sullen.mul(0.1)));
+      y.assign(mix(y, vec3(0.93, 1.0, 1.08).mul(l()), u.sullen.mul(mix(0.26, 0.12, body)) /* a chill, not a grey picture: that read as a fault */)); y.mulAssign(float(1).sub(u.sullen.mul(0.06)));
       // Righteous: ember light catches the cut lines at the rim of the page.
       const rim = smoothstep(0.42, 1.0, r).toVar(); y.addAssign(vec3(1.0, 0.5, 0.16).mul(u.righteous).mul(rim).mul(float(0.008).add(float(1).sub(cut.x).mul(solid).mul(0.035)).add(l().mul(0.6))));
       // Wrath: the edges close to red-black. The middle, where the fight is, gains contrast; foes at the edge keep their shape.
       const shut = smoothstep(0.34, 0.86, r.add(u.pulse.mul(0.03))).mul(u.wrath).mul(mix(1, 0.6, body)).toVar();
       y.assign(mix(y, vec3(0.62, 0.035, 0.02).mul(l().mul(0.55).add(float(1).sub(cut.x).mul(solid).mul(0.02))), shut)); y.mulAssign(mix(vec3(1), vec3(1.18, 0.95, 0.9), u.wrath.mul(float(1).sub(shut))));
       // Injury: a red blow from the edges, then a heartbeat while health is low.
-      const wound = u.hurt.mul(0.75).add(u.low.mul(float(0.3).add(u.pulse.mul(0.25)))).clamp(0, 1).mul(smoothstep(0.38, 1.0, r)).toVar();
+      const wound = u.hurt.mul(0.3).add(u.low.mul(float(0.3).add(u.pulse.mul(0.25)))).clamp(0, 1).mul(smoothstep(0.38, 1.0, r)).toVar();
       y.assign(mix(y, mix(y, vec3(l()), 0.5), u.low.mul(0.6))); y.assign(mix(y, vec3(0.42, 0.012, 0.01).mul(l().add(0.35)), wound));
       y.assign(mix(y, vec3(l().mul(0.35)), u.dead.mul(0.85)));
       y.mulAssign(float(1).sub(smoothstep(0.45, 1.1, r).mul(0.42)));

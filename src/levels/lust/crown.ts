@@ -14,9 +14,9 @@ export function crown(p: Plan, X: number, Z: number) {
   foe('crown1', 'crown', -2, 3); for (let i = 1; i < 4; i++) foe(`carried${i}`, 'crown', i * 2 - 4, 0, carried);
   for (const i of [1, 2]) foe(`clasped${i}`, 'pair', i * 2 - 3, 2, { breed: 'clasped', pair: 'two', nests: [FLOORS[2]!, FLOORS[1]!].map(f => at(X + f[1], f[2], Z + f[3])) }); for (const i of [4, 5, 6]) foe(`carried${i}`, 'pair', i * 2 - 10, -1, carried);
   enemies.push({ id: 'brute', kind: 'brute', p: at(X - 3, 4, Z + 2), yaw: -0.8, group: 'brute', dormant: true, breed: 'hurler' }); for (const i of [7, 8, 9]) foe(`carried${i}`, 'brute', i * 2 - 16, -1, carried);
-  p.strikes.push({ id: 'sky', every: 5.4, warn: 1.2, radius: 2.4, damage: 16, zone: zone(X, 6, Z, 26, 8, 26) });
+  p.strikes.push({ id: 'sky', every: 5.4, warn: 1.2, radius: 2.4, damage: 16, all: true, zone: zone(X, 6, Z, 26, 8, 26) });
   triggers.push(
     { id: 'pair-in', cleared: 'crown', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'pair' }, { do: 'switch', id: 'rise2', on: true }] },
-    { id: 'brute-in', cleared: 'pair', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'brute' }, { do: 'strikes', id: 'sky', on: true }, { do: 'hint', text: 'He throws them. Throw them back' }] },
+    { id: 'brute-in', cleared: 'pair', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'brute' }, { do: 'strikes', id: 'sky', on: true }, { do: 'hint', text: 'He throws them. Throw them back. The lightning strikes him too' }] },
     { id: 'brute-out', cleared: 'brute', actions: [{ do: 'strikes', id: 'sky', on: false }, { do: 'switch', id: 'rise1', on: false }, { do: 'switch', id: 'rise2', on: false }, { do: 'switch', id: 'mouth', on: true }, { do: 'switch', id: 'rungs4', on: true }, { do: 'hint', text: 'Stone has risen beside the keep. Climb' }, { do: 'checkpoint' }, { do: 'heal' }] });
 }
