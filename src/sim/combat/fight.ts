@@ -259,7 +259,7 @@ export class Fight {
   /** It springs out of reach and is whole again. */
   private slip(o: Enemy, f: { x: number; z: number }) { o.state = 'chase'; o.taken = 0; o.guard = T.guard.hits; this.drive(o, f, 2.4); }
   /** Its blow is over before its time. */
-  cease(e: Enemy) { const m = actOf(e); if (m?.hits[e.act!.n]) this.s.emit({ t: 'cease', p: { ...e.p }, by: e.id, move: e.act!.id }); e.act = null; e.struck = false; e.trod = []; }
+  private cease(e: Enemy) { const m = actOf(e); if (m?.hits[e.act!.n]) this.s.emit({ t: 'cease', p: { ...e.p }, by: e.id, move: e.act!.id }); e.act = null; e.struck = false; e.trod = []; }
   shatter(o: Enemy) { this.cease(o); o.state = 'broken'; o.t = T.broken; o.poise = 0; this.s.emit({ t: 'broken', p: { ...o.p }, target: o.id });
     // Nearly spent, it goes down on its knees and waits for the sentence.
     if (o.hp <= (o.rival?.full ?? T.enemy[o.spawn.kind].hp) * T.kneel.weak && o.spawn.kind !== 'hound' && o.p.y < this.floor(o) + 0.2) { o.state = 'kneel'; o.t = T.kneel.secs; o.mercy = 0; this.s.emit({ t: 'kneel', p: { ...o.p }, target: o.id }); } }

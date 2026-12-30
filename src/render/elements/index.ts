@@ -10,7 +10,6 @@ import { CastArt, view, type Hands, type Shown } from './casts.ts';
 import { Blaze } from './fire.ts';
 import { breeze, clock, tread } from './ground.ts';
 import { offscreen } from './gpu.ts';
-import { Floes } from './floes.ts';
 import { Haze, type Shimmer } from './haze.ts';
 import { type Hearth, Hearths } from './hearth.ts';
 import { SHOW } from '../fight/execution.ts';
@@ -40,19 +39,15 @@ export class Elements {
   readonly fires: Fire[] = []; private scene: Scene; private r: WebGPURenderer; private hearths: Hearths; private art = new CastArt(); private loose = new MatterArt(this.art); private dooms: DoomArt; private none: Shown[] = [];
   /** The camera that will take the picture. */ eye: PerspectiveCamera | null = null;
   /** Casts to draw when the sim has none of its own yet: for previews. */ show: Shown[] | null = null;
-  private hands: Hands; private blaze: Blaze | null; private turf: Mesh[] = []; private marks: { o: Object3D; f: FireMark; at: Vector3; seed: number }[] = []; /** The strongest fires near the player, flickering: the stage lights them. */ readonly glow = Array.from({ length: LAMPS }, () => ({ p: { x: 0, y: -50, z: 0 }, colour: HOT, power: 0, radius: 1 })); private haze = new Haze(); private rapids: Rapids[] = []; /** A lake that breaks. */ private floes: Floes | null = null; private embers = new Embers(); private spindrift: Spindrift | null = null; private hot: Shimmer[] = []; private time = 0; private wind = new Vector3(); private stride = 1; private first = true; private burning = false; private trailed = 0; private ashen = false; private great: Object3D | null = null; private was = new Map<string, V3>();
+  private hands: Hands; private blaze: Blaze | null; private turf: Mesh[] = []; private marks: { o: Object3D; f: FireMark; at: Vector3; seed: number }[] = []; /** The strongest fires near the player, flickering: the stage lights them. */ readonly glow = Array.from({ length: LAMPS }, () => ({ p: { x: 0, y: -50, z: 0 }, colour: HOT, power: 0, radius: 1 })); private haze = new Haze(); private rapids: Rapids[] = []; private embers = new Embers(); private spindrift: Spindrift | null = null; private hot: Shimmer[] = []; private time = 0; private wind = new Vector3(); private stride = 1; private first = true; private burning = false; private trailed = 0; private ashen = false; private great: Object3D | null = null; private was = new Map<string, V3>();
   constructor(scene: Scene, sim: Sim, r: WebGPURenderer) {
     this.scene = scene; this.r = r; this.hearths = new Hearths(r);
     /* The floor itself, and not a thrown stone that lies on it: that may be gone the next moment, and what lay on it would hang. */ const bare = (x: number, z: number, y: number) => { let top = y + 1.2; for (let n = 0; n < 6; n++) { const g = sim.world.ground(x, z, top, 0.05); if (!g) return null; if (!g.s.id.startsWith('matter-')) return g.y; top = g.s.c.y - g.s.h.y + 0.05; } return null; };
     this.hands = { flame: h => this.hearths.put(h), stamp: q => field.stamp(q), lamp: (p, colour, power, radius) => this.fires.push({ p: clearOf(sim, new Vector3(p.x, p.y, p.z)), colour, power, radius, flicker: colour === 0xffdf9a ? -1 : p.x }), floor: (x, z, y) => bare(x, z, y) ?? y, under: bare };
     const q = readQuality(); this.blaze = q === 'low' ? null : new Blaze(q === 'high'); const beds: [number, number, number, number][] = [], mires = new Set<unknown>(); scene.updateMatrixWorld(true);
     scene.traverse(o => { const f = o.userData.fire as FireMark | undefined; if (f) this.marks.push({ o, f, at: o.getWorldPosition(new Vector3()), seed: (Math.sin(this.marks.length * 12.9 + 1) * 43758.5) % 1 + 1 }); if (o.userData.bed) { beds.push(o.userData.bed); if (o.userData.mire) mires.add(o.userData.bed); } if (o.userData.thin) this.turf.push(o as Mesh); });
-    const w = sim.level.mood.weather, snow = beds.length > 0; this.ashen = sim.level.place === 'arena'; /* The court's ash is kept as a second snow: it is pressed and blown off in the same way, burns away in great heat, and sifts down again over some minutes. */ if (this.ashen) field.reset({ snow: 1, snowing: 0.004, steep: 0.4 }); else if (sim.ice) field.reset({ snow: 1, snowing: 0.006, steep: 0.3, cold: 0.8, frost: 0.35 }); /* what lies on the lake is hard-blown snow a finger deep: it keeps every print and scrape */ else field.reset({ beds: w === 'snow' ? undefined : beds, snow: snow || w === 'snow' ? 1 : 0, snowing: snow || w === 'snow' ? 0.012 : 0, cold: sim.level.colds.length || w === 'snow' ? 0.8 : 0, frost: sim.level.colds.length || w === 'snow' ? 0.35 : 0, wet: w === 'storm' ? 0.6 : 0, rain: w === 'storm' ? 0.5 : 0 });
+    const w = sim.level.mood.weather, snow = beds.length > 0; this.ashen = sim.level.place === 'arena'; /* The court's ash is kept as a second snow: it is pressed and blown off in the same way, burns away in great heat, and sifts down again over some minutes. */ if (this.ashen) field.reset({ snow: 1, snowing: 0.004, steep: 0.4 }); else field.reset({ beds: w === 'snow' ? undefined : beds, snow: snow || w === 'snow' ? 1 : 0, snowing: snow || w === 'snow' ? 0.012 : 0, cold: sim.level.colds.length || w === 'snow' ? 0.8 : 0, frost: sim.level.colds.length || w === 'snow' ? 0.35 : 0, wet: w === 'storm' ? 0.6 : 0, rain: w === 'storm' ? 0.5 : 0 });
     /* Where nothing else has said so, whatever comes down there comes down in snow, or in filth. */ if (beds.length && !this.ashen) field.lie = (x, z) => { const b = beds.find(q => Math.abs(x - q[0]) < q[2] && Math.abs(z - q[1]) < q[3]); return b ? { ash: 1, water: 0, of: mires.has(b) ? 'mud' : 'snow' } : BARE; };
-    if (sim.ice) {
-      const I = sim.ice, y = I.spec.y, low = y - 0.28; field.lie = (x, z) => { const k = I.isOpen(x, z); return sim.player.p.y > y + 6 ? BARE : { ash: k ? 0 : 0.3, water: k ? 1 : 0, of: 'snow' }; };
-      this.floes = new Floes(sim, { water: (p, n, r, v, d) => this.loose.gush(p, n, r, v, low, d), mist: (p, n, r, v, k, d) => this.loose.mist(p, n, r, v, k, d), chips: (p, n, s, v) => this.art.ice.fling(p, n, s, v, y, 0.4), ripple: (p, r, k) => field.stamp({ x: p.x, z: p.z, r, ripple: k }) }); scene.add(...this.floes.objects);
-    }
     if (snow || w === 'snow') { this.spindrift = new Spindrift(); scene.add(this.spindrift.mesh); }
     this.dooms = new DoomArt(this.art, p => sim.world.ground(p.x, p.z, p.y + 0.6, 0.05)?.s.skin ?? 'rock', sim.player.p); scene.add(...this.dooms.objects);
     this.rapids = sim.matter.courses.map(c => new Rapids(c)); for (const r of this.rapids) scene.add(r.mesh);
@@ -60,7 +55,7 @@ export class Elements {
   }
   stamp(s: Stamp) { field.stamp(s); }
   event(e: SimEvent, sim: Sim) {
-    const p = e.p, P = sim.player; this.floes?.event(e);
+    const p = e.p, P = sim.player;
     if (e.t === 'matter') { this.loose.event(e.m, this.hands); return; }
     switch (e.t) {
       case 'end': case 'break': case 'join': case 'quell': if ('id' in e) this.castEvent(e.t, e.id as number); break;
@@ -85,8 +80,6 @@ export class Elements {
     this.hands.lamp({ x: o.p.x + o.f.x * go * 2, y: fy + 1, z: o.p.z + o.f.z * go * 2 }, 0xff7a2a, 60 * out, 10);
   }
   /** The dead who burn, as the horde tells it. */ burnt: readonly (V3 & { k: number })[] = [];
-  /** Where the dead struck water. */
-  fell(knocks: readonly { x: number; y: number; z: number; speed: number; handle: number; on: string }[]) { if (this.floes) for (const k of knocks) if (k.on === 'water') this.floes.fell(k, k.speed, k.handle < 0 ? 0.35 : 1, k.handle >= 0); }
   /** The states of a body, as the arsenal keeps them. */
   private ails(sim: Sim, id: string): Ailing['status'] { const a = sim.arsenal.ails.get(id); if (!a) return undefined; const out: Ailing['status'] = {}; for (const k of Object.keys({ ...a.gather, ...a.left }) as Status[]) { const n = a.amount(k); if (n > 0.01) out[k] = { k: n, t: a.left[k] ?? 0 }; } return out; }
   castEvent(t: string, id: number) { this.art.event(t, id, this.hands); }
@@ -104,13 +97,12 @@ export class Elements {
     for (const e of [{ id: 'hero', p, status: this.ails(sim, 'hero'), h: 1.8 }, ...sim.enemies.filter(e => e.state !== 'dormant').map(e => ({ id: e.id, p: e.p, status: this.ails(sim, e.id), h: e.spawn.kind === 'brute' ? 2.6 : 1.85 }))]) if (e.status) for (const [k, a] of Object.entries(e.status)) if (a && a.k > 0.01) this.art.status(e.id, e.p, e.h, k as Status, a.k, this.hands);
     this.burnt.forEach((b, i) => { this.hearths.put({ x: b.x, y: b.y, z: b.z, size: 0.95 * b.k, power: b.k, seed: 1 + (i * 0.37) % 1, high: true }); if (i % 3 === 0 && i < 9) this.hands.lamp(b, 0xff7a2a, 12 * b.k, 6); });
     this.spilt = this.spilt.filter(o => (o.t += dt) < 1.5); for (const o of this.spilt) this.sheet(o);
-    if (this.floes) { this.floes.update(sim, dt); for (const g of sim.ice!.grooves.splice(0)) { const dx = g.b.x - g.a.x, dz = g.b.z - g.a.z, l = Math.hypot(dx, dz); field.stamp({ x: (g.a.x + g.b.x) / 2, z: (g.a.z + g.b.z) / 2, r: 0.09, long: Math.max(1, l * 6), yaw: Math.atan2(dx, dz), press: 0.9, mark: 0.5 * g.deep }); } }
     this.loose.draw(sim.matter, this.hands, dt, this.wind); this.dooms.draw(sim.rites.dooms.live, sim.rites.dooms.meets.live, this.hands, dt, this.wind); this.art.end(ids, dt); this.wildfire(sim); this.hearths.end(this.burning); this.light();
     offscreen(this.r, () => { field.step(this.r, sim, Math.max(dt, 1e-4)); this.hearths.step(dt, this.wind); if (this.first) this.hearths.shoot(this.r); if (this.blaze && (star || this.first)) this.blaze.step(this.r, this.first ? 1 / 30 : dt); /* Once at the start whether or not anything burns, so that no shader is built in a fight. */ this.first = false; });
   }
   /** Legs plough snow and push water aside as they go. */
   private wade(sim: Sim, dt: number) {
-    if (this.ashen || this.floes && sim.player.p.y < sim.ice!.spec.y + 6) return; /* there each foot leaves its own print: fight/touch.ts */ this.trailed += dt; if (this.trailed < 0.05) return; const k = this.trailed; this.trailed = 0;
+    if (this.ashen) return; /* there each foot leaves its own print: fight/touch.ts */ this.trailed += dt; if (this.trailed < 0.05) return; const k = this.trailed; this.trailed = 0;
     for (const e of [{ id: '', p: sim.player.p, on: sim.player.state !== 'air' && sim.player.state !== 'dive' && sim.player.state !== 'climb' }, ...sim.enemies.filter(e => e.state !== 'dormant' && e.state !== 'dead').map(e => ({ id: e.id, p: e.p, on: true }))]) {
       const q = this.was.get(e.id), v = q ? Math.hypot(e.p.x - q.x, e.p.z - q.z) / k : 0; if (e.on && v > 0.4 && v < 30) field.stamp({ x: e.p.x, z: e.p.z, r: 0.27, long: 1 + v * k, yaw: Math.atan2(-(e.p.x - q!.x), -(e.p.z - q!.z)), press: 0.3, ripple: -0.012 * Math.min(8, v) }); this.was.set(e.id, { ...e.p });
     }
@@ -137,5 +129,5 @@ export class Elements {
     const eye = tread.value, best = this.fires.filter(f => !f.own).map(f => ({ f, k: f.power / (6 + f.p.distanceToSquared(eye)) })).sort((a, b) => b.k - a.k);
     this.glow.forEach((l, i) => { const f = best[i]?.f; if (!f) { l.power = 0; return; } const t = this.time * 9 + f.flicker * 50, wob = f.flicker < 0 ? 0 : Math.sin(t) * 0.09 + Math.sin(t * 2.3 + 1) * 0.07 + Math.sin(t * 0.41) * 0.1; l.p.x = f.p.x + Math.sin(t * 0.7) * 0.09; l.p.y = f.p.y + wob * 0.5; l.p.z = f.p.z + Math.cos(t * 0.9) * 0.09; l.colour = f.colour; /* However great the fire, it gives him no more than a brazier two steps off, or his whole robe burns out to one flat red. */ l.power = Math.min(f.power, 13 * Math.max(1, f.p.distanceToSquared(eye) - 0.6)) * (1 + wob); l.radius = f.radius; });
   }
-  dispose() { for (const r of this.rapids) r.dispose(); this.floes?.dispose(); for (const o of [...(this.floes?.objects ?? []), this.embers.mesh, ...this.rapids.map(r => r.mesh), ...(this.spindrift ? [this.spindrift.mesh] : []), ...this.hearths.meshes, ...this.art.objects, ...this.loose.objects, ...this.dooms.objects, ...(this.blaze ? [this.blaze.mesh] : [])]) this.scene.remove(o); this.dooms.dispose();  this.art.dispose(); this.loose.dispose(); this.blaze?.dispose(); this.haze.dispose(); }
+  dispose() { for (const r of this.rapids) r.dispose(); for (const o of [this.embers.mesh, ...this.rapids.map(r => r.mesh), ...(this.spindrift ? [this.spindrift.mesh] : []), ...this.hearths.meshes, ...this.art.objects, ...this.loose.objects, ...this.dooms.objects, ...(this.blaze ? [this.blaze.mesh] : [])]) this.scene.remove(o); this.dooms.dispose();  this.art.dispose(); this.loose.dispose(); this.blaze?.dispose(); this.haze.dispose(); }
 }

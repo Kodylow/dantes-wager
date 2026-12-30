@@ -78,9 +78,6 @@ export class MatterArt {
     this.art = art; const g = new CylinderGeometry(1, 0.94, 1, 11, 1).toNonIndexed(), p = g.getAttribute('position'), wob = (a: number) => 1 + 0.09 * Math.sin(a * 3 + 1) + 0.07 * Math.sin(a * 5 + 2.6); for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), w = wob(Math.atan2(z, x)); p.setXYZ(i, x * w, p.getY(i), z * w); } g.computeVertexNormals();
     this.floes = new InstancedMesh(g, crystal(), FLOES); this.floes.name = 'el:floes'; this.floes.instanceMatrix.setUsage(DynamicDrawUsage); this.floes.frustumCulled = false; this.floes.receiveShadow = this.floes.castShadow = true; this.objects = [this.water.mesh, this.vapour.mesh, this.mud.mesh, this.floes];
   }
-  /** For what breaks elsewhere: water and mist thrown up. */
-  gush(p: V3, n: number, r: number, speed: number, floor: number, d?: V3) { this.water.fling(p, n, r, speed, floor, d); }
-  mist(p: V3, n: number, r: number, speed: number, k: number, d?: V3) { this.vapour.puff(p, n, r, speed, k, 1.15, 1.6, d); }
   /** Springs that a level's own props already show. */ readonly shown = new Set<string>();
   /** Bowls of fire, and heaps that shrink as they are taken from. */
   private wells(M: Matter, H: Hands) {

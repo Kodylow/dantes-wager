@@ -8,7 +8,7 @@ import { camRight, drawn, Env, glaze, noise, ramp, strip } from './fx/env.ts';
 
 const SEG = 240, ROWS = 84, FOLLOW = 0.93, WALKERS = 1500;
 /** Levels above ground, under a real sky. */ const OPEN = new Set(['wood']);
-/** Levels too deep, or too still, for processions on the terraces. */ const EMPTY = new Set(['gym', 'cocytus', 'lake', 'dis']);
+/** Levels too deep, or too still, for processions on the terraces. */ const EMPTY = new Set(['gym', 'cocytus', 'dis']);
 /** Profile of the pit, bottom to top: radius and height. Hell is a funnel cut in steps, closed above by the vault of the earth. */
 function profile(rand: () => number) {
   const out: [number, number, number][] = [[0, -224, 0], [130, -219, 0], [250, -210, 0], [300, -196, 0]]; let r = 330, y = -190;

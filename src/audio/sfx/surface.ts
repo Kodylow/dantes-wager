@@ -6,5 +6,5 @@ const WORDS: [RegExp, Surface][] = [
 /** What a Solid.skin sounds like underfoot. Level authors invent skins freely, so match by word, then fall back to the level. */
 export function surfaceOf(skin: string | undefined, level: string): Surface {
   const s = (skin ?? 'rock').toLowerCase(); for (const [re, k] of WORDS) if (re.test(s)) return k;
-  return level === 'wood' ? 'earth' : level === 'gluttony' ? 'mud' : level === 'cocytus' || level === 'lake' ? 'ice' : 'rock';
+  return level === 'wood' ? 'earth' : level === 'gluttony' ? 'mud' : level === 'cocytus' ? 'ice' : 'rock';
 }

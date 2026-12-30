@@ -62,7 +62,7 @@ export const SCORES: Record<string, Score> = {
     song: c => { const up = invert(MOTIF), last = c.at[6]; sing(c, 'choir_o', 0.6, { deg: 14, tune: up, att: 0.35 }); c.add({ t: last + 4, d: 3, deg: c.d + 21, v: 0.55, i: 'choir_o', att: 0.5, rel: 2.5 }); if (c.n > 1) sing(c, 'choir_u', 0.5, { deg: 14, tune: up, from: 6, pan: -0.4, keep: j => j < 6 }); if (c.n > 0) sing(c, 'strings', 0.4, { deg: 7, tune: up, pan: 0.35 }); },
     pad: { i: 'choir_u', v: 0.36, oct: 7, third: true, when: n => n > 0 }, toll: c => { if (c.n < 2) return; for (let t = 0; t < 18; t += 2) if (c.r() < 0.55) c.add({ t, d: 6, deg: c.d + 14 + pick(c.r, t < 6 ? [0, 2, 4] : t < 10 ? [0, 2, 5] : t < 12 ? [0, 3, 5] : [0, 4, 7]), v: 0.15 + 0.1 * c.q(), i: t % 6 ? c.q() < 0.6 ? 'harp' : 'glass' : 'bell_major', pan: c.q() - 0.5, l: 'toll' }); } },
 };
-SCORES.end = SCORES.stars = SCORES.ascend; Object.assign(SCORES, BATTLES); SCORES.arena = SCORES.proving = SCORES.lake = BATTLES.slaughter;
+SCORES.end = SCORES.stars = SCORES.ascend; Object.assign(SCORES, BATTLES); SCORES.arena = SCORES.proving = BATTLES.slaughter;
 export const scoreOf = (id: string) => SCORES[id] ?? SCORES.wood;
 
 const lift = (m: number, lo: number) => { while (m < lo) m += 12; while (m >= lo + 12) m -= 12; return m; };

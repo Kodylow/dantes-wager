@@ -5,8 +5,6 @@ import { lights } from 'three/tsl';
 import type { Way } from '../../sim/combat/moves.ts';
 import type { Enemy, Sim } from '../../sim/sim.ts';
 import type { Lost, V3 } from '../../sim/types.ts';
-import { ICE } from '../../sim/ice.ts';
-import { WATER_DOWN } from '../elements/floes.ts';
 import { angDiff, clamp, hdist } from '../../sim/math.ts';
 import { makeRig, marksOf, ready, type BodyId } from '../assets/index.ts';
 import { paceOf } from '../assets/crowd.ts';
@@ -69,9 +67,6 @@ export class Legion {
   /** Where the dead who burn are burning, in this frame, and how high. */ readonly flames: (V3 & { k: number })[] = [];
   /** How far each sliding body came since it was last told, in this frame. */ readonly drags: (V3 & { dx: number; dz: number })[] = [];
   /** Hard contacts of the dead in the last frame, for the ear. */ get knocks(): readonly Knock[] { return this.wreck?.knocks ?? []; }
-  private marks = -1; private holed = '';
-  /** Tells the dead where the ice is open now. */
-  private thaw() { const I = this.sim.ice; if (!I || I.marks === this.marks) return; this.marks = I.marks; const open: number[] = []; if (I.openNow) for (let k = 0; k < I.age.length; k++) if (I.age[k]! >= 0 && I.shut(k) < ICE.bears) open.push(k); const now = open.join(); if (now !== this.holed) { this.holed = now; this.wreck!.holes(open); } }
   /** What lies about this place is blood. */ private get bloody() { return this.sim.level.horde?.liquid === 'blood'; }
   /** Someone has gone in. The dead who tumble make their own splash where they strike. */
   plunge(p: V3, by?: string) { const e = this.sim.enemies.find(q => q.id === by), y = this.sim.level.horde?.water; if (!this.bloody || y === undefined || e?.common && e.state === 'dead' && this.wreck) return; this.gore.crown({ x: p.x, y, z: p.z }, e && !e.common ? 2.2 : 0.8); }
@@ -82,10 +77,10 @@ export class Legion {
     const [near, far, dead, shade, litter, cleaver, cleaver2, sword, sword2] = L; for (const [h, l] of [[ready('fiend') ? this.near : null, near], [ready('fiend') ? this.veil : null, near], [this.far, far], [this.dead, dead], [this.shade, shade], [this.litter, litter], [this.deadShade, shade], [this.arms, cleaver], [this.deadArms, cleaver2], [this.swords, sword], [this.deadSwords, sword2]] as const) if (h && l) h.mesh.geometry.setIndex(new BufferAttribute(l, 1));
   }
   /** What tumbles the dead is a megabyte of its own and comes a moment later. Until then they fall as statues do. */
-  private async tumble() { await this.thin().catch((e: unknown) => console.warn('horde: the simpler bodies could not be fetched', e)); const F = { names: this.F.names, parents: this.F.parents, inverses: this.F.inverses }, solids = this.sim.level.solids, most = 48, water = this.sim.level.horde?.water ?? (this.sim.ice ? this.sim.ice.spec.y - WATER_DOWN : undefined);
+  private async tumble() { await this.thin().catch((e: unknown) => console.warn('horde: the simpler bodies could not be fetched', e)); const F = { names: this.F.names, parents: this.F.parents, inverses: this.F.inverses }, solids = this.sim.level.solids, most = 48, water = this.sim.level.horde?.water;
     // Beside the game where that is allowed. `?here` keeps them in it, for tools that step many frames without drawing breath: a letter is only read between two of them.
     let w: Tumbler | null = !this.aside || new URLSearchParams(globalThis.location?.search).has('here') ? null : await (await import('./afar.ts')).Afar.open(solids, F, most, undefined, water); if (!w) { const m = await import('./wreck.ts'); await m.Wreck.load(); await m.Wreck.warm(F, () => this.over); const k = new m.Wreck(solids, F, { most, water }); k.patience = 3; w = k; }
-    if (this.over) { w.dispose(); return; } this.wreck = w; const I = this.sim.ice; if (I) w.frozen({ ids: I.spec.sheet, y: I.spec.y, plate: ICE.plate, i0: I.i0, j0: I.j0, w: I.w, d: I.d, px: I.px, pz: I.pz });
+    if (this.over) { w.dispose(); return; } this.wreck = w;
     const things = this.sim.level.horde?.things; if (!things?.length || this.over) return; const q = await import('./scenery.ts'); await q.Scenery.load(); if (!this.over) { this.scenery = new q.Scenery(this.scene, this.wreck!, things); this.scenery.fallen = i => this.sim.horde.fallen(i); if (this.lit) for (const m of this.scenery.meshes.values()) { const k = m.material as MeshStandardNodeMaterial; k.lightsNode = this.lit; k.needsUpdate = true; } } }
   /** Null for a foe that is not one of the many. The game moves `root` and calls `enemy`, as for any figure. */
   rig(e: Enemy): Rig | null { if (!e.common || e.spawn.kind !== 'umbra') return null; let o = new One(e); this.all.set(e.id, o); return { root: o.root, enemy: (q, dt) => {
@@ -184,7 +179,7 @@ export class Legion {
   draw(dt: number, eye: V3, hidden = false) {
     const s = this.sim, H = this.hosts(), live = this.live; for (const h of H) h.begin(); for (const q of live) q[0] = hdist(q[1].root.position, eye);
     this.solid.length = this.drags.length = this.flames.length = 0; const shot = SHOW.shot, bars = hidden ? null : SHOW.crowd(s); live.sort((a, b) => a[0] - b[0]); live.forEach(([d, o], i) => { const L = this.look(o, shards(o.e.lost)[0]!), arm = this.armed(o, false), h = i < NEAR && d < NEAR_M + 4 ? this.near : this.far; if (this.unseen(o.root.position.x, o.root.position.z, eye) || bars?.(o.root.position)) return; const k = bars ? 0 : d < 1.6 ? 0.9 : this.through(o.root.position, eye); L.gone = -k; if (k > 0.3 && this.veil.n >= VEIL) return; if (k > 0.02 && this.veil.n < VEIL) { this.veil.put(L); this.shade.put(L); if (k < 0.3) arm?.put(L); return; } h.put(L); arm?.put(L); this.shade.put(L); this.solid.push({ ...xyz(o.root.position), h: 1.75 }); });
-    if (this.wreck) { const P = s.player; this.wreck.hero(P.p, P.vel); this.thaw(); this.great(dt); this.wreck.update(dt); if (this.scenery) { const S = s.horde.smashed; for (; this.smashed < S.length; this.smashed++) { const b = S[this.smashed]!; this.scenery.smash(b.i, b.p, b.v); this.hung = this.hung.filter(h => { if (h.i !== b.i) return true; this.wreck!.unpin(h.wreck); return false; }); } this.scenery.lens.copy(eye as Vector3); this.scenery.update(dt); } }
+    if (this.wreck) { const P = s.player; this.wreck.hero(P.p, P.vel); this.great(dt); this.wreck.update(dt); if (this.scenery) { const S = s.horde.smashed; for (; this.smashed < S.length; this.smashed++) { const b = S[this.smashed]!; this.scenery.smash(b.i, b.p, b.v); this.hung = this.hung.filter(h => { if (h.i !== b.i) return true; this.wreck!.unpin(h.wreck); return false; }); } this.scenery.lens.copy(eye as Vector3); this.scenery.update(dt); } }
     if ((this.settled -= dt) < 0) { this.settled = 0.5; this.bury(); }
     let moved = false; for (const o of this.laid) {
       if (o.wreck >= 0 && !(o.lying > 0.5 && this.wreck!.asleep(o.wreck))) { this.wreck!.pose(o.wreck, this.down, o.row * this.F.wide * 4); moved = true; } if (o.wreck < 0 && !o.lying) moved = true; o.lying += dt; if (o.fire > 0) this.burn(o, dt); o.run = SOAK[0] + (SOAK[1] - SOAK[0]) * (1 - Math.exp(-o.lying * 1.6)); if (dt > 0 && (o.bleed > 0 || !o.pooled || o.wreck >= 0 && !this.wreck!.asleep(o.wreck))) this.leak(o, dt); if (this.barred(o, bars, shot, eye)) continue;

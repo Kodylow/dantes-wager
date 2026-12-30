@@ -207,8 +207,6 @@ export class Rail {
       case 'doom': { const f = fwd(e.yaw), k = e.phase === 'let' ? 0.75 : e.phase === 'fall' ? 1 : e.phase === 'burst' ? 0.95 : 0; if (k) this.kick(k, e.kind === 'earth' ? { x: 0, y: e.phase === 'let' ? 1 : -1, z: 0 } : { x: f.x, y: -0.25, z: f.z }); return k; }
       case 'meet': return go(e.kind === 'whirl' ? e.phase === 'let' ? 0.7 : e.phase === 'end' ? 0.6 : 0.1 : e.phase === 'strike' ? e.n === 1 ? 1 : 0.22 : 0, null);
       case 'broken': return go(0.25, null);
-      // The floor goes out from under the fight: down first, for all of it.
-      case 'ice': return e.phase === 'open' ? go(clamp(0.2 + e.n * 0.045, 0, 0.9), { x: 0, y: -1, z: 0 }) : e.phase === 'in' ? go(e.by === 'hero' ? 0.8 : e.r > 1.2 ? 0.45 : 0, { x: 0, y: -1, z: 0 }) : 0;
       case 'roar': if (!this.opts.reducedMotion) this.punch.zoom.hit(150); return go(0.75, { x: 0, y: 1, z: 0 });
       case 'strike': return go(e.what === 'shaft' ? 0.08 : 0.35, { x: 0, y: -1, z: 0 });
       default: return 0;

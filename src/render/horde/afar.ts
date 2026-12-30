@@ -1,9 +1,9 @@
 /** The dead, worked out beside the game. A worker has the world they fall in (wreck.ts); here is only where each part was when it last wrote, which is a frame ago. One letter is under way at a time, so a slow worker makes the dead late and never the game. */
 import type { Solid, V3 } from '../../sim/types.ts';
-import { BODY_LONG, Bones, KNOCK_LONG, N, PIECE_LONG, type Fall, type Frame, type Knock, type Laid, type Piece, type Sheet, type Tumbler } from './limp.ts';
+import { BODY_LONG, Bones, KNOCK_LONG, N, PIECE_LONG, type Fall, type Frame, type Knock, type Laid, type Piece, type Tumbler } from './limp.ts';
 
 /** Something to be done to the world over there: a method of `Wreck`, and what to give it. */
-export type Order = [name: 'fall' | 'loose' | 'slow' | 'unpin' | 'clear' | 'drop' | 'shove' | 'mover' | 'stand' | 'unstand' | 'frozen' | 'holes', ...args: unknown[]];
+export type Order = [name: 'fall' | 'loose' | 'slow' | 'unpin' | 'clear' | 'drop' | 'shove' | 'mover' | 'stand' | 'unstand', ...args: unknown[]];
 export type ToFar = { open: { solids: Solid[]; frame: Frame; most: number; water?: number } } | { orders: Order[]; dt: number; p: V3; v: V3; sheet: Float32Array<ArrayBuffer> };
 export type FromFar = 'ready' | { sheet: Float32Array<ArrayBuffer> } | { failed: string };
 /** What it needs of a worker. */
@@ -60,7 +60,5 @@ export class Afar implements Tumbler {
   mover(id: string, c: V3, yaw: number): void { this.orders.push(['mover', id, { x: c.x, y: c.y, z: c.z }, yaw]); }
   stand(id: string, c: V3, h: V3, yaw: number): void { this.orders.push(['stand', id, { x: c.x, y: c.y, z: c.z }, { x: h.x, y: h.y, z: h.z }, yaw]); }
   unstand(id: string): void { this.orders.push(['unstand', id]); }
-  frozen(s: Sheet): void { this.orders.push(['frozen', { ids: s.ids, y: s.y, plate: s.plate, i0: s.i0, j0: s.j0, w: s.w, d: s.d, px: s.px, pz: s.pz }]); }
-  holes(open: number[]): void { this.orders.push(['holes', open]); }
   dispose(): void { this.far.onmessage = this.far.onerror = null; this.far.terminate(); this.bodies.fill(null); this.bits.clear(); this.orders.length = 0; }
 }

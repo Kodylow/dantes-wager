@@ -4,8 +4,6 @@ import { DoubleSide, MeshBasicNodeMaterial, MeshPhysicalNodeMaterial, MeshStanda
 import * as TSL from 'three/tsl';
 import { abs, attribute, cameraPosition, color, dFdx, dFdy, dot, faceDirection, float, max, mix, normalView, normalWorld, positionView, positionWorld, pow, sign, smoothstep, vec3 } from 'three/tsl';
 import { KEY, LAKE } from '../../../levels/cocytus/plan.ts';
-import { iceAt, sweptAt } from '../../elements/floes.ts';
-import { liquidAt, surfaceAt } from '../../elements/field.ts';
 import { mx_noise_float } from '../../noise.ts';
 // TSL's published types do not follow long node chains, so nodes are loosely typed in this file only.
 type N = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -61,16 +59,14 @@ export const berg = (() => {
   m.emissiveNode = vec3(0.05, 0.13, 0.155).mul(pow(max(dot(view.negate(), vec3(KEY.x, KEY.y, KEY.z).normalize()), 0), 2.5)).mul(i.b.mul(0.6).add(0.4)).mul(ao).mul(k.oneMinus()).mul(0.9).add(vec3(0.02, 0.045, 0.06).mul(rim).mul(ao).mul(k.oneMinus()));
   return m;
 })();
-/** The lake: black, and glass where the wind has swept it. Its breaks lie at three depths and slide against each other as you walk, and the dead are under them. Where a fight breaks it (`elements/floes.ts`) its cracks go white, its holes are not drawn, and what forms over them again is grey and new. What walks on it scrapes the snow off. */
+/** The lake: black, and glass where the wind has swept it. Its breaks lie at three depths and slide against each other as you walk, and the dead are under them. */
 export const lake = (() => {
   const m = new MeshPhysicalNodeMaterial(), v = view, at = (d: number): N => vec3(P.x, 0, P.z).sub(vec3(v.x, 0, v.z).div(max(v.y, 0.14)).mul(d)), up = vec3(0, 1, 0), slow = n(P, 0.05).mul(0.5).add(0.5).toVar(), read = (d: number, size: number) => readScan('ice', at(d), up, slow, size);
-  const I = iceAt(P.xz, vec3(v.x, 0, v.z).div(max(v.y, 0.14)).xz).toVar(), young: N = I.z.negate().clamp(0, 1).toVar(), hurt = I.w.mul(young.oneMinus()).toVar(), lies = surfaceAt(P.xz).toVar(), powder = max(lies.z.negate().max(0).mul(0.9), smoothstep(0.1, 0.9, liquidAt(P.xz).w).mul(0.55)).toVar();
-  const top = read(0, 5.2), mid = T.luminance(read(0.5, 8.5).c).toVar(), low = T.luminance(read(2.2, 19).c).toVar(), a = T.luminance(top.c).toVar(), s = readScan('snow', P, up, slow, 2.1), swept: N = sweptAt(P, s.g.x.mul(0.25)).mul(smoothstep(0.35, 0.9, lies.y)).mul(young.oneMinus()).mul(I.x.mul(0.85).oneMinus()).toVar();
-  // Struck ice whitens along the flaws it already had, crumbles at the lip of a hole, and is powder where steel or boots have ground it.
-  const lip = I.z.lessThan(0).select(0, T.exp(I.z.max(0).mul(-16)).mul(0.8)), white = smoothstep(mix(float(1.25), float(0.75), hurt), mix(float(3), float(1.9), hurt), a).mul(0.6).add(smoothstep(1.3, 3.2, mid).mul(0.22)).add(powder.mul(a.mul(0.5).add(0.3))).max(I.x).max(lip).mul(young.mul(0.5).oneMinus()).add(young.mul(0.2)).min(1).toVar(), body = vec3(0.005, 0.01, 0.015).add(vec3(0.009, 0.024, 0.032).mul(mid.mul(mid).min(5))).add(vec3(0.005, 0.018, 0.026).mul(low.mul(low).min(5)));
+  const top = read(0, 5.2), mid = T.luminance(read(0.5, 8.5).c).toVar(), low = T.luminance(read(2.2, 19).c).toVar(), a = T.luminance(top.c).toVar(), s = readScan('snow', P, up, slow, 2.1), swept: N = smoothstep(0.16, 0.44, n(P, 0.09).add(n(P.mul(vec3(1, 1, 0.45)), 0.5).mul(0.42)).add(n(P, 2.4).mul(0.12)).add(s.g.x.mul(0.25))).toVar();
+  const white = smoothstep(1.25, 3, a).mul(0.6).add(smoothstep(1.3, 3.2, mid).mul(0.22)).toVar(), body = vec3(0.005, 0.01, 0.015).add(vec3(0.009, 0.024, 0.032).mul(mid.mul(mid).min(5))).add(vec3(0.005, 0.018, 0.026).mul(low.mul(low).min(5)));
   m.colorNode = mix(mix(body, vec3(0.34, 0.42, 0.48), white), vec3(0.56, 0.62, 0.69).mul(T.luminance(s.c).sub(1).mul(1.6).add(1)), swept.mul(0.9));
   m.normalNode = toView((up as N).add(top.g.mul(1.3)).add(s.g.mul(swept).mul(1.3)).add(vec3(n(P, 0.8), 0, n(P.add(9), 0.8)).mul(0.012)).normalize()); m.roughnessNode = mix(T.clamp(top.r.mul(0.5).add(0.1).add(white.mul(0.3)), 0.13, 0.7), float(0.9), swept);
-  m.aoNode = mix(float(0.3), float(1), swept); m.specularIntensityNode = mix(float(0.42), float(1), swept); m.transparent = true; m.opacityNode = max(max(swept.mul(0.97), white.mul(0.9)), mix(float(0.3), float(0.96), pow(max(v.y, 0).oneMinus(), 2.4))).max(young.mul(0.6)).mul(I.y); m.depthWrite = false; return m;
+  m.aoNode = mix(float(0.3), float(1), swept); m.specularIntensityNode = mix(float(0.42), float(1), swept); m.transparent = true; m.opacityNode = max(max(swept.mul(0.97), white.mul(0.9)), mix(float(0.3), float(0.96), pow(max(v.y, 0).oneMinus(), 2.4))); m.depthWrite = false; return m;
 })();
 /** Flesh turned to pale stone, sinking into blue-black with depth under the ice. */
 const sunk: N = smoothstep(LAKE + 0.02, LAKE - 2.3, P.y);
