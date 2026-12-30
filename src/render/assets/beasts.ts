@@ -21,7 +21,7 @@ export function beast(id: CreatureId, stone = false): FourFooted | null {
       for (const [n, s] of acts) { const held = n === 'pounce' || n === 'skid' || ONCE.has(n); s.a.enabled = true; s.a.setEffectiveWeight(s.w / sum); s.a.setEffectiveTimeScale(held ? 0 : s.pace ? Math.max(0.5, Math.min(1.5, speed / s.pace)) : 1); if (n === 'pounce' && g === 'spring') s.a.time = 0.42 + speed * 0.5; else if (ONCE.has(n) && n === want) s.a.time = Math.min(s.dur - 0.001, since); }
       mix.update(dt); turned += (look - turned) * (1 - Math.exp(-dt * 5)); if (Math.abs(turned) > 0.002) for (const b of bones) b.quaternion.premultiply(Q.setFromAxisAngle(UP, turned / 3)); for (const f of furs) f.update(dt);
     },
-    gape: () => Math.min(1, Math.max(0, jaw.quaternion.angleTo(shut(rest, id)) / 1)), mouth(out) { rig.bone('Head').getWorldPosition(A); jaw.getWorldPosition(B); return out.copy(B).add(A.sub(B).multiplyScalar(-0.1)).add(A.set(0, -0.03, -0.24).applyQuaternion(rig.bone('Head').getWorldQuaternion(Q)).multiplyScalar(rig.root.scale.x)); },
+    gape: () => Math.min(1, Math.max(0, jaw.quaternion.angleTo(shut(rest, id)) / 1)), mouth(out) { rig.bone('Head').getWorldPosition(A); jaw.getWorldPosition(B); return out.copy(B).add(A.sub(B).multiplyScalar(-0.1)).add(A.set(0, -0.03, -0.24).applyQuaternion(rig.bone('Head').getWorldQuaternion(Q)).multiplyScalar(jaw.getWorldScale(B).x)); },
   };
 }
 /** The angle at which these jaws meet: they were grown open. */
