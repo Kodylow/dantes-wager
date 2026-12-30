@@ -75,7 +75,7 @@ for (const [x0, x1, wall] of [[-132, -42, -136], [42, 94, 96]]) { put('a', 'void
 // Whoever leaps over a ridge can climb back; on this side nothing gives a hold.
 for (const x of [-48.9, 48.9]) put('a', 'void', x, 8.9, 216, 1, 360, 10, { climb: true });
 // His other arm goes down through the ice there, and its hand has broken out again.
-put('a', 'void', 64, 24, 90, 13, 12, 30); put('a', 'void', 72, 16, 22, 26, 44, 20, { yaw: 0.6 });
+put('a', 'void', 67, 9, 92, 16, 22, 12); put('a', 'void', 72, 16, 22, 26, 44, 20, { yaw: 0.6 });
 // The crest, where the fog opens. Heaped ice joins it to the ridges on either hand, so that nobody goes by without seeing him.
 put('a', 'ice', -25.4, 9, 195.5, 33, 6, 11); put('a', 'ice', 18, 8, 199, 10.4, 4, 10); put('a', 'ice', 39.6, 8, 203.4, 5.4, 5, 10);
 put('a', 'ice', 2, 5.5, 196, 22, 8, 7, { climb: true }); k.go('climb', 4, 5.5, 197.5);
@@ -100,9 +100,11 @@ const floorAt = (p: V3) => new World(k.solids).ground(p.x, p.z, p.y + 1)?.y ?? p
 const arm = (mode: 'run' | 'climb', f: number, r?: number) => { const p = armAt(armU(f)).p; k.go(mode, p.x, floorAt(p), p.z, r ?? 1.6); };
 { const h = ARM[0].p; k.go('climb', h.x, floorAt({ ...h, z: h.z - 2 }), h.z - 2); }
 for (const f of [0.115, 0.15, 0.18, 0.25, 0.272, 0.325, 0.4, 0.427, 0.5, 0.547, 0.62, 0.667, 0.74, 0.787, 0.85, 0.887, 0.96]) arm('run', f);
-const LEE = [0.13, 0.285, 0.44, 0.56, 0.68, 0.8, 0.9];
-/** Matted fell and frost across the arm: things to vault without breaking stride, or to crouch behind when the wings open. */
-for (const f of LEE) { const u = armU(f), a = armAt(u), b = armAt(u + 0.01); put('a', 'fell', a.p.x, a.p.y + 1.15, a.p.z, a.w * 1.05, 0.9, 1.6, { yaw: 0.25 * Math.sin(f * 40) + Math.atan2(b.p.x - a.p.x, b.p.z - a.p.z) }); }
+/** What lies across the arm, to vault without breaking stride or to crouch behind when the wings open: rolls of matted hide, and ice that his wind has driven up it and broken there. No two alike. How far up the arm; how much of its breadth and which way it is moved off the crest; how thick, how high, how askew. */
+const LEE: [number, 'fell' | 'ice', number, number, number, number, number][] = [[0.13, 'fell', 0.96, -0.6, 1.5, 1.12, 0.3], [0.285, 'ice', 0.78, 1.4, 2, 1.3, -0.34], [0.44, 'fell', 1.02, 0.3, 2.3, 1.2, -0.2], [0.56, 'ice', 0.7, -1.6, 1.8, 1.25, 0.42], [0.68, 'fell', 0.84, 1.1, 1.4, 1.1, 0.24], [0.8, 'ice', 0.92, 0, 2.2, 1.35, -0.12], [0.9, 'fell', 0.9, -1, 1.9, 1.15, -0.36]];
+/** The ice among them, which is drawn apart from him. */
+export const BROKEN: string[] = [];
+for (const [f, m, wide, aside, d, h, skew] of LEE) { const u = armU(f), a = armAt(u), b = armAt(u + 0.01), yaw = Math.atan2(b.p.x - a.p.x, b.p.z - a.p.z), s = put('a', m, a.p.x + Math.cos(yaw) * aside, a.p.y + h, a.p.z - Math.sin(yaw) * aside, a.w * 1.05 * wide, d, h + 0.55, { yaw: yaw + skew }); if (m === 'ice') BROKEN.push(s.id); }
 { const a = armAt(armU(0.05)).p, b = armAt(armU(0.6)).p; save('cp-hand', a.x, a.y + 1, a.z, 14, 5, 10, 'He does not know you are here. He only labours.'); save('cp-elbow', b.x, b.y + 1, b.z, 20, 6, 8); }
 put('a', 'hide', -50, 40, -1, 27, 20, 14, { climb: true }); k.go('run', -50, 40, 7);
 scene('dis-mouths', -50, 42, 5, 26, 6, 12, 'Leap when the wings stand open');
