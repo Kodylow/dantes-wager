@@ -13,7 +13,7 @@ export interface Rod { ax: number; ay: number; az: number; bx: number; by: numbe
 const G = 9.8, STEP = /* The same at 60 pictures a second and at 120. */ 1 / 240;
 export class Drape {
   readonly cut: Cut; readonly n: number; /** Where it is, x y z. */ readonly p: Float64Array; private o: Float64Array; private v: Float64Array; private u: Float64Array; /** Where his bones would have it now, which way is out there, and where that was a frame ago. */ readonly goal: Float64Array; readonly out: Float64Array; private was: Float64Array;
-  private a: Int32Array; private b: Int32Array; private l: Float64Array; private pull: Float64Array; private push: Float64Array; private hold: Float64Array; private reach: Float64Array; private top: Int32Array; private fresh = true; private t = 0;
+  private a: Int32Array; private b: Int32Array; private l: Float64Array; private pull: Float64Array; private push: Float64Array; /** How much of each thread's correction falls to either end: none to one that is sewn fast. */ private wa: Float64Array; private wb: Float64Array; private hold: Float64Array; private reach: Float64Array; private top: Int32Array; private fresh = true; private t = 0;
   constructor(cut: Cut) {
     this.cut = cut; const { rows: R, cols: C } = cut, n = this.n = R * C; this.p = new Float64Array(n * 3); this.o = new Float64Array(n * 3); this.v = new Float64Array(n * 3); this.u = new Float64Array(n * 3); this.goal = Float64Array.from(cut.at); this.out = new Float64Array(n * 3); this.was = new Float64Array(n * 3); this.hold = Float64Array.from(cut.hold, h => h >= 1 ? 1 : 1 - (1 - h) ** (STEP * 100));
     const a: number[] = [], b: number[] = [], l: number[] = [], u: number[] = [], w: number[] = [], add = (i: number, j: number, d: number, pull: number, push: number) => { if (cut.hold[i]! >= 1 && cut.hold[j]! >= 1) return; a.push(i); b.push(j); l.push(d); u.push(pull); w.push(push); }, F = cut.stiff;
@@ -22,7 +22,7 @@ export class Drape {
       for (let c = 0; c < C; c++) { const i = r * C + c; if (r) add(i - C, i, cut.down[(r - 1) * C + c]!, 1, 0.8); if (r > 1) add(i - 2 * C, i, cut.down[(r - 1) * C + c]! + cut.down[(r - 2) * C + c]!, 0, F); }
       for (let c = 0; c < C - 1; c++) { const i = r * C + c; add(i, i + 1, cut.along[r * (C - 1) + c]!, 1, 0.8); if (c) add(i - 1, i + 1, cut.along[r * (C - 1) + c]! + cut.along[r * (C - 1) + c - 1]!, 0, F); if (r) { add(i - C, i + 1, cut.cross[(r - 1) * (C - 1) + c]!, 0.25, 0.12); add(i + 1 - C, i, cut.back[(r - 1) * (C - 1) + c]!, 0.25, 0.12); } }
     }
-    this.a = Int32Array.from(a); this.b = Int32Array.from(b); this.l = Float64Array.from(l); this.pull = Float64Array.from(u); this.push = Float64Array.from(w);
+    this.a = Int32Array.from(a); this.b = Int32Array.from(b); this.l = Float64Array.from(l); this.pull = Float64Array.from(u); this.push = Float64Array.from(w); const loose = (i: number) => cut.hold[i]! >= 1 ? 0 : 1; this.wa = Float64Array.from(a, (i, k) => loose(i) / (loose(i) + loose(b[k]!))); this.wb = Float64Array.from(this.wa, x => 1 - x);
     // However hard it is flung, no point gets further from where it is sewn on than its own length of cloth.
     this.top = new Int32Array(n).fill(-1); this.reach = new Float64Array(n); for (let c = 0; c < C; c++) { let s = -1, d = 0; for (let r = 0; r < R; r++) { const i = r * C + c; if (r) d += cut.down[(r - 1) * C + c]!; if (cut.hold[i]! >= 1) { s = i; d = 0; } this.top[i] = s; this.reach[i] = d * 1.02; } }
   }
@@ -43,9 +43,10 @@ export class Drape {
       const l = (c ? i - 1 : i) * 3, e = (c < C - 1 ? i + 1 : i) * 3, u = (r ? i - C : i) * 3, d = (r < R - 1 ? i + C : i) * 3, ax = p[e]! - p[l]!, ay = p[e + 1]! - p[l + 1]!, az = p[e + 2]! - p[l + 2]!, bx = p[d]! - p[u]!, by = p[d + 1]! - p[u + 1]!, bz = p[d + 2]! - p[u + 2]!; let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const m = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1); nx *= m; ny *= m; nz *= m;
       const rx = wx - v[q]!, ry = wy - v[q + 1]!, rz = wz - v[q + 2]!, f = nx * rx + ny * ry + nz * rz, s = Math.min(0.5, air * (0.35 + 0.22 * Math.abs(f)) * h) * f, g = air * 0.10 * h; v[q] = v[q]! + nx * s + rx * g; v[q + 1] = v[q + 1]! + ny * s + ry * g - G * h; v[q + 2] = v[q + 2]! + nz * s + rz * g; p[q] = p[q]! + v[q]! * h; p[q + 1] = p[q + 1]! + v[q + 1]! * h; p[q + 2] = p[q + 2]! + v[q + 2]! * h;
     }
-    const { a, b, l, pull, push } = this, K = a.length;
+    const { a, b, l, pull, push, wa, wb } = this, K = a.length;
     for (let it = 0; it < its; it++) for (let k = 0; k < K; k++) {
-      const i = a[k]!, j = b[k]!, x = i * 3, y = j * 3, dx = p[x]! - p[y]!, dy = p[x + 1]! - p[y + 1]!, dz = p[x + 2]! - p[y + 2]!, d = Math.sqrt(dx * dx + dy * dy + dz * dz), e = d - l[k]!, s = e > 0 ? pull[k]! : push[k]!; if (s === 0 || d < 1e-7) continue; const fi = hold[i] === 1 ? 0 : 1, fj = hold[j] === 1 ? 0 : 1, m = e * s / (d * (fi + fj)), A = m * fi, B = m * fj; p[x] = p[x]! - dx * A; p[x + 1] = p[x + 1]! - dy * A; p[x + 2] = p[x + 2]! - dz * A; p[y] = p[y]! + dx * B; p[y + 1] = p[y + 1]! + dy * B; p[y + 2] = p[y + 2]! + dz * B;
+      const x = a[k]! * 3, y = b[k]! * 3, dx = p[x]! - p[y]!, dy = p[x + 1]! - p[y + 1]!, dz = p[x + 2]! - p[y + 2]!, d2 = dx * dx + dy * dy + dz * dz, L = l[k]!, s = d2 > L * L ? pull[k]! : push[k]!; if (s === 0 || d2 < 1e-14) continue;
+      const m = s * (1 - L / Math.sqrt(d2)), A = m * wa[k]!, B = m * wb[k]!; p[x] = p[x]! - dx * A; p[x + 1] = p[x + 1]! - dy * A; p[x + 2] = p[x + 2]! - dz * A; p[y] = p[y]! + dx * B; p[y + 1] = p[y + 1]! + dy * B; p[y + 2] = p[y + 2]! + dz * B;
     }
     if (this.cut.sewn) for (let c = 0, q = (R - 1) * C; c < C >> 1; c++) { const i = (q + c) * 3, j = (q + C - 1 - c) * 3; for (let e = 0; e < 3; e++) p[i + e] = p[j + e] = (p[i + e]! + p[j + e]!) / 2; }
     for (let i = 0; i < n; i++) {

@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, DataTexture, FloatType, Matrix3, Matrix4, Mesh, MeshStandardNodeMaterial, NearestFilter, NoColorSpace, RepeatWrapping, RGBAFormat, Sphere, SRGBColorSpace, TextureLoader, Vector3, type Object3D, type Texture } from 'three/webgpu';
-import { attribute, cross, Fn, faceDirection, int, ivec2, normalLocal, smoothstep, texture, textureLoad, transformNormalToView, uv, varyingProperty, vec2, vec3, vec4 } from 'three/tsl';
+import { mix, float, attribute, cross, Fn, faceDirection, int, ivec2, normalLocal, smoothstep, texture, textureLoad, transformNormalToView, uv, varyingProperty, vec2, vec3, vec4 } from 'three/tsl';
 import { Drape, type Cut, type Rod } from './drape.ts';
 
 /** Clothes that are pieces of their own: Dante's hood and cloak. tools/cloth cuts, hangs and paints them; drape.ts moves a coarse grid of each; here a fine skin is laid over the grids on the card, with its creases, its rolled hems and its weave. All of it is one mesh. */
