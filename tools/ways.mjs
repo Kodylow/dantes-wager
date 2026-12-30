@@ -4,7 +4,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'; import { spawn, spawnSync } from 'node:child_process'; import { openGame } from './lab/page.mjs';
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }, dry = a.includes('--dry'), fps = +opt('fps', 30), out = opt('out', 'shots/ways'), want = a[0] && !a[0].startsWith('--') ? a[0].split(',') : ['storm'];
 const { page, errors, load, close } = await openGame({ port: +opt('port', 5495), width: +opt('w', 960) }); mkdirSync(out, { recursive: true });
-const LEVEL = { storm: 'lust', walls: 'lust', leap: 'wood', dash: 'wood', verge: 'wood' };
+const LEVEL = { storm: 'lust', walls: 'lust', leap: 'wood', dash: 'wood', verge: 'wood', chain: 'styx' };
 for (const id of want) {
   if (!await load(LEVEL[id])) break;
   if (opt('tune')) await page.evaluate(t => { window.__tune = t; }, JSON.parse(opt('tune')));
@@ -52,6 +52,15 @@ for (const id of want) {
         if (id === 'dash') return t < 0.5 ? { ...NO } : { ...go, sprint: true, jump: P.state === 'ground' && !!s.brink?.ready && !P.tumble && Math.round(t * 60) % 6 < 2 };
         if (P.state === 'ground' && at < 0 && t > 0.4 && t < 1.9) { const x = b.p.x - d.x * 0.35 - P.p.x, z = b.p.z - d.z * 0.35 - P.p.z, l = Math.hypot(x, z); return l > 0.25 ? { ...NO, mx: x / l * 0.5, mz: z / l * 0.5 } : { ...NO }; }
         if (P.state === 'dive') at = t; if (P.nest > (T.lie ?? 1)) return go; if (t > 3.6 && at < 0) return { ...NO, jump: Math.round(t * 60) % 6 < 2 }; return at > 0 && P.state !== 'dive' && t - at < 1.6 ? { ...go, mx: d.x * 0.5, mz: d.z * 0.5 } : { ...NO };
+      };
+    }
+    if (id === 'chain') { // Round the four rings over the court, and down from the last into the middle of it.
+      const R = s.level.rings, C = R.reduce((q, r) => ({ x: q.x + r.p.x / 4, z: q.z + r.p.z / 4 }), { x: 0, z: 0 }); s.ways.add('chain'); for (const t of s.level.triggers) s.fired.add(t.id); for (const e of s.enemies) { e.state = 'dead'; e.hp = 0; e.p.y -= 90; }
+      put({ x: C.x - 7, y: 3, z: C.z + 15 }, 0); g.rail.snap(P.p, P.yaw); let n = 0, on = false, off = 0;
+      window.__hands = () => {
+        const t = s.time - window.__t0, W = P.air.swing, to = n < 4 ? R[[3, 0, 1, 2][n]] ?? R[0] : null, a = to ? to.p : { x: C.x, z: C.z }, x = a.x - P.p.x, z = a.z - P.p.z, l = Math.hypot(x, z) || 1, go = { ...NO, mx: x / l, mz: z / l };
+        if (t < 0.4 || n >= 4 && P.state !== 'air') return { ...NO }; if (W) { if (!on) { on = true; n++; } const v = P.vel; if (W.t > 0.35 && v.y > 5) off = 5; return { ...go, hand: off-- <= 0 }; }
+        on = false; if (P.state === 'ground') return { ...go, sprint: true, jump: l < 9 }; return { ...go, sprint: true, jump: P.t < 0.25, hand: P.t > 0.3 && s.swing.at === to };
       };
     }
     window.__t0 = s.time; const read = g.ctl.read.bind(g.ctl); g.ctl.read = () => window.__hands(); void read; void wind;

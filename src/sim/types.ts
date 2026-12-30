@@ -108,6 +108,7 @@ export interface Gravity { id: string; zone: Zone; g: number; off?: boolean }
 /** Wind blows for `on` seconds out of every `period`, inside `zone`. */
 export interface Wind { /** With a name it can be switched, and may begin `off`. */ id?: string; off?: boolean; zone: Zone; dir: V3; strength: number; period: number; on: number; phase: number }
 /** Leap of faith: jump while inside `zone` to dive to `to`. */
+/** A ring he can throw the chain to. `p`: the ring itself. */ export interface Ring { id: string; p: V3 }
 export interface Leap { zone: Zone; to: V3; /** Where something hangs over the landing: he goes out by here, falls clear of it, and is carried back in under it. Only x and z count. */ by?: V3; /** What he comes down in. Leaves, unless it says otherwise. */ into?: 'leaves' | 'snow' | 'water' | 'straw' | 'dust' }
 /** Repeating ground strikes aimed at the player while enabled. */
 export interface Strikes {
@@ -168,7 +169,7 @@ export interface Level {
   /** Where Dante's hand can take fire, water, ice and stone from. */ springs?: Spring[];
   /** Water that runs, and can be dammed with stones or ice. */ water?: Brook[];
   /** Ground that burns. A `switch` action on its id sets the spark. */ tinder?: Tinder[];
-  movers: Mover[]; hazards: Hazard[]; surfaces: Surface[]; colds: Cold[]; sieges: Siege[]; chases: Chase[]; gravities?: Gravity[]; views?: View[]; streams?: Stream[];
+  movers: Mover[]; hazards: Hazard[]; surfaces: Surface[]; colds: Cold[]; sieges: Siege[]; chases: Chase[]; gravities?: Gravity[]; views?: View[]; streams?: Stream[]; /** Rings of the gate's iron, for the chain. */ rings?: Ring[];
   /** One lesson to each foe, in this order. */ teaches?: Teaching[];
   /** Elements that are there to be turned, and what he has been given by now. */
   wells?: Well[]; gifts?: Gifts;
@@ -199,7 +200,7 @@ export type MoveKind = /** After his spear, or along his chain. */ 'pursue' | /*
 export type EnemyState = 'dormant' | 'idle' | 'chase' | 'circle' | 'windup' | 'strike' | 'recover' | 'stagger' | 'launch' | 'down' | 'broken' | 'kneel' | 'held' | 'fall' | 'vault' | 'dead';
 export type IreBand = 'sullen' | 'calm' | 'righteous' | 'wrath';
 
-export type SimpleEvent = 'aim' | 'step' | 'jump' | 'leap' | 'dive' | 'splash' | 'emerge' | 'grab' | 'vault' | 'mantle' | 'swing' | 'parry' | 'dodge' | 'hurt' | 'death' | 'respawn' | 'checkpoint' | 'takedown' | 'wrath' | 'gust' | /** He goes up after a foe he has thrown. */ 'soar' | /** The air of this place bears no second leap. */ 'heavy' | 'alert' | 'windup' | 'shoot' | 'burn' | 'knock' | 'evade' | 'fly' /* a dash in the air; the one blow in a fight that does not kill him */ | 'dash' | 'last' | 'pursue';
+export type SimpleEvent = 'aim' | 'step' | 'jump' | 'leap' | 'dive' | 'splash' | 'emerge' | /** The chain has a ring, and has let it go. */ 'ring' | 'unhook' | 'grab' | 'vault' | 'mantle' | 'swing' | 'parry' | 'dodge' | 'hurt' | 'death' | 'respawn' | 'checkpoint' | 'takedown' | 'wrath' | 'gust' | /** He goes up after a foe he has thrown. */ 'soar' | /** The air of this place bears no second leap. */ 'heavy' | 'alert' | 'windup' | 'shoot' | 'burn' | 'knock' | 'evade' | 'fly' /* a dash in the air; the one blow in a fight that does not kill him */ | 'dash' | 'last' | 'pursue';
 /** Where a wound came from: a move of the hero's, or: brute: a brute's blow landing on its own side. slam: driven into stone or a friend. ledge: a fall. */
 export type Blow = HeroMoveId | 'arrow' | 'takedown' | 'brute' | 'finish' | 'slam' | 'ledge' | 'cast' | 'burn';
 export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent

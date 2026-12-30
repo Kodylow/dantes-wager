@@ -1,9 +1,10 @@
 /** The ways he moves that he did not have in the wood. Each is won in one circle and his from then on; src/levels/descent.ts says where. docs/WAYS.md has all eleven: one is put here when it is built.
  *  What they do is in soar.ts and flight.ts; this says only which there are, what they are called, and how to use them. */
-export type WayId = 'leap' | 'walls' | 'storm';
+export type WayId = 'leap' | 'walls' | 'storm' | 'chain';
 export interface Way { name: string; /** The line it comes from, as Longfellow has it. */ line: string; ref: [canto: number, line: number]; /** Ours. */ how: string }
 export const WAYS: Record<WayId, Way> = {
   leap: { name: 'The Lighter Vessel', line: 'A lighter vessel needs must carry thee.', ref: [3, 93], how: 'Jump again in the air' },
   walls: { name: 'The Seven Walls', line: 'Seven times encompassed with lofty walls,', ref: [4, 107], how: 'Jump beside a wall to run along it, or at one to run up it. Jump again to spring off' },
   storm: { name: 'The Starlings', line: 'It hither, thither, downward, upward, drives them;', ref: [5, 43], how: 'On the wind, sprint to fold and race. Its end flings you. Strike to fall on whoever is below' },
+  chain: { name: 'The Chain', line: 'For that still bears his chin and gullet peeled.', ref: [9, 99], how: 'In the air, hold the hand to hook a ring and swing; let go to fly on. From the ground it draws you up' },
 };

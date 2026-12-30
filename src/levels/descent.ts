@@ -47,6 +47,8 @@ export const LEARNT: Record<string, { way: WayId; after: string; delay?: number 
   limbo: { way: 'walls', after: 'limbo.summit', delay: 4 },
   /** The crown of the tower is won, and the storm lies open that drives them hither, thither, downward, upward (5.43). */
   lust: { way: 'storm', after: 'brute-out', delay: 2 },
+  /** What Cerberus still bears the mark of (9.99) goes round his arm, and four rings hang over the thousand. */
+  styx: { way: 'chain', after: 'siege1', delay: 3 },
 };
 /** Everything won before he comes to this level. At the bottom, in Dis, he has nothing but what he came with. */
 export function carried(id: string): Gifts | undefined {

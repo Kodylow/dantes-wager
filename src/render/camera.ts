@@ -20,7 +20,7 @@ const C = {
   /** Critically damped smoothing times: the lag, in seconds, behind something moving steadily. */
   follow: 0.09, rise: 0.12, riseAir: 0.2, /** Taken up by a storm, faster than legs can throw him: the view goes up with him. */ riseHurled: 0.06, riseDive: 0.08, frame: 0.38, pullIn: 0.055, easeOut: 0.42,
   lead: 0.17, leadMax: 1.4, height: 1.5, head: 1.45,
-  run: { dist: 4.3, side: 0.46, up: 0 }, climb: { dist: 6.3, side: 0.12, up: 0.6 }, dive: { dist: 2.5, side: 0, up: 0.3 }, /** `fold`: folded up and racing, thrown out or falling on somebody, the lens closes in by this and opens by `fov`; `roll` is how far it leans with him, radians. */ fly: { dist: 4.5, side: 0.25, up: 0.35, fold: 1, fov: 12, roll: 0.075 },
+  run: { dist: 4.3, side: 0.46, up: 0 }, climb: { dist: 6.3, side: 0.12, up: 0.6 }, dive: { dist: 2.5, side: 0, up: 0.3 }, /** `fold`: folded up and racing, thrown out or falling on somebody, the lens closes in by this and opens by `fov`; `roll` is how far it leans with him, radians. */ swing: { dist: 5.8, side: 0.2, up: 0.75 }, fly: { dist: 4.5, side: 0.25, up: 0.35, fold: 1, fov: 12, roll: 0.075 },
   /** Close, low and over the right shoulder. It draws back only for foes who press, and never so far that the fight looks like a board game. */
   fight: { dist: 3.2, side: 0.75, up: -0.14 }, lock: { dist: 3.5, side: 0.66, up: -0.06 }, duel: { dist: 2.7, side: 0.12, up: -0.12 },
   /** Up in the air with a foe: beside the two of them, out over the crowd and a little below, so that the sky is behind them and the ground far down. `turn` is how far round, radians; `down` where it looks as he drives him into the ground. */
@@ -266,8 +266,8 @@ export class Rail {
     this.steer(sim, dt, sp, pair, soar, mark, /* A blow on its way from outside the picture is not averaged away by those already in it. */ fighting ? lerp(swingW ? swing / swingW : 0, dueW ? due / dueW : 0, this.alarm) : null, hint, p, dueW ? due / dueW * this.alarm : 0);
 
     const own = st === 'attack' || st === 'dodge' || st === 'hurt' || pair ? 0.25 : 1; // a lunge is not a journey
-    const flung = st === 'air' && (P.air.fling > 0 || P.air.stoop !== null), fold = S(this.fold2, flung || st === 'fly' && Math.hypot(P.vel.x, P.vel.y, P.vel.z) > 14 ? 1 : 0, 0.22), rolls = S(this.leanIn, st === 'fly' && !calm ? P.lean : 0, 0.3) * C.fly.roll;
-    const F = diving ? C.dive : climbing ? C.climb : pair ? C.duel : soar ? C.air : mark ? C.lock : fighting && !flung ? C.fight : st === 'fly' || flung ? C.fly : C.run, u = diving ? clamp(P.t / P.move!.dur, 0, 1) : 0;
+    const flung = st === 'air' && (P.air.fling > 0 || P.air.stoop !== null || !!P.air.swing), fold = S(this.fold2, P.air.swing ? 0.5 : flung || st === 'fly' && Math.hypot(P.vel.x, P.vel.y, P.vel.z) > 14 ? 1 : 0, 0.22), rolls = S(this.leanIn, st === 'fly' && !calm ? P.lean : 0, 0.3) * C.fly.roll;
+    const F = diving ? C.dive : P.air.swing ? C.swing : climbing ? C.climb : pair ? C.duel : soar ? C.air : mark ? C.lock : fighting && !flung ? C.fight : st === 'fly' || flung ? C.fly : C.run, u = diving ? clamp(P.t / P.move!.dur, 0, 1) : 0;
     const held = S(this.taking, P.hand && (P.hand.phase === 'take' || P.hand.phase === 'hold') && !pair && F !== C.climb && F !== C.dive && F !== C.fly ? P.hand.element === 'foe' ? 0 : 1 - crowd : sim.warrior.aiming ? 1 : 0, 0.22);
     const near = pair ? clamp(need, F.dist + (pair.spawn.kind === 'brute' ? 1.1 : 0), C.lockMax) : soar ? F.dist : mark ? clamp(Math.max(need, F.dist + Math.max(0, Math.hypot(fx, fz) / 3 - 3) * 0.14, mark.spawn.kind === 'brute' ? 4.3 : 0), F.dist, C.lockMax) : F === C.fly ? F.dist - fold * C.fly.fold : fighting ? clamp(need, F.dist + crowd * C.crowd.dist, C.fightMax - crowd * 0.2) : F.dist + (F === C.run ? sp * 0.09 : 0);
     const weight = this.heft(P.vel, st === 'ground' || st === 'air' ? (1 - held) * hold * (mark ? C.heft.lock : fighting ? C.heft.fight : 1) : 0, calm, dt);

@@ -19,6 +19,10 @@ const ARCH: Shape = { at: [-0.62, 1.6, 0.16, 0.6, 1.56, 0.2, -0.2, 0.2, 0.36, 0.
 const ARROW: Shape = { at: [-0.3, 0.86, 0.2, 0.3, 0.84, 0.22, -0.07, 0.09, 0.06, 0.08, 0.13, 0.12], chest: 0.05, head: 0.42, toe: 1.35, curl: 0.55 };
 const THROWN: Shape = { at: [-0.66, 1.72, -0.06, 0.6, 1.5, 0.3, -0.14, 0.52, -0.3, 0.18, 0.2, 0.46], chest: 0.2, head: 0.24, toe: 0.9, curl: 0.12 };
 const LANDS: Shape = { at: [-0.56, 1.46, -0.2, 0.52, 1.3, 0.16, -0.13, 0.3, -0.24, 0.15, 0.2, 0.06], chest: -0.16, head: -0.05, toe: 0.2, curl: 0.2 };
+/** On the chain, his right fist over his head: legs reaching ahead of him on the way up, and trailing on the way down. */
+const REACHES: Shape = { at: [-0.5, 1.12, -0.34, 0.1, 2.02, -0.06, -0.1, 0.34, -0.62, 0.12, 0.2, -0.46], chest: 0.14, head: -0.2, toe: 0.9, curl: 0.45 };
+const TRAILS: Shape = { at: [-0.6, 1.24, 0.24, 0.1, 2.02, -0.06, -0.12, 0.2, 0.44, 0.1, 0.34, 0.2], chest: 0.3, head: 0.3, toe: 1.2, curl: 0.45 };
+const UPWARD: Shape = { at: [-0.24, 0.96, 0.18, 0.1, 2.04, -0.08, -0.07, 0.06, 0.14, 0.09, 0.34, -0.06], chest: 0.2, head: 0.42, toe: 1.3, curl: 0.6 };
 /** The leap of faith: the arms swept back as he drives off the lip, a cross in the air, folded to go over, flung out on his back in the heap, and up on one hand. */
 const DRIVE: Shape = { at: [-0.42, 0.98, 0.5, 0.42, 0.98, 0.5, -0.09, 0.4, -0.16, 0.1, -0.02, 0.3], chest: 0.12, head: 0.3, toe: 1.0, curl: 0.35 };
 const SWAN: Shape = { at: [-0.87, 1.5, 0.12, 0.87, 1.5, 0.12, -0.05, 0.0, 0.2, 0.08, 0.02, 0.15], chest: 0.38, head: 0.42, toe: 1.35, curl: 0.04 };
@@ -30,6 +34,15 @@ export interface Faith { t: number; dur: number; turn: number; path: number; nes
 const FLAT = -4.45;
 export class Aloft {
   /** Metres his hips are lower than they stand. */ low = 0; private made = [0, 0, 0, 0, 0];
+  private along = new Vector3(0, 1, 0); private sway = 0.5;
+  /** Hung from the chain. `up`: from him to the ring, in the frame he faces; `v`: metres a second the same way. The whole of him lines up with the chain, a little late, and his legs swing through ahead of him or are left behind. */
+  hang(k: Skel, o: Pose, up: { x: number; y: number; z: number }, v: { x: number; y: number; z: number }, pull: boolean, dt: number) {
+    const cold = this.on === 0; this.on = 1; this.low = 0; this.t += dt; a.set(up.x, up.y, up.z).normalize(); if (cold) this.along.set(0, 1, 0); this.along.lerp(a, 1 - Math.exp(-dt * 13)).normalize(); this.q.setFromUnitVectors(Y, this.along);
+    /* Going backwards, up is where his legs hang behind him. */ const rises = clamp(0.5 + v.y / 9 * (v.z > 0.5 ? -1 : 1)); this.sway += (rises - this.sway) * (1 - Math.exp(-dt * 6)); const u = ease(this.sway), T = (f: (s: Shape) => number) => pull ? f(UPWARD) : mix(f(TRAILS), f(REACHES), u), sp = Math.hypot(v.x, v.y, v.z);
+    write(o, REST); o[P.ch] = T(s => s.chest); o[P.hd] = T(s => s.head); o[P.ch + 2] = -0.16; o[P.curl[0]] = T(s => s.curl); o[P.curl[1]] = 0.95;
+    for (let i = 0; i < 12; i++) { const n = Math.floor(i / 3), s = this.limb[i], grip = n === 1, j = i % 3, f = 5.1 + n * 1.3 + j * 0.7, w = T(q => q.at[i]) + (grip ? 0 : Math.sin(this.t * f * 1.7 + i * 2.4) * 0.02 * clamp(sp / 12)); if (cold) s.set(w); else s.to(w, grip ? 26 : 10, 0.6, dt); o[(n < 2 ? P.hand[n] : P.foot[n - 2]) + j] = s.x; }
+    for (let i = 0; i < 2; i++) { o[P.fpitch[i]] = T(s => s.toe); o[P.splay[i]] = 0; } o[P.blade] = 0.16; o[P.blade + 1] = -0.98; o[P.blade + 2] = -0.08; attach(k, o, 3, true); this.cold = true; return o;
+  }
   /** The whole of a leap of faith, on time to the tick, since where and when he lands is known. */
   faith(k: Skel, o: Pose, F: Faith, dt: number) {
     const cold = this.on === 0; this.on = 1; this.t += dt; const deep = 0.6, m = this.made, e = 1 - Math.exp(-dt * 11);
