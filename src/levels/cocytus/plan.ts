@@ -7,7 +7,7 @@ export const RIM = 110, LAKE = -34;
 export const NIMROD = { a: 0, r: 102 }, EPHIALTES = { a: 55, r: 105 }, ANTAEUS = { a: 98, r: 95 }, BRIAREUS = { a: 334, r: 103 };
 /** Where the hand rests on the rim, and where it sets you down. */
 export const PALM = { a: 98, r: 106.4, y: 0.5 }, SET_DOWN = { a: 109, r: 92 };
-export const HOLE = { a: 243, r: 66 }, ALBERIGO = { a: 274, r: 33 }, BOCCA = { a: 214, r: 58.5 }, BROTHERS = { a: 87, r: 87 };
+export const HOLE = { a: 243, r: 66 }, ALBERIGO = { a: 274, r: 33 }, BOCCA = { a: 214, r: 58.5 }, BROTHERS = { a: 119.5, r: 92 };
 /** What beats the air at the centre. `a` is the way it faces. */
 export const CAUSE = { a: 262 };
 /** The way the palm goes, as points in Antaeus' own frame (x, height, r): up off the rim, then out over the dark. */
@@ -60,6 +60,8 @@ export const OATHS: { id: string; a: number; r: number; door?: string }[] = [
   { id: 'o3', a: 326, r: 44 }, { id: 'o4', a: 319, r: 36 }, { id: 'o5', a: 327, r: 20, door: 'gate2' },
   { id: 'o6', a: 306, r: 43 }, { id: 'o7', a: 298, r: 33 }, { id: 'o8', a: 305, r: 22 },
 ];
+/** The hanging ice, over the last of the outer ring: what it covers, how high it hangs, and the wall that shuts it at the far end. */
+export const FANGS = { a0: 309, a1: 341, r0: 57, r1: 78, y: 13.5, gate: 344, mid: { a: 326, r: 65.5 } };
 /** The two frozen locks in Antenora, each in the beat of a brute. */
 export const LOCKS = [{ a: 199, r: 58 }, { a: 217, r: 73.6 }];
 /** Slabs that slide off before the beat of the wings with a wall of ice standing on them, as ring angle and radius at each end. */

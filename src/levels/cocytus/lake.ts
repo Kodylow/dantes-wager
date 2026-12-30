@@ -1,6 +1,6 @@
-import type { EnemyKind, EnemySpawn, Trigger, V3, Zone } from '../../sim/types.ts';
+import type { EnemyKind, EnemySpawn, Strikes, Trigger, V3, Zone } from '../../sim/types.ts';
 import { at, zone } from '../kit.ts';
-import { BRANCA, FALL, FALLS, LAKE as L, local, LOCKS, OATHS, polar, type Ring, ROLL } from './plan.ts';
+import { BRANCA, FALL, FALLS, FANGS, LAKE as L, local, LOCKS, OATHS, polar, type Ring, ROLL, yawAt } from './plan.ts';
 import { crack } from './wings.ts';
 
 type Foe = (id: string, kind: EnemyKind, p: V3, yaw: number, group: string, o?: Partial<EnemySpawn>) => void;
@@ -52,10 +52,29 @@ export function bridges(k: Ring): Trigger[] {
     if (f.to) { if (f.id === 'fall0') k.to('climb', f.a, f.r, L + FALL.top); k.go('interact', toward.x, toward.y, toward.z); k.wait(toward.x, toward.y, toward.z, `${f.id}-down`, 1.6); if (!f.road) k.to('run', mid(f), 65.4, L + FALL.top); k.to('run', f.to, 65.5, L + FALL.top); }
     if (f.id === 'fall0') crack(k);
   }
-  k.to('run', 316, 65.5, L); k.to('run', 326, 65.5, L); k.to('run', 340, 65, L);
   out.push({ id: 'chamber', zone: near(271, 65.5, L, 10), after: 'ugolino', actions: [{ do: 'checkpoint' }, { do: 'verb', verb: 'assist', on: false }, { do: 'objective', text: 'Find a way between the walls' }, { do: 'hint', text: 'The great leap is gone. Something here will have to fall for you.' }] });
   out.push({ id: 'split', zone: near(285, 65.5, L + FALL.top, 4), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Wind, where there should be none. Stand behind the ice when it breathes.' }] }, { id: 'branca', zone: near(BRANCA.a, 80.2, L + FALL.top, 4, 4), interact: 'Look at the one behind the wall', actions: [{ do: 'cutscene', id: 'cocytus-branca' }, { do: 'checkpoint' }] });
   return out;
+}
+
+/** Under the hanging ice. They come up out of the floor, more than one sword wants; but every step he takes brings the roof down where he is going, and it does not care who stands there. While he fights the cold gets no further with him. */
+export function fangs(k: Ring, foe: Foe): { triggers: Trigger[]; strikes: Strikes[] } {
+  const { gate, mid } = FANGS, p = polar(mid.a, mid.r, L); k.spoke(gate, 51, 62.4); k.spoke(gate, 68.6, 80); pane(k, 'gate0', gate, 65.5, 1.4, 6.6, 12);
+  k.arc(334, 72.5, L + 4.6, 4, 4, { m: 'ice', climb: true, h: 5.6 });
+  // They come up all round him, more each time.
+  const rise = (id: string, group: string, n: number) => { for (let i = 0; i < n; i++) { const a = 315.5 + (i * 7.7) % 23, r = 58.5 + (i * 5.3) % 14.5; foe(`${id}${i}`, 'umbra', polar(a, r, L), yawAt(a) + 1.57, group, { dormant: true, rank: 'common' }); } };
+  rise('hang-a', 'fangs', 8); rise('hang-b', 'fangs2', 11); rise('hang-c', 'fangs3', 12);
+  k.to('run', 314, 65.5, L); k.to('fight', 324, 65.5, L); { const w = polar(326, 65.5, L); k.wait(w.x, w.y, w.z, 'fanged', 6); } k.to('run', 334, 65.5, L); k.to('run', 340, 65.5, L); k.to('run', 347, 65.5, L);
+  const over = zone(p.x, L + 2, p.z, 42, 6, 38);
+  return {
+    strikes: [{ id: 'fangs', what: 'weight', every: 1.9, warn: 1.1, radius: 2.3, damage: 7, all: true, zone: over }, { id: 'fangs-stray', what: 'weight', every: 3.4, warn: 1.1, radius: 2, damage: 7, all: true, hunts: true, zone: over }],
+    triggers: [
+      { id: 'fangs', zone: near(317, 65.5, L, 12), after: 'chamber', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'fangs' }, { do: 'switch', id: 'antenora', on: false }, { do: 'strikes', id: 'fangs', on: true }, { do: 'strikes', id: 'fangs-stray', on: true }, { do: 'objective', text: 'Bring the ice down on them' }, { do: 'hint', text: 'It falls where you are going. Lead them under it.' }] },
+      { id: 'fangs2', cleared: 'fangs', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'fangs2' }] },
+      { id: 'fangs3', cleared: 'fangs2', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'fangs3' }] },
+      { id: 'fanged', cleared: 'fangs3', actions: [{ do: 'heal' }, { do: 'switch', id: 'antenora', on: true }, { do: 'strikes', id: 'fangs', on: false }, { do: 'strikes', id: 'fangs-stray', on: false }, { do: 'switch', id: 'gate0', on: false }, { do: 'checkpoint' }, { do: 'objective', text: 'Go on toward the voices' }] },
+    ],
+  };
 }
 
 /** Ptolomea. The first voice tells the truth and the second lies; then two of three lie; then all of them do, and the way is one nobody mentions. */

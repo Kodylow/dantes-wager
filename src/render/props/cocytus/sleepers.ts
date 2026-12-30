@@ -1,13 +1,11 @@
-import { CircleGeometry, Group, Mesh, MeshBasicNodeMaterial, Vector3 } from 'three/webgpu';
-import { color, float, length, mix, positionLocal, positionWorld, smoothstep, uniform } from 'three/tsl';
-import level from '../../../levels/cocytus.ts';
+import { type BufferGeometry, Group, Matrix4, Mesh, MeshBasicNodeMaterial, Quaternion, Shape, ShapeGeometry, Vector3 } from 'three/webgpu';
 import { local, polar, SLEEPER, yawAt } from '../../../levels/cocytus/plan.ts';
+import { CLEFTS } from '../../../levels/cocytus/sleepers.ts';
 import * as F from '../../forms.ts';
 import type { Tick } from '../types.ts';
+import { berg } from './matter.ts';
 import { Arm, hide, solid } from './giants.ts';
 import { add, block, cut, egg, join, limb, type Part, skinField } from './sculpt.ts';
-import { mx_noise_float } from '../../noise.ts';
-type N = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 type P3 = [number, number, number];
 
 /** The giant asleep on his back, carved to the boxes that are walked. In his frame: x toward his feet, z out from the well. */
@@ -27,16 +25,18 @@ export function sleepers(rand: () => number): Group {
   const arm = new Arm([-15.4, 4.4, -8.4], [0, 1, -0.5]), hand = solid(skinField(hide(join([add(block([0, 0, 0], [1.9, 0.75, 1.9], 0.7)), ...[-1.35, -0.45, 0.45, 1.35].map((x, i) => add(limb([x, 0, 1.4], [x * 1.12, -0.75, 3.1 - Math.abs(i - 1.5) * 0.25], 0.5, 0.36), 0.25)), add(limb([1.7, 0, -0.4], [2.6, -0.6, 1.1], 0.5, 0.4), 0.4)]), 0.05, 0.03), [-3.2, -1.8, -2.8], [3.6, 1.4, 4], 0.17));
   hand.rotation.y = 0; arm.hand.add(hand); body.add(still, head, belly, breast, arm.root);
 
-  // Vents: a throat of broken stone.
-  const jets = level.hazards.filter(h => /^[tv]\d$/.test(h.id)), stones = new Group(), glows: { id: string; heat: N; plug?: Mesh | Group }[] = [];
-  for (const h of jets) {
-    const c = h.zone.c, y = c.y - 2, r = h.zone.h.x, ring = F.rubble(rand, { r: r * 0.95, count: 12, size: 0.42 }) as Mesh; ring.position.set(c.x, y, c.z); stones.add(ring);
-    const heat: N = uniform(0.15), m = new MeshBasicNodeMaterial(), d: N = length((positionLocal as N).xy).div(r * 0.95), n: N = mx_noise_float((positionWorld as N).mul(2.6)); m.transparent = true; m.depthWrite = false;
-    m.colorNode = mix(color(0x2a0a04), color(0xff6a1c).mul(2.2), smoothstep(0.1, 0.75, float(heat).add(n.mul(0.35)))); m.opacityNode = smoothstep(1, 0.45, d.add(n.mul(0.25)));
-    const disc = new Mesh(new CircleGeometry(r * 0.95, 20), m); disc.rotation.x = -Math.PI / 2; disc.position.set(c.x, y + 0.05, c.z); G.add(disc);
-    let plug: Mesh | Group | undefined; if (h.off) { plug = F.iceShard(rand, { h: 1.7, count: 7, splay: 0.35 }) as Mesh; plug.position.set(c.x, y, c.z); G.add(plug); } glows.push({ id: h.id, heat, plug });
-  }
-  G.add(F.bake(stones));
+  // The clefts: a black split in the rock with rime grown round it the way the wind has gone, and ice in the throat of it until he breaks it out.
+  const clefts = CLEFTS.map(c => {
+    const g = new Group(), q = local(SLEEPER.a, c.x, c.r, c.y); g.position.set(q.x, q.y, q.z); g.rotation.y = yawAt(SLEEPER.a) + (c.out > 0 ? 0 : Math.PI);
+    const slit = new Shape(), side = (d: number) => Array.from({ length: 9 }, (_, i): [number, number] => { const t = i / 8; return [d * (0.12 + Math.sin(Math.PI * Math.min(1, t * 1.06)) ** 0.8 * 0.62 + rand() * 0.16) + Math.sin(t * 5) * 0.16, -1.9 + t * 4.5]; });
+    [...side(-1), ...side(1).reverse()].forEach(([x, y], i) => i ? slit.lineTo(x, y) : slit.moveTo(x, y)); const dark = new Mesh(new ShapeGeometry(slit), new MeshBasicNodeMaterial({ color: 0x010203 })); dark.position.z = -0.12; g.add(dark);
+    // Feathers of ice, all leaning out along the wind.
+    const rime: BufferGeometry[] = [], up = new Vector3(0, 1, 0), way = new Vector3(), M = new Matrix4(), turn = new Quaternion(), spike = (x: number, y: number, z: number, l: number, w: number) => { const g0 = F.crystalGeo(rand, l, w); M.compose(new Vector3(x, y, z), turn.setFromUnitVectors(up, way.normalize()), new Vector3(1, 1, 1)); rime.push(g0.applyMatrix4(M)); };
+    for (let i = 0; i < 130; i++) { const t = rand(), d = rand() < 0.5 ? -1 : 1, off = rand() ** 1.8, x = d * (0.42 + Math.sin(Math.PI * t) * 0.42 + off * 1.1), l = (0.25 + rand() ** 3 * 1.5) * (1 - off * 0.6); way.set(d * (0.25 + rand() * 0.5), (t - 0.3) * 0.5 + (rand() - 0.5) * 0.4, 0.8 + rand() * 0.5); spike(x, -1.8 + t * 4.7, -0.25, l, 0.035 + l * 0.05); }
+    const frost = new Mesh(F.merge(rime), berg); frost.castShadow = frost.receiveShadow = true; g.add(frost);
+    // What stops it: old ice to the very top, bulging out of the split.
+    const plug = solid(skinField(hide(join([0, 1, 2, 3, 4, 5].map(i => add(egg([(rand() - 0.5) * 0.3, -1.5 + i * 0.78, 0.02], [0.42 + Math.sin(Math.PI * (i + 0.7) / 6.5) * 0.5, 0.62, 0.34 + rand() * 0.16]), 0.3))), 0.16, 0.09), [-1.4, -2.3, -0.7], [1.4, 3.3, 0.9], 0.1), berg); g.add(plug); G.add(g); return { id: c.id, plug };
+  });
 
   const mid = local(SLEEPER.a, -4, 150), toBody = new Vector3();
   G.userData.tick = ((_time, dt, sim) => {
@@ -44,7 +44,7 @@ export function sleepers(rand: () => number): Group {
     const lift = (id: string, top: number) => { const m = sim.movers.find(q => q.id === id); return m ? m.c.y + sim.world.solid(m.solid)!.h.y - top : 0; };
     const a = lift('belly', 5), b = lift('breast', 6.8); belly.position.y = a; breast.position.y = b; head.position.y = b * 0.06;
     const w = sim.movers.find(q => q.id === 'brush'); if (w) { toBody.set(w.c.x, w.c.y, w.c.z); body.worldToLocal(toBody); arm.hand.position.copy(toBody); arm.reach(toBody.clone().add(new Vector3(-0.6, 0.6, -1.6)), new Vector3(-15.4, 5 + b * 0.7, -8.4)); }
-    for (const g of glows) { const h = sim.hazards.find(q => q.id === g.id)!, on = sim.isOn(g.id), want = !on ? 0 : h.phase === 'on' ? 1 : h.phase === 'warn' ? 0.75 : 0.35; g.heat.value += (want - g.heat.value) * (1 - Math.exp(-dt * 5)); if (g.plug) g.plug.visible = !on; }
+    for (const c of clefts) c.plug.visible = !sim.isOn(c.id);
   }) as Tick;
   return G;
 }
