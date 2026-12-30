@@ -52,7 +52,7 @@ export class Rites implements Keeper {
   struck(target: string, c: Cast, by: string, dir: V3, beat: boolean, power: string): boolean | 'home' {
     const s = this.s, P = s.player;
     if (target !== 'hero') {
-      const e = this.foe(target); if (!e) return false; const k = this.nature(target, c.element); if (k <= 0) return false;
+      const e = this.foe(target); if (!e || by === 'hero' && c.shape.kind === 'bolt' && s.breeds.seers.foresees(e, dir.x, dir.z)) return false; const k = this.nature(target, c.element); if (k <= 0) return false;
       if (beat) { if (c.dmg) s.fight.wear(e, c.dmg * k, c.poise * k); return true; }
       // Light asked for as the blow falls opens whoever is striking, as a parry does.
       const m = e.act && movesOf(e)[e.act.id], next = m?.hits[e.act!.n]?.from ?? m?.casts?.[e.act!.c ?? 0]?.at, opens = !!(POWERS as Record<string, { opens?: boolean }>)[power]?.opens && next !== undefined && next - e.act!.t < 0.5;
