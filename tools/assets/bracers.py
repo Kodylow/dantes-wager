@@ -80,4 +80,4 @@ def bracers(b, low, top, J, glove, steel, rows):
         def place(i, j):
             p = long * (t0 + (t1 - t0) * i); g_ = (j * 2 - 1) * 1.30; w = hl(p) * np.sin(g_) / np.sin(1.30); top_ = np.interp(p, f, crown) + .0045 + .0022 * E(i, .82, .95) + ridge(g_, .0022); y_ = top_ - .019 * (abs(g_) / 1.30) ** 2.6; k_ = skins.query([p, cx + w], 6); y_ = max(y_, min(y_ + .006, ys[k_[1][k_[0] < .008]].max() + .0025 if (k_[0] < .008).any() else -9)); return h + hd * p + across * (cx + w) + back * y_
         iron.add(place, lambda i, j: (j, row(q, i)), lambda i, j: {'Hand': 1}, 8, 22, lambda i: h + hd * long * .5 - back * .05)
-    n2 = iron.done(b, steel, 'lames'); print('bracers', n1, n2)
+    n2 = iron.done(b, steel, 'lames'); print('bracers', n1, n2); return tile
