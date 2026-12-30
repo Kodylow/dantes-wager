@@ -1,4 +1,4 @@
-import { Color, PointLight, Vector3, type Mesh, type Scene } from 'three/webgpu';
+import { Color, PointLight, Vector3, type Mesh, type Object3D, type Scene } from 'three/webgpu';
 import { actOf } from '../../sim/combat/fight.ts';
 import { movesOf } from '../../sim/arsenal/keeper.ts';
 import { lands, TAIL_END } from '../arsenal/led.ts';
@@ -10,12 +10,15 @@ import { heroNow } from '../body/flow.ts';
 import type { SimEvent, V3 } from '../../sim/types.ts';
 import type { Env } from '../fx/env.ts';
 import type { Particles } from '../fx/particles.ts';
+import { STIR } from '../elements/stir.ts';
 import { field } from '../elements/field.ts';
 import { Bog } from './bog.ts';
 import { Plume } from './plume.ts';
 import { Vise } from './vise.ts';
 import { Globe } from './globe.ts';
 import { Coin } from './coin.ts';
+import { Airs } from './air.ts';
+import { Solved } from './solved.ts';
 import { Blades } from './blades.ts';
 import { executionOf } from '../../sim/combat/executions.ts';
 import { SHOW } from './execution.ts';
@@ -43,17 +46,18 @@ interface Shade { act: object | null; n: number; state: string; walked: number; 
 interface Gone { p: V3; t: number; s: number; owed: number }
 /** What the three steps of a killing streak do to his blade. */
 const STEP: { k: number; edge: RGB; trail: RGB }[] = [{ k: 0.16, edge: [1.2, 1.15, 1.05], trail: [1.25, 1.1, 1] }, { k: 0.26, edge: [1.6, 0.34, 0.16], trail: [1.5, 0.62, 0.48] }, { k: 0.4, edge: [2.1, 0.72, 0.2], trail: [2, 0.6, 0.24] }];
+/** Damp earth and mist, thrown up. */ const DAMP: RGB = [0.66, 0.53, 0.4], BREATH: RGB = [0.8, 0.84, 0.9], REDMIST: RGB = [0.3, 0.012, 0.01];
 const MIST: RGB = [0.06, 0.0028, 0.0025];
 /** Steel torn off by steel. */ const SHED: RGB = [2.6, 1.75, 0.85], PEACE: RGB = [1, 0.8, 0.52], ASHES: RGB = [0.5, 0.46, 0.4], REST = 2.6;
 /** Every effect of a fight. Reads the sim's state and events, never writes. Ten draws at most, all pooled and warmed as the level loads. */
 export class Fight {
   meshes: Mesh[]; private sim: Sim; private lamp = new PointLight(0xffffff, 0, 9, 1.7); private spot = new Vector3(); private tone = new Color(); private glow = 0; /** How far the streak's light is out on the steel, 0 to 1. */ private lively = 0; private fade = 1; private warm = 3; /** The light stands where steel met stone, close as that may be. */ private close = false;
-  private trails: Trails; private tells: Tells; private shine: Tells; private openings: Openings; private scuffs: Scuffs; private shock = new Shock(); private bog = new Bog(); private plume: Plume; private vise: Vise; private globe: Globe; private coin: Coin; private spray: Spray; private blades: Blades; private cores: Cores; private hold: Holding; private gone: Gone[] = []; private gore: Carnage; private tier = 0; private next = ''; private rose = 0; readonly touch: Touch; private turf: Turf; private tread: Tread;
+  private trails: Trails; private tells: Tells; private shine: Tells; private openings: Openings; private scuffs: Scuffs; private shock = new Shock(); private bog = new Bog(); private plume: Plume; private vise: Vise; private globe: Globe; private coin: Coin; private spray: Spray; private blades: Blades; private cores: Cores; private hold: Holding; private gone: Gone[] = []; private gore: Carnage; private tier = 0; private next = ''; private rose = 0; readonly touch: Touch; private turf: Turf; private tread: Tread; private airs: Airs; private solved: Solved; private fetched = false; private breath = { t: 1.2, hard: 0 };
   private foes = new Map<string, Shade>(); private mine: Edge = [0, 0, 0, 0, 0, 0]; private bow: V3 = { x: 0, y: 0, z: 0 }; private armed = false; private plunged: object | null = null; private struck: object | null = null; private full = 0; /** Steel shows as much as there is light to show it by. */ private day = 1; private slid = 0;
   constructor(scene: Scene, env: Env, sim: Sim, bits: Particles, dust: RGB) {
     this.sim = sim; this.trails = new Trails(env); this.tells = new Tells(env); this.shine = new Tells(env, true); this.openings = new Openings(env); this.scuffs = new Scuffs(env); this.spray = new Spray(env, bits, dust); this.blades = new Blades(scene); this.cores = new Cores(env); this.hold = new Holding(this.cores, this.spray); this.gore = new Carnage(scene, env, sim, dust); this.touch = new Touch(sim, this.spray, this.scuffs); const soft = (p: V3) => this.soft(p); this.turf = new Turf(env, soft); this.turf.splash = (p, d, k) => this.touch.splash(p, k, d); this.tread = new Tread(this.turf, this.scuffs, soft); this.gore.soft = (x, y, z) => (this.isEarth ? field.round?.(x, z, y) ?? 0 : 0) + (this.isEarth ? field.soft?.(x, z, y)?.up ?? 0 : 0); const m = env.mood, c = new Color(m.key); this.day = Math.min(1.1, 0.5 + 0.5 * (c.r * 0.3 + c.g * 0.6 + c.b * 0.1) * (m.sun ?? 3.4) / 3.4);
     this.meshes = [this.trails.warp, this.trails.mesh, this.cores.mesh, this.tells.mesh, this.shine.mesh, this.openings.mesh, this.scuffs.mesh, this.spray.debris.mesh, this.shock.mesh, this.bog.mesh, this.turf.mesh, ...this.gore.meshes]; scene.add(this.lamp);
-    this.plume = new Plume(scene); this.vise = new Vise(scene); this.globe = new Globe(scene); this.coin = new Coin(scene); SHOW.tools = { scene, plume: this.plume, vise: this.vise, globe: this.globe, coin: this.coin, spray: this.spray, gore: this.gore, shock: this.shock, mire: (p, y, k) => this.bog.strike(p, y, k), crack: (p, size, life) => this.crack(p, size, life), wave: (p, size) => this.wave(p, size), flash: (p, c, power, secs) => this.flash(p, c, power, secs) };
+    this.airs = new Airs(env); this.meshes.push(this.airs.mesh); this.solved = new Solved(o => scene.add(o)); this.turf.air = (kind, p, d, k, size) => { if (kind === 'fall') STIR.fall(p.x, p.z, 0.75 * size, 1.4 + 2 * k); this.airs.puff(kind, p, d, k, size, DAMP, p.y); }; this.plume = new Plume(scene); this.vise = new Vise(scene); this.globe = new Globe(scene); this.coin = new Coin(scene); SHOW.tools = { scene, plume: this.plume, vise: this.vise, globe: this.globe, coin: this.coin, spray: this.spray, gore: this.gore, shock: this.shock, mire: (p, y, k) => this.bog.strike(p, y, k), crack: (p, size, life) => this.crack(p, size, life), wave: (p, size) => this.wave(p, size), flash: (p, c, power, secs) => this.flash(p, c, power, secs) };
   }
   /** Reduced motion: no smear across the view. */
   set still(v: boolean) { this.shock.still = v; }
@@ -61,7 +65,7 @@ export class Fight {
   set matter(m: Matter) { this.hold.matter = m; }
   /** Whether this dead man's own body is no longer to be drawn: he lies among the rest, or has gone into the ground. */
   buried(id: string) { return this.gore.buried(id); }
-  dispose(scene: Scene) { LAMP.glow.value.setRGB(0, 0, 0); this.plume.drop(); this.vise.drop(); this.globe.drop(); this.coin.drop(); this.gore.dispose(); scene.remove(this.lamp); this.lamp.dispose(); }
+  dispose(scene: Scene) { STIR.off(); LAMP.glow.value.setRGB(0, 0, 0); this.plume.drop(); this.vise.drop(); this.globe.drop(); this.coin.drop(); this.gore.dispose(); scene.remove(this.lamp); this.lamp.dispose(); }
 
   /** The dead and the wreckage, where they struck the floor and how far they slid. */
   fell(knocks: readonly Knock[], drags: readonly (V3 & { dx: number; dz: number })[]) { let n = 0; for (const k of knocks) if (k.speed > 2.6 && n++ < 8) this.touch.knock(k); for (const d of drags) this.touch.drag(d, d.dx, d.dz); }
@@ -142,9 +146,22 @@ export class Fight {
   private isEarth = false;
   /** The wood is the one place with soft ground so far. */
   private soil(quiet: boolean, dt: number) {
-    const on = this.sim.level.id === 'wood' && !!field.soft; if (on !== this.isEarth) { this.isEarth = on; this.gore.blood.litter.value = on ? 0.075 : 0; field.kick = on ? (p, v, k) => this.turf.burst(this.low(p), UP, v, k, 0.9) : null; this.spray.damp = on; this.touch.earth = on ? { burst: (p, d, v, k, s) => this.turf.burst(p, d, v, k, s), tear: (a, b, w, k) => this.tread.tear(a, b, w, k) } : null; } this.turf.update(); if (!on) return;
+    const on = this.sim.level.id === 'wood' && !!field.soft; if (on !== this.isEarth) { this.isEarth = on; this.gore.blood.litter.value = on ? 0.075 : 0; field.kick = on ? (p, v, k) => this.turf.burst(this.low(p), UP, v, k, 0.9) : null; this.spray.damp = on; this.touch.earth = on ? { burst: (p, d, v, k, s) => this.turf.burst(p, d, v, k, s), tear: (a, b, w, k) => this.tread.tear(a, b, w, k) } : null; } this.turf.update(); if (!on) { STIR.off(); return; } this.stir(dt);
+    if (!this.fetched) { this.fetched = true; const dir = new URL('assets/solved/', new URL(import.meta.env.BASE_URL, document.baseURI)).href; this.solved.fetch(`${dir}blood.bin`).then(() => { this.gore.solved = this.solved; this.gore.mist = (p, d, k, y) => this.airs.puff('spray', p, d, k, 0.7 + 0.4 * k, REDMIST, y); }, e => console.error('solved blood', e)); this.airs.fetch(dir).catch(e => console.error('solved air', e)); }
+    this.airs.update(dt); if (!quiet) this.breathe(dt);
     field.lie ??= (x, z) => { const y = this.sim.world.ground(x, z, this.sim.player.p.y + 1, 0.05)?.y; return { ash: 1, water: (y === undefined ? 0 : field.soft!(x, z, y)?.wet ?? 0) > 0.72 ? 1 : 0, of: 'earth' }; }; if (quiet) return;
     const P = this.sim.player, me = this.gore.bodyOf('hero'); if (me) this.tread.walk('hero', me, dt); for (const e of this.sim.enemies) { if (e.state === 'dormant' || Math.hypot(e.p.x - P.p.x, e.p.z - P.p.z) > 18) continue; const b = this.gore.bodyOf(e.id); if (!b) continue; if (e.state === 'dead' || e.state === 'down') this.tread.fall(e.id, b, dt, this.size(e)); else this.tread.walk(e.id, b, dt, this.size(e)); }
+  }
+  /** Whoever goes through the mist takes it along; so does the steel, a little. */
+  private stir(dt: number) {
+    const P = this.sim.player; STIR.follow(P.p.x, P.p.z); const go = (q: { p: V3 }, id: string, r: number) => { const w = this.was.get(id), x = q.p.x, z = q.p.z; if (w && dt > 1e-4) { const vx = (x - w.x) / dt, vz = (z - w.z) / dt, v = Math.hypot(vx, vz); if (v < 14) STIR.push(x, z, vx * 1.15, vz * 1.15, r, Math.min(0.5, 0.05 + v * 0.05) * Math.min(1, dt * 60)); } this.was.set(id, { x, z }); };
+    go(P, 'hero', 0.4); for (const e of this.sim.enemies) if (e.state !== 'dormant' && Math.hypot(e.p.x - P.p.x, e.p.z - P.p.z) < 9) go(e, e.id, 0.4 * this.size(e)); if (this.armed && (P.act || P.fin)) { const m = this.mine, w = this.was.get('steel'), x = m[3], z = m[5]; if (w && dt > 1e-4) { const vx = (x - w.x) / dt, vz = (z - w.z) / dt; if (Math.hypot(vx, vz) < 40) STIR.push(x, z, vx * 0.22, vz * 0.22, 0.3, 0.06); } this.was.set('steel', { x, z }); } else this.was.delete('steel'); STIR.step(dt);
+  }
+  private was = new Map<string, { x: number; z: number }>();
+  /** The cold shows who is alive. Of all who fight here only one draws breath: "He by the action of his throat seems living" (Inferno 23.88). It comes faster after hard work, and slowly settles. */
+  private breathe(dt: number) {
+    const P = this.sim.player, b = this.breath, me = this.gore.bodyOf('hero'); if (!me || P.state === 'dead') return; const work = P.act || P.state === 'dodge' ? 1 : Math.min(0.6, Math.hypot(P.vel.x, P.vel.z) / 9); b.hard += (work - b.hard) * Math.min(1, dt * (work > b.hard ? 0.5 : 0.16)); b.t -= dt; if (b.t > 0) return; b.t = 3.1 - 1.9 * b.hard;
+    let h: Object3D | null = null; me.traverse(o => { if (!h && o.name === 'Head') h = o; }); if (!h) return; const e = (h as Object3D).matrixWorld.elements, f = this.look(); this.airs.puff('breath', { x: e[12] + f.x * 0.15, y: e[13] + 0.03, z: e[14] + f.z * 0.15 }, { x: f.x + P.vel.x * 0.05, y: -0.12, z: f.z + P.vel.z * 0.05 }, 0.55 + 0.4 * b.hard, 0.75 + 0.35 * b.hard, BREATH, P.p.y - 1, 1 + 0.35 * b.hard);
   }
   /** Where the drawn earth is under a point, or null where there is none. */
   private soft(p: V3) { if (!this.isEarth) return null; const g = this.sim.world.ground(p.x, p.z, p.y + 0.6, 0.02); if (!g) return null; const s = field.soft!(p.x, p.z, g.y); return s && { y: g.y + s.up, wet: s.wet, flat: g.y }; }
