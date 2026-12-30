@@ -1,3 +1,4 @@
+import { ladder } from '../sim/ladder.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Level, RoutePoint, Trigger, V3, Zone } from '../sim/types.ts';
 import { hdist, inZone } from '../sim/math.ts';
@@ -26,6 +27,7 @@ export class Way {
   /** The next point of the way. */ i = 0;
   /** Seconds he has not got on, while nothing else was keeping him. */ lost = 0;
   /** Where he has been, a crumb every few metres. */ readonly crumbs: V3[] = [];
+  private climb: RoutePoint | null = null;
   private readonly level: Level; private readonly gates: Gate[] = []; private readonly marks = new Map<string, number>(); private best = 0; private n = 0; private last: V3 | null = null; private deaths = 0; private near = Infinity;
   /** Times he has died on the way to the point he is still going to. */ falls = 0;
   constructor(level: Level) {
@@ -51,6 +53,7 @@ export class Way {
     for (let j = this.i; j <= Math.min(hi, this.i + 8); j++) { const q = R[j]!.p; if (hdist(q, p) < Math.max(NEAR, R[j]!.r ?? 0) && Math.abs(q.y - p.y) < TALL) { this.i = Math.min(hi, j + 1); break; } }
     // Fallen, or gone round: the way is taken up again at the nearest of it, if that is a good deal nearer.
     if (P.state === 'ground') { const c = this.closest(p, lo, hi), d = far(R[this.i]!.p, p); if (d > 16 && c.d < d * 0.4 && c.d < 12) this.i = this.next(p, lo, hi); }
+    this.climb = ladder(s, R[this.i]);
     const d = far(R[this.i]!.p, p); if (this.i > this.best) { this.best = this.i; this.near = d; this.lost = 0; this.falls = 0; } else if (this.i === this.best && d < this.near - 2.5) { this.near = d; this.lost = Math.max(0, this.lost - 6); }
     if (this.i < this.best && hi < this.best) this.best = this.i;
     const c = this.crumbs.at(-1); if (P.state !== 'air' && (!c || far(c, p) > 9) && !this.crumbs.some(q => far(q, p) < 7)) this.crumbs.push({ ...p });
@@ -63,6 +66,7 @@ export class Way {
   known(): V3[] { return [...this.level.route.slice(0, this.i + 1).map(w => w.p), ...this.crumbs]; }
   /** The way before him, from where he stands, a point every `step` metres. */
   ahead(p: V3, step = 3.4, metres = AHEAD): V3[] {
+    if (this.climb) return [this.climb.p];
     const out: V3[] = [], R = this.level.route; let a = p, left = step, run = 0;
     for (let j = this.i; j < R.length && run < metres; j++) {
       const b = R[j]!.p, d = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z); let at = left; while (at <= d && run < metres) { const k = at / d; out.push({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k }); at += step; run += step; } left = at - d; a = b;
@@ -72,11 +76,13 @@ export class Way {
   }
   /** Where the star stands: the next thing to be done, or as far along as he can well see. */
   star(p: V3): { p: V3; w: RoutePoint } | null {
+    if (this.climb) return { p: this.climb.p, w: this.climb };
     const R = this.level.route; let a = p, run = 0; for (let j = this.i; j < R.length; j++) { const w = R[j]!; run += Math.hypot(w.p.x - a.x, w.p.y - a.y, w.p.z - a.z); a = w.p; if (w.mode !== 'run' && w.mode !== 'fight' || run > STAR || j === R.length - 1) return { p: w.p, w }; } return null;
   }
   /** What to tell a man who does not get on: how the next piece of the way is taken. Ours, not Dante's. `{jump}` and the like become the key in use. */
   tip(s: Sim): string {
     const w = this.level.route[this.i], p = s.player.p; if (!w) return ''; const up = w.p.y - p.y, d = hdist(w.p, p);
+    if (ladder(s, w)) return 'The ladder is down. Hold {sprint} and run at it to climb back up.';
     if (w.dash && d > 3 && d < 14) return 'Too wide for a leap alone. Leap from the edge, and in the air press {dodge}.';
     switch (w.mode) {
       case 'interact': return d < 7 ? 'Something here answers to your hand. Go up to it and press {interact}.' : 'Something ahead waits for your hand. Follow the marks on the map to the star.';

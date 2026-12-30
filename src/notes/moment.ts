@@ -1,3 +1,4 @@
+import { Actions } from './actions.ts';
 /** Remembers the last seconds of play, so that a note can say what led up to it: a fault is mostly over by the time a hand has reached the key. */
 import type { Game } from '../game.ts';
 import { machine } from '../gauge.ts';
@@ -12,17 +13,17 @@ const r2 = (n: number) => Math.round(n * 100) / 100, at3 = (p: V3) => [r2(p.x), 
 /** The route point nearest to a place, which is where tools/shot.mjs can take one to. */
 export function nearestRoute(route: readonly { p: V3 }[], p: V3) { let best = -1, far = Infinity; route.forEach((q, i) => { const d = Math.hypot(q.p.x - p.x, q.p.y - p.y, q.p.z - p.z); if (d < far) { far = d; best = i; } }); return { point: best, metres: best < 0 ? null : r2(far) }; }
 /** Middle and worst frame of a list of milliseconds, and frames a second over all of it. */
-export function pace(ms: readonly number[]) { if (!ms.length) return null; const l = [...ms].sort((a, b) => a - b); return { fps: r2(1000 * l.length / l.reduce((a, b) => a + b, 0)), middle: r2(l[l.length >> 1]!), slow: r2(l[Math.min(l.length - 1, Math.floor(l.length * 0.95))]!), worst: r2(l.at(-1)!) }; }
+export function pace(ms: readonly number[]) { if (!ms.length) return null; const l = [...ms].sort((a, b) => a - b); return { fps: r2(1000 * l.length / l.reduce((a, b) => a + b, 0)), middle: r2(l[l.length >> 1]!), slow: r2(l[Math.min(l.length - 1, Math.floor(l.length * 0.95))]!), p99: r2(l[Math.ceil(l.length * 0.99) - 1]!), worst: r2(l.at(-1)!) }; }
 /** An event in few words, without the long lists some of them carry. */
 export function brief(e: SimEvent) { const o: Record<string, unknown> = {}; for (const [k, v] of Object.entries(e)) if (k !== 'p' && v !== null && typeof v !== 'object') o[k] = typeof v === 'number' ? r2(v) : v; return o; }
 
 export class Moment {
-  private g: Game; private seed = 1; private began = 0; private frames: number[] = []; private trail: unknown[] = []; private events: unknown[] = []; private errors: unknown[] = [];
+  private actions = new Actions(); private g: Game; private seed = 1; private began = 0; private frames: number[] = []; private trail: unknown[] = []; private events: unknown[] = []; private errors: unknown[] = [];
   private strip = document.createElement('canvas'); private shots = 0; private shotAt = 0; private trailAt = 0;
   constructor(g: Game) {
-    this.g = g; this.strip.width = STRIP.across * STRIP.w; this.strip.height = STRIP.down * STRIP.h;
+    this.g = g; g.onIntent = (i, tick) => this.actions.sample(i, tick); this.strip.width = STRIP.across * STRIP.w; this.strip.height = STRIP.down * STRIP.h;
     const load = g.load.bind(g), event = g.hud.event.bind(g.hud);
-    g.load = async (id, seed = 1, ...how) => { await load(id, seed, ...how); this.seed = seed; this.began = performance.now(); this.frames = []; this.trail = []; this.events = []; this.shots = 0; };
+    g.load = async (id, seed = 1, ...how) => { await load(id, seed, ...how); this.actions = new Actions(); this.seed = seed; this.began = performance.now(); this.frames = []; this.trail = []; this.events = []; this.shots = 0; };
     g.hud.event = e => { if (e.t !== 'step') { this.events.push({ tick: g.sim.tick, ...brief(e) }); if (this.events.length > EVENTS) this.events.shift(); } event(e); };
     const note = (what: unknown) => { this.errors.push({ at: new Date().toISOString(), level: g.id, what: String((what as Error)?.stack ?? what).slice(0, 600) }); if (this.errors.length > ERRORS) this.errors.shift(); };
     addEventListener('error', e => note(e.error ?? e.message)); addEventListener('unhandledrejection', e => note(e.reason)); const say = console.error; console.error = (...a: unknown[]) => { note(a.map(x => (x as Error)?.stack ?? x).join(' ')); say(...a); };
@@ -52,7 +53,7 @@ export class Moment {
       foes: s.enemies.filter(e => e.state !== 'dormant').sort((a, b) => away(a.p) - away(b.p)).slice(0, 14).map(e => ({ id: e.id, kind: e.spawn.kind, state: e.state, move: e.act?.id ?? null, hp: r2(e.hp), p: at3(e.p), metres: r2(away(e.p)) })), foesAwake: s.enemies.filter(e => e.state !== 'dormant' && e.state !== 'dead').length,
       speed: { ...pace(this.frames), /* milliseconds, newest last: an even rate can still stutter */ frames: this.frames.slice(-150).map(r2), scale: r2(g.pace.scale), calls: i.render.drawCalls, triangles: i.render.triangles },
       machine: { card: machine(g), screen: `${innerWidth} by ${innerHeight} at ${devicePixelRatio}`, browser: navigator.userAgent, device: g.ctl.device, mouse: o.mouseSensitivity, reducedMotion: g.rail.opts.reducedMotion },
-      /* tick, x, y, z, yaw, what he does, health, milliseconds of the frame */ trail: [...this.trail], events: [...this.events], errors: [...this.errors],
+      /* tick, x, y, z, yaw, what he does, health, milliseconds of the frame */ actions: [...this.actions.recent], trail: [...this.trail], events: [...this.events], errors: [...this.errors],
     };
   }
 }

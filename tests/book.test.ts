@@ -27,6 +27,27 @@ describe('the book', () => {
     expect(Object.keys(CANTOS)).toEqual(ORDER); expect(ORDER.flatMap(l => [...CANTOS[l]!])).toEqual(LINES.map((_, i) => i + 1));
     expect(lineAt('styx', 0)).toEqual({ canto: 8, line: 1 }); expect(lineAt('styx', 130)).toEqual({ canto: 9, line: 1 }); expect(lineAt('styx', pool('styx'))).toBeNull();
   });
+  it('meeting a walking speaker counts once, independently of finishing the speech', () => {
+    const b = new Book(); let checked = 0;
+    for (const level of ORDER) {
+      b.open(level);
+      for (const a of LEVELS[level]!.triggers.flatMap(t => t.actions)) if (a.do === 'talk') {
+        const d = DEEDS[level]!.find(x => x.by === 'scene' && x.ids?.includes(a.id));
+        if (!d || b.met(a.id)) continue;
+        const n = b.done(level,d);
+        for (let i=0;i<2;i++) b.read({ t:'talk', id:a.id, p:P },look);
+        expect(b.done(level,d)).toBe(n+1);
+        const heard = DEEDS[level]!.find(x => x.by === 'heard' && x.ids?.includes(a.id));
+        if (heard) {
+          expect(b.done(level,heard)).toBe(0);
+          const old = new Book(JSON.stringify({v:2,got:{[level]:{[heard.id]:[a.id]}}}));
+          expect(old.done(level,d)).toBe(1); expect(new Book(old.text()).done(level,d)).toBe(1);
+        }
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
   it('asks nine things in every canto, three for each hand, of scenes that are there', () => {
     for (const level of ORDER) { const D = DEEDS[level]!; expect(D.map(d => d.hand)).toEqual(HANDS.flatMap(h => [h, h, h])); expect(new Set(D.map(d => d.id)).size).toBe(9);
       const there = new Set(LEVELS[level]!.triggers.flatMap(t => t.actions.flatMap(a => a.do === 'cutscene' || a.do === 'talk' ? [a.id] : []))); for (const d of D) { expect(d.of, `${level} ${d.id}`).toBeGreaterThan(0); for (const id of d.ids ?? []) { if (d.by === 'learn') { expect(canto(+id)?.level).toBe(level); continue; } expect(there.has(id), `${level}: ${id}`).toBe(true); expect(id in SCENES, id).toBe(true); } } }

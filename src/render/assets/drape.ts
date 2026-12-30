@@ -10,7 +10,7 @@ export interface Cut {
 }
 /** Part of him that cloth may not enter: a rod with round ends, in the world. */
 export interface Rod { ax: number; ay: number; az: number; bx: number; by: number; bz: number; r: number }
-const G = 9.8, BEAT = /* The same at 60 pictures a second and at 120. */ 1 / 240;
+const G = 9.8, BEAT = /* The same at 60 pictures a second and at 120. */ 1 / 120;
 export class Drape {
   readonly cut: Cut; readonly n: number; /** Where it is, x y z. */ readonly p: Float64Array; private o: Float64Array; private v: Float64Array; private u: Float64Array; /** Where his bones would have it now, which way is out there, and where that was a frame ago. */ readonly goal: Float64Array; readonly out: Float64Array; private was: Float64Array;
   private a: Int32Array; private b: Int32Array; private l: Float64Array; private pull: Float64Array; private push: Float64Array; /** How much of each thread's correction falls to either end: none to one that is sewn fast. */ private wa: Float64Array; private wb: Float64Array; private hold: Float64Array; private reach: Float64Array; private top: Int32Array; private fresh = true; private owed = 0; private beat: number; private t = 0;
@@ -44,7 +44,9 @@ export class Drape {
       const rx = wx - v[q]!, ry = wy - v[q + 1]!, rz = wz - v[q + 2]!, f = nx * rx + ny * ry + nz * rz, s = Math.min(0.5, air * (0.35 + 0.22 * Math.abs(f)) * h) * f, g = air * 0.10 * h; v[q] = v[q]! + nx * s + rx * g; v[q + 1] = v[q + 1]! + ny * s + ry * g - G * h; v[q + 2] = v[q + 2]! + nz * s + rz * g; p[q] = p[q]! + v[q]! * h; p[q + 1] = p[q + 1]! + v[q + 1]! * h; p[q + 2] = p[q + 2]! + v[q + 2]! * h;
     }
     const { a, b, l, pull, push, wa, wb } = this, K = a.length;
-    for (let it = 0; it < its; it++) for (let k = 0; k < K; k++) {
+    // At 120 Hz give free cloth an extra constraint pass to hold its shape.
+    const passes = this.cut.calm ? its : its + 1;
+    for (let it = 0; it < passes; it++) for (let k = 0; k < K; k++) {
       const x = a[k]! * 3, y = b[k]! * 3, dx = p[x]! - p[y]!, dy = p[x + 1]! - p[y + 1]!, dz = p[x + 2]! - p[y + 2]!, d2 = dx * dx + dy * dy + dz * dz, L = l[k]!, s = d2 > L * L ? pull[k]! : push[k]!; if (s === 0 || d2 < 1e-14) continue;
       const m = s * (1 - L / Math.sqrt(d2)), A = m * wa[k]!, B = m * wb[k]!; p[x] = p[x]! - dx * A; p[x + 1] = p[x + 1]! - dy * A; p[x + 2] = p[x + 2]! - dz * A; p[y] = p[y]! + dx * B; p[y + 1] = p[y + 1]! + dy * B; p[y + 2] = p[y + 2]! + dz * B;
     }

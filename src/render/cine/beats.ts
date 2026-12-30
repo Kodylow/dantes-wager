@@ -26,7 +26,8 @@ export interface Beat {
 /** `n` tongues over a bed `wide` by `deep` metres, each `size` across and three times as tall. They take `rise` seconds to stand and burn for `secs`. */
 export interface Blaze { p: V3; wide?: number; deep?: number; yaw?: number; size: number; n?: number; rise?: number; secs: number; /** Metres a second the tongues climb as they are thrown up. */ lift?: number; power?: number }
 /** `wide` metres across. It falls in `rise` seconds. `sign`: metres of the cross that opens in it, if any. */
-export interface Shaft { p: V3; wide: number; high?: number; rise?: number; secs: number; colour?: number; sign?: number }
+export interface Shaft { /** Radians from vertical and linear brightness for natural light. */
+  tilt?: number; strength?: number; p: V3; wide: number; high?: number; rise?: number; secs: number; colour?: number; sign?: number }
 /** A glow this long, in seconds, is no fire but a lamp set for one picture: it burns full from the first frame and goes at the cut. Left standing, the lamps of a long talk would outnumber the lights there are, and the newest face stay dark. */
 export const LAMP = 40;
 export interface Glow { p: V3; colour: number; power: number; radius: number; secs: number }

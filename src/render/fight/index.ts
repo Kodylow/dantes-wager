@@ -212,7 +212,14 @@ export class Fight {
     // It lives in the blow. Between blows it sinks to a breath of itself, and with nobody left to fight it goes out: a glow wider than the blade, on steel at rest and seen edge-on, is a pane of haze and no sword.
     const Q = sim.player.p, on = sim.player.act ? 1 : sim.enemies.some(e => e.state !== 'dormant' && e.state !== 'dead' && e.state !== 'down' && Math.hypot(e.p.x - Q.x, e.p.z - Q.z) < 14) ? 0.3 : 0; this.lively += (on - this.lively) * (1 - Math.exp(-dt * (on > this.lively ? 14 : 3.2)));
     this.tier = sim.player.streak.tier; this.rose *= Math.exp(-dt * 2.4); if (this.tier && this.armed) { const h = STEP[this.tier - 1], q = 0.92 + 0.08 * Math.sin(sim.time * 7), up = 1 + this.rose * 1.6; this.shine.gleam(this.mine, this.bow, h.k * q * up * this.lively, 1.2, false, h.edge); }
-    const P = sim.player, A = P.act, held = P.still > 0 || sim.hitstop > 0; if (!A) { this.full = 0; return; } const m = heroMove(A.id), band = sim.level.ire ? sim.band : 'calm';
+    const P = sim.player, A = P.act, held = P.still > 0 || sim.hitstop > 0; if (!A) {
+      // The parry or perfect dodge leaves a silver line running back to the hilt.
+      if (this.armed && P.edge > 0 && !P.fin && P.state !== 'hurt') {
+        const remaining = Math.min(1, P.edge / T.edge);
+        this.shine.gleam(this.mine, this.bow, 0.85 * Math.min(1, remaining * 5), 0.1 + remaining * 0.8, false);
+      }
+      this.full = 0; return;
+    } const m = heroMove(A.id), band = sim.level.ire ? sim.band : 'calm';
     /* The chain is its own trail, and what is thrown leaves none in the hand. */ if (sim.warrior.armed !== 'chain') m.hits.forEach((h, n) => h.reach > 0 && this.trails.follow(A, n, { hit: h, t: heroNow(P).act?.t ?? A.t, p: P.p, yaw: P.yaw, since: n ? m.hits[n - 1].to + 0.03 : 0, edge: this.armed ? this.mine : null }, () => { const w = weight(h.stop, h.push), c: RGB = band === 'wrath' ? [1.3, 1.02, 0.86] : band === 'righteous' ? [1.16, 1.1, 1] : this.tier ? STEP[this.tier - 1].trail : [1, 1.1, 1.28]; return this.paint(c, /* a smear of steel as film would catch it, never a ribbon */ (band === 'sullen' ? 0.28 : 0.4) + w * 0.25 + this.tier * 0.05, 0.055 + w * 0.015 + this.tier * 0.008, LEAN[A.id] ?? 0, 1, w > 0.4 ? w : 0, this.hold.carried(sim)); }));
     // A held heavy draws light in along the blade, and rings once when it is full.
     if (A.id === 'heavy' && A.gather > 0) { const k = Math.min(1, A.gather / T.gather2.full), e = this.mine; if (this.armed) { this.tells.gleam(e, this.bow, 0.25 + k * 0.6, k, false); if (this.full < 1 && k >= 1) { this.spray.flare({ x: e[3], y: e[4], z: e[5] }, 1.1, 0.16, PALE, 1); this.flash({ x: e[3], y: e[4], z: e[5] }, COLD, 14, 0.16); } } this.full = k; }

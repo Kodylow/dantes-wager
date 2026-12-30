@@ -26,6 +26,19 @@ export class Book {
     this.got = {}; this.bought = []; this.arms = ['blade']; this.worn = []; this.sets = [...FIRST]; this.dress = FIRST[0]!; let o: { v?: unknown; got?: unknown; bought?: unknown; worn?: unknown; sets?: unknown; arms?: unknown; dress?: unknown } = {}; try { const x: unknown = JSON.parse(text ?? '{}'); if (x && typeof x === 'object') o = x; } catch { /* corrupt */ }
     // Whatever is saved comes from outside: only what still makes sense is taken in.
     if (o.got && typeof o.got === 'object') for (const level of Object.keys(CANTOS)) { const row = (o.got as Record<string, unknown>)[level]; if (row && typeof row === 'object') for (const d of DEEDS[level]!) { const g = (row as Record<string, unknown>)[d.id]; if (d.ids ? Array.isArray(g) : typeof g === 'number' && Number.isFinite(g) && g > 0) (this.got[level] ??= {})[d.id] = d.ids ? d.ids.filter(i => (g as unknown[]).includes(i)) : Math.min(d.of, Math.floor(g as number)); } }
+    // Earlier books could credit a completed conversation without recording
+    // its encounter. Only migrate IDs validated against both deed lists.
+    for (const [level, row] of Object.entries(this.got)) {
+      const deeds = DEEDS[level]!;
+      const heard = new Set(deeds.filter(d => d.by === 'heard').flatMap(d => {
+        const ids = row[d.id]; return Array.isArray(ids) ? ids : [];
+      }));
+      for (const d of deeds) if (d.by === 'scene' && d.ids) {
+        const met = row[d.id];
+        const ids = d.ids.filter(id => heard.has(id) || (Array.isArray(met) && met.includes(id)));
+        if (ids.length) row[d.id] = ids;
+      }
+    }
     if (Array.isArray(o.bought)) for (const id of o.bought) if ((boon(id) || art(id)) && !this.bought.includes(id) && paid(this.bought.length + 1) <= this.written) this.bought.push(id);
     if (Array.isArray(o.worn)) this.worn = this.bought.filter((id): id is BoonId => !!boon(id) && (o.worn as unknown[]).includes(id)).slice(0, WORN);
     if (Array.isArray(o.arms)) this.arms = (Object.keys(TAUGHT) as WeaponId[]).filter(w => w === 'blade' || (o.arms as unknown[]).includes(w));

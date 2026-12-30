@@ -34,7 +34,7 @@ export class Home {
   private cut(p: Piece) { this.F.live(p.live); const t = this.F.told(p.level); this.where.replaceChildren(h('span', {}, p.live ? 'Where you stand' : t.canto), p.live ? this.F.told('').title : t.title); this.where.style.animation = 'none'; void this.where.offsetWidth; this.where.style.animation = ''; }
   private play() { if (this.trail) return; this.F.hush(true); this.root.classList.add('showing'); this.trail = trailer(this.root, this.F.nav, () => { this.trail = null; this.quiet = 0; this.root.classList.remove('showing'); this.F.hush(false); }); }
   /** Once a frame, by the page's own clock. */
-  update(dt: number) { if (this.trail) return; this.menu.classList.toggle('with-trailer', this.has); this.reel.update(dt); if (!this.F.still) this.embers.update(dt); if (this.root.classList.contains('open') && this.root.contains(document.activeElement)) this.quiet += dt; if (this.has && this.quiet > IDLE) this.play(); }
+  update(dt: number) { if (this.trail) return; if (this.menu.classList.contains('with-trailer') !== this.has) this.menu.classList.toggle('with-trailer', this.has); this.reel.update(dt); if (!this.F.still) this.embers.update(dt); if (this.root.classList.contains('open') && this.root.contains(document.activeElement)) this.quiet += dt; if (this.has && this.quiet > IDLE) this.play(); }
   /** The film hides the game, so the game need not be drawn. */ get hides() { return !!this.trail || this.reel.hides; }
-  stop() { this.trail?.(); this.free(); removeEventListener('keydown', this.stir, true); this.reel.stop(); this.F.live(false); }
+  stop() { this.trail?.(); this.free(); removeEventListener('keydown', this.stir, true); this.embers.stop(); this.reel.stop(); this.F.live(false); }
 }

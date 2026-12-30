@@ -84,6 +84,15 @@ jobs:
       - uses: actions/cache@v6
         with: { path: ~/.cache/ms-playwright, key: "playwright-${{ runner.os }}-${{ env.PLAYWRIGHT }}" }
       - run: npx playwright install --with-deps chromium
+      - name: Browser save recovery and input handoff
+        if: matrix.level == 'wood'
+        run: node tools/lab/browser-checks.mjs
+      - name: Compare combat choices on paired seeds
+        if: matrix.level == 'wood'
+        run: node tools/lab/decisions.ts 10 shots/decisions
+      - uses: actions/upload-artifact@v7
+        if: matrix.level == 'wood'
+        with: { name: combat-decisions, path: shots/decisions, retention-days: 7 }
       - name: Five kinds of player, many seeds
         run: node tools/lab/run.ts "$LEVEL"
       - name: Dante can be seen, in a crowd and in long finishers

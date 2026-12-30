@@ -43,3 +43,16 @@ describe('the map', () => {
   it('tells floor, ledge, wall, drop and what is overhead', () => { expect(toneOf(0, -5, 0)).toBe('floor'); expect(toneOf(2, -5, 0)).toBe('ledge'); expect(toneOf(9, -5, 0)).toBe('wall'); expect(toneOf(-8, -12, 0)).toBe('deep'); expect(toneOf(-60, -70, 0)).toBe(null); expect(toneOf(8, 7, 0)).toBe('over'); });
   it('sees a bridge as floor from on it and as a bridge from beneath', () => { expect(toneOf(10, 9, 10)).toBe('floor'); expect(toneOf(10, 9, 0)).toBe('over'); });
 });
+
+it('guides someone below the final deck to the moving ladder only once it drops', () => {
+  const s = new Sim(LEVELS.gate!), guide = new Way(s.level);
+  guide.i = s.level.route.findIndex(w => w.until === 'midriver');
+  const id = s.level.route[guide.i].ladder!;
+  expect(id).toBeTruthy();
+  s.player.p.y = -50;
+  expect(guide.tip(s)).not.toContain('ladder');
+  s.hidden.delete(id);
+  expect(guide.tip(s)).toContain('ladder');
+  s.player.p.y = -39;
+  expect(guide.tip(s)).not.toContain('ladder');
+});

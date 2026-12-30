@@ -110,7 +110,7 @@ export class Rolls {
     if (P.state === 'air' && up > C.foot) { if (P.vel.y > C.spring * 0.8) return; const l = Math.hypot(P.vel.x, P.vel.z), f = l > 1 ? { x: P.vel.x / l, z: P.vel.z / l } : fwd(P.yaw), k = Math.max(l, C.leap); s.drop({ x: f.x * k, y: C.spring, z: f.z * k }, false); if (!w.over) { w.over = true; this.say(w, 'over'); s.rites.gain('evade'); } return; }
     if (rolls && !w.hit.includes('dante')) {
       const from = { ...w.p }, faces = Math.abs(angDiff(yawOf(w.p.x - P.p.x, w.p.z - P.p.z), P.yaw)) < T.block.arc;
-      if (P.state === 'dodge' && P.t > T.iFrom && P.t < s.dodgeTo) { w.hit.push('dante'); P.edge = T.edge; s.rites.gain('evade'); return; }
+      if (P.state === 'dodge' && P.t > T.iFrom && P.t < s.dodgeTo) { w.hit.push('dante'); P.edge = T.edge; P.counterFoe = undefined; s.rites.gain('evade'); return; }
       if (P.state === 'parry' && P.t <= s.parryWindow) { s.parried(from, 'thrust', w.who); this.back(w); return; }
       w.hit.push('dante'); if (P.state === 'guard' && faces) { P.guard -= C.guard; P.sinceGuard = 0; s.bruise(C.hurt * T.block.chip, w.who); s.emit({ t: 'clash', p: { ...P.p }, by: w.who, way: 'thrust' }); const f = fwd(w.axis); P.vel.x = f.x * 6; P.vel.z = f.z * 6; w.v = { x: 0, z: 0 }; if (P.guard <= 0) { P.guard = T.block.most * 0.5; s.emit({ t: 'guardbreak', p: { ...P.p } }); } return; }
       s.hurt(C.hurt, from, 'blow', w.who, { react: 'down', way: 'thrust', push: 4, stop: 8 }); w.v.x *= 0.5; w.v.z *= 0.5; return;

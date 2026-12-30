@@ -39,6 +39,13 @@ export class Purses {
       if (a.back && o && o.state !== 'dead' && o.state !== 'dormant') { const x = o.p.x - a.p.x, y = o.p.y + 1.1 - a.p.y, z = o.p.z - a.p.z, l = Math.hypot(x, y, z) || 1; a.v = { x: x / l * C.home, y: y / l * C.home, z: z / l * C.home }; } else a.v.y -= C.falls * DT;
       a.p = { x: a.p.x + a.v.x * DT, y: a.p.y + a.v.y * DT, z: a.p.z + a.v.z * DT };
       if (a.t > 4 || a.p.y < s.level.killY) return false;
+      // A wall crossed this tick is between the throw and its endpoint, even
+      // when the endpoint is already inside the victim or the thrower.
+      const hit = s.world.ray(from, a.p);
+      if (hit < 1) {
+        this.spill({ x: from.x + (a.p.x - from.x) * hit, y: from.y + (a.p.y - from.y) * hit, z: from.z + (a.p.z - from.z) * hit });
+        return false;
+      }
       if (a.back) {
         const e = s.fight.live().find(e => hdist(e.p, a.p) < T.enemy[e.spawn.kind].r + 0.5 && Math.abs(e.p.y + 1.1 - a.p.y) < 1.3); if (e) { const l = Math.hypot(a.v.x, a.v.z) || 1; this.say(a.p, e.id, 'home'); e.act = null; e.struck = false; s.fight.smite(e, { dmg: C.own, poise: C.poise, react: 'stagger', push: 2.4, opens: true }, { x: a.v.x / l, z: a.v.z / l }); if (e.state === 'stagger') e.t = Math.max(e.t, C.dazed); this.spill(a.p); return false; }
       } else if (hdist(a.p, P.p) < T.radius + C.r && a.p.y > P.p.y - 0.1 && a.p.y < P.p.y + T.height + 0.1 && P.state !== 'dead' && P.state !== 'finish' && P.state !== 'move') {
@@ -50,7 +57,7 @@ export class Purses {
       }
       if (s.breeds.rolls.stops(a.p)) { this.spill(a.p); return false; }
       const g = s.world.ground(a.p.x, a.p.z, from.y + 0.05, 0.05); if (g && a.p.y <= g.y + 0.1) { this.spill({ ...a.p, y: g.y }); return false; }
-      if (s.world.ray(from, a.p) < 1) { this.spill(from); return false; } return true;
+      return true;
     });
   }
   /** It bursts, and its gold is on the floor under it. */

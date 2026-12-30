@@ -50,7 +50,10 @@ export function barge(k: Kit, box: Box) {
   k.wait(-60, H.deck, -350 + D1, 'arrive', 150); go('fight', -62, H.deck, -348 + D1); go('fight', -58, H.deck, -362 + D1); k.wait(-60, H.deck, -350 + D1, 'fouled', 150);
   go('run', -64, -50, -347 + D1); fore(D1); go('run', -76.5, -42, M + D1); go('climb', -86, -33, M + D1); go('interact', -89, -33, M + D1); go('run', -76.5, -42, M + D1); go('run', -68, H.mast, M + D1); go('run', -71.2, -46, -345.5 + D1); go('fight', -64, -50, -340 + D1);
   fore(D1); k.ride(yard, 1); aft(D1); go('run', -43, -38, M + D1); go('interact', -30.6, -36.6, M + D1); go('run', -39, -38, M + D1); aft(D1); down(D1); go('run', -62.6, -39, -374 + D1); go('run', -62.6, -44.4, -370 + D1); go('run', -62.6, -50, -364 + D1, 8);
-  k.wait(-60, H.deck, -346 + D1, 'held2', 9); k.wait(-60, H.deck, -350 + D2, 'dark', 150); go('run', -64, -50, -347 + D2); fore(D2); go('gust', -55.8, -41.6, -351.9 + D2); aft(D2); go('interact', -50, -34, -351.9 + D2); down(D2); k.wait(-60, H.castle, -378 + D3, 'midriver', 150); go('interact', -60, -39, -378 + D3);
+  k.wait(-60, H.deck, -346 + D1, 'held2', 9); k.wait(-60, H.deck, -350 + D2, 'dark', 150); go('run', -64, -50, -347 + D2); fore(D2); go('gust', -55.8, -41.6, -351.9 + D2); aft(D2); go('interact', -50, -34, -351.9 + D2);
+  const finalLeg = k.route.length;
+  down(D2); k.wait(-60, H.castle, -378 + D3, 'midriver', 150); go('interact', -60, -39, -378 + D3);
+  for (const w of k.route.slice(finalLeg)) w.ladder = Ladder.id;
 
   const enemies: EnemySpawn[] = [
     { id: 'c1', kind: 'umbra', p: at(-66, -50, -350), yaw: 3.1, group: 'crew1', dormant: true }, { id: 'c2', kind: 'umbra', p: at(-54, -50, -350), yaw: 3.1, group: 'crew1', dormant: true },

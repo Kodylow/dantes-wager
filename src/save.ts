@@ -17,5 +17,25 @@ export function parseKnown(text: string | null): { met: string[]; slain: string[
 export const readKnown = () => { try { return parseKnown(localStorage.getItem(KNOWN)); } catch { return parseKnown(null); } };
 export const writeKnown = (k: { met: string[]; slain: string[] } | null) => { try { if (k) localStorage.setItem(KNOWN, JSON.stringify(k)); else localStorage.removeItem(KNOWN); } catch { /* the browser keeps nothing */ } };
 export const readSave = (): Save | null => { try { return parseSave(localStorage.getItem(KEY), localStorage.getItem(OLD)); } catch { return null; } };
-/** False where the browser keeps nothing: the story then lasts only as long as the page. */
-export const writeSave = (s: Save): boolean => { try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; } };
+/** Retain the serialized checkpoint, never a reference to a changing world.
+ * A newer transition supersedes any retry, even while a level is loading. */
+export class CheckpointWriter {
+  private text: string | null = null;
+  private due = 0;
+  private delay = 1000;
+  private invalid = false;
+  get pending() { return this.invalid || this.text !== null; }
+  submit(save: Save, now = performance.now()) {
+    try { this.text = JSON.stringify(save); }
+    catch { this.text = null; this.invalid = true; return; }
+    this.invalid = false;
+    this.due = now;
+    this.retry(now);
+  }
+  retry(now = performance.now()) {
+    if (this.text === null || now < this.due) return;
+    try { localStorage.setItem(KEY, this.text); this.clear(); }
+    catch { this.due = now + this.delay; this.delay = Math.min(this.delay * 2, 30000); }
+  }
+  clear() { this.invalid = false; this.text = null; this.delay = 1000; }
+}

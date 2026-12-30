@@ -23,6 +23,29 @@ describe('umbra', () => {
   it('turns cuts aside, then answers the second', () => { const { s, e } = face('umbra'); const a = hit(press(s, 'attack', 14))!; expect(a.blocked).toBe(true); expect(a.dmg).toBeLessThan(3); run(s, 40); const ev = press(s, 'attack', 25); expect(hit(ev)!.blocked).toBe(true); expect(ev.some(x => x.t === 'windup')).toBe(true); expect(e.act).not.toBeNull(); });
   it('sees a heavy coming now and then, and steps out of it', () => { const { s, e } = face('umbra'); s.rand = () => 0; expect(hit(press(s, 'heavy', 45))).toBeUndefined(); expect(hdist(e.p, s.player.p)).toBeGreaterThan(2.6); });
   it('a heavy blow goes through its guard', () => { const { s, e } = face('umbra'); s.rand = () => 0.99; const h = hit(press(s, 'heavy', 45))!; expect(h.blocked).toBeFalsy(); expect(h.move).toBe('heavy'); expect(e.state).toBe('stagger'); expect(e.poise).toBeLessThan(T.enemy.umbra.poise); });
+  it.each([[false, 'riposte'], [true, 'heavy']] as const)('opening with heavy=%s commits to %s', (heavy, move) => {
+    const { s, e } = face('umbra', 1.3, 'stagger', 1);
+    s.player.edge = T.edge;
+    s.fight.begin(heavy, 0, 0, false);
+    expect(s.player.act?.id).toBe(move);
+    expect(s.player.edge).toBe(0);
+    expect(e.hp).toBeGreaterThan(0);
+  });
+  it('answers the attacker in a crowd unless redirected, and respects cover at close range', () => {
+    const { s, e } = face('umbra', 2);
+    const near = { ...e, id: 'near', p: { ...e.p, z: s.player.p.z - 1 } };
+    s.enemies.push(near);
+    s.parried(e.p, 'thrust', e.id);
+    expect(s.fight.target(0, 0)).toBe(e);
+    expect(s.fight.target(0, -1)).toBe(near);
+    s.player.lock = near.id;
+    expect(s.fight.target(0, 0)).toBe(near);
+    s.player.lock = null;
+    s.player.edge = 0;
+    expect(s.fight.target(0, 0)).toBe(near);
+    s.world.ray = () => 0.5;
+    expect(s.fight.target(0, 0)).toBeNull();
+  });
   it('a parry opens it and the riposte bites', () => { const { s, e } = face('umbra', 1.8); begin(s, e, 'cut', 0.45); until(s, e, 0.1); expect(press(s, 'parry', 12).some(x => x.t === 'parry')).toBe(true); expect(e.state).toBe('stagger'); const h = hit(press(s, 'attack', 20))!; expect(h.move).toBe('riposte'); expect(h.dmg).toBeGreaterThanOrEqual(heroMove('riposte').hits[0].dmg); });
   it('each blow of a pair must be parried, and only the last opens it', () => { const { s, e } = face('umbra', 1.8); begin(s, e, 'pair', 0.4); until(s, e, 0.1); press(s, 'parry', 24); expect(e.act?.n).toBe(1); until(s, e, 0.1); press(s, 'parry', 12); expect(e.state).toBe('stagger'); expect(s.player.hp).toBe(100); });
   it('is open after a miss, but not after a blow that landed', () => { for (const landed of [false, true]) { const { s, e } = face('umbra', 1.6, 'recover', 0.9); e.landed = landed; expect(!!hit(press(s, 'attack', 14))!.blocked).toBe(landed); } });
