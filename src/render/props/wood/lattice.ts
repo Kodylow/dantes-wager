@@ -4,6 +4,8 @@ export const LOW = [-0.36, 0.25, -0.93] as const;
 export const RAKE = [-0.8, 0.36, 0.42] as const;
 /** The way home, with the wolf behind him: he runs into a red sun going down, and everything before him is black against it. */
 export const DUSK = [0.3, 0.2, 0.93] as const;
+/** Down in the ravine: steep, through the one gap overhead, and gold on moss. */
+export const DEEP = [-0.5, 0.62, -0.6] as const;
 type P3 = readonly [number, number, number];
 /** How many points each way, in every place alike: they share one picture. */
 export const N = [30, 12, 88] as const;
@@ -12,6 +14,8 @@ export interface Place { lo: P3; hi: P3; sun: P3; /** The sun's own light there,
 export const PLACES = {
   /** From where he wakes to the top of the leopard's steps. */
   woods: { lo: [-44, -4, -232], hi: [44, 29, 32], sun: LOW, light: [8.25, 4.77, 2.3], from: [0, 0, 2], fled: false },
+  /** The ravine under the leopard's ledges, and the cleft that leads up out of it. */
+  ravine: { lo: [36, -14, -412], hi: [126, 40, -192], sun: DEEP, light: [8.6, 6.6, 3.3], from: [84, -8, -258], fled: false },
   /** The cliffs of the lion, up to the last shelf under the summit. */
   climb: { lo: [-26, 4, -500], hi: [100, 76, -402], sun: RAKE, light: [8.6, 6, 3.4], from: [66, 20, -421], fled: false },
   /** Down again with the wolf behind him, to the edge of the first clearing. */

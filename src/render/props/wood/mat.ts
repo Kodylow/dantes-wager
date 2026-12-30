@@ -1,4 +1,4 @@
-import { AIRY, airColour, MOUNT } from './kit.ts';
+import { AIRY, airColour, MOUNT, RIDGES } from './kit.ts';
 import { BackSide, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Node } from 'three/webgpu';
 import { abs, attribute, cameraPosition, color, cross, dFdx, dFdy, dot, exp, float, fract, max, mix, normalize, normalView, positionGeometry, positionLocal, positionView, positionViewDirection, positionWorld, pow, sign, sin, smoothstep, step, time, uniform, uv, vec3 } from 'three/tsl';
 import { mx_fractal_noise_float, mx_noise_float } from '../../noise.ts';
@@ -48,6 +48,12 @@ export const hill = (() => {
   const m = new MeshBasicNodeMaterial({ fog: false, side: DoubleSide }), d = normalize(positionWorld.sub(cameraPosition)) as unknown as Node<'vec3'>, t = MOUNT as unknown as Node<'vec4'>, up = positionLocal.y.div(290), n = (v: number) => color(v) as unknown as Node<'vec3'>;
   const rock = mix(n(0x6a5d48), n(0x8d857a), t.b.mul(0.8).add(up.mul(0.4)).clamp(0, 1)), sun = n(0xffcf96).mul(t.r).mul(smoothstep(0.05, 0.5, up)).mul(mix(float(1.5), float(2.8), U.dawn)), sky = n(0x7f8fa8).mul(t.g).mul(0.42);
   m.colorNode = mix(rock.mul(sun.add(sky)), airColour(d), smoothstep(0.4, 0.02, d.y).mul(0.86).add(0.1)); return m;
+})();
+/** The ridges round the valley. Only their heads stand in the sun; the ground between lies in the shade of whatever truly stands before it. */
+export const ridge = (() => {
+  const m = new MeshBasicNodeMaterial({ fog: false, side: DoubleSide }), d = normalize(positionWorld.sub(cameraPosition)) as unknown as Node<'vec3'>, t = RIDGES as unknown as Node<'vec4'>, n = (v: number) => color(v) as unknown as Node<'vec3'>;
+  const rock = mix(n(0x3c4034), n(0x857d72), t.b), sun = n(0xffbe85).mul(t.r).mul(mix(float(0.5), float(1.9), U.dawn)), sky = n(0x7288a6).mul(t.g).mul(0.4), away = uv().y;
+  m.colorNode = mix(rock.mul(sun.add(sky)), airColour(d), smoothstep(0.32, 0.0, d.y).mul(0.6).add(away.mul(0.34)).add(0.06).min(0.97)); return m;
 })();
 /** A star's cross of light. */
 export const flare = (() => { const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, fog: false, blending: 2 }), q = uv().sub(0.5).mul(2); m.colorNode = color(0xfff2dc); m.opacityNode = pow(smoothstep(1, 0, q.length()), 2.2); return m; })();

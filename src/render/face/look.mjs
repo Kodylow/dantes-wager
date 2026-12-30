@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'; import { openGame, photograp
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }, [id, i, u] = a[0].split(':'), out = opt('out', 'shots/face'); mkdirSync(out, { recursive: true });
 const { page, errors, load, close } = await openGame({ port: +opt('port', 5361), width: +opt('w', 1280) });
 try {
-  if (await load(id.split('.')[0])) { await page.addStyleTag({ content: '.skip,.hud,.sub{visibility:hidden!important}' });
+  if (await load(id.split(/[.-]/)[0])) { await page.addStyleTag({ content: '.skip,.hud,.sub{visibility:hidden!important}' });
     for (const as of opt('as', 'rest').split(',')) {
       const said = await page.evaluate(async ([id, i, u, who, as, side, dist, fov, own, off]) => {
         const g = window.__g, { SCENES } = await import('/src/story/index.ts'), { C, MOODS } = await import('/src/render/face/controls.ts'), { fetchLips } = await import('/src/render/face/lips.ts'), shot = SCENES[id].shots[i], was = window.__was ??= {}; Object.assign(shot, was[id + i] ??= { from: shot.from, to: shot.to, look: shot.look, lookTo: shot.lookTo, fov: shot.fov, film: shot.film });
