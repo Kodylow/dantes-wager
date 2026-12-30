@@ -14,6 +14,7 @@ import { dead, type Lying } from './gluttony/dead.ts';
 import { build, crag, dress, floorAt, table, timber, cluster, ragged, springer } from './gluttony/masonry.ts';
 import { sculpted, Strewn } from './gluttony/strewn.ts';
 import { pieces } from './gluttony/pieces.ts';
+import { threshold } from './gluttony/threshold.ts';
 import * as M from './gluttony/matter.ts';
 import { noise, Soup, type P3 } from './gluttony/mesh.ts';
 
@@ -113,5 +114,5 @@ function world(): Group {
   g.add(hail(), pieces(rng(41))); y.into(g); g.add(weather('rain', Math.round(5200 * 0.75), r), weather('hail', 650, r), weather('snow', 1300, r)); return g;
 }
 /** Set dressing for this level. Keys are Prop.kind values, prefixed with the level id. */
-const props: PropSet = { 'gluttony:world': world };
+const props: PropSet = { 'gluttony:world': world, 'gluttony:threshold': threshold };
 export default props;
