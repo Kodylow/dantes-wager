@@ -58,7 +58,7 @@ let suit: SuitId = SUITS.find(s => typeof location !== 'undefined' && new URLSea
 /** Puts a suit on him. Bodies already standing keep what they had: call it before a level is built, or build him anew when it resolves. */
 export async function wear(id: SuitId): Promise<void> { suit = id; fitted.forEach((_, k) => { if (k.startsWith('hero|')) fitted.delete(k); }); under.set('cloth', dress()); await under.get('cloth'); await hero(); }
 /** Bodies and suits whose head is a face that lives (render/face). `still`: the squares of the body's own picture (u and v from, u and v to) that hold the head and eyes it was built with; what lies in them is left out. One more speaking figure is one more line here. */
-const HIS = { file: 'face/hawk.glb', still: [[0, 0.5, 0.5, 1.001], [0.7502, 0.5002, 1.001, 0.7498]] } as const; /** The sets were made with no head of their own: nothing of them is left out. */ const BARE = { file: HIS.file, still: [] } as const;
+const HIS = { file: 'face/hawk.glb', still: [[0, 0.5, 0.5, 1.001], [0.8748, 0.7498, 1.001, 0.8752]] } as const; /** The sets were made with no head of their own: nothing of them is left out. */ const BARE = { file: HIS.file, still: [] } as const;
 /** What a suit's body must leave out for his face. */ export const stillOf = (s: SuitId) => s === 'pilgrim' ? undefined : s === 'hawk' ? HIS : BARE;
 const FACES: Partial<Record<string, { file: string; still: readonly (readonly [number, number, number, number])[] }>> = { virgil: { file: 'face/virgil.glb', still: [] } }, headOf = (id: string) => id !== 'hero' ? FACES[id] : stillOf(suit);
 /** The face for a body, if it has one and it is loaded: hang it on with `Face`. */
