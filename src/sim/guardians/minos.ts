@@ -237,7 +237,7 @@ export class Minos extends Being<MinosSpec> {
   private onCoil(h: Host, i: number) { while (i > 0 && (COIL[i].gap || COIL[i + 1]?.gap)) i--; const s = COIL[i]; h.release(); h.place(this.world(v(s.p.x, s.p.y + 0.05, s.p.z)), s.a - Math.PI / 2 + this.spec.yaw); }
 
   // --- IV. On the last coil, before his face ----
-  private duel(h: Host, inp: Input) {
+  /** Blows on their way down. */ duel(h: Host, inp: Input) {
     const D = K.duel, c = M.knot.c, P = this.mine(h.player.p); this.hall = 0; if (P.y < c.y - 6) { h.cue('thrown-up', h.player.p); h.release(); h.place(this.world(v(c.x, c.y + 0.05, c.z + 2))); h.hurt(K.road.slip, null); return; }
     const a = this.act, spent = this.wounds >= D.wounds;
     if (!a) {
@@ -275,8 +275,8 @@ export class Minos extends Being<MinosSpec> {
     const out = v(0, M.knot.c.y + 16, 46); if (s === 7) return { p: R.go ? hop(this.leapFrom, out, 6) : brow, yaw: Math.PI }; if (s === 8) { const m = mixV(out, BANK, u); m.y = lerp(out.y, BANK.y, u ** 1.7); m.x += Math.sin(u * Math.PI * 1.5) * 9 * (1 - u); return { p: m, yaw: Math.PI + Math.sin(u * 6) * 0.4 }; } return { p: BANK, yaw: 0 };
   }
   private leapFrom = v();
-  /** What is coming down on him next, for whoever advises. */ private due: { p: V3; r: number; at: number }[] = [];
-  private drop(h: Host, q: V3, r: number, dur: number, dmg: number) { const p = inHall(q); this.due = this.due.filter(d => d.at > this.pt); this.due.push({ p, r, at: this.pt + dur }); h.strike(this.world(p), r, dur, dmg); }
+  /** What is coming down on him next, for whoever advises, and for the picture. */ due: { p: V3; r: number; at: number }[] = [];
+  private drop(h: Host, q: V3, r: number, dur: number, dmg: number) { const p = inHall(q); this.due = this.due.filter(d => d.at > this.pt); this.due.push({ p, r, at: this.pt + dur }); h.strike(this.world(p), r, dur, dmg, this.sin === 'mire' ? 'shaft' : this.sin === 'flakes' ? 'fire' : 'weight'); }
   private riding(h: Host) {
     const R = this.ride!, L = RIDES[R.id], B = L[R.step];
     if (this.say !== R.step) { this.say = R.step; R.go = !B.ask; R.t = R.wait = R.n = 0; R.answered = false; if (B.hint) h.say('hint', B.hint); if (B.fuse) h.cue(`${B.cue}-tell`, h.player.p, B.fuse); if (R.go) this.strikeBeat(h, B); }

@@ -114,7 +114,7 @@ export interface Host {
   /** Call after adding to or removing from `solids`. `move` does it itself. */
   rebuild(): void;
   /** Ring telegraph, then the blow lands: hurts the player inside unless they dodge. */
-  strike(p: V3, r: number, dur: number, dmg: number): void;
+  strike(p: V3, r: number, dur: number, dmg: number, /** What lands: fire if nothing is said. */ what?: 'fire' | 'weight' | 'shaft'): void;
   /** Kills whoever of the level's foes stands within `r`: a guardian's weight spares nobody. */
   crush(p: V3, r: number): void;
   /** Calls up as many of a sleeping group as there are places, and sets them there. */

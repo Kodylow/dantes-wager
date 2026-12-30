@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, Group, InstancedBufferAttribute, InstancedBufferGeometry, LatheGeometry, Mesh, MeshStandardNodeMaterial, Sphere, Vector2, Vector3, Vector4 } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, Color, Group, InstancedBufferAttribute, InstancedBufferGeometry, LatheGeometry, Mesh, PlaneGeometry, MeshStandardNodeMaterial, Sphere, Vector2, Vector3, Vector4 } from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import type { Sim } from '../../../sim/sim.ts';
 import type { GuardianEvent } from '../../../sim/guardians/types.ts';
@@ -26,9 +26,9 @@ function block(): BufferGeometry {
 
 class Hall implements MinosPart {
   readonly root = new Group(); private g: Minos; private u = { hall: uniform(1) as N, time: uniform(0) as N, floor: uniform(1) as N, tomb: uniform(new Vector4(0, 0, 0, 0)) as N, ice: uniform(0) as N, mud: uniform(0) as N, hole: uniform(new Vector4(0, 0, 0, -1)) as N, fire: uniform(0) as N };
-  private rows = Array.from({ length: 6 }, () => new Vector4()); private shown = 1; private meshes: Mesh[] = []; private dead: Mesh; private blown = uniform(0) as N; private bank = uniform(0) as N;
+  private rows = Array.from({ length: 6 }, () => new Vector4()); private shown = 1; /** When each share of the hall let go, by how much of it was left: a block that has begun to fall falls, whatever the rest does. */ private let = Array.from({ length: 17 }, () => new Vector4(1e6, 1e6, 1e6, 1e6)); private meshes: Mesh[] = []; private dead: Mesh; private marsh: Mesh; private blown = uniform(0) as N; private bank = uniform(0) as N;
   constructor(g: Minos) {
-    this.g = g; const m = new Mesh(this.build(), this.stone()); m.name = 'minos-hall'; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; this.meshes.push(m); this.dead = this.crowd(); this.meshes.push(this.pit(), this.dead); this.root.add(...this.meshes); this.root.name = 'minos-hall';
+    this.g = g; const m = new Mesh(this.build(), this.stone()); m.name = 'minos-hall'; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; this.meshes.push(m); this.dead = this.crowd(); this.meshes.push(this.pit(), this.dead, this.marsh = this.water()); this.root.add(...this.meshes); this.root.name = 'minos-hall';
   }
   dispose() { for (const m of this.meshes) { m.geometry.dispose(); (m.material as MeshStandardNodeMaterial).dispose(); } }
   event(e: GuardianEvent) { void e; }
@@ -65,12 +65,12 @@ class Hall implements MinosPart {
 
   // ---- what it is made of ----
   private stone(): MeshStandardNodeMaterial {
-    void loadScans(); const m = new MeshStandardNodeMaterial(), U = this.u, rows = uniformArray(this.rows, 'vec4') as N, rgb = (h: number) => uniform(new Color(h)) as N, vP = varying(vec3(0)) as N, vN = varying(vec3(0)) as N, vL = varying(vec3(0)) as N, vK = varying(vec4(0)) as N, vX = varying(vec3(0)) as N, vY = varying(vec3(0)) as N, vZ = varying(vec3(0)) as N;
+    void loadScans(); const m = new MeshStandardNodeMaterial(), U = this.u, rows = uniformArray(this.rows, 'vec4') as N, lets = uniformArray(this.let, 'vec4') as N, rgb = (h: number) => uniform(new Color(h)) as N, vP = varying(vec3(0)) as N, vN = varying(vec3(0)) as N, vL = varying(vec3(0)) as N, vK = varying(vec4(0)) as N, vX = varying(vec3(0)) as N, vY = varying(vec3(0)) as N, vZ = varying(vec3(0)) as N;
     const turn = (v: N, k: N, a: N): N => { const c = T.cos(a), s = sin(a); return v.mul(c).add(cross(k, v).mul(s)).add(k.mul(dot(k, v)).mul(c.oneMinus())); };
     m.positionNode = Fn(() => {
       const A = attribute('hAt', 'vec4'), B = attribute('hNor', 'vec4'), C = attribute('hSize', 'vec4'), p = attribute('position', 'vec3'), n0 = attribute('normal', 'vec3'), seed = C.w, n = B.xyz, flag = step(1.5, B.w).mul(step(B.w, 2.5)), u = mix(vec3(0, 0, 1).mul(step(abs(n.z), 0.5)).add(vec3(1, 0, 0).mul(step(0.5, abs(n.z)))), vec3(1, 0, 0), flag).toVar(), w = cross(n, u).toVar();
       // How long ago it let go. The roof goes as the hall goes; the floor goes band by band, and at the last for good.
-      const hx = A.xyz.sub(vec3(U.hole.x, 40, U.hole.y)).mul(vec3(1, 0.35, 1)).length(), holed = max(0, U.hole.w.sub(hx.mul(0.05)).sub(seed.mul(0.25))).mul(step(hx, seed.mul(1.5).add(3.6))).mul(step(28, A.y)), t = max(max(0, A.w.sub(U.hall)).mul(30).mul(step(0, A.w)).mul(step(A.w, 5)), holed).toVar();
+      const hx = A.xyz.sub(vec3(U.hole.x, 40, U.hole.y)).mul(vec3(1, 0.35, 1)).length(), holed = max(0, U.hole.w.sub(hx.mul(0.05)).sub(seed.mul(0.25))).mul(step(hx, seed.mul(1.5).add(3.6))).mul(step(28, A.y)), bin = A.w.clamp(0, 1).mul(63).add(0.5).floor(), t = max(max(0, U.time.sub(lets.element(bin.div(4).floor().toInt()).element(mod(bin, 4).toInt())).sub(seed.mul(0.8))).mul(step(0, A.w)).mul(step(A.w, 5)), holed).toVar();
       const row = A.w.sub(10).clamp(0, 5).toInt(), rw = rows.element(row).toVar(), ft = max(0, rw.x.sub(seed.mul(0.35))).mul(flag), wide = abs(A.x.div(24)); const gone = max(0, U.floor.negate().sub(wide.oneMinus().mul(0)).sub(seed.mul(0.7)).sub(abs(A.z.sub(20)).mul(0.012))).mul(flag); const tt = max(t, gone).toVar();
       const back = rw.y.mul(flag), axis = normalize(vec3(sin(seed.mul(77)), sin(seed.mul(41)).mul(0.4), sin(seed.mul(131).add(2)))), a = tt.mul(seed.mul(2.6).add(0.4)).add(ft.mul(0.5).mul(seed.sub(0.5))), mid = n.mul(C.z.mul(-0.5)), q = u.mul(p.x.mul(C.x)).add(w.mul(p.y.mul(C.y))).add(n.mul(p.z.mul(C.z))).toVar();
       const off = turn(q.sub(mid), axis, a).add(mid), drop = tt.mul(tt).mul(8).add(ft.mul(ft).mul(11)).sub(tt.mul(seed).mul(1.5)), shake = rw.z.mul(sin(U.time.mul(47).add(seed.mul(60)))).mul(0.05).mul(flag), high = A.y.sub(drop), lies = step(0.5, U.floor).mul(flag.oneMinus()), small = mix(step(-90, high), smoothstep(-1.4, 0.4, high), lies);
@@ -96,6 +96,16 @@ class Hall implements MinosPart {
     m.emissiveNode = vec3(2.6, 0.62, 0.09).mul(heat.mul(heat.mul(0.8).add(0.35))).mul(1.6); m.name = 'minos:stone'; return m;
   }
 
+  /** The fifth sentence: the marsh comes up between the flags. Black, slow, and somebody under it is breathing (7.118-120). */
+  private water(): Mesh {
+    const g = new PlaneGeometry(48, 66, 1, 1).rotateX(-Math.PI / 2).translate(0, 0, 47), m = new MeshStandardNodeMaterial(), U = this.u, p = varying(attribute('position', 'vec3')), q = p.xz, t = U.time; m.positionNode = attribute('position', 'vec3').add(vec3(0, mix(float(-1.2), float(0.14), smoothstep(0, 0.8, U.mud)), 0)); m.transparent = true;
+    const swell = (a: N) => mx_noise_float(vec3(a.x.mul(0.55), a.y.mul(0.55), t.mul(0.35))).add(mx_noise_float(vec3(a.x.mul(1.7), a.y.mul(1.7), t.mul(0.6))).mul(0.4)), e = 0.12, h = swell(q), nx = swell(q.add(vec2(e, 0))).sub(h), nz = swell(q.add(vec2(0, e))).sub(h);
+    // Bubbles: a ring opens where a breath has come up, and is gone.
+    const cell = floor(q.div(2.6)), f = fract(q.div(2.6)).sub(0.5), seed = fract(sin(dot(cell, vec2(12.9, 78.2))).mul(43758.5)), life = fract(t.mul(0.55).add(seed)), at = f.sub(vec2(seed.sub(0.5), fract(seed.mul(7)).sub(0.5)).mul(0.5)).length(), ring = smoothstep(0.05, 0, abs(at.sub(life.mul(0.26)))).mul(life.oneMinus()), scum = smoothstep(0.1, 0.55, mx_noise_float(vec3(q.x.mul(0.35), q.y.mul(0.35), t.mul(0.05))).add(mx_noise_float(vec3(q.x.mul(2.3), q.y.mul(2.3), 4)).mul(0.35)));
+    m.colorNode = mix(vec3(0.006, 0.007, 0.004), vec3(0.075, 0.072, 0.035), scum.mul(0.8)).add(vec3(0.05, 0.05, 0.035).mul(ring)); m.roughnessNode = mix(float(0.07), float(0.6), scum); m.normalNode = transformNormalToView(normalize(vec3(nx.mul(-0.9).add(ring.mul(at.sub(life.mul(0.26))).mul(3)), 1, nz.mul(-0.9)))); m.opacityNode = float(0.94).mul(smoothstep(0.05, 0.4, U.mud)); m.name = 'minos:marsh';
+    const o = new Mesh(g, m); o.name = 'minos-marsh'; o.frustumCulled = false; o.receiveShadow = true; o.renderOrder = 1; return o;
+  }
+
   /** Under the hall: the throat of the second circle, going down out of sight. And round it, the shelf the hall stands on. */
   private pit(): Mesh {
     const P: number[] = [], I: number[] = [], A = 120, B = 34, H = 80, w = (a: number, y: number) => Math.sin(a * 5 + y * 0.11) * 1.6 + Math.sin(a * 13 - y * 0.23) * 0.9 + Math.sin(a * 29 + y * 0.6) * 0.45 + Math.sin(y * 0.9 + a * 3) * 0.7;
@@ -117,13 +127,13 @@ class Hall implements MinosPart {
     })(); const y = vP.y, f = mx_noise_float(vP.mul(vec3(9, 2, 9)).add(A.w.mul(30))); m.colorNode = mix(vec3(0.04, 0.038, 0.042), vec3(0.2, 0.185, 0.17), f.mul(0.5).add(0.5)).mul(smoothstep(1.55, 1.45, y).max(smoothstep(-0.1, -0.02, vP.z.negate()).mul(0).add(0.45))); m.roughnessNode = float(0.95); const o = new Mesh(g as BufferGeometry, m); o.name = 'minos-dead'; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; return o;
   }
 
-  private phase = ''; private downed = 0; private holeT = -1;
+  private warm = 4; private phase = ''; private downed = 0; private holeT = -1;
   update(sim: Sim, dt: number) {
-    void sim; const g = this.g, u = this.u, late = g.phase === 'coils' || g.phase === 'duel' || g.phase === 'won' || g.ride?.id === 'gorge', k = 1 - Math.exp(-dt * 4); u.time.value += dt; if (g.phase !== this.phase) { if (this.phase === '' || g.phase === 'court' || g.phase === 'judge' && this.phase !== 'court') { this.shown = g.hall; this.downed = late ? 9 : 0; } this.phase = g.phase; }
+    void sim; const g = this.g, u = this.u, late = g.phase === 'coils' || g.phase === 'duel' || g.phase === 'won' || g.ride?.id === 'gorge', k = 1 - Math.exp(-dt * 4); let fresh = false; u.time.value += dt; if (g.phase !== this.phase) { if (this.phase === '' || g.phase === 'court' || g.phase === 'judge' && this.phase !== 'court') { this.shown = g.hall; this.downed = late ? 9 : 0; fresh = this.phase === ''; } this.phase = g.phase; }
     // The roof lets go no faster than an eye can follow it.
-    const to = g.phase === 'won' ? 0 : g.hall; this.shown += Math.max(-dt * 0.05, Math.min(1, to - this.shown)); if (to > this.shown + 0.2) this.shown = to; u.hall.value = this.shown; this.downed = late ? this.downed + dt : 0; u.floor.value = late ? -this.downed : 1;
+    const to = g.phase === 'won' ? 0 : g.hall; this.shown += Math.max(-dt * 0.05, Math.min(1, to - this.shown)); if (to > this.shown + 0.2) this.shown = to; for (let i = 0; i < 64; i++) { const v = this.let[i >> 2], open = this.shown < i / 63 - 1e-4, c = i & 3, at = v.getComponent(c); if (!open) v.setComponent(c, 1e6); else if (at > 1e5) v.setComponent(c, fresh ? u.time.value - 60 : u.time.value); } u.hall.value = this.shown; this.downed = late ? this.downed + dt : 0; u.floor.value = late ? -this.downed : 1;
     g.rows.forEach((r, i) => { const w = this.rows[i]; w.x = r.k === 2 ? w.x + dt : Math.max(0, w.x - dt * 3); if (r.k !== 2 && w.x > 1.2) w.x = 0.9; w.z = r.k === 1 ? 1 : w.z * (1 - k); });
-    const sin = g.sin; u.tomb.value.set(g.tomb.odd, sin === 'tombs' ? g.tomb.k : u.tomb.value.y * (1 - k), sin === 'tombs' && g.tomb.k > 0.9 ? 1 : 0, sin === 'tombs' ? 1 : u.tomb.value.w * (1 - k)); u.ice.value += ((sin === 'ice' ? 1 : 0) - u.ice.value) * (1 - Math.exp(-dt * 1.8)); u.mud.value = g.mud;
+    const sin = g.sin; u.tomb.value.set(g.tomb.odd, sin === 'tombs' ? g.tomb.k : u.tomb.value.y * (1 - k), sin === 'tombs' && g.tomb.k > 0.9 ? 1 : 0, sin === 'tombs' ? 1 : u.tomb.value.w * (1 - k)); u.ice.value += ((sin === 'ice' ? 1 : 0) - u.ice.value) * (1 - Math.exp(-dt * 1.8)); u.mud.value = g.mud; this.marsh.visible = g.mud > 0.02 || this.warm-- > 0;
     if (g.ride?.id === 'seam' && g.ride.step >= 2) { if (this.holeT < 0) this.holeT = -0.9; this.holeT += dt; } const h = u.hole.value; h.x = Math.max(-9, Math.min(9, g.seat0.x)); h.y = Math.max(30, Math.min(62, g.seat0.z)); if (g.phase === 'court' && !g.ride) this.holeT = -1; else if (g.phase !== 'court' && g.phase !== 'wake' && g.phase !== 'sleep' && !g.ride) this.holeT = Math.max(this.holeT + dt, 6); h.w = this.holeT;
     this.blown.value = g.phase === 'won' ? 9 : late || g.ride?.id === 'weigh' ? this.blown.value + dt : 0; this.bank.value = g.phase === 'won' || g.ride?.id === 'gorge' && g.ride.step >= 8 ? 1 : 0; void sm; void vec2; void PILLARS; void rowOf;
   }

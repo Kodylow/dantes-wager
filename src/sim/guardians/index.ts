@@ -30,7 +30,7 @@ function make(s: GuardianSpec): Guardian {
 }
 const BTNS = ['jump', 'attack', 'parry', 'dodge', 'interact'] as const;
 type Btn = (typeof BTNS)[number];
-interface Falling { p: V3; t: number; r: number; dmg: number }
+interface Falling { p: V3; t: number; r: number; dmg: number; what?: 'fire' | 'weight' | 'shaft' }
 
 /** Runs a level's guardians against its Sim. Call `tick` once after each sim step. */
 export class Guardians implements Host {
@@ -86,7 +86,7 @@ export class Guardians implements Host {
   }
   /** Put every guardian's body in the world as it is now. */
   rebuild() { for (const id of this.bodies) this.world.remove(id); this.bodies.clear(); for (const s of this.all.flatMap(g => g.solids)) { this.world.add(s); this.bodies.add(s.id); } }
-  strike(p: V3, r: number, dur: number, dmg: number) { this.falling.push({ p: { ...p }, t: dur, r, dmg }); this.sim.events.push({ t: 'warn', p: { ...p }, r, dur }); }
+  strike(p: V3, r: number, dur: number, dmg: number, what?: Falling['what']) { this.falling.push({ p: { ...p }, t: dur, r, dmg, what }); this.sim.events.push({ t: 'warn', p: { ...p }, r, dur }); }
   /** His own weight falls on his own people. */
   crush(p: V3, r: number) { const s = this.sim; for (const e of s.enemies) if (e.state !== 'dead' && e.state !== 'dormant' && Math.abs(e.p.y - p.y) < 3 && hdist(e.p, p) < r) { const d = hdist(e.p, p) || 1; s.fight.slay(e, 'slam', e.hp, 'launch', { x: (e.p.x - p.x) / d, z: (e.p.z - p.z) / d }, 7); } }
   raise(group: string, at: V3[]) { const s = this.sim, up = s.enemies.filter(e => e.spawn.group === group && e.state === 'dormant'); at.forEach((p, i) => { const e = up[i]; if (!e) return; e.p = { ...p }; e.from = p.y; e.state = 'chase'; e.t = 0; e.seen = 1; e.yaw = yawOf(s.player.p.x - p.x, s.player.p.z - p.z); s.emit({ t: 'alert', p: { ...p } }); }); }
@@ -152,7 +152,7 @@ export class Guardians implements Host {
       if (g.won && !was) { this.wonAt.set(g, this.checkpoint); this.flag(`${s.id}.won`); this.cue('won', this.player.p); }
     }
     this.shove();
-    for (const f of this.falling) { f.t -= DT; if (f.t <= 0) { this.sim.events.push({ t: 'strike', p: f.p, r: f.r }); const P = this.player; if (hdist(f.p, P.p) < f.r && Math.abs(P.p.y - f.p.y) < 2.5) this.hurt(f.dmg, f.p); } }
+    for (const f of this.falling) { f.t -= DT; if (f.t <= 0) { this.sim.events.push({ t: 'strike', p: f.p, r: f.r, what: f.what }); const P = this.player; if (hdist(f.p, P.p) < f.r && Math.abs(P.p.y - f.p.y) < 2.5) this.hurt(f.dmg, f.p); } }
     this.falling = this.falling.filter(f => f.t > 0);
   }
   /** The guardian being faced now, if any. */
