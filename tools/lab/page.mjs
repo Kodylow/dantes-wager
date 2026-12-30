@@ -11,7 +11,7 @@ export async function openGame({ port = 5300, width = 960, webgpu = false, warm 
   return {
     browser, page, errors,
     /** False when the game never starts; the reason is then in `errors`. */
-    /* The falling dead are worked out in the page (`here`), since tools step many frames at once; `beside` leaves them to their worker. */ load: async (level, beside = false) => { await page.goto(`${srv.resolvedUrls.local[0]}?test${beside ? '' : '&here'}${warm ? '&warm' : ''}${process.env.INFERNO_ADDRESS ?? ''}&level=${level}${webgpu ? '' : '&gl'}`); return page.waitForFunction(() => window.__g, null, { timeout: 90000 }).then(() => true, () => { errors.push(`${level}: the game did not start within 90 s`); return false; }); },
+    /* The falling dead are worked out in the page (`here`), since tools step many frames at once; `beside` leaves them to their worker. */ load: async (level, beside = false) => { await page.goto(`${srv.resolvedUrls.local[0]}?test${beside ? '' : '&here'}${warm ? '&warm' : ''}${process.env.INFERNO_ADDRESS ?? ''}&level=${level}${webgpu ? '' : '&gl'}`, { timeout: 120000 }); return page.waitForFunction(() => window.__g, null, { timeout: 90000 }).then(() => true, () => { errors.push(`${level}: the game did not start within 90 s`); return false; }); },
     close: async () => { await browser.close(); await srv.close(); },
   };
 }

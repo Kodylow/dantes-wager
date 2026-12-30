@@ -18,13 +18,13 @@ export const flying = (e: Enemy) => !!e.wing?.up;
 export class Breeds {
   private s: Sim; private wait = 1.4; private both = 4; readonly talons: Talons;
   constructor(s: Sim) { this.s = s; this.talons = new Talons(s); }
+  /** Nothing comes down on him, and the giant throws nothing, for so long. */
+  hush(t: number) { this.wait = Math.max(this.wait, t); for (const e of this.s.enemies) if (e.wing && e.spawn.breed === 'hurler') e.wing.next = Math.max(e.wing.next, t); }
   /** What a foe begins with. */
   static born(breed: string | undefined, id: string): Wing | null {
     if (!breed) return null; let h = 7; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; const k = (n: number) => (h >>> n & 255) / 255, C = breed === 'claw' ? BREED.claw : breed === 'harpy' ? BREED.harpy : BREED.carried;
     return { up: breed !== 'hurler', mode: 'come', nests: 0, t: 0, a: k(0) * Math.PI * 2, r: mix(C.r[0], C.r[1], k(8)), h: mix(C.h[0], C.h[1], k(16)), way: 1, v: { x: 0, y: 0, z: 0 }, from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: 0 }, out: { x: 0, y: 0, z: 0 }, mate: null, foot: k(4), next: breed === 'hurler' ? 0.8 : 1.6 + k(12) * 1.5 };
   }
-  /** None of them comes down on him for so many seconds. */
-  spare(secs: number) { this.wait = Math.max(this.wait, secs); }
   private riders(id?: string) { return this.s.enemies.filter(e => e.wing?.up && (id ? e.spawn.breed === id : e.spawn.breed === 'carried' || e.spawn.breed === 'claw' || e.spawn.breed === 'harpy') && e.state !== 'dead' && e.state !== 'dormant'); }
   private get him() { return !this.talons.load &&  this.s.player.state !== 'dead' && this.s.player.state !== 'finish' && this.s.player.state !== 'fly'; }
 
@@ -40,10 +40,10 @@ export class Breeds {
     // Two of the Claws, from two sides.
     const claw = e.spawn.breed === 'claw', q = claw && this.both <= 0 ? ready.find(o => o !== e && o.spawn.breed === 'claw' && Math.abs(angDiff(yawOf(o.p.x - P.p.x, o.p.z - P.p.z), yawOf(e.p.x - P.p.x, e.p.z - P.p.z))) > BREED.claw.apart) : undefined;
     if (q) { this.both = BREED.claw.every[0] + s.rand() * (BREED.claw.every[1] - BREED.claw.every[0]); for (const [o, m] of [[e, q], [q, e]] as const) { this.begin(o, 'pincer'); o.wing!.mate = m.id; } this.wait = 3.2 / s.ease; s.fight.token = Math.max(s.fight.token, 1.6); return; }
-    const bird = e.spawn.breed === 'harpy'; const take = bird && this.talons.may(e); if (take) this.talons.wait = BREED.harpy.again; this.begin(e, claw ? 'gaff' : bird ? take ? 'snatch' : 'rake' : 'swoop'); this.wait = (1.1 + G[Math.min(G.length - 1, up.length - 1)] * (0.85 + s.rand() * 0.4)) / s.ease * (bird && this.talons.out() ? BREED.harpy.alone : 1); s.fight.token = Math.max(s.fight.token, 0.9);
+    const bird = e.spawn.breed === 'harpy'; const take = bird && this.talons.may(e); if (take) this.talons.wait = BREED.harpy.again; this.begin(e, claw ? 'gaff' : bird ? take ? 'snatch' : 'rake' : 'swoop'); const giant = s.enemies.some(o => o.spawn.breed === 'hurler' && o.state !== 'dead' && o.state !== 'dormant'); this.wait = (1.1 + G[Math.min(G.length - 1, up.length - 1)] * (0.85 + s.rand() * 0.4)) * (giant ? BREED.hurler.awe : 1) / s.ease * (bird && this.talons.out() ? BREED.harpy.alone : 1); s.fight.token = Math.max(s.fight.token, 0.9);
   }
   private clear(e: Enemy) { const P = this.s.player.p; return this.s.world.ray({ x: e.p.x, y: e.p.y + 0.9, z: e.p.z }, { x: P.x, y: P.y + 1.2, z: P.z }) >= 1; }
-  private begin(e: Enemy, id: string) { const w = e.wing!; this.s.fight.start(e, id); w.mode = 'dive'; w.t = 0; w.from = { ...e.p }; w.to = { ...this.s.player.p }; }
+  private begin(e: Enemy, id: string) { const w = e.wing!; this.s.fight.start(e, id); w.mode = 'dive'; w.t = 0; w.from = { ...e.p }; w.to = { ...this.s.player.p }; if (e.spawn.breed === 'harpy') this.s.emit({ t: 'wing', p: { ...e.p }, by: e.id, as: 'dive' }); }
 
   /** One foe, one tick. True: nothing else is to move it. */
   tick(e: Enemy): boolean {
@@ -72,7 +72,7 @@ export class Breeds {
   }
   /** On its feet it fights as any shade does, until the wind takes it up again. */
   private afoot(e: Enemy, w: Wing): boolean {
-    const s = this.s, C = e.spawn.breed === 'claw' || e.spawn.breed === 'harpy' ? { ...BREED.carried, foot: BREED[e.spawn.breed].foot } : BREED.carried, pair = e.spawn.breed === 'clasped', mate = pair ? this.mate(e) : null, low = !(pair && mate) && s.player.p.y - e.p.y > 2.5; if (e.state !== 'launch' && e.state !== 'down') w.foot += DT * (low ? 6 : 1); if (e.act || e.state !== 'chase' && e.state !== 'circle' || s.arsenal.held(e.id)) return false; if (pair && !mate && !low) return false;
+    const s = this.s, C = e.spawn.breed === 'claw' || e.spawn.breed === 'harpy' ? { ...BREED.carried, foot: BREED[e.spawn.breed].foot } : BREED.carried, pair = e.spawn.breed === 'clasped', mate = pair ? this.mate(e) : null, low = !(pair && mate) && Math.abs(s.player.p.y - e.p.y) > 2.5; if (e.state !== 'launch' && e.state !== 'down') w.foot += DT * (low ? 6 : 1); if (e.act || e.state !== 'chase' && e.state !== 'circle' || s.arsenal.held(e.id)) return false; if (pair && !mate && !low) return false;
     if (w.foot < (pair ? BREED.clasped.foot : mix(C.foot[0], C.foot[1], e.side > 0 ? 0.2 : 0.8))) return false;
     if (pair && mate) { const q = mate; if (q.act || q.state !== 'chase' && q.state !== 'circle' && !q.wing!.up) return false; }
     w.up = true; w.mode = pair && mate ? 'seek' : 'ride'; w.t = 0; w.next = 2; w.v = { x: 0, y: C.lift, z: 0 }; w.a = yawOf(e.p.x - s.player.p.x, e.p.z - s.player.p.z); s.emit({ t: 'wing', p: { ...e.p }, by: e.id, as: 'up' }); return true;
@@ -195,7 +195,7 @@ export class Breeds {
   /** With nobody to hold, it can't stay up: it makes for him and comes down at the first floor. */
   private alone(e: Enemy, w: Wing) {
     const P = this.s.player.p, g = this.s.world.ground(e.p.x, e.p.z, e.p.y + 0.5, 0), d = hdist(e.p, P) || 1, k = this.s.world.ground(e.p.x + (e.p.x - P.x) / d * 1.2, e.p.z + (e.p.z - P.z) / d * 1.2, e.p.y + 0.5, 0);
-    if (e.act) e.act = null; if (e.state !== 'chase') e.state = 'chase'; if (g && k && Math.min(g.y, k.y) > P.y - 2.5) this.fall(e, w); else this.steer(e, w, { x: P.x, y: P.y + (d > 3 ? 4 : 1), z: P.z }, 9, 30);
+    if (e.act) e.act = null; if (e.state !== 'chase') e.state = 'chase'; if (g && k && Math.min(g.y, k.y) > P.y - 2.5 && g.y < P.y + 2.5 /* nor on a ledge he can't come up to, where the fight would never end */) this.fall(e, w); else this.steer(e, w, { x: P.x, y: P.y + (d > 3 ? 4 : 1), z: P.z }, 9, 30);
   }
   private fall(e: Enemy, w: Wing) { if (!w.up) return; w.up = false; w.foot = 0; e.act = null; e.state = 'launch'; e.t = 9; e.vy = 2; e.lifted = 1; e.push = { x: w.v.x * 0.3, z: w.v.z * 0.3 }; this.home(e); }
 

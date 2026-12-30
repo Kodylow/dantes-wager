@@ -36,7 +36,7 @@ export const BREED = {
   claw: { r: [8.5, 11.5], h: [3, 5], v: 13.5, warn: 0.56, foot: [4, 6], every: [6.5, 9.5], apart: 1.7, dmg: 34, stun: 2.2 },
   /** The Harpies, "broad wings have they" (13.13): they wheel wide, out over the edge. `first`, `again`: seconds before one may carry him off, the first time and after that. `hang`: metres her feet are over his. `cut`, `cuts`, `rest`: what one cut takes from her, how many she can bear, seconds between them. `drop`: what the fall costs him. `glide`, `sink`, `bank`: how he brings her down; `drive`: straight down. `lost`: metres under the place he was taken from, where nothing can help him. `lip`: how far over them an edge may be that they still come down on. */
   harpy: { gap: [2.8, 2.4, 2, 1.75, 1.55], r: [10, 14], h: [3.4, 6.2], v: 12.5, warn: 0.5, foot: [3.5, 5], first: 5, again: 11, rise: 8.5, speed: 10, most: 7, hang: 1.5, cut: 14, cuts: 3, rest: 0.26, drop: 10, spare: 3, alone: 1.3, glide: 9.5, sink: 2.3, drive: 17, bank: 2.6, lost: 12, lip: 2.4, crush: 3.4, dmg: 46 },
-  hurler: { every: [4.2, 6], near: 5, far: 24, reach: 16, take: 0.4, loose: 1.15 },
+  hurler: { /** So much longer between two dives while the giant is about: he is enough to watch. */ awe: 1.3, every: [4.2, 6], near: 5, far: 24, reach: 16, take: 0.4, loose: 1.15 },
   /** What the storm does to a body thrown up into it: taken after so many metres. */
   storm: { side: 0.8, up: 0.95, top: 12, take: 8 },
 } as const;

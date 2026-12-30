@@ -29,12 +29,15 @@ import { scissors } from './scissors.ts';
 import { sheaf } from './sheaf.ts';
 import { pazzi } from './pazzi.ts';
 import { seat } from './seat.ts';
+import { twain } from './twain.ts';
+import { felled } from './felled.ts';
+import { torn } from './torn.ts';
 import { coin } from './coin.ts';
 import { shears } from './shears.ts';
 import { threshed } from './threshed.ts';
 import { tomb } from './tomb.ts';
 
-export const CUTS: Record<ExecutionId, Cut> = { scissors, furnace, colossus, pazzi, seat, coin, lifted, nailed, cast, found, dust, lantern, sheaf, breath, blind, goliath, flight, onward, gale, planted, gullet, mire, jaws, plucked, tomb, drowned, shears, threshed, flaming, lightning };
+export const CUTS: Record<ExecutionId, Cut> = { scissors, furnace, colossus, pazzi, seat, coin, lifted, nailed, cast, found, dust, lantern, sheaf, breath, blind, goliath, flight, onward, gale, planted, gullet, mire, jaws, plucked, tomb, drowned, shears, threshed, flaming, lightning, torn, twain, felled };
 const all = Object.entries(CUTS) as [ExecutionId, Cut][];
 /** For bodies that are moved by channels and not by bones. */
 export const BEASTS: Record<string, NonNullable<Cut['beast']>> = Object.fromEntries(all.flatMap(([id, c]) => c.beast ? [[`finish/${id}/foe`, c.beast]] : []));
