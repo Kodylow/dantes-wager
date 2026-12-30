@@ -31,7 +31,7 @@ const C = {
   /** What a full crowd adds, eight or more awake about him: further back, higher so that he stands in the low third with the ring of them above, a wider lens in place of the long one, slower to turn; and seconds of lag in a rush. */
   crowd: { /** A handful is a fight, seen from beside him; from this many on it begins to be a crowd. */ from: 4, full: 9, dist: 1.4, up: 1, side: 0.3, fov: 6, pitch: -0.1, tilt: -0.19, least: 3.45, rush: 0.085, /** Metres he may be ahead of the lens at most. */ tail: 0.9, turn: 0.7, /** With three or more standing before him the lens goes up by this much, and looks down on them by this much. */ over: 0.6, down: -0.11 },
   /** A quick finisher in a crowd: a step in, a longer lens, a lean. Never a cut. */ push: { dist: 1.15, fov: -6, roll: 0.055 },
-  fightMax: 5.8, lockMax: 4.8, threatR: 13, focus: 1.1,
+  fightMax: 5.8, few: 4.4, lockMax: 4.8, threatR: 13, focus: 1.1,
   /** Added to the player's own field of view: a longer lens gives bodies weight. */
   fovFight: -7, fovDuel: -14,
   /** Pitch the view settles at; slack added to the follow so that a lunge does not drag the lens; and where a fixed foe stands, as a share of half the picture right of its middle. */
@@ -218,9 +218,9 @@ export class Rail {
   /** Whether this moment is worth slowing for, as [share of full speed, seconds], or null. In a crowd one dies every second, so only about one death in nine is: a step of the streak, the last of the fight, one of the great ones, or two on one finisher. */
   savour(e: SimEvent, sim: Sim): [number, number] | null {
     const since = sim.time - this.dwelt, go = (rate: number, secs: number): [number, number] => { this.dwelt = sim.time; return [rate, secs]; }; if (since < 0) this.dwelt = -9;
-    if (e.t === 'finish') this.other = e.also ?? ''; if (e.t === 'streak') return e.n > e.was && e.tier > 0 ? go(0.28, 0.2 + e.tier * 0.05) : null; if (e.t !== 'kill') return null;
+    if (e.t === 'finish') this.other = e.also ?? ''; if (e.t === 'streak') return e.n > e.was && e.tier > 0 ? go(since > 1 || since < 0 ? 0.28 : 0.5 /* the same blow has slowed the clock already: much more, and the two of them stand there stuck */, 0.2 + e.tier * 0.05) : null; if (e.t !== 'kill') return null;
     const two = e.move === 'finish' && e.target === this.other, foe = sim.enemies.find(o => o.id === e.target);
-    if (!sim.inCombat) return go(0.22, 0.42); if (since < 2.5) return null; if (foe && !foe.common) return go(0.35, 0.22); return two ? go(0.4, 0.13) : null;
+    if (!sim.inCombat) return go(0.22, 0.42); if (since < 2.5) return null; if (foe && !foe.common) return go(0.45, 0.2); return two ? go(0.4, 0.13) : null;
   }
   /** Cut to behind the player: the next `follow` starts settled. */
   /** `close`: a long finisher is over. The lens is right behind him, whatever the crowd or the place asks, and draws back over a second and a half. */
@@ -248,7 +248,7 @@ export class Rail {
 
     let before = 0; if (crowd > 0.05) for (const e of sim.enemies) if (e.state !== 'dead' && e.state !== 'dormant' && Math.abs(e.p.y - p.y) < 2 && Math.hypot(e.p.x - p.x, e.p.z - p.z) < 6 && this.veil(e.p.x, e.p.z) > 0.2) before++; const pack = S(this.press, crowd * clamp(before / 3, 0, 1), 0.5);
     // Who must stay in the picture: everyone awake and close, most of all whoever is about to strike.
-    this.alarm = 0; let fx = 0, fz = 0, fw = 0, need = 0, swing = 0, swingW = 0, due = 0, dueW = 0;
+    this.alarm = 0; let about = 0, fx = 0, fz = 0, fw = 0, need = 0, swing = 0, swingW = 0, due = 0, dueW = 0;
     const half = Math.atan(Math.tan(this.cam.fov * Math.PI / 360) * this.cam.aspect), t = Math.tan(half * 0.8), sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     if (pair ?? soar ?? mark) { const e = (pair ?? soar ?? mark)!, dx = e.p.x - p.x, dz = e.p.z - p.z, k = pair || soar ? 3 * Math.min(1, 1.8 / (Math.hypot(dx, dz) || 1)) : 3; fx = dx * k; fz = dz * k; fw = 3; } // a body thrown from a ledge is let go
     if (fighting) for (const e of sim.enemies) {
@@ -258,7 +258,7 @@ export class Rail {
       const hot = e.state === 'windup' || e.state === 'strike', w = (hot ? 3 : P.act?.foe === e.id ? 2.4 : d < 3.4 ? 1.6 : 1) * smooth((C.threatR - d) / 5);
       if (e.common && d > 0.1) { const q = smooth((11 - d) / 6); mx += dx / d * q; mz += dz / d * q; }
       if (!mark && !pair && !soar) { fx += dx * w; fz += dz * w; fw += w; }
-      const right = dx * cy - dz * sy, ahead = -dx * sy - dz * cy; need = Math.max(need, (Math.abs(right) / t - ahead) * smooth((C.threatR - d) / 4) * (hot || e.rank < 2 ? 1 : 0.7)); if (hot && ahead < 0) need = Math.max(need, 1.9 - ahead);
+      about++; const right = dx * cy - dz * sy, ahead = -dx * sy - dz * cy; need = Math.max(need, (Math.abs(right) / t - ahead) * smooth((C.threatR - d) / 4) * (hot || e.rank < 2 ? 1 : 0.7)); if (hot && ahead < 0) need = Math.max(need, 1.9 - ahead);
       /* Whoever is about to strike is measured from where the lens really stands, which is to one side of the hero and behind where it is going. */ const c = this.cam.position, off = hot && !this.fresh ? Math.atan2((e.p.x - c.x) * cy - (e.p.z - c.z) * sy, Math.max(0.05, -(e.p.x - c.x) * sy - (e.p.z - c.z) * cy)) : Math.atan2(right, ahead + this.len.x), over = Math.abs(off) - half * 0.5; if (over > 0) { swing -= Math.sign(off) * over * w; swingW += w; if (hot && d < 10) { this.alarm = Math.max(this.alarm, smooth(over / 0.4)); due -= Math.sign(off) * over * w; dueW += w; } }
       // One that stands between the lens and the hero hides both what it does and what is done to it: swing out from behind it.
       if (ahead < 0) { const b = Math.atan2(right, -ahead), hid = (0.85 - Math.abs(b)) * smooth((this.len.x + 0.6 + ahead) / 1.2); if (hid > 0) { const g = (b < 0 ? -1 : 1) * hid * w; swing -= g; swingW += w; if (hot && d < 7) { this.alarm = Math.max(this.alarm, smooth(hid / 0.4)); due -= g; dueW += w; } } }
@@ -270,7 +270,7 @@ export class Rail {
     const own = st === 'attack' || st === 'dodge' || st === 'hurt' || pair ? 0.25 : 1; // a lunge is not a journey
     const F = diving ? C.dive : climbing ? C.climb : pair ? C.duel : soar ? C.air : mark ? C.lock : fighting ? C.fight : won ? C.won : st === 'fly' ? C.fly : C.run, u = diving ? clamp(P.t / P.move!.dur, 0, 1) : 0;
     const held = S(this.taking, P.hand && (P.hand.phase === 'take' || P.hand.phase === 'hold') && !pair && F !== C.climb && F !== C.dive && F !== C.fly ? P.hand.element === 'foe' ? 0 : 1 - crowd : sim.warrior.aiming ? 1 : 0, 0.22);
-    const near = pair ? clamp(need, F.dist + (pair.spawn.kind === 'brute' ? 1.1 : 0), C.lockMax) : soar ? F.dist : mark ? clamp(Math.max(need, F.dist + Math.max(0, Math.hypot(fx, fz) / 3 - 3) * 0.14, mark.spawn.kind === 'brute' ? 4.3 : 0), F.dist, C.lockMax) : fighting ? clamp(need, F.dist + crowd * C.crowd.dist, C.fightMax - crowd * 0.2) : F.dist + (F === C.run ? sp * 0.09 : 0);
+    const near = pair ? clamp(need, F.dist + (pair.spawn.kind === 'brute' ? 1.1 : 0), C.lockMax) : soar ? F.dist : mark ? clamp(Math.max(need, F.dist + Math.max(0, Math.hypot(fx, fz) / 3 - 3) * 0.14, mark.spawn.kind === 'brute' ? 4.3 : 0), F.dist, C.lockMax) : fighting ? clamp(need, F.dist + crowd * C.crowd.dist, Math.min(C.fightMax, /* with one or two left the men are what there is to see, and not the wood round them; unless one of them is about to strike from outside the picture */ lerp(C.few + 0.7 * Math.max(0, about - 2), C.fightMax, this.alarm)) - crowd * 0.2) : F.dist + (F === C.run ? sp * 0.09 : 0);
     const weight = this.heft(P.vel, st === 'ground' || st === 'air' ? (1 - held) * hold * (mark ? C.heft.lock : fighting ? C.heft.fight : 1) : 0, calm, dt);
     const asked = lerp(S(this.want, diving ? near : hint?.dist !== undefined ? (fighting ? Math.max(near, hint.dist) : hint.dist) : near, diving ? 0.22 : C.frame), 2.7, after) + held * C.aim.dist + weight.trail - push * C.push.dist * (1 - 0.35 * crowd), want = Math.max(asked, C.crowd.least * smooth(crowd * 5)), high = S(this.high, diving ? 0 : hint?.height ?? 0, C.frame) * (1 - after), side = (S(this.side, F.side * (F === C.fight ? this.hand * smooth((this.len.x + 0.6) / 3) : 1), C.frame) + (held * C.aim.side + crowd * C.crowd.side) * this.hand + S(this.wide, fighting && !pair && !soar ? C.close.side * (1 - this.alarm) * this.upon(sim, p) * this.hand : 0, C.close.time)) * hold, up = lerp(S(this.up, F.up, C.frame) + (crowd * C.crowd.up + pack * C.crowd.over) * (1 - push * 0.4) + high, C.hub - C.height, grip);
     // In a dive the view tips over the edge, holds on the drop, then lifts to meet the ground.
