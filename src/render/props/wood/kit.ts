@@ -1,4 +1,5 @@
-import { BufferAttribute, BufferGeometry, CubeRenderTarget, DataTexture, DoubleSide, DynamicDrawUsage, Euler, Group, HalfFloatType, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshLambertNodeMaterial, MeshStandardNodeMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector2, Vector3, type Material, type Texture } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, CubeRenderTarget, DoubleSide, DynamicDrawUsage, Euler, Group, HalfFloatType, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshLambertNodeMaterial, MeshStandardNodeMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector2, Vector3, type Material, type Texture } from 'three/webgpu';
+import { spare } from '../../spare.ts';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // @ts-expect-error three ships no types for this one
 import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
@@ -17,15 +18,14 @@ const { attribute, cameraPosition, cameraViewMatrix, clamp, dot, exp, faceDirect
 const DIR = 'assets/places/wood/';
 
 // ---- pictures ----
-const one = (v: number[]) => { const t = new DataTexture(new Uint8Array(v), 1, 1); t.needsUpdate = true; return t; };
 interface Pic { c: N; n: N }
-const pics = new Map<string, Pic>(), pic = (n: string): Pic => { let p = pics.get(n); if (!p) pics.set(n, p = { c: texture(one([90, 84, 76, 255])), n: texture(one([128, 128, 217, 255])) }); return p; };
+const pics = new Map<string, Pic>(), pic = (n: string): Pic => { let p = pics.get(n); if (!p) pics.set(n, p = { c: texture(spare(90, 84, 76)), n: texture(spare(128, 128, 217)) }); return p; };
 /** The fallen leaves of the clearing, cut out. */
 export const LITTER = pic('fall').c as unknown as { value: Texture };
 /** What the wood mirrors: one capture, taken where the player wakes. */
 export const mirror = new CubeRenderTarget(256, { type: HalfFloatType, generateMipmaps: true });
 /** A real mountain: red the sun on it, green the sky it sees, blue its bare rock. */
-export const MOUNT = texture(one([90, 128, 90, 255]));
+export const MOUNT = texture(spare(90, 128, 90));
 /** Its measured heights as a surface: x to the right, z towards the eye. Made by tools/places/mountain.py. */
 function rise(b: ArrayBuffer) {
   const v = new DataView(b), C = v.getUint16(0, true), R = v.getUint16(2, true), top = v.getFloat32(4, true), p: number[] = [], t: number[] = [], i: number[] = [];
@@ -33,7 +33,7 @@ function rise(b: ArrayBuffer) {
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(t), 2)); g.setIndex(i); g.computeVertexNormals(); return g;
 }
 /** The land round the wood, the same colours: ridges measured in New Zealand, each in the shade of those that stand before it. */
-export const RIDGES = texture(one([20, 128, 90, 255]));
+export const RIDGES = texture(spare(20, 128, 90));
 /** A ring of it in `n` pieces, so that only what is looked at is drawn. Made by tools/places/ridges.py: rows go outwards, columns round from -z towards +x. */
 function ring(b: ArrayBuffer, n: number) {
   const v = new DataView(b), C = v.getUint16(0, true), R = v.getUint16(2, true), top = v.getFloat32(4, true), W = C / n;

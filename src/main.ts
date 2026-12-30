@@ -101,7 +101,7 @@ const host: Host = {
   map: (lift, w, h) => { hud.coach.mapped(); return hud.way && !g.sim.done ? hud.chart.great(g.sim, hud.way, lift, w, h) : null; }, mapKey: () => { const c = g.ctl.bindings.map.find(c => !c.startsWith('Pad')); return c ? codeName(c) : ''; },
   story: () => { const s = readSave(); return s && s.level !== g.id ? s.level : null; }, follow: () => { const s = readSave(); if (s) begin(s.level, s.kept); },
   begin: id => begin(id), yard: () => begin('yard'),
-  front: { live: on => { g.viewed = on; }, face: on => { g.face(on); }, woke: () => g.audio.start(), hush: on => { hushed = on; } },
+  front: { live: on => { g.viewed = on; }, woke: () => g.audio.start(), hush: on => { hushed = on; } },
   quiver: { slots: () => g.sim.calling.slots, has: id => g.sim.calling.has(id), put: (i, id) => { g.sim.calling.put(i, id); set({ slots: [...g.sim.calling.slots] }); }, title: id => LEVELS[id]?.title ?? id, label: a => g.ctl.label(a) },
 };
 /** The page is painted black before the work of building a level holds up the browser. */

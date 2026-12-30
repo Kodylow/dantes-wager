@@ -4,7 +4,8 @@ from scipy.interpolate import CubicSpline
 ease = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 VM = .375                                    # the row of the neck
 NECK, RIM, TOP = .27, .412, .05   # half round the neck; the edge about his face; what is left at the peak
-LONG, WIDE = .30, .98                      # the mantle: how long, and half round its hem
+COWL = bool(os.environ.get('COWL'))          # a hood cut short at the root of the neck, for armour whose shoulders are to be seen
+LONG, WIDE = (.160, .66) if COWL else (.30, .98)   # the mantle: how long, and half round its hem
 def curve(pts):
     p = np.array(pts, float); s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]; return CubicSpline(s / s[-1], p)
 FRONT = curve([(0, 0), (.005, .14), (.005, .28), (.03, RIM)]); BACK = curve([(NECK, 0), (.288, .115), (.288, .23), (.236, .335), (.14, .410), (.03 + TOP, RIM)])
@@ -20,10 +21,10 @@ EDGE = curve([(.170, 1.275, -.150), (.125, 1.345, -.140), (.094, 1.405, -.118), 
 def start(R, C):
     v, u = np.mgrid[0:R, 0:C]; v, u = v / (R - 1), u / (C - 1) * 2 - 1; t = np.clip((v - VM) / (1 - VM), 0, 1); q = 1 - np.clip(v / VM, 0, 1); a = u * np.pi * .80   # 0 at his back
     y = 1.47 + .40 * t; r = .125 + .055 * np.sin(np.clip(t, 0, 1) * np.pi * .75); x = r * np.sin(a); z = .035 + (r + .03) * np.cos(a); p = np.stack([x, y, z], -1); c = np.array([0, 1.87, -.02]); k = ease(t, .62, 1)[..., None]; p = p * (1 - k) + (c + (p - c) * [.12, .3, .5]) * k
-    R_ = .125 + q * (.34 - .125) * 1.05; m = np.stack([R_ * np.sin(a) * 1.05, 1.47 - .02 * q + .06 * np.sin(q * np.pi), .035 + (R_ * .85 + .03) * np.cos(a)], -1); return np.where((v < VM)[..., None], m, p)
+    R_ = .125 + q * (.34 - .125) * 1.05 * LONG / .30; m = np.stack([R_ * np.sin(a) * 1.05, 1.47 - .02 * q + .06 * np.sin(q * np.pi), .035 + (R_ * .85 + .03) * np.cos(a)], -1); return np.where((v < VM)[..., None], m, p)
 def pins(v, u):
     """The free edge is drawn towards where the tailor and his own hand have set it, and caught fast at the studs."""
-    s = np.where(u < .5, -1, 1); at = np.interp(v, [0, VM * .55, VM, 1], [0, .22, .36, 1]); t = EDGE(at); t[..., 0] *= s; e = np.minimum(u, 1 - u); k = np.where(v > VM * .5, .05, 0) * np.exp(-(e / .012) ** 2); fast = np.exp(-(e / .02) ** 2) * np.exp(-((v - VM * .55) / .03) ** 2); return t, np.clip(np.maximum(k, fast * .5), 0, .9)
+    s = np.where(u < .5, -1, 1); at = np.interp(v, [0, VM * .55, VM, 1], [.13 if COWL else 0, .25 if COWL else .22, .36, 1]); t = EDGE(at); t[..., 0] *= s; e = np.minimum(u, 1 - u); k = np.where(v > VM * .5, .05, 0) * np.exp(-(e / .012) ** 2); fast = np.exp(-(e / .02) ** 2) * np.exp(-((v - VM * .55) / .03) ** 2); return t, np.clip(np.maximum(k, fast * .5), 0, .9)
 def body(S, name='hawk-raw', arms=52):
     b = V.body(S, name); c = V.tint(S, b, name); red = (c[:, 0] > 2.6 * c[:, 1]) & (c[:, 0] > .02) & (b['v'][:, 1] > 1.25) & (np.abs(b['v'][:, 0]) < .33) & ~((b['uv'][:, 0] < .5) & (b['uv'][:, 1] > .5)); cape = (b['uv'][:, 0] > .5) & (b['uv'][:, 0] < .75) & (b['uv'][:, 1] > .5); gone = red | cape
     turn = {'LeftArm': D.about((0, 0, 1), arms), 'RightArm': D.about((0, 0, 1), -arms)}; v, A = D.posed(b, turn); f = b['f'][~gone[b['f']].any(1)]; return b, c, v.astype(np.float32), f, A

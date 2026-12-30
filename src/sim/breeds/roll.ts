@@ -130,11 +130,11 @@ export class Rolls {
     e.calm += DT; if (e.state === 'recover') { e.t -= DT; if (e.t > 0) return true; } e.state = 'chase';
     // Dante is round behind him: he lets go of it and turns with his fists.
     if (d < C.round && Math.abs(off) > C.cover + 0.25) { this.loose(w, fwd(e.yaw), 0.6, 'foe'); w.by = null; this.rest.set(e, C.fists); return false; }
-    // A wall between: the stone will not go over it, but he will go round.
-    this.blind.set(e, this.clear(w) ? 0 : (this.blind.get(e) ?? 0) + DT); if (this.blind.get(e)! > C.blind) { this.blind.set(e, 0); this.loose(w, fwd(e.yaw), 0, 'foe'); w.by = null; this.rest.set(e, C.fists); return false; }
+    // A wall between: the stone will not go over it, but he will go round. While Dante is far off or high above he keeps it, and waits for him to come.
+    const above = P.p.y - e.p.y > 2.5; this.blind.set(e, d > C.to + 3 || above || this.clear(w) ? 0 : (this.blind.get(e) ?? 0) + DT); if (this.blind.get(e)! > C.blind) { this.blind.set(e, 0); this.loose(w, fwd(e.yaw), 0, 'foe'); w.by = null; this.rest.set(e, C.fists); return false; }
     // From here it cannot be sent: enough of it.
-    if (w.t > C.sick && this.wait <= -1 && d < C.to) { this.loose(w, fwd(e.yaw), 0.6, 'foe'); w.by = null; this.rest.set(e, C.fists); this.wait = 0.5; return false; }
-    e.yaw = turn(e.yaw, to, C.turn * DT); const f = fwd(e.yaw), v = Math.abs(off) > 0.7 ? 0.5 : d > w.r + 1.6 ? C.v : 0; e.speed = v; if (v && s.fight.nudge(e, f.x * v * DT, f.z * v * DT, false, w.r * 2) === 'edge') e.speed = 0;
+    if (!above && w.t > C.sick && this.wait <= -1 && d < C.to) { this.loose(w, fwd(e.yaw), 0.6, 'foe'); w.by = null; this.rest.set(e, C.fists); this.wait = 0.5; return false; }
+    e.yaw = turn(e.yaw, to, C.turn * DT); const f = fwd(e.yaw), v = above ? 0 : Math.abs(off) > 0.7 ? 0.5 : d > w.r + 1.6 ? C.v : 0; e.speed = v; if (v && s.fight.nudge(e, f.x * v * DT, f.z * v * DT, false, w.r * 2) === 'edge') e.speed = 0;
     if (this.wait <= 0 && d > C.from && d < C.to && Math.abs(off) < 0.16 && Math.abs(e.p.y - P.p.y) < 1 && P.state !== 'dead' && P.state !== 'finish' && this.free(e) && this.way(e, w)) {
       s.fight.start(e, 'shove'); this.wait = (C.every[0] + s.rand() * (C.every[1] - C.every[0])) / s.ease; s.fight.token = Math.max(s.fight.token, 1);
       // Another on the far side sends his in the same breath.
@@ -162,7 +162,7 @@ export class Rolls {
   private fetch(e: Enemy, w: Weight, d: number): boolean {
     const s = this.s, P = s.player, C = BREED.roller, q = (this.rest.get(e) ?? 0) - DT; this.rest.set(e, q);
     if (!this.clear(w)) { this.rest.set(e, Math.max(q, 0.8)); return false; } // from there it could not be rolled at him: he comes as he is
-    if (w.mode === 'lost' || e.state === 'recover' || Math.abs(w.p.y - e.p.y) > 0.6 || Math.hypot(w.v.x, w.v.z) > 2 || q > 0 || q < -C.tires) { if (q < -C.tires) this.rest.set(e, C.fists); return false; }
+    if (w.mode === 'lost' || e.state === 'recover' || Math.abs(w.p.y - e.p.y) > 0.6 + hdist(e.p, w.p) * 0.12 || Math.hypot(w.v.x, w.v.z) > 2 || q > 0 || q < -C.tires) { if (q < -C.tires) this.rest.set(e, C.fists); return false; }
     const x = P.p.x - w.p.x, z = P.p.z - w.p.z, l = Math.hypot(x, z) || 1, near = hdist(e.p, w.p), gap = w.r + T.enemy.brute.r * 0.7; let to = { x: w.p.x - x / l * gap, z: w.p.z - z / l * gap };
     const side = (e.p.x - w.p.x) * x + (e.p.z - w.p.z) * z; if (side > 0 && near < gap + 2.4) { const k = (e.p.x - w.p.x) * z - (e.p.z - w.p.z) * x > 0 ? 1 : -1; to = { x: w.p.x + z / l * k * (gap + 0.6) - x / l * 0.5, z: w.p.z - x / l * k * (gap + 0.6) - z / l * 0.5 }; } // round it, not through it
     const tx = to.x - e.p.x, tz = to.z - e.p.z, r = Math.hypot(tx, tz); e.state = 'chase'; if (d > C.round) this.after.set(e, s.time); e.calm += DT;
