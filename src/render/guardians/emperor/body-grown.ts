@@ -115,7 +115,7 @@ export function wearMen(heads: Heads, men: Piece[]) {
 /** What stands still in its own measures. */
 const still: Warp = { turn: tsl.vec4(0, 0, 0, 1), put: (p: N) => p };
 /** The chest, the shoulders and the back in the ice. */
-export function wearTrunk(old: Mesh, P: Piece) { old.geometry.dispose(); old.geometry = P.geometry; const m = coat(P, { warp: still, frost: 1, grain: 4.5, bounce: 0.3 }); m.side = DoubleSide; old.material = m; }
+export function wearTrunk(old: Mesh, P: Piece) { old.geometry.dispose(); old.geometry = P.geometry; const m = coat(P, { warp: still, frost: 0.85, grain: 3.4, bounce: 0.34, grey: 0.25, tint: vec3(0.82, 0.86, 0.94) }); m.side = DoubleSide; old.material = m; }
 
 /** How high the soles are, and how far apart the feet come: they were grown side by side. */
 const LEGS = { top: 136, part: 21, lean: 0.17, yaw: 0.3 };
@@ -138,8 +138,8 @@ export function wearLegs(flank: Flank, P: Piece) {
 /** A hand of his by itself, for another place: its `root` goes into a scene, and `pose(at, turn, curl, 0)` lays it. Made at loading, never in play. */
 export async function handCopy(name = 'hand-far'): Promise<Hand> { const h = new Hand(false, name); wearHand(h, await sculpture('hand'), null); return h; }
 
-/** What is baked and joined. The carved piece stays where a name is empty: when its .glb is there, name it here. `face-black` comes third among the faces; then `trunk`, `leg`, and the men `man-red`, `man-pale`, `man-black`. */
-const IN = { hand: 'hand', bare: 'hand-bare', faces: ['face-red', 'face-pale', 'face-black'], trunk: '', leg: 'legs', men: ['man-red', 'man-pale', 'man-black'] };
+/** What is baked and joined. The carved piece stays where a name is empty: when its .glb is there, name it here. `face-black` comes third among the faces; then `leg`, and the men `man-red`, `man-pale`, `man-black`. */
+const IN = { hand: 'hand', bare: 'hand-bare', faces: ['face-red', 'face-pale', 'face-black'], trunk: 'trunk', leg: 'legs', men: ['man-red', 'man-pale', 'man-black'] };
 /** All of him that is grown. Load it with the rest of him (`await grown()`), then put it on once: nothing is made in the fight. */
 export async function grown() { const one = (n: string) => n ? sculpture(n) : null, [hand, bare, trunk, leg, faces, men] = await Promise.all([sculpture(IN.hand), sculpture(IN.bare), one(IN.trunk), one(IN.leg), Promise.all(IN.faces.map(sculpture)), Promise.all(IN.men.map(sculpture))]); return { hand, bare, trunk, leg, faces, men }; }
 export function wear(body: { heads: Heads; hand: Hand; laid: { hand: Hand }; trunk: Mesh | null; flank: Flank }, G: Awaited<ReturnType<typeof grown>>) { wearHand(body.hand, G.hand, G.bare); wearHand(body.laid.hand, G.hand, null); wearFaces(body.heads, G.faces); if (G.men.length) wearMen(body.heads, G.men); if (body.trunk && G.trunk) wearTrunk(body.trunk, G.trunk); if (G.leg) wearLegs(body.flank, G.leg); }
