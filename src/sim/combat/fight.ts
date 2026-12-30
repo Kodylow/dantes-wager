@@ -12,6 +12,7 @@ import { FOES } from '../arsenal/foes.ts';
 import { sinOf } from '../arsenal/sins.ts';
 import { foeOf } from '../arsenal/index.ts';
 import type { ArmsMove, CastMove, Element, FoeId } from '../arsenal/types.ts';
+import { PATHS, STEP } from './executions/paths.ts';
 import { executionOf, eyes, fitting, pick, type ExecutionId, type Moment } from './executions.ts';
 import { typeOfFoe } from '../known.ts';
 import type { Thrown, When } from './executions/types.ts';
@@ -362,7 +363,13 @@ export class Fight {
   /** He is done with a long one, or breaks it off once the man is dead: he stands where it took him. */
   leave() {
     const s = this.s, P = s.player, X = P.fin; P.fin = null; const L = X && executionOf(X.id); if (!X || !L) return; if (L.first && X.killed) { /* They have all seen it. Nobody is the next to try, for a breath. */ this.token = Math.max(this.token, T.first.hush); s.breeds.hush(T.first.hush); } const o = X.also ? this.foe(X.also) : undefined; if (o?.state === 'held') { o.state = 'stagger'; o.t = T.stagger; } const f = fwd(P.yaw), gone = L.edge !== undefined && X.killed ? s.enemies.find(e => e.id === X.foe) : undefined; if (gone) { gone.p.x += f.x * (L.edge! + 1.4); gone.p.z += f.z * (L.edge! + 1.4); gone.hurled = 2; gone.vy = -18; }
-    P.yaw = angDiff(P.yaw + L.end[2] * Math.PI / 180, 0); if (X.far) P.p = { x: X.to.x + X.far.x, y: X.to.y + X.far.y, z: X.to.z + X.far.z };
+    P.yaw = angDiff(P.yaw + L.end[2] * Math.PI / 180, 0); if (!X.far) return;
+    // Broken off before its end, he stands where his feet are, if there is room there, and is not set down where he would have walked to.
+    const g = P.t < FINISH[X.id].dur && this.trod(X.id, P.t) ? s.world.ground(P.p.x, P.p.z, P.p.y + T.step, 0.05) : null; if (g && Math.abs(g.y - P.p.y) < 0.4 && s.clear({ ...P.p, y: g.y }) && this.open(X.to, { ...P.p, y: g.y })) P.p.y = g.y; else P.p = { x: X.to.x + X.far.x, y: X.to.y + X.far.y, z: X.to.z + X.far.z };
+  }
+  /** How far from its stage a long one has taken him by then, as it was recorded; null for one that was not. */
+  private trod(id: FinishId, t: number): { x: number; z: number } | null {
+    const p = PATHS[id]; if (!p) return null; const f = fwd(this.s.player.yaw), u = clamp(t / STEP, 0, p.length - 1), i = Math.min(p.length - 2, Math.floor(u)), a = p[i], b = p[i + 1], x = a[0] + (b[0] - a[0]) * (u - i), z = a[1] + (b[1] - a[1]) * (u - i); return { x: -f.z * x - f.x * z, z: f.x * x - f.z * z };
   }
   /** How far from its stage a long one leaves him. Null if he cannot stand there. */
   private far(id: FinishId, to: V3): V3 | null {
@@ -382,7 +389,7 @@ export class Fight {
     const s = this.s, P = s.player, X = P.fin!, F = FINISH[X.id], e = s.enemies.find(o => o.id === X.foe)!; P.t += DT * (X.rate - 1); const u = clamp(P.t / (0.14 * X.rate), 0, 1); // On a moving deck both ends of the step go with it.
     for (const k of ['x', 'y', 'z'] as const) { const d = P.p[k] - X.at[k]; X.from[k] += d; X.to[k] += d; } P.p.x = X.from.x + (X.to.x - X.from.x) * u; P.p.z = X.from.z + (X.to.z - X.from.z) * u; P.p.y = X.from.y + (X.to.y - X.from.y) * u; 
     // A long one takes him along: whoever watches him, and the lens that waits for him, see him walk there and not leap at the end.
-    if (u >= 1 && X.far === undefined) X.far = this.far(X.id, X.to); if (X.far) { const w = clamp((P.t - 0.14) / (F.dur - 0.14), 0, 1), k = w * w * (3 - 2 * w); P.p.x += X.far.x * k; P.p.y += X.far.y * k; P.p.z += X.far.z * k; } X.at = { ...P.p };
+    if (X.far === undefined) X.far = this.far(X.id, X.to); if (X.far) { const w = clamp((P.t - 0.14) / (F.dur - 0.14), 0, 1), k = w * w * (3 - 2 * w), at = this.trod(X.id, P.t); P.p.x += at ? at.x : X.far.x * k; P.p.y += X.far.y * k; P.p.z += at ? at.z : X.far.z * k; } X.at = { ...P.p };
     for (const q of X.slid ?? []) { const o = s.enemies.find(k => k.id === q.id); if (o && u < 1) { o.p.x = q.from.x + (q.to.x - q.from.x) * u; o.p.z = q.from.z + (q.to.z - q.from.z) * u; } else if (o) { o.p.x = q.to.x; o.p.z = q.to.z; } }
     if (u >= 1) X.slid = undefined; const L = executionOf(X.id), two = L?.second && X.also && P.t >= L.second.dies ? this.foe(X.also) : undefined; if (two) { X.also = null; const f = fwd(P.yaw); two.lost = [...L!.beats.find(b => b.at === L!.second!.dies)?.lost2 ?? []]; two.blow = { x: f.x, z: f.z, force: 1, way: 'left' }; this.slay(two, 'finish', two.hp, 'broken'); }
     if (L?.swing) this.flail(L.swing, e, P.t - DT * X.rate, P.t);
@@ -555,6 +562,7 @@ export class Fight {
     const A = P.act; if (e.spawn.kind === 'umbra' && A?.id === 'heavy' && A.foe === e.id && A.gather <= 0 && A.t >= T.shy.at && A.t < T.shy.at + DT && s.ease > T.pity.guard && s.rand() < T.shy.odds) { A.foe = null; this.drive(e, fwd(to + Math.PI), T.shy.back); return; }
     if (!s.sieged(e) && !s.horde.leads(e) && !e.wing /* storm-born: a floor between them is nothing */ && (d > 32 || P.p.y - e.p.y > 7)) { e.state = 'idle'; e.seen = 0; return; } const hound = e.spawn.kind === 'hound', beat = this.pulse(e), /* while the wrath of God comes down they stop and stare */ calm = s.rites.dooms.busy ? 0 : 1, hold = this.hold(e) + (e.eager ? 0 : calm * T.ring.breathe * Math.sin(s.time * 0.83 + beat * 2));
     // A drop between them: no ring to keep. It comes to the edge nearest him, and over it when it can.
+    if (e.state === 'circle' && d > hold + 2) e.state = 'chase'; /* he has gone off, and it is no longer in its place about him: a man it cannot follow counts as out of reach again */
     if (P.state !== 'air' && Math.abs(P.p.y - e.p.y) > 1.5) { if (d > 0.6) s.approach(e, d, to, sp, walk); }
     else if (d > hold + 0.15) s.approach(e, d, to, d > hold + 1 ? sp : Math.min(sp, 2.6), walk);
     else {

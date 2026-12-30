@@ -51,7 +51,8 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 .hint { position: absolute; top: 17%; left: 50%; translate: -50%; width: min(32em, 88vw, 100vw - 2 * (var(--edge) + 215px)); text-align: center; font-size: 23px; line-height: 1.5; text-wrap: balance }
 .prompt { position: absolute; bottom: 24%; width: 100%; text-align: center; font-size: 23px } .prompt em { margin-left: .6em; color: #c3d5dc } .prompt s { opacity: .8 }
 .saved { position: absolute; bottom: var(--foot); right: var(--edge); display: flex; gap: .55em; align-items: center; font-size: 18px; font-style: italic }
-.skip { position: absolute; top: calc(9vh + 14px); right: var(--edge); font-size: 17px }
+.skip { position: absolute; top: calc(9vh + 14px); right: var(--edge); font-size: 17px; zoom: var(--u, 1); padding-bottom: 7px; --k: 0 } .skip.on.low { opacity: .5 } .skip i { margin-left: .9em; color: var(--dim) }
+.skip::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--gold); transform: scaleX(var(--k)); transform-origin: left }
 .card { position: absolute; top: 7%; left: 0; right: 0; padding: 5vh 6vw; text-align: center; background: radial-gradient(closest-side, #000c, #0008 55%, #0000) }
 .card .canto { font-size: 21px; font-variant-caps: small-caps; letter-spacing: .14em; color: #e6cd9c } .card h2 { font-size: clamp(34px, 5.4vw, 66px); line-height: 1.08; margin: .1em 0 .22em; text-wrap: balance } .verse { font-style: italic; white-space: pre-line; font-size: 21px; margin-top: .8em !important } .ref { font-size: 16px; color: var(--dim); margin-top: .35em !important }
 .death { position: absolute; inset: 0; display: grid; place-content: center; justify-items: stretch; gap: 14px; padding: 0 9vw; text-align: center; font-size: 21px; text-wrap: balance; background: radial-gradient(#0a0406b8, #0a0406f2) } .death .rise { display: flex; gap: .55em; justify-content: center; align-items: center; margin-top: 10px; font-style: italic; color: var(--dim) } .death .big { font-size: clamp(36px, 5.4vw, 64px); color: #f3cfbe } #ui > .death.on { transition: opacity .5s .15s }
@@ -262,3 +263,28 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 .told { min-height: 17em; position: relative; font-size: 18px; line-height: 1.4 } .told .sign svg { position: absolute; width: 36px; overflow: visible } .told h2 { font-size: 27px; padding-left: 50px } .told p { margin-top: .5em !important } .told .then b { color: var(--gold); font-weight: 400 } .told .price { color: var(--dim) } .told .verse { font-style: italic } .told .ref { font-size: 15px }
 .moves .moves > div { columns: 2; column-gap: 40px } .moves .moves { text-align: left; max-height: 64vh; overflow: hidden auto; padding-right: 10px; margin-top: 12px; pointer-events: auto } .moves section { break-inside: avoid; margin-bottom: 14px } .moves h2 { font-size: 22px; color: #ecc68c } .move { display: grid; grid-template-columns: minmax(0, 11em) 8em 1fr; gap: 10px; align-items: baseline; padding: 4px 0; font-size: 16px; line-height: 1.25; border-top: 1px solid #c9ae8022 } .move .name { color: #fff3da } .move .what { color: var(--dim) } .move kbd { font-size: 12px }
 @media (pointer: coarse) { .slots { right: auto; left: calc(var(--edge) + 4px); bottom: auto; top: 150px; transform: scale(.8); transform-origin: 0 0 } } @media (max-width: 820px) { .spread1, .nine { grid-template-columns: 1fr } .moves .moves > div { columns: 1 } .four { grid-template-columns: repeat(2, 1fr) } }
+
+/* --- the play screen: words at the foot, nothing in the middle --------------- */
+/* All words of play stand in one place, at the foot of the picture between the life and the weapons: a hint, or a lesson of the fight, or what may be done here above them. `--u` is set by hud.ts from the height of the picture. */
+#ui > :is(.status, .obj, .hint, .prompt, .ward, .held, .sin, .toll, .lesson, .saved, .gloss, .wayfinder, .arms, .slots, .timed, .ink), .rivals > * { zoom: var(--u, 1) }
+.wayfinder { --rim: 92px; top: max(16px, env(safe-area-inset-top)); right: max(18px, env(safe-area-inset-right)) }
+.gloss:not(.name) { top: 76px; left: var(--edge); translate: none; width: min(23em, 40vw); padding: 0; text-align: left; font-size: 19px; background: none } .gloss.name { top: 3% }
+.sin { top: 2%; padding: 6px 6vw; font-size: 16px; background: none; text-shadow: var(--dark) } .sin .big { font-size: 27px } .sin .rule { display: none }
+@media (min-width: 761px) and (pointer: fine) {
+  .wayfinder { zoom: calc(var(--u, 1) * .78) }
+  .wayfinder.on { opacity: .85 } .land canvas.on { opacity: .62 }
+  .hint { top: auto; bottom: var(--foot); left: 0; right: 0; margin: auto; translate: none; width: min(34em, 100% - 2 * (var(--edge) + 330px)); font-size: 20px; line-height: 1.35 }
+  .lesson, .lesson.now { bottom: var(--foot); left: 0; right: 0; margin: auto; width: min(40em, 100% - 2 * (var(--edge) + 330px)); font-size: 19px } .lesson .do { font-size: 27px } .lesson .do kbd { font-size: 20px } .lesson .why { margin-top: .15em; font-size: 17px }
+  .prompt { bottom: 15%; font-size: 21px } .mind { bottom: 15%; font-size: 19px }
+  /* How he did stands over the four keys, where he looks to see what is ready. */
+  .timed { left: auto; top: auto; translate: none; right: calc(var(--edge) + 140px); bottom: calc(var(--foot) + 166px); width: 168px; text-align: center; font-size: 22px }
+  #ui.spoken > .hint { bottom: 17% }
+  /* The ground may be snow or fire: the words stand on their own dark, which fades out to both sides. */
+  .hint, .lesson { background: linear-gradient(90deg, #0000, #05070b90 34%, #05070b90 66%, #0000); padding-block: .25em }
+}
+@media (max-width: 760px), (pointer: coarse) { .sin { top: 12% } }
+@media (max-width: 760px) { .hint { top: 34%; left: 16px; right: 16px; width: auto; translate: none; font-size: 18px; line-height: 1.35; text-align: center } }
+/* A fight: a foe is awake, or a guardian not yet beaten (then `boss` stands beside it). hud.ts puts the map, the star and the notes on the poem away; what is left keeps to the edges. */
+#ui.fray .names span:not(.on) { opacity: 0 }
+#ui.fray .toll { top: max(22px, env(safe-area-inset-top)) }
+
