@@ -10,7 +10,7 @@ import { blurAt, coc, swept } from './post/lens.ts';
 import { Eye, makeMeter, Shafts } from './post/light.ts';
 import { ENGRAVE, engrave, engraved, hatchPage } from './post/ink.ts';
 import { Mist } from './post/mist.ts';
-import { finer, marks, past, TURN, type Past } from './post/past.ts';
+import { finer, marks, past, said, TURN, type Past } from './post/past.ts';
 import { without } from './without.ts';
 import { abs, pass, texture, uniform } from 'three/tsl';
 import { tsl, type N } from './post/nodes.ts';
@@ -27,6 +27,8 @@ const METER = -4.25, DODGE = 0.26, CONTRAST = 0.16;
  * At the size of the screen: lens -> bloom -> metering, dodge and burn -> filmic curve and mood grade -> engraving -> ire and injury -> vignette, grain.
  * `split` shows the untouched render on the left of that screen fraction, for judging the look: 0 off, 1 all raw. Also `?post=split` and `?post=off`.
  */
+/** Thirty looks laid over each other round off the finest detail. This gives it back, never beyond what stands next to it, so that no bright line is drawn round anything. */
+const CRISP = 0.6;
 export class Post {
   readonly feel: Feel; readonly mist = new Mist(); private rp: RenderPipeline; private grade = new Grade(); private mood: Mood | null = null; private parts: { dispose(): void }[] = [];
   /** Figures to keep clean of world-fixed ink in place of the player and foes: feet position and radius. Null: the sim's own. At most six are read. */
@@ -111,17 +113,15 @@ export class Post {
       const p = screenUV.add(this.bend.sample(screenUV).xy).clamp(0.0005, 0.9995).toVar(), px = vec2(1).div(screenSize), whole = seen.sample(p).toVar(), v = viewAt(p).toVar(), z = v.z.negate().toVar(), dist = length(v).toVar();
       const w = (world.mul(vec4(v, 1))).xyz.toVar(), solid = (float(1).sub(smoothstep(far.mul(0.6), far.mul(0.9), dist))).toVar();
       const body = whole.a.clamp(0, 1).toVar();
-      const c = whole.rgb.max(0).toVar(), soft = coc(dist, u.sharp).mul(u.focus).toVar(); c.assign(blurAt(seen, c, soft, (q: N): N => coc(length(viewAt(q)), u.sharp).mul(u.focus), p, u.focus, aspect));
+      const c = whole.rgb.max(0).toVar(); if (before) { const o = px.toVar(), near = [vec2(o.x, 0), vec2(o.x.negate(), 0), vec2(0, o.y), vec2(0, o.y.negate())].map(d => seen.sample(p.add(d)).rgb.max(0).toVar()), lo = near.reduce((a, b) => min(a, b)).min(c).toVar(), hi = near.reduce((a, b) => max(a, b)).max(c).toVar(); c.assign(c.add(c.sub(near.reduce((a, b) => a.add(b)).mul(0.25)).mul(CRISP)).clamp(lo, hi)); }
+      const soft = coc(dist, u.sharp).mul(u.focus).toVar(); c.assign(blurAt(seen, c, soft, (q: N): N => coc(length(viewAt(q)), u.sharp).mul(u.focus), p, u.focus, aspect));
       if (s.lens && !(without('blur') && without('depth'))) {
         // Where this point stood a moment ago: the world as the camera saw it then, a body carried along with its own stride.
         const gone = vec3(0).toVar(); if (!moved) { const most = float(0).toVar(); for (let i = 0; i < BODIES; i++) { const on = onBody(w, i).toVar(); gone.assign(on.greaterThan(most).select(strides.element(i).xyz, gone)); most.assign(max(most, on)); } }
-        const was = this.past.mul(vec4(w.sub(gone), 1)).toVar(), told = moved ? moved.load(tsl.ivec2(p.mul(grid))).toVar() : null, far0 = p.sub(was.xy.div(was.w.max(0.01)).mul(vec2(0.5, -0.5)).add(0.5)), run = (told ? told.a.greaterThan(0.5).select(told.xy.mul(vec2(0.5, -0.5)), far0) : far0).mul(u.shutter).mul(solid).toVar(), long = length(run.mul(vec2(aspect, 1))).max(1e-5);
+        const was = this.past.mul(vec4(w.sub(gone), 1)).toVar(), told = moved ? moved.load(tsl.ivec2(p.mul(grid))).toVar() : null, far0 = p.sub(was.xy.div(was.w.max(0.01)).mul(vec2(0.5, -0.5)).add(0.5)), run = (told ? said(told).select(told.xy.mul(vec2(0.5, -0.5)), far0) : far0).mul(u.shutter).mul(solid).toVar(), long = length(run.mul(vec2(aspect, 1))).max(1e-5);
         c.assign(swept(seen, c, p, run.mul(min(1, float(0.02).div(long))), smoothstep(u.near, u.near.mul(3).add(12), dist).mul(u.far), z, zAt, aspect));
       }
       const crisp = float(1).sub(smoothstep(0.02, 0.35, soft)).toVar();
-      // Occlusion touches only what is dim: flame and sky keep their light.
-      const over = veils ? enlarged(veils, p, z, 40) : null;
-      if (s.ao) c.mulAssign(mix(1, mix(over.x, 1, body.mul(0.5)), (float(1).sub(smoothstep(0.5, 1.5, luma(c)))).mul(solid).mul(crisp).mul(0.85)));
       c.addAssign(glow.rgb);
       // Meter, then dodge and burn: the frame is brought towards one printing depth, and light parts from dark within it.
       const wide = meter.around(p).toVar(), lum = log2(luma(c).max(0.0004)).toVar(), lift = float(METER).sub(held).mul(0.4).clamp(-0.7, 1.2).toVar();
