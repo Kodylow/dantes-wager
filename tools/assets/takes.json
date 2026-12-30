@@ -93,5 +93,7 @@
 "finish/twain/foe": 7,
 "finish/twain/foe2": 7,
 "finish/felled/hero": 7,
-"finish/felled/foe": 7
+"finish/felled/foe": 7,
+"finish/last/hero": 7,
+"finish/last/foe": 7
 }
