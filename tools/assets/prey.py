@@ -4,7 +4,7 @@ A paw is either `w`, set down on the ground at (right, forward), or `b`, carried
 import os, sys, importlib, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../blender'))
 from paws import Beast, turn, mid, aim, unit, frame, LEGS, Q, PchipInterpolator
-KILLS = ['unseam']; SIZE = 1.12; X = np.array([1., 0, 0])
+KILLS = ['unseam', 'jaws']; SIZE = 1.12; X = np.array([1., 0, 0])
 class Prey(Beast):
     """In its own axes: it begins at the origin and looks along -Z, in lengths."""
     def own(s, p, gap): return np.array([-p[0], p[1], p[2] - gap]) / SIZE

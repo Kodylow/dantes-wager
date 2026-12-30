@@ -111,6 +111,7 @@ S = {
  'finish/notch/foe': dict(sec=4.7, hit=[], go=(0, 1, 0), lean=99, keys=[(0, *U), (4.7, *U)]),
  # unseam: the first hound. On his knees beneath its leap, the sword stood up and its own flight opening it; round to what comes crawling back; up through the jaw, and off the steel with a boot. The hound is no man and has no row: tools/assets/prey.py.
  'finish/unseam/hero': dict(sec=5.0, hit=[1.0, 3.14], go=(0, 1, 0), lean=99, keys=[(0, *G), (5.0, *G)]),
+ 'finish/jaws/hero': dict(sec=4.9, hit=[1.7, 2.94], go=(0, 1, 0), lean=99, keys=[(0, *G), (4.9, *G)]),
 }
 def near(p, a, d):
     """How far point p is off the line from a along d, and how far along it."""
@@ -505,4 +506,24 @@ def notch(h, f, t):
     end = wound + way * (.10 - .80 * .72); print('left on the arrow', h.shift('L', end - h.grip('L'), P.during(t, 2.24, 2.44, .12)))
     gaze(h, f.pos[:, P.HEAD_], np.maximum(P.during(t, .2, 2.9, .2), P.during(t, 3.4, 9, .25))); wrists.sound(h.pos, h.rot, [1.40, 2.76], np.full(h.n, .03)); wrists.say(h.pos, h.rot, 'end ')
     d, u = near(arm, h.grip('R'), h.blade('R')); print('arm', [(x, float(np.linalg.norm(d[F(x)]).round(2)), float(u[F(x)][0].round(2))) for x in (1.33, 1.37, 1.4, 1.43, 1.47)]); print('pommel off the notch by', float(np.linalg.norm((h.grip('R') - h.blade('R') * .15 - tail2)[F(2.8)]).round(2)))
-PAIRS = {'lantern': (lantern, 1.6, 1, 1), 'onward': (onward, 2.2, 1, 1), 'lifted': (lifted, 1.3, 1, 1), 'shears': (shears, 1.5, 1, 1), 'pazzi': (pazzi, 1.6, 1, 1), 'seat': (seat, 1.6, 1, 1), 'coin': (coin, 2.2, 1, 1), 'torn': (torn, 1.3, 1, 1), 'twain': (twain, 1.3, 1, 1), 'strung': (strung, 1.6, 1, 1), 'felled': (felled, 1.9, 1, 1.37), 'last': (last, 2.3, 1, 1), 'unseam': (unseam, 2.2, 1, None), 'cords': (cords, 3.0, 1, 1), 'miser': (miser, 2.6, 1, 1), 'fallen': (fallen, 1.9, 1, 1), 'notch': (notch, 3.0, 1, 1)}
+def jaws(h, f, t):
+    import numpy as np, pairs as P, wrists
+    F = lambda x: int(round(x * 30)); r = P.rise; S = 1.12; at = lambda b, o: f.pos[b] + np.einsum('tij,j->ti', f.rot[b], np.array(o) * S)
+    mouth, scruff, over, side, under = at('Head', (0, -.05, -.17)), at('Neck2', (-.09, .09, .02)), at('Head', (-.06, .05, -.19)), at('Head', (.06, .05, -.19)), at('Jaw', (0, -.02, -.10))
+    air = [(0, (.3, -.5, .8)), (.20, (.2, -.9, .35)), (.30, (.06, -1, .12)), (4.40, (.06, -1, .12)), (4.54, (.25, -.45, .85)), (4.70, (.35, .45, .80)), (4.86, (.40, -.35, .82)), (5.0, (.32, -.55, .76))]
+    y = h.rot[:, 0][:, :, 2]; W = P.about(np.arctan2(y[:, 0], y[:, 2])); own = P.unit(P.pchip(t, [k[0] for k in air], [P.unit(np.array([k[1]], float))[0] for k in air]) * [-1, 1, 1]); own = np.einsum('tij,tj->ti', W, own)
+    stand = P.unit(np.array([[-.05, -1, .06]])); k = (r(t, .24, .32) * (1 - r(t, 4.42, 4.52)))[:, None]; b = P.unit(own * (1 - k) + stand * k); g = h.grip('R').copy(); hilt = np.array([-.50, .80, .20])
+    v = np.maximum(P.during(t, .33, .38, .14), P.during(t, 4.36, 4.42, .20)); print('plant hand goes', (hilt - g)[[F(.34), F(4.4)]].round(2).tolist())
+    # what the hands and the bite want of him, and he goes with it
+    fore = lambda: h.pos[:, P.EL['L']] * .35 + h.grip('L') * .65
+    bite, two, ruff = P.during(t, .92, 2.06, .10), P.during(t, 2.24, 3.40, .14), P.during(t, 1.06, 2.02, .12)
+    wantL, wantR = (mouth - fore()) * bite[:, None] + (side - h.grip('L')) * two[:, None], (hilt - g) * v[:, None] + (over - g) * two[:, None]; print('bite goes', [(mouth - fore())[F(x)].round(2).tolist() for x in (.92, 1.2, 1.5, 1.75, 2.0)]); print('hands go', [(over - g)[F(x)].round(2).tolist() for x in (2.24, 2.6, 2.84, 2.96, 3.2, 3.4)])
+    feet = [(s_, h.pos[:, P.LEG[s_] + 2].copy()) for s_ in 'LR']; body = (wantL * .7 + wantR * .3) * [.7, .45, .7]; body[:, 1] = np.minimum(body[:, 1], .02); h.move(body)
+    for s_, p in feet: print('stands', s_, boot(h, s_, p, np.ones(h.n), None))
+    print('boot goes', (under + [0, .13, 0] - feet[1][1])[[F(2.26), F(2.6), F(2.84)]].round(2).tolist(), boot(h, 'R', under + [0, .13, 0], P.during(t, 2.24, 2.88, .12), None))
+    w = np.where(t < 2, 1 - r(t, .38, .5), r(t, 4.2, 4.36)); print('hilt', lay(h, b, g + (hilt - g) * v[:, None], w, []))
+    for _ in range(2): l = h.shift('L', mouth - fore(), bite)
+    print('left', l, h.shift('L', side - h.grip('L'), two)); print('right', h.shift('R', over - h.grip('R'), two), h.shift('R', scruff - h.grip('R'), ruff * .9))
+    gaze(h, f.pos['Head'], np.maximum(P.during(t, .3, 2.0, .2), P.during(t, 2.2, 3.7, .3))); wrists.sound(h.pos, h.rot, [], np.full(h.n, .03)); wrists.say(h.pos, h.rot, 'end ')
+    print('bite off', [(x, float(np.linalg.norm((mouth - fore())[F(x)]).round(2))) for x in (.94, 1.1, 1.3, 1.5, 1.7, 1.9)]); print('hands off', [(x, float(np.linalg.norm((over - h.grip('R'))[F(x)]).round(2)), float(np.linalg.norm((side - h.grip('L'))[F(x)]).round(2))) for x in (2.3, 2.6, 2.84, 2.96, 3.2, 3.36)]); print('sword hand off', [(x, float(np.linalg.norm((hilt - h.grip('R'))[F(x)]).round(2))) for x in (.36, 4.4)])
+PAIRS = {'lantern': (lantern, 1.6, 1, 1), 'onward': (onward, 2.2, 1, 1), 'lifted': (lifted, 1.3, 1, 1), 'shears': (shears, 1.5, 1, 1), 'pazzi': (pazzi, 1.6, 1, 1), 'seat': (seat, 1.6, 1, 1), 'coin': (coin, 2.2, 1, 1), 'torn': (torn, 1.3, 1, 1), 'twain': (twain, 1.3, 1, 1), 'strung': (strung, 1.6, 1, 1), 'felled': (felled, 1.9, 1, 1.37), 'last': (last, 2.3, 1, 1), 'unseam': (unseam, 2.2, 1, None), 'jaws': (jaws, 2.2, 1, None), 'cords': (cords, 3.0, 1, 1), 'miser': (miser, 2.6, 1, 1), 'fallen': (fallen, 1.9, 1, 1), 'notch': (notch, 3.0, 1, 1)}

@@ -75,7 +75,7 @@ No model of men's motion can act a hound. `unseam` is the pattern.
 1. `tools/blender/<id>_foe.py`: `GAP` and `KEYS`, whole poses on the stage in metres. Hips and ribs are placed and turned, each paw is either planted in the world (`'w'`) or carried with the body (`'b'`); `tools/assets/prey.py` solves the rest. Give every leg something to do in every key: dead legs trail, live ones push.
 2. Dante's half is a man's: `<id>_hero.py`, acted, then locked against the beast's belly, jaw and skull in `tools/assets/finishers.py` (`None` for the foe's size in `PAIRS`).
 3. `python3 tools/blender/hunt.py out.jpg <hero> <id>_foe` shows the two together. Name it in `KILLS` in `prey.py`; `paws.py` bakes it into `hound.glb`.
-4. `prey: '<id>'` in the body file. `rip: [[second, how far open], ...]` opens its belly: the wound is in the hide's own material, the blood runs from the open edge and what hangs out of it is three ropes (`fight/coils.ts`).
+4. `prey: '<id>'` in the body file. `rip: [[second, how far open], ...]` opens its belly: the wound is in the hide's own material, the blood runs from the open edge and what hangs out of it is three ropes (`fight/coils.ts`). `maw: [strains, gives, until]` is for jaws pulled apart (`jaws.ts`).
 
 ## A demon's own lash
 `cord: { ... }` in the body file says when the scourge is round his arm, when the hand that held it is off, when it goes round the neck, bites and is let fall. `fight/cord.ts` works out from the bodies where each link is held; the rest of the rope swings and lies by itself (`Strand.tied`). See `cords.ts`.
