@@ -1,6 +1,6 @@
 import './ui/style.css';
 import { Game } from './game.ts';
-import { Gauge, WAYS, written } from './gauge.ts';
+import { Gauge, type Place, type Verdict, WAYS, written } from './gauge.ts';
 import { LEVELS, ORDER } from './levels/index.ts';
 import { OPTION_RANGE } from './ui/input.ts';
 import { Lessons } from './teach/lessons.ts';
@@ -89,7 +89,9 @@ let gauge: Gauge | null = null, whence = 'wood';
 const behind = (words: string, work: () => Promise<void>) => { menus.close(); hud.halted = true; hud.cover(true, words); setTimeout(async () => { await work(); hud.cover(false); }, 60); };
 function measure() {
   whence = g.sim.level.id; g.audio.start();
-  behind('Testing the speed', async () => { await g.load('slaughter'); hud.halted = false; g.paused = false; gauge = new Gauge(g, v => { gauge = null; menus.speed(v.machine, v.tallies.map(t => [WAYS[t.way], t.fps.toFixed(0), `${t.middle.toFixed(1)} ms a frame, ours ${t.own.toFixed(1)}`] as [string, string, string]).concat([['How smoothly he moves', `${(100 - v.flow.still * 100).toFixed(0)}%`, `${v.flow.leaps.toFixed(0)} leaps a minute, ${(v.flow.late * 100).toFixed(1)}% of frames late`]]), written(v)); }); });
+  const on = (place: Place, then: (v: Verdict) => void) => behind('Testing the speed', async () => { await g.load(place); hud.halted = false; g.paused = false; gauge = new Gauge(g, v => { gauge = null; then(v); }, place); });
+  on('slaughter', a => on('wood', b => { const v = { ...a, tallies: [...a.tallies, ...b.tallies] };
+    menus.speed(v.machine, v.tallies.map(t => [WAYS[t.way], t.fps.toFixed(0), `${t.middle.toFixed(1)} ms a frame, ours ${t.own.toFixed(1)}${t.card ? `, done after ${t.card.toFixed(1)}` : ''}`] as [string, string, string]).concat([['How smoothly he moves', `${(100 - v.flow.still * 100).toFixed(0)}%`, `${v.flow.leaps.toFixed(0)} leaps a minute, ${(v.flow.late * 100).toFixed(1)}% of frames late`]]), written(v)); }));
 }
 const menus = new Menus(ui, host, hud.nav); menus.onCover = open => { if (open) { g.save(); gauge?.stop(); gauge = null; g.paused = true; hud.halted = true; } };
 
@@ -147,9 +149,13 @@ else {
   // Escape when the mouse was never taken, and the pause key during a scene, when the game is not reading controls.
   addEventListener('keydown', e => { if (!menus.page && !hud.choosing && !e.repeat && (e.code === 'Escape' || g.sim?.cutscene && g.ctl.bindings.pause.includes(e.code))) pause(); });
   try {
+    const gaps: number[] = []; for (let i = 0, was = 0; i < 24; i++) { const t = await new Promise<number>(requestAnimationFrame); if (was) gaps.push(t - was); was = t; } g.beat.tune(gaps); // before there is anything to draw
     await g.init(); let start = q.get('level') ?? ''; if (!start) { start = readSave()?.level ?? 'wood'; g.saves = true; addEventListener('pagehide', () => g.save()); }
     // Saves from before there was a list of cantos.
     if (reaching && prefs.reached < 0) prefs.reached = ORDER.indexOf(start); await upon(start in LEVELS ? start : 'wood'); menus.title(); hud.cover(false); let last = performance.now(), start9 = false;
-    g.r.setAnimationLoop(t => { const p9 = !!navigator.getGamepads?.().some(p => p?.buttons[9]?.pressed); if (p9 && !start9 && g.sim.cutscene) pause(); start9 = p9; if (gauge) gauge.frame(t - last); else { if (!g.paused && !g.stage?.loading && g.pace.frame(t - last)) g.resize(); g.frame((t - last) / 1000); taker?.frame(t - last); } last = t; });
+    g.r.setAnimationLoop(t => { const p9 = !!navigator.getGamepads?.().some(p => p?.buttons[9]?.pressed); if (p9 && !start9 && g.sim.cutscene) pause(); start9 = p9; if (gauge) gauge.frame(t - last); else {
+        // Every picture stands equally long (pace.ts). A press is read as the picture that answers it is begun, never earlier.
+        const film = !!g.sim?.cutscene, live = !g.paused && !g.stage?.loading; if (!g.beat.due(t, last, film)) return; g.pace.aim = Math.max(1000 / 60, g.beat.most(film) * g.beat.refresh);
+        if (live) { g.beat.shown(t - last, g.busy, film); if (g.pace.frame(t - last)) g.resize(); } g.frame((t - last) / 1000); g.clock(); taker?.frame(t - last); } last = t; });
   } catch (e) { console.error(e); hud.cover(true, 'This browser could not open the way down. Try a current version of Chrome, Edge, Firefox or Safari with graphics acceleration turned on.'); }
 }
