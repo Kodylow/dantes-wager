@@ -40,26 +40,28 @@ export const GIVEN: Record<string, { power: PowerId; after: string }> = {
   styx: { power: 'hand', after: 'styx.messenger' },
 };
 /** New ways to move, one a circle, and his from then on (docs/WAYS.md). There is always an older way round for whoever does not see it. */
-export const LEARNT: Record<string, { way: WayId; after: string; delay?: number }> = {
+export interface Learnt { way: WayId; after: string; delay?: number }
+/** One to a circle; the Styx holds two, as Dante walks through the Avaricious on his way down to it. */
+export const LEARNT: Record<string, Learnt[]> = {
   /** Charon will not have him: 'A lighter vessel needs must carry thee' (3.93). */
-  gate: { way: 'leap', after: 'gate.charon', delay: 1.5 },
+  gate: [{ way: 'leap', after: 'gate.charon', delay: 1.5 }],
   /** At the top of the castle seven times encompassed with lofty walls (4.107). */
-  limbo: { way: 'walls', after: 'limbo.summit', delay: 4 },
+  limbo: [{ way: 'walls', after: 'limbo.summit', delay: 4 }],
   /** The crown of the tower is won, and the storm lies open that drives them hither, thither, downward, upward (5.43). */
-  lust: { way: 'storm', after: 'brute-out', delay: 2 },
-  /** What Cerberus still bears the mark of (9.99) goes round his arm, and four rings hang over the thousand. */
+  lust: [{ way: 'storm', after: 'brute-out', delay: 2 }],
   /** The feast in the yard is over, under the hail that never stops (6.10); next he hangs from hooks over a man who does not look up. */
-  gluttony: { way: 'hail', after: 'feast-done', delay: 3 },
-  styx: { way: 'chain', after: 'siege1', delay: 3 },
+  gluttony: [{ way: 'hail', after: 'feast-done', delay: 3 }],
+  /** Out of the fen where the wrathful smote each other with head and breast and feet (7.112-113), over their heads. Then what Cerberus still bears the mark of (9.99) goes round his arm, and four rings hang over the thousand. */
+  styx: [{ way: 'force', after: 'isletB', delay: 1.5 }, { way: 'chain', after: 'siege1', delay: 3 }],
   // Geryon has set him down, and he has felt how it is done (17.115-117).
-  violence: { way: 'wheel', after: 'down', delay: 2.5 },
+  violence: [{ way: 'wheel', after: 'down', delay: 2.5 }],
 };
 /** Everything won before he comes to this level. At the bottom, in Dis, he has nothing but what he came with. */
 export function carried(id: string): Gifts | undefined {
   const n = ORDER.indexOf(id); if (n < 0) return undefined; const forms: Partial<Record<WeaponId, number>> = { blade: 1 }; if (id !== 'dis') for (const l of ORDER.slice(0, n)) { const w = WON[l]; if (w) forms[w.weapon] = w.form; }
-  /* What his own body has learnt goes with him to the bottom. */ const ways = ORDER.slice(0, n).flatMap(l => LEARNT[l] ? [LEARNT[l]!.way] : []);
+  /* What his own body has learnt goes with him to the bottom. */ const ways = ORDER.slice(0, n).flatMap(l => (LEARNT[l] ?? []).map(q => q.way));
   const powers = id === 'dis' ? [] : ORDER.slice(0, n).flatMap(l => GIVEN[l] ? [GIVEN[l]!.power] : []); return { weapons: Object.keys(forms) as WeaponId[], forms, ...powers.length ? { powers } : {}, ...ways.length ? { ways } : {}, slots: ['rise', ...ORDER.slice(0, id === 'dis' ? 0 : n).flatMap(l => { const w = WON[l], a = w && (Object.keys(NEEDS) as SpecialId[]).find(s => NEEDS[s]!.weapon === w.weapon && NEEDS[s]!.form === w.form); return [...GIVEN[l] ? [GIVEN[l]!.power] : [], ...a ? [a] : []]; })] };
 }
 /** His armour comes from SETS, the same way: whatever gives it, once. */
 const wearing = (id: string): Trigger[] => SETS.flatMap(s => s.at?.level === id ? s.at.after.map((after, i) => ({ id: `set-${s.id}${i || ''}`, after, actions: [{ do: 'wear' as const, set: s.id }] })) : []);
-export const winning = (id: string): Trigger[] => { const w = WON[id], g = GIVEN[id], l = LEARNT[id]; return [...wearing(id), ...l ? [{ id: `learnt-${l.way}`, after: l.after, ...l.delay ? { delay: l.delay } : {}, actions: [{ do: 'way' as const, way: l.way }] }] : [], ...g ? [{ id: `given-${g.power}`, after: g.after, actions: [{ do: 'pray' as const, power: g.power }] }] : [], ...w ? w.when.map((q, i) => ({ id: `won-${w.weapon}${i || ''}`, ...q, actions: [{ do: 'win' as const, weapon: w.weapon, form: w.form }] })) : []]; };
+export const winning = (id: string): Trigger[] => { const w = WON[id], g = GIVEN[id], l = LEARNT[id] ?? []; return [...wearing(id), ...l.map(q => ({ id: `learnt-${q.way}`, after: q.after, ...q.delay ? { delay: q.delay } : {}, actions: [{ do: 'way' as const, way: q.way }] })), ...g ? [{ id: `given-${g.power}`, after: g.after, actions: [{ do: 'pray' as const, power: g.power }] }] : [], ...w ? w.when.map((q, i) => ({ id: `won-${w.weapon}${i || ''}`, ...q, actions: [{ do: 'win' as const, weapon: w.weapon, form: w.form }] })) : []]; };

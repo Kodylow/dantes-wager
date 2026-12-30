@@ -4,7 +4,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'; import { spawn, spawnSync } from 'node:child_process'; import { openGame } from './lab/page.mjs';
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }, dry = a.includes('--dry'), fps = +opt('fps', 30), out = opt('out', 'shots/ways'), want = a[0] && !a[0].startsWith('--') ? a[0].split(',') : ['storm'];
 const { page, errors, load, close } = await openGame({ port: +opt('port', 5495), width: +opt('w', 960), webgpu: !!process.env.INFERNO_CARD }); mkdirSync(out, { recursive: true });
-const LEVEL = { storm: 'lust', walls: 'lust', leap: 'wood', dash: 'wood', verge: 'wood', chain: 'styx', rout: 'styx', hail: 'styx', wheel: 'malebolge' };
+const LEVEL = { storm: 'lust', walls: 'lust', leap: 'wood', dash: 'wood', verge: 'wood', chain: 'styx', rout: 'styx', hail: 'styx', heads: 'styx', wheel: 'malebolge' };
 for (const id of want) {
   if (!await load(LEVEL[id])) break;
   if (opt('tune')) await page.evaluate(t => { window.__tune = t; }, JSON.parse(opt('tune')));
@@ -64,6 +64,21 @@ for (const id of want) {
           if (!on) { on = true; n++; const h = Math.hypot(P.vel.x, P.vel.z) || 1; d = { x: P.vel.x / h, z: P.vel.z / h }; } const on1 = P.vel.x * d.x + P.vel.z * d.z > 2; if (W.t > 0.35 && P.vel.y > 5 && on1) off = 5; return { ...NO, mx: d.x, mz: d.z, hand: off-- <= 0 };
         }
         on = false; if (P.state === 'ground') return { ...go, sprint: true, jump: l < 9 }; if (n >= order.length) return hail && hit < 0 ? { ...go, attack: P.vel.y < 0 && Math.round(t * 60) % 6 < 2 } : { ...go, attack: P.vel.y < 0 && Math.round(t * 60) % 6 < 2 }; return { ...go, sprint: true, jump: P.t < 0.25, hand: P.t > 0.3 && s.swing.at === to };
+      };
+    }
+    if (id === 'heads') { // Over the thousand on their own heads, and never down till he likes.
+      const R = s.level.rings, C = R.reduce((q, r) => ({ x: q.x + r.p.x / 4, z: q.z + r.p.z / 4 }), { x: 0, z: 0 }), T = window.__tune ?? {}; for (const w of ['force', 'hail']) s.ways.add(w); for (const t of s.level.triggers) s.fired.add(t.id); s.seenScenes.add('styx.refused'); s.fired.delete('furies'); for (const e of s.enemies) if (!e.common) { e.state = 'dead'; e.hp = 0; e.p.y -= 90; }
+      put({ x: C.x - 7, y: 3, z: C.z + 15 }, 0); g.rail.snap(P.p, P.yaw); let n = 0, was = 9, bot = null; const most = T.n ?? 5;
+      window.__hands = () => {
+        const t = s.time - window.__t0; if (t < (T.t0 ?? 1.6)) return { ...NO }; if (bot) return bot.think(); if (s.force.since < was) n++; was = s.force.since;
+        // To the nearest man ahead who is a fair leap off; the way round the court bends as he goes.
+        const a = P.yaw + (P.p.z < C.z - 8 || P.p.z > C.z + 17 || Math.abs(P.p.x - C.x) > 12 ? 0.6 : 0), f = { x: -Math.sin(a), z: -Math.cos(a) }; let e = null, bs = 1e9; for (const q of s.enemies) { if (q.state === 'dead' || q.state === 'down' || q.id === s.force.last) continue; const x = q.p.x - P.p.x, z = q.p.z - P.p.z, l = Math.hypot(x, z), c = (x * f.x + z * f.z) / (l || 1); if (c < 0.2 || l > 12) continue; const k = Math.abs(l - (P.state === 'air' && P.vel.y < 0 ? 0.5 : 6)) - c * 3; if (k < bs) { bs = k; e = q; } }
+        const x = e ? e.p.x - P.p.x : f.x, z = e ? e.p.z - P.p.z : f.z, l = Math.hypot(x, z) || 1, go = { ...NO, mx: x / l, mz: z / l };
+        if (P.state === 'ground') { if (n >= most) { bot = new Bot(s, EXPERT, 3); return bot.think(); } return { ...go, sprint: true, jump: l < 3.6 }; }
+        if (P.state === 'air' && n < most) { // With his feet on one, he leans at the next.
+          const u = P.t > 0.12 && P.vel.y < 2 && s.force.under(go.mx, go.mz); if (u) { let o = null, b2 = 1e9; for (const q of s.enemies) { if (q === u || q.state === 'dead' || q.state === 'down' || q.state === 'launch') continue; const X = q.p.x - P.p.x, Z = q.p.z - P.p.z, L = Math.hypot(X, Z), c = (X * f.x + Z * f.z) / (L || 1); if (L < 3.5 || L > 9) continue; const k = Math.abs(L - 6.5) - c * 2.5; if (k < b2) { b2 = k; o = { mx: X / L, mz: Z / L }; } } return { ...NO, ...(o ?? go), sprint: true, jump: Math.round(t * 60) % 4 < 2 }; }
+        }
+        if (P.state === 'air') return n >= most ? { ...go, attack: P.vel.y < -3 && Math.round(t * 60) % 6 < 2 } : { ...go, mx: l < 0.4 ? 0 : go.mx, mz: l < 0.4 ? 0 : go.mz, sprint: true, jump: P.t > 0.12 && P.vel.y < 2 && !!s.force.under(go.mx, go.mz) && Math.round(t * 60) % 4 < 2 }; return { ...go, sprint: true };
       };
     }
     if (id === 'wheel') { // Off the bridge's height, over the burning oil and up on its heat, once round, and down on the men at the font.

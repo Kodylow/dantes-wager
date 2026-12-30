@@ -16,8 +16,8 @@ describe('what he wins on the way down', () => {
   });
 });
 describe('how he learns to move', () => {
-  it('is one new way a circle, kept to the bottom', () => { const got = ORDER.flatMap(l => LEARNT[l] ? [LEARNT[l]!.way] : []); expect(new Set(got).size).toBe(got.length); expect([...got].sort()).toEqual(Object.keys(WAYS).sort()); expect(carried('wood')!.ways).toBeUndefined(); expect(carried('dis')!.ways).toEqual(got); });
-  it('hangs on things that really happen in the level', () => { for (const [id, l] of Object.entries(LEARNT)) { const rest = JSON.stringify(LEVELS[id]!.triggers.filter(t => !t.id.startsWith('learnt-'))); expect(rest.includes(`"id":"${l.after}"`), `${id} ${l.after}`).toBe(true); } });
+  it('is one new way a circle, kept to the bottom', () => { const got = ORDER.flatMap(l => (LEARNT[l] ?? []).map(q => q.way)); expect(new Set(got).size).toBe(got.length); expect([...got].sort()).toEqual(Object.keys(WAYS).sort()); expect(carried('wood')!.ways).toBeUndefined(); expect(carried('dis')!.ways).toEqual(got); });
+  it('hangs on things that really happen in the level', () => { for (const [id, all] of Object.entries(LEARNT)) for (const l of all) { const rest = JSON.stringify(LEVELS[id]!.triggers.filter(t => !t.id.startsWith('learnt-'))); expect(rest.includes(`"id":"${l.after}"`), `${id} ${l.after}`).toBe(true); } });
   it('quotes Longfellow word for word', () => { for (const w of Object.values(WAYS)) expect((poem as Record<string, string[]>)[w.ref[0]]![w.ref[1] - 1]!.replace(/[”“"]/g, '')).toBe(w.line); });
   it('is still his after the page is closed', () => { const L = LEVELS.limbo!, s = new Sim(L); expect(s.has('leap')).toBe(true); expect(s.has('walls')).toBe(false); s.ways.add('walls'); const k = s as unknown as { snap: { ways: string[] }; save(p: unknown, y: number): { ways: string[] } }; k.snap = k.save(s.player.p, 0); const kept = JSON.parse(JSON.stringify(s.keep())); expect(kept.ways).toEqual(['leap', 'walls']); });
 });
