@@ -35,7 +35,7 @@ export class Touch {
       const last = w.at && now - w.t < 0.08 && w.on === hit.on ? w.at : null, hard = Math.min(1, speed / 24);
       if (!last) { /* A stroke that loses the wall for an instant and finds it again has not struck twice. */ if ((i > 1 || !stood /* steel that stood in the ground is drawn out of it, not struck on it */) && now - w.struck > 0.2) this.strike(hit.p, hit.on, e, o, hard); w.struck = now; w.owed = 0; }
       else {
-        const dx = hit.p.x - last.x, dy = hit.p.y - last.y, dz = hit.p.z - last.z, l = Math.hypot(dx, dy, dz); if (l < 0.04) continue; /* An edge almost level with the floor meets it now here, now two metres off: that is no drag, and leaves no line. */ if (l > far / n * 2 + 0.15) { w.at = null; continue; }
+        const dx = hit.p.x - last.x, dy = hit.p.y - last.y, dz = hit.p.z - last.z, l = Math.hypot(dx, dy, dz); if (l < 0.04) continue;
         const d = { x: dx / l, y: dy / l, z: dz / l }; this.score(last, hit.p, d, l, hit.on); w.owed += l * 26; const m = Math.min(8, Math.floor(w.owed)); w.owed -= m;
         if (m && this.bare(hit.p, hit.on)) this.spray.sparks(hit.p, { x: d.x + hit.on.x * 0.5, y: d.y + hit.on.y * 0.5, z: d.z + hit.on.z * 0.5 }, m, 5 + hard * 6, 0.35, 0.42, SHED, this.under(hit.p, hit.on));
         else if (m && this.soil(hit.p, hit.on)) this.earth!.burst(hit.p, { x: d.x * 0.8, y: 0.35, z: d.z * 0.8 }, 1.6 + hard * 2.6, 0.05 + 0.12 * hard, 0.4);
