@@ -61,7 +61,7 @@ export const OATHS: { id: string; a: number; r: number; door?: string }[] = [
   { id: 'o6', a: 306, r: 43 }, { id: 'o7', a: 298, r: 33 }, { id: 'o8', a: 305, r: 22 },
 ];
 /** The hanging ice, over the last of the outer ring: what it covers, how high it hangs, and the wall that shuts it at the far end. */
-export const FANGS = { a0: 309, a1: 341, r0: 57, r1: 78, y: 13.5, gate: 344, mid: { a: 326, r: 65.5 } };
+export const FANGS = { a0: 309, a1: 341, r0: 57, r1: 78, y: 13.5, gate: 344, mid: { a: 326, r: 65.5 }, /** Columns, floor to roof: where, and how thick. */ posts: [[334, 73, 4.4], [320, 72, 3.6], [328.5, 58.5, 3.6]] as const };
 /** The two frozen locks in Antenora, each in the beat of a brute. */
 export const LOCKS = [{ a: 199, r: 58 }, { a: 217, r: 73.6 }];
 /** Slabs that slide off before the beat of the wings with a wall of ice standing on them, as ring angle and radius at each end. */

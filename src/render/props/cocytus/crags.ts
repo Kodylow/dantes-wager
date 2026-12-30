@@ -12,6 +12,8 @@ export const wears = (s: Solid): 'sheer' | 'side' | null => {
   const m = matter.get(s.id), top = s.c.y + s.h.y; if (m === 'ice') return s.h.y < 2 || Math.min(s.h.x, s.h.z) < 0.7 ? null : !s.climb && top > LAKE + 7 ? 'sheer' : 'side'; if (m !== 'rock') return null;
   const r = Math.hypot(s.c.x, s.c.z), a = (Math.atan2(-s.c.x, s.c.z) * 180 / Math.PI + 360) % 360; return top >= 9.9 || r > 112 && a > 111 && a < 357 && s.h.y > 7 || top < -20 && s.h.y > 6 ? 'sheer' : s.h.y > 1 && r > 30 ? 'side' : null;
 };
+/** The columns of the hall wear their ice further in, for the panels stand up to half a metre proud, and what clings to a column must be seen whole. */
+export const set = (s: Solid): Solid => s.id.startsWith('post') ? { ...s, h: { ...s.h, x: s.h.x - 0.45, z: s.h.z - 0.45 } } : s;
 /** Living rock through the snow of the terraces: thickest along the brinks, so that no terrace ends in a ruled line, and here and there in the open. It stands a hand's breadth proud, and no more. */
 const bare = (all: Solid[]): Slab[] => {
   const out: Slab[] = [], r = rng(907); for (const s of all) {
@@ -25,7 +27,7 @@ const bare = (all: Solid[]): Slab[] => {
 /** The rock and the ice of the well: the scanned cliffs of the Dark Wood, laid over its walls, with the colour frozen out of them and his snow on every ledge. */
 export function crags(): Group {
   const G = new Group(), look = new Vector2(), eye = new Vector3(), to = new Vector3(), was = new Vector3(1e9, 0, 0), turned = new Vector2(), all = level.solids.filter(s => matter.has(s.id) && matter.get(s.id) !== 'unseen').map(s => ({ s, form: 'rock' })); let on = false;
-  const sets = ([['rock', frozenRock], ['ice', frozenFace]] as const).map(([m, make], i) => { const C = new Crags(level.solids.filter(s => matter.get(s.id) === m && wears(s)).map(s => ({ s, held: wears(s) === 'side', earth: false })), all, () => m === 'ice' ? LAKE - 0.4 : -Infinity, rng(3133 + i)); if (m === 'rock') C.lay(bare(all.map(q => q.s)), rng(71)); G.add(C.root); return { C, make }; });
+  const sets = ([['rock', frozenRock], ['ice', frozenFace]] as const).map(([m, make], i) => { const C = new Crags(level.solids.filter(s => matter.get(s.id) === m && wears(s)).map(s => ({ s: set(s), held: wears(s) === 'side', earth: false })), all, () => m === 'ice' ? LAKE - 0.4 : -Infinity, rng(3133 + i)); if (m === 'rock') C.lay(bare(all.map(q => q.s)), rng(71)); G.add(C.root); return { C, make }; });
   G.userData.ready = loadCrags().then(shapes => { for (const { C, make } of sets) { const cold = new Map<Material, Material>(); C.fill(shapes); C.root.traverse(o => { const m = o as InstancedMesh; if (!m.isInstancedMesh || m.castShadow) return; const was = m.material as Material; let is = cold.get(was); if (!is) cold.set(was, is = make(was as MeshStandardNodeMaterial)); m.material = is; }); } on = true; });
   // Whose view it is, is only known when it is drawn: one point that is always in sight says so, a frame late, and the panels are shared out with room to spare.
   const watch = new Mesh(); watch.frustumCulled = false; watch.onBeforeRender = (_r, _s, cam) => { cam.getWorldPosition(eye); cam.getWorldDirection(to); }; watch.scale.setScalar(1e-4); G.add(watch);
