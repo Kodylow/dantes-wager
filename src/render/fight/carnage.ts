@@ -40,7 +40,7 @@ export class Carnage {
   // --- who is who ---------------------------------------------------------------
   /** As the level opens everyone stands exactly where the sim has them, which is how the drawn bodies are told apart. */
   private meet(id: string, p: V3, yaw: number, taken: Set<Object3D>): Worn | null {
-    const best = bodyAt(this.scene.children, p, yaw, o => id !== 'hero' && taken.has(o)), w = best && this.wear(id, best); if (w) taken.add(w.root); return w;
+    const best = bodyAt(this.scene.children, p, yaw, o => id !== 'hero' && (taken.has(o) || /* Dante is nobody else, even before he is known for himself. */ !!o.getObjectByName('body-hero'))), w = best && this.wear(id, best); if (w) taken.add(w.root); return w;
   }
   private lent = new Set<string>();
   private wear(id: string, best: Object3D): Worn | null {
