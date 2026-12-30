@@ -169,7 +169,7 @@ const MATTER: [RegExp, Material, string?][] = [figure('oakfoot', 1), figure('twi
 
 // ---- planting ----
 /** One plant: where it stands, how large, which way. */
-export interface Plant { /** Stands bare. */ bare?: boolean; x: number; y: number; z: number; s: number; yaw: number; tilt?: number; roll?: number }
+export interface Plant { /** Stands bare. */ bare?: boolean; x: number; y: number; z: number; s: number; yaw: number; tilt?: number; roll?: number; /** Drawn out taller than it is, so many times. */ tall?: number }
 /** How far each thing is drawn, in metres, and whether it throws a shadow. */
 interface Sort { near: string; far?: string; swap?: number; dim?: string; fade?: number; reach: number; shade?: 'self' | 'far'; /** So small and so many that what lies behind the eye is never drawn. */ low?: boolean; /** A picture: turned to the eye. */ face?: boolean }
 const dir = new Vector3(), flat = new Vector2();
@@ -180,7 +180,7 @@ class Bed {
   constructor(root: Group, list: Plant[], sort: Sort, shapes: Map<string, BufferGeometry>, leaves?: BufferGeometry, gaps?: BufferGeometry) {
     this.list = list; this.sort = sort; const mat = MATTER.find(q => q[0].test(sort.near))![1], make = (n: string, m: Material, cast: boolean, most = list.length) => { const g = shapes.get(n); if (!g) throw new Error(`no ${n} in the kit`); return this.mesh(root, g, m, cast, most); };
     this.near = make(sort.near, mat, sort.shade === 'self'); if (sort.far) this.far = make(sort.far, mat, false); if (sort.dim) this.dim = make(sort.dim, mat, false); if (sort.shade === 'far') this.dark = make(sort.far!, ghost, true); if (leaves) this.tops = this.mesh(root, leaves, crown, false, list.length); if (gaps) this.roof = this.mesh(root, gaps, crownGhost, true, list.length);
-    this.at = list.map(p => new Matrix4().makeRotationFromEuler(new Euler(p.tilt ?? 0, p.yaw, p.roll ?? 0, 'YXZ')).scale(dir.setScalar(p.s)).setPosition(p.x, p.y, p.z));
+    this.at = list.map(p => new Matrix4().makeRotationFromEuler(new Euler(p.tilt ?? 0, p.yaw, p.roll ?? 0, 'YXZ')).scale(dir.set(p.s, p.s * (p.tall ?? 1), p.s)).setPosition(p.x, p.y, p.z));
   }
   private mesh(root: Group, g: BufferGeometry, m: Material, cast: boolean, most: number) { const o = new InstancedMesh(g, m, Math.max(1, most)); o.instanceMatrix.setUsage(DynamicDrawUsage); o.count = 0; o.frustumCulled = false; o.castShadow = cast; o.receiveShadow = !cast || m !== ghost && m !== crownGhost; root.add(o); return o; }
   /** Shares the list out by distance and by whether the eye could see it. */
