@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Wounds } from './wound.ts';
+import { Wounds, stepsOn } from './wound.ts';
 
 const F = 1 / 60;
 describe('wounds', () => {
@@ -19,4 +19,9 @@ describe('wounds', () => {
     expect(front.bend).toBeGreaterThan(0.3); expect(front.hz).toBeLessThan(-0.1); expect(back.bend).toBeLessThan(-0.3); expect(back.hz).toBeGreaterThan(0.1); expect(front.twist * other.twist).toBeLessThan(0); expect(front.roll * other.roll).toBeLessThan(0); expect(up.bend).toBeLessThan(-0.2);
   });
   it('one whose blade is beaten aside is thrown open, not folded', () => { const w = new Wounds(); w.take(0, -1, 'left', 1, true, true); let j = w.step(F, false)!; for (let i = 0; i < 12; i++) j = w.step(F, false)!; expect(j.bend).toBeLessThan(-0.15); expect(j.hz).toBeLessThan(-0.05); expect(j.fling).toBeGreaterThan(0.5); expect(Math.max(...j.lift)).toBe(0); });
+  it('begins only when the blow lets go of him, however long it holds', () => {
+    const w = new Wounds(); w.take(0, -1, 'left', 1, true); for (let i = 0; i < 12; i++) { const j = w.step(1 / 60, true)!; expect(Math.abs(j.bend) + Math.abs(j.nod) + Math.abs(j.hz)).toBe(0); }
+    let most = 0, at = 0; for (let i = 1; i < 30; i++) { const b = Math.abs(w.step(1 / 60, false)!.bend); if (b > most) { most = b; at = i / 60; } } expect(most).toBeGreaterThan(0.3); expect(at).toBeGreaterThan(0.1); expect(at).toBeLessThan(0.25);
+  });
+  it('lets a foot be lifted only while the other one stands', () => { expect(stepsOn(0)).toBe(1); expect(stepsOn(0.05)).toBe(1); expect(stepsOn(0.1)).toBe(0); expect(stepsOn(0.3)).toBe(0); });
 });
