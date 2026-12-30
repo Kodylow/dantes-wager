@@ -30,7 +30,7 @@ import { SUB, trail } from './render/body/sub.ts';
 import { foeNow, heroNow, NOW } from './render/body/flow.ts';
 import { SHOW } from './render/fight/execution.ts';
 import { Legion } from './render/horde/legion.ts';
-import { Dolls, FALLEN } from './render/body/doll.ts';
+import { Dolls, FALLEN, type Doll } from './render/body/doll.ts';
 import { RivalRigs } from './render/rivals/index.ts';
 import { recall as remembered, type Rival } from './sim/rivals/record.ts';
 import type { RivalPhase } from './sim/rivals/rivals.ts';
@@ -232,7 +232,7 @@ export class Game {
     const held = this.paused || !s.cutscene && s.hitstop > 0; NOW.tick = s.tick; NOW.on = s.cutscene ? 0 : this.acc; NOW.held = held; NOW.k = s.cutscene ? 1 : k; const him = heroNow(s.player); SUB.t = him.t - s.player.t; if (!this.paused) trail(s.player, dt); this.me.player?.(him, held || s.player.still > 0 ? 0 : run); this.me.root.visible = !film.rolling && this.rail.fade < 0.9;
     foretell(s.fight.omen); FALLEN.now?.update(this.paused ? 0 : run);
     RAMS.clear(); for (const p of s.breeds.rams.all) { RAMS.set(p.a.id, { p, first: true }); RAMS.set(p.b.id, { p, first: false }); }
-    HUNGRY.clear(); for (const e of s.enemies) if (e.state !== 'dormant') { const B = s.breeds; if (e.spawn.breed === 'gorged') { const b = B.gorge.of(e); HUNGRY.set(e.id, { at: b.ripe !== null ? 'ripe' : b.mode === 'full' ? 'go' : b.mode === 'hunt' ? 'go' : b.mode, t: b.t, far: b.far }); this.foes.get(e.id)!.root.userData.fed = b.done ? 0 : b.had + (b.mode === 'swell' ? Math.min(1, b.t / 0.8) - 1 : 0) + (b.ripe !== null ? 0.7 * (1 - b.ripe) + 0.12 * Math.sin(s.time * 40) : 0); }
+    HUNGRY.clear(); for (const e of s.enemies) if (e.state !== 'dormant') { const B = s.breeds; if (e.spawn.breed === 'gorged') { const b = B.gorge.of(e), o = b.meal !== null && (b.mode === 'kneel' || b.mode === 'eat') ? (this.foes.get(b.meal) as { doll?: Doll | null } | undefined)?.doll : null; if (o && !this.paused) FALLEN.now?.drag(o, { x: e.p.x - Math.sin(e.yaw) * 0.5, y: e.p.y, z: e.p.z - Math.cos(e.yaw) * 0.5 }, 1.6); HUNGRY.set(e.id, { at: b.ripe !== null ? 'ripe' : b.mode === 'full' ? 'go' : b.mode === 'hunt' ? 'go' : b.mode, t: b.t, far: b.far }); this.foes.get(e.id)!.root.userData.fed = b.done ? 0 : b.had + (b.mode === 'swell' ? Math.min(1, b.t / 0.8) - 1 : 0) + (b.ripe !== null ? 0.7 * (1 - b.ripe) + 0.12 * Math.sin(s.time * 40) : 0); }
       else if (e.spawn.breed === 'tearer') { const w = B.tears.with(e); HUNGRY.set(e.id, { at: w?.hold ? 'grip' : 'go', t: (w?.t ?? 0) + (w?.b === e ? 0.75 : 0), far: B.tears.gone(e) }); } else if (e.spawn.breed === 'cur') { const g = B.curs.of(e); HUNGRY.set(e.id, { at: g.mode === 'run' ? 'go' : g.mode, t: g.t, far: g.gait }); } }
     HEAVES.clear(); for (const w of s.breeds.rolls.all) if (w.mode === 'held') HEAVES.set(w.who, w.spin * w.r);
     for (const e of s.enemies) if (s.breeds.purses.grubs(e)) HEAVES.set(e.id, -1); else if (e.spawn.breed === 'squanderer' && e.state !== 'dormant') HEAVES.set(e.id, e.act?.id === 'fling' && e.act.n ? 0 : s.breeds.purses.left(e));

@@ -110,6 +110,7 @@ export class Fight {
       }
       case 'gorge': { // At his meal, blood off the dead man; then what he has eaten and what he was made of, all at once, and a floor that is red as far as it reached.
         const S = this.spray, B = this.gore.blood; if (e.as === 'bite') { B.spray({ x: p.x, y: p.y - 0.75, z: p.z }, UP, 16, 2.6, 0.9, p.y - 1, 1.2, 0.4); break; }
+        if (e.as === 'swell') { /* nothing is left of him but what is on the floor */ if (e.meal) this.gore.swallow(e.meal); const at = { x: p.x + Math.sin(p.x) * 0.1, y: p.y - 0.8, z: p.z }; B.splash(at, UP, 20, 3.4, 1.1, p.y - 1, 1.3); B.marks(at, UP, 10, 3, 1.4, 1.5); S.chips(at, UP, 16, 2.4, 0.9, p.y - 1, 0.05, [0.13, 0.012, 0.01]); break; }
         if (e.as === 'groan') { B.spray({ x: p.x, y: p.y + 0.6, z: p.z }, this.look(), 10, 2, 1, p.y - 1, 1, 0.3); break; } if (e.as !== 'burst') break;
         const y = p.y - 1, at = { x: p.x, y: p.y + 0.15, z: p.z }, k = 1 + e.had * 0.22, low = this.low({ ...p, y }); S.puff(at, UP, 26, 4.5 * k, 1.8, 0.7, 1.9 * k, 0.6, y, [0.12, 0.007, 0.006]); this.shock.hit(at, 0.8 * k); this.crack(low, 1.6, 9); this.wave(low, 3 * k);
         for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + p.x * 5, d = { x: Math.cos(a), y: 0.5 + 0.5 * (i % 3), z: Math.sin(a) }; S.chips(at, d, 9, 6 * k, 0.6, y, 0.075, [0.13, 0.012, 0.01]); B.splash(at, d, 12, 6.5 * k, 0.5, y, 1.5); B.marks(at, { x: d.x, y: 0.1, z: d.z }, 6, 5 * k, 0.5, 1.6); if (i % 3 === 0) B.sheet(at, d, d, 6 * k, 0.4, y); } break;

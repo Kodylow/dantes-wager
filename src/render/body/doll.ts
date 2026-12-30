@@ -36,6 +36,7 @@ export class Dolls {
   }
   private pose(d: Doll) { if (d.at === this.tick) return; d.at = this.tick; if (this.wreck!.has(d.handle)) this.wreck!.pose(d.handle, d.now, 0); }
   asleep(d: Doll) { return this.wreck?.asleep(d.handle) ?? true; }
+  drag(d: Doll, to: V3, swift: number) { this.wreck?.drag(d.handle, to, swift); }
   drop(d: Doll) { this.wreck?.drop(d.handle); this.all = this.all.filter(q => q !== d); }
   /** Before anybody is posed for this picture. */
   update(dt: number) {
