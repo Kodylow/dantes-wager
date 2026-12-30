@@ -385,7 +385,7 @@ export class Sim {
     const f = this.grounded ? this.surfaceAt(P.p) : null; P.surface = f?.kind ?? null;
     // It takes whoever stands still. A blow keeps it from closing, and nobody goes under in the middle of a finisher.
     const busy = P.state === 'attack' || P.state === 'finish';
-    if (busy && f?.kind === 'mire') { /* as deep as he was */ } else if (f?.kind === 'mire' && f.sink !== 0 && Math.hypot(P.vel.x, P.vel.z) < 0.5) { P.sink += DT / (f.sink ?? T.mire.sink); if (P.sink >= 1) { P.sink = 1; return this.kill('mire'); } } else P.sink = Math.max(0, P.sink - DT / T.mire.free);
+    if ((busy || this.breeds.sullens.holds) && f?.kind === 'mire') { /* as deep as he was */ } else if (f?.kind === 'mire' && f.sink !== 0 && Math.hypot(P.vel.x, P.vel.z) < 0.5) { P.sink += DT / (f.sink ?? T.mire.sink); if (P.sink >= 1) { P.sink = 1; return this.kill('mire'); } } else P.sink = Math.max(0, P.sink - DT / T.mire.free);
     const c = this.level.colds.find(z => this.isOn(z.id) && inZone(P.p, z.zone)), was = [this.can('sprint'), this.can('attack'), this.can('assist')];
     if (!c) P.cold = Math.max(0, P.cold - T.cold.fade * DT);
     else if (c.warm.some(w => inZone(P.p, w))) P.cold = Math.max(0, P.cold - T.cold.thaw * DT);
@@ -399,6 +399,7 @@ export class Sim {
     if (m > 1) { mx /= m; mz /= m; }
     // Ice has him: struggling breaks it sooner. Earth has his feet: he can fight, and a dodge tears him free.
     const A = this.arsenal; if (A.held('hero') && P.state !== 'air' && P.state !== 'climb') { if (this.take('dodge') || this.take('attack') || this.take('jump')) A.of('hero').struggle(); P.act = null; P.ask = null; P.vel.x = P.vel.z = 0; if (P.state !== 'ground' && P.state !== 'hurt') this.set('ground'); return this.integrate(); }
+    if (this.breeds.sullens.holds) { if (this.buf.dodge > 0 || this.buf.jump > 0) { this.buf.dodge = this.buf.jump = 0; this.breeds.sullens.torn(); } else { mx = mz = 0; } }
     if (this.buf.dodge > 0 && A.ails.get('hero')?.has('bound')) { this.buf.dodge = 0; A.of('hero').end('bound'); }
     const mag = Math.min(1, m), dx = m > 0.1 ? mx / mag : 0, dz = m > 0.1 ? mz / mag : 0;
     if (inp.sprint && !this.can('sprint')) inp = { ...inp, sprint: false };
@@ -803,7 +804,7 @@ export class Sim {
       if (this.groupCleared(e.spawn.group) || this.level.horde?.group === e.spawn.group && e.state === 'dead') return e;
       const n = this.freshEnemy(e.spawn); if (e.spawn.dormant && this.woken.has(e.spawn.group)) { n.state = 'chase'; n.seen = 1; } return n; // a group once called is still coming
     });
-    this.breeds.tombs.reset(); this.breeds.rolls.reset(); this.breeds.purses.reset(); this.breeds.rams.reset(); this.breeds.gorge.reset(); this.breeds.tears.reset(); this.breeds.curs.reset(); this.breeds.leads.reset(); this.breeds.clefts.reset(); this.breeds.stings.reset();
+    this.breeds.tombs.reset(); this.breeds.rolls.reset(); this.breeds.purses.reset(); this.breeds.rams.reset(); this.breeds.gorge.reset(); this.breeds.tears.reset(); this.breeds.curs.reset(); this.breeds.leads.reset(); this.breeds.clefts.reset(); this.breeds.stings.reset(); this.breeds.sullens.reset(); this.breeds.ruleds.reset();
     this.sieges.forEach((x, i) => { [x.t, x.wave] = s.sieges[i]; x.on = this.isOn(x.id); x.next = 1.5; });
     for (const c of this.chases) { c.on = this.isOn(c.id); if (c.on) this.hunt(c); }
     this.ground.load(s.ground); this.matter.load(s.matter); this.burn(false); this.at('respawn');

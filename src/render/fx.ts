@@ -73,6 +73,8 @@ export class Fx {
       case 'ram': this.frozen(e.as, p); break;
       case 'purse': if (e.as === 'burst' || e.as === 'home') { this.sparks(p.x, p.y + 0.15, p.z, e.as === 'home' ? 70 : 34, e.as === 'home' ? 8 : 5, GOLD, 0.8); this.puffs(p, 8, 2.4, 0.5, 0.4); } else if (e.as === 'back') this.sparks(p.x, p.y, p.z, 24, 7, GOLD, 0.6); break;
       case 'cur': if (e.as !== 'howl') this.mired(p, e.as); break;
+      case 'sullen': if (e.as === 'stir') this.mired(p, 'stir'); else if (e.as === 'haul') this.mired(p, 'rise'); else if (e.as !== 'seize') this.mired(p, 'dive'); break;
+      case 'ruled': if (e.as === 'climb' || e.as === 'loose') this.chips({ ...p, y: p.y + 0.5 }, 10, 2.6); else if (e.as === 'land') { this.chips(p, 34, 6); this.puffs(p, 16, 4, 0.8, 0.6); } else if (e.as === 'shaken') this.chips({ ...p, y: p.y + 1 }, 24, 4.5); else if (e.as === 'free') { this.sparks(p.x, p.y + 0.5, p.z, 40, 7, FROST, 0.8); this.puffs(p, 14, 2.2, 1.2, 1); } else this.puffs(p, e.as === 'limp' ? 8 : 5, 1.6, 0.6, 0.4); break;
       case 'swarm': this.puffs(p, e.as === 'loose' ? 5 : 2, 1.2, 0.3, 0.25); break;
       case 'roll': this.weight(e.as, p, e.speed); break;
     }

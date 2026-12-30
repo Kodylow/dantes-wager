@@ -32,7 +32,7 @@ export const CAST: Record<string, CreatureId[]> = {
   slaughter: ['fiend', 'fiend-far', ...DEVILS, 'captain'],
   arena: [...DEVILS],
   wood: ['leopard', 'lion', 'wolf'],
-  styx: ['tearer', 'fiend', 'fiend-far', 'phlegyas', 'wings', 'shade-far', 'shade-mid', 'shade-dot', 'throng', 'horned'],
+  styx: ['tearer', 'carried', 'fiend', 'fiend-far', 'phlegyas', 'wings', 'shade-far', 'shade-mid', 'shade-dot', 'throng', 'horned'],
   gluttony: ['gorged', 'carried', 'ciacco', 'fiend', 'fiend-far', 'shade-far', 'shade-mid', 'shade-dot'],
   lust: ['lovers', 'carried', 'clasped-a', 'clasped-b', 'hurler', 'shade-far', 'shade-mid', 'shade-dot'],
   limbo: ['homer', 'horace', 'ovid', 'lucan', 'throng'],
@@ -40,13 +40,13 @@ export const CAST: Record<string, CreatureId[]> = {
   gate: ['charon', 'stung', 'shade-far', 'shade-mid', 'shade-dot'],
   malebolge: [...DEVILS, 'captain', 'claw', 'leaden', 'cloven', 'schicchi', 'myrrha', 'wings', 'bertran', 'bertran-head', 'centaur', 'shade', 'shade-far', 'shade-mid', 'shade-dot', 'throng'],
   avarice: ['roller', 'squanderer', 'plutus', 'shade-far', 'shade-mid', 'shade-dot', 'throng'],
-  cocytus: ['ram-a', 'ram-b', 'shade', 'shade-far', 'shade-mid', 'shade-dot', 'fiend', 'fiend-far'],
+  cocytus: ['ruled', 'ram-a', 'ram-b', 'shade', 'shade-far', 'shade-mid', 'shade-dot', 'fiend', 'fiend-far'],
   lake: ['shade', 'shade-far', 'shade-mid', 'shade-dot', 'fiend', 'fiend-far'],
 };
 /** Virgil goes with him through all of Hell. */
 const GUIDED = new Set(['wood', 'gate', 'limbo', 'lust', 'gluttony', 'avarice', 'styx', 'dis', 'heresy', 'violence', 'malebolge', 'cocytus']);
 /** Whose clips a creature moves with, where it is not its own name. */
-const MOVES: Partial<Record<CreatureId, string | string[]>> = { shade: ['shade', 'damned'], 'shade-far': ['shade', 'damned'], 'shade-mid': ['shade', 'damned'], 'shade-dot': ['shade', 'damned'], fiend: 'umbra', 'fiend-far': 'umbra', horned: 'umbra', boar: 'umbra', dog: 'umbra', burnt: 'umbra', captain: 'umbra', plutus: 'brute', archer: 'umbra', carried: ['umbra', 'fang'], gorged: ['brute', 'umbra', 'gorge'], tearer: ['umbra', 'fang'], leaden: ['umbra', 'leaden'], ruled: 'umbra', stung: ['umbra', 'stung'], cloven: ['umbra', 'cloven'], 'clasped-a': 'umbra', 'clasped-b': 'umbra', hurler: 'brute', harpy: 'umbra', entombed: 'umbra', roller: ['brute', 'umbra', 'heave'], squanderer: 'umbra', 'ram-a': ['umbra', 'ram'], 'ram-b': ['umbra', 'ram'], schicchi: 'umbra', myrrha: 'umbra', farseer: 'umbra', claw: 'umbra', scourger: 'umbra', virgil: [], homer: [], horace: [], ovid: [], lucan: [], throng: [], charon: [], farinata: [], ciacco: [], phlegyas: [], lovers: [], cavalcante: [], bertran: [], 'bertran-head': [], wings: [], robed: [], penitent: ['damned'], 'cherub-faces': [], cherub: 'umbra' }, movesOf = (ids: CreatureId[]) => [...new Set(ids.flatMap(i => MOVES[i] ?? i))], armsOf = (ids: CreatureId[]) => [...ids.some(i => i.startsWith('fiend') || i === 'scourger' || (DEVILS as readonly string[]).includes(i)) ? ['cleaver'] : [], ...ids.includes('homer') ? ['arming'] : []];
+const MOVES: Partial<Record<CreatureId, string | string[]>> = { shade: ['shade', 'damned'], 'shade-far': ['shade', 'damned'], 'shade-mid': ['shade', 'damned'], 'shade-dot': ['shade', 'damned'], fiend: 'umbra', 'fiend-far': 'umbra', horned: 'umbra', boar: 'umbra', dog: 'umbra', burnt: 'umbra', captain: 'umbra', plutus: 'brute', archer: 'umbra', carried: ['umbra', 'fang', 'sullen'], gorged: ['brute', 'umbra', 'gorge'], tearer: ['umbra', 'fang'], leaden: ['umbra', 'leaden'], ruled: ['umbra', 'ruled'], stung: ['umbra', 'stung'], cloven: ['umbra', 'cloven'], 'clasped-a': 'umbra', 'clasped-b': 'umbra', hurler: 'brute', harpy: 'umbra', entombed: 'umbra', roller: ['brute', 'umbra', 'heave'], squanderer: 'umbra', 'ram-a': ['umbra', 'ram'], 'ram-b': ['umbra', 'ram'], schicchi: 'umbra', myrrha: 'umbra', farseer: 'umbra', claw: 'umbra', scourger: 'umbra', virgil: [], homer: [], horace: [], ovid: [], lucan: [], throng: [], charon: [], farinata: [], ciacco: [], phlegyas: [], lovers: [], cavalcante: [], bertran: [], 'bertran-head': [], wings: [], robed: [], penitent: ['damned'], 'cherub-faces': [], cherub: 'umbra' }, movesOf = (ids: CreatureId[]) => [...new Set(ids.flatMap(i => MOVES[i] ?? i))], armsOf = (ids: CreatureId[]) => [...ids.some(i => i.startsWith('fiend') || i === 'scourger' || (DEVILS as readonly string[]).includes(i)) ? ['cleaver'] : [], ...ids.includes('homer') ? ['arming'] : []];
 /** The damned are not all one man. */
 export const UMBRAS: BodyId[] = ['umbra', 'umbra-skull', 'umbra-hood'];
 /** Dante's suits of armour. Each is one body on the same bones, so every move, weapon and scene fits all of them, and only the one he wears is fetched. `hawk` is Dante the Warrior, whose face Kody chose; `pilgrim` is the first body, in a red robe. */

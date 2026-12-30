@@ -2,9 +2,9 @@ import type { CastMove } from '../arsenal/types.ts';
 import type { Hit } from '../combat/moves.ts';
 
 /** What each circle has that no other has. See docs/CIRCLES.md. */
-export type BreedId = 'carried' | 'clasped' | 'hurler' | 'claw' | 'harpy' | 'entombed' | 'seer' | 'schicchi' | 'myrrha' | 'roller' | 'squanderer' | 'ram' | 'gorged' | 'tearer' | 'cur' | 'leaden' | 'cloven' | 'stung';
+export type BreedId = 'carried' | 'clasped' | 'hurler' | 'claw' | 'harpy' | 'entombed' | 'seer' | 'schicchi' | 'myrrha' | 'roller' | 'squanderer' | 'ram' | 'gorged' | 'tearer' | 'cur' | 'leaden' | 'cloven' | 'stung' | 'sullen' | 'ruled';
 /** Whoever has no blade in his hand: he turns nobody's with it, and never answers with one. */
-export const UNARMED: readonly (BreedId | undefined)[] = ['schicchi', 'myrrha', 'squanderer', 'ram', 'gorged', 'tearer', 'cur', 'leaden', 'stung'];
+export const UNARMED: readonly (BreedId | undefined)[] = ['schicchi', 'myrrha', 'squanderer', 'ram', 'gorged', 'tearer', 'cur', 'leaden', 'stung', 'sullen', 'ruled'];
 const hit = (from: number, to: number, way: Hit['way'], dmg: number, poise: number, react: Hit['react'], push: number, stop: number, reach: number, arc: number): Hit => ({ from, to, way, dmg, poise, react, push, stop, reach, arc });
 const still = { from: 0, to: 0, m: 0 }, own = { near: 0, far: 0, go: still, warp: 0, weight: 0 };
 /** Weight 0: the ring on the ground never picks these. The breed begins them itself and moves the body through them. */
@@ -70,6 +70,12 @@ export const BREED_MOVES: Record<BreedId, Record<string, CastMove>> = {
     drop: { ...own, tell: 'red', dur: 1.6, hits: [hit(0.94, 1.08, 'down', 38, 70, 'down', 2, 10, 2.2, 0.7)], go: { from: 0.8, to: 1.06, m: 0.86 }, track: 0.7, open: 1.1 },
   },
   cloven: {},
+  sullen: {},
+  /** One arm, with the icicles of the sleeve before it; and all of him, from above. */
+  ruled: {
+    rake: { tell: 'white', near: 0, far: 0, dur: 1.4, hits: [hit(0.5, 0.64, 'left', 16, 28, 'stagger', 2, 5, 1.7, 1.1)], go: { from: 0.38, to: 0.6, m: 1.3 }, warp: 0.7, track: 0.4, open: 0.72, weight: 0 },
+    drop: { ...own, tell: 'red', dur: 2.2, hits: [hit(0.98, 1.1, 'down', 26, 60, 'down', 3, 10, 1.5, 2)], track: 0.6, open: 1.12 },
+  },
   /** Both arms, at whatever is before him. */
   stung: { lash: { tell: 'white', near: 0, far: 0, dur: 1.2, hits: [hit(0.44, 0.58, 'left', 15, 22, 'stagger', 1.6, 4, 1.7, 1)], go: { from: 0.24, to: 0.7, m: 2.1 }, warp: 0.6, track: 0.32, open: 0.66, weight: 0 } },
   hurler: { heave: { ...own, tell: 'white', dur: 2.2, hits: [], track: 1.1, open: 1.3 } },
@@ -105,6 +111,10 @@ export const BREED = {
   cloven: { least: 30, waits: 1.7, v: 1.75, round: 2.9, wide: 6.5, shuts: 0.7, closes: 1.1, torn: 7, more: 0.8 },
   /** The Stung. `v`, `turn`, `by`, `wide`: how he runs, and past; `eased`: slower without them. `lash`, `again`: from how far he strikes and how often anybody does. The hornets: `lives`, `flies`, `smells`; `keeps`: metres nearer another must be; `loses`: seconds before they find one again who has got away; `every`, `dmg`, `bites`, `flinch`: their sting, in him and in the dead; `sweeps`, `beats`: a stroke through them. */
   stung: { v: 5.6, turn: 3, by: 0.9, wide: 8, eased: 0.72, lash: [1.6, 3.8], again: [1.1, 1.9], lives: 9, flies: 5, smells: 16, keeps: 0.8, loses: 2.2, every: 0.75, dmg: 4, bites: 11, flinch: 0.55, sweeps: 2.3, beats: 5 },
+  /** The Ruled. `up`, `climbs`, `hangs`: how high he goes, where the stone lets him, how fast, and how long he looks. `far`, `nigh`, `off`: how far from Dante the stone may stand and must, and how far off it he hangs. `leaps`, `goes`: from how far he falls on him, and when he lets go. `shaken`: what a blow up there costs him. `bears`: how much he takes on the floor before he breaks away. `lives`, `lies`, `again`: how often he is pulled up again, after how long, and with how much of him. `every`, `each`: before he climbs again; before his arm. */
+  ruled: { hp: 170, sees: 22, r: 4.2, runs: 4.2, creeps: 1.5, up: [3.6, 2.7], climbs: 3.2, hangs: 1.1, far: 10, nigh: 2.4, off: 0.12, leaps: 11, goes: 0.5, shaken: 24, bears: 55, lives: 1, lies: 2.6, again: 0.45, every: [3.5, 6.5], each: [2.2, 4], rakes: 2.9 },
+  /** The Sullen, metres and seconds. `deep`, `up`, `out`: his feet under the floor of the mire while he lies in wait, while an arm is out, and hauled up to the waist. `wakes`, `swims`, `near`: how he comes. `reach`, `shuts`, `grips`: from where a hand comes up, how long it takes, and how near Dante must still be. `arm`: how far before him his hand is. `holds`, `dmg`: and then. `cut`: a stroke of his that meets the hand. `lies`: in the air. `rests`, `every`: before that one, and before any, tries again. */
+  sullen: { hp: 90, deep: 2.6, up: 1.62, arm: 0.46, out: 0.85, wakes: 8, swims: 1.5, near: 0.55, reach: 0.95, shuts: 0.62, grips: 1.05, holds: 1.9, dmg: 6, cut: 1.7, lies: 3.2, rests: 4, every: 3.5 },
   ram: { half: 0.27, v: 1.5, turn: 1.9, near: 2.4, from: 0.9, to: 8, every: [1.8, 3], goes: 0.8, ends: 1.4, rush: 13, whirls: [0.74, 1.2], butts: 1.6, seam: 0.62, ice: 0.2, cracks: 4, thaws: 26, gives: 0.3, tears: 14, reels: 1.5, spite: 3, hates: 8.5, dashed: 26, stuns: 1.9, between: 24, run: 5.4, gores: [0.7, 1.5] },
   hurler: { /** So much longer between two dives while the giant is about: he is enough to watch. */ awe: 1.3, every: [4.2, 6], near: 5, far: 24, reach: 16, take: 0.4, loose: 1.15 },
   /** What the storm does to a body thrown up into it: taken after so many metres. */

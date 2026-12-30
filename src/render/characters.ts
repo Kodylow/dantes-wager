@@ -13,6 +13,7 @@ import { DEVILS, ready, SINNERS, UMBRAS, type BodyId } from './assets/index.ts';
 import { cavalcante } from './body/cavalcante.ts';
 import { lovers } from './body/lovers.ts';
 import { geryon, ulysses, vigna } from './body/odd.ts';
+import type { SkinLook } from './body/skin.ts';
 
 /** Every body on screen is a Rig. Animation is a pure function of sim state, so it can never change gameplay.
  *  Game code moves `root` (position, yaw) first, then calls player, enemy or pose once a frame. `root` must sit directly in the scene. */
@@ -29,7 +30,7 @@ export const makeEnemy = (k: EnemyKind, id?: string, soul = false, breed?: Breed
   if (breed === 'harpy' && ready('harpy' as BodyId) && ready('wings')) return new Harpy(n);
   if (breed === 'claw' && ready('claw' as BodyId) && ready('wings')) return new Claw(n);
   // Whom the wind has are hooded, and all alike; the sheets that stream from them are the level's to draw.
-  const own = breed === 'clasped' ? (/[13579]$/.test(id ?? '') ? 'clasped-a' : 'clasped-b') : breed === 'ram' ? (/[13579]$/.test(id ?? '') ? 'ram-a' : 'ram-b') : breed === 'cur' ? 'carried' : breed; if (own && own !== 'claw' && own !== 'harpy' && own !== 'seer' && ready(own)) { const a = new Actor({ ...CAST.umbra(), skin: own as BodyId, scale: 1.02, glow: breed === 'clasped' || breed === 'entombed' ? 0xff6a48 : 0xb8c8ff }, n); /* He wears the body of one who fights with a sword, and has none. */ if (breed === 'cur') a.skin!.blade.clear(); return a; }
+  const own = breed === 'clasped' ? (/[13579]$/.test(id ?? '') ? 'clasped-a' : 'clasped-b') : breed === 'ram' ? (/[13579]$/.test(id ?? '') ? 'ram-a' : 'ram-b') : breed === 'cur' || breed === 'sullen' ? 'carried' : breed; if (own && own !== 'claw' && own !== 'harpy' && own !== 'seer' && ready(own)) { const a = new Actor({ ...CAST.umbra(), skin: own as BodyId, scale: 1.02, glow: breed === 'clasped' || breed === 'entombed' ? 0xff6a48 : 0xb8c8ff }, n); /* He wears the body of one who fights with a sword, and has none. */ if (breed === 'cur' || breed === 'sullen') a.skin!.blade.clear(); /* Black with what he lies in. */ if (breed === 'sullen') (a.look as SkinLook).fire = -0.9; return a; }
   if (breed && ready('umbra-hood')) return new Actor({ ...CAST.umbra(), skin: 'umbra-hood', scale: breed === 'clasped' ? 1.1 : 1.02, glow: breed === 'clasped' ? 0xff6a48 : 0xb8c8ff }, n);
   // Where the devils are, they do the fighting; `soul` is one of the dead under his punishment, and stays a man.
   const devils = soul || id && SINNERS.test(id) ? [] : DEVILS.filter(b => ready(b)); /* One in seven is a captain in full plate. */ if (devils.length && ready('captain') && (id === 'captain' || n % 7 === 3)) return new Actor({ ...CAST.umbra(), skin: 'captain' as BodyId }, n); if (devils.length) return new Actor({ ...CAST.umbra(), skin: devils[n % devils.length] as BodyId, scale: 1.06 }, n);
