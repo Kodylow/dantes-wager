@@ -3,7 +3,7 @@ import type { Solid } from '../../../sim/types.ts';
 import { rng } from '../../../sim/math.ts';
 import { FIRE_Y, LOOK, MOVING, PLAN, SIGHT } from '../../../levels/heresy/plan.ts';
 import type { Tick } from '../types.ts';
-import { Bag, block, boulder, cliff } from './geo.ts';
+import { Bag, block, boulder, cliff, laid, noise, type Laid } from './geo.ts';
 import { EMBER, FUSED, GHOST, GLOW, MATTER, RIM, SEEN, TRAVEL, U, VOID } from './matter.ts';
 
 type Box = { x: number; z: number; w: number; d: number; top: number; h: number };
@@ -16,20 +16,35 @@ const sides = (b: Box, step: number, inset: number, f: (x: number, z: number, on
 function rim(bag: Bag, b: Box, inset = 0.28) { const y = b.top + 0.012; for (const s of [-1, 1]) { bag.add(RIM, block(b.w - inset * 2, 0.024, 0.035, 0.004), b.x, y, b.z + s * (b.d / 2 - inset), 0, false); bag.add(RIM, block(0.035, 0.024, b.d - inset * 2, 0.004), b.x + s * (b.w / 2 - inset), y, b.z, 0, false); } }
 
 const plain = (w: number, h: number, d: number) => new BoxGeometry(w, h, d).deleteAttribute('uv');
-/** Climbable faces are stumps of the old walls of Dis: rubble between dressed corners, with stones left standing proud, row on row. Every one of them is a handhold. */
+/** Climbable faces are stumps of the old walls of Dis: every stone laid by itself, course on course and none quite true, worn back where the weather got in, some fallen out and the dark core showing,
+ *  others left standing proud. Every one of those is a handhold. Bands of dressed stone bind it, and a walk on corbels runs round the top. */
 function rampart(bag: Bag, b: Box, r: () => number) {
   // What stands in ash is not built below it.
-  const foot = PLAN.solids.reduce((y, q) => { const o = boxOf(q); return o.top < b.top - 1 && Math.abs(o.x - b.x) + b.w / 2 <= o.w / 2 && Math.abs(o.z - b.z) + b.d / 2 <= o.d / 2 ? Math.max(y, o.top - 0.5) : y; }, Math.max(FIRE_Y + 0.5, b.top - b.h)), M = MATTER.climb, D = MATTER.tomb;
-  bag.add(M, block(b.w - 0.16, b.top - foot, b.d - 0.16, 0.12), b.x, (b.top + foot) / 2, b.z);
-  // Dressed corners, long and short by turns, some of them fallen.
-  for (let y = foot, i = 0; y < b.top - 0.75; i++) { const h = 0.46 + r() * 0.2; for (const sx of [-1, 1]) for (const sz of [-1, 1]) { if (r() < 0.16) continue; const long = (i + (sx * sz > 0 ? 1 : 0)) % 2, w = Math.min(b.w * 0.3, long ? 1.15 : 0.6) + r() * 0.12, d = Math.min(b.d * 0.3, long ? 0.6 : 1.15) + r() * 0.12, out = 0.02 + r() * 0.05; bag.add(D, b.w < 9 ? block(w, h - 0.03, d, 0.06) : plain(w, h - 0.03, d), b.x + sx * (b.w / 2 - w / 2 + out), y + h / 2, b.z + sz * (b.d / 2 - d / 2 + out)); } y += h; }
+  const foot = PLAN.solids.reduce((y, q) => { const o = boxOf(q); return o.top < b.top - 1 && Math.abs(o.x - b.x) + b.w / 2 <= o.w / 2 && Math.abs(o.z - b.z) + b.d / 2 <= o.d / 2 ? Math.max(y, o.top - 0.5) : y; }, Math.max(FIRE_Y + 0.5, b.top - b.h)), D = MATTER.tomb, tall = b.top - foot;
+  bag.add(MATTER.iron, block(b.w - 0.66, tall, b.d - 0.66, 0.12), b.x, (b.top + foot) / 2, b.z);
+  const seed = r() * 90, kinds = [MATTER.climb, MATTER.road, MATTER.iron, MATTER.slab], bands: number[] = []; for (let y = b.top - 6.5 - r() * 2; y > foot + 4; y -= 8 + r() * 3) bands.push(y);
   for (const s of [-1, 1]) for (const onX of [false, true]) {
-    const len = onX ? b.d : b.w, half = (onX ? b.w : b.d) / 2, thin = Math.max(1, Math.sqrt(len * (b.top - foot) / 130)), place = (m: Material, g: BufferGeometry, along: number, y: number, out: number, ry = 0, cast = true) => bag.add(m, g, b.x + (onX ? s * (half + out) : along), y, b.z + (onX ? along : s * (half + out)), ry, cast);
-    for (let y = b.top - 1.15; y > foot + 0.4; y -= 0.78 + r() * 0.24) for (let o = -len / 2 + 0.75 + r() * 0.5; o < len / 2 - 0.6; o += (0.85 + r() * 1.1) * thin) { const w = 0.34 + r() * 0.5, h = 0.17 + r() * 0.13, out = 0.13 + r() * 0.12; place(D, plain(onX ? 0.5 : w, h, onX ? w : 0.5), o, y + (r() - 0.5) * 0.16, out - 0.25, (r() - 0.5) * 0.12); }
+    const len = onX ? b.d : b.w, half = (onX ? b.w : b.d) / 2, ry = onX ? s * Math.PI / 2 : s > 0 ? 0 : Math.PI, set = kinds.map(() => [] as Laid[]);
+    const lay = (m: Material, g: BufferGeometry, cast = false) => { g.translate(0, 0, half); bag.add(m, g, b.x, 0, b.z, ry, cast); };
+    for (let y = foot, row = 0; y < b.top - 0.36; row++) {
+      const h = Math.min(0.3 + r() * 0.26, b.top - 0.34 - y); if (h < 0.1) break;
+      const band = bands.some(q => q > y && q <= y + h), end = row % 2 ? 0.55 : 1.05;
+      for (let o = -len / 2; o < len / 2 - 0.02;) {
+        // Long and short by turns at the corners, as masons bind them.
+        const corner = o === -len / 2 || len / 2 - o <= end + 0.3; let w = corner ? (o === -len / 2 ? end : len / 2 - o) : 0.42 + r() * r() * 1.1; if (!corner && len / 2 - o - w < end + 0.3) w = Math.max(0.3, len / 2 - o - end); w = Math.min(w, len / 2 - o);
+        const at = o + w / 2, X = b.x + (onX ? s * half : s * at), Z = b.z + (onX ? -s * at : s * half), worn = noise(X * 0.23 + seed, y * 0.17, Z * 0.23), hold = !corner && r() < 0.15, out = band ? 0.17 : hold ? 0.12 + r() * 0.1 : corner ? 0.02 + r() * 0.05 : -0.03 + r() * 0.06 - Math.max(0, worn - 0.08) * 0.55;
+        if (band || corner && r() > 0.07 || !corner && r() > 0.035 + Math.max(0, worn - 0.2) * 0.9) set[band ? 3 : corner ? (r() < 0.5 ? 3 : 0) : Math.min(3, Math.floor(r() * 3.5))].push({ at, y: y + h / 2, w: w - 0.025, h: h - 0.022, out });
+        o += w;
+      }
+      y += h;
+    }
+    set.forEach((q, i) => { if (q.length) lay(kinds[i], laid(q, r)); });
     // Arrow loops, long dark.
-    if (len > 5 && b.top - foot > 7) for (let o = -len / 2 + 2.4 + r(); o < len / 2 - 2; o += 4.5 + r() * 4) { const y = foot + 4 + r() * Math.max(0, b.top - foot - 7); place(VOID, plain(onX ? 0.05 : 0.26, 1.7, onX ? 0.26 : 0.05), o, y, -0.05, 0, false); for (const e of [-1, 1]) place(D, block(onX ? 0.3 : 0.24, 2, onX ? 0.24 : 0.3, 0.05), o + e * 0.26, y, 0); place(D, block(onX ? 0.36 : 0.95, 0.3, onX ? 0.95 : 0.36, 0.06), o, y + 1.05, 0); }
+    if (len > 5 && tall > 7) for (let o = -len / 2 + 2.4 + r(); o < len / 2 - 2; o += 4.5 + r() * 4) { const y = foot + 4 + r() * Math.max(0, tall - 9); lay(VOID, plain(0.24, 1.7, 0.05).translate(o, y, 0.1)); for (const e of [-1, 1]) lay(D, block(0.24, 2, 0.4, 0.05).translate(o + e * 0.25, y, 0)); lay(D, block(0.95, 0.3, 0.46, 0.06).translate(o, y + 1.1, 0)); lay(D, block(0.8, 0.2, 0.44, 0.05).translate(o, y - 1.02, 0)); }
+    // The corbels under the walk, a few of them gone.
+    if (tall > 4) for (const o of span(len - 0.7, 0.95)) if (r() > 0.14) { lay(D, block(0.3, 0.3, 0.5, 0.06).translate(o, b.top - 0.5, 0.02), true); lay(D, block(0.26, 0.3, 0.34, 0.07).translate(o, b.top - 0.78, -0.01)); }
   }
-  for (const [w, d, x, z] of [[b.w + 0.2, 0.7, 0, -1], [b.w + 0.2, 0.7, 0, 1], [0.7, b.d - 1.2, -1, 0], [0.7, b.d - 1.2, 1, 0]]) { const n = Math.max(1, Math.round((z ? w : d) / 1.5)), one = (z ? w : d) / n; for (let i = 0; i < n; i++) { const o = (i + 0.5) * one - (z ? w : d) / 2, j = r() * 0.05; bag.add(D, block(z ? one - 0.03 : w, 0.34, z ? d : one - 0.03, 0.06), b.x + (z ? o : x * (b.w / 2 - 0.25 + j)), b.top - 0.17, b.z + (z ? z * (b.d / 2 - 0.25 + j) : o)); } }
+  for (const [w, d, x, z] of [[b.w + 0.44, 0.8, 0, -1], [b.w + 0.44, 0.8, 0, 1], [0.8, b.d - 1.1, -1, 0], [0.8, b.d - 1.1, 1, 0]]) { const n = Math.max(1, Math.round((z ? w : d) / 1.3)), one = (z ? w : d) / n; for (let i = 0; i < n; i++) { const o = (i + 0.5) * one - (z ? w : d) / 2, j = r() * 0.09; bag.add(r() < 0.6 ? D : MATTER.slab, block(z ? one - 0.03 : w, 0.34, z ? d : one - 0.03, 0.07), b.x + (z ? o : x * (b.w / 2 - 0.25 + j)), b.top - 0.17 - r() * 0.015, b.z + (z ? z * (b.d / 2 - 0.25 + j) : o), (r() - 0.5) * 0.02); } }
   bag.add(MATTER.road, block(b.w - 0.9, 0.3, b.d - 0.9, 0.03), b.x, b.top - 0.16, b.z);
 }
 /** A sarcophagus on a tall pier, its lid propped open on stubs, burning inside. */
