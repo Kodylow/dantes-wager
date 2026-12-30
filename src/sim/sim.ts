@@ -202,7 +202,7 @@ export class Sim {
     this.snap = snap; this.cp = { p: { ...snap.p }, yaw: snap.yaw }; this.viewed = new Set(rest.viewed); if (rest.weapon in WEAPONS) this.player.weapon = rest.weapon; this.arsenal.grace.have = rest.grace; this.horde.dead = rest.slain;
     // Whoever had fallen lies out of sight: nobody saw it happen today.
     const dead = new Set(rest.dead); for (const e of this.enemies) if (dead.has(e.id)) { e.state = 'dead'; e.hp = 0; e.t = 99; e.p = { ...e.p, y: this.level.killY - 60 }; }
-    this.respawn(); this.guardians.restore(rest.guardians); this.events = []; this.mercy = 2;
+    this.breeds.tombs.reset(); /* whoever is gone for good lies under his lid, or his group would count as living */ this.respawn(); this.guardians.restore(rest.guardians); this.events = []; this.mercy = 2;
     // The level may have been rebuilt since. If there is nothing under his feet, or something about his ears, the save is worth nothing.
     const under = this.world.ground(snap.p.x, snap.p.z, snap.p.y + 0.5); return !!under && under.y > snap.p.y - 3 && !this.world.blocked(snap.p.x, snap.p.y + T.step + 0.1, snap.p.z, 0.2, 1);
   }

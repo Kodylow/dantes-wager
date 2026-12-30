@@ -42,6 +42,17 @@ describe('the Entombed', () => {
   it('lie under open lids again when he wakes, unless they were done with', () => {
     const s = yard([tomb('t0', 0, -6), tomb('t1', 8, -6)], [one(), one({ id: 'e1', tomb: 't1', group: 'h' })]); run(s, 4.5, () => ({}), q => { q.player.hp = 100; }); /* he is out of it by now */ beside(s); run(s, 1.5, (_, i) => ({ interact: i < 3 })); s.kill('fall'); run(s, 6); expect(s.breeds.tombs.all.map(g => g.lid)).toEqual([1, 1]);
   });
+  it('stay at rest when the page is closed and opened again', () => {
+    const s = yard([tomb('t0', 0, -6), tomb('t1', 8, -6)], [one(), one({ id: 'e1', tomb: 't1', group: 'h' })]); s.level.triggers.push({ id: 'cp', cleared: 'g', actions: [{ do: 'checkpoint' }] }); run(s, 0.2); fell(s); beside(s); run(s, 1.5, (_, i) => ({ interact: i < 3 })); run(s, 4); expect(s.groupCleared('g')).toBe(true); const kept = JSON.parse(JSON.stringify(s.keep()));
+    const n = new Sim(s.level, 3); expect(n.resume(kept)).toBe(true); expect(n.groupCleared('g')).toBe(true); expect(n.breeds.tombs.all.map(g => g.lid)).toEqual([0, 1]); expect(n.enemies.filter(e => e.state !== 'dead' && e.spawn.group === 'g').length).toBe(0);
+  });
+  it('do not have their lids shut on them before they are called', () => { const s = yard([tomb('t0', 0, -6)], [one({ group: 'later' })]); run(s, 0.2); beside(s); expect(s.prompt()).toBe(null); s.summon('later'); run(s, 0.3); beside(s); expect(s.prompt()?.interact).toBeTruthy(); });
+  it('go up a wall after him that stops any other man', () => {
+    for (const breed of ['entombed', undefined] as const) { const s = yard([tomb('t0', 12, -14)], [one({ breed, tomb: breed && 't0', p: at(0, 0, 4) })], at(0, 0, 0)); const w = new Sim({ ...s.level, solids: [...s.level.solids, { id: 'rim', c: at(0, 2, -8), h: at(8, 2, 5), yaw: 0 }] }, 3); w.summon('g'); run(w, 5, () => ({}), q => { q.player.hp = 100; }); w.player.p = at(0, 4, -5); w.player.state = 'ground'; let up = false; run(w, 10, () => ({}), q => { q.player.hp = 100; q.player.p = at(0, 4, -5); up ||= q.enemies[0].p.y > 3.5; }); expect(up).toBe(breed === 'entombed'); }
+  });
+  it('burn whoever comes down on the open mouth a second time, and throw him clear', () => {
+    const s = yard([tomb('t0', 0, -6)], []); s.player.p = at(0, 1.1, -6); s.player.state = 'ground'; run(s, 5); expect(s.player.hp).toBeLessThan(100); expect(s.player.p.y).toBeCloseTo(0, 1); expect(Math.abs(s.player.p.x)).toBeGreaterThan(1.3);
+  });
   it('are put to rest by a good player and by a beginner', () => {
     for (const [who, seed] of [[EXPERT, 1], [NOVICE, 2], [NOVICE, 3]] as const) { const s = yard([tomb('t0', -4, -7), tomb('t1', 4, -7)], [one({ p: at(-3, 0, -2) }), one({ id: 'e1', tomb: 't1', p: at(3, 0, -2) })], at(0, 0, 6)), bot = new Bot(s, who, seed); for (let i = 0; i < 60 * 90 && !s.groupCleared('g'); i++) { if (s.player.state === 'ground' && s.enemies.every(e => e.state === 'dormant')) s.summon('g'); s.step(bot.think()); } expect(s.groupCleared('g')).toBe(true); expect(s.time).toBeGreaterThan(5); }
   });

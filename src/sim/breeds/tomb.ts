@@ -11,20 +11,22 @@ const half = (t: Tomb) => t.half ?? CHEST;
 export const bedOf = (t: Tomb): Solid => { const q = half(t); return { id: t.id, c: { x: t.c.x, y: t.c.y + q.h / 2, z: t.c.z }, h: { x: q.w, y: q.h / 2, z: q.l }, yaw: t.yaw, skin: 'masonry' }; };
 
 /** out: he walks about. ash: he has fallen and burns away. stir: he is in the fire again. climb: he comes over the edge. shut: for ever. */
-export interface Grave { tomb: Tomb; /** 1 open, 0 shut. */ lid: number; closing: boolean; mode: 'out' | 'ash' | 'stir' | 'climb' | 'shut'; t: number; who: string | null; /** How often he has come back. */ times: number; /** Whether he has come out of it for the first time, where the level has him lie in it until he is called. */ risen: boolean; /** Seconds until its fire can throw anyone up again. */ rest: number; /** How high the fire stands just now, for the picture. */ flare: number }
+export interface Grave { tomb: Tomb; /** 1 open, 0 shut. */ lid: number; closing: boolean; mode: 'out' | 'ash' | 'stir' | 'climb' | 'shut'; t: number; who: string | null; /** How often he has come back. */ times: number; /** Whether he has come out of it for the first time, where the level has him lie in it until he is called. */ risen: boolean; /** Seconds until its fire can throw anyone up again. */ rest: number; /** Seconds in which it remembers that it has thrown him up. */ hot: number; /** How high the fire stands just now, for the picture. */ flare: number }
 
 /** The Entombed: whoever is cut down goes back to his fire and climbs out of it, for as long as his lid is open. */
 export class Tombs {
   private s: Sim; readonly all: Grave[]; private told = false;
-  constructor(s: Sim) { this.s = s; this.all = (s.level.tombs ?? []).map(tomb => ({ tomb, lid: 1, closing: false, mode: 'out', t: 0, who: s.level.enemies.find(e => e.tomb === tomb.id)?.id ?? null, times: 0, risen: false, rest: 0, flare: 0 })); }
+  constructor(s: Sim) { this.s = s; this.all = (s.level.tombs ?? []).map(tomb => ({ tomb, lid: 1, closing: false, mode: 'out', t: 0, who: s.level.enemies.find(e => e.tomb === tomb.id)?.id ?? null, times: 0, risen: false, rest: 0, hot: 0, flare: 0 })); }
   of(e: Enemy) { return this.all.find(g => g.who === e.id) ?? null; }
   /** Dead, but not for good. */
   unburied(e: Enemy) { const g = e.spawn.tomb ? this.of(e) : null; return !!g && g.mode !== 'shut'; }
   /** Somebody is on his way back: the fight is not over. */
   get restless() { return this.all.some(g => g.mode === 'ash' || g.mode === 'stir' || g.mode === 'climb'); }
   /** After a death or an old save: whoever is gone for good lies under his lid, and every other lid is open again. */
-  reset() { for (const g of this.all) { const e = this.man(g), gone = e?.state === 'dead'; g.lid = gone ? 0 : 1; g.closing = false; g.mode = gone ? 'shut' : 'out'; g.t = g.rest = g.flare = g.times = 0; g.risen = false; } }
+  reset() { for (const g of this.all) { const e = this.man(g), gone = e?.state === 'dead'; g.lid = gone ? 0 : 1; g.closing = false; g.mode = gone ? 'shut' : 'out'; g.t = g.rest = g.hot = g.flare = g.times = 0; g.risen = false; } }
   private man(g: Grave) { return g.who ? this.s.enemies.find(e => e.id === g.who) ?? null : null; }
+  /** Nobody has called him yet: his lid is not to be shut on him before he has shown himself. */
+  private sleeps(g: Grave) { return g.mode === 'out' && !g.risen && this.man(g)?.state === 'dormant'; }
   private say(g: Grave, as: 'ash' | 'stir' | 'climb' | 'beaten' | 'push' | 'shut' | 'crush' | 'blast' | 'fed') { this.s.emit({ t: 'tomb', p: { ...g.tomb.c, y: g.tomb.c.y + half(g.tomb).h }, id: g.tomb.id, as }); }
   /** How far from its middle: across, and toward the foot. */
   private at(g: Grave, p: V3) { const f = fwd(g.tomb.yaw), x = p.x - g.tomb.c.x, z = p.z - g.tomb.c.z; return { a: Math.abs(x * f.z - z * f.x), l: x * f.x + z * f.z }; }
@@ -35,7 +37,7 @@ export class Tombs {
   /** The open tomb before him, whose lid he can put his strength to. */
   near(): Grave | null {
     const P = this.s.player, C = BREED.entombed; let best: Grave | null = null, bs: number = C.reach;
-    for (const g of this.all) { if (g.lid < 1 || g.closing || g.tomb.empty || Math.abs(P.p.y - g.tomb.c.y) > half(g.tomb).h + 0.6) continue; const d = this.gap(g, P.p); if (d >= bs || d > 0.1 && Math.abs(angDiff(yawOf(g.tomb.c.x - P.p.x, g.tomb.c.z - P.p.z), P.yaw)) > 1.3) continue; best = g; bs = d; }
+    for (const g of this.all) { if (g.lid < 1 || g.closing || g.tomb.empty || this.sleeps(g) || Math.abs(P.p.y - g.tomb.c.y) > half(g.tomb).h + 0.6) continue; const d = this.gap(g, P.p); if (d >= bs || d > 0.1 && Math.abs(angDiff(yawOf(g.tomb.c.x - P.p.x, g.tomb.c.z - P.p.z), P.yaw)) > 1.3) continue; best = g; bs = d; }
     return best;
   }
   prompt(): Trigger | null { const P = this.s.player; return P.state === 'ground' && this.near() ? { id: 'tomb.shut', interact: 'Shut the lid', actions: [] } : null; }
@@ -48,7 +50,7 @@ export class Tombs {
   step() {
     const s = this.s, P = s.player, C = BREED.entombed;
     for (const g of this.all) {
-      g.rest = Math.max(0, g.rest - DT); g.flare = Math.max(0, g.flare - DT * 1.6);
+      g.rest = Math.max(0, g.rest - DT); g.hot = Math.max(0, g.hot - DT); g.flare = Math.max(0, g.flare - DT * 1.6);
       // Nobody stays standing upon one: he jumps down, on the side where Dante is.
       const H = half(g.tomb), top = g.tomb.c.y + H.h; for (const e of s.enemies) if ((e.state === 'chase' || e.state === 'circle') && !e.act && e.spawn.kind !== 'brute' && !e.wing?.up && Math.abs(e.p.y - top) < 0.35 && this.mouth(g, e.p, 0.1)) {
         const f = fwd(g.tomb.yaw), x = P.p.x - g.tomb.c.x, z = P.p.z - g.tomb.c.z, a = x * f.z - z * f.x, l = x * f.x + z * f.z, u = Math.min((H.w + 0.8) / (Math.abs(a) || 1e-3), (H.l + 0.8) / (Math.abs(l) || 1e-3)), to = { x: g.tomb.c.x + (f.z * a + f.x * l) * u, y: g.tomb.c.y, z: g.tomb.c.z + (-f.x * a + f.z * l) * u }; if (s.world.blocked(to.x, to.y, to.z, 0.35, 1.7)) continue;
@@ -57,7 +59,11 @@ export class Tombs {
       if (g.closing) { g.lid = Math.max(0, g.lid - DT / C.close); if (g.lid <= 0) this.shut(g); continue; }
       if (g.lid < 1) continue;
       // Whoever stands on the open mouth is thrown up by what burns in it.
-      if (!g.rest && P.state === 'ground' && !P.act && this.mouth(g, P.p, 0.05) && Math.abs(P.p.y - g.tomb.c.y - half(g.tomb).h) < 0.12) { g.rest = 0.5; g.flare = 1; s.drop({ x: P.vel.x * 0.55, y: C.blast, z: P.vel.z * 0.55 }, false); this.say(g, 'blast'); }
+      if (!g.rest && P.state === 'ground' && !P.act && this.mouth(g, P.p, 0.05) && Math.abs(P.p.y - g.tomb.c.y - half(g.tomb).h) < 0.12) {
+        // Once it is a stair. He who comes down on it again is burnt, and it throws him off over the nearer side.
+        const again = g.hot > 0; g.rest = 0.5; g.hot = C.again; g.flare = 1; this.say(g, 'blast'); const f = fwd(g.tomb.yaw), a = (P.p.x - g.tomb.c.x) * f.z - (P.p.z - g.tomb.c.z) * f.x < 0 ? -1 : 1;
+        if (again && s.hurt(C.scald, { ...g.tomb.c }, 'burn') && P.hp <= 0) continue; s.drop(again ? { x: f.z * a * 7, y: C.blast * 0.45, z: -f.x * a * 7 } : { x: P.vel.x * 0.55, y: C.blast, z: P.vel.z * 0.55 }, false);
+      }
       // Whoever is thrown into it stays there.
       for (const e of s.enemies) if ((e.state === 'launch' || e.state === 'down') && e.id !== g.who && e.vy <= 0 && e.spawn.kind !== 'brute' && this.mouth(g, e.p) && e.p.y < g.tomb.c.y + half(g.tomb).h + 0.5) { g.flare = 1; this.say(g, 'fed'); s.fight.slay(e, 'burn', e.hp, 'down'); e.alight = true; }
       if (s.events.some(q => q.t === 'slam' && q.on === 'wall' && !g.tomb.empty && this.gap(g, q.p) < 0.9 && Math.abs(q.p.y - g.tomb.c.y) < 2 && q.target !== g.who)) this.close(g); // a body thrown against it does as well
