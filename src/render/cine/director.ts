@@ -65,7 +65,8 @@ export class Director {
   get rolling() { return !!this.s && this.phase !== 'close'; }
   get scene() { return this.s; }
   /** For props that play a part. While a question waits, the last shot stays up, finished. */
-  get onScreen(): OnScreen | null { if (!this.s || !this.rolling) return null; const u = Math.min(1, this.t / this.dur), f = frame(this.shot, u), now = this.phase === 'ask' ? 1 : u, c = this.shot.cue, q = c && Math.min(lerp(c[0], c[1], now), Math.ceil(c[1]) - 1e-4); return { id: this.s.id, shot: q === undefined ? this.i : Math.floor(q), u: q === undefined ? now : q % 1, eye: f.eye, look: f.look }; }
+  get onScreen(): OnScreen | null { if (!this.s || !this.rolling) return null; const u = Math.min(1, this.t / this.dur), f = frame(this.shot, u), now = this.phase === 'ask' ? 1 : u, c = this.shot.cue, q = c && Math.min(lerp(c[0], c[1], now), Math.ceil(c[1]) - 1e-4); return { id: this.s.id, shot: q === undefined ? this.i : Math.floor(q), u: q === undefined ? now : q % 1, eye: f.eye, look: f.look, said: this.saying() }; }
+  private saying() { const s = this.s!; let i = this.i, t = this.t; while (i > 0 && s.shots[i].on) t += shotLength(s.shots[--i]!); const l = s.shots[i].line; return l?.ref ? { who: l.who, key: keyOf(l), t: t - before(l) } : undefined; }
   /** Where the picture is about: shadows should be drawn round here. Null when the player is. */
   get centre(): V3 | null {
     if (!this.rolling) return null; const s = this.shot, u = Math.min(1, this.t / this.dur), f = frame(s, u), d = Math.hypot(f.look.x - f.eye.x, f.look.z - f.eye.z), near = s.cast?.map(c => placeOf(c, u)).filter(p => Math.hypot(p.x - f.look.x, p.z - f.look.z) < 40);
