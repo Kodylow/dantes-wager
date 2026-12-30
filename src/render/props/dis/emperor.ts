@@ -7,9 +7,10 @@ import { coat, sculpture, wearFaces, wearHand, wearMen } from '../../guardians/e
 import { Arm, Hand } from '../../guardians/emperor/body-hand.ts';
 import { Heads } from '../../guardians/emperor/body-head.ts';
 import { facing, fog, hide, mesh, part, pic, piece, ramp, told, tri, tsl, V, type N, type Warp } from '../../guardians/emperor/body-kit.ts';
+import { torn } from './wounds.ts';
 import { Wings } from '../../guardians/emperor/body-wings.ts';
 
-const { abs, float, mix, vec2, vec3, vec4 } = tsl;
+const { abs, attribute, float, mix, vec2, vec3, vec4 } = tsl;
 /** The road up his arm: hide, cracked and corded, with black veins under it and the hair frozen flat along it; snow only where the wind leaves it, in the lee of the folds and down the hollows. All of it white, it was a ski slope, and Dante a hole in it. */
 function road() {
   return hide({ baked: true, white: 0.95, size: 0.8, bounce: 0.3, over: ({ c, rough, glow, p, w, white }) => {
@@ -19,6 +20,9 @@ function road() {
     const q = vec2(over, along).add(vec2(fog(p.xz.mul(0.033)).r, fog(p.xz.mul(0.029)).g).sub(0.5).mul(9)), vein = ramp(0.05, 0.004, abs(fog(q.mul(vec2(0.024, 0.0095))).r.sub(0.5))).max(ramp(0.022, 0.004, abs(fog(q.mul(vec2(0.052, 0.02)).add(0.4)).g.sub(0.5))).mul(0.7));
     skin.assign(mix(skin, vec3(0.022, 0.03, 0.045), vein.mul(0.7))); const hair = fog(vec2(q.x.mul(2.9), q.y.mul(0.23))).r.mul(0.4).add(fog(vec2(q.x.mul(7.1), q.y.mul(0.41))).g.mul(0.35)).add(fog(vec2(over.mul(0.83), along.mul(0.31))).b.mul(0.25)), fell = ramp(0.52, 0.68, fog(p.xz.mul(0.037).add(0.7)).r); skin.assign(mix(skin, vec3(0.03, 0.025, 0.025).mul(hair.mul(2.2)).add(vec3(0.06, 0.07, 0.085).mul(ramp(0.54, 0.74, hair))), fell.mul(0.85)));
     const k = bare.mul(white.mul(0.45).add(0.55)), rime = ramp(0.62, 0.9, fog(p.xz.mul(0.8)).g.add(b.mul(0.3))).mul(0.16); c.assign(mix(c.mul(mix(float(1), vec3(0.42, 0.48, 0.56), white)), mix(skin, vec3(0.4, 0.47, 0.54), rime), k)); rough.assign(mix(rough, mix(float(0.52), float(0.6), vein), k)); void glow;
+    // Where he is split (wounds.ts): dark flesh frozen in ropes, fat and sinew pale in it, and ice over all.
+    const raw = attribute('color', 'vec4').w.oneMinus().toVar(), rope = fog(vec2(over.mul(0.42).add(p.y.mul(0.13)), p.y.mul(0.06))).r.mul(0.55).add(fog(vec2(over.mul(1.7), p.y.mul(0.31))).g.mul(0.45)), fat = ramp(0.57, 0.66, rope), wet = b.mul(1.1).add(0.35), flesh = mix(mix(vec3(0.1, 0.018, 0.02), vec3(0.42, 0.085, 0.07), ramp(0.3, 0.6, rope)), vec3(0.6, 0.47, 0.4), fat.mul(0.6)).mul(wet), glaze = ramp(0.6, 0.78, fog(vec2(over.mul(0.21), p.y.mul(0.27))).g.add(a.mul(0.12))).mul(0.55), open = ramp(0.12, 0.6, raw);
+    c.assign(mix(c, mix(flesh, vec3(0.3, 0.4, 0.47), glaze), open)); rough.assign(mix(rough, float(0.34), open));
   } });
 }
 
@@ -33,8 +37,8 @@ export class Worn {
     const men = ['man-red', 'man-pale', 'man-black'].map(sculpture), faces = ['face-red', 'face-pale', 'face-black'].map(sculpture);
     this.ready = Promise.all([this.heads.ready.then(async () => { wearFaces(this.heads, await Promise.all(faces)); wearMen(this.heads, await Promise.all(men)); }), sculpture('hand').then(p => wearHand(this.hand, p, null)), Promise.all([piece('him'), sculpture('trunk')]).then(([[him], breast]) => {
       // Of the carving only what Dante climbs is kept: the laid arm, and the shoulder he stands on.
-      const p = part(him, q => q.x < -36 && q.y > -3 ? 'arm' : 'gone'), own: Warp = { turn: vec4(0, 0, 0, 1), put: (q: N) => q };
-      const chest = coat(breast, { warp: own, frost: 0.85, grain: 3.4, bounce: 0.34, grey: 0.25, tint: vec3(0.82, 0.86, 0.94) }); chest.side = DoubleSide; this.root.add(mesh(breast.geometry, chest, 'trunk'), mesh(p.arm, road(), 'laid'));
+      const p = part(him, q => q.y > -3 && (q.x < -36 || q.z > 45 && q.x < 0) ? 'arm' : 'gone'), own: Warp = { turn: vec4(0, 0, 0, 1), put: (q: N) => q };
+      const chest = coat(breast, { warp: own, frost: 0.85, grain: 3.4, bounce: 0.34, grey: 0.25, tint: vec3(0.82, 0.86, 0.94) }); chest.side = DoubleSide; this.root.add(mesh(breast.geometry, chest, 'trunk'), mesh(torn(p.arm), road(), 'laid'));
     })]);
   }
   /** `spread` 0 folded to 1 "opened wide apart" (34.72); `wind` what they stir up. */
