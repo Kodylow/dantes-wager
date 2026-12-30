@@ -1,0 +1,4 @@
+{
+ "sources": [{ "title": "Dante's hood and cloak", "author": "Inferno", "url": "tools/cloth", "licence": "ours" }],
+ "changes": "Cut from flat patterns, hung on his body by our own cloth simulation on a rented graphics card, and painted by our own code. The weave is drawn thread by thread in code."
+}

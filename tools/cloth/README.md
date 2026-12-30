@@ -1,0 +1,15 @@
+# Clothes that are pieces of their own
+Dante's hood and cloak are not part of his body. Each is cut from a flat pattern, hung on him, and moved in the game by its own simulation, so its folds are real ones.
+
+1. **Pattern and hanging**: `hood.py`, `cloak.py` say how the cloth is cut (all lengths in metres), where it is sewn and pinned, and where it starts. `drape.py` hangs it: coarse first, then every square in four, three times over, to a third of a millimetre. On a rented card all four steps take about a minute (`job.sh` in the bucket's `cloth/` folder); one step runs here in half a minute: `python3 hood.py <dir> 1`, and `hood.png` shows it on him.
+2. **To the game**: `python3 sew.py <dir> <dir of the hung cloth> x public/assets/cloth/hawk` makes the coarse grids, the finer skin with its rolled and worn hems (31,000 triangles, one draw), and three pictures: dye, creases, and roughness, gold and sign.
+3. **In the game**: `src/render/assets/drape.ts` moves the grids (no three.js in it, tested by `drape.test.ts`), `worn.ts` lays the skin over them on the card. The body is `body/<suit>-bare.glb`; which suits have clothes stands in `CLAD` in `index.ts`.
+4. **Look**: `node tools/cloth/see.mjs --at 300,330 --eye "0.9,1.6,3/-0.9,1.6,-1.5"` photographs him in the one fight of the Dark Wood.
+
+`<dir>` holds the body's arrays: `node arrays.mjs public/assets/body/hawk.glb <dir>/hawk-raw`.
+
+What was learnt
+- A cloak needs far more cloth than the space it fills (hem 2.3 m, cord 0.78 m gathered to 0.5 m). A slab with painted pleats never moves like wool.
+- More rounds for every finer step (8, 16, 40, 90), or the cloth stretches under its own weight and wool looks like silk.
+- The edge about his face must be cut to the length it is drawn along, or it ripples like cord.
+- The hood keeps the folds it was hung in and only sways; the cloak has the pattern's own lengths and makes new folds as he moves. So the cloak's picture of creases is faint, and nothing about its folds may be painted into its colour.
