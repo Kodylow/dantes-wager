@@ -42,7 +42,7 @@ const HANG = new Quaternion();
 
 /** Everything that makes one figure itself. Geometry is cached by `id` and shared. */
 export interface Def {
-  id: string; /** The sculpted body it wears when that has been loaded. Without it the one made here stands in. */ skin?: BodyId; /** What is his own among those who wear the same body. */ wear?: Wear; build?: Build; scale?: number; glow?: number; sculpt: (g: Geo, k: Skel) => void; /** What it carries besides, drawn here and kept when a sculpted body takes its place. */ gear?: (g: Geo) => void; cloth?: ClothSpec[]; caps?: (k: Skel) => Cap[];
+  id: string; /** The sculpted body it wears when that has been loaded. Without it the one made here stands in. */ skin?: BodyId; /** What is his own among those who wear the same body. */ wear?: Wear; /** 0 to 1: how black the fire has burnt a sculpted body. */ burnt?: number; build?: Build; scale?: number; glow?: number; sculpt: (g: Geo, k: Skel) => void; /** What it carries besides, drawn here and kept when a sculpted body takes its place. */ gear?: (g: Geo) => void; cloth?: ClothSpec[]; caps?: (k: Skel) => Cap[];
   stand?: Key; /** Used instead of `stand` whenever the scene asks for these. */ poses?: Partial<Record<PoseName, Key>>;
   /** Metres the body hovers (wind-borne souls) or sinks (souls set in tombs, mire or ice). */ lift?: number;
   wind?: T3; breath?: number; hunch?: number; feet?: boolean; lod?: number;
@@ -107,7 +107,7 @@ export class Actor {
   /** Bowstring: 0 slack, 1 at the cheek. */ draw = 0; /** The arrow has left the string. */ spent = false; private carry = { id: '', x: 0, y: 0, z: 0 }; private sink = 0; private limb = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, s: 1, rate: 5 })); private cph = 0;
   /** The sculpted body, if it wears one. */ skin: Skin | null = null; /** Seconds that go on while a body is held at contact, and how long it has been held: the game's own clock stops for it. */ private live = 0; private buzz = 0; private then = 0; private heading = '';
   constructor(d: Def, nth = 0) {
-    this.root.userData.dozes = true; this.def = d; const k = this.k = new Skel(d.build), s = this.w.s = d.scale ?? 1; this.look = look(d.glow ?? 0); if (d.wear) (this.look as SkinLook).wear = d.wear;
+    this.root.userData.dozes = true; this.def = d; const k = this.k = new Skel(d.build), s = this.w.s = d.scale ?? 1; this.look = look(d.glow ?? 0); if (d.wear) (this.look as SkinLook).wear = d.wear; if (d.burnt) (this.look as SkinLook).fire = -d.burnt;
     if (d.skin && ready(d.skin)) { const q = this.skin = new Skin(d.skin, k, this.look, d.brute ? s : 1, nth); this.foe.adds = true; this.body = q.mesh; this.inner.add(...k.bones, q.model); this.root.add(this.inner); /* The great one's body is made at its own size. */ this.root.scale.setScalar(this.rs = d.brute ? 1 : s); this.root.userData.glow = this.look.glow; this.root.userData.blade = q.swing; this.caps = new Caps([]); this.cloth = [];
       if (d.gear) { const key = `${d.id}|gear`; let g = geos.get(key); if (!g) { const b = new Geo(k); d.gear(b); geos.set(key, g = b.build()); } const m = new SkinnedMesh(g, bodyMaterial()); m.bind(k.skeleton, m.matrixWorld.identity()); m.castShadow = true; m.userData.look = this.look; m.boundingSphere = new Sphere(new Vector3(0, 1, 0), 3); this.inner.add(m); } return; }
     let g = geos.get(d.id); if (!g) { const b = new Geo(k); b.lod = d.lod ?? 1; d.sculpt(b, k); g = b.build(); geos.set(d.id, g); }
@@ -146,8 +146,9 @@ export class Actor {
     const fresh = this.wiping < 0; this.wiping = fresh ? 0 : this.wiping + dt; const dur = marksOf('hero/wipe')?.dur ?? 4.2; if (this.wiping >= dur) { this.wiping = -1; this.felled = 0; return null; } this.wet = 0; return { id: 'hero/wipe', t: this.wiping, dur, hits: [], fresh, still: false, struck: false };
   }
   private vow = 0; private wet = 0; private calm = 0;
+  /** Counted down since the floor last carried him along: nobody kneels on one that does. */ private sails = 0;
   private kneels(p: Player, st: string): boolean {
-    this.vow -= this.dt; this.wet -= this.dt; const still = st === 'ground' && Math.hypot(p.vel.x, p.vel.z) < 0.1 && this.fight <= 0 && !p.lock && !p.hand; this.calm = still ? this.calm + this.dt : 0; const down = this.way.kneel; if (HERO.foe.d < 14) { this.vow = 0; return false; } if (down && !still) { this.vow = 0; return false; } return still && (down || this.vow > 0 && this.calm > 0.9);
+    this.vow -= this.dt; this.wet -= this.dt; this.sails -= this.dt; const still = st === 'ground' && Math.hypot(p.vel.x, p.vel.z) < 0.1 && this.fight <= 0 && this.sails <= 0 && !p.lock && !p.hand; this.calm = still ? this.calm + this.dt : 0; const down = this.way.kneel; if (HERO.foe.d < 14) { this.vow = 0; return false; } if (down && !still) { this.vow = 0; return false; } return still && (down || this.vow > 0 && this.calm > 0.9);
   }
   /** How he holds himself. The sword comes up only for a foe within reach of it; otherwise it hangs at his side, and he goes at them walking or running tall, not stepping round them. */
   private kit(p: Player, armed: boolean, held: boolean, sp: number): Trip['kit'] {
@@ -226,7 +227,7 @@ export class Actor {
   /** Holds taken on something that moves go with it. */
   private follow(s: { id: string; c: { x: number; y: number; z: number } } | null | undefined) {
     const c = this.carry; this.ride = 0; if (!s) { c.id = ''; return; }
-    if (c.id === s.id) { const x = s.c.x - c.x, y = s.c.y - c.y, z = s.c.z - c.z; if ((x || y || z) && Math.hypot(x, y, z) < 1.5) { this.ride = y; for (const f of this.feet.f) { f.x += x; f.y += y; f.z += z; f.fx += x; f.fy += y; f.fz += z; } for (const l of this.limb) { l.x += x; l.y += y; l.z += z; l.fx += x; l.fy += y; l.fz += z; } this.cx += x; this.cy += y; this.cz += z; } }
+    if (c.id === s.id) { const x = s.c.x - c.x, y = s.c.y - c.y, z = s.c.z - c.z; if ((x || y || z) && Math.hypot(x, y, z) < 1.5) { this.ride = y; for (const f of this.feet.f) { f.x += x; f.y += y; f.z += z; f.fx += x; f.fy += y; f.fz += z; } for (const l of this.limb) { l.x += x; l.y += y; l.z += z; l.fx += x; l.fy += y; l.fz += z; } this.cx += x; this.cy += y; this.cz += z; this.skin?.borne(x, y, z); if (Math.hypot(x, z) > 1e-4) this.sails = 0.6; } }
     c.id = s.id; c.x = s.c.x; c.y = s.c.y; c.z = s.c.z;
   }
   private vel(x: number, z: number, dt: number) {

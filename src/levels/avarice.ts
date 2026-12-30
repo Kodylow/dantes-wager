@@ -154,17 +154,37 @@ arc(k, 50.5, t2.a1 - 0.5, 21.8, 0.8, 22.4, 4.8, { skin: 'masonry' });           
 face(k, 57.5, sh + 9, 28, 6, 5, 9); goArc(k, 'climb', 57.5, sh + 9, 28);
 face(k, 57.5, sh + 18, 34, 6, 5, 9, 'marble'); goArc(k, 'climb', 57.5, sh + 18, 34);
 const west = new Path(k, BOWL.ring[1], sh + 21); west.skin = 'marble';
-checkpoint(around(57.5, sh + 18, 34, 6), { do: 'heal' }, { do: 'objective', text: 'Break through the hoarders’ vaults' });
-west.seg(3.5, 6, 34); west.seg(0, 3.5, 39, { climb: true, d: 8, mode: 'climb' });
-const c1 = west.seg(0, 17, 34, { d: 13 });                                                        // first strongroom: take them from the wall
-arc(k, 51.1, c1.mid, 35, 16, 0.8, 1, { skin: 'masonry' });
-foe('keep', 'umbra', polar(57, c1.a0 + 4.5, 34), 0, { name: 'miser' }); foe('keep', 'umbra', polar(59, c1.mid + 4, 34), c1.mid * D + Math.PI / 2, { name: 'miser' });
-west.seg(0, 3.5, 39.5, { climb: true, d: 13, mode: 'climb' });
-checkpoint(around(57, west.a - 2, 39.5, 6));
-// The deep vault: up its tower, then down through the open roof into what they saved.
-west.seg(3, 4, 47, { climb: true, d: 5, mode: 'climb' });
-const lip = west.a, pit = west.seg(0, 21, 27, { d: 13, route: false }), inPit = polar(57, pit.a0 + 9, 27);
-arc(k, 51.1, pit.mid, 30, 20, 0.8, 3, { skin: 'marble' });
+checkpoint(around(57.5, sh + 18, 34, 6), { do: 'heal' }, { do: 'spawn', group: 'keep' }, { do: 'objective', text: 'Break through the hoarders’ vaults' });
+west.seg(3.5, 5, 34); west.seg(0, 3, 39, { climb: true, d: 13, mode: 'climb' });
+// First strongroom: one long floor that falls away before him in shallow worn steps, straight, so that a weight sent down it
+// keeps its road, goes off the end of it, and takes with it whoever stands in the way. He comes in above them (7.27).
+export const SLOPE = (() => { const len = 28, r = 56.3, half = Math.atan(len / 2 / r) / D, mid = west.a + half; return { len, mid, r, half, from: 35, fall: 0.14, n: 20, d: 13 }; })();
+/** A place on it: `s` metres down from its head, `x` metres out from its middle. */
+export const onSlope = (s: number, x = 0, up = 0): V3 => { const S = SLOPE, p = polar(S.r + x, S.mid), l = s - S.len / 2; return at(p.x + Math.cos(S.mid * D) * l, S.from - S.fall * Math.min(S.n - 1, Math.max(0, Math.floor(s / S.len * S.n))) + up, p.z - Math.sin(S.mid * D) * l); };
+for (let i = 0, w = SLOPE.len / SLOPE.n; i < SLOPE.n; i++) {
+  const p = onSlope((i + 0.5) * w), yaw = SLOPE.mid * D; k.slab(p.x, p.y, p.z, w, SLOPE.d, p.y - BOWL.shelf, { yaw, skin: 'marble' });
+  if (i % 4) continue; for (const x of [-1, 1]) { const q = onSlope((i + 2) * w, x * (SLOPE.d / 2 - 0.4)); k.slab(q.x, p.y + 1, q.z, 4 * w, 0.8, 1.4, { yaw, skin: 'masonry' }); }
+}
+// Two who will not let go of theirs, one below the other, and both of them below him.
+foe('keep', 'brute', onSlope(12, -2), SLOPE.mid * D + Math.PI / 2, { dormant: true, breed: 'roller' }); foe('keep', 'brute', onSlope(20, 3), SLOPE.mid * D + Math.PI / 2, { dormant: true, breed: 'roller' });
+for (const s of [4, 14, 26.4]) { const p = onSlope(s); k.go('run', p.x, p.y, p.z); }
+west.a = SLOPE.mid + SLOPE.half;
+// Past its end hangs a floor on a rope, with one of their weights at the other end. Cut it, and the weight goes down and he
+// goes up. They haul it up again, and it falls again, "for evermore" (7.55-56): so nobody is ever left below.
+export const HOIST = { a: west.a + 5.6 / 57 / D, r: 57, low: 32.4, rise: 14.6, w: 5, d: 7, out: 66.5, size: 3.3, beam: 54 };
+{
+  const H = HOIST, p = polar(H.r, H.a), q = polar(H.out, H.a), how = { mode: 'pingpong', speed: 7, pause: 3.5, phase: 3.2, off: true } as const;
+  const lift = k.mover(k.slab(p.x, H.low, p.z, H.w, H.d, 0.8, { yaw: H.a * D, skin: 'bark', id: 'hoist-floor' }), [at(0, 0, 0), at(0, H.rise, 0)], { ...how, id: 'hoist' });
+  k.mover(k.slab(q.x, H.low + H.rise + H.size, q.z, H.size, H.size, H.size, { yaw: H.a * D, skin: 'weight', hidden: true, id: 'hoist-stone' }), [at(0, 0, 0), at(0, -H.rise, 0)], { ...how, id: 'ram-hoist' });
+  arc(k, 62.6, H.a, H.beam - 0.9, 2, 2, H.beam - 0.9 - BOWL.shelf, { skin: 'masonry' }); arc(k, 61.8, H.a, H.beam, 1, 12.4, 0.9, { skin: 'bark' }); // the mast and the arm it hangs from
+  triggers.push({ id: 'cut', zone: zone(p.x, H.low + 1, p.z, 3.4, 2, 3.4), interact: 'Cut the rope', actions: [{ do: 'switch', id: 'hoist', on: true }, { do: 'switch', id: 'ram-hoist', on: true }] });
+  k.go('interact', p.x, H.low, p.z); k.ride(lift, 1); west.a = H.a + (H.w / 2) / 57 / D;
+}
+// The deep vault: from the head of the rope down through the open roof into what they saved.
+west.seg(0.5, 4, 47, { climb: true, d: 5, mode: 'run' });
+checkpoint(around(57, west.a - 2, 47, 5));
+const lip = west.a, pit = west.seg(0, 20, 27, { d: 13, route: false }), inPit = polar(57, pit.a0 + 9, 27);
+arc(k, 51.1, pit.mid, 30, 19, 0.8, 3, { skin: 'marble' });
 export const PIT = inPit; k.go('leap', inPit.x, inPit.y, inPit.z, 5);
 foe('deep', 'umbra', polar(54, pit.a0 + 12, 27), pit.mid * D - Math.PI / 2, { dormant: true }); foe('deep', 'umbra', polar(59, pit.a0 + 14, 27), pit.mid * D - Math.PI / 2, { dormant: true });
 // Gold to the knee over the outer half. The bare strip along the inner wall is the quick way.
@@ -179,10 +199,12 @@ for (const [i, y] of [[0, 39.6], [1, 40.2]] as const) {
   arc(k, 57, m, y - 2.4, 1.4, 13, 1.6, { skin: 'bark' });
   k.ride(k.mover(box, [at(0, 0, 0), at(c.x - a.x, 0, c.z - a.z), at(q.x - a.x, 0, q.z - a.z)], { speed: 3, phase: 0.5, pause: 0.5 }), 1, 2.2); west.a += 7 / 57 / D;
 }
-west.seg(3, 5, 41);
-const c2 = west.seg(4, 22, 40, { d: 13 });                                                        // second strongroom
-arc(k, 51.1, c2.mid, 41, 21, 0.8, 1, { skin: 'masonry' });
+west.seg(3, 3, 41);
+const c2 = west.seg(4, 21.5, 40, { d: 13 });                                                        // second strongroom
+arc(k, 51.1, c2.mid, 41, 20.5, 0.8, 1, { skin: 'masonry' });
 foe('vault', 'brute', polar(57, c2.mid + 5, 40), c2.mid * D - Math.PI / 2, { dormant: true });
+// One from the other side has got in to the hoard, and throws it about: what a hoarder hates most (7.30).
+foe('vault', 'umbra', polar(60, c2.mid + 8.5, 40), c2.mid * D - Math.PI / 2, { dormant: true, breed: 'squanderer' });
 checkpoint(around(57, c2.a0 + 7.6, 40, 15), { do: 'heal' }, { do: 'spawn', group: 'vault' }, { do: 'objective', text: 'Bring down the keeper. The last weight waits on him' });
 // The rule turned over: no hold on this wall, and the weight that has been trying to kill you is the only step up.
 {                                                                                                 // it stops a stride short, so nobody is pinned
@@ -196,9 +218,8 @@ triggers.push({ id: 'last-room', cleared: 'vault', actions: [{ do: 'heal' }, { d
 // --- 7. Along the top, over the gate. Quiet, and the way up to the secret. -----------------------------------------
 const j = west.a + 3;
 face(k, 62, j, 52, 5, 5, 8); goArc(k, 'climb', 62, j, 52);
-const top = new Path(k, BOWL.ring[2], j + 3);
+const top = new Path(k, BOWL.ring[2], 352.47 - 3.5 / 68 / D);
 checkpoint(around(62, j, 52, 6), { do: 'heal' }, { do: 'objective', text: 'Follow the high road' });
-while (top.a < 346) { top.seg(4, 6, 52 + (top.a % 3) * 0.3); if (top.a < 346) top.seg(4.5, 3, 53, { d: 3 }); }
 const bridge = top.seg(3.5, 34, 52, { h: 2 });                                                     // straight over the brink you dived from
 top.vault(bridge, 6); top.vault(bridge, 28);
 top.seg(4.5, 5, 53); top.seg(5, 4, 52.2, { r: 66.5 }); top.seg(4.5, 6, 53);
@@ -247,6 +268,8 @@ triggers.push({ id: 'clerks', zone: zone(CLERKS.x, CLERKS.y + 1, CLERKS.z, 3.8, 
 k.ride(cars[0], 5, 1.6);
 for (const x of [-20.5, 20.5]) k.slab(x, 100, -202, 3, 192, 100, { skin: 'none' });
 const SHORE = at(0, 20, -190); k.slab(0, 20, -213, 40, 57.4, 6, { skin: 'earth' }); k.go('run', SHORE.x, SHORE.y, SHORE.z);
+// Whoever missed the seat, or would go up again, can climb here and step onto the next as it comes down.
+for (const s of [-1, 1]) k.slab(s * 4.6, 24.7, -185.2, 2.4, 2.4, 9, { climb: true, skin: 'masonry' });
 // What went over the edge of the bowl ended here, and dammed the spring. Three weights, freed in any order, clear it.
 export const DAM = -236.6;
 for (const s of [-1, 1]) { k.slab(s * 12.2, 38, DAM - 2, 15.4, 6, 20, { skin: 'masonry' }); k.slab(s * 12.2, 38, DAM - 23, 15.4, 36, 40); }
@@ -275,8 +298,8 @@ triggers.push({ id: 'locked', zone: zone(0, 21.5, -202.5, 10, 3, 10.5), actions:
 strike('ram-struck', 'struck', second, 'dam1');
 /** The three ways to go, so that the tests can take them in every order. */
 export const YARD: RoutePoint[][] = [
-  [{ mode: 'run', p: at(9, 20, -198) }, { mode: 'fight', p: at(12, 20, -205) }, { mode: 'interact', p: at(14, 20, -210.4) }, { mode: 'wait', p: at(14, 20, -210.4), until: 'burst-ram-east' }],
-  [{ mode: 'run', p: at(-3.6, 20, -194) }, { mode: 'climb', p: at(-3.6, 24.5, -196.9) }, { mode: 'fight', p: at(-3.6, 20, -200) }, { mode: 'interact', p: at(0, 20, -201.5) }, { mode: 'wait', p: at(0, 20, -200), until: 'burst-ram-struck' }, { mode: 'run', p: at(0, 20, -210) }],
+  [{ mode: 'run', p: at(9, 20, -198) }, { mode: 'fight', p: at(12, 20, -205) }, { mode: 'interact', p: at(14, 20, -210.4) }, { mode: 'wait', p: at(14, 20, -210.4), until: 'burst-ram-east' }, { mode: 'run', p: at(8.5, 20, -207) }, { mode: 'run', p: at(8, 20, -195) }], // back round the vault
+  [{ mode: 'run', p: at(-3.6, 20, -194) }, { mode: 'climb', p: at(-3.6, 24.5, -196.9) }, { mode: 'fight', p: at(-3.6, 20, -200) }, { mode: 'interact', p: at(0, 20, -201.5) }, { mode: 'wait', p: at(0, 20, -200), until: 'burst-ram-struck' }, { mode: 'run', p: at(0, 20, -211) }, { mode: 'run', p: at(-8, 20, -211.5) }, { mode: 'run', p: at(-8, 20, -195) }], // out by the end that burst, and round the vault
   [{ mode: 'run', p: at(-10, 20, -196.5) }, { mode: 'climb', p: at(-13, 25, -202) }, { mode: 'climb', p: at(-13, 31, -206) }, { mode: 'fight', p: at(-13, 31, -206) }, { mode: 'interact', p: at(-13, 31, -206.6) }, { mode: 'wait', p: at(-13, 31, -206.6), until: 'burst-ram-high' }, { mode: 'run', p: at(-13, 25, -202) }, { mode: 'run', p: at(-13, 20, -196.5) }, { mode: 'run', p: at(-9, 20, -199) }, { mode: 'run', p: at(-9, 20, -216) }],
 ];
 k.route.push(...YARD.flat());
@@ -295,9 +318,10 @@ triggers.push(
 const S = 66;
 arc(k, 73.5, 3, 59, 4, 4, 9, { climb: true, skin: 'masonry' });                                  // leap out from the bridge
 arc(k, 73.5, -2, 66, 3.4, 3.4, 9, { climb: true, skin: 'masonry' });
-k.slab(-10.6, S + 1, 71.5, 2.2, 2.2, 1.4, { skin: 'bark' });
-k.tower(-16, 62, 70, 3, 3, 15); k.slab(-16, 77, 64, 5, 5, 1.6);
-export const BACK = polar(68, 355.5, 52), SECRET = at(-16, 77, 63);
+k.slab(-7.8, S + 1, 71.5, 2.2, 2.2, 1.4, { skin: 'bark' });
+k.tower(-14.6, 62, 70, 5.8, 3, 15); k.slab(-13.7, 77, 64, 6, 5, 1.6); // both grow out of the cliff
+k.slab(-20.5, 100, 68.5, 7, 10, 40, { skin: 'none' });                                             // the cliff itself, so that the eye stays out of it
+export const BACK = polar(68, 355.5, 52), SECRET = at(-13.2, 77, 63);
 triggers.push({ id: 'secret', zone: zone(SECRET.x, 78, 64.4, 5, 4, 5), interact: 'Look for a face you know', actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'avarice-secret' }] });
 
 // The bowl, the cliffs and the floor under them are drawn by props; these boxes keep only their collision.
@@ -307,15 +331,15 @@ export const STONE = k.solids.filter(s => !s.hidden && !k.movers.some(m => m.sol
 for (const s of k.solids) if (STONE.some(q => q.id === s.id)) s.hidden = true;
 
 // --- Set dressing anchors. The props build themselves round these. -------------------------------------------------
-k.prop('avarice-bowl', 0, 0, 0); k.prop('avarice-rollers', 0, 0, 0); k.prop('avarice-hoarders', 0, 0, 0); k.prop('avarice-purses', 0, 0, 0); k.prop('avarice-wheel', 0, WHEEL.y, WHEEL.z); k.prop('avarice-crowds', 0, 0, 0); k.prop('avarice-gate', 0, PY, 84); k.prop('avarice-plutus', 0, PY, 88);
+k.prop('avarice-bowl', 0, 0, 0); k.prop('avarice-rollers', 0, 0, 0); k.prop('avarice-hoist', 0, 0, 0); k.prop('avarice-hoarders', 0, 0, 0); k.prop('avarice-purses', 0, 0, 0); k.prop('avarice-wheel', 0, WHEEL.y, WHEEL.z); k.prop('avarice-crowds', 0, 0, 0); k.prop('avarice-gate', 0, PY, 84); k.prop('avarice-plutus', 0, PY, 88);
 k.prop('avarice-heap', LAND.x, 0, LAND.z); k.prop('avarice-heap', PIT.x, PIT.y, PIT.z, 0, 0.6); k.prop('avarice-drift', 0, 0, 0); k.prop('avarice-beacon', polar(36.6, 28.5).x, 17, polar(36.6, 28.5).z); k.prop('avarice-beacon', -7.6, 57, 161.5); k.prop('avarice-beacon', 5.6, 73, -112.5); k.prop('avarice-litter', 0, 0, 0); k.prop('avarice-spring', 0, 73, -112); k.prop('avarice-shade', SECRET.x, SECRET.y, SECRET.z); k.prop('avarice-clerks', CLERKS.x + 0.9, CLERKS.y, CLERKS.z); k.prop('avarice-beacon', CLERKS.x + 1.4, CLERKS.y, CLERKS.z - 3); k.prop('avarice-high-wheel', HIGH.x, HIGH.y, HIGH.z); k.prop('avarice-wreck', 0, 0, 0);
 
 // Pyres that nobody can reach: in the hoard round the floor, and along the ledge under the rim. They light the stone, and are baked into it.
 for (let i = 0; i < 8; i++) { const q = polar(45, i * 45 + 14, -12), t = polar(78, 40 + i * 40, BOWL.terrace); k.prop('avarice-pyre', q.x, q.y, q.z, 0, 2); k.prop('avarice-pyre', t.x, t.y, t.z, 0, 1.6); }
-export const MARKS = { t1: t1.mid, t2: t2.mid, shaft: sh, c1: c1.mid, pit: pit.mid, c2: c2.mid, join: j, bridge: bridge.mid, rest: rest.mid, wedge: wedge.mid };
+export const MARKS = { t1: t1.mid, t2: t2.mid, shaft: sh, c1: SLOPE.mid, pit: pit.mid, c2: c2.mid, join: j, bridge: bridge.mid, rest: rest.mid, wedge: wedge.mid };
 export default level(k, {
   id: 'avarice', rivals: NOW_AND_THEN, title: 'The Great Weights', canto: 'Canto VII', spawn: at(0, 64, START), yaw: 0, killY: -9,
   mood: { sky: 0x28303c, fog: 0x232a34, fogDensity: 0.0042, key: 0xb4ccff, sun: 5.2, keyDir: at(0.55, 0.72, -0.42), ambient: 0x4a5a72, accent: 0x94602f, weather: 'ash' },
-  leaps: [{ zone: { ...around(57, lip - 1.5, 47, 5), h: at(2.6, 1.6, 2.6) }, to: PIT }, { zone: zone(-13.9, 78, 64, 1.6, 3, 5), to: BACK }, { zone: zone(0, GY + 1, 62.2, 9, 3, 3.6), to: LAND }, { zone: zone(CLERKS.x, CLERKS.y + 1, CLERKS.z - 2.8, 3.8, 3, 1.7), to: at(9, 20, -191) }],
+  leaps: [{ zone: { ...around(57, lip - 1.5, 47, 5), h: at(2.6, 1.6, 2.6) }, to: PIT }, { zone: zone(-11.1, 78, 64, 1.6, 3, 5), to: BACK }, { zone: zone(0, GY + 1, 62.2, 9, 3, 3.6), to: LAND }, { zone: zone(CLERKS.x, CLERKS.y + 1, CLERKS.z - 2.8, 3.8, 3, 1.7), to: at(9, 20, -191) }],
   enemies, triggers, strikes,
 });

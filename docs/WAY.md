@@ -36,7 +36,7 @@ Kody could not tell where and when one could be made (30 December). So the world
 
 ## Climbs
 
-Every wall that can be climbed bears the same sign in every circle: pale prints of the hands that went up before him, left and right, up to the lip (`src/render/fx/hands.ts`). They are laid at load from `climb: true`, so a level adds nothing, and a wall that crumbles takes its prints with it. Soot round each keeps it plain on pale stone; from afar it is drawn larger; those within his reach take the light. A level has 14,000 at the most, and the walls by the way are served first. A wall that moves has none.
+Every wall that can be climbed bears the same sign in every circle: pale prints of the hands that went up before him, left and right, up to the lip (`src/render/fx/hands.ts`). One to three trails to a wall, each as one man climbed it, with bare wall between; they are fainter at middle distance. They are laid at load from `climb: true`, so a level adds nothing, and a wall that crumbles takes its prints with it. Soot round each keeps it plain on pale stone; from afar it is drawn larger; those within his reach take the light. A level has 14,000 at the most, and the walls by the way are served first. A wall that moves has none.
 
 - `src/render/fx/hands.test.ts`: every climb of every way is signed.
 - `node tools/way/climbs.mjs <level> --climb 0,3 --far 12` photographs a climb from so far off, `--gap 0,1` the open gaps between two footings.

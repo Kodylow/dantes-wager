@@ -2,6 +2,7 @@ import type { Cast, Line, Pose, Scene, Shot } from './types.ts';
 import type { V3 } from '../sim/types.ts';
 import { carried } from '../render/cine/beats.ts';
 import { MID, SEA, WEST as SHIFT } from '../levels/styx.ts';
+import { looks, over } from './frame.ts';
 import { refused } from './styx/refused.ts';
 
 const v = (x: number, y: number, z: number): V3 => ({ x, y, z });
@@ -10,59 +11,97 @@ const on = (who: string, x: number, y: number, z: number, yaw: number, pose: Pos
 /** Yaw that faces along (dx, dz). */
 const face = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 /** The same shots further down the lake, for scenes that happen where the boat stops and on the far shore. */
-const down = (m: number, shots: Shot[], w = 0): Shot[] => { const q = (p: V3) => v(p.x - w, p.y, p.z - m); return shots.map(s => ({ ...s, from: q(s.from), to: s.to && q(s.to), look: q(s.look), lookTo: s.lookTo && q(s.lookTo), film: s.film?.beats ? { ...s.film, beats: s.film.beats.map(b => carried(b, -w, -m)) } : s.film, cast: s.cast?.map(c => ({ ...c, p: q(c.p), to: c.to && q(c.to) })) })); };
+const down = (m: number, shots: Shot[], w = 0): Shot[] => {
+  const q = (p: V3) => v(p.x - w, p.y, p.z - m), eyes = <T extends { eyes?: Cast['eyes'] | null }>(o: T): T => o.eyes && typeof o.eyes === 'object' ? { ...o, eyes: q(o.eyes) } : o;
+  return shots.map(s => ({ ...s, from: q(s.from), to: s.to && q(s.to), look: q(s.look), lookTo: s.lookTo && q(s.lookTo),
+    film: s.film && { ...s.film, focus: s.film.focus && typeof s.film.focus === 'object' ? q(s.film.focus) : s.film.focus, beats: s.film.beats?.map(b => carried(b, -w, -m)) },
+    cast: s.cast?.map(c => ({ ...eyes(c), p: q(c.p), to: c.to && q(c.to), then: c.then?.map(a => ({ ...eyes(a), ...(a.to ? { to: q(a.to) } : {}) })) })) }));
+};
 /** The gate of Dis: when it begins to go, and when both leaves strike the wall behind them. */
 const WEST = face(-1, 0), SOUTH = face(0, 1), NORTH = 0;
+
+/** Where the head of whoever stands there is. */
+const head = (p: V3) => v(p.x, p.y + 1.62, p.z);
+/** The red of the city on a face, from over the water. */
+const CITY = { colour: 0xff9a6a, power: 5 };
 
 /** Things that move inside a shot but are not people (the boat, the gate, the crowd on the wall, the one who walks on
  *  the water) are driven from `src/render/props/styx/` by scene id and shot index. Keep the order in step with it. */
 const brow = [on('dante', 3, 38, -10.6, NORTH), on('virgil', 5.1, 38, -10.4, NORTH)];
 const fen: Shot[] = [
-  { dur: 8, from: v(4, 42.5, 3), to: v(4, 40.4, -4.5), look: v(6, 22, -60), lookTo: v(8, 14, -90), fov: 50, cast: brow, line: say('dante', 7, 106, 106, 'A marsh it makes, which has the name of Styx,') },
-  { dur: 8, from: v(-1, 1.9, -50), to: v(-3.5, 1.5, -53.5), look: v(-13, 0.9, -62), fov: 40, line: say('dante', 7, 112, 113, 'They smote each other not alone with hands, But with the head and with the breast and feet,') },
-  { dur: 7, from: v(8.8, 40.3, -4.6), to: v(8, 40, -5.2), look: v(3.6, 38.9, -12), fov: 38, cast: brow, line: say('virgil', 7, 115, 116, 'Son, thou now beholdest The souls of those whom anger overcame;') },
+  ...over(say('dante', 7, 106, 106, 'A marsh it makes, which has the name of Styx,'),
+    { dur: 3.8, cue: [0, 0.6], from: v(4, 42.5, 3), to: v(4, 40.8, -3.4), look: v(6, 22, -60), lookTo: v(7.4, 16, -80), fov: 50, cast: brow },
+    { ...looks('dante', v(3, 38, -10.6), NORTH, v(6, 30, -60), -28, 3), cue: [0.6, 0.99] }),
+  { dur: 6, cue: [1, 1.99], from: v(-5, 1.5, -54), to: v(-6.6, 1.3, -56), look: v(-13, 0.9, -62), fov: 34, line: say('dante', 7, 112, 113, 'They smote each other not alone with hands, But with the head and with the breast and feet,') },
+  ...over(say('virgil', 7, 115, 116, 'Son, thou now beholdest The souls of those whom anger overcame;'),
+    { ...looks('virgil', v(5.1, 38, -10.4), 0.8, head(v(3, 38, -10.6)), -34, 2.8), cue: [2, 2.5] },
+    { ...looks('dante', v(3, 38, -10.6), NORTH, v(-4, 32, -50), 30, 2.8, { h: 0.36 }), cue: [2.5, 2.99] }),
 ];
 
 const hold = [on('dante', 29.3, -5.2, -119.5, NORTH), on('virgil', 31.2, -5.2, -120.3, face(-1, -0.6))];
 const sullen: Shot[] = [
-  { dur: 8, from: v(27, -2.6, -110.5), to: v(28, -3.1, -112.5), look: v(30.4, -4.2, -121), fov: 44, cast: hold, line: say('virgil', 7, 118, 119, 'Beneath the water people are who sigh And make this water bubble at the surface,') },
-  { dur: 9, from: v(53, -7, -101), to: v(54.6, -7.2, -103), look: v(63, -9, -112), fov: 46, line: say('the sullen', 7, 121, 122, 'We sullen were In the sweet air, which by the sun is gladdened,') },
-  { dur: 9, from: v(59.2, -8, -104.8), to: v(59.6, -7.9, -105.6), look: v(61, -8.4, -109), lookTo: v(61.2, -7.5, -109), fov: 46, line: say('the sullen', 7, 123, 124, 'Bearing within ourselves the sluggish reek; Now we are sullen in this sable mire.') },
-  { dur: 6, from: v(32.5, -3.3, -115.5), to: v(32.2, -3.4, -116), look: v(29.8, -4, -121), fov: 42, cast: [...hold], line: say('virgil', 7, 126, 126, 'For with unbroken words they cannot say it.') },
+  ...over(say('virgil', 7, 118, 119, 'Beneath the water people are who sigh And make this water bubble at the surface,'),
+    { dur: 3.4, cue: [0, 0.5], from: v(27.6, -2.8, -111.5), to: v(28.2, -3.1, -112.5), look: v(30.4, -4, -121), fov: 38, cast: hold },
+    { ...looks('virgil', v(31.2, -5.05, -120.3), 1.2, head(v(29.3, -5.05, -119.5)), 32, 3.2, { colour: 0xb8e0c8 }), cue: [0.5, 0.99] }),
+  { dur: 7.5, cue: [1, 1.99], from: v(53.6, -7, -102), to: v(55, -7.2, -103.6), look: v(63, -9, -112), fov: 40, line: say('the sullen', 7, 121, 122, 'We sullen were In the sweet air, which by the sun is gladdened,') },
+  { dur: 7.5, cue: [2, 2.99], from: v(59.2, -8, -104.8), to: v(59.6, -7.9, -105.6), look: v(61, -8.4, -109), lookTo: v(61.2, -7.5, -109), fov: 42, line: say('the sullen', 7, 123, 124, 'Bearing within ourselves the sluggish reek; Now we are sullen in this sable mire.') },
+  ...over(say('virgil', 7, 126, 126, 'For with unbroken words they cannot say it.'),
+    { ...looks('dante', v(29.3, -5.05, -119.5), NORTH, v(30.4, -4.4, -124), 28, 3.2, { h: 0.36, colour: 0xb8e0c8 }), cue: [3, 3.6] },
+    { dur: 2.8, cue: [3.6, 3.99], from: v(32.5, -3.3, -115.5), to: v(32.4, -3.2, -115), look: v(29.8, -4, -121), fov: 42, cast: hold }),
 ];
 
 const crown = [on('dante', 11.2, 34, -213.6, NORTH), on('virgil', 12.9, 34, -212.6, NORTH)];
 const phlegyas: Shot[] = [
-  { dur: 8, from: v(21, 37.4, -198), to: v(19.6, 37.2, -199.5), look: v(-14, 31, -246), fov: 48, cast: [on('dante', 10.6, 34, -207, face(-1, -1)), on('virgil', 12.4, 34, -208, face(-1, -1), 'point')], line: say('dante', 8, 4, 5, 'By reason of two flamelets we saw placed there, And from afar another answer them,') },
-  { dur: 7, from: v(1, 2.8, -224), to: v(2, 3, -225), look: v(70, 1.5, -256), lookTo: v(15, 1.8, -237), fov: 42, line: say('dante', 8, 13, 14, 'Cord never shot an arrow from itself That sped away athwart the air so swift,') },
-  { dur: 5, from: v(9.8, 2.9, -230.6), to: v(10.1, 2.9, -229.8), look: v(12.2, 3.2, -225), fov: 36, line: say('phlegyas', 8, 18, 18, 'Now art thou arrived, fell soul?') },
-  { dur: 7, from: v(14.6, 37.4, -207.6), to: v(14, 37, -208.4), look: v(11.6, 30, -226), fov: 42, cast: crown, line: say('virgil', 8, 19, 20, 'Phlegyas, Phlegyas, thou criest out in vain For this once,') },
+  ...over(say('dante', 8, 4, 5, 'By reason of two flamelets we saw placed there, And from afar another answer them,'),
+    { dur: 3.8, cue: [0, 0.6], from: v(20, 37.4, -199), to: v(19, 37.2, -200), look: v(-10, 32, -240), fov: 44, cast: [on('dante', 10.6, 34, -207, face(-1, -1)), on('virgil', 12.4, 34, -208, face(-1, -1), 'point')] },
+    { ...looks('dante', v(10.6, 34, -207), face(-1, -1), v(-14, 31, -246), 28, 3, { colour: 0xffb27a, power: 5 }), cue: [0.6, 0.99] }),
+  { dur: 6, cue: [1, 1.99], from: v(1, 2.8, -224), to: v(2, 3, -225), look: v(70, 1.5, -256), lookTo: v(15, 1.8, -237), fov: 42, line: say('dante', 8, 13, 14, 'Cord never shot an arrow from itself That sped away athwart the air so swift,') },
+  { dur: 4, cue: [2, 2.99], from: v(9.8, 2.9, -230.6), to: v(10.1, 2.9, -229.8), look: v(12.2, 3.6, -225), fov: 26, line: say('phlegyas', 8, 18, 18, 'Now art thou arrived, fell soul?') },
+  ...over(say('virgil', 8, 19, 20, 'Phlegyas, Phlegyas, thou criest out in vain For this once,'),
+    { ...looks('virgil', v(12.9, 34, -212.6), NORTH, v(11.6, 31, -226), 28, 3, { colour: 0xffb27a, power: 16 }), cue: [3, 3.5] },
+    { dur: 3.4, cue: [3.5, 3.99], from: v(14.6, 37.4, -207.6), to: v(14, 37, -208.4), look: v(11.6, 30, -226), fov: 42, cast: crown }),
 ];
 
 const D = on('dante', 10.6, 1.2, -238, WEST), V = on('virgil', 12.4, 1.2, -236.6, WEST);
+/** The one full of mire, when he has hold of the boat. */
+const MIRED = v(6.6, 2.7, -237.3);
 const argenti: Shot[] = [
-  { dur: 8, from: v(29, 5.4, -229), to: v(26, 4.6, -231), look: v(9, 1.6, -241), fov: 44, cast: [D, V], line: say('dante', 8, 31, 32, 'While we were running through the dead canal, Uprose in front of me one full of mire,') },
-  { dur: 6, from: v(13.6, 4.3, -240.4), to: v(13, 4.1, -240), look: v(6.4, 2.5, -237.4), fov: 40, cast: [D, V], line: say('argenti', 8, 33, 33, 'Who ’rt thou that comest ere the hour?') },
-  { dur: 7, from: v(1.4, 4.4, -240.6), to: v(2, 4.3, -240), look: v(9.6, 2.5, -237.4), fov: 38, cast: [D, V], line: say('dante', 8, 37, 38, 'With weeping and with wailing, Thou spirit maledict, do thou remain;') },
-  { dur: 5, from: v(13.4, 4, -233.8), to: v(12.8, 3.9, -234), look: v(6.6, 2.4, -238), fov: 38, cast: [on('dante', 10.9, 1.2, -238.6, WEST), on('virgil', 10.4, 1.2, -237.2, WEST, 'reach', v(8.7, 1.2, -237.6))], line: say('virgil', 8, 42, 42, 'Away there with the other dogs!') },
-  { dur: 8, from: v(15.6, 3.1, -233.2), to: v(15, 3, -233.8), look: v(10.4, 2.3, -238), fov: 34, cast: [on('dante', 10.3, 1.2, -238, face(0.7, 0.4), 'embrace'), on('virgil', 11, 1.2, -237.6, face(-0.7, -0.4), 'embrace')], line: say('virgil', 8, 44, 45, 'Disdainful soul, Blessed be she who bore thee in her bosom.') },
-  { dur: 7, from: v(1, 3, -226), to: v(0, 2.8, -225), look: v(-8, 0.2, -219.5), fov: 38, line: say('dante', 8, 58, 59, 'A little after that, I saw such havoc Made of him by the people of the mire,') },
+  ...over(say('dante', 8, 31, 32, 'While we were running through the dead canal, Uprose in front of me one full of mire,'),
+    { dur: 3.6, cue: [0, 0.5], from: v(27, 5, -230), to: v(25, 4.5, -231.6), look: v(9, 1.6, -241), fov: 40, cast: [D, V] },
+    { ...looks('dante', v(10.6, 1.2, -238), WEST, v(0, 2.2, -240), -28, 3, CITY), cue: [0.5, 0.99] }),
+  { dur: 4.6, cue: [1.1, 1.99], from: v(9.9, 3.8, -239.4), to: v(9.4, 3.5, -239), look: v(6.5, 2.5, -237.4), fov: 32, cast: [D, V], line: say('argenti', 8, 33, 33, 'Who ’rt thou that comest ere the hour?') },
+  ...over(say('dante', 8, 37, 38, 'With weeping and with wailing, Thou spirit maledict, do thou remain;'),
+    { ...looks('dante', v(10.6, 1.2, -238), WEST, MIRED, -30, 3.4, { ...CITY, h: 0.36, push: 0.14 }), cue: [2, 2.5] },
+    { dur: 2.8, cue: [2.5, 2.99], from: v(9.4, 3.2, -238.9), to: v(9, 3.1, -238.7), look: v(6.5, 2.5, -237.2), fov: 32 }),
+  { dur: 4.4, cue: [3, 3.99], from: v(13.4, 4, -233.8), to: v(12.8, 3.9, -234), look: v(6.6, 2.4, -238), fov: 34, cast: [on('dante', 10.9, 1.2, -238.6, WEST), on('virgil', 10.4, 1.2, -237.2, WEST, 'reach', v(8.7, 1.2, -237.6))], line: say('virgil', 8, 42, 42, 'Away there with the other dogs!') },
+  ...over(say('virgil', 8, 44, 45, 'Disdainful soul, Blessed be she who bore thee in her bosom.'),
+    { dur: 3.4, cue: [4, 4.5], from: v(13.6, 3, -242.4), to: v(13.4, 3, -242), look: v(10.6, 2.4, -237.8), fov: 30, cast: [on('dante', 10.3, 1.2, -238, face(0.7, 0.4), 'embrace'), on('virgil', 11, 1.2, -237.6, face(-0.7, -0.4), 'embrace')] },
+    { dur: 3.6, cue: [4.5, 4.99], from: v(12.9, 3, -241.2), to: v(12.7, 3, -240.9), look: v(10.62, 2.75, -237.8), fov: 15, cast: [on('dante', 10.3, 1.2, -238, face(0.7, 0.4), 'embrace'), on('virgil', 11, 1.2, -237.6, face(-0.7, -0.4), 'embrace')] }),
+  { dur: 6, cue: [5, 5.99], from: v(0, 2.8, -225), to: v(-1.4, 2.4, -224), look: v(-8, 0.4, -219.8), fov: 34, line: say('dante', 8, 58, 59, 'A little after that, I saw such havoc Made of him by the people of the mire,') },
 ];
 
 const hymn: Shot[] = [
-  { dur: 7, from: v(117.6, 7.6, -162.6), to: v(118, 7.2, -161.8), look: v(122.4, 5, -156), fov: 40, line: say('virgil', 7, 125, 125, 'This hymn do they keep gurgling in their throats,') },
-  { dur: 7, from: v(126.4, 5.1, -160.6), to: v(126, 5.5, -160.2), look: v(121.6, 5, -157.4), fov: 38, cast: [on('dante', 120.6, 4.4, -159.6, face(1.8, 2.8)), on('virgil', 119.8, 4.4, -158, face(2.8, 1.4))], line: say('dante', 7, 129, 129, 'With eyes turned unto those who gorge the mire;') },
+  { dur: 5.5, from: v(118.6, 7, -161.6), to: v(119, 6.6, -160.8), look: v(122.4, 5, -156), fov: 36, line: say('virgil', 7, 125, 125, 'This hymn do they keep gurgling in their throats,') },
+  ...over(say('dante', 7, 129, 129, 'With eyes turned unto those who gorge the mire;'),
+    { ...looks('dante', v(120.6, 4.4, -159.6), face(1.8, 2.8), v(122.6, 5.4, -156), 30, 3), cue: [1, 1.5] },
+    { dur: 3, cue: [1.5, 1.99], from: v(126.4, 5.1, -160.6), to: v(126, 5.5, -160.2), look: v(121.6, 5, -157.4), fov: 38, cast: [on('dante', 120.6, 4.4, -159.6, face(1.8, 2.8)), on('virgil', 119.8, 4.4, -158, face(2.8, 1.4))] }),
 ];
 const kings: Shot[] = [
-  { dur: 7, from: v(-1.2, 29.6, -94.6), to: v(-1.8, 29.8, -95), look: v(-6, 28.6, -101), fov: 44, line: say('virgil', 8, 49, 50, 'How many are esteemed great kings up there, Who here shall be like unto swine in mire,') },
-  { dur: 7, from: v(-2.6, 32, -91), to: v(-2, 33.4, -88), look: v(-9, 26, -112), fov: 46, line: say('virgil', 8, 51, 51, 'Leaving behind them horrible dispraises!') },
+  { dur: 6, from: v(-1.8, 29.6, -95.4), to: v(-2.6, 29.6, -96.2), look: v(-6, 28.8, -101), fov: 38, line: say('virgil', 8, 49, 50, 'How many are esteemed great kings up there, Who here shall be like unto swine in mire,') },
+  { dur: 4.6, from: v(-2.6, 32, -91), to: v(-2, 33.4, -88), look: v(-9, 26, -112), fov: 46, line: say('virgil', 8, 51, 51, 'Leaving behind them horrible dispraises!') },
 ];
 
+/** Dante before the gate, and where the Furies stand. */
+const DF = v(-90.4, 3, -263.4), THREE = v(-84, 25, -321);
 const furies: Shot[] = [
-  { dur: 7, from: v(-84, 5, -300), to: v(-84, 5.4, -304), look: v(-84, 12, -322), lookTo: v(-84, 25, -321), fov: 50, line: say('dante', 9, 37, 38, 'in a moment saw I swift uprisen The three infernal Furies stained with blood,') },
-  { dur: 6, from: v(-90, 17, -308), to: v(-89, 19, -309.6), look: v(-84, 24.6, -320.5), fov: 40, line: say('the Furies', 9, 52, 52, 'Medusa come, so we to stone will change him!') },
-  { dur: 6, from: v(-97, 5.4, -254.6), to: v(-96.4, 5.2, -255.4), look: v(-89, 5, -272), fov: 46, cast: [on('virgil', -92, 3, -262, NORTH, 'reach')], line: say('virgil', 9, 55, 55, 'Turn thyself round, and keep thine eyes close shut,') },
-  { dur: 7, from: v(-89.6, 4.7, -266.4), to: v(-90, 4.7, -266), look: v(-92.6, 3.7, -260), fov: 40, cast: [on('virgil', -92, 3, -262, face(1, -1), 'point')], line: say('virgil', 9, 56, 57, 'For if the Gorgon appear, and thou shouldst see it, No more returning upward would there be.') },
+  { dur: 6.4, cue: [0, 0.99], from: v(-84, 5, -300), to: v(-84, 5.4, -304), look: v(-84, 12, -322), lookTo: v(-84, 25, -321), fov: 50, line: say('dante', 9, 37, 38, 'in a moment saw I swift uprisen The three infernal Furies stained with blood,') },
+  { dur: 5, cue: [1, 1.99], from: v(-87.6, 20, -310.6), to: v(-86.8, 21, -311.4), look: v(-84, 24.8, -320.5), fov: 38, line: say('the Furies', 9, 52, 52, 'Medusa come, so we to stone will change him!') },
+  ...over(say('virgil', 9, 55, 55, 'Turn thyself round, and keep thine eyes close shut,'),
+    { ...looks('dante', DF, NORTH, THREE, 28, 2.6, { ...CITY, h: 0.36, push: 0.14 }), cue: [2, 2.4] },
+    { dur: 3.4, cue: [2.4, 2.99], from: v(-97, 5.4, -254.6), to: v(-96.4, 5.2, -255.4), look: v(-89, 5, -272), fov: 42, cast: [{ ...on('dante', DF.x, DF.y, DF.z, NORTH), eyes: THREE }, on('virgil', -92, 3, -262, face(1.6, -1.4), 'reach')] }),
+  ...over(say('virgil', 9, 56, 57, 'For if the Gorgon appear, and thou shouldst see it, No more returning upward would there be.'),
+    { ...looks('virgil', v(-92, 3, -262), face(1.6, -1.4), head(DF), 30, 3.4, { ...CITY, power: 45 }), cue: [3, 3.5] },
+    { ...looks('dante', DF, NORTH, THREE, -26, 3, { ...CITY, h: 0.38, power: 45 }), cue: [3.5, 3.99] }),
 ];
 
 const pair = [on('dante', -91.2, 3, -261, SOUTH), on('virgil', -91.3, 3, -261.8, SOUTH, 'embrace')];
@@ -80,7 +119,7 @@ const messenger: Shot[] = [
   { dur: 10, from: v(-110.6, 1.15, -262), to: v(-109.4, 1.3, -260.5), look: v(-119, 1.3, -236), lookTo: v(-114.6, 1.4, -246), fov: 32, line: say('dante', 9, 79, 81, 'More than a thousand ruined souls I saw, Thus fleeing from before one who on foot Was passing o’er the Styx with soles unwet.'), film: { path: 'line', hand: 1.2, focus: v(-116, 1.8, -242) } },
   { dur: 6, from: v(-112.4, 0.5, -261.6), to: v(-110.3, 0.55, -266), look: v(-110.6, 0.25, -257.4), lookTo: v(-107.7, 0.25, -263.4), fov: 34, film: { path: 'line', hand: 0.5 } },
   // On the bridge the fallen come at him. He does not see them. He minds the smell.
-  { dur: 11.4, from: v(-84.1, 3.9, -267.6), to: v(-84.0, 3.85, -283.6), look: v(-84.8, 4.15, -260.4), lookTo: v(-84.8, 4.15, -276.4), fov: 48, line: say('dante', 9, 82, 84, 'From off his face he fanned that unctuous air, Waving his left hand oft in front of him, And only with that anguish seemed he weary.'), film: { path: 'line', hand: 0.8, exact: true, focus: v(-84.9, 4.8, -268), beats: [
+  { dur: 11.4, from: v(-84.1, 3.9, -267.6), to: v(-84.0, 3.85, -283.6), look: v(-84.8, 4.15, -260.4), lookTo: v(-84.8, 4.15, -276.4), fov: 48, line: say('dante', 9, 82, 84, 'From off his face he fanned that unctuous air, Waving his left hand oft in front of him, And only with that anguish seemed he weary.'), film: { path: 'line', hand: 0.8, exact: true, soft: 0, focus: v(-84.9, 4.8, -268), beats: [
     { at: 0.13, slow: [0.45, 0.8] }, { at: 0.47, slow: [0.22, 1.5], sound: { name: 'g_inhale', p: v(-86, 4, -270), db: -2, rate: 0.7 } }, { at: 0.8, slow: [0.35, 0.9] },
   ] } },
   { dur: 6.6, from: v(-93.6, 4.4, -261.9), to: v(-93.8, 4.35, -262), look: v(-90.9, 3.75, -269), fov: 40, cast: [on('dante', -92.2, 3, -265.6, face(1, 0.55), 'kneel'), on('virgil', -95, 3, -268.4, face(1, -0.2))], line: say('dante', 9, 88, 88, 'Ah! how disdainful he appeared to me!'), film: { hand: 0.6, soft: 0.25, focus: 'dante' } },

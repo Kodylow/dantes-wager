@@ -1,4 +1,5 @@
-import { BufferAttribute, BufferGeometry, DataTexture, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardNodeMaterial, RepeatWrapping, TextureLoader } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardNodeMaterial, RepeatWrapping, TextureLoader } from 'three/webgpu';
+import { spare } from '../spare.ts';
 import type { V3 } from '../../sim/types.ts';
 import { noiseTexture } from '../fx/noise.ts';
 import { tsl, type N } from '../post/nodes.ts';
@@ -14,7 +15,7 @@ function disc() {
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setIndex(ix); return g;
 }
 /** A scan of trodden mud (tools/places/mud.py): slope, light and dark, height. Grey until it arrives, so that the material may be built at any time. */
-const scan: N = (() => { const t = new DataTexture(new Uint8Array([128, 128, 128, 160]), 1, 1); t.needsUpdate = true; return texture(t); })(); let asked: Promise<void> | null = null;
+const scan: N = texture(spare(128, 128, 128, 160)); let asked: Promise<void> | null = null;
 export function loadMud(): Promise<void> {
   return asked ??= new TextureLoader().loadAsync('assets/places/elements/mud.webp').then(t => { t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; scan.value = t; }, e => console.error('the scan of mud could not be fetched', e));
 }

@@ -1,3 +1,4 @@
+import { nearest, ROOM } from '../../src/render/props/heresy/room.ts';
 import { describe, expect, it } from 'vitest';
 import heresy from '../../src/levels/heresy.ts';
 import { Bot, EXPERT, play } from '../../src/bot/bot.ts';
@@ -31,6 +32,12 @@ describe('the burning tombs', () => {
   }, 30000);
   const until = (scene: string) => { const s = new Sim(heresy, 1), b = new Bot(s, EXPERT, 1); while (!s.seenScenes.has(scene) && s.time < 400) { if (s.cutscene) s.endCutscene(); else s.step(b.think()); } return s; };
   const walk = (s: Sim, mx: number, mz: number, secs: number, stop: () => boolean) => { for (let i = 0; i < secs * 60 && !stop(); i++) { if (s.cutscene) s.endCutscene(); s.step({ ...NO_INPUT, mx, mz, sprint: true }); } };
+  it('does not leave a hound shut in between the tombs of the court', () => {
+    const s = new Sim(heresy, 1), b = s.enemies.find(e => e.id === 'b2')!, P = s.player; for (const e of s.enemies) if (e !== b) e.state = 'dead';
+    // Where one was thrown once: a tomb before it, a taller one behind, and the wall. It paced there, and the gate stayed shut.
+    P.p = { x: -80.35, y: -1, z: -250 }; b.p = { x: -83.35, y: -1, z: -250.7 }; b.state = 'chase'; b.seen = 1; let out = false;
+    for (let i = 0; i < 60 * 15 && !out; i++) { if (s.cutscene) { s.endCutscene(); continue; } P.hp = 100; P.p = { x: -80.35, y: -1, z: -250 }; s.step({ ...NO_INPUT }); out = b.p.x > -82.5; } expect(out, JSON.stringify({ ...b, spawn: 0 })).toBe(true);
+  });
   it('does not let anyone walk out on Farinata: there is no road yet', () => { const s = until('heresy.farinata'); s.player.p = at(-30, 2, -282); walk(s, -1, 0, 3, () => s.player.p.x < -33); expect(s.player.p.x).toBeGreaterThan(-33); });
   it('opens the way left once he has finished', () => { const s = until('heresy.cavalcante'), was = s.deaths; s.player.p = at(-30, 2, -282); walk(s, -1, 0, 9, () => s.player.p.x < -37 && s.player.state === 'ground'); expect(s.player.p.x).toBeLessThan(-37); expect(s.deaths).toBe(was); });
   it('lets you climb back from the crag', () => { for (const [x, y, z] of [[-252.5, -3, -281], [-261, -6.5, -277], [-269, -9.5, -280]]) { const s = new Sim(heresy, 1); s.endCutscene(); s.player.p = at(x, y, z); walk(s, 1, 0, 20, () => s.player.p.y >= 1 && s.player.state === 'ground'); expect(s.player.p.y).toBeGreaterThanOrEqual(1); } });
@@ -62,7 +69,7 @@ describe('the burning tombs', () => {
   it('makes the two rows cost whoever ignores them, and the loft give its light back in the middle of the floor', () => {
     const R = heresy.route.filter(w => w.p.x > 5 && w.p.x < 52 && w.p.z <= -205.9 && w.p.z >= -214.1); expect(R.length).toBe(6);
     for (let q = 0; q < 8; q++) {
-      const s = new Sim(heresy, 1); s.step(NO_INPUT); s.endCutscene(); s.enemies = []; s.player.p = at(61, 19.5, -206); for (let i = 0; i < q * 36; i++) { if (s.cutscene) s.endCutscene(); s.step(NO_INPUT); }
+      const s = new Sim(heresy, 1); s.step(NO_INPUT); s.endCutscene(); s.enemies = []; s.player.p = at(61, 19.5, -206); const row = s.movers.find(m => m.id === 'row')!; row.on = true; for (let i = 0; i < 288 * 2; i++) { if (s.cutscene) s.endCutscene(); s.step(NO_INPUT); } for (let i = 0; i < q * 36; i++) { if (s.cutscene) s.endCutscene(); s.step(NO_INPUT); }
       for (let i = 0, k = 0; i < 900 && k < R.length && !s.deaths; i++) { const w = R[k].p, x = w.x - s.player.p.x, z = w.z - s.player.p.z, l = Math.hypot(x, z); if (l < 0.8 && s.player.state === 'ground') { k++; continue; } s.step({ ...NO_INPUT, mx: x / l, mz: z / l, sprint: true }); }
       expect(s.deaths ? 0 : s.player.hp, `start ${q}`).toBeLessThan(70);
     }
@@ -70,7 +77,7 @@ describe('the burning tombs', () => {
   });
   const named = ['frederick', 'cardinal', 'nameless'];
   it('needs all three stones: with one unread there is no road out of the field', () => {
-    for (const id of named) { const triggers = heresy.triggers.map(t => t.id === id ? { ...t, actions: t.actions.filter(a => !(a.do === 'switch' && a.id === 'lid-' + id)) } : t), r = run({ ...heresy, triggers }, 1, 500); expect(r.ok, id).toBe(false); expect(r.why).not.toBe('finished'); }
+    for (const id of named) { const triggers = heresy.triggers.map(t => ({ ...t, actions: t.actions.filter(a => !(a.do === 'switch' && a.id === 'lid-' + id)) })), r = run({ ...heresy, triggers }, 1, 500); expect(r.ok, id).toBe(false); expect(r.why).not.toBe('finished'); }
   }, 60000);
   it('lets the stones be read in any order', () => {
     // The route visits them one after another; swap whole visits and it still ends.
@@ -86,6 +93,16 @@ describe('the burning tombs', () => {
       if (c.rim) expect(s.world.ground(c.rim.x, c.rim.z, c.rim.y + 0.3, 0)!.y, `above ${c.id}`).toBeCloseTo(c.rim.y, 0);
     }
     s.step(NO_INPUT); s.endCutscene(); s.enemies = []; s.player.p = at(-74, 3, -248.2); walk(s, 0, -1, 3, () => s.player.p.y < -0.9 && s.player.state === 'ground'); expect(s.player.p.y).toBeCloseTo(-1); expect(s.player.hp).toBe(100);
+  });
+  it('lets nobody leap from the first row past the loft: until it is empty, one lid of the way back is down', () => {
+    const tops = heresy.solids.filter(q => q.id !== heresy.movers.find(m => m.id === 'row')!.solid && q.c.y + q.h.y > 15 && q.c.y + q.h.y < 22 && q.c.z < -190 && q.c.z > -225 && q.c.x > -25 && !q.id.startsWith('grave')), key = (x: number, z: number) => tops.find(q => Math.abs(q.c.x - x) < 0.5 && Math.abs(q.c.z - z) < 1.5)!;
+    const from = [key(-2, -197.5)], goal = key(-11.5, -217), last = key(8, -217); expect(from[0] && goal && last).toBeTruthy();
+    for (const a of from) for (const b of tops) if (!from.includes(b) && Math.hypot(Math.max(0, Math.abs(a.c.x - b.c.x) - a.h.x - b.h.x), Math.max(0, Math.abs(a.c.z - b.c.z) - a.h.z - b.h.z)) < 9) from.push(b);
+    expect(from.includes(goal)).toBe(false); expect(from.includes(last)).toBe(false);
+  });
+  it('raises the emperor’s lid only when his dead are shut in, and wakes them on the rim as well as in the pit', () => {
+    expect(heresy.triggers.filter(t => t.actions.some(a => a.do === 'switch' && a.id === 'lid-frederick')).map(t => t.id)).toEqual(['crown-out']);
+    const s = new Sim(heresy, 1), b = new Bot(s, EXPERT, 1); while (!s.fired.has('frederick') && s.time < 400) { if (s.cutscene) s.endCutscene(); else s.step(b.think()); } if (s.cutscene) s.endCutscene(); s.player.p = at(-92, 3, -250); for (let i = 0; i < 30; i++) { if (s.cutscene) s.endCutscene(); s.step(NO_INPUT); } expect(s.fired.has('crown')).toBe(true);
   });
   it('drops whoever trusts a dark lid, and sense is no help there', () => {
     const s = new Sim(heresy, 1), b = new Bot(s, EXPERT, 1); while (!s.fired.has('sight') && s.time < 400) { if (s.cutscene) s.endCutscene(); else s.step(b.think()); } expect(s.fired.has('sight')).toBe(true);
@@ -106,4 +123,8 @@ describe('the burning tombs', () => {
     const i = heresy.route.findIndex(w => w.p.x === -36.5 && w.p.z === -208.5), side: RoutePoint[] = [{ p: at(-36.5, 3.6, -200), mode: 'run' }, { p: at(-27, 3.8, -197), mode: 'interact' }, { p: at(-36.5, 3.6, -200), mode: 'run' }, { p: at(-36.5, 3.5, -208.5), mode: 'run' }];
     const sim = new Sim({ ...heresy, route: [...heresy.route.slice(0, i + 1), ...side, ...heresy.route.slice(i + 1)] }, 1), r = play(sim, EXPERT, 1, 500); expect(r.ok, JSON.stringify(r)).toBe(true); expect(sim.seenScenes.has('heresy.epicurus')).toBe(true);
   }, 30000);
+  it('leaves room among the flames for his braziers, his powers and the fire Farinata rises in', () => {
+    const lit = Array.from({ length: 1500 }, (_, i) => ({ at: { x: (i % 40) * 3 - 60, y: -12, z: Math.floor(i / 40) * -3 }, f: { power: 0, great: false }, full: 0.9, great: i % 8 === 0, d: 0 }));
+    for (const P of [{ x: 0, y: 2, z: -50 }, { x: -60, y: -12, z: 0 }]) { nearest(lit, P); const on = lit.filter(q => q.f.power > 0); expect(on.length).toBeGreaterThan(80); expect(on.reduce((n, q) => n + (q.f.great ? 4 : 1), 0)).toBeLessThanOrEqual(ROOM); }
+  });
 });

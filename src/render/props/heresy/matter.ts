@@ -1,4 +1,5 @@
-import { AdditiveBlending, Color, DataTexture, Vector3, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader, type Material, type Node } from 'three/webgpu';
+import { AdditiveBlending, Color, Vector3, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader, type Material, type Node } from 'three/webgpu';
+import { spare } from '../../spare.ts';
 import { abs, attribute, cameraPosition, cameraViewMatrix, cross, dFdx, dFdy, dot, float, floor, Fn, fract, mix, normalView, normalWorld, normalWorldGeometry, positionLocal, positionView, positionWorld, sign, sin, smoothstep, step, texture, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { overlay } from '../../skins/scans.ts';
 import { FIRE_Y } from '../../../levels/heresy/plan.ts';
@@ -41,13 +42,12 @@ export function stone(o: StoneSpec, travels = false): MeshStandardNodeMaterial {
 }
 /** Holds the light spilled on the ash (red) and what shuts the sky out above it (green), over the whole plain. Plain until `plain.ts` has added it up. */
 export const LAND = { x: -345, z: -450, w: 450, d: 500, top: 3, map: null as any };
-export const blank = (v: number[]) => { const t = new DataTexture(new Uint8Array(v), 1, 1); t.needsUpdate = true; return t; };
-LAND.map = texture(blank([0, 255, 0, 255])); // eslint-disable-line
+LAND.map = texture(spare(0, 255, 0, 255, true)); // eslint-disable-line
 const onLand = (q: any) => q.sub(vec2(LAND.x, LAND.z)).div(vec2(LAND.w, LAND.d));
 
 /** The court's own scans, shared and never copied: rubble walls, flagstones, dressed stone. */
 const SCANS = { wall: 9, floor: 3.6, stone: 2.6 } as const; type ScanName = keyof typeof SCANS;
-const scans = Object.fromEntries(Object.keys(SCANS).map(k => [k, { c: texture(blank([110, 105, 105, 255])), n: texture(blank([128, 128, 217, 255])) }])) as unknown as Record<ScanName, { c: any; n: any }>;
+const scans = Object.fromEntries(Object.keys(SCANS).map(k => [k, { c: texture(spare(110, 105, 105)), n: texture(spare(128, 128, 217)) }])) as unknown as Record<ScanName, { c: any; n: any }>;
 let asked: Promise<unknown> | null = null;
 export function loadStone(): Promise<unknown> {
   const l = new TextureLoader(), get = async (f: string, to: any, srgb: boolean) => { try { const t = await l.loadAsync(`assets/places/arena/${f}.webp`); t.flipY = false; if (srgb) t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; to.value = t; } catch (e) { console.error(`${f} could not be fetched`, e); } };
