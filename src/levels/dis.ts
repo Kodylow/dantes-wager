@@ -117,7 +117,13 @@ const crust = (() => { const { a, b } = trunk(-4); return [put('a', 'void', -a -
 /** A tuft of matted hair to stand on, `out` metres proud of the trunk, facing left (-X) or front (+Z). */
 const tuft = (face: 'left' | 'front', along: number, y: number, w = 5, out = 4, h = 3, make = put) => { const { a, b } = trunk(y); return face === 'left' ? make('a', 'fell', -a - out / 2 + 1.6, y, along, out + 3, w, h, { climb: true })   : make('a', 'fell', along, y, b + out / 2 - 1.6, w, out + 3, h, { climb: true }); };
 const on = (s: { c: V3; h: V3 }, r?: number, mode: 'run' | 'leap' = 'run') => k.go(mode, s.c.x, s.c.y + s.h.y, s.c.z, r ?? 1.2);
-k.go('run', -57, 40, 9);
+k.go('run', -58, 40, 6);
+// Straight below his shoulder the lake comes up to his side. Ice has shut in a small bay there: what he leaps into can be seen from the brink, and nobody who fell off the arm walks in. From its lip the way goes on down, where the hair has kept the crust off him.
+const BAY = { x: -71, z: 6, lip: 10 };
+/** The walls of the bay, which are drawn without a gap, since there is no way through. */
+export const BAY_WALLS = [put('a', 'ice', -81.5, 10, 10, 5, 40, 10.4), put('a', 'ice', -68.5, 9.6, -8.6, 29, 5, 10), put('a', 'ice', -69, 10.4, 28.6, 29, 5, 10.8), put('a', 'ice', -58.6, 2.6, -0.4, 3.4, 11, 3, { yaw: 0.05 }), put('a', 'ice', -58.4, 3, 20.6, 3.4, 11, 3.4, { yaw: -0.06 })].map(q => q.id);
+k.go('leap', BAY.x, 0, BAY.z, 1.6); k.go('run', -58, 0, BAY.lip);
+triggers.push({ id: 't-dis-lip', zone: zone(-60, 1, BAY.lip, 6, 4, 9), actions: [{ do: 'hint', text: 'Down, “Between the thick hair and the frozen crust.” (34.75)' }] });
 { const s = tuft('left', 10, -14, 9, 6, 4); on(s, 1.4, 'leap'); save('cp-fell', s.c.x, -13, 10, 9, 5, 9, 'Down, from fell to fell.', 'Go down between the hair and the ice'); }
 /** A ledge that rides his breath: down, a rest, up, a rest. The bot boards it and waits for it to settle. */
 const breath = (q: Solid, rise: number, phase: number) => { k.ride(k.mover(q, [at(0, 0, 0), at(0, -rise, 0)], { speed: 0.9, pause: 1.3, phase }), 0, 1.3); };
@@ -245,5 +251,5 @@ turned.actions.unshift(...[...crust.map(q => q.id), ...left].map(id => ({ do: 's
 k.prop('dis.world', 0, 0, 0); for (const x of [56, 80, TOMB.x - 22]) k.prop('dis.stream', x, FLOOR + 1, TOMB.z);
 export default level(k, {
   id: 'dis', title: 'The Emperor of the Kingdom Dolorous', canto: 'Canto XXXIV', mood, spawn: at(0, 0, SHORE - 8), yaw: 0, ire: false, killY: CENTRE - 56, springs: HERE.dis,
-  guardians: [lucifer], triggers, leaps: [{ zone: zone(-58.5, 41, 9, 9, 5, 14), to: at(-45, -14, 10), by: at(-67, 0, 10), into: 'snow' }, { zone: zone(-38, -39, 9.6, 9, 4, 5.4), to: at(deep.c.x, -73.5, 17), into: 'snow' }],
+  guardians: [lucifer], triggers, leaps: [{ zone: zone(-59, 41, 6, 10, 5, 18), to: at(BAY.x, 0, BAY.z), into: 'snow' }, { zone: zone(-58.3, 1, BAY.lip, 5, 3, 8), to: at(-45, -14, 10), into: 'snow' }, { zone: zone(-38, -39, 9.6, 9, 4, 5.4), to: at(deep.c.x, -73.5, 17), into: 'snow' }],
 });

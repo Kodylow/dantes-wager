@@ -1,6 +1,6 @@
 /** Lucifer as the level wears him: the same creature as in his fight (src/render/guardians/emperor), so that whoever has seen one knows the other. The grown faces, the men in his mouths, his wings, his free hand and his neck are the fight's own; the laid arm and the breast stay the level's, for Dante climbs them.
  *  Here he takes no notice of anybody: he weeps, chews, and beats his wings (34.46-57). */
-import { DoubleSide, FogExp2, Group, type Mesh, Quaternion, type Scene } from 'three/webgpu';
+import { type BufferGeometry, DoubleSide, FogExp2, Group, type Mesh, Quaternion, type Scene } from 'three/webgpu';
 import type { Emperor } from '../../../sim/guardians/emperor.ts';
 import type { Sim } from '../../../sim/sim.ts';
 import { coat, sculpture, wearFaces, wearHand, wearMen } from '../../guardians/emperor/body-grown.ts';
@@ -33,6 +33,13 @@ function hung(heads: Heads) {
   HUNG.forEach(({ at: [x, y, z], on, low, up }, i) => { const p = (heads.root.getObjectByName(`emperor-man-${i}`) as Mesh).geometry.getAttribute('position'), v = V(); for (let k = 0; k < p.count; k++) { inn(i, v.fromBufferAttribute(p, k)); v.set(x + (v.x - x) * 1.35, y + (v.y - y) * 1.35 + up, z + (v.z - z) * 1.35); const d = Math.min(1, Math.max(0, (y + 1.6 - v.y) / 2.2)); v.z += on + low * d * d * (3 - 2 * d); out(i, v); p.setXYZ(k, v.x, v.y, v.z); } p.needsUpdate = true; });
 }
 
+const ease = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** Under his shoulder there is a hollow, where the hair has kept the ice off his side: there Dante goes down. The flesh was carved to the ice, over a hole that the rules leave open; here what hung in the way is drawn up to where the shoulder is solid. */
+function lifted(g: BufferGeometry): BufferGeometry {
+  const p = g.getAttribute('position'), ROOF = 16.5; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = ease(-43.5, -48.5, x) * ease(27, 20, z); if (k <= 0 || y >= ROOF) continue; const roof = ROOF + 1.1 * Math.sin(x * 0.7 + z * 0.4) + 0.8 * Math.sin(z * 0.9 - x * 0.3); p.setY(i, y + (roof - y) * 0.92 * k); }
+  p.needsUpdate = true; return g;
+}
+
 /** The free hand has broken out of the lake and holds on to it, arched, each finger driven down through the ice: where its palm is, which way the fingers go, and which way its back looks. */
 const PALM = V(67, 7.4, 92), FINGERS = V(-0.12, 0.27, 1), BACK = V(0, 1, 0), SHOULDER = V(51, 21, 2);
 export class Worn {
@@ -45,7 +52,7 @@ export class Worn {
     this.ready = Promise.all([this.heads.ready.then(async () => { wearFaces(this.heads, await Promise.all(faces)); wearMen(this.heads, await Promise.all(men)); hung(this.heads); }), sculpture('hand').then(p => wearHand(this.hand, p, null)), Promise.all([piece('him'), sculpture('trunk')]).then(([[him], breast]) => {
       // Of the carving only what Dante climbs is kept: the laid arm, and the shoulder he stands on.
       const p = part(him, q => q.y > -3 && (q.x < -36 || q.z > 45 && q.x < 0) ? 'arm' : 'gone'), own: Warp = { turn: vec4(0, 0, 0, 1), put: (q: N) => q };
-      const chest = coat(breast, { warp: own, frost: 0.85, grain: 3.4, bounce: 0.34, grey: 0.25, tint: vec3(0.82, 0.86, 0.94) }); chest.side = DoubleSide; this.root.add(mesh(breast.geometry, chest, 'trunk'), mesh(torn(p.arm), road(), 'laid'));
+      const chest = coat(breast, { warp: own, frost: 0.85, grain: 3.4, bounce: 0.34, grey: 0.25, tint: vec3(0.82, 0.86, 0.94) }); chest.side = DoubleSide; this.root.add(mesh(lifted(breast.geometry), chest, 'trunk'), mesh(lifted(torn(p.arm)), road(), 'laid'));
     })]);
   }
   /** `spread` 0 folded to 1 "opened wide apart" (34.72); `wind` what they stir up. */
