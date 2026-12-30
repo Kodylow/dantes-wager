@@ -67,9 +67,9 @@ No bot can say it is fun. Do not claim it.
 
 ## The preview
 One version of the preview page may hold 256 MiB and 512 files. Beside it the page has a store of its own for uploaded pictures and films (WebP, JPEG, PNG, MP4, WebM): 1 GiB, 5,000 files, 32 MiB a file. So **pictures need not be shrunk to make room**; models (without their pictures), sound and code are what counts. To build:
-1. Save what the store holds: `list_assets` of the preview, its whole answer in a file (`next` gives further pages; put them all in).
-2. `tools/preview.sh OUT that-file`. It says what the page weighs. Pictures that are not in the store yet stay in the page and are copied to `OUT-to-store/`, a folder for each `upload_asset` call.
-3. Upload those, list again, and run step 2 again, until it says nothing is missing. Then publish.
+1. Take the list of what the store holds. It is kept in the project's files, `graphics-cards/store/held.json`; add the answer of each upload to it (any text with their `opaque_id` and `sha256` does, one after the other). `list_assets` of the preview gives the same, but is long. Never put in what another page's store answered: the ids are that page's own.
+2. `tools/preview.sh OUT that-file`. It says what the page weighs. Only pictures of 128 KB and more go to the store. Those that are not in it yet stay in the page and are copied to `OUT-to-store/`, a folder for each `upload_asset` call.
+3. Upload those, add the answers to the list, and run step 2 again, until it says nothing is missing. Then publish.
 
 Uploading changes nothing for a page somebody has open. **Never delete anything from the store**: an older page may still ask for it. If a picture does not arrive the page asks three times more, then shows a small copy it carries itself, and names it in the console and in `__lost`. `STORE=folder LOSE=0.3 node tools/journey.mjs OUT` plays such a build and loses a third of what it asks for. Replit (`npm run play`) and development do not use the store. How it works: `tools/store.mjs`.
 
