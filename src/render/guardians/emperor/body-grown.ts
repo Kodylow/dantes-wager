@@ -118,12 +118,21 @@ const still: Warp = { turn: tsl.vec4(0, 0, 0, 1), put: (p: N) => p };
 export function wearTrunk(old: Mesh, P: Piece) { old.geometry.dispose(); old.geometry = P.geometry; const m = coat(P, { warp: still, frost: 1, grain: 4.5, bounce: 0.3 }); m.side = DoubleSide; old.material = m; }
 
 /** How high the soles are, and how far apart the feet come: they were grown side by side. */
-const LEGS = { top: 136, part: 17 };
+const LEGS = { top: 136, part: 21, lean: 0.17, yaw: 0.3 };
 /** The two legs that come up out of the floor of the cave, soles to the sky. From the thigh up each leans away from the other. */
 export function wearLegs(flank: Flank, P: Piece) {
-  const old = flank.root.getObjectByName('emperor-legs')! as Group, g = P.geometry, p = g.getAttribute('position') as BufferAttribute; g.computeBoundingBox(); for (const o of [...old.children] as Mesh[]) { o.geometry.dispose(); old.remove(o); } const lift = LEGS.top - g.boundingBox!.max.y, low = g.boundingBox!.min.y, tall = g.boundingBox!.max.y - low;
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i), h = cl((p.getY(i) - low) / tall - 0.3) / 0.7; p.setX(i, x + Math.sign(x) * LEGS.part * h ** 1.3 * sm(Math.abs(x) / 5)); p.setY(i, p.getY(i) + lift); }
-  const m = coat(P, { warp: still, frost: 0.5, grain: 3, bounce: 0.35, rub: 0.35 }); m.side = DoubleSide; const o = mesh(g, m, 'legs', true); o.position.y = E.hip - 6; o.rotation.y = Math.atan2(E.flank.x, E.flank.z + 24 - old.position.z); /* the toes toward him who looks */ old.add(o);
+  const old = flank.root.getObjectByName('emperor-legs')! as Group; for (const o of [...old.children] as Mesh[]) { o.geometry.dispose(); old.remove(o); }
+  // Grown side by side, their skins had run together: every face goes with the leg it is more on, and a point both have is made twice.
+  const from = P.geometry, p0 = from.getAttribute('position') as BufferAttribute, ix = from.index!, twin = [new Map<number, number>(), new Map<number, number>()], keep: number[] = [], side: number[] = [], index = new Uint32Array(ix.count);
+  for (let i = 0; i < ix.count; i += 3) { const a = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)], k = a.reduce((n, q) => n + p0.getX(q), 0) > 0 ? 1 : 0; a.forEach((q, j) => { let n = twin[k].get(q); if (n === undefined) { twin[k].set(q, n = keep.length); keep.push(q); side.push(k * 2 - 1); } index[i + j] = n; }); }
+  const g = new BufferGeometry(); for (const name of Object.keys(from.attributes)) { const a = from.getAttribute(name) as BufferAttribute, d = new Float32Array(keep.length * a.itemSize); keep.forEach((q, n) => { for (let c = 0; c < a.itemSize; c++) d[n * a.itemSize + c] = a.getComponent(q, c); }); g.setAttribute(name, new BufferAttribute(d, a.itemSize)); } g.setIndex(new BufferAttribute(index, 1)); from.dispose(); g.computeBoundingBox();
+  const p = g.getAttribute('position') as BufferAttribute, n = g.getAttribute('normal') as BufferAttribute, low = g.boundingBox!.min.y, tall = g.boundingBox!.max.y - low, q = V();
+  // Each leans out from the thigh, and turns its foot out as the feet of the dead do.
+  for (let i = 0; i < p.count; i++) { const s = side[i], h = cl((p.getY(i) - low) / tall - 0.12) / 0.88, lean = s * LEGS.lean * Math.min(1, h * 2.5), yaw = s * LEGS.yaw * sm((h - 0.35) / 0.5), mid = s * 11, put = (x: number, y: number, z: number) => { q.set(x * Math.cos(yaw) + z * Math.sin(yaw), y, z * Math.cos(yaw) - x * Math.sin(yaw)); return q.set(q.x * Math.cos(lean) + q.y * Math.sin(lean), q.y * Math.cos(lean) - q.x * Math.sin(lean), q.z); }; put(n.getX(i), n.getY(i), n.getZ(i)); n.setXYZ(i, q.x, q.y, q.z); put(p.getX(i) - mid, 0, p.getZ(i)); p.setXYZ(i, mid + q.x + s * LEGS.part * h ** 1.25, p.getY(i) - low + q.y + LEGS.top - tall, q.z); }
+  const m = coat(P, { warp: still, frost: 0.5, grain: 3, bounce: 0.35, rub: 0.35, over: ({ c, rough, p }) => {
+    // Down the locks run single hairs, black at the root of the fell and white with rime at its ends: the sculpture has the locks, not the hairs.
+    const fell = ramp(90, 82, p.y), at = p.x.add(p.z.mul(0.8)), hair = fog(vec2(at.mul(0.55).add(p.y.mul(0.012)), p.y.mul(0.018))).g.mul(0.6).add(fog(vec2(at.mul(0.17), p.y.mul(0.011).add(0.4))).r.mul(0.4)).toVar(); c.mulAssign(mix(float(1), mix(0.1, 1.05, ramp(0.36, 0.62, hair)), fell)); rough.assign(mix(rough, float(0.9), fell));
+  } }); m.side = DoubleSide; const o = mesh(g, m, 'legs', true); o.position.y = E.hip - 6; o.rotation.y = Math.atan2(E.flank.x, E.flank.z + 24 - old.position.z); /* the toes toward him who looks */ old.add(o);
 }
 
 /** A hand of his by itself, for another place: its `root` goes into a scene, and `pose(at, turn, curl, 0)` lays it. Made at loading, never in play. */
