@@ -1,13 +1,13 @@
 import { Group, Matrix4, Vector3 } from 'three/webgpu';
 import type { Sim } from '../../sim/sim.ts';
 import { G, type Geryon } from '../../sim/guardians/geryon.ts';
-import { clamp, lerp } from '../../sim/math.ts';
+import { clamp, lerp, smooth } from '../../sim/math.ts';
 import type { GuardianRig } from './index.ts';
 import { makeFigure } from '../characters.ts';
 import { makeBody, SPINE, STEP, zAt } from './geryon/body.ts';
 import { Course } from './geryon/course.ts';
 
-const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), smooth = (u: number) => { const k = clamp(u, 0, 1); return k * k * (3 - 2 * k); };
+const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z);
 /** "The image of deceit" (17.7). Everything is read from the sim: the spine from `spine`, the signs from `face` and `sting`. */
 export function geryonRig(g: Geryon, _sim: Sim): GuardianRig {
   const root = new Group(), body = makeBody(), course = new Course(g), virgil = makeFigure('virgil'), man = new Group(), TRUNK = Math.round((G.neck + G.trunk) / STEP);

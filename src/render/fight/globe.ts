@@ -1,8 +1,9 @@
 import { Vector3, type Scene } from 'three/webgpu';
 import type { Drowned } from '../body/executions/kit.ts';
 import { Water } from '../elements/matter.ts';
+import { clamp, smooth as ease } from '../../sim/math.ts';
 
-const clamp = (x: number) => Math.min(1, Math.max(0, x)), ease = (x: number) => { x = clamp(x); return x * x * (3 - 2 * x); }, STILL = { x: 0, y: 0, z: 0 }, DRY = { stamp() {}, flame() {}, lamp() {}, under: () => 0, floor: () => 0 };
+const STILL = { x: 0, y: 0, z: 0 }, DRY = { stamp() {}, flame() {}, lamp() {}, under: () => 0, floor: () => 0 };
 /** Water that leaves his hand, climbs a man and shuts round his head. It is the elements' own loose water, in lumps, with a stain that can be let into it. Two draws' worth of nothing while there is none. */
 export class Globe {
   private w: Water | null = null; private scene: Scene; private at = new Vector3(); private v = new Vector3(); private p = new Vector3(); private way = new Vector3(); private fall = 9; private live = 0; private state: { d: Drowned; t: number; hand: Vector3; chest: Vector3; head: Vector3; floor: number } | null = null; private burst = false; private time = 0; private floor = 0;

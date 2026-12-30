@@ -3,6 +3,7 @@ import { BufferAttribute, BufferGeometry, Vector3 } from 'three/webgpu';
 import DIS, { armU, rents } from '../../../levels/dis.ts';
 import { armAt } from '../../../levels/dis/shape.ts';
 import { World } from '../../../sim/world.ts';
+import { smoothRange as smooth } from '../../../sim/math.ts';
 
 interface Rent { a: Vector3; t: Vector3; n: Vector3; long: number }
 /** The two brinks as the rules have them: from the middle of the split outward until there is arm underfoot. */
@@ -16,7 +17,6 @@ export function splits(): Rent[] {
 }
 const hash = (i: number, j: number) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
 const noise = (x: number, y: number) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), m = (p: number, q: number, k: number) => p + (q - p) * k; return m(m(hash(i, j), hash(i + 1, j), a), m(hash(i, j + 1), hash(i + 1, j + 1), a), b) - 0.5; };
-const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** A corner: where, which way it looks, and the four numbers of its colour. */
 type Corner = number[];
 const between = (p: Corner, q: Corner, k: number) => p.map((x, i) => x + (q[i] - x) * k);

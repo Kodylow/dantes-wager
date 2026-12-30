@@ -1,8 +1,8 @@
 import { BufferAttribute, BufferGeometry } from 'three/webgpu';
 import type { Air } from './stone-air.ts';
 /** Deterministic noise and an indexed mesh builder shared by the stone, the rings and the sinks. */
-export const clamp = (x: number, a: number, b: number) => x < a ? a : x > b ? b : x;
-export const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+import { clamp, smoothRange as smooth } from '../../../sim/math.ts';
+export { clamp, smooth };
 export const hash = (x: number, y: number, z: number) => { let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(z | 0, 1440662683) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 export function noise(x: number, y: number, z: number) {
   const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z); let a = x - X, b = y - Y, c = z - Z; a *= a * (3 - 2 * a); b *= b * (3 - 2 * b); c *= c * (3 - 2 * c);

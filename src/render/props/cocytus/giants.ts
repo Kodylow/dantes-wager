@@ -3,6 +3,7 @@ import { DoubleSide, MeshBasicNodeMaterial } from 'three/webgpu';
 import { smoothstep as ss, uv } from 'three/tsl';
 import type { Tick } from '../types.ts';
 import type { V3 } from '../../../sim/types.ts';
+import { clamp, smooth as ease } from '../../../sim/math.ts';
 import { ANTAEUS, BRIAREUS, EPHIALTES, LAKE, NIMROD, PALM, polar, RIM, SET_DOWN, STOOP_PATH, yawAt } from '../../../levels/cocytus/plan.ts';
 import { MAST, STOOP } from '../../../story/cocytus.ts';
 import { add, block, cut, egg, fbm, type Field, join, limb, noise, type Part, skinField } from './sculpt.ts';
@@ -13,7 +14,6 @@ import { ghost } from '../lust/stone.ts';
 import { UNSEEN } from '../../arena/place.ts';
 
 type P3 = [number, number, number];
-const clamp = (x: number) => Math.max(0, Math.min(1, x)), ease = (x: number) => { x = clamp(x); return x * x * (3 - 2 * x); };
 /** Weathered hide: slow swells, then pits. */
 export const hide = (f: Field, big = 0.16, fine = 0.06): Field => (x, y, z) => { const d = f(x, y, z); return d > 1.2 ? d : d + big * fbm(x * 0.5, y * 0.9, z * 0.5, 2) + fine * noise(x * 2.1, y * 2.6, z * 2.1); };
 const cache = new Map<string, BufferGeometry>(); const once = (k: string, f: () => BufferGeometry) => { let g = cache.get(k); if (!g) cache.set(k, g = f()); return g; };

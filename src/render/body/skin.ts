@@ -15,7 +15,7 @@ import { clipIds, faceOf, makeRig, marksOf, search, type BodyId, type Marks, typ
 import { signLight } from '../warrior/aura.ts';
 import type { Cue } from './cue.ts';
 import { sack } from './sack.ts';
-import { ease } from './anim.ts';
+import { clamp, ease } from './anim.ts';
 import { PLAIN, type Wear } from './wear.ts';
 import { stepsOn, Wounds, type Jar } from './wound.ts';
 import { Blend } from './blend.ts';
@@ -42,7 +42,7 @@ import { Mover, type Trip } from './mover.ts';
 import { VEIL, veiled, type Look } from './material.ts';
 import { B, limbQuat, P, side, type Pose, type Skel } from './skel.ts';
 
-const STILL = { roll: 0, gaze: 0 }, clamp = (x: number, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+const STILL = { roll: 0, gaze: 0 };
 const SIDES = ['Left', 'Right'] as const, FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
 /** Two of them stand head and shoulders over any man, and swing an axe in both hands. */
 const huge = (id: string) => id === 'brute' || id === 'hurler' || id === 'plutus';

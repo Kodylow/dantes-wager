@@ -6,9 +6,9 @@ import type { PropSet, Tick } from '../types.ts';
 import { HALT } from '../../../story/malebolge/ditches.ts';
 import { PITCH_Y } from '../../../levels/malebolge/layout.ts';
 import { lonely, phoenix } from './west-low.ts';
+import { smoothRange as smooth } from '../../../sim/math.ts';
 
 /** What moves in the scenes of story/malebolge/ditches.ts and is not a figure of the cast. */
-const smooth = (a: number, b: number, x: number) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 
 /** The Navarrese, pulled up out of the pitch by the hair (22.35) and black with it. He sits, he talks, and he is gone. */
 function grafter() {

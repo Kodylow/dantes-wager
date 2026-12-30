@@ -1,6 +1,7 @@
 import { BufferAttribute, DynamicDrawUsage, InstancedBufferAttribute, type Mesh, Vector3, Vector4 } from 'three/webgpu';
 import { camRight, drawn, glaze, noise, ramp, strip, type Env } from '../../fx/env.ts';
 import { T, type Q } from '../nimrod/place-stuff.ts';
+import { smooth } from '../../../sim/math.ts';
 
 const { attribute, cameraPosition, float, Fn, max, mix, normalize, positionGeometry, positionWorld, select, sin, smoothstep, uniform, uniformArray, uv, varying, vec2, vec3, vec4 } = T;
 /** Fire by its heat: soot-red, orange, and straw where it is hottest. */
@@ -39,7 +40,6 @@ export class Brand {
     this.clockUp += dt; if (this.clockUp >= 1 / 62) { this.clockUp = 0; const l = this.was.pop()!; l[0].copy(from).lerp(to, 0.3); l[1].copy(to); this.was.unshift(l); } this.was[0][0].copy(from).lerp(to, 0.3); this.was[0][1].copy(to); const P = this.pos; /* Through where it was at each tick goes a curve: a sword does not cut corners. */ const at = (i: number) => this.was[Math.min(LONG - 1, Math.max(0, i))]; for (let c = 0; c <= COLS; c++) { const i = Math.min(LONG - 2, Math.floor(c / FINE)), u = c / FINE - i, w = [((2 - u) * u - 1) * u / 2, ((3 * u - 5) * u * u + 2) / 2, ((4 - 3 * u) * u + 1) * u / 2, (u - 1) * u * u / 2]; for (const e of [0, 1] as const) { let x = 0, y = 0, z = 0; for (let k = 0; k < 4; k++) { const q = at(i - 1 + k)[e]; x += q.x * w[k]; y += q.y * w[k]; z += q.z * w[k]; } P.setXYZ(e * (COLS + 1) + c, x, y, z); } } P.needsUpdate = true; this.hot.value += (on * smooth((s - 14) / 26) - this.hot.value) * (1 - Math.exp(-dt * (s > 14 ? 40 : 9))); this.trail.visible = this.hot.value > 0.02;
   }
 }
-const smooth = (u: number) => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); };
 /** "By the prints of the feet": what he leaves in the wet, and it shines, and it points the other way. In the world. */
 export class Prints {
   readonly mesh: Mesh; readonly at = Array.from({ length: 48 }, () => new Vector4(0, -900, 0, 0)); /** Seconds since. */ readonly t = Array.from({ length: 48 }, () => 99);

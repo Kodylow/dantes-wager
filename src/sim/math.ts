@@ -1,7 +1,9 @@
 import type { V3, Zone } from './types.ts';
 export const DT = 1 / 60;
 export const v = (x = 0, y = 0, z = 0): V3 => ({ x, y, z });
-export const clamp = (x: number, a: number, b: number) => x < a ? a : x > b ? b : x;
+export const clamp = (x: number, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+export const smooth = (u: number) => { const t = u < 0 ? 0 : u > 1 ? 1 : u; return t * t * (3 - 2 * t); };
+export const smoothRange = (a: number, b: number, x: number) => smooth((x - a) / (b - a));
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export const hdist = (a: V3, b: V3) => Math.hypot(a.x - b.x, a.z - b.z);
 /** Yaw 0 faces -Z, matching three.js. */

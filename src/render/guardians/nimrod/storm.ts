@@ -4,7 +4,7 @@ import type { V3 } from '../../../sim/types.ts';
 import type { GuardianEvent } from '../../../sim/guardians/types.ts';
 import { K, RIDES, type Nimrod } from '../../../sim/guardians/nimrod.ts';
 import { elbowOf, N, RAMP, shoulderOf, side, STRIDE, wristOf, WOUNDS, type Wound } from '../../../sim/guardians/nimrod/plan.ts';
-import { clamp, lerp } from '../../../sim/math.ts';
+import { clamp, lerp, smooth } from '../../../sim/math.ts';
 import type { NimrodPart } from '../nimrod.ts';
 import { SADDLE } from '../../body/ridecuts.ts';
 import { QUAKE } from '../../camera.ts';
@@ -17,7 +17,7 @@ import { Jets, Marks, MARK } from './storm-ground.ts';
 
 type RGB = readonly [number, number, number];
 const FIRE: RGB = [2.8, 0.95, 0.22], COAL: RGB = [2.6, 0.7, 0.14], PITCH: RGB = [0.012, 0.009, 0.008], GORE: RGB = [0.16, 0.006, 0.006], BRICK: RGB = [0.13, 0.062, 0.038], CLAY: RGB = [0.3, 0.24, 0.2];
-const SCARS = 8, SCAR = 2.6, TAU = Math.PI * 2, smooth = (u: number) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+const SCARS = 8, SCAR = 2.6, TAU = Math.PI * 2;
 /** Everything about him that is not flesh or stone: the mist, his breath, his weight on the ground, the fire in him, and the blood he brings down out of heaven.
  *  Reads the sim and never writes to it. Ten draws at most, and three lights. `root` is his frame; `free` inside it is the world's, for whatever is placed by events. */
 class Storm implements NimrodPart {

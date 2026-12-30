@@ -1,6 +1,7 @@
 /** Two drawn bodies made to touch. After both have been posed for a frame, this bends their real limbs so that a hand is on what it holds, a blade is where it cuts and a boot is on a back, whoever's pose or recording put them near it.
  *  Everything is said in metres against a frame: the stage of the event, or a bone. Bones are set afresh every frame, so nothing gathers. */
 import type { Lost } from '../../sim/types.ts';
+import { clamp, smooth as ease } from '../../sim/math.ts';
 import type { Kept } from './sever.ts';
 import { Matrix4, Object3D, Quaternion, Vector3 } from 'three/webgpu';
 
@@ -36,7 +37,6 @@ export type Bind = Span & (
   /** What was led is left where it last was, in the world. */
   | { do: 'leave'; of: Who }
 );
-const clamp = (x: number, a = 0, b = 1) => x < a ? a : x > b ? b : x, ease = (x: number) => { x = clamp(x); return x * x * (3 - 2 * x); };
 /** What a hold takes to close and to let go when it does not say: nothing jumps. One that is there from the start closes while the two come together. */ const CLOSE = 0.06, MEET = 0.18; /** A whole body taken up, or put down. */ const BEAR = 0.14;
 export const weigh = (s: Span, t: number) => { const i = s.in ?? (s.from <= 0.02 ? MEET : 'do' in s && (s.do === 'ride' || s.do === 'hang') ? BEAR : CLOSE), o = s.out ?? CLOSE; return t < s.from || t > s.to + o ? 0 : ease(i ? (t - s.from) / i : 1) * (1 - (o ? ease((t - s.to) / o) : 0)); };
 /** A point of a path. Never overshoots a key. */

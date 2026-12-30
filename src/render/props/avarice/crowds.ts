@@ -6,8 +6,9 @@ import { BOWL } from '../../../levels/avarice/layout.ts';
 import { scanned } from './place.ts';
 import { Many, paceOf, type Skin, type Soul } from '../../assets/crowd.ts';
 import { box, join, put, WEIGHT, worn, type Rand } from './geo.ts';
+import { clamp } from '../../../sim/math.ts';
 
-const D = Math.PI / 180, clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
+const D = Math.PI / 180;
 /** Both colours of soul: the hoarders are pale, the squanderers rust-dark (7.39, 7.57). */
 export const MISER: Skin = { light: 2.4, tint: 0xe6e2d4 }, SPENDER: Skin = { light: 1.7, tint: 0xdca08a };
 /** The clip of a man with his chest to a weight. He looks along -Z, so a man whose weight rolls towards +X has a yaw of a quarter turn less. */

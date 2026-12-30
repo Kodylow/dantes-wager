@@ -5,7 +5,7 @@ import { ARMS } from '../sim/arsenal/weapons.ts';
 import type { Leap, SimEvent, Solid, V3 } from '../sim/types.ts';
 import type { World } from '../sim/world.ts';
 import type { CameraHint } from '../sim/guardians/types.ts';
-import { angDiff, clamp, fwd, inZone, lerp, yawOf } from '../sim/math.ts';
+import { angDiff, clamp, fwd, inZone, lerp, smooth, yawOf } from '../sim/math.ts';
 import { offered, outward } from '../sim/offer.ts';
 import type { Shot } from '../story/types.ts';
 import { frame } from './cine/film.ts';
@@ -65,7 +65,6 @@ export function along(way: Way, yaw: number): V3 {
   const f = fwd(yaw), r = rightOf(yaw), s = way === 'left' ? -1 : way === 'right' || way === 'round' ? 1 : 0, y = way === 'down' ? -1 : way === 'up' ? 1 : 0, a = way === 'thrust' ? 1 : 0.35;
   return { x: r.x * s + f.x * a, y, z: r.z * s + f.z * a };
 }
-const smooth = (u: number) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
 /** Critically damped spring, solved exactly, so it is stable and alike at any frame rate. */
 class Spring {
   x: number; v = 0;

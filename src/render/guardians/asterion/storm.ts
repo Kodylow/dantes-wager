@@ -3,7 +3,7 @@ import { Arc } from './storm-arc.ts';
 import { type Bone, Color, Group, type Material, type Mesh, type SkinnedMesh, Matrix4, type Object3D, PointLight, Quaternion, Vector3 } from 'three/webgpu';
 import { type Asterion, K, RIDES } from '../../../sim/guardians/asterion.ts';
 import { A, alongOf, PASSAGE, PIERS, STEPS, WALLS, wayAt, wayYaw, type Wall } from '../../../sim/guardians/asterion/plan.ts';
-import { clamp, hdist, lerp } from '../../../sim/math.ts';
+import { clamp, hdist, lerp, smooth } from '../../../sim/math.ts';
 import type { Sim } from '../../../sim/sim.ts';
 import type { GuardianEvent } from '../../../sim/guardians/types.ts';
 import type { V3 } from '../../../sim/types.ts';
@@ -22,7 +22,7 @@ import { Rocks, Shadow, STAIN, Stains, Tread } from './storm-ground.ts';
 
 /** Sparks off the river, and the red steam of it. */ const EMBER: RGB = [3, 0.75, 0.14], REEK: RGB = [0.16, 0.022, 0.012];
 
-const smooth = (u: number) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, HOOF = ['LeftHand', 'RightHand', 'LeftFoot', 'RightFoot'] as const, RIB = new Vector3(0, 0, -0.2), CHIN = new Vector3(0, -0.02, -0.03);
+const HOOF = ['LeftHand', 'RightHand', 'LeftFoot', 'RightFoot'] as const, RIB = new Vector3(0, 0, -0.2), CHIN = new Vector3(0, -0.02, -0.03);
 const hold = (id: string) => { const h = HOLDS.find(q => q.id === id)!; return new Vector3(h.at[0], h.at[1], h.at[2]); }, NAPE = hold('nape'), HORN_L = hold('hornL').add(new Vector3(-0.075, 0.035, -0.03)), HORN_R = hold('hornR').add(new Vector3(0.05, 0.02, -0.02));
 /** A stone on its way down the mountain, or a wall about to give: something that has to happen a little later. */
 interface Due { t: number; what: 'rock' | 'dust' | 'mortal'; p: V3 }

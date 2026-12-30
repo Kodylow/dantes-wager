@@ -1,7 +1,7 @@
 import { Group, type Material, type Mesh, type Object3D, PointLight, Quaternion, Vector3, Vector4 } from 'three/webgpu';
 import { type Cacus, K } from '../../../sim/guardians/cacus.ts';
 import { A, IN, PILLARS } from '../../../sim/guardians/cacus/plan.ts';
-import { clamp, lerp } from '../../../sim/math.ts';
+import { clamp, lerp, smooth } from '../../../sim/math.ts';
 import type { GuardianEvent } from '../../../sim/guardians/types.ts';
 import type { Sim } from '../../../sim/sim.ts';
 import type { V3 } from '../../../sim/types.ts';
@@ -19,7 +19,7 @@ import { Brand, Curtains, Prints } from './flames.ts';
 import { HOME } from './cuts.ts';
 import { Light } from './light.ts';
 
-const smooth = (u: number) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, SMOKE: RGB = [0.03, 0.022, 0.02], BLOOD: RGB = [0.1, 0.004, 0.004], ASH: RGB = [0.24, 0.225, 0.215];
+const SMOKE: RGB = [0.03, 0.022, 0.02], BLOOD: RGB = [0.1, 0.004, 0.004], ASH: RGB = [0.24, 0.225, 0.215];
 /** Everything about him that is neither flesh nor stone: his weight on the ground, fire, smoke, blood, ash, and the light. Reads the sim and never writes to it. `root` is the world's own. */
 export class CacusStorm implements CacusPart {
   readonly root = new Group(); private g: Cacus; private m: Marks; private b: Bits; private stains: Stains; private shock = new Shock(); private rocks = new Rocks(); private curtains: Curtains; private brand: Brand; private jet: Brand; private spew = new Vector3(); private prints: Prints; private light: Light; private meshes: Mesh[]; private eye = new Vector3(0, 3, 8); private seen = false; private warm = 4;
