@@ -1,3 +1,4 @@
+import { nearest, ROOM } from '../../src/render/props/heresy/room.ts';
 import { describe, expect, it } from 'vitest';
 import heresy from '../../src/levels/heresy.ts';
 import { Bot, EXPERT, play } from '../../src/bot/bot.ts';
@@ -116,4 +117,8 @@ describe('the burning tombs', () => {
     const i = heresy.route.findIndex(w => w.p.x === -36.5 && w.p.z === -208.5), side: RoutePoint[] = [{ p: at(-36.5, 3.6, -200), mode: 'run' }, { p: at(-27, 3.8, -197), mode: 'interact' }, { p: at(-36.5, 3.6, -200), mode: 'run' }, { p: at(-36.5, 3.5, -208.5), mode: 'run' }];
     const sim = new Sim({ ...heresy, route: [...heresy.route.slice(0, i + 1), ...side, ...heresy.route.slice(i + 1)] }, 1), r = play(sim, EXPERT, 1, 500); expect(r.ok, JSON.stringify(r)).toBe(true); expect(sim.seenScenes.has('heresy.epicurus')).toBe(true);
   }, 30000);
+  it('leaves room among the flames for his braziers, his powers and the fire Farinata rises in', () => {
+    const lit = Array.from({ length: 1500 }, (_, i) => ({ at: { x: (i % 40) * 3 - 60, y: -12, z: Math.floor(i / 40) * -3 }, f: { power: 0, great: false }, full: 0.9, great: i % 8 === 0, d: 0 }));
+    for (const P of [{ x: 0, y: 2, z: -50 }, { x: -60, y: -12, z: 0 }]) { nearest(lit, P); const on = lit.filter(q => q.f.power > 0); expect(on.length).toBeGreaterThan(80); expect(on.reduce((n, q) => n + (q.f.great ? 4 : 1), 0)).toBeLessThanOrEqual(ROOM); }
+  });
 });
