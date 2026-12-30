@@ -1,7 +1,7 @@
 import { Data3DTexture, HalfFloatType, LinearFilter, RGBAFormat } from 'three/webgpu';
 import { LightProbeGrid } from 'three/addons/lighting/LightProbeGrid.js';
 import { HI, LO, N } from './lattice.ts';
-/** The light of the sky and of everything the sun strikes, as it reaches each part of the first clearing. Whatever stands in it takes light from the side it comes from: warm from sunlit leaves below, cold from the open sky, little under the roots.
+/** The light of the sky and of everything the sun strikes, as it reaches each part of the first woods. Whatever stands in it takes light from the side it comes from: warm from sunlit leaves below, cold from the open sky, little under the roots.
  *  It is worked out once by tools/places/bounce.mjs and costs one picture. It must stand in the place before the first picture is drawn, so it begins dark and fills when the file is here. */
 export function bounce() {
   const [w, h, d] = HI.map((v, i) => v - LO[i]) as [number, number, number], [nx, ny, nz] = N, g = new LightProbeGrid(w, h, d, nx, ny, nz); g.position.set((LO[0] + HI[0]) / 2, (LO[1] + HI[1]) / 2, (LO[2] + HI[2]) / 2); g.updateBoundingBox();

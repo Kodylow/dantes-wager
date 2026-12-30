@@ -41,7 +41,7 @@ const AIR: [(x: number, y: number, z: number, s: { fled: boolean; met: boolean }
   [(_x, _y, z) => z < -406, { fog: 0x3a424c, d: 0.0024, dawn: 0.85, sun: 4.6, fill: 1.5, low: 0.02, floor: 14, key: 0xffd9a8, from: RAKE }],
   [(x, y) => x > 52 && y > 8, { fog: 0x46525a, d: 0.007, dawn: 0.55, sun: 3, fill: 2.2, low: 0.05, floor: -8 }],
   [x => x > 52, { fog: 0x22363a, d: 0.0085, dawn: 0.25, sun: 2.6, fill: 2, low: 0.04, floor: -8, key: 0xc2dcd8 }],
-  [(_x, y, z) => y > 0.5 && z < -148, { fog: 0x55636c, d: 0.0055, dawn: 0.8, sun: 3.8, fill: 2, low: 0.03, floor: 4, key: 0xffe8cc }],
+  [(_x, y, z) => y > 0.5 && z < -148, { fog: 0x3b4d57, d: 0.0055, dawn: 0.7, sun: 4.6, fill: 0.3, thrown: 3, front: 1.6, low: 0.03, floor: 4, key: 0xffcf9c, from: LOW }],
   /* Where he wakes and first fights the sun stands low behind whoever comes at him, and to one side: it draws steel, hood and shoulders with a warm edge, and the cold air fills the rest. */
   [() => true, { fog: 0x33454e, d: 0.0055, dawn: 0.55, sun: 4.4, fill: 0.25, thrown: 3, front: 2, low: 0.02, key: 0xffc890, from: LOW }],
 ];

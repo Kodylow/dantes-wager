@@ -1,5 +1,5 @@
 /** node tools/places/bounce.mjs [--rays 512] [--port 5470] [--keep file]
- *  Light thrown from thing to thing in the first clearing of the Dark Wood. Takes every shape that stands there out of the game, cuts the place into half-metre cells, and follows rays from a lattice of points: to the sky, to sunlit leaves, to bark in shade, four strikes deep.
+ *  Light thrown from thing to thing in the first woods, from the clearing where he wakes to the leopard's steps. Takes every shape that stands there out of the game, cuts the place into half-metre cells, and follows rays from a lattice of points: to the sky, to sunlit leaves, to bark in shade, four strikes deep.
  *  Writes public/assets/places/wood/bounce.bin, which src/render/props/wood/bounce.ts lays over the place: nine numbers a colour at each point, so that whatever stands there, still or moving, is lit from the side the light comes from. */
 import { writeFileSync, readFileSync, existsSync } from 'node:fs'; import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads'; import { fileURLToPath } from 'node:url'; import { cpus } from 'node:os'; import { HI, LO, LOW, N } from '../../src/render/props/wood/lattice.ts';
 const CELL = 0.5, PAD = 6, G0 = LO.map(v => v - PAD), DIM = HI.map((v, i) => Math.ceil((v + PAD * (i === 1 ? 3 : 1) - G0[i]) / CELL));
@@ -40,7 +40,7 @@ if (!isMainThread) {
   if (keep && existsSync(keep)) raw = JSON.parse(readFileSync(keep)); else {
     const { openGame } = await import('../lab/page.mjs'), { page: p, load, close, errors } = await openGame({ port: +opt('port', 5470), width: 320 }); p.setDefaultTimeout(900000); if (!await load('wood')) throw new Error(errors.join('\n'));
     await p.evaluate(() => { const g = window.__g; g.r.setAnimationLoop?.(null); g.paused = true; while (g.sim.cutscene) g.sim.endCutscene(); }); await p.waitForFunction(() => { window.__g.frame(1 / 60); let w = null; window.__g.stage.scene.traverse(o => { w ??= o.userData.world; }); return w && !w.land.beds.empty; }, null, { polling: 1000 });
-    raw = await p.evaluate(async ({ G0, DIM, CELL }) => {
+    raw = await p.evaluate(async ({ G0, DIM, CELL, LO, HI }) => {
       const g = window.__g, scene = g.stage.scene, r = g.r; let W = null; scene.traverse(o => { W ??= o.userData.world; }); scene.updateMatrixWorld(true);
       const n = DIM[0] * DIM[1] * DIM[2], /* What throws a shadow in the game, which is less than what one sees: the sun must reach the same floor here as there. */ shade = new Uint8Array(n), dens = new Uint8Array(n), nor = new Float32Array(n * 3), alb = new Uint8Array(n * 3);
       /** Marks the cells a shape passes through. `k`: how much of the light it stops, of 255. */
@@ -59,7 +59,7 @@ if (!isMainThread) {
       for (const [, o] of land.gates) if (o.visible) cut(o.geometry, o.matrixWorld, 60, BARK);
       const D = new (Object.getPrototypeOf(land.root).constructor)(), kinds = {};
       for (const b of land.beds.beds) { const s = b.sort, id = s.near; if (/^(fall|grass|sprout|fern|weed|rock|branch)/.test(id)) continue; const thin = s.face ? 70 : /^(thorn)/.test(id) ? 60 : 255; kinds[id] = b.list.length;
-        b.list.forEach((p, i) => { if (Math.abs(p.x) > 60 || p.z < -110 || p.z > 50) return; const m = b.at[i].clone(); if (s.face) { D.position.set(p.x, p.y, p.z); D.rotation.set(0, Math.atan2(-p.x, 2 - p.z), 0); D.scale.setScalar(p.s); D.updateMatrix(); m.copy(D.matrix); } m.premultiply(M); cut((b.far ?? b.near).geometry, m, thin, BARK, s.shade ? 255 : 0); if (b.tops && !p.bare) cut(b.tops.geometry, m, 40, CROWN); if (b.roof && !p.bare) cut(b.roof.geometry, m, 0, CROWN, 60); }); }
+        b.list.forEach((p, i) => { if (Math.abs(p.x) > 60 || p.z < LO[2] - 18 || p.z > HI[2] + 18) return; const m = b.at[i].clone(); if (s.face) { D.position.set(p.x, p.y, p.z); D.rotation.set(0, Math.atan2(-p.x, 2 - p.z), 0); D.scale.setScalar(p.s); D.updateMatrix(); m.copy(D.matrix); } m.premultiply(M); cut((b.far ?? b.near).geometry, m, thin, BARK, s.shade ? 255 : 0); if (b.tops && !p.bare) cut(b.tops.geometry, m, 40, CROWN); if (b.roof && !p.bare) cut(b.roof.geometry, m, 0, CROWN, 60); }); }
       // The sky and the mountain alone, six ways, each picture made four by four smaller.
       const { dome, mount, cube } = W.life, hid = []; scene.traverse(o => { if ((o.isMesh || o.isSprite || o.isPoints || o.isLine) && o.visible && o !== dome && o !== mount) { o.visible = false; hid.push(o); } });
       cube.position.set(0, 6, 0); cube.updateMatrixWorld(true); cube.update(r, scene); const B = 256, S = B / 4, sky = new Float32Array(6 * S * S * 3), half = h => { const e = h >> 10 & 31, m = h & 1023; return (h & 32768 ? -1 : 1) * (e ? 2 ** (e - 15) * (1 + m / 1024) : m * 2 ** -24); };
@@ -67,7 +67,7 @@ if (!isMainThread) {
       hid.forEach(o => { o.visible = true; });
       const pack = a => { let s = ''; const b = new Uint8Array(a.buffer); for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); };
       return { shade: pack(shade), dens: pack(dens), nor: pack(nor), alb: pack(alb), sky: pack(sky), S, said, kinds };
-    }, { G0, DIM, CELL }); await close(); if (keep) writeFileSync(keep, JSON.stringify(raw));
+    }, { G0, DIM, CELL, LO, HI }); await close(); if (keep) writeFileSync(keep, JSON.stringify(raw));
   }
   const open = (s, K) => { const b = Buffer.from(s, 'base64'), o = new SharedArrayBuffer(b.length); new Uint8Array(o).set(b); return new K(o); }, dens = open(raw.dens, Uint8Array), shade = open(raw.shade, Uint8Array), nor = open(raw.nor, Float32Array), alb = open(raw.alb, Uint8Array), sky = open(raw.sky, Float32Array), S = raw.S; let full = 0, part = 0; for (const d of dens) d === 255 ? full++ : d && part++;
   console.log('cells', DIM.join(' x '), 'full', full, 'thin', part, JSON.stringify(raw.said), JSON.stringify(raw.kinds)); for (const e of [0.05, 0.4, 0.9]) console.log('sky, height', e, 'from the south round by the east:', [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * Math.PI / 4, h = Math.sqrt(1 - e * e); return skyAt(sky, S, Math.sin(a) * h, e, Math.cos(a) * h).map(v => v.toFixed(2)).join('/'); }).join('  '));
@@ -79,5 +79,5 @@ if (!isMainThread) {
   // Head: from, to, how many. Then for every point the nine numbers of each colour, as halves.
   const half = v => { if (!v) return 0; const s = v < 0 ? 32768 : 0, a = Math.min(65504, Math.abs(v)), e = Math.max(-14, Math.floor(Math.log2(a))); return a < 2 ** -14 ? s | Math.round(a * 2 ** 24) : s | (e + 15 << 10) + Math.round((a / 2 ** e - 1) * 1024); }, head = new Float32Array([...LO, ...HI, ...N, 0]), body = new Uint16Array(all * 27); for (let n = 0; n < all; n++) for (let c = 0; c < 27; c++) body[n * 27 + c] = half(out[n * 28 + c]);
   const file = opt('out', 'public/assets/places/wood/bounce.bin'); writeFileSync(file, Buffer.concat([Buffer.from(head.buffer), Buffer.from(body.buffer)])); console.log(all, 'points,', blind, 'of them inside something,', rays, 'rays each,', Math.round((Date.now() - t0) / 1000), 's', file);
-  for (const y of [0, 1]) for (const z of [-30, -10, 0, 8]) console.log('height', (LO[1] + (y + 0.5) * (HI[1] - LO[1]) / N[1]).toFixed(1), 'z', z, [-20, -10, 0, 10, 20].map(x => { const o = idx(...[x, 0, z].map((v, a) => a === 1 ? y : Math.floor((v - LO[a]) / (HI[a] - LO[a]) * N[a]))); return [0, 1, 2].map(c => (out[o + c] * 0.886).toFixed(2)).join('/'); }).join('  '));
+  for (const y of [0, 1]) for (const z of [-190, -124, -30, -10, 0, 8]) console.log('height', (LO[1] + (y + 0.5) * (HI[1] - LO[1]) / N[1]).toFixed(1), 'z', z, [-20, -10, 0, 10, 20].map(x => { const o = idx(...[x, 0, z].map((v, a) => a === 1 ? y : Math.floor((v - LO[a]) / (HI[a] - LO[a]) * N[a]))); return [0, 1, 2].map(c => (out[o + c] * 0.886).toFixed(2)).join('/'); }).join('  '));
 }
