@@ -17,8 +17,10 @@ import { bay, inBay } from './gate/bay.ts';
 import { land, lid } from './gate/land.ts';
 import { ashlar, ground, Mason, Shade, shadows } from './gate/ashlar.ts';
 import { basin, cliffs, crags } from './gate/cliff.ts';
+import { BAY as BAY_AT } from '../../levels/gate/shore.ts';
 import { hooded } from './gate/bodies.ts';
 import { Copies, has, stood } from './pieces.ts';
+import { ship } from './gate/ship.ts';
 
 const H = PLAN.boat, smooth = (x: number, a: number, b: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const AFLOAT = new Set(gate.movers.filter(m => m.id.startsWith('sail')).map(m => m.solid)), HUNG = new Map([...gate.movers.filter(m => !AFLOAT.has(m.solid) && !m.id.startsWith('hulk')).map(m => [m.solid, m.id] as const), [YARDS.lashed, 'lashed'], [YARDS.stub, 'stub'], [YARDS.ladder, 'ladder']]);
@@ -48,10 +50,15 @@ function masonry(rand: () => number): { shore: Group; boat: Group; rock: ReturnT
     if (s.id.startsWith('ward') || HUNG.has(s.id) || BAY.has(s.id) || s.id.startsWith('rock') && s.h.x > 30 && s.c.z > -20 /* the cliffs' own: cliff.ts */) continue;
     if (/^(masonry|gate|bone)/.test(s.id)) {
       const own = s.id.startsWith('gate'), words = own && s.h.x > 25, m = mason(own ? 'gate|b' : `masonry|${stretch(s)}`), wide = s.h.x > 20 && s.h.z > 5;
-      m.lay(s, words ? { course: 2.38, long: 7.6, rough: 0.35, gone: 0, rows: [0.56, 0.98, ...Array.from({ length: 10 }, () => 2.38)] } : own ? { course: 2.1, long: 3.4, fine: 60, gone: 0.006 } : { course: 0.95, long: 1.9, fine: s.c.z > 40 || s.c.z < -20 ? 14 : 24, drop: s.c.z > -20 && (wide || s.c.z > 40 && s.h.y > 3.5) ? 40 : 0, gone: s.climb ? 0 : 0.03 });
+      m.lay(s, words ? { course: 2.38, long: 7.6, rough: 0.35, gone: 0, rows: [0.56, 0.98, ...Array.from({ length: 10 }, () => 2.38)] } : own ? { course: 2.1, long: 3.4, fine: 60, gone: 0.006 } : { course: 0.95, long: 1.9, fine: s.c.z > 40 || s.c.z < -20 ? 14 : 24, drop: s.c.z > -20 && (wide || s.c.z > 40 && s.h.y > 3.5) ? 40 : 0, gone: s.climb ? 0 : s.c.z < -20 ? 0.075 : 0.03, ruined: !s.climb && s.c.z < -20 });
+      // What has fallen from a ruin lies at its foot in the river, clear of all that sails.
+      if (!own && s.c.z < -296 && s.c.y - s.h.y < PLAN.water) for (let i = 0, n = Math.round((s.h.x + s.h.z) * 2.2); i < n; i++) {
+        const e = rand() * 4, u = rand() * 2 - 1, d = 0.2 + rand() ** 2 * 2.6, x = s.c.x + (e < 2 ? u * s.h.x : (e < 3 ? 1 : -1) * (s.h.x + d)), z = s.c.z + (e < 2 ? (e < 1 ? 1 : -1) * (s.h.z + d) : u * s.h.z), r = Math.hypot(x - BAY_AT.x, z - BAY_AT.z), k = 1.15 - d * 0.22; if (Math.abs(x - H.x) < 17 || r > 14 && r < 26) continue;
+        const hy = (0.3 + rand() * 0.4) * k, y = PLAN.water - 0.35 + rand() * 1.3 * k; m.lay({ id: 'fallen', c: { x, y, z }, h: { x: (0.5 + rand() * 0.6) * k, y: hy, z: (0.4 + rand() * 0.4) * k }, yaw: rand() * 6 } as typeof s, { course: 3, long: 4, rough: 1.5, gone: 0 });
+      }
       if (s.climb && !own) for (const h of holds(s, rand)) m.take(h); continue;
     }
-    const wood = s.id.startsWith('hull') && s.h.y > 0.9 && s.h.y * 2 !== 6; if (wood) boards.lay(s, { course: 0.42, long: 3.6, rough: 0.3, gone: 0.004, fine: 60, skip: [4] });
+    const wood = s.id.startsWith('hull') && s.h.y > 0.9 && !(s.h.x > 12 && s.h.y < 4); if (wood) boards.lay(s, { course: 0.42, long: 3.6, rough: 0.3, gone: 0.004, fine: 60, skip: [4] });
     const look = s.id.split('.')[0], hull = look === 'hull', big = look === 'rock' && s.h.x > 30, k = hull ? 'boat' : stretch(s);
     const add = (n: string, g: BufferGeometry) => { const q = `${k}|${n}`; if (!bins.has(q)) bins.set(q, []); bins.get(q)!.push(g); };
     add(look, stone(s, look, { drop: k === 'a' && s.h.y * 2 > 7 ? 48 : k === 'b' && look === 'masonry' && s.h.x > 20 && s.h.z > 5 ? 48 : 0, inward: big && s.c.z > -20 ? 9 : 0, inset: look === 'rock' ? 0.8 : wood ? 0.3 : 0 }));
@@ -89,7 +96,7 @@ const world = (rand: () => number): Object3D => {
   const crowd = waiting(spots, rand), eddy = bay(rand); root.add(eddy.g); plain.add(...crowd.o);
   // Passengers, pressed against the ribs, out of the fight.
   const seats: typeof spots = []; for (let i = 0; i < 150; i++) { const s = rand() < 0.5 ? -1 : 1; seats.push([H.x + s * (H.half - 0.15 - rand() * 0.7), H.deck, H.z1 - 1 - rand() * 42, s * Math.PI / 2 + (rand() - 0.5) * 1.6, -1]); }
-  const crew = waiting(seats, rand), old = ferryman(), rocks = drift(rand), sea = water(), lamp = lantern(); ferry.add(boat, barge(rand), ...crew.o, old.g, lamp.g); root.add(sea, rocks);
+  const crew = waiting(seats, rand), old = ferryman(), rocks = drift(rand), sea = water(), lamp = lantern(); ferry.add(boat, barge(rand), ship(rand), ...crew.o, old.g, lamp.g); root.add(sea, rocks);
   // What holds the nets up: a windlass at each of three places, and a chain drawn tight from it across the whole wheel.
   const taut = GYRE.held.map(([a, r, y], i) => { const p = polar(a, r, y), n = gate.solids.find(s => s.id === gate.movers.find(m => m.id === `net${i + 1}`)!.solid)!, top = new Vector3(n.c.x, n.c.y + n.h.y + 34, n.c.z), post = new Mesh(merge([tube([[p.x, p.y - 0.3, p.z, 0.42], [p.x, p.y + 1.4, p.z, 0.3], [p.x, p.y + 3, p.z, 0.36], [p.x, p.y + 3.2, p.z, 0.1]], 8), tube([[p.x - 0.9, p.y + 1.2, p.z, 0.1], [p.x + 0.9, p.y + 1.2, p.z, 0.1]], 5)]), matter('iron')), m = new Mesh(merge(chain(new Vector3(p.x, p.y + 2.7, p.z), top, 0.3)), matter('iron')); post.castShadow = true; plain.add(post, m); return { id: `chain${i + 1}`, m }; });
   // What holds the barge to the bridge, until it is loosed.

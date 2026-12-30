@@ -1,9 +1,10 @@
-import { BoxGeometry, Group, Mesh, MeshStandardNodeMaterial, Vector2, type Object3D } from 'three/webgpu';
+import { BoxGeometry, Float32BufferAttribute, Group, Mesh, Vector2, type Object3D } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TSL from 'three/tsl';
 import type { Solid } from '../../../sim/types.ts';
 import { rng } from '../../../sim/math.ts';
 import { mx_noise_float } from '../../noise.ts';
+import { ground } from './ashlar.ts';
 import { Crags, loadCrags, type Country, type Slab } from '../wood/crags.ts';
 
 /* The two walls of the savage way in: the wood's scanned cliffs (wood/crags.ts), five times as large, so that one scanned ledge is as high as a house. */
@@ -32,7 +33,7 @@ export function basin() {
   const c = new Crags(dress.map(s => ({ s, held: false, earth: false })), dress.map(s => ({ s, form: 'rock' })), () => -1e3, r, { ...HELL, lit: T.smoothstep(-0.35, 0.3, mx_noise_float(w.mul(0.012))).mul(T.smoothstep(-60, 10, w.y)) }), g = new Group();
   c.root.scale.setScalar(VAST); g.add(c.root);
   // Something solid behind the scanned faces, or the sky shows between them and the far walls look torn out of paper.
-  const solid = new Mesh(mergeGeometries(dress.map(s => { const b = new BoxGeometry(s.h.x * 2 * VAST - 7, s.h.y * 2 * VAST, s.h.z * 2 * VAST - 7); b.rotateY(s.yaw); return b.translate(s.c.x * VAST, s.c.y * VAST - 3.5, s.c.z * VAST); }))!, new MeshStandardNodeMaterial({ color: 0x14181a, roughness: 1 })); g.add(solid); g.userData.ready = loadCrags().then(k => { c.fill(k); }); return { g, share: (x: number, z: number, look: Vector2, cos: number) => c.share(x / VAST, z / VAST, look, cos, 80, 0.4) };
+  const solid = new Mesh(mergeGeometries(dress.map(s => { const b = new BoxGeometry(s.h.x * 2 * VAST - 7, s.h.y * 2 * VAST, s.h.z * 2 * VAST - 7); b.rotateY(s.yaw); return b.translate(s.c.x * VAST, s.c.y * VAST - 3.5, s.c.z * VAST); }))!, ground('rock')); solid.geometry.setAttribute('ao', new Float32BufferAttribute(new Float32Array(solid.geometry.getAttribute('position').count).fill(0.42), 1)); g.add(solid); g.userData.ready = loadCrags().then(k => { c.fill(k); }); return { g, share: (x: number, z: number, look: Vector2, cos: number) => c.share(x / VAST, z / VAST, look, cos, 80, 0.4) };
 }
 export function cliffs(): Object3D & { share: (x: number, y: number, z: number, look: Vector2, cos: number) => void } {
   const r = rng(90210), dress: Solid[] = [];
