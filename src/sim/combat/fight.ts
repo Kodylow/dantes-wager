@@ -15,12 +15,13 @@ import type { ArmsMove, CastMove, Element, FoeId } from '../arsenal/types.ts';
 import { executionOf, eyes, fitting, pick, type ExecutionId, type Moment } from './executions.ts';
 import { typeOfFoe } from '../known.ts';
 import type { Thrown, When } from './executions/types.ts';
+import { Close } from './close.ts';
 import { Sky } from './sky.ts';
 import { FINISH, heroMove, lineOf, quick, quickOf, type FinishId, type HeroMoveId, type Hit, type React, type Side } from './moves.ts';
 const TAU = 2 * Math.PI;
 
 /** A blow in progress. `n`: which of its hits comes next. `struck`: whom that hit has already met. */
-export interface HeroAct { /** Begun from a press he made some time ago: until the blade is live, a parry or a dodge takes it back. */ late: boolean; /** When the next press may cut in because this blow has killed. */ free: number; id: HeroMoveId; t: number; n: number; struck: string[]; foe: string | null; /** Seconds a held heavy has gathered; negative once let go. */ gather: number; met: boolean; /** The move that last met a foe before this one. */ prev?: string | null }
+export interface HeroAct { /** Begun from a press he made some time ago: until the blade is live, a parry or a dodge takes it back. */ late: boolean; /** When the next press may cut in because this blow has killed. */ free: number; id: HeroMoveId; t: number; n: number; struck: string[]; foe: string | null; /** Seconds a held heavy has gathered; negative once let go. */ gather: number; met: boolean; /** He ran into it. */ ran?: boolean; /** The move that last met a foe before this one. */ prev?: string | null }
 export interface FoeAct { id: string; t: number; n: number; /** Which of its casts comes next. */ c?: number }
 /** How a foe was met: parried, its blow stepped out of, borne on the guard, its shot caught, its own element given back, waited out. */
 export type Answer = 'parry' | 'evade' | 'endure' | 'catch' | 'return' | 'wait' | Element;
@@ -42,11 +43,11 @@ export const impact = (e: Enemy): number => { const m = actOf(e), h = m?.hits[e.
 /** A number from 0 to 1, the same for the same foe at the same tick. */
 const lot = (tick: number, id: string) => { let h = Math.imul(tick + 1, 0x9e3779b1); for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x85ebca6b); h ^= h >>> 15; h = Math.imul(h, 0xc2b2ae35); return ((h ^ h >>> 13) >>> 0) / 4294967296; };
 export class Fight {
-  private s: Sim; readonly sky: Sky;
+  private s: Sim; readonly sky: Sky; /** The way to the next man. */ readonly close: Close;
   /** Seconds until another foe may begin, and how many more of this phrase follow at once. */
   token = 0; phrase = 0;
   private trick = 0;
-  constructor(s: Sim) { this.s = s; this.sky = new Sky(s); }
+  constructor(s: Sim) { this.s = s; this.sky = new Sky(s); this.close = new Close(s); }
   reset() { this.token = this.phrase = 0; }
 
   // --- the slaughter ----------------------------------------------------------
@@ -77,7 +78,8 @@ export class Fight {
     const r = this.s.rand(), q = this.s.rand(); if (way === 'thrust') return []; if (way !== 'down' && way !== 'up' && this.s.rivals.neck) return ['head'];
     // Cut from his right to his left it meets first the arm that hangs there: the left one of a man who faces him.
     const right = way === 'right' || way !== 'left' && q < 0.5, near: 'L' | 'R' = right === (side !== 'back') ? 'R' : 'L', arm: Lost = `arm${near}`, sway = (r - 0.5) * 0.52, through = strong || q < 0.35 + this.s.player.streak.tier * 0.2;
-    if (way === 'down') return r < 0.3 ? through ? [arm, 'head'] : ['head'] : r < 0.85 ? through && r > 0.6 ? [arm, `leg${near}`] : [arm] : through ? ['half'] : [arm];
+    // The great blow comes down through him to the hips, and most often there is nothing left to hold him together.
+    if (way === 'down') return through ? r < 0.2 ? [arm, 'head'] : r < 0.4 ? [arm, `leg${near}`] : ['half'] : r < 0.3 ? ['head'] : [arm];
     const enter = line[0] + sway, mid = (line[0] + line[1]) / 2 + sway, out: Lost[] = []; if (enter > 0.95 && enter < 1.42) out.push(arm);
     if (mid > 1.4 && mid < 1.72) out.push('head'); else if (mid > 0.85 && mid <= 1.4) { if (through) { /* clean in two: the arm goes with the half it hangs from */ out.length = 0; out.push('half'); } } else if (mid <= 0.85) out.push(...(through ? ['legL', 'legR'] as const : [`leg${near}`] as const));
     if (!out.length) out.push(mid > 1.4 ? 'head' : arm); return out;
@@ -130,7 +132,7 @@ export class Fight {
     else if (next) id = next;
     else if (P.state === 'dodge' || P.sinceDodge < 0.25) id = heavy ? arm('heavy', 'heavy') : arm('turn', 'turn');
     else if (sprint && Math.hypot(P.vel.x, P.vel.z) > 5.5) id = arm('dash', 'dash');
-    this.play(id, e, dx, dz);
+    if (!this.close.sets(id, e)) this.play(id, e, dx, dz);
   }
   play(id: HeroMoveId, e: Enemy | null, dx = 0, dz = 0) {
     const P = this.s.player, m = heroMove(id); this.s.jarred = false; P.edge = 0;
@@ -162,7 +164,7 @@ export class Fight {
     if (s.warrior.hold(striking || s.calling.held)) return; A.t += DT; P.t = A.t;
     const m = heroMove(A.id), e = this.foe(A.foe), first = m.hits[0].from, last = m.hits[m.hits.length - 1];
     if (A.t <= last.from && e) P.yaw = turn(P.yaw, yawOf(e.p.x - P.p.x, e.p.z - P.p.z), (A.t < first ? 22 : 9) * DT);
-    const f = fwd(P.yaw); let v = 0;
+    const f = fwd(P.yaw); let v = 0; if (e && A.t < m.go.from) v = clamp(P.vel.x * f.x + P.vel.z * f.z - T.close.brake * DT, 0, Math.max(0, this.close.gap(A.id, e)) / DT); /* He came running, and is not nailed down while he lifts the blade. */
     if (A.t >= m.go.from && A.t < m.go.to) {
       // He gathers speed and spends it: a rush that is there at once, and gone at once, throws his hips about. He has arrived by the time the steel is to bite.
       const from = m.go.from, to = Math.max(from + 4 * DT, Math.min(m.go.to, e && A.t < first ? first : m.go.to)), span = m.go.to - from, u0 = clamp((A.t - DT - from) / (to - from), 0, 1), u1 = clamp((A.t - from) / (to - from), 0, 1), run = (u: number) => 0.5 * u + 0.5 * u * u * (3 - 2 * u), share = u0 >= 1 ? 1 : (run(u1) - run(u0)) / (1 - run(u0)), gap = e ? hdist(e.p, P.p) - T.enemy[e.spawn.kind].r - ((m as ArmsMove).keep ?? T.stand + T.nearer - this.nearer) : 0;
@@ -200,7 +202,7 @@ export class Fight {
     // A hound slips a cut it can see; a heavy blow is too wide to slip.
     if (kind === 'hound' && ready && !mighty) { s.jarred = true; this.drive(o, f, T.guard.slip); if (--o.guard <= 0) this.start(o, 'snap'); return T.ire.whiff; }
     const guards = kind === 'umbra' ? ['cut', 'pair'] : foeOf(kind)?.guards, turned = twice || read || !!guards && ready && !mighty && !lost, set = committed && !mighty && kind !== 'brute' ? T.guard.armour : 1, hide = kind === 'brute' && !open ? T.brute.hide : set;
-    const dmg = Math.min(o.hp, h.dmg * T.band[band] / Math.sqrt(s.ease) * (turned ? T.guard.chip : 1) * hide);
+    const dmg = Math.min(o.hp, h.dmg * T.band[band] * (P.act?.ran && P.act.n === 0 ? T.close.weight : 1) / Math.sqrt(s.ease) * (turned ? T.guard.chip : 1) * hide);
     const blow: Blow = move; o.hp -= dmg; o.seen = 1; o.poise -= h.poise * (turned ? T.guard.poise : 1) * set; o.calm = 0;
     let react: React = turned ? 'turned' : h.react;
     if (o.poise <= 0 && o.state !== 'broken' && o.state !== 'kneel' && o.state !== 'launch') react = 'broken';
@@ -213,7 +215,7 @@ export class Fight {
     if (!turned) s.rivals.bitten(o, move); if (!turned) { const x = s.rites.bit(o, move, (heroMove(move) as ArmsMove).wound, h.react); if (x) { const more = Math.min(o.hp, x.dmg); o.hp -= more; o.poise -= x.poise; if (o.poise <= 0 && o.state !== 'broken' && o.state !== 'kneel') react = 'broken'; } }
     this.pain(o, react, side, h.way);
     P.still = h.stop; o.still = h.stop + (atLeast(react, 'stagger') ? 2 : 0);
-    if (o.hp <= 0) { if (this.due(o)) return T.ire.clean; if (kind === 'umbra' && !o.rival) o.lost = this.sever(h.way, side, atLeast(h.react, 'stagger'), lineOf(move, P.act?.n ?? 0, h.way)); this.slay(o, blow, dmg, atLeast(react, 'launch') ? react : h.react, f, h.push); return T.ire.clean; }
+    if (o.hp <= 0) { if (this.due(o)) return T.ire.clean; if (kind === 'umbra' && !o.rival) o.lost = this.sever(h.way, side, atLeast(h.react, 'stagger'), lineOf(move, P.act?.n ?? 0, h.way)); o.blow = { x: f.x, z: f.z, force: h.push, way: h.way }; this.slay(o, blow, dmg, atLeast(react, 'launch') ? react : h.react, f, h.push); return T.ire.clean; }
     s.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: atLeast(h.react, 'stagger'), blocked: turned || undefined, move: blow, n: P.act?.n ?? 0, dmg, react, side, way: h.way, stop: h.stop });
     if (turned) { // The blade jars, the chain breaks, and it will not stand for much more of this.
       s.jarred = true; this.drive(o, f, T.push.block); if (twice || read) this.start(o, 'therefore'); else if (--o.guard <= 0) this.start(o, this.near(o, guards!)); else if (o.state === 'circle') o.state = 'chase'; return T.ire.blocked;
@@ -529,10 +531,14 @@ export class Fight {
   private stranded(e: Enemy, d: number, to: number) {
     if (e.spawn.kind === 'archer' || e.spawn.kind === 'brute' || e.common && this.s.level.horde || e.state !== 'chase' || d < 5 || e.act || e.speed > 0.2 && !this.brim(e, to)) { e.marooned = Math.max(0, e.marooned - DT * 2); return; }
     const s = this.s, V = T.vault, r = T.enemy[e.spawn.kind].r; e.marooned += DT; if (e.speed > 0.2) e.marooned = Math.min(e.marooned, V.maroon * 2); if (e.marooned < V.maroon) return;
+    // To where he stands, if a leap goes so far; into the hollow between only when there is nothing else.
+    let best = Infinity, on: V3 | null = null, way = 0, secs = 0;
     for (const turned of [0, 0.4, -0.4, 0.8, -0.8]) { const f = fwd(to + turned); for (let l = 2; l <= Math.min(d - 1, V.gap); l += 0.5) {
-      const x = e.p.x + f.x * l, z = e.p.z + f.z * l, g = s.world.ground(x, z, e.p.y + V.up, 0.3); if (!g || g.y < e.p.y - V.down || g.y < s.level.killY + 2) continue; const n = { x, y: g.y, z }; s.world.push(n, r, 1.8, T.step); if (Math.hypot(n.x - x, n.z - z) > 0.05) continue;
-      if (s.world.ray({ x: e.p.x, y: Math.max(e.p.y, g.y) + 1.4, z: e.p.z }, { x, y: Math.max(e.p.y, g.y) + 1.4, z }) < 1) break; e.marooned = 0; const secs = V.secs + l * 0.06; e.state = 'vault'; e.t = secs; e.vault = { from: { ...e.p }, to: n, secs }; e.yaw = to + turned; return;
+      const x = e.p.x + f.x * l, z = e.p.z + f.z * l, g = s.world.ground(x, z, e.p.y + V.up, 0.3); if (!g || g.y < e.p.y - V.down || g.y < s.level.killY + 2) continue; const score = Math.max(0, Math.abs(g.y - s.player.p.y) - 1.2) * 10 + l * 0.2 + Math.abs(turned); if (score >= best) continue;
+      const n = { x, y: g.y, z }; s.world.push(n, r, 1.8, T.step); if (Math.hypot(n.x - x, n.z - z) > 0.05) continue;
+      if (s.world.ray({ x: e.p.x, y: Math.max(e.p.y, g.y) + 1.4, z: e.p.z }, { x, y: Math.max(e.p.y, g.y) + 1.4, z }) < 1) break; best = score; on = n; way = to + turned; secs = V.secs + l * 0.06;
     } }
+    if (on) { e.marooned = 0; e.state = 'vault'; e.t = secs; e.vault = { from: { ...e.p }, to: on, secs }; e.yaw = way; return; }
     if (e.marooned > V.maroon * 2.5) this.slay(e, 'ledge', e.hp, 'down');
   }
   /** Up and then over, or out and then down. */

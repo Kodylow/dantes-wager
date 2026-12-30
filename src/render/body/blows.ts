@@ -19,15 +19,19 @@ export const BLOW_ACTS: Record<string, Act> = {
   'hero/dash/far': { takes: [{ at: 0, clip: 'hero/sprint', map: [[0, 0.06], [0.1, 0.18]], span: 0.06, loose: true }, { at: 0.1, clip: 'hero/leap', map: [[0.1, 0.3], [0.22, 0.52], [0.34, 0.78], [0.6, 1.12]], span: 0.09 }], go: [[0, 0, 0, -0.06, 0, -12], [0.05, 10, 0, 0.04, 0, -38], [0.12, 6, 0, 0.04, 0, -26], [0.22, 0, 0, -0.04, -0.1, -8], [0.36, 0, 0, -0.06, -0.12, -4], [0.6, 0]] },
   // The other way of answering one at his back: the point goes first, under his own arm, and he comes round after it. The clip turns him itself (see `about` in skin.ts).
   'hero/turn/behind': { takes: [{ at: 0, clip: 'hero/behind', map: [[0, 0.17], [0.08, 0.3], [0.16, 0.46], [0.3, 0.68], [0.6, 1]], span: 0.13 }], go: [[0, 0, 0, -0.04], [0.16, 0, 0, -0.06, -0.06], [0.6, 0]] },
-  'hero/turn': { takes: [{ at: 0, clip: 'hero/blow-turn', map: [[0, 0.2], [0.16, 0.52], [0.32, 0.73], [0.66, 1.2]], flow: true, span: 0.11 }] },
+  'hero/turn': { takes: [{ at: 0, clip: 'hero/turn-cut', map: [[0, 0.25], [0.167, 0.6], [0.2, 0.66], [0.36, 0.95], [0.66, 1.5]], flow: true, span: 0.07 }], go: [[0, 0], [0.14, 12], [0.24, 12], [0.66, 0]] },
   // The four cuts are one take from end to end (tools/blender/sword.py): the hips begin each, and where one ends the next is already wound. A press goes on along it; without one he slows in the wound pose and comes back to his guard.
-  'hero/light1': { takes: [steps([[0, S1 - 0.33], [0.15, S1], [0.18, S1 + 0.04], [0.3, W1], [0.62, W1 + 0.1]], 0.13)], go: [[0, 0], [0.12, 18, 0, 0, 0, -8], [0.2, 18, 0, 0, 0, -8], [0.62, 0]] },
+  'hero/light1': { takes: [steps([[0, S1 - 0.33], [0.15, S1], [0.18, S1 + 0.04], [0.3, W1], [0.62, W1 + 0.1]], 0.13)], go: [[0, 0], [0.12, 18], [0.2, 18], [0.62, 0]] },
   'hero/light2': { takes: [steps([[0, W1], [0.14, S2], [0.17, S2 + 0.04], [0.29, W2], [0.62, W2 + 0.06]], 0.1)] },
-  'hero/light3': { takes: [steps([[0, W2], [0.13, S3], [0.16, S3 + 0.04], [0.3, S4], [0.46, W4], [0.7, W4 + 0.08]], 0.1)], go: [[0, 0], [0.11, 14, 0, 0, 0, -12], [0.32, 14, 0, 0, 0, -4], [0.7, 0]] },
-  'hero/light4': { takes: [steps([[0, W4], [0.31, S5], [0.45, S5 + 0.2], [0.62, S5 + 0.55], [0.95, S5 + 1.1]], 0.1)], go: [[0, 0], [0.28, 0, 0, 0, 0, -8], [0.4, 0, 0, 0, 0, -8], [0.95, 0]] },
+  'hero/light3': { takes: [steps([[0, W2], [0.13, S3], [0.16, S3 + 0.04], [0.3, S4], [0.46, W4], [0.7, W4 + 0.08]], 0.1)], go: [[0, 0], [0.11, 14], [0.32, 14], [0.7, 0]] },
+  'hero/light4': { takes: [steps([[0, W4], [0.31, S5], [0.45, S5 + 0.2], [0.62, S5 + 0.55], [0.95, S5 + 1.1]], 0.1)] },
   // One recording each, by the same tool: he draws back from where the sword hangs, and the hips bring it round.
-  'hero/heavy': { takes: [{ at: 0, clip: 'hero/heavy-cut', map: [[0, 0.53], [0.24, 0.87], [0.4, 1.08], [0.44, 1.13], [0.68, 1.45], [1, 1.83]], flow: true, span: 0.12 }], go: [[0, 0], [0.36, 0, 0, 0, 0, -8], [0.5, 0, 0, 0, 0, -8], [1, 0]] },
+  'hero/heavy': { takes: [{ at: 0, clip: 'hero/heavy-cut', map: [[0, 0.53], [0.24, 0.87], [0.4, 1.08], [0.44, 1.13], [0.68, 1.45], [1, 1.83]], flow: true, span: 0.12 }] },
   'hero/riposte': { takes: [{ at: 0, clip: 'hero/riposte-cut', map: [[0, 0.1], [0.2, 0.44], [0.46, 0.95], [0.8, 1.35]], flow: true, span: 0.08 }], go: [[0, 0], [0.18, 4, 0, 0, 0, -12], [0.4, 4, 0, 0, 0, -12], [0.8, 0]] },
+  // A man behind him. The turn itself is the game's (22 radians a second), and the clip has just that much taken out of it.
+  // The blow is met at the first picture and beaten aside; where that leaves his arm the riposte begins.
+  'hero/parryR': { takes: [{ at: 0, clip: 'hero/beat', map: [[0, 0.16], [0.08, 0.28], [0.2, 0.42], [0.42, 0.82]], flow: true, span: 0.05 }] },
+  'hero/parryL': { takes: [{ at: 0, clip: 'hero/across', map: [[0, 0.16], [0.08, 0.28], [0.2, 0.42], [0.42, 0.82]], flow: true, span: 0.05 }] },
   'hero/rise': { takes: [{ at: 0, clip: 'hero/blow-rise', map: [[0, 0.3], [0.24, 0.71], [0.46, 1.02], [0.92, 1.54]], flow: true, span: 0.12 }], go: [[0, 0], [0.16, 16], [0.4, 16], [0.92, 0]] },
   // In the air the arms and the trunk cut as they do on the ground; the legs, with nothing under them, scissor against each cut, tuck for the round one and are thrown back before the one that goes down.
   'hero/sky1': { takes: [{ at: 0, clip: 'hero/combo', map: [[0, L1 - 0.26], [0.11, L1], [0.24, B1], [0.42, B1 + 0.06]], flow: true, span: 0.09, loose: true, legs: [[0, -0.1, -0.62, -0.28, 0.12, -0.72, 0.3], [0.11, -0.12, -0.78, 0.18, 0.12, -0.5, -0.3], [0.3, -0.1, -0.8, 0.3, 0.12, -0.55, -0.2], [0.42, -0.1, -0.78, 0.26, 0.12, -0.6, -0.1]] }], go: [[0, 0, 0, 0, 0, -6, -6], [0.11, -10, 0, 0, 0, -14, 8], [0.3, -10, 0, 0, 0, -8, 10], [0.42, 0]] },
