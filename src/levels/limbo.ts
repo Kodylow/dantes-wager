@@ -32,9 +32,11 @@ export default level(k, {
   ],
   triggers: [
     { id: 'wake', actions: [{ do: 'cutscene', id: 'limbo.wake' }, { do: 'objective', text: 'Go down into the first circle' }] },
+    { id: 'wake-after', after: 'limbo.wake', delay: 3, actions: [{ do: 'talk', id: 'limbo.air' }] },
     { id: 'sighs', zone: zone(0, 1, 243, 460, 9, 6), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'limbo.sighs' }, { do: 'objective', text: 'Walk toward the fire' }] },
     { id: 'stair-seen', zone: zone(-14, 1, 200, 44, 7, 14), actions: [{ do: 'hint', text: 'To the left, between two bare posts: a stair going down, with no light on it.' }] },
     { id: 'poets', after: 'sighs', zone: zone(0, 1, 180, 460, 9, 6), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'limbo.poets' }, { do: 'objective', text: 'The first gate: Grammar' }, { do: 'hint', text: 'The stream bears you like firm ground. Climb the letters.' }] },
+    { id: 'poets-after', after: 'limbo.poets', delay: 1.5, actions: [{ do: 'talk', id: 'limbo.silent' }] },
     cp('g1', zoneAt(0, R[1] - 1.8, 23.6, wallTop(1), 5, 3)),
     cp('c1', zoneAt(14, 139, 0, H[1], 12, 4), 'The second gate: Logic'),
     cp('g2a', zoneAt(60, 143, 0, H[1], 8, 4), undefined, 'Each limb divides in two. One bears you, one is cut.'),
@@ -54,9 +56,10 @@ export default level(k, {
     ...[0, 2, 3, 5].map(i => cp(`planet-${i}`, zoneAt(ORBIT[i].a, ORBIT[i].r, 0, ORBIT[i].y, 5, 3))),
     cp('g7', zoneAt(LAST.a, R[7] - 1.5, 0, wallTop(7), 4, 3), 'Go in to the light'),
     { id: 'summit', zone: { c: at(0, H[7] + 3.7, 0), h: at(24, 4, 24) }, actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'limbo.summit' }, { do: 'objective', text: 'Four companies of the great, in any order' }, { do: 'hint', text: 'A small heaven turns about the fire, past every one of them. Or climb to each from the grass.' }] },
+    { id: 'summit-after', after: 'limbo.summit', delay: 1.5, actions: [{ do: 'talk', id: 'limbo.people' }] },
     { id: 'mark', zone: zoneAt(MARK.a, MARK.r, 0, SEAT.y, 2.4, 2.4), actions: [{ do: 'switch', id: 'ray5', on: true }] },
     // To have seen them lifts you (4.120): each company sets one stone of the lookout, so it needs all four and no order.
-    ...COMPANIES.map(c => ({ id: c, after: 'limbo.summit', zone: zoneAt(DAIS[c], SEAT.r, 0, SEAT.y, c === 'family' ? 6.4 : 4.6, 3), actions: [{ do: 'checkpoint' as const }, { do: 'cutscene' as const, id: `limbo.${c}` }, { do: 'switch' as const, id: `stone-${c}`, on: true }, { do: 'hint' as const, text: SEEN[c] }] })),
+    ...COMPANIES.map(c => ({ id: c, after: 'limbo.summit', zone: zoneAt(DAIS[c], SEAT.r, 0, SEAT.y, c === 'family' ? 6.4 : 4.6, 3), actions: [{ do: 'checkpoint' as const }, { do: 'talk' as const, id: `limbo.${c}` }, { do: 'switch' as const, id: `stone-${c}`, on: true }, { do: 'hint' as const, text: SEEN[c] }] })),
     { id: 'lofty', after: 'limbo.summit', zone: zoneAt(0, 27, 0, BALCONY.y, 5, 4), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'limbo.lofty' }, ...CAPS.map(id => ({ do: 'switch' as const, id, on: true })), { do: 'objective', text: 'The way on is not here. Leave the light' }] },
     { id: 'edge', after: 'limbo.lofty', zone: zoneAt(0, BALCONY.r + 1, 0, BALCONY.y, 9, 4), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Seven walls down, on the side no gate opens on. Jump.' }] },
     { ...cp('d6', zoneAt(SCALE.a, SCALE.r, 0, SCALE.y, 5, 4), 'Down, away from the light', 'The scale runs downward. So do you.'), after: 'edge' },

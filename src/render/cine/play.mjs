@@ -22,3 +22,5 @@ await page.evaluate(dry => { const g = window.__g, a = g.audio, h = window.__hea
 if (mp4) writeFileSync(out.replace(/mp4$/, 'json'), JSON.stringify({ scene: id, from, fps, frames: await page.evaluate(() => window.__heard) }));
 if (ff) { ff.stdin.end(); await new Promise(r => ff.once('close', r)); }
 console.log(errors.length ? errors : 'no errors'); await close();
+// Every picture is black once the browser has lost the graphics card: that is no film, and must not pass for one.
+if (errors.some(e => /Device Lost/i.test(e))) { console.error('the graphics card was lost: the film is black'); process.exit(1); }
