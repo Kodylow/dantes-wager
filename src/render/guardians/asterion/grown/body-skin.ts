@@ -3,11 +3,13 @@ import * as TSL from 'three/tsl';
 import { mx_noise_float as noise } from '../../../noise.ts';
 import { FIG } from './body-bull.ts';
 import { A } from '../../../../sim/guardians/asterion/plan.ts';
+import { thin, through } from '../thin.ts';
 // TSL's published types do not follow long chains; see post/nodes.ts.
 type N = any; const mx_noise_float = noise as unknown as (p: N) => N; const { abs, clamp, cross, dot, float, Fn, max, mix, normalLocal, positionGeometry, positionLocal, sin, smoothstep, step, texture, uniform, uniformArray, uv, varying, vec2, vec3 } = TSL as unknown as Record<keyof typeof TSL, N>;
 
 /** His lips were grown shut, and his arms to his ribs. Where the jaw drops or the arm goes up, the skin between would be drawn out like dough: it is let go wherever it is pulled to far more than its length. `P`: the place on the sculpture. */
-const drawn = (P: N, size: N): N => { const V = TSL.positionView as N, pull = max(V.dFdx().length().div(P.dFdx().length().max(1e-7)), V.dFdy().length().div(P.dFdy().length().max(1e-7))).div(size), maw = smoothstep(-0.18, -0.24, P.z).mul(smoothstep(1.14, 1.18, P.y)).mul(smoothstep(1.46, 1.42, P.y)).mul(smoothstep(0.19, 0.15, abs(P.x))); return pull.greaterThan(mix(float(3.1), float(1.8), step(0.5, maw))); };
+const pulled = (P: N, size: N): N => { const V = TSL.positionView as N; return max(V.dFdx().length().div(P.dFdx().length().max(1e-7)), V.dFdy().length().div(P.dFdy().length().max(1e-7))).div(size); };
+const drawn = (P: N, size: N): N => { const pull = pulled(P, size), maw = smoothstep(-0.18, -0.24, P.z).mul(smoothstep(1.14, 1.18, P.y)).mul(smoothstep(1.46, 1.42, P.y)).mul(smoothstep(0.19, 0.15, abs(P.x))); return pull.greaterThan(mix(float(3.1), float(1.8), step(0.5, maw))); };
 /** What the shaders are told each frame. */
 export interface Told {
   time: { value: number }; /** Breath, -1 out to 1 in, times how hard. */ breath: { value: number }; /** 0 to 1: blood of others, and his own, that has dried on him. */ gore: { value: number }; /** Wet from the cow, then from sweat. */ wet: { value: number }; /** Light in each eye. */ eyeL: { value: number }; eyeR: { value: number };
@@ -23,7 +25,7 @@ export type Part = 'skin' | 'flesh' | 'horn';
 /** He goes through the lens now and then, being what he is. What is nearer to it than `veil` metres is let through in grain, so that the picture never closes on his hide. */
 export function dress(part: Part, src: MeshStandardMaterial, Q: Matrix4, T: Told): MeshStandardNodeMaterial {
   const m = made(part, src, Q, T), S = (TSL as unknown as Record<string, N>), at = S.screenCoordinate.xy, grain = S.fract(S.fract(at.x.mul(0.06711056).add(at.y.mul(0.00583715))).mul(52.9829189)), far = S.positionView.z.negate(), seen = far.greaterThan((T.veil as unknown as N).mul(grain.mul(0.45).add(0.55)));
-  m.maskNode = m.maskNode ? (m.maskNode as N).and(seen) : seen; return m;
+  thin(m, seen.and(through())); return m;
 }
 /** One material for one share of him. `Q`: from the mesh's packed numbers to the sculpture. All patterns live on the sculpture, so they do not swim when he moves. */
 function made(part: Part, src: MeshStandardMaterial, Q: Matrix4, T: Told): MeshStandardNodeMaterial {
@@ -77,9 +79,11 @@ function made(part: Part, src: MeshStandardMaterial, Q: Matrix4, T: Told): MeshS
   const jaws = smooth(-0.32, -0.38, P.z).mul(smooth(1.255, 1.29, P.y)).mul(smooth(1.4, 1.35, P.y)), lather = smooth(0.58, 0.68, (mx_noise_float(P.mul(vec3(230, 230, 230)).add(vec3(0, u.time.mul(0.5), 0))) as N).mul(0.5).add(0.5).add(jaws.mul(u.foam).mul(0.27)).sub(0.22)).mul(jaws).mul(u.foam);
   const wetRed = clamp(max(mine, edge.mul(0.9)), 0, 1); c = mix(c, mix(dry, red, smooth(0.5, 0.8, n1).mul(0.5)), old.mul(0.82)); c = mix(c, red, wetRed.mul(0.94)); c = mix(c, vec3(0.42, 0.37, 0.31), lather.mul(0.6));
   const e = vec3(abs(P.x), P.y, P.z).sub(vec3(FIG.eye.x, FIG.eye.y, FIG.eye.z)), left = step(P.x, 0), glow = mix(u.eyeR, u.eyeL, left), el = e.mul(vec3(1, 1.5, 1)).length(), ball = smooth(0.021, 0.013, el), rim = smooth(0.06, 0.018, el).mul(float(1).sub(ball));
+  // Where it is drawn taut, from rib to arm, it is dry, dark and dull, and takes no light, or it would shine like a sheet.
+  const taut = smooth(1.45, 2.1, pulled(P, u.size)).mul(smooth(1.2, 1.1, P.y)).toVar(); c = mix(c, vec3(0.034, 0.017, 0.012).mul(n1.mul(0.8).add(0.6)), taut.mul(0.92));
   m.colorNode = mix(mix(c, vec3(0.05, 0.006, 0.006).mul(n2.add(0.4)), inner), vec3(0.02, 0.003, 0.002), ball); m.metalnessNode = float(0);
   // Sweat on what is bare, wet from the cow on all of him: streaks of it, that take the light.
-  const streak = smooth(0.5, 0.68, (mx_noise_float(P.mul(vec3(17, 3.2, 17))) as N).mul(0.5).add(0.5)).mul(u.wet), damp = u.wet.mul(mix(float(0.12), float(0.34), bare)).add(streak.mul(0.22)), snot = smooth(0.05, 0.025, vec3(abs(P.x), P.y, P.z).sub(vec3(FIG.nose.x, FIG.nose.y, FIG.nose.z)).length()).mul(0.6); m.roughnessNode = clamp(mix(mix(mix(orm.g.sub(damp).add(fine.sub(0.5).mul(0.14)).max(mix(float(0.56), float(0.34), bare)), float(0.45), old), float(0.13), wetRed), float(0.14), max(ball, snot)), 0.1, 1);
+  const streak = smooth(0.5, 0.68, (mx_noise_float(P.mul(vec3(17, 3.2, 17))) as N).mul(0.5).add(0.5)).mul(u.wet), damp = u.wet.mul(mix(float(0.12), float(0.34), bare)).add(streak.mul(0.22)), snot = smooth(0.05, 0.025, vec3(abs(P.x), P.y, P.z).sub(vec3(FIG.nose.x, FIG.nose.y, FIG.nose.z)).length()).mul(0.6); m.roughnessNode = clamp(mix(mix(mix(orm.g.sub(damp).add(fine.sub(0.5).mul(0.14)).max(mix(float(0.56), float(0.34), bare)), float(0.45), old), float(0.13), wetRed), float(0.14), max(ball, snot)).max(taut.mul(0.95)).max(inner.mul(0.8)), 0.1, 1);
   m.emissiveNode = brink(1.2).add(mix(vec3(2.6, 0.34, 0.02), vec3(4.6, 1.7, 0.3), smooth(0.012, 0.003, el)).mul(ball).mul(glow)).add(vec3(0.5, 0.035, 0.003).mul(rim).mul(glow).mul(0.08)); return m;
 }
 
@@ -94,7 +98,7 @@ export function coat(k: number, src: MeshStandardMaterial, Q: Matrix4, T: Told):
   const cell = (f: number, seed: number): N => { const q = P.mul(vec3(f, f * 0.13, f)).add((mx_noise_float(P.mul(26).add(seed)) as N).mul(0.9)), i = q.floor(), r = S.fract(sin(dot(i, vec3(127.1, 311.7, 74.7)).add(seed)).mul(43758.5453)), o = q.sub(i).sub(vec3(0.5)).length(); return r.mul(0.75).add(0.35).sub(o.mul(0.75 + 0.5 * k)); };
   const lock = cell(64, 1).toVar(), hairs = cell(210, 5).toVar(), ratio = base.r.div(base.g.max(0.004)), hairy = smooth(1.75, 1.42, ratio).mul(smooth(0.11, 0.2, P.y)).mul(smooth(0.30, 0.17, dot(base.rgb, vec3(0.3, 0.59, 0.11)))).toVar();
   const torn = [1, 2, 3, 4, 5].map(i => { const w = WOUND[i]!, o = open.element(i).x; return P.sub(vec3(...w.c)).div(vec3(...w.r)).length().lessThan(o.mul(1.05)).and(o.greaterThan(0.01)); }).reduce((a, b) => a.or(b)), S2 = S.screenCoordinate.xy, grain = S.fract(S.fract(S2.x.mul(0.06711056).add(S2.y.mul(0.00583715))).mul(52.9829189)), seen = S.positionView.z.negate().greaterThan(u.veil.mul(grain.mul(0.45).add(0.55)));
-  m.maskNode = lock.mul(0.72).add(hairs.mul(0.34)).mul(hairy).greaterThan(0.16 + 0.5 * k).and(torn.not()).and(seen).and(drawn(P, u.size).not());
+  m.maskNode = lock.mul(0.72).add(hairs.mul(0.34)).mul(hairy).greaterThan(0.16 + 0.5 * k).and(torn.not()).and(seen).and(through()).and(drawn(P, u.size).not());
   const n1 = (mx_noise_float(P.mul(9)) as N).mul(0.5).add(0.5), clot = smooth(0.62, 0.8, n1.add(u.gore.mul(0.18))).mul(u.gore.min(1)); m.colorNode = mix(base.rgb.mul(hairs.mul(0.6).add(0.35 + 0.85 * k)).mul(vec3(1.08, 1, 0.92)), vec3(0.045, 0.007, 0.006), clot.mul(0.7)); m.roughnessNode = float(0.72).sub(u.wet.mul(0.2)).sub(clot.mul(0.2)); m.metalnessNode = float(0);
   const f = float(1).sub(abs(dot(TSL.normalView as N, TSL.positionViewDirection as N))); m.emissiveNode = vec3(0.115, 0.07, 0.052).mul(f.mul(f).mul(f)).mul((TSL.normalWorld as N).y.mul(0.5).add(0.62).clamp(0, 1)).mul(0.9 * k); return m;
 }
