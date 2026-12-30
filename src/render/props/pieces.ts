@@ -38,7 +38,7 @@ export const sizeOf = (name: string) => got.get(name)!.near.boundingBox!.getSize
 
 const looks = new Map<string, MeshStandardNodeMaterial>();
 /** `tint` is the level's own light on the stone: a multiplier. `grey`: how much of the picture's own hue is taken out. `foot`: metres of damp and dirt above where it stands. */
-export interface Dress { tint?: [number, number, number]; grey?: number; foot?: number; rough?: number; /** Metres to one repeat of a scanned rock's own grain, for a piece that the eye comes close to. It must stand still. */ grain?: number }
+export interface Dress { tint?: [number, number, number]; grey?: number; foot?: number; rough?: number; /** Metres to one repeat of a scanned rock's own grain, for a piece that the eye comes close to. It must stand still. */ grain?: number; /** A figure left open somewhere, a hood or a hollow robe: its inside is drawn too, all but black. */ open?: boolean }
 export function dress(name: string, d: Dress = {}): MeshStandardNodeMaterial {
   const key = name + JSON.stringify(d), had = looks.get(key); if (had) return had;
   const P = got.get(name)!, m = new MeshStandardNodeMaterial() as A, c = T.texture(P.colour).rgb, r = T.texture(P.relief), lean = r.xy.mul(2).sub(1), up = T.sqrt(T.float(1).sub(lean.dot(lean)).max(0.05)), open = T.attribute('color', 'vec3').x;
@@ -48,6 +48,7 @@ export function dress(name: string, d: Dress = {}): MeshStandardNodeMaterial {
     const p = T.positionWorld, w0 = T.normalWorldGeometry.abs().pow(4), w = w0.div(w0.x.add(w0.y).add(w0.z).max(1e-4)), near = T.smoothstep(16, 5, T.positionView.z.negate()), slow = mx_noise_float(p.mul(0.4)).mul(0.5).add(0.5), q = readScan('rock', p, w, slow, d.grain), n = T.cameraWorldMatrix.mul(T.vec4(m.normalNode, 0)).xyz.normalize().toVar(), W = n.add(q.g.sub(n.mul(q.g.dot(n))).mul(near)).normalize();
     m.normalNode = T.cameraViewMatrix.mul(T.vec4(W, 0)).xyz.normalize(); m.colorNode = m.colorNode.mul(T.mix(1, T.luminance(q.c).mul(0.8).add(0.2), near)); m.roughnessNode = T.clamp(m.roughnessNode.mul(T.mix(1, q.r.mul(0.5).add(0.5), near)), 0.42, 1);
   }
+  if (d.open) { m.side = 2; m.colorNode = m.colorNode.mul(T.select(T.frontFacing, 1, 0.12)); }
   m.name = `piece:${name}`; looks.set(key, m); return m;
 }
 const V = new Vector3(), E = new Vector3(), M = new Matrix4();

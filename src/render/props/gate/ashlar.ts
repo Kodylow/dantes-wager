@@ -2,6 +2,7 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, Mesh, MeshBasicNodeMateri
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TSL from 'three/tsl';
 import type { Solid } from '../../../sim/types.ts';
+import { UNSEEN } from '../../arena/place.ts';
 import { overlay } from '../../skins/scans.ts';
 import { mx_fractal_noise_float, mx_noise_float } from '../../noise.ts';
 import { noise } from './shape.ts';
@@ -89,13 +90,13 @@ export class Mason {
   /** Something else of the same stone, already in its place. */
   take(g: BufferGeometry, tint = 0.6) { const f = g, P = f.getAttribute('position'), M = f.getAttribute('normal'), b = this.p.length / 3; let l = 0; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), n = [M.getX(i), M.getY(i), M.getZ(i)]; if (i % 6 === 0) { if (i % 60 === 0) this.shade.about(x, y, z, 45); l = this.shade.sun(x + n[0]! * 0.4, y + n[1]! * 0.4, z + n[2]! * 0.4); } this.p.push(x, y, z); this.n.push(...n); this.w.push(110, 0, 215, tint * 255); this.lit.push(l * 255); } if (f.index) for (let i = 0; i < f.index.count; i++) this.ix.push(b + f.index.getX(i)); else for (let i = 0; i < P.count; i++) this.ix.push(b + i); }
   build(plain = false): BufferGeometry {
-    const { p, n, w, lit, ix } = plain ? this.o : { p: this.p, n: this.n, w: this.w, lit: this.lit, ix: this.ix }, g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(n), 3)); g.setAttribute('wear', new BufferAttribute(Uint8Array.from(w, v => Math.max(0, Math.min(255, Math.round(v)))), 4, true)); g.setAttribute('lit', new BufferAttribute(Uint8Array.from(lit), 1, true)); g.setIndex(ix); g.computeBoundingSphere(); return g;
+    const { p, n, w, lit, ix } = plain ? this.o : { p: this.p, n: this.n, w: this.w, lit: this.lit, ix: this.ix }, g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(n), 3)); g.setAttribute('wear', new BufferAttribute(Uint8Array.from(w, v => Math.max(0, Math.min(255, Math.round(v)))), 4, true)); g.setAttribute('lit', new BufferAttribute(Float32Array.from(lit, v => v / 255), 1)) /* A real card has no format for one lone byte. */; g.setIndex(ix); g.computeBoundingSphere(); return g;
   }
 }
 
 /** What throws the live shadow: the boxes themselves, a little within the stone, and never seen. */
 export function shadows(solids: readonly Solid[]): Mesh {
-  const gs = solids.map(s => { const g = new BoxGeometry(s.h.x * 2 - 0.16, s.h.y * 2 - 0.1, s.h.z * 2 - 0.16); g.rotateY(s.yaw); g.translate(s.c.x, s.c.y, s.c.z); return g; }), m = new MeshBasicNodeMaterial(); m.colorWrite = m.depthWrite = false; const o = new Mesh(mergeGeometries(gs)!, m); o.castShadow = true; o.name = 'shadows'; return o;
+  const gs = solids.map(s => { const g = new BoxGeometry(s.h.x * 2 - 0.16, s.h.y * 2 - 0.1, s.h.z * 2 - 0.16); g.rotateY(s.yaw); g.translate(s.c.x, s.c.y, s.c.z); return g; }), m = new MeshBasicNodeMaterial(); m.colorWrite = m.depthWrite = false; const o = new Mesh(mergeGeometries(gs)!, m); o.castShadow = true; o.layers.set(UNSEEN); o.name = 'shadows'; return o;
 }
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any; const T = TSL as unknown as Record<keyof typeof TSL, N>;
@@ -108,7 +109,7 @@ export function ground(kind: 'road' | 'rock'): Material {
   const slow = mx_fractal_noise_float(p.mul(0.11), 3).toVar(), fine = mx_noise_float(p.mul(0.7)).toVar(), up = T.smoothstep(0.7, 0.93, n.y), pool = T.smoothstep(0.06, 0.15, slow.add(fine.mul(0.1))).mul(up).toVar(), grit = T.smoothstep(-0.12, 0.16, slow.negate().add(fine.mul(0.25))).mul(up);
   const stone = T.vec3(0.098, 0.099, 0.1), clay = kind === 'road' ? T.vec3(0.058, 0.049, 0.042) : T.vec3(0.056, 0.053, 0.05);
   m.colorNode = T.mix(stone, clay, kind === 'road' ? T.float(0.9) : grit.mul(0.8)).mul(fine.mul(0.35).add(1)).mul(slow.mul(0.6).add(1)).mul(pool.mul(-0.6).add(1)).mul(ao.clamp(0.2, 1)); m.roughnessNode = T.float(0.93); m.aoNode = ao.clamp(0.1, 1);
-  overlay(m, kind === 'road' ? 'earth' : 'rock', { size: kind === 'road' ? 2.6 : 3.3, deep: 1.35, strong: 0.95 }); const dry = m.colorNode as N, N0 = m.normalNode as N, r0 = m.roughnessNode as N; m.colorNode = T.mix(dry, dry.mul(0.55), pool); m.roughnessNode = T.mix(r0, 0.07, pool); m.normalNode = T.mix(N0, T.normalView, pool.mul(0.92)).normalize(); kept.set(key, m); return m;
+  overlay(m, kind === 'road' ? 'earth' : 'rock', { size: kind === 'road' ? 2.6 : 3.3, deep: 1.35, strong: 0.95 }); const dry = m.colorNode as N, N0 = m.normalNode as N, r0 = m.roughnessNode as N; m.colorNode = T.mix(dry, dry.mul(0.5), pool.sqrt()); m.roughnessNode = T.mix(r0, 0.16, pool.pow(3)); m.normalNode = T.mix(N0, T.normalView, pool.pow(3).mul(0.92)).normalize(); kept.set(key, m); return m;
 }
 /** The stone of the Gate and its road: one grey country rock, each block a little its own, soaked where water lies. */
 export function ashlar(kind: 'gate' | 'masonry' | 'timber'): Material {

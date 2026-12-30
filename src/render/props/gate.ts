@@ -95,7 +95,7 @@ const world = (rand: () => number): Object3D => {
   // What holds the barge to the bridge, until it is loosed.
   const snag = (['chainW', 'chainE'] as const).map((id, i) => { const s = i ? 1 : -1, z = -351.5 + STOPS[1], top = i ? new Vector3(-31, BRIDGE.pillar[2] + 0.4, z) : new Vector3(-86, BRIDGE.tower[2] + 0.4, z), m = new Mesh(merge(chain(top, new Vector3(H.x + s * (H.half + 0.6), H.deck + 0.4, z + 5), 0.26)), matter('iron')); root.add(m); return { id, m }; });
   // He who made the great refusal: bowed, back turned, unnamed.
-  const carved = (name: string, at: [number, number, number], h: number, yaw: number) => plain.add(new Copies(name, [stood(name, at, [h * 0.46, h, h * 0.38], yaw)], { tint: [0.74, 0.78, 0.84], grey: 0.7, grain: 2.4 }, 26));
+  const carved = (name: string, at: [number, number, number], h: number, yaw: number) => plain.add(new Copies(name, [stood(name, at, [h * 0.46, h, h * 0.38], yaw)], { tint: [0.74, 0.78, 0.84], grey: 0.7, grain: 2.4, open: true }, 26));
   const grown = has('shade-a', 'shade-b', 'mourner-a', 'mourner-b'); if (grown) carved('shade-b', [-53, -10.02, -138], 2.25, 1.1 + Math.PI); else { const c = hooded({ bow: 1.5, seed: 21, arms: false }); c.scale(1.45, 1.3, 1.6); const s = new Mesh(c, matter('bone')); s.castShadow = true; s.position.set(-53, -10.02, -138); s.rotation.y = 1.1; plain.add(s); }
   // And one that runs with the crowd, a head and shoulders over it, its wings folded round it like a coat: seen once, as he is named.
   const folded = hooded({ bow: 0.7, seed: 44, arms: false }); folded.scale(1.9, 3.5, 1.9); const coat = new Mesh(folded, matter('bone')); coat.visible = false; plain.add(coat);

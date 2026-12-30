@@ -17,7 +17,7 @@ const LOW: Country = { ...HELL, lit: T.smoothstep(-0.5, 0.4, mx_noise_float(w.mu
 export function crags(rocks: readonly Solid[], all: readonly Solid[]) {
   const r = rng(4417), c = new Crags(rocks.map(s => ({ s, held: !!s.climb, earth: false })), all.map(s => ({ s, form: 'rock' })), () => -1e3, r, LOW), slabs: Slab[] = [];
   for (const s of rocks) { const top = s.c.y + s.h.y, n = Math.min(300, Math.floor(s.h.x * s.h.z * 4 / 36)); if (Math.min(s.h.x, s.h.z) > 2.6) for (let i = 0; i < n; i++) { const a = (r() * 2 - 1) * (s.h.x - 1.6), b = (r() * 2 - 1) * (s.h.z - 1.6), k = Math.cos(s.yaw), q = Math.sin(s.yaw); slabs.push({ x: s.c.x + a * k + b * q, z: s.c.z - a * q + b * k, y: top, gx: 0, gz: 0, s: 0.45 + r() ** 2 * 0.95, out: 0.06 + r() * 0.05 }); } }
-  c.lay(slabs, r); const g = new Group(); g.add(c.root); g.userData.ready = loadCrags().then(k => { c.fill(k); }); return { g, share: (x: number, z: number, look: Vector2, cos: number) => c.share(x, z, look, cos, 72, 0.62) };
+  c.lay(slabs, r); const g = new Group(); g.add(c.root); g.userData.ready = loadCrags().then(k => { c.fill(k); }); return { g, share: (x: number, z: number, look: Vector2, cos: number) => c.share(x, z, look, cos, 125, 0.62) };
 }
 /** A buttress of the wall: middle, half sizes, turn, brink, in metres of the level. */
 const crag = (x: number, z: number, hx: number, hz: number, yaw: number, top: number): Solid => ({ id: 'crag', c: { x: x / BIG, y: (top - 75) / BIG, z: z / BIG }, h: { x: hx / BIG, y: 75 / BIG, z: hz / BIG }, yaw } as Solid);

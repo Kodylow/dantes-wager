@@ -17,7 +17,7 @@ const G = PLAN.gate;
 const T = TSL as unknown as Record<keyof typeof TSL, any>;
 /** Everything carved: grown whole from pictures of our own, and all of one stone. */
 function carved(): Group {
-  const g = new Group(), F = G.face, put = (name: string, at: Matrix4[], reach: number, grain = 2.4) => { const o = new Copies(name, at, { tint: [0.74, 0.78, 0.84], grey: 0.75, grain }, reach, false); g.add(o); };
+  const g = new Group(), F = G.face, put = (name: string, at: Matrix4[], reach: number, grain = 2.4) => { const o = new Copies(name, at, { tint: [0.74, 0.78, 0.84], grey: 0.75, grain, open: true }, reach, false); g.add(o); };
   // The doorposts: the damned, climbing over one another. They hold what the hands of the climber do not need.
   const panel = (x: number, y: number, w: number, h: number) => ({ x, y, w, h }), set: Record<string, Matrix4[]> = { a: [], b: [], c: [] };
   [panel(20.4, 2.9, 10.6, 12.4), panel(20.4, 15.7, 10.6, 12.4), panel(-23.1, 2.9, 5.5, 9), panel(-20, 12.5, 11.6, 15.6), panel(-11.2, 22.5, 4.6, 5.8)].forEach((p, i) => set['abcab'[i]!]!.push(stood(`relief-${'abcab'[i]}`, [p.x, p.y, F + 0.25], [p.w, p.h, 2.2])));
