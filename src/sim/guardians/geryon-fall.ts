@@ -80,7 +80,7 @@ export class GeryonFall extends Being<GeryonFallSpec> {
     if (h.player.state === 'dead') return;
     if (this.ride) this.riding(h);
     else switch (this.phase) {
-      case 'sleep': this.phase = 'lie'; this.to('lie'); h.flag(`${this.spec.id}.lie`); h.say('objective', 'Mount him'); break;
+      case 'sleep': this.phase = 'lie'; this.to('lie'); this.pt = 0; h.flag(`${this.spec.id}.lie`); h.say('objective', 'Mount him'); break;
       case 'lie': this.lying(h); break;
       case 'hang': this.hanging(h, inp); break;
       case 'fall': this.falling(h, inp); break;
@@ -120,8 +120,11 @@ export class GeryonFall extends Being<GeryonFallSpec> {
   private bite(h: Host, s: Snake, i: number, what: string) { this.steel.k = 1; this.steel.p = s.at(i, 0, back(i) - 0.25); h.cue(what, this.world(this.steel.p), this.cut.size); h.addIre(9); }
 
   // --- I. he lies on the edge ----
-  private lying(h: Host) { const P = this.mine(h.player.p); this.a.swim = 0.12; this.a.sting = v(9 + 2 * Math.sin(this.pt * 0.7), 6 + Math.sin(this.pt), 24); this.a.reach = 0.7; this.a.tick(v(0.3 * Math.sin(this.pt * 0.5), 3 + 0.15 * Math.sin(this.pt * 1.2), 40.5), 0.6); this.gaze.x += (clamp((P.x - this.a.head.x) * 0.12, -0.7, 0.7) - this.gaze.x) * DT * 2; this.d = P; if (hdist(P, F.mount) < 4.2 && h.pressed('interact')) this.start(h, 'seat'); }
-  override prompt(h: Host) { return this.phase === 'lie' && !this.ride && hdist(this.mine(h.player.p), F.mount) < 4.2 ? 'Mount him' : null; }
+  private get laid() { return this.pt >= F.rise + 1.6; }
+  private lying(h: Host) { const P = this.mine(h.player.p), rise = F.rise; /* "Swimming upward through that gross and dusky air", as he comes back up who went down to loose an anchor (16.130-136). */
+    if (this.pt < rise + 1.6) { const s = this.a, from = v(0.3, 3, 40.5); if (!s.flying && this.pt < 0.1) { s.lay(v(5, -58, 6), v(-0.35, -1, -0.25)); s.fly([[1.5, v(-4, -22, 13)], [2.7, v(0.5, 9.5, 27)], [3.4, v(0.4, 8.6, 36)], [rise, from]]); } s.swim = lerp(0.12, 0.8, S((rise - this.pt) / 1.6)); s.reach = 0.7 * S((this.pt - rise) / 1.6); s.sting = v(9, 6, 24); const was = s.flying; s.tick(from, 0.6); if (was && !s.flying) h.cue('breathe', this.world(v(0, 1, 40))); if (!s.flying) s.settle(s.head, v(0, -0.12, -1), 0.09); this.d = P; return; }
+    this.a.swim = 0.12; this.a.sting = v(9 + 2 * Math.sin(this.pt * 0.7), 6 + Math.sin(this.pt), 24); this.a.reach = 0.7; this.a.tick(v(0.3 * Math.sin(this.pt * 0.5), 3 + 0.15 * Math.sin(this.pt * 1.2), 40.5), 0.6); this.gaze.x += (clamp((P.x - this.a.head.x) * 0.12, -0.7, 0.7) - this.gaze.x) * DT * 2; this.d = P; if (this.laid && hdist(P, F.mount) < 4.2 && h.pressed('interact')) this.start(h, 'seat'); }
+  override prompt(h: Host) { return this.phase === 'lie' && this.laid && !this.ride && hdist(this.mine(h.player.p), F.mount) < 4.2 ? 'Mount him' : null; }
 
   // --- under his back, by the hands ----
   underHold(j: number, x = 0): V3 { const q = this.a.at(j, x, back(j, x) + 0.12); return v(q.x, q.y - 2.02, q.z); }
@@ -304,7 +307,7 @@ export class GeryonFall extends Being<GeryonFallSpec> {
   reset(h: Host) {
     this.ride = null; this.hang = null; this.act = null; this.locusts = []; this.spur = null; this.ear = null; this.hook = null; this.ring = null; this.stab = null; this.wait = null; this.doing = 'none'; this.steel.k = 0; this.glow = 0; this.mark = -1; this.op.drop(); this.lull = 2; this.pt = 0; this.safe = 1.2; this.bared = -1; this.quiet = 0; this.paws = 0; this.gaze = v();
     if (this.phase === 'hang') { this.d = v(0, 0, 0); this.v = 9; this.a = new Snake(v(0, 2.5, 17), v(-1, 0, -0.3)); this.a.face = v(0, -1, 0); for (let i = 0; i < 60; i++) this.drift(1); this.stand = 0; this.plate = v(); this.renew(h); return; }
-    if (this.phase === 'sleep' || this.phase === 'lie') { this.phase = 'lie'; this.depth = this.v = 0; this.floor = 1500; this.a = new Snake(v(0, 3, 40.5), v(0, -0.12, -1)); this.a.swim = 0.15; this.renew(h); return; }
+    if (this.phase === 'sleep' || this.phase === 'lie') { this.phase = 'lie'; this.pt = 0; this.depth = this.v = 0; this.floor = 1500; this.a = new Snake(v(0, 3, 40.5), v(0, -0.12, -1)); this.a.swim = 0.15; this.renew(h); return; }
     const f = this.ahead; this.d = v(0, 0, 0); this.dv = v(); this.stand = 0; this.v = 22; if (this.phase === 'fall') { this.cut.clear(); this.n = 0; this.bare = -1; this.a = new Snake(v(f.x * 20, -12, f.z * 20), v(-f.z, -0.4, f.x)); }
     if (this.phase !== 'fall') { for (const c of F.cords) this.cut.add(c); this.bare = 30; this.b = new Snake(v(f.x * 20, -6, f.z * 20), v(-f.z, -0.3, f.x)); } if (this.phase === 'blind') this.wounds = 0; if (this.phase === 'walls') { this.pins = this.rung = 0; this.nails = []; this.pt = 4.2; this.wake = 1; this.lull = 0; } if (this.phase === 'neck') { this.wake = 1; this.pt = 1.6; } this.plate = v(); this.renew(h);
   }
@@ -316,7 +319,7 @@ export class GeryonFall extends Being<GeryonFallSpec> {
     const inp: Input = { ...NO_INPUT }, late = (1 - skill) * 0.3, tap = n % 4 < 2, P = this.d; if (this.won) return null;
     /* A place across the shaft, as the stick has it. */ const to = (q: V3, near = 0.3) => { const x = q.x - P.x, z = q.z - P.z, l = Math.hypot(x, z); if (l < near) return; const k = Math.min(1, l) / l, w = add(this.world(v(x * k, 0, z * k)), this.world(v()), -1); inp.mx = w.x; inp.mz = w.z; }, wrong = (k: number) => skill < 0.8 && (Math.sin(this.asked * 2.7 + this.n * 7.3 + k * 3.1 + h.player.hp) + 1) / 2 > 0.35 + skill * 0.7;
     const R = this.ride; if (R) { const B = RIDES[R.id][R.step]; if (!R.go && R.wait > 0.35 + late) inp[B.ask!] = tap; return inp; }
-    if (this.phase === 'sleep') return inp; if (this.phase === 'lie') { const p = this.mine(h.player.p); this.d = p; to(v(F.mount.x, 0, F.mount.z), 0.6); inp.interact = hdist(p, F.mount) < 3 && tap; inp.sprint = hdist(p, F.mount) > 6; return inp; }
+    if (this.phase === 'sleep') return inp; if (this.phase === 'lie') { const p = this.mine(h.player.p); this.d = p; to(v(F.mount.x, 0, F.mount.z), 0.6); inp.interact = this.laid && hdist(p, F.mount) < 3 && tap; inp.sprint = hdist(p, F.mount) > 6; return inp; }
     const H = this.hang; if (H) { if (H.noose > 0) { inp.attack = tap; return inp; } if (H.t > K.hang.see + 0.25 + late * 2 && H.move >= 1) { const o = this.holds().find(o => o.lie === wrong(this.asked))!; const c = this.a.at(H.joint - 1.1, 0, back(H.joint)), w = unit(add(o.p, c, -1)), q = add(this.world(w), this.world(v()), -1); inp.mx = q.x; inp.mz = q.z; inp.interact = tap; } return inp; }
     const f = this.ahead, r = v(-f.z, 0, f.x), side = n % 240 < 120 ? 1 : -1;
     if (this.phase === 'fall') {

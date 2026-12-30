@@ -19,6 +19,8 @@ export class Snake {
   get done() { return !this.path || this.path.t >= this.path.k.at(-1)![0]; }
   /** Through these places at these times, from where he is and as fast as he is going. */
   fly(keys: [number, V3][]) { this.path = { k: [[0, { ...this.q[0] }], ...keys], t: 0, v0: { ...this.vel } }; }
+  /** Settles, a little at a time, onto a straight line from a place. */
+  settle(head: V3, back: V3, k: number) { const d = unit(back); for (let i = 0; i < N; i++) this.q[i] = mix(this.q[i], add(head, d, i), k); for (let i = 1; i < N; i++) this.q[i] = add(this.q[i - 1], unit(add(this.q[i], this.q[i - 1], -1))); }
   stop() { this.path = null; }
   /** Moves the rest of a flight along with whoever it is meant for. */
   lead(d: V3, from: number) { const P = this.path; if (P) for (const k of P.k) if (k[0] >= from && k[0] > P.t) k[1] = add(k[1], d); }

@@ -7,7 +7,7 @@ export const F = {
   /** The shaft: half its breadth, and how far from its middle Dante may go. */ wall: 46, room: 9,
   /** Metres a second downward: wide, as he is, and head first. */ fall: { wide: 20, own: 26, dive: 34 },
   /** The river of blood that falls beside them, on the right (17.118-119). */ river: { x: 31, z: -12, r: 6.5 },
-  /** The rock he lies on at first: its edge, and the place to mount him. */ brink: 33, mount: v(6.2, 0, 40),
+  /** The rock he lies on at first: its edge, and the place to mount him. */ brink: 33, mount: v(6.2, 0, 40), /** Seconds in which he comes up out of the dark and over it. */ rise: 4.4,
   /** Of his body: metres from brow to fork, one joint to the metre. */ long: 36,
   /** Where Dante sits, and Virgil behind him: joints. */ seat: 11, virgil: 13.4,
   /** The four cords that hold the hide on: joints. */ cords: [10, 13, 16, 19] as readonly number[],
