@@ -247,7 +247,7 @@ put('ghost', -6, 30.8, -100.2, 1.6, 0.9, 3.8);
 // --- dressing ------------------------------------------------------------------------------------------------------
 k.prop('styx.world', 0, 0, 0);
 
-const MOOD: Mood = { sky: 0x131017, fog: 0x131017, fogDensity: 0.0095, key: 0x8a88a8, sun: 8.6, keyDir: v(-0.55, 0.8, 0.2), ambient: 0x7c80a6, accent: 0x4a2a24, weather: 'none' };
+const MOOD: Mood = { sky: 0x121114, fog: 0x141316, fogDensity: 0.0095, key: 0x9a9aa4, sun: 8.6, keyDir: v(-0.55, 0.8, 0.2), ambient: 0x757a8c, accent: 0x4a2a24, weather: 'none' };
 /** The court before the gate, and where they come into it: down from the two galleries and the ledge over the gate, and up out of the moat on both sides. */
 const T = (kind: PropKind, x: number, z: number, yaw = 0, size = 1): Prop => ({ kind, x: C.x + x, y: 3, z: C.z + z, yaw, size });
 const C = { x: -84 - WEST, z: -305 - SEA }, X1 = { x: 1, z: 0 }, Z1 = { x: 0, z: 1 }, mouth = (x: number, y: number, z: number, tx: number, tz: number, wide: number, along: typeof X1) => ({ from: at(C.x + x, y, C.z + z), to: at(C.x + tx, 3, C.z + tz), wide, along });
