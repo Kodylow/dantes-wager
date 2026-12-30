@@ -89,3 +89,6 @@ What went wrong and why:
 - Cloth that tears when a knee comes up: it was half leg and half skirt. Let it follow one or the other, with a soft border.
 - Spikes: points of a hem or a sleeve that follow the wrong bone. Look at the T pose from four sides before anything else.
 - Black leaves or ribbons: their faces look the wrong way, and the game darkens the back of any cloth.
+
+## A face that lives
+`face.py` makes the head a file of its own with 34 controls, mouth, teeth, eyes, lashes and beard, which takes the place of the still head on the body. `src/render/face/README.md` says how, also for somebody else than Dante.
