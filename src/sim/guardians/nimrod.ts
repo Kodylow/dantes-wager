@@ -94,7 +94,7 @@ export class Nimrod extends Being<NimrodSpec> {
   onCrown(o: number, y: number, d: number): V3 { const c = this.crown(), a = Math.atan2(c.x, c.z); return v(c.x + Math.cos(a) * o - Math.sin(a) * d, c.y + 1.5 + y, c.z - Math.sin(a) * o - Math.cos(a) * d); }
   private renew(h: Host) { this.solids = this.build(); h.rebuild(); }
   /** The hand has come down where Dante's dodge left him: he is beside it, not in it. */
-  private clear(h: Host, l: Limb) { const P = this.mine(h.player.p), dx = P.x - l.p.x, dz = P.z - l.p.z, d = Math.hypot(dx, dz); if (d < 5.6 && P.y < 2.6 && h.player.state !== 'dead' && h.player.state !== 'move') { const k = d < 0.1 ? 1 : d, q = v(l.p.x + (d < 0.1 ? 0 : dx / k) * 5.7, P.y, l.p.z + (d < 0.1 ? 1 : dz / k) * 5.7), f = FLAGS.find(f => Math.abs(f.p.x - q.x) <= 5 && Math.abs(f.p.z - q.z) <= 4.5); if (f && this.flags.get(f.id)!.k < 3) this.aside = q; } }
+  private clear(h: Host, l: Limb) { const P = this.mine(h.player.p), dx = P.x - l.p.x, dz = P.z - l.p.z, d = Math.hypot(dx, dz); if (d < 5.6 && P.y < 2.6 && h.player.state !== 'dead' && h.player.state !== 'move') { const k = d < 0.1 ? 1 : d, ux = d < 0.1 ? 0 : dx / k, uz = d < 0.1 ? 1 : dz / k; /* The nearest way out that has a floor. */ for (const t of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.2, -2.2, 3.1]) { const c = Math.cos(t), n = Math.sin(t), q = v(l.p.x + (ux * c - uz * n) * 5.7, P.y, l.p.z + (uz * c + ux * n) * 5.7), f = FLAGS.find(f => Math.abs(f.p.x - q.x) <= 5 && Math.abs(f.p.z - q.z) <= 4.5); if (f && this.flags.get(f.id)!.k < 3) { this.aside = q; break; } } } }
   /** The wind of it, which takes him there in a few ticks and not in one. */
   private swept(h: Host) { const q = this.aside, P = h.player; if (!q) return; if (P.state === 'dead' || P.state === 'move' || this.ride) { this.aside = null; this.renew(h); return; } const p = this.mine(P.p), d = hdist(p, q), k = Math.min(1, 0.3 / (d || 1)); P.p = this.world(v(lerp(p.x, q.x, k), p.y, lerp(p.z, q.z, k))); if (k >= 1) { this.aside = null; this.renew(h); } }
   private once(h: Host, key: string, text: string) { if (!this.told.has(key)) { this.told.add(key); h.say('hint', text); } }
@@ -131,7 +131,7 @@ export class Nimrod extends Being<NimrodSpec> {
     if (this.phase === 'sleep') { this.go(h, 'rise'); h.cue('rise', this.world(v(0, 0, 12))); h.say('objective', 'These are not towers, but giants'); }
     if (this.tumble) this.tumbling(h); else if (this.ride) this.riding(h);
     else switch (this.phase) {
-      case 'rise': if (this.pt > 4.1 && this.pt - DT <= 4.1) h.cue('roar', this.world(N.mouth)); if (this.pt >= K.rise) { this.go(h, 'hunt'); h.say('objective', 'Cut the hunter’s hands from him'); } break;
+      case 'rise': if (this.pt > 4.1 && this.pt - DT <= 4.1) h.cue('roar', this.world(N.mouth)); if (this.pt >= K.rise) { this.go(h, 'hunt'); h.say('objective', 'Cut off his hands'); } break;
       case 'hunt': this.hunt(h, inp); break;
       case 'heaven': this.heaven(h, inp); break;
       case 'babel': this.babel(h); break;

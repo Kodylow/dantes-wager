@@ -283,3 +283,7 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 #ui.fray .names span:not(.on) { opacity: 0 }
 #ui.fray .toll { top: max(22px, env(safe-area-inset-top)) }
 
+
+/* --- Boss fights --------------------------------------------------------------- */
+/* The ground there may be white ice or fire: the few words at the foot stand on their own dark, which fades out to both sides. */
+#ui.boss > :is(.hint, .prompt) { color: #fff3da; text-shadow: 0 0 2px #000, 0 1px 3px #000, 0 0 10px #000c; background: linear-gradient(90deg, #0000, #05070bb0 34%, #05070bb0 66%, #0000); padding-block: .3em }
