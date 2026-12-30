@@ -2,8 +2,8 @@ import { BufferAttribute, Color, Group, InstancedMesh, Mesh, Object3D, PlaneGeom
 import type { Solid } from '../../../sim/types.ts';
 import type { Form } from '../../../levels/wood/build.ts';
 import { WOOD } from '../../../levels/wood.ts';
-import { bole, brake, buttress, crag, cross, fallen, fbm, heave, hewn, incline, limb, Mesher, noise, unit, type Look, type P3 } from './geo.ts';
-import { bark, earth, pit, ray, cold, shaft, stone, water } from './mat.ts';
+import { bole, brake, buttress, crag, fallen, fbm, heave, hewn, incline, limb, Mesher, noise, unit, type Look, type P3 } from './geo.ts';
+import { bark, earth, pit, ray, shaft, stone, water } from './mat.ts';
 import { bares, Beds, loadKit, sprays, type Plant } from './kit.ts';
 
 const LOOK: Partial<Record<Form, Look>> = {
@@ -26,7 +26,7 @@ export class Land {
   root = new Group(); parts: Part[] = []; falling = new Map<string, Mesh>(); gates = new Map<string, Mesh>(); boughs = new Map<string, Mesh>(); crowns: { id: string; dead: Mesh; beam: Mesh; leak: Mesh }[] = []; private into: Mesher | null = null;
   private cells = new Map<string, { m: Mesher; mat: Material; x: number; z: number; small: boolean }>();
   private r: () => number; private live: Solid[] = []; private stood: Record<'snag' | 'twisted' | 'boulder' | 'stump', Solid[]> = { stump: [], snag: [], twisted: [], boulder: [] }; /** Fallen trunks, in lengths laid end to end. */ private lain: Plant[] = [];
-  constructor(rand: () => number) { this.r = rand; this.solids(); for (const q of WOOD.ramps) if (q.w < 4) buttress(this.at(bark, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q); else incline(this.at(q.form === 'ground' ? earth : stone, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q, LOOK[q.form]!); this.terrain(); this.shafts(); this.pale(); this.crowned(); this.mouth(); for (const c of this.cells.values()) if (c.m.tris) this.add(new Mesh(c.m.build(), c.mat), c.mat !== earth && !c.small, c.small ? 62 : Infinity); this.trees(); }
+  constructor(rand: () => number) { this.r = rand; this.solids(); for (const q of WOOD.ramps) if (q.w < 4) buttress(this.at(bark, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q); else incline(this.at(q.form === 'ground' ? earth : stone, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q, LOOK[q.form]!); this.terrain(); this.shafts(); this.crowned(); this.mouth(); for (const c of this.cells.values()) if (c.m.tris) this.add(new Mesh(c.m.build(), c.mat), c.mat !== earth && !c.small, c.small ? 62 : Infinity); this.trees(); }
   /** `small`: things too slight to be missed far off or to throw a shadow worth its cost. */
   private at(mat: Material, x: number, z: number, small = false) { if (this.into) return this.into; const i = Math.round(x / CELL), j = Math.round(z / CELL), k = `${mat.id}:${i}:${j}:${small}`; let c = this.cells.get(k); if (!c) this.cells.set(k, c = { m: new Mesher(), mat, x: i * CELL, z: j * CELL, small }); return c.m; }
   private add(o: Mesh | InstancedMesh, cast: boolean, reach = Infinity) { o.castShadow = cast; o.receiveShadow = true; const s = o instanceof InstancedMesh ? (o.computeBoundingSphere(), o.boundingSphere!) : o.geometry.boundingSphere!; let side = 0; if (!(o instanceof InstancedMesh)) { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox!; side = Math.max(b.min.x, -b.max.x); } this.parts.push({ o, x: s.center.x, z: s.center.z, r: s.radius, reach, side }); this.root.add(o); }
@@ -227,14 +227,6 @@ export class Land {
       const d = Math.hypot(86 - x, -252 - z), leak = ray2([x, y + 22, z], [x + (86 - x) / d * 7, -8, z + (-252 - z) / d * 7], 0.7, 1.7); this.root.add(leak);
       beam.visible = false; this.root.add(beam); this.crowns.push({ id, dead, beam, leak });
     }
-  }
-  /** Cold light that finds one way in, over the fallen trunk, and lands before the player's feet. Each sheet stands along the light and is turned to whoever comes from the south. */
-  private pale() {
-    const m = new Mesher(), D = unit([-0.34, 0.6, -0.72]), R = unit(cross(D, [0, 0, 1])); m.uv = [];
-    for (const [x, z, w, l, y] of [[3.4, -9.5, 2.6, 30, 0], [5.2, -11, 1.1, 30, 0], [1.6, -8.2, 0.8, 26, 0], [6.8, -16, 1.5, 30, 0], [-9, -19, 1.3, 28, 0], [-6.5, -34, 2.2, 30, 0], [8.5, -37, 1.4, 30, 0], [-3, -58, 1.8, 30, 0]] as const) {
-      const o = m.pos.length / 3; for (const [u, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { const k = w * (1 - v * 0.35); m.pos.push(x + D[0] * l * v + R[0] * u * k, y + D[1] * l * v + R[1] * u * k, z + D[2] * l * v + R[2] * u * k); m.col.push(1, 1, 1); m.uv.push((u + 1) / 2, v); } m.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
-    }
-    const o = new Mesh(m.build(), cold); this.add(o, false); o.receiveShadow = false; o.renderOrder = 3;
   }
   /** Morning falling through the few gaps it finds. */
   private shafts() {

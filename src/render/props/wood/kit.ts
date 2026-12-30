@@ -64,7 +64,7 @@ function plain(m: Mesh) {
 
 // ---- matter ----
 /** What the air of the region is like; life.ts eases these. */
-export const AIRY = { cold: uniform(new Vector3(0.05, 0.07, 0.08)), warm: uniform(new Vector3(0.6, 0.4, 0.2)), thin: uniform(0.012), low: uniform(0.05), floor: uniform(0), dawn: uniform(0.2) };
+export const AIRY = { cold: uniform(new Vector3(0.05, 0.07, 0.08)), warm: uniform(new Vector3(0.6, 0.4, 0.2)), thin: uniform(0.012), low: uniform(0.05), floor: uniform(0), dawn: uniform(0.2), /** Which way the sun stands, and how far it is seen itself (0: only the glow of it, in the north). */ sun: uniform(new Vector3(0, 0.3, -1).normalize()), seen: uniform(0) };
 const vc = attribute('color', 'vec3'), pw = positionWorld, slopes = (t: N, k = 1) => t.xy.mul(2).sub(1).mul(k), toView = (v: N) => cameraViewMatrix.mul(vec4(v, 0)).xyz;
 /** Old wet moss, not lawn: olive, and dark. */
 const MOSS = vec3(0.34, 0.2, 0.62);
@@ -221,10 +221,10 @@ export function sprays(rand: () => number, count: number, H = 30) {
 
 // ---- air ----
 /** Colour of the far air along a level direction. The sky meets the ground in this. */
-export const airColour = (d: N): N => { const az = max(d.z.negate(), 0), k = pow(az, 11).mul(AIRY.dawn).mul(smoothstep(-0.25, 0.12, d.y)); return mix(AIRY.cold.mul(pow(az, 2).mul(0.7).add(0.65)), AIRY.warm, clamp(k, 0, 1)); };
+export const airColour = (d: N): N => { /* Mist throws light on, not back: it is brightest towards the sun itself. */ const s = T.vec2(AIRY.sun.x, AIRY.sun.z).normalize(), az = max(mix(d.z.negate(), dot(T.vec2(d.x, d.z), s), AIRY.seen.mul(0.75)), 0), k = pow(az, 11).add(pow(max(dot(d, AIRY.sun), 0), 40).mul(AIRY.seen).mul(0.9)).mul(AIRY.dawn).mul(smoothstep(-0.25, 0.12, d.y)); return mix(AIRY.cold.mul(pow(az, 2).mul(0.7).add(0.65).add(AIRY.seen.mul(0.6))), AIRY.warm, clamp(k, 0, 1)); };
 export const airNode = () => {
   const v = pw.sub(cameraPosition), l = v.length().max(0.01), d = v.div(l), H = float(2.6), y0 = clamp(cameraPosition.y.sub(AIRY.floor).div(H), 0, 9), y1 = clamp(pw.y.sub(AIRY.floor).div(H), 0, 9), dy = y1.sub(y0), e0 = exp(y0.negate()), e1 = exp(y1.negate());
   // Mist that lies: the exact sum of its thickness along the line of sight, heaped and torn by slow noise.
   const sum = mix(e0, e0.sub(e1).div(dy.abs().max(0.02).mul(dy.sign().add(0.001).sign())), smoothstep(0.02, 0.05, dy.abs())), heap = mx_fractal_noise_float(vec3(pw.x.mul(0.055).add(time.mul(0.02)), pw.y.mul(0.16), pw.z.mul(0.055).add(time.mul(0.012))), 2).mul(1.1).add(1).clamp(0.15, 2);
-  /* Never quite whole: what stands far off stays a shade darker than the air, as trees in mist do, and does not become a hole cut in the hill. */ return T.fog(airColour(d), float(0.9).mul(float(1).sub(exp(l.mul(AIRY.thin).add(l.mul(AIRY.low).mul(sum).mul(heap).mul(smoothstep(2, 22, l))).negate()))));
+  /* Never quite whole: what stands far off stays a shade darker than the air, as trees in mist do, and does not become a hole cut in the hill. */ return T.fog(airColour(d), float(0.9).mul(float(1).sub(exp(l.mul(AIRY.thin).mul(/* thin on the fighters, thick behind them, so that the trees stand one behind the other and not as one wall */ smoothstep(14, 60, l).mul(AIRY.seen).mul(2.2).add(1)).add(l.mul(AIRY.low).mul(sum).mul(heap).mul(smoothstep(2, 22, l))).negate()))));
 };

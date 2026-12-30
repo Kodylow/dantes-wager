@@ -1,9 +1,9 @@
 /** node tools/places/bounce.mjs [--rays 512] [--port 5470] [--keep file]
  *  Light thrown from thing to thing in the first clearing of the Dark Wood. Takes every shape that stands there out of the game, cuts the place into half-metre cells, and follows rays from a lattice of points: to the sky, to sunlit leaves, to bark in shade, four strikes deep.
  *  Writes public/assets/places/wood/bounce.bin, which src/render/props/wood/bounce.ts lays over the place: nine numbers a colour at each point, so that whatever stands there, still or moving, is lit from the side the light comes from. */
-import { writeFileSync, readFileSync, existsSync } from 'node:fs'; import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads'; import { fileURLToPath } from 'node:url'; import { cpus } from 'node:os'; import { HI, LO, N } from '../../src/render/props/wood/lattice.ts';
+import { writeFileSync, readFileSync, existsSync } from 'node:fs'; import { Worker, isMainThread, workerData, parentPort } from 'node:worker_threads'; import { fileURLToPath } from 'node:url'; import { cpus } from 'node:os'; import { HI, LO, LOW, N } from '../../src/render/props/wood/lattice.ts';
 const CELL = 0.5, PAD = 6, G0 = LO.map(v => v - PAD), DIM = HI.map((v, i) => Math.ceil((v + PAD * (i === 1 ? 3 : 1) - G0[i]) / CELL));
-const SUN = (() => { const d = [-0.6, 0.33, -0.73], l = Math.hypot(...d); return d.map(v => v / l); })(), SUNLIGHT = [1, 0.578, 0.279].map(v => v * 11 * 0.75), THICK = 0.0055;
+const SUN = (() => { const d = LOW, l = Math.hypot(...d); return d.map(v => v / l); })(), SUNLIGHT = [1, 0.578, 0.279].map(v => v * 11 * 0.75), THICK = 0.0055;
 const args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
 const at = (x, y, z) => x + DIM[0] * (y + DIM[1] * z);
 /** The sky as the game paints it is far darker than a sky that lights a wood: this much cold cloud is added to it, more overhead. */

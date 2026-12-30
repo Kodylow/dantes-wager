@@ -2,7 +2,10 @@ import { Lawn } from './lawn.ts';
 import { DANCE, LEAP } from '../../../story/wood.ts';
 import { AmbientLight, Color, CubeCamera, DirectionalLight, FogExp2, Group, HemisphereLight, Mesh, PlaneGeometry, SphereGeometry, Vector3, type Camera, type Object3D, type Scene, type WebGPURenderer } from 'three/webgpu';
 import type { Sim } from '../../../sim/sim.ts';
-import { TRUST, WOOD } from '../../../levels/wood.ts';
+import WOODS, { TRUST, WOOD } from '../../../levels/wood.ts';
+import { MOOD } from '../../post/grade.ts';
+import { LOW } from './lattice.ts';
+import type { Mood } from '../../../sim/types.ts';
 import { beast, type FourFooted, type Gait } from '../../assets/beasts.ts';
 import { leopard, lion, wolf } from './beast.ts';
 import { fbm, limb, Mesher, noise, type P3 } from './geo.ts';
@@ -34,7 +37,7 @@ const AIR: [(x: number, y: number, z: number, s: { fled: boolean; met: boolean }
   [x => x > 52, { fog: 0x22363a, d: 0.0085, dawn: 0.25, sun: 2.6, fill: 2, low: 0.04, floor: -8, key: 0xc2dcd8 }],
   [(_x, y, z) => y > 0.5 && z < -148, { fog: 0x55636c, d: 0.0055, dawn: 0.8, sun: 3.8, fill: 2, low: 0.03, floor: 4, key: 0xffe8cc }],
   /* Where he wakes and first fights the sun stands low behind whoever comes at him, and to one side: it draws steel, hood and shoulders with a warm edge, and the cold air fills the rest. */
-  [() => true, { fog: 0x33454e, d: 0.0055, dawn: 0.55, sun: 4.4, fill: 0.25, thrown: 3, front: 2, low: 0.02, key: 0xffc890, from: [-0.6, 0.33, -0.73] }],
+  [() => true, { fog: 0x33454e, d: 0.0055, dawn: 0.55, sun: 4.4, fill: 0.25, thrown: 3, front: 2, low: 0.02, key: 0xffc890, from: LOW }],
 ];
 /** Middle of the flight's floor, where the trees come down. */
 const LANE: P3[] = WOOD.lane.slice(2, -1).map(p => [p.x, p.y, p.z]);
@@ -52,10 +55,10 @@ export class Life {
   private lawn: Lawn;
   /** The branch that stops a man walking in his sleep. */ private bar!: Mesh;
   private leoX = 0; private blow: object | null = null; private spring: { from: Vector3; to: Vector3; t: number; dur: number } | null = null; private gap = 99; private watch = 0; private clock = 0; private guideP = new Vector3(0, 0, 36);
-  private thrown = bounce(); private land: Land; private shot: OnScreen | null = null;
+  private mood: Mood = { ...WOODS.mood, fog: 0x1b303d, key: 0xf2c79a, keyDir: { x: LOW[0], y: LOW[1], z: LOW[2] }, sun: 4 }; private thrown = bounce(); private land: Land; private shot: OnScreen | null = null;
   constructor(land: Land, rand: () => number) {
     this.land = land;
-    this.dome = new Mesh(new SphereGeometry(480, 32, 20), sky); this.dome.frustumCulled = false; this.dome.renderOrder = -10; this.dome.onBeforeRender = (r, s, c: Camera) => { this.renderer = r as unknown as WebGPURenderer;  if ((c as Camera & { isPerspectiveCamera?: boolean }).isPerspectiveCamera) { this.cam.setFromMatrixPosition(c.matrixWorld); this.fwd.set(0, 0, -1).transformDirection(c.matrixWorld); this.scene = s as Scene; } };
+    this.dome = new Mesh(new SphereGeometry(480, 32, 20), sky); this.dome.frustumCulled = false; this.dome.geometry.addEventListener('dispose', () => { if (MOOD.now === this.mood) { MOOD.now = null; MOOD.moved = true; } }); this.dome.renderOrder = -10; this.dome.onBeforeRender = (r, s, c: Camera) => { this.renderer = r as unknown as WebGPURenderer;  if ((c as Camera & { isPerspectiveCamera?: boolean }).isPerspectiveCamera) { this.cam.setFromMatrixPosition(c.matrixWorld); this.fwd.set(0, 0, -1).transformDirection(c.matrixWorld); this.scene = s as Scene; } };
     this.mount = new Mesh(undefined, hill); this.mount.frustumCulled = false; void loadKit().then(k => { const g = k.shapes.get('mountain'); if (g) this.mount.geometry = g; }); this.mount.renderOrder = -9;
     this.leo.root.scale.setScalar(2.3); this.leon.root.scale.setScalar(4); this.she.root.scale.setScalar(6);
     this.leon.root.position.set(86, 27, -438.6); this.leon.root.rotation.y = Math.PI; this.guide = this.virgil.root; this.guide.visible = false;
@@ -100,6 +103,8 @@ export class Life {
     const base = AIR.find(q => q[0](f.x, f.y, f.z, s))![1], k = 0.9, fear = Math.max(0, Math.min(1, (17 - this.gap) / 13)), a = fear ? { ...base, d: base.d + fear * 0.02, sun: base.sun * (1 - fear * 0.6), fill: base.fill * (1 - fear * 0.45) } : base; /* the light goes as she gains */ U.dawn.value = damp(U.dawn.value, a.dawn, k, dt); U.dusk.value = damp(U.dusk.value, a.dusk ?? 0, k, dt); this.land.cull(this.cam.x, this.cam.z, Math.min(170, (f.x > 20 && f.z < -175 && f.z > -440 ? 1.1 : 1.62) / a.d)); this.land.beds.update(this.cam.x, this.cam.z, this.fwd.x, this.fwd.z, 130, (f.x > 52 && f.z > -312 || f.y > 5 && f.z > -92 && f.z < -55 ? 0.62 : 0.84) * (1 - Math.min(4, s.foes) * 0.09)); /* a fight brings its own bodies to draw */
     if (!this.scene) { let top: Object3D = this.root; while (top.parent) top = top.parent; if ((top as Scene).isScene) this.scene = top as Scene; } // before the first picture, so that none is ever drawn in another place's air
     if (!this.scene) return; if (!this.scene.fogNode) this.scene.fogNode = airNode() as never;
+    // The picture's own parts (light standing in the air, the shade where things touch, the grade) must know which sun this is.
+    { const own = !!a.from; AIRY.sun.value.copy(this.from).normalize(); AIRY.seen.value = damp(AIRY.seen.value, own ? 1 : 0, k, dt); if (own !== (MOOD.now === this.mood)) { MOOD.now = own ? this.mood : null; MOOD.moved = true; } }
     const e = 1 - Math.exp(-dt * k), c = this.col.setHex(a.fog); AIRY.cold.value.lerp(this.look.set(c.r, c.g, c.b), e); AIRY.warm.value.lerp(this.look.set(0.95, 0.56, 0.27), e); AIRY.thin.value = damp(AIRY.thin.value, a.d, k, dt); AIRY.low.value = damp(AIRY.low.value, a.low ?? 0.02, k, dt); AIRY.floor.value = damp(AIRY.floor.value, a.floor ?? 0, k, dt); AIRY.dawn.value = U.dawn.value;
     const g = this.scene.fog as FogExp2 | null; if (g) { g.color.lerp(this.col.setHex(a.fog), 1 - Math.exp(-dt * k)); g.density = damp(g.density, a.d, k, dt); }
     if (!this.sun) for (const o of this.scene.children) if (o.userData.common) o.visible = false; // the walls and vault of the pit: the wood stands under the open sky
