@@ -1,10 +1,12 @@
-import { BackSide, BoxGeometry, BufferGeometry, Group, Mesh, MeshBasicNodeMaterial, SphereGeometry, Vector3 } from 'three/webgpu';
+import { BackSide, BoxGeometry, BufferGeometry, Group, type Matrix4, Mesh, MeshBasicNodeMaterial, SphereGeometry, Vector3 } from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { PLAN } from '../../../levels/gate.ts';
 import { BRIDGE } from '../../../levels/gate/barge.ts';
 import { GYRE } from '../../../levels/gate/gyre.ts';
 import { RING, ring } from './crowd.ts';
 import { matter } from './matter.ts';
+import { Copies, has, stood } from '../pieces.ts';
+import { ground } from './ashlar.ts';
 import { fbm, finish, merge, noise, sheet, tube } from './shape.ts';
 import { mx_fractal_noise_float as fbmN } from '../../noise.ts';
 
@@ -30,15 +32,16 @@ function height(x: number, z: number): number {
 export function land(rand: () => number): Group {
   const g = new Group(), x0 = -425, x1 = 285, z0 = -324, z1 = 4, c = 2.6, NX = 5, NZ = 2;
   for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) {
-    const w = (x1 - x0) / NX, d = (z1 - z0) / NZ, m = new Mesh(finish(sheet(Math.ceil(w / c), Math.ceil(d / c), (u, v) => { const x = x0 + (i + u) * w, z = z0 + (j + v) * d; return [x, height(x, z), z]; }, true), p => p.y < -58 ? 0.45 : 1), matter('road')); m.receiveShadow = true; g.add(m);
+    const w = (x1 - x0) / NX, d = (z1 - z0) / NZ, m = new Mesh(finish(sheet(Math.ceil(w / c), Math.ceil(d / c), (u, v) => { const x = x0 + (i + u) * w, z = z0 + (j + v) * d; return [x, height(x, z), z]; }, true), p => p.y < -58 ? 0.45 : 1), ground('road')); m.receiveShadow = true; g.add(m);
   }
   // Teeth in the pit, and the cage of rock the road runs through.
-  const spikes: BufferGeometry[] = [], spire = (x: number, y: number, z: number, h: number, r: number) => { const k = rand() * 9, s = tube([0, 0.2, 0.45, 0.7, 0.9, 1].map(t => [x + noise(k, t * 3, 1) * r * 0.8, y + h * t, z + noise(k, t * 3, 5) * r * 0.8, r * (1 - t) ** 0.75 + 0.05] as [number, number, number, number]), 8), p = s.getAttribute('position'); for (let i = 0; i < p.count; i++) { const q = noise(p.getX(i) * 0.9, p.getY(i) * 0.35, p.getZ(i) * 0.9) * r * 0.45; p.setX(i, p.getX(i) + q); p.setZ(i, p.getZ(i) - q); } s.computeVertexNormals(); spikes.push(finish(s, q => Math.max(0.35, Math.min(1, (q.y + 64) / 12)))); };
+  const spikes: BufferGeometry[] = [], teeth: Record<string, Matrix4[]> = { 'tooth-a': [], 'tooth-b': [] }, spire = (x: number, y: number, z: number, h: number, r: number) => { if (has('tooth-a', 'tooth-b')) { const n = rand() < 0.5 ? 'tooth-a' : 'tooth-b', w = r * 2.7; teeth[n]!.push(stood(n, [x, y - 1, z], [w, h + 1, w * (0.75 + rand() * 0.4)], rand() * 6.28, false, [(rand() - 0.5) * 0.12, (rand() - 0.5) * 0.12])); return; } const k = rand() * 9, s = tube([0, 0.2, 0.45, 0.7, 0.9, 1].map(t => [x + noise(k, t * 3, 1) * r * 0.8, y + h * t, z + noise(k, t * 3, 5) * r * 0.8, r * (1 - t) ** 0.75 + 0.05] as [number, number, number, number]), 8), p = s.getAttribute('position'); for (let i = 0; i < p.count; i++) { const q = noise(p.getX(i) * 0.9, p.getY(i) * 0.35, p.getZ(i) * 0.9) * r * 0.45; p.setX(i, p.getX(i) + q); p.setZ(i, p.getZ(i) - q); } s.computeVertexNormals(); spikes.push(finish(s, q => Math.max(0.35, Math.min(1, (q.y + 64) / 12)))); };
   for (let i = 0; i < 90; i++) { const x = (rand() - 0.5) * 280, z = -127 - rand() * 40; if (x > -58 && x < 102 && rand() < 0.93) continue; spire(x, -64, z, 6 + rand() * 24, 1.4 + rand() * 2.6); }
   for (let i = 0; i < 60; i++) { const x = (rand() - 0.5) * 420, z = -200 - rand() * 46; if (x > -130 && x < -78 || wheels(x, z) < 72) continue; spire(x, -64, z, 10 + rand() * 26, 2 + rand() * 4); }
   for (let i = 0; i < 40; i++) { const a = rand() * RING, p = new Vector3(); ring(a, 24 + rand() * 30, p); if (Math.abs(p.x) < 60 && p.z > -100 || wheels(p.x, p.z) < 72) continue; spire(p.x, -58, p.z, 9 + rand() * 30, 2.5 + rand() * 4); }
   for (let i = 0; i < 34; i++) { const a = rand() * 6.28, r = rand() < 0.35 ? 38 + rand() * 5 : 76 + rand() * 40, x = GYRE.x + Math.cos(a) * r, z = GYRE.z + Math.sin(a) * r, d = a * 57.3; if (x > -205 || r < 45 && [256, 332].some(g => Math.abs(d - g) < 16) || r > 45 && (Math.abs(d - 198) < 12 || Math.abs(d - 90) < 12)) continue; spire(x, -64, z, r < 45 ? 5 + rand() * 7 : 12 + rand() * 34, 1.6 + rand() * 4); }
-  const s = new Mesh(merge(spikes), matter('rock')); s.castShadow = false; g.add(s);
+  if (spikes.length) { const s = new Mesh(merge(spikes), ground('rock')); s.castShadow = false; g.add(s); }
+  for (const [n, at] of Object.entries(teeth)) if (at.length) { const o = new Copies(n, at, { tint: [0.62, 0.66, 0.7], grey: 0.85, foot: 5 }, 18, false); g.add(o); }
   // An aqueduct older than the ring, or a bridge that once left this place. It breaks the skyline and goes nowhere.
   const ruin: BufferGeometry[] = [], stoneAt = (x: number, y: number, z: number, w: number, h: number, d: number, tilt = 0) => { const b = new BoxGeometry(w, h, d, 3, 3, 3), p = b.getAttribute('position'); for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + noise(p.getX(i) + x, p.getY(i) + y, p.getZ(i)) * 0.35, p.getY(i) + noise(p.getX(i) + x, p.getY(i), z) * 0.3, p.getZ(i) + noise(p.getX(i), p.getY(i) + y, p.getZ(i) + z) * 0.35); b.computeVertexNormals(); b.rotateZ(tilt); b.translate(x, y, z); ruin.push(finish(b)); };
   const arches = (x0: number, z: number, n: number, step: number, top: number, skew: number, gone: number) => { for (let i = 0; i <= n; i++) {

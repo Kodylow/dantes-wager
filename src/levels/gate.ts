@@ -36,6 +36,8 @@ export const PLAN = {
 
 // --- 1. The broken road: every verb once, over nothing, with the Gate ahead ---------------------------------------
 box('masonry', -8, 8, 135, 168, 0, 9); box('masonry', -5, 5, 147, 147.6, 1, 1.2); k.go('run', 0, 0, 141);
+// What is left of its parapets, so that the road has an edge to read and to be stopped by.
+for (const [x, z0, z1, t] of [[-7.65, 158.5, 167.6, 1.05], [-7.65, 151, 157.2, 0.55], [-7.65, 136.2, 143, 0.95], [7.65, 161, 167.6, 0.6], [7.65, 146, 158, 1.1], [7.65, 135.8, 139.5, 0.7]]) box('masonry', x - 0.33, x + 0.33, z0, z1, t, t + 0.3);
 box('masonry', -5, 5, 117, 131, 0, 8); k.go('run', 0, 0, 124);
 box('rock', -7.5, -0.5, 102.5, 111.5, 0.6, 14); k.go('run', -4, 0.6, 107);
 box('rock', 0, 6, 90, 98, 1.2, 16); k.go('run', 3, 1.2, 93);
@@ -122,7 +124,7 @@ const C = barge(k, box);
 export const YARDS = C.yards;
 
 k.prop('gate.world', 0, 0, 0);
-const LIVID: Mood = { sky: 0x2b343b, fog: 0x2b343b, fogDensity: 0.0048, key: 0xffffff, keyDir: v(-0.62, 0.62, 0.48), sun: 3.6, ambient: 0x3d4952, accent: 0x1d1512, weather: 'ash' };
+const LIVID: Mood = { sky: 0x2b343b, fog: 0x2b343b, fogDensity: 0.0048, key: 0xffffff, keyDir: v(-0.74, 0.6, 0.3), sun: 3.6, ambient: 0x3d4952, accent: 0x1d1512, weather: 'ash' };
 const flow = (x0: number, x1: number, z0: number, z1: number, dir: number, y: number = R): Wind =>
   ({ zone: zone((x0 + x1) / 2, y + 4, (z0 + z1) / 2, x1 - x0, 10, z1 - z0), dir: v(dir, 0, 0), strength: 18, period: 1, on: 1, phase: 0 });
 

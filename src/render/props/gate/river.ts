@@ -1,4 +1,5 @@
-import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, PointLight, Quaternion, TorusGeometry, Vector3, type BufferGeometry } from 'three/webgpu';
+import { Copies, has, stood } from '../pieces.ts';
+import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, type Object3D, PlaneGeometry, PointLight, Quaternion, TorusGeometry, Vector3, type BufferGeometry } from 'three/webgpu';
 import { abs, float, max, mix, positionWorld, smoothstep, uniform, vec3 } from 'three/tsl';
 import { PLAN } from '../../../levels/gate.ts';
 import { bump, matter } from './matter.ts';
@@ -24,12 +25,13 @@ export function water(): Mesh {
   return new Mesh(g, m);
 }
 /** Teeth of rock and drowned pillars that come out of the dark as the barge goes by. */
-export function drift(rand: () => number): InstancedMesh {
+export function drift(rand: () => number): Object3D {
   const geo = merge([tube([[0, -8, 0, 3.6], [0.5, 2, 0.3, 2.7], [-0.3, 9, 0, 1.9], [0.6, 17, 0.4, 1.0], [0.2, 23, 0, 0.12]], 9), tube([[3, -8, 1.5, 2.2], [3.4, 1, 1.7, 1.3], [3.9, 7, 1.4, 0.15]], 7)]);
   { const p = geo.getAttribute('position'), v = new Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = noise(v.x * 0.8, v.y * 0.5, v.z * 0.8) * 0.9; p.setXYZ(i, v.x + n, v.y, v.z - n); } geo.computeVertexNormals(); }
   const n = 44, o = new InstancedMesh(geo, matter('rock'), n), M = new Matrix4(), Q = new Quaternion(), up = new Vector3(0, 1, 0);
   // Close enough to feel the crossing by, never in the barge's lane, and none where the drowned bridge stands.
   for (let i = 0; i < n; i++) { const s = i % 2 ? -1 : 1, z = -412 - i / n * 520, k = 0.5 + rand() * 1.1, x = H.x + s * (24 + 5 * k + rand() ** 1.6 * 90); Q.setFromAxisAngle(up, rand() * 6); M.compose(new Vector3(x, W - (Math.abs(z + 447) < 22 ? 40 : rand() * 5), z), Q, new Vector3(k, k * 1.1, k)); o.setMatrixAt(i, M); }
+  if (has('tooth-a', 'tooth-b')) { const g = new Group(), p = new Vector3(), s = new Vector3(), q = new Quaternion(), at: [Matrix4[], Matrix4[]] = [[], []]; for (let i = 0; i < n; i++) { o.getMatrixAt(i, M); M.decompose(p, q, s); at[i % 3 ? 0 : 1].push(stood(i % 3 ? 'tooth-a' : 'tooth-b', [p.x, p.y - 8, p.z], [9 * s.x, 30 * s.y, 7.5 * s.z], i * 1.7, false, [((i * 7) % 5 - 2) * 0.04, ((i * 3) % 5 - 2) * 0.05])); } at.forEach((l, i) => g.add(new Copies(i ? 'tooth-b' : 'tooth-a', l, { tint: [0.5, 0.54, 0.58], grey: 0.85, rough: 0.7 }, 14, false))); return g; }
   o.frustumCulled = false; o.castShadow = false; return o;
 }
 /** The barge below and around the deck the player stands on: ribbed like something that was once alive. */
