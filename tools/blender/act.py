@@ -1,11 +1,11 @@
 """Asks the motion model (Kimodo) to act what happens between key poses. The poses are ours; the weight, the steps and the overlap between them are its own, learnt from people.
-python3 act.py keys <module:clip> <any take.npz> <out.npz> "sentence" ...      on any machine: the job
+python3 act.py keys <module or module:clip> <any take.npz> <out.npz> "sentence" ...      on any machine: the job
 python3 act.py run <job.npz> <out dir> [seeds each]                            on a graphics card: the takes (see act.sh)"""
 import sys, os, numpy as np
 WAYS = {'all': (2., 2.), 'firm': (2., 3.), 'free': (2.5, 1.5), 'few': (2., 2.), 'ends': (2., 2.)}   # how much the sentence and the poses count; `few` leaves out the passing poses, `ends` holds only hands, feet, hips and head
 def keys(mod, take, out, *texts):
     import importlib; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from pose import Man, bones, AT; from scipy.interpolate import PchipInterpolator as I; from scipy.ndimage import gaussian_filter1d as soft
-    mod, _, which = mod.partition(':'); m = getattr(importlib.import_module(mod), 'CLIPS')[which]; man = Man(bones(take)); T = np.array([k[0] for k in m.keys]); X = [man.pose(k[1]) for k in m.keys]; n = int(round(T[-1] * 30)) + 1; t = np.arange(n) / 30; P = np.array([x[0] for x in X]); hold = np.zeros((len(X), 2, 3, 3))
+    mod, _, which = mod.partition(':'); M = importlib.import_module(mod); m = M.CLIPS[which] if which else __import__('types').SimpleNamespace(keys=M.KEYS, few=M.FEW); man = Man(bones(take)); T = np.array([k[0] for k in m.keys]); X = [man.pose(k[1]) for k in m.keys]; n = int(round(T[-1] * 30)) + 1; t = np.arange(n) / 30; P = np.array([x[0] for x in X]); hold = np.zeros((len(X), 2, 3, 3))
     for i, g in enumerate(getattr(m, 'grips', [])):   # steel in the hand: how it lies there turns the hand, and the fingers with it
         for k, (h, q) in enumerate(((AT['RightHand'], g[0]), (AT['LeftHand'], g[1]))):
             if q is None: continue
