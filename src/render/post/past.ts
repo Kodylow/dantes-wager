@@ -8,6 +8,7 @@ import { Fn, mrt, nodeObject, output, positionLocal, positionPrevious, uniform, 
 import TAAUNode from 'three/addons/tsl/display/TAAUNode.js';
 import { tsl, type N } from './nodes.ts';
 import { luma } from './grade.ts';
+import { DRAWN, STIRRED } from './stir.ts';
 const { abs, dot, float, ivec2, length, max, min, mix, smoothstep, uv, vec2, vec4 } = tsl;
 
 /** Counts pictures, 0 to 31. Whatever is grainy turns its grain by this (`interleavedGradientNoise(screenCoordinate.xy.add(TURN.mul(5.588238)))`), and past frames smooth it. Stays 0 when they are off. */
@@ -55,7 +56,7 @@ if (!B.isPast) {
   const P = NodeMaterial.prototype as unknown as { setupPosition(this: NodeMaterial, b: Built): unknown }, plain = P.setupPosition;
   P.setupPosition = function (b) {
     const own = this.positionNode; if (!own || !wanted(b)) return plain.call(this, b);
-    this.positionNode = Fn(() => { const was = (positionLocal as N).toVar(), now = (own as N).toVar(); (positionPrevious as N).addAssign(now.sub(was)); return now; })() as never;
+    this.positionNode = Fn(() => { const was = (positionLocal as N).toVar(), now = (own as N).toVar(); const back = STIRRED.get(this)?.() as N; (positionPrevious as N).addAssign(back ? now.sub(was).add(back) : now.sub(was)); return now; })() as never;
     try { return plain.call(this, b); } finally { this.positionNode = own; }
   };
 }
@@ -127,7 +128,7 @@ export function past(picture: N, depth: N, moved: N, cam: Camera): Past {
   }, node = new Laid(picture, depth, moved, cam, back) as N;
   return {
     raw: node, node: node.getTextureNode(), get cut() { return fresh.value === 1; }, set cut(v: boolean) { fresh.value = v ? 1 : 0; },
-    follow(c) { was.value.copy(seen); seen.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); now.value.copy(seen); },
+    follow(c) { DRAWN.n++; was.value.copy(seen); seen.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); now.value.copy(seen); },
     dispose() { node.dispose(); },
   };
 }
