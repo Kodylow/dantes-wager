@@ -55,7 +55,7 @@ export function west(k: Build) {
   // Row by row: the side that is true when you come, and the side that is true when you get there.
   const seen = [N, S, N, N, S, S, N], got = [N, S, S, N, N, S, S], other = (z: number) => z === N ? S : N;
   k.hint('h-stolen', -242, q + 6.5, -294, 'Two stones, one face. Hold sense, and do not trust it for long: this is a ditch of thieves.');
-  got.forEach((z, i) => { for (const s of [N, S]) k.stolen(X(i), H(i), s, s === seen[i], i < 4); k.go('run', X(i), H(i), z, 1.1); });
+  got.forEach((z, i) => { for (const s of [N, S]) k.stolen(X(i), H(i), s, s === seen[i], true); k.go('run', X(i), H(i), z, 1.1); });
   const theft = (id: string, at: number, rows: number[], text?: string) => k.triggers.push({ id, zone: zone(X(at), H(at) + 1.5, (N + S) / 2, 3, 5, 7.4), actions: [...rows.flatMap(r => [...k.steal(X(r), got[r], true), ...k.steal(X(r), other(got[r]), false)]), ...(text ? [{ do: 'hint', text } as const] : [])] });
   theft('theft1', 1, [2], 'The stones have changed places. Look again.'); theft('theft2', 3, [4, 6]);
   k.up(-296, q + 8, -291.5, 5, 6, 3.4, 'rock'); k.up(-303, q + 14, -297, 5, 5, 8, 'rock'); k.up(-303, dikeTop(7), -299.6, 5, 1, 7);
