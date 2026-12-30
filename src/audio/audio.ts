@@ -24,7 +24,7 @@ interface Rack { ctx: AudioContext; mix: Mixer; fight: Fight; beds: Beds; voices
 const COMMON = ['warn_steel', 'warn_doom', 'warn_bow', 'warn_hound', 'shoot', 'hit', 'hit_heavy', 'swing_0', 'swing_1', 'swing_2', 'kill', 'hurt', 'land_soft', 'land_hard', 'leap', 'jump', 'grab', 'vault', 'mantle', 'dodge', 'guard', 'swipe', 'clang', 'cloth', 'cloak', 'alert', 'takedown', 'checkpoint', 'land_crush', 'warn', 'strike', 'gust', 'wrath', 'death', 'respawn', 'heart', 'swipe_big', 'splash_soft'];
 const RARE = ['burn', 'jet_warn', 'jet', 'knock', 'crumble', 'collapse', 'verb_off', 'verb_on', 'sense', 'horn', 'drum', 'release', 'sink', 'roar', 'collide'];
 const WINDUP: Partial<Record<EnemyKind, string>> = { umbra: 'warn_steel', brute: 'warn_doom', archer: 'warn_bow', hound: 'warn_hound' };
-const SPLASH: Record<string, string> = { gate: 'splash_water', styx: 'splash_water', gluttony: 'splash_mud' };
+const SPLASH: Record<string, string> = { gate: 'splash_water', cocytus: 'splash_water', lake: 'splash_water', styx: 'splash_water', gluttony: 'splash_mud' };
 /** Ten devils have twenty hooves. Least seconds between two of a kind, so a pack is a patter and not a wall. */
 const CROWD: Record<string, number> = { g_hoof: 0.12, g_wing: 0.22, g_gnash: 0.35, g_jeer: 0.5 };
 /** Parries in a row climb this scale, which has no third and so fits major and minor alike. */
@@ -37,7 +37,7 @@ const tune = (id: string) => { const d = ((scoreOf(id).tonic - 38) % 12 + 12) % 
 /** Sound is synthesised with WebAudio, except the blows of a fight, which are built from recordings (see sfx/blows.ts and takes/). `start` must run inside a user gesture. Reads the sim; never changes it. */
 export class Audio {
   private bank: Bank | null = null; private k: Rack | null = null; private id = 'gym'; private vol = 1; private key = 1; private queue: SimEvent[] = []; private look: { yaw: number; p?: V3 } | null = null;
-  private tick = -1; private still = 0; private state = ''; private foes = new Map<string, { state: string; walk: number }>(); private streak = 0; private lastParry = -99; private heart = 0; private yaw = 0; private intensity = 0; private clothAt = 0; private shiver = 0; private rolling = new Map<string, boolean>();
+  private tick = -1; private still = 0; private state = ''; private foes = new Map<string, { state: string; walk: number }>(); private streak = 0; private lastParry = -99; private cracked = -9; private heart = 0; private yaw = 0; private intensity = 0; private clothAt = 0; private shiver = 0; private rolling = new Map<string, boolean>();
   private beasts: GuardianEvent[] = []; private heardAt: GuardianEvent[] | null = null; private told = false; private cued = false; private film: { id: string; i: number; t: number } | null = null; private lastDanger = -99; private fought = 0; private warmed = ''; private crowd = new Map<string, number>(); private stalker = new Stalker();
 
   /** Safe to call again: resumes after the browser has suspended us. A context can be passed in for offline rendering. */
@@ -146,6 +146,12 @@ export class Audio {
       case 'sent': { const far = (n: string, db: number, rate: number) => mix.play(n, { bus: 'sfx', db, rate, wet: 2 }); if (e.cue === 'clangour') { mix.stun(1.2); far('gust', 10, 0.45); far('thunder', 3, 0.7); far('horn', -2, 0.5); } if (e.cue === 'seen') far('verb_on', 0, 0.5); if (e.cue === 'rod') { far('checkpoint', 4, 0.5); far('gust', 2, 1.3); } if (e.cue === 'open') far('collapse', -4, 1.2); if (e.cue === 'gone') far('verb_off', -2, 0.5); break; }
       // Whom the wind takes, whom it lets go, and whom the giant throws into it.
       case 'wing': at('gust', { ref: 8, rate: e.as === 'up' ? 1.5 : e.as === 'thrown' ? 1.9 : e.as === 'taken' ? 0.7 : 1.1, db: e.as === 'taken' ? 4 : -1, wet: 1.5 }); if (e.as === 'thrown') at('swipe_big', { ref: 8, rate: 0.6, db: 2 }); if (e.as === 'parted') at('hit_heavy', { ref: 8, rate: 0.75 }); if (e.as === 'whole') at('swipe_big', { ref: 8, rate: 0.4, wet: 2 }); break;
+      // The lake booms like a struck drum with the whole valley for its shell; then the pieces, then the water.
+      case 'ice': {
+        const k = Math.min(1, e.n / 10); if (e.phase === 'crack') { if (Math.abs(mix.ctx.currentTime - this.cracked) < 0.22) break; this.cracked = mix.ctx.currentTime; at('crack', { bus: 'sfx', ref: 8, rate: r * (1.35 - 0.3 * k), db: -5 + 5 * k, wet: 1.5 }); }
+        if (e.phase === 'open') { at('crack', { bus: 'sfx', ref: 14, rate: r * (0.8 - 0.25 * k), db: 3 + 4 * k, wet: 2 }); at('collapse', { bus: 'sfx', ref: 9, rate: r * (1.5 - 0.4 * k), db: -5 + 6 * k }); at(SPLASH[this.id] ?? 'splash_soft', { bus: 'sfx', ref: 10, rate: r * (0.95 - 0.3 * k), db: -3 + 5 * k, wet: 1.5 }); }
+        if (e.phase === 'in') { const his = e.by === 'hero', o = { bus: 'sfx' as const, rate: r * (e.r > 1.2 ? 0.65 : 0.9), db: e.r > 1.2 ? 4 : his ? 3 : -4, wet: 1.4 }; if (his) { me('splash_water', o); mix.stun(0.9); } else at('splash_water', { ref: 9, ...o }); } if (e.phase === 'out') at('splash_water', { bus: 'sfx', ref: 9, rate: r * 1.15, db: -2 }); if (e.phase === 'shut' && Math.random() < 0.3) at('creak', { bus: 'sfx', ref: 6, rate: r * 1.2, db: -8 }); break;
+      }
       case 'surge': at('roar', { ref: 12, rate: 1.25 + Math.random() * 0.2, db: -5, wet: 1.4 }); break;
       case 'plunge': if (Math.random() < 0.6) at(SPLASH[this.id] ?? 'splash_soft', { bus: 'sfx', ref: 9, rate: 0.75 + Math.random() * 0.35, db: -5, wet: 1.4 }); break;
       case 'pounce': if (Math.random() < 0.35) at('warn_hound', { ref: 6, rate: 0.7 + Math.random() * 0.2, db: -8 }); break;

@@ -78,6 +78,7 @@ See `docs/FIRST-CIRCLE.md`.
 ### cocytus: The Frozen Lake (31–33)
 - **Rule:** cold takes your verbs one at a time. Sprint, then attack, then the great leap.
 - **Play:** giants that seem to be towers (31.31), Nimrod's horn and babble (31.70–81), then a slow walk over glass with faces beneath it.
+- **The fight on the ice:** the yard of Caina. Forty at a time come up out of the water and over the walls, and the floor breaks under them: thrown giants, plunges and wraths open it, and the many drown. It ends when 240 are dead and both great ones with them: about two minutes. No rival comes into it (`closed`).
 - **The moment:** Antaeus stoops like a leaning tower and sets you down in the abyss (31.136–145).
 - **Scenes:** Ugolino, told with total restraint (33.1–75); the ice on the eyes, "Lift from mine eyes the rigid veils" (33.112), and the promise not kept (33.148–150).
 
