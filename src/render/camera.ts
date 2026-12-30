@@ -25,6 +25,7 @@ const C = {
   fight: { dist: 3.2, side: 0.75, up: -0.14 }, lock: { dist: 3.5, side: 0.66, up: -0.06 }, duel: { dist: 2.7, side: 0.12, up: -0.12 },
   /** The last of them is down and he has not moved on: it stays with him, and does not draw off as it does behind one who walks. */ won: { dist: 2.6, side: 0.66, up: -0.12, secs: 10 },
   /** Up in the air with a foe: beside the two of them, out over the crowd and a little below, so that the sky is behind them and the ground far down. `turn` is how far round, radians; `down` where it looks as he drives him into the ground. */
+  /** How quickly the view goes round to the side of a wall he runs up, and never faster than `most` radians a second. */ flank: { dist: 4.8, side: 0, up: -0.1, quick: 7, most: 2.5 },
   air: { dist: 4.5, side: 0, up: -0.3, turn: 1.05, pitch: 0.16, down: -0.16, quick: 4.6 },
   /** With a foe at arm's length the lens steps out by `side`, from `from` metres on. */ close: { side: 0.8, from: 6, time: 0.16 },
   /** While something is in the hand: nearer, further out over the shoulder, a longer lens. */ aim: { dist: -0.5, side: 0.25, fov: -3 },
@@ -269,7 +270,7 @@ export class Rail {
 
     const own = st === 'attack' || st === 'dodge' || st === 'hurt' || pair ? 0.25 : 1; // a lunge is not a journey
     const flung = st === 'air' && (P.air.fling > 0 || P.air.stoop !== null || !!P.air.swing || !!P.air.wheel || !!P.air.slide), fold = S(this.fold2, P.air.slide ? smooth((P.air.slide.sp - 6) / 8) * 0.8 : P.air.wheel ? smooth((P.air.wheel.sp - 9) / 6) : P.air.swing ? 0.5 : flung || st === 'fly' && Math.hypot(P.vel.x, P.vel.y, P.vel.z) > 14 ? 1 : 0, 0.22), rolls = S(this.leanIn, (st === 'fly' || P.air.wheel || P.air.slide) && !calm ? P.lean : 0, 0.3) * C.fly.roll;
-    const F = diving ? C.dive : P.air.swing ? C.swing : P.air.wheel ? C.glide : P.air.slide ? C.slide : climbing ? C.climb : pair ? C.duel : soar ? C.air : mark ? C.lock : fighting && !flung ? C.fight : won ? C.won : st === 'fly' || flung ? C.fly : C.run, u = diving ? clamp(P.t / P.move!.dur, 0, 1) : 0;
+    const F = diving ? C.dive : this.flank !== null && st === 'air' && !flung ? C.flank : P.air.swing ? C.swing : P.air.wheel ? C.glide : P.air.slide ? C.slide : climbing ? C.climb : pair ? C.duel : soar ? C.air : mark ? C.lock : fighting && !flung ? C.fight : won ? C.won : st === 'fly' || flung ? C.fly : C.run, u = diving ? clamp(P.t / P.move!.dur, 0, 1) : 0;
     const held = S(this.taking, P.hand && (P.hand.phase === 'take' || P.hand.phase === 'hold') && !pair && F !== C.climb && F !== C.dive && F !== C.fly ? P.hand.element === 'foe' ? 0 : 1 - crowd : sim.warrior.aiming ? 1 : 0, 0.22);
     const near = pair ? clamp(need, F.dist + (pair.spawn.kind === 'brute' ? 1.1 : 0), C.lockMax) : soar ? F.dist : mark ? clamp(Math.max(need, F.dist + Math.max(0, Math.hypot(fx, fz) / 3 - 3) * 0.14, mark.spawn.kind === 'brute' ? 4.3 : 0), F.dist, C.lockMax) : F === C.fly ? F.dist - fold * C.fly.fold : fighting ? clamp(need, F.dist + crowd * C.crowd.dist, C.fightMax - crowd * 0.2) : F.dist + (F === C.run ? sp * 0.09 : 0);
     const weight = this.heft(P.vel, st === 'ground' || st === 'air' ? (1 - held) * hold * (mark ? C.heft.lock : fighting ? C.heft.fight : 1) : 0, calm, dt);
@@ -286,7 +287,7 @@ export class Rail {
     const lx = S(this.leadX, own * go * clamp(P.vel.x * C.lead, -C.leadMax, C.leadMax) * (calm ? 0.55 : 1), ease), lz = S(this.leadZ, own * go * clamp(P.vel.z * C.lead, -C.leadMax, C.leadMax) * (calm ? 0.55 : 1), ease);
     const fk = fw ? pair || soar ? 0.5 / fw : Math.min(0.4, C.focus / (Math.hypot(fx, fz) / fw + 1e-6)) / fw : 0, ox = S(this.focX, fx * fk, 0.45), oz = S(this.focZ, fz * fk, 0.45);
  /* A rush across the floor may outrun the lens by so much and no more. */ const tail = fighting && !pair && !this.fresh ? lerp(6, C.crowd.tail, crowd) : 99;
-    const rise = S(this.rise, diving || flung && P.air.stoop !== null ? C.riseDive * (diving ? 1 : 0.5) : st === 'air' ? lerp(C.riseAir, C.riseHurled, smooth((P.vel.y - 8.2) / 2.5)) : C.rise, st === 'air' && P.vel.y > 8.2 ? flung ? 0.03 : 0.08 : flung ? 0.03 : 0.2), slack = 0.13 * smooth(this.jolt) + S(this.loose, fighting || pair ? C.loose : st === 'ground' && !calm ? C.stroll : 0, 0.3) + C.crowd.rush * S(this.rush, fighting && !pair && st === 'attack' ? many > 0 ? smooth((sp - 4) / 4) : smooth((sp - 9) / 5) : 0, 0.07), X0 = S(this.x, p.x, C.follow + slack), Y = S(this.y, p.y, Math.max(rise, C.rise + slack)), Z0 = S(this.z, p.z, C.follow + slack), far = Math.hypot(X0 - p.x, Z0 - p.z), hold0 = far > tail ? tail / far : 1, X = p.x + (X0 - p.x) * hold0, Z = p.z + (Z0 - p.z) * hold0; if (hold0 < 1) { this.x.limit(X, X); this.z.limit(Z, Z); }
+    const rise = S(this.rise, diving || flung && P.air.stoop !== null ? C.riseDive * (diving ? 1 : 0.5) : st === 'air' ? this.flank !== null ? C.riseHurled : lerp(C.riseAir, C.riseHurled, smooth((P.vel.y - 8.2) / 2.5)) : C.rise, st === 'air' && P.vel.y > 8.2 ? flung ? 0.03 : 0.08 : flung ? 0.03 : 0.2), slack = 0.13 * smooth(this.jolt) + S(this.loose, fighting || pair ? C.loose : st === 'ground' && !calm ? C.stroll : 0, 0.3) + C.crowd.rush * S(this.rush, fighting && !pair && st === 'attack' ? many > 0 ? smooth((sp - 4) / 4) : smooth((sp - 9) / 5) : 0, 0.07), X0 = S(this.x, p.x, C.follow + slack), Y = S(this.y, p.y, this.flank !== null && st === 'air' ? rise : Math.max(rise, C.rise + slack)), Z0 = S(this.z, p.z, C.follow + slack), far = Math.hypot(X0 - p.x, Z0 - p.z), hold0 = far > tail ? tail / far : 1, X = p.x + (X0 - p.x) * hold0, Z = p.z + (Z0 - p.z) * hold0; if (hold0 < 1) { this.x.limit(X, X); this.z.limit(Z, Z); }
     const lift = hold * S(this.lift, 0.45 * smooth((2 - this.len.x) / 1.4), 0.18), dip = this.punch.dip.step(dt, 11, 0.8);
     const press = -(P.lock ? 0.45 : 0.75) * lift / 0.45, vp = clamp((this.pitch + tilt) * hold + press, C.minPitch, C.maxPitch), syw = Math.sin(this.yaw), cyw = Math.cos(this.yaw), head = { x: p.x, y: p.y + C.head, z: p.z };
     // The boom hangs from where the smoothed body is, not the raw one, so a snap to a wall or ledge is absorbed. That
@@ -427,6 +428,18 @@ export class Rail {
   private lip = { of: null as object | null, x: 0, y: 0, z: 0, lx: 0, lz: 0 };
   private view(sim: Sim) { const q = this.perilous(sim); if (q) return q; const v = sim.level.views?.find(q => inZone(sim.player.p, q.zone) && (!q.after || sim.fired.has(q.after) || sim.seenScenes.has(q.after))); if (!v) return null; const down = this.sheer(sim, v); if (down) return down; this.seen.look = v.at; this.seen.dist = v.dist; this.seen.fov = v.fov; return this.seen; }
   /** Seconds it stays with him yet after a fight, while he stands where he won it. */ private fought = 0;
+  /** Running up a wall he will come off it backwards, and the lens behind him would have him in its face: so it goes round to where wall and leap are both seen from the side, chosen once, and stays there until he has hold of something. */
+  private flank: number | null = null; private spot = ''; /** The way that wall faces: another wall is another choice. */ private faces = { x: 0, z: 0 };
+  private scales(sim: Sim, p: V3, dt: number): boolean {
+    const P = sim.player, W = P.state === 'air' ? P.air.wall : null; if (P.state !== 'air' || !W && P.air.soar === '') { this.flank = null; this.spot = ''; return false; } if (W && (W.ax || W.az)) { this.flank = null; this.spot = ''; return false; }
+    // Chosen at each wall and each leap, for where he will be in a moment as well as for where he is.
+    const now = W ? `${W.nx} ${W.nz}` : P.air.soar; if (now !== this.spot && (W || this.flank !== null)) {
+      if (W) { this.faces.x = W.nx; this.faces.z = W.nz; } const n = this.faces, from = { x: p.x + n.x * 0.3, y: p.y + 1.6, z: p.z + n.z * 0.3 }, go = W ? { x: n.x, y: 4, z: n.z } : { x: P.vel.x * 0.4, y: P.vel.y * 0.4, z: P.vel.z * 0.4 }, gl = Math.hypot(go.x, go.y, go.z) || 1, open = this.probe.hard(from, { x: go.x / gl, y: go.y / gl, z: go.z / gl }, gl * 1.8, 0.4) / gl; let top = -1e9, best = 0;
+      for (const side of [1, -1]) for (const out of W ? [0.15, 0.4, 0.8] : [-0.8, -0.4, 0, 0.4]) { const x = n.z * side + n.x * out, z = -n.x * side + n.z * out, l = Math.hypot(x, z), d = { x: x / l, y: 0.12, z: z / l }, y = Math.atan2(d.x, d.z), room = [0, 1, 1.8].map(o => this.probe.soft({ x: from.x + go.x * Math.min(o, open), y: from.y + go.y * Math.min(o, open), z: from.z + go.z * Math.min(o, open) }, d, 5.5, C.pad + 0.03, C.soft)), k = room[0] * 0.5 + room[1] + room[2] * 0.7 - Math.abs(angDiff(y, this.yaw)) * 0.7 - Math.abs(out) * 0.3;  if (k > top) { top = k; best = y; } }
+      this.flank = best;
+    } this.spot = now;
+    if (this.flank === null || this.opts.reducedMotion || !this.opts.autoAlign) return false; const free = smooth((this.idle - 0.15) / 0.3); this.turnTo(angDiff(this.flank, this.yaw), 0.02 - this.pitch, free, free, dt, C.flank.quick, C.flank.most); return true;
+  }
   private steer(sim: Sim, dt: number, sp: number, pair: Enemy | null, soar: Enemy | null, mark: Enemy | null, fight: number | null, hint: CameraHint | null, p: V3, due = 0) {
     const P = sim.player; let yaw = 0, pitch = 0, wy = 0, wp = 0; const was = this.toward; this.toward = 0;
     if (sp > 1) this.heading = yawOf(P.vel.x, P.vel.z); if (fight === null) this.hand = 1;
@@ -450,6 +463,7 @@ export class Rail {
         for (const o of [C.air.turn, -C.air.turn, 0.6, -0.6]) { const y = to + o, room = this.probe.hard(a, { x: Math.sin(y), y: -0.1, z: Math.cos(y) }, 4.6, 0.3), k = room * 1.2 - Math.abs(angDiff(y, this.yaw)) * 0.9 - (Math.abs(o) < 1 ? 0.7 : 0); if (k > top) { top = k; best = y; } } this.beside = best; }
       if (this.opts.reducedMotion) return; const free = smooth((this.idle - 0.15) / 0.3); this.turnTo(angDiff(this.beside, this.yaw), (P.plunge ? C.air.down : C.air.pitch) - this.pitch, free, 2.2 * free, dt, C.air.quick); return;
     } this.beside = null; if (!mark) { this.round = 0; this.skirt.set(0); }
+    if (this.scales(sim, p, dt)) return;
     if (mark) {
       // Turned so far that the foe stands a little right of the middle, clear of the hero's shoulder.
       const dx = mark.p.x - p.x, dz = mark.p.z - p.z, d = Math.max(0.9, Math.hypot(dx, dz)), t = C.aside * Math.tan(this.cam.fov * Math.PI / 360) * this.cam.aspect; let a = 0;

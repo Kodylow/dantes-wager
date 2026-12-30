@@ -61,6 +61,12 @@ const maze = (): Level => {
 const wander = (seed: number) => { const r = rng(seed); let i = { ...NO_INPUT }, n = 0; return () => { if (n-- <= 0) { const a = r() * 6.283; i = { ...NO_INPUT, mx: Math.sin(a), mz: Math.cos(a), sprint: r() < 0.7 }; n = 20 + r() * 80; } return { ...i, jump: r() < 0.01 }; }; };
 
 describe('camera across the gym', () => {
+  it('goes round to the side of him as he runs up a wall and kicks off it, with stone behind him to come down on', () => {
+    const k = new Kit(); k.slab(0, 0, 0, 40, 60, 2); k.slab(0, 14, -13, 10, 6, 14); k.slab(0, 9.5, -3.7, 10, 4, 3); const s = new Sim(level(k, { id: 't', title: '', canto: '', mood: ASHEN, spawn: at(0, 0, 2), yaw: 0, triggers: [], gifts: { ways: ['leap', 'walls'] } }));
+    const rail = new Rail(), P = s.player; let ran = 0, off = false, aside = 0, near = 99, n = 0; const r = film(s, () => { n++; const W = P.air.wall; if (W) ran++; if (P.air.soar === 'kick') off = true; if (off && P.state === 'air') { aside = Math.max(aside, Math.abs(rail.yaw)); near = Math.min(near, rail.cam.position.distanceTo(new Vector3(P.p.x, P.p.y + 1.5, P.p.z))); }
+      return { ...NO_INPUT, mz: off ? 1 : -1, sprint: true, jump: W ? ran > 20 && n % 6 < 2 : !off && P.p.z < -5.5 && n % 6 < 2 }; }, { rail, seconds: 4 });
+    const why = JSON.stringify({ ...r, ran, off, aside, near }); expect(ran, why).toBeGreaterThan(15); expect(off, why).toBe(true); expect(aside, why).toBeGreaterThan(0.8); expect(near, why).toBeGreaterThan(1.2); expect(r.gap, why).toBeGreaterThan(CLEAR); expect(r.lost, why).toBe(0); expect(r.turn, why).toBeLessThan(2.6);
+  });
   it('never clips, pops or loses the player, on 3 seeds', () => { for (let s = 1; s <= 3; s++) { const r = gym(s); clean(r); steady(r); for (const st of ['climb', 'dive', 'move', 'attack']) expect(r.states, 'the run covers it').toContain(st); } });
   it('holds however the rolling weights and lifts happen to be timed', () => { for (let w = 25; w <= 200; w += 25) { const r = gym(1, {}, w); clean(r); steady(r); } }, 30000);
   it('holds at 30, 90 and 144 frames a second', () => { for (const f of [30, 90, 144]) { const r = gym(1, { dt: 1 / f }); clean(r); expect(r.lost, JSON.stringify(r)).toBe(0); expect(r.jerk, JSON.stringify(r)).toBeLessThan(POP * Math.max(1, 60 / f) * 1.2); } });
