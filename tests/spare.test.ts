@@ -1,0 +1,8 @@
+import { readdirSync, readFileSync } from 'node:fs'; import { join } from 'node:path'; import { describe, expect, it } from 'vitest'; import { NearestFilter, RepeatWrapping } from 'three/webgpu'; import { nought, spare } from '../src/render/spare.ts';
+const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? files(join(d, e.name)) : /\.ts$/.test(e.name) && !/\.test\.ts$/.test(e.name) ? [join(d, e.name)] : []);
+/** A picture of one point, however its numbers are given. */ const ONE = /new DataTexture\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*?,\s*1,\s*1\s*[,)]/;
+describe('a picture that stands in until the real one has come', () => {
+  it('is read from the start as the real one will be', () => { const t = spare(1, 2, 3), n = nought(); expect([...t.image.data as Uint8Array]).toEqual([1, 2, 3, 255]); expect([t.wrapS, t.wrapT]).toEqual([RepeatWrapping, RepeatWrapping]); for (const p of [t, spare(1, 2, 3, 4, true), n]) { expect(p.magFilter).not.toBe(NearestFilter); expect(p.minFilter).not.toBe(NearestFilter); expect(p.version).toBeGreaterThan(0); } });
+  it('is found by the search below, in each way it was written before', () => { for (const s of ['new DataTexture(new Uint8Array([...v, 255]), 1, 1)', 'new DataTexture(new Uint8Array(v), 1, 1)', 'new DataTexture(new Uint16Array(4), 1, 1, RGBAFormat, HalfFloatType)', 'new DataTexture(Uint8Array.from([1, f(2)]), 1, 1)']) expect(s).toMatch(ONE); expect('new DataTexture(data, N, 1, RGBAFormat)').not.toMatch(ONE); });
+  it('is made nowhere but in src/render/spare.ts', () => { expect(files('src').filter(f => ONE.test(readFileSync(f, 'utf8'))).map(f => f.replaceAll('\\', '/'))).toEqual(['src/render/spare.ts']); });
+});

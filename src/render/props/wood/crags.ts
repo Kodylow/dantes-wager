@@ -1,4 +1,5 @@
-import { BufferAttribute, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector3, DataTexture, DoubleSide, type BufferGeometry, type Material, type Texture, type Vector2 } from 'three/webgpu';
+import { BufferAttribute, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector3, DoubleSide, type BufferGeometry, type Material, type Texture, type Vector2 } from 'three/webgpu';
+import { spare } from '../../spare.ts';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as TSL from 'three/tsl';
@@ -15,7 +16,6 @@ const { attribute, clamp, cos, dot, exp, float, Fn, luminance, min, mix, normalL
 const DIR = 'assets/places/crags/';
 
 // ---- matter ----
-const one = (v: number[]) => { const t = new DataTexture(new Uint8Array(v), 1, 1); t.needsUpdate = true; return t; };
 const SCANS = { fell: 'mountainside', scar: 'namaqualand_cliff_02', shale0: 'rock_face_02', shale1: 'rock_face_01', roots: 'root_cluster_01' } as const;
 /** `faceA`: middle of the box's face (x, z) and which way it looks. `faceB`: half its width, its brink, how far rock may stand out of it, and 1 where hands and feet go. */
 const A = attribute('faceA', 'vec4'), B = attribute('faceB', 'vec4');
@@ -36,7 +36,7 @@ const pics = new Map<string, { c: N; n: N }>();
 /** The same rock in another country: no moss and none of the wood's earth on it. `tint` multiplies its colour, `grey` takes its own hue out. `lit` (0 to 1): what the sun's far shadow leaves of the light at a point, beyond the reach of the live one. */
 export interface Country { tint: [number, number, number]; grey: number; lit: N }
 function matter(scan: string, earth: boolean, land?: Country) {
-  const q = pics.get(scan) ?? { c: texture(one([90, 84, 76, 255])), n: texture(one([128, 128, 217, 255])) }; pics.set(scan, q);
+  const q = pics.get(scan) ?? { c: texture(spare(90, 84, 76)), n: texture(spare(128, 128, 217)) }; pics.set(scan, q);
   const m = new MeshStandardNodeMaterial({ side: DoubleSide }), pw = positionWorld, u = uv(), c0 = q.c.sample(u).rgb, n0 = q.n.sample(u), u2 = u.mul(vec2(5.3, 5.3)).add(vec2(0.31, 0.17)), fine = q.c.sample(u2).rgb, n1 = q.n.sample(u2), ao = attribute('color', 'vec3').r, open = ao.mul(ao);
   const slow = mx_fractal_noise_float(pw.mul(0.17), 3), run = smoothstep(0.05, 0.42, mx_noise_float(pw.mul(vec3(0.8, 0.06, 0.8)))).mul(smoothstep(0.7, 0.3, normalWorldGeometry.y)), near = smoothstep(16, 5, pw.sub(T.cameraPosition).length());
   const s = n0.xy.mul(2).sub(1).mul(1.25).add(n1.xy.mul(2).sub(1).mul(near).mul(0.6)), grain = mix(float(1), luminance(fine).div(0.088).clamp(0.45, 1.7), near.mul(0.55));
@@ -65,9 +65,9 @@ export const loadCrags = () => asked ??= (async () => {
 /** Width and height of each panel, metres, as crags.py prints them. */
 const SIZE: Record<string, [number, number]> = { fell0: [5.4, 5.7], fell1: [5.6, 5.3], fell2: [5, 5.6], fell3: [5.6, 5.1], scar0: [5.8, 6.6], scar1: [5.8, 7.3], scar2: [6.2, 7.5], shale0: [4.4, 4.7], shale1: [5.6, 5.8], roots0: [5.2, 3.8] };
 const LEDGES = ['shale0', 'shale1', 'fell1', 'fell0', 'shale1', 'fell3'], SHEER = ['scar0', 'fell2', 'scar1', 'fell0', 'scar2', 'fell3'];
-interface Panel { flat?: boolean; x: number; y: number; z: number; r: number; at: Matrix4; a: number[]; b: number[] }
+interface Panel { flat?: boolean; /** It makes the skyline, and is seen from as far as the box behind it. */ brink?: boolean; x: number; y: number; z: number; r: number; at: Matrix4; a: number[]; b: number[] }
 /** A floor that rock breaks through: its middle, and the height and slope of the plane it lies in. */
-export interface Slab { x: number; z: number; y: number; gx: number; gz: number; s: number; /** How far it may stand out of the plane; a hand's breadth unless told. */ out?: number }
+export interface Slab { x: number; z: number; y: number; gx: number; gz: number; s: number; /** How far it may stand out of the plane; a hand's breadth unless told. */ out?: number; /** Seen from right across a floor. */ afar?: boolean }
 export interface Dress { s: Solid; /** Hands and feet use it: ledges, and nothing that stands out of it. */ held: boolean; /** Earth and roots under its brink. */ earth: boolean }
 /** Shares the panels of every dressed box over near, middle and far shapes. */
 export class Crags {
@@ -81,7 +81,7 @@ export class Crags {
         const kind = earth && !row && rand() < 0.75 ? 'roots0' : kinds[Math.floor(rand() * kinds.length)], [w0, h0] = SIZE[kind], g = k * (0.94 + rand() * 0.28), w = w0 * g, h = h0 * g, mid = l + 5.3 * k * 0.33 + (rand() - 0.5) * 0.8 * k, rise = held ? 0 : earth ? rand() * 0.9 : rand() ** 2 * 1.8, py = (row ? y + 0.8 * g : top + rise + 1.1) - h / 2, sink = held ? 0.02 + rand() * 0.12 : rand() * 0.45 - 0.1; y = py - h / 2 + 0.35 * g;
         const px = fx + tx * mid, pz = fz + tz * mid; let seen = false; for (const u of [-0.4, 0, 0.4]) for (const v of [-0.4, 0, 0.4]) { const L = Math.max(-W + 0.1, Math.min(W - 0.1, mid + u * w)), Y = Math.min(top - 0.1, py + v * h); if (!inside(fx + tx * L + nx * 0.7, Y, fz + tz * L + nz * 0.7, s)) seen = true; } if (!seen) continue;
         const at = new Matrix4().compose(new Vector3(px - nx * sink, py, pz - nz * sink), q.setFromAxisAngle(up, Math.atan2(nx, nz)).multiply(tilt.setFromAxisAngle(front, (rand() - 0.5) * (held ? 0.16 : 0.4))), new Vector3(g, g, g)), list = this.panels.get(kind) ?? []; this.panels.set(kind, list);
-        list.push({ x: px, y: py, z: pz, r: Math.max(w, h) / 2, at, a: [fx, fz, nx, nz], b: [W, top + rise, held ? 0.1 : 0.4, held ? 1 : 0] });
+        list.push({ brink: !row, x: px, y: py, z: pz, r: Math.max(w, h) / 2, at, a: [fx, fz, nx, nz], b: [W, top + rise, held ? 0.1 : 0.4, held ? 1 : 0] });
       }
     }
   }
@@ -89,7 +89,7 @@ export class Crags {
   lay(slabs: Slab[], rand: () => number) {
     const q = new Quaternion(), spin = new Quaternion(), front = new Vector3(0, 0, 1), n = new Vector3(); for (const p of slabs) {
       const kind = ['scar1', 'scar2', 'shale1', 'fell2', 'scar0'][Math.floor(rand() * 5)], list = this.panels.get(kind) ?? []; this.panels.set(kind, list); q.setFromUnitVectors(front, n.set(-p.gx, 1, -p.gz).normalize()).multiply(spin.setFromAxisAngle(front, rand() * 6.283));
-      list.push({ x: p.x, y: p.y, z: p.z, r: 3 * p.s, flat: true, at: new Matrix4().compose(new Vector3(p.x, p.y + 0.03, p.z).addScaledVector(n, p.out ? 0.3 : 0), q, new Vector3(p.s, p.s, p.s)), a: [p.y - p.gx * p.x - p.gz * p.z, p.gx, p.gz, 0], b: [1, 0, p.out ?? 0.1, 2] });
+      list.push({ x: p.x, y: p.y, z: p.z, r: 3 * p.s, flat: true, brink: p.afar, at: new Matrix4().compose(new Vector3(p.x, p.y + 0.03, p.z).addScaledVector(n, p.out ? 0.3 : 0), q, new Vector3(p.s, p.s, p.s)), a: [p.y - p.gx * p.x - p.gz * p.z, p.gx, p.gz, 0], b: [1, 0, p.out ?? 0.1, 2] });
     }
   }
   /** How many there are. */
@@ -103,7 +103,7 @@ export class Crags {
   share(x: number, z: number, look: Vector2, cos: number, far: number, near: number) {
     for (const { list, m, dark } of this.beds) {
       const n = [0, 0, 0]; let d = 0; const put = (o: InstancedMesh, i: number, p: Panel) => { o.setMatrixAt(i, p.at); (o.geometry.getAttribute('faceA') as BufferAttribute).setXYZW(i, p.a[0], p.a[1], p.a[2], p.a[3]); (o.geometry.getAttribute('faceB') as BufferAttribute).setXYZW(i, p.b[0], p.b[1], p.b[2], p.b[3]); };
-      for (const p of list) { const dx = p.x - x, dz = p.z - z, l = Math.hypot(dx, dz); if (l > Math.min(far, p.flat ? 32 : this.land ? 125 : 80)) continue; if (!p.flat && !this.land /* far-off walls of a chasm: their shade is `lit` */ && l < 13 * near) put(dark, d++, p); /* A face that looks away is not seen, except from hard by, where one stands on its brink. */ if (!p.flat && l > 9 && (x - p.a[0]) * p.a[2] + (z - p.a[1]) * p.a[3] < -2.5) continue; if (p.flat && l > 6 && Math.hypot(p.a[1], p.a[2]) > 1.2 && dx * p.a[1] + dz * p.a[2] < -2 * Math.hypot(p.a[1], p.a[2])) continue; if (!(l < 10 || dx * look.x + dz * look.y > l * Math.max(cos, 0.45) - 5)) continue; const i = l < 6.5 * near ? 0 : l < (p.flat ? 11 : 20) * near ? 1 : 2; put(m[i], n[i]++, p); }
+      for (const p of list) { const dx = p.x - x, dz = p.z - z, l = Math.hypot(dx, dz); if (l > Math.min(far, p.flat ? p.brink ? 75 : 32 : p.brink ? 170 : this.land ? 125 : 80)) continue; if (!p.flat && !this.land /* far-off walls of a chasm: their shade is `lit` */ && l < 13 * near) put(dark, d++, p); /* A face that looks away is not seen, except from hard by, where one stands on its brink. */ if (!p.flat && l > 9 && (x - p.a[0]) * p.a[2] + (z - p.a[1]) * p.a[3] < -2.5) continue; if (p.flat && l > 6 && Math.hypot(p.a[1], p.a[2]) > 1.2 && dx * p.a[1] + dz * p.a[2] < -2 * Math.hypot(p.a[1], p.a[2])) continue; if (!(l < 10 || dx * look.x + dz * look.y > l * Math.max(cos, 0.45) - 5)) continue; const i = l < 6.5 * near ? 0 : l < (p.flat ? 11 : 20) * near ? 1 : 2; put(m[i], n[i]++, p); }
       [...m, dark].forEach((o, i) => { o.count = i < 3 ? n[i] : d; o.visible = o.count > 0; o.instanceMatrix.needsUpdate = true; for (const k of ['faceA', 'faceB']) (o.geometry.getAttribute(k) as BufferAttribute).needsUpdate = true; });
     }
   }

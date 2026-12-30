@@ -1,5 +1,6 @@
 import { UNSEEN } from '../../arena/place.ts';
-import { Box3, BufferAttribute, DataTexture, DoubleSide, Group, InstancedBufferGeometry, BufferGeometry, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, RepeatWrapping, Sphere, SRGBColorSpace, TextureLoader, Vector3, type Light, type Object3D, type Scene, type Texture } from 'three/webgpu';
+import { Box3, BufferAttribute, DoubleSide, Group, InstancedBufferGeometry, BufferGeometry, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, RepeatWrapping, Sphere, SRGBColorSpace, TextureLoader, Vector3, type Light, type Object3D, type Scene, type Texture } from 'three/webgpu';
+import { spare } from '../../spare.ts';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { noiseTexture } from '../../fx/noise.ts';
@@ -13,7 +14,6 @@ export const noise = (p: N): N => texture(noiseTexture(), p);
 /** What Blender worked out for a surface of colour `base`, with what burns now: `cold` and `fire` as stored, square roots. */
 export type Baked = (base: N, cold: N, fire: N, w: N) => N;
 const DIR = 'assets/places/violence/', COURT = 'assets/places/arena/';
-const plain = (v: number[]) => { const t = new DataTexture(new Uint8Array([...v, 255]), 1, 1); t.needsUpdate = true; return t; };
 const unit = (s: N): N => vec3(s, sqrt(float(1).sub(dot(s, s).min(0.95)))).normalize();
 
 interface Skin { scan?: Scanned; map?: 'boulder' | 'cliff' | 'marble'; tint: [number, number, number]; deep?: number; size?: number; /** The least rough it may be. */ rough?: number }
@@ -32,8 +32,8 @@ function stone(m: MeshStandardNodeMaterial, S: Skin, tex: (n: string) => Texture
 
 
 export type Pick = (n: string) => Texture;
-const pictures = new Map<string, Promise<Texture>>(), PLAIN: Record<string, number[]> = { c: [90, 85, 80], n: [128, 128, 217], lm: [140, 150, 170], fire: [110, 110, 110], floor: [128, 128, 0] };
-const picture = (n: string) => { let p = pictures.get(n); if (!p) pictures.set(n, p = new TextureLoader().loadAsync(`${n.startsWith('cliff') ? COURT : DIR}${n}.webp`).catch(e => { console.error(`${n} could not be fetched`, e); return plain(PLAIN[n.split('-')[1]]); }).then(t => { const k = n.split('-')[1]; t.flipY = false; if (k === 'c') t.colorSpace = SRGBColorSpace; if (k.length === 1) { t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; } return t; })); return p; };
+const pictures = new Map<string, Promise<Texture>>(), PLAIN: Record<string, [number, number, number]> = { c: [90, 85, 80], n: [128, 128, 217], lm: [140, 150, 170], fire: [110, 110, 110], floor: [128, 128, 0] };
+const picture = (n: string) => { let p = pictures.get(n); if (!p) pictures.set(n, p = new TextureLoader().loadAsync(`${n.startsWith('cliff') ? COURT : DIR}${n}.webp`).catch(e => { console.error(`${n} could not be fetched`, e); return spare(...PLAIN[n.split('-')[1]]); }).then(t => { const k = n.split('-')[1]; t.flipY = false; if (k === 'c') t.colorSpace = SRGBColorSpace; if (k.length === 1) { t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; } return t; })); return p; };
 /**
  * Fetches a place and dresses it. `own` paints the groups that are not stone; `ready` settles when it stands. `light(o)` must be called each
  * frame: once the place is up it gives the stone its lamps, which are the key and every point light, but not the sky, since that is baked.

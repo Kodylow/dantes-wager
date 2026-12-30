@@ -1,4 +1,5 @@
-import { BufferAttribute, BufferGeometry, CubeRenderTarget, DataTexture, DoubleSide, DynamicDrawUsage, Euler, Group, HalfFloatType, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshLambertNodeMaterial, MeshStandardNodeMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector2, Vector3, type Material, type Texture } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, CubeRenderTarget, DoubleSide, DynamicDrawUsage, Euler, Group, HalfFloatType, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshLambertNodeMaterial, MeshStandardNodeMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector2, Vector3, type Material, type Texture } from 'three/webgpu';
+import { spare } from '../../spare.ts';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // @ts-expect-error three ships no types for this one
 import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
@@ -17,20 +18,29 @@ const { attribute, cameraPosition, cameraViewMatrix, clamp, dot, exp, faceDirect
 const DIR = 'assets/places/wood/';
 
 // ---- pictures ----
-const one = (v: number[]) => { const t = new DataTexture(new Uint8Array(v), 1, 1); t.needsUpdate = true; return t; };
 interface Pic { c: N; n: N }
-const pics = new Map<string, Pic>(), pic = (n: string): Pic => { let p = pics.get(n); if (!p) pics.set(n, p = { c: texture(one([90, 84, 76, 255])), n: texture(one([128, 128, 217, 255])) }); return p; };
+const pics = new Map<string, Pic>(), pic = (n: string): Pic => { let p = pics.get(n); if (!p) pics.set(n, p = { c: texture(spare(90, 84, 76)), n: texture(spare(128, 128, 217)) }); return p; };
 /** The fallen leaves of the clearing, cut out. */
 export const LITTER = pic('fall').c as unknown as { value: Texture };
 /** What the wood mirrors: one capture, taken where the player wakes. */
 export const mirror = new CubeRenderTarget(256, { type: HalfFloatType, generateMipmaps: true });
 /** A real mountain: red the sun on it, green the sky it sees, blue its bare rock. */
-export const MOUNT = texture(one([90, 128, 90, 255]));
+export const MOUNT = texture(spare(90, 128, 90));
 /** Its measured heights as a surface: x to the right, z towards the eye. Made by tools/places/mountain.py. */
 function rise(b: ArrayBuffer) {
   const v = new DataView(b), C = v.getUint16(0, true), R = v.getUint16(2, true), top = v.getFloat32(4, true), p: number[] = [], t: number[] = [], i: number[] = [];
   for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const a = c / (C - 1) * 2 - 1, x = 400 * (0.45 * a + 0.55 * a ** 3), z = -150 + 480 * (r / (R - 1)) ** 1.35; p.push(x, v.getUint16(8 + (r * C + c) * 2, true) / 65535 * top, z); t.push((x + 400) / 800, 1 - (z + 150) / 480); if (r && c) { const q = r * C + c; i.push(q - C - 1, q - 1, q, q - C - 1, q, q - C); } }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(t), 2)); g.setIndex(i); g.computeVertexNormals(); return g;
+}
+/** The land round the wood, the same colours: ridges measured in New Zealand, each in the shade of those that stand before it. */
+export const RIDGES = texture(spare(20, 128, 90));
+/** A ring of it in `n` pieces, so that only what is looked at is drawn. Made by tools/places/ridges.py: rows go outwards, columns round from -z towards +x. */
+function ring(b: ArrayBuffer, n: number) {
+  const v = new DataView(b), C = v.getUint16(0, true), R = v.getUint16(2, true), top = v.getFloat32(4, true), W = C / n;
+  return Array.from({ length: n }, (_, k) => {
+    const p: number[] = [], t: number[] = [], i: number[] = []; for (let r = 0; r < R; r++) for (let c = 0; c <= W; c++) { const q = k * W + c, a = q / C * Math.PI * 2, d = 300 + 155 * r / (R - 1); p.push(Math.sin(a) * d, v.getUint16(8 + (r * (C + 1) + q) * 2, true) / 65535 * top * d, -Math.cos(a) * d); t.push(q / C, r / (R - 1)); if (r && c) { const o = r * (W + 1) + c; i.push(o - W - 2, o, o - 1, o - W - 2, o - W - 1, o); } }
+    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(t), 2)); g.setIndex(i); g.computeBoundingSphere(); return g;
+  });
 }
 interface Kit { shapes: Map<string, BufferGeometry> }
 let asked: Promise<Kit> | null = null;
@@ -50,6 +60,7 @@ export function loadKit(): Promise<Kit> {
     }, e => console.error('what lies on the floor of the wood could not be fetched', e)));
     for (const f of FIGURES) jobs.push(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${DIR}${f}.glb`).then(g => { g.scene.updateMatrixWorld(true); g.scene.traverse(o => { const m = o as Mesh; if (m.isMesh) shapes.set((m.geometry.name || m.name || m.parent!.name).replace(/\./g, ''), plain(m)); }); }, e => console.error(`${f} could not be fetched`, e)));
     jobs.push((async () => { try { const [b, t] = await Promise.all([fetch(`${DIR}mountain.bin`).then(r => r.arrayBuffer()), get(`${DIR}mountain.webp`, false, true)]); shapes.set('mountain', rise(b)); MOUNT.value = t; } catch (e) { console.error('the mountain could not be fetched', e); } })());
+    jobs.push((async () => { try { const [b, t] = await Promise.all([fetch(`${DIR}ridges.bin`).then(r => r.arrayBuffer()), get(`${DIR}ridges.webp`, false, true)]); ring(b, 6).forEach((g, i) => shapes.set(`ridge${i}`, g)); t.wrapS = RepeatWrapping; RIDGES.value = t; } catch (e) { console.error('the ridges could not be fetched', e); } })());
     jobs.push(new GLTFLoader().loadAsync(`${DIR}beatrice.glb`).then(g => { g.scene.traverse(o => { const m = o as Mesh; if (m.isMesh) shapes.set('lady', m.geometry); }); }, e => console.error('Beatrice could not be fetched', e)));
     await Promise.all(jobs);
     // A giant that stands on a sculpted foot gives up its own.
@@ -191,7 +202,7 @@ export function coarse(g: BufferGeometry, k: number) {
 /** One plant: where it stands, how large, which way. */
 export interface Plant { /** Stands bare. */ bare?: boolean; x: number; y: number; z: number; s: number; yaw: number; tilt?: number; roll?: number; /** Drawn out taller than it is, so many times. */ tall?: number }
 /** How far each thing is drawn, in metres, and whether it throws a shadow. */
-interface Sort { near: string; far?: string; swap?: number; dim?: string; fade?: number; reach: number; shade?: 'self' | 'near' | 'far'; /** So small and so many that what lies behind the eye is never drawn. */ low?: boolean; /** The lesser it is, the sooner it is drawn simply, and not at all. `swap` and `reach` are for one a metre across. */ bySize?: boolean; /** A picture: turned to the eye. */ face?: boolean }
+interface Sort { near: string; far?: string; swap?: number; dim?: string; fade?: number; reach: number; shade?: 'self' | 'near' | 'far'; /** So small and so many that what lies behind the eye is never drawn. */ low?: boolean; /** The lesser it is, the sooner it is drawn simply, and not at all. `swap` and `reach` are for one a metre across. */ bySize?: boolean; /** A great carved thing: it keeps its shape however many fight before it. */ steady?: boolean; /** A picture: turned to the eye. */ face?: boolean }
 const dir = new Vector3(), flat = new Vector2();
 /** Many of one thing. Only those in front of the eye and near enough are drawn, the near ones in full. */
 class Bed {
@@ -205,9 +216,9 @@ class Bed {
   private mesh(root: Group, g: BufferGeometry, m: Material, cast: boolean, most: number) { const o = new InstancedMesh(g, m, Math.max(1, most)); o.instanceMatrix.setUsage(DynamicDrawUsage); o.count = 0; o.frustumCulled = false; o.castShadow = cast; o.receiveShadow = !cast || m !== ghost && m !== crownGhost; root.add(o); return o; }
   /** Shares the list out by distance and by whether the eye could see it. */
   share(x: number, z: number, look: Vector2, cos: number, far: number, near: number) {
-    const { sort } = this, /* What shuts the view, the far wood, stays however much is fought before it: it costs next to nothing, and to see it go is worse. */ reach = sort.reach * (sort.face || sort.dim ? 1 : near), swap = (sort.swap ?? 999) * near, fade = (sort.fade ?? 999) * near, most = Math.min(reach, far); let a = 0, b = 0, c = 0, d = 0, e = 0, f = 0;
+    const { sort } = this, /* What shuts the view, the far wood, stays however much is fought before it: it costs next to nothing, and to see it go is worse. */ reach = sort.reach * (sort.face || sort.dim ? 1 : near), swap = (sort.swap ?? 999) * (sort.steady ? 1 : near), fade = (sort.fade ?? 999) * near, most = Math.min(reach, far); let a = 0, b = 0, c = 0, d = 0, e = 0, f = 0;
     for (let i = 0; i < this.list.length; i++) {
-      const p = this.list[i], dx = p.x - x, dz = p.z - z, l = Math.hypot(dx, dz); if (l > most || sort.bySize && l > 7 + 60 * p.s) continue; const seen = l < (sort.low ? 2.5 : 14) || dx * look.x + dz * look.y > l * cos - (sort.low ? 1.5 : 9);
+      const p = this.list[i], dx = p.x - x, dz = p.z - z, l = Math.hypot(dx, dz); if (l > most || sort.bySize && l > 7 + 60 * p.s) continue; /* What throws no shadow and stands no higher than a man is wanted only where the eye can meet it. */ const small = !sort.shade && !sort.face && !this.tops && sort.reach <= 45 && !p.tall, seen = l < (sort.low ? 2.5 : small ? 3 + 2 * p.s : 14) || dx * look.x + dz * look.y > l * cos - (sort.low ? 1.5 : small ? 2 + 1.5 * p.s : 9);
       if (this.dark && l < 34 * near) { this.dark.setMatrixAt(c++, this.at[i]); if (this.roof && !p.bare) this.roof.setMatrixAt(f++, this.at[i]); } if (this.tops && !p.bare && (seen || l < 30)) this.tops.setMatrixAt(d++, this.at[i]); if (!seen) continue; if (sort.face) this.at[i].makeRotationY(Math.atan2(-dx, -dz)).scale(dir.set(i % 2 ? p.s : -p.s, p.s, p.s)).setPosition(p.x, p.y, p.z); if (l < (sort.bySize ? Math.min(swap, 1.6 + swap * p.s) : swap) || !this.far) this.near.setMatrixAt(a++, this.at[i]); else if (l < fade || !this.dim) this.far.setMatrixAt(b++, this.at[i]); else this.dim.setMatrixAt(e++, this.at[i]);
     }
     for (const [o, n] of [[this.near, a], [this.far, b], [this.dim, e], [this.dark, c], [this.roof, f], [this.tops, d]] as const) if (o) { o.count = n; o.visible = n > 0; o.instanceMatrix.needsUpdate = true; }
