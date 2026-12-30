@@ -13,6 +13,7 @@ import { loadPoem } from './story/verse.ts';
 import type { Scene as Story } from './story/types.ts';
 import { Stage } from './render/stage.ts';
 import { Rail } from './render/camera.ts';
+import { Vista } from './render/vista.ts';
 import { Director } from './render/cine/director.ts';
 import { Entrances, type Known, rememberMet } from './render/cine/entrances/index.ts';
 import { GuardianRigs } from './render/guardians/index.ts';
@@ -92,6 +93,7 @@ export class Game {
   /** Lines have been written: say so, at the edge of the picture. */ private wrote(l: Won[]) { for (const w of l) this.hud.ink.won(this.book, w); }
   /** Keeps the book. In a slaughter it changes many times a second, so it is not written down oftener than once in one. */
   shelve(dt = 9) { this.dried += dt; if (!this.blot || this.dried < 1) return; this.blot = false; this.dried = 0; try { localStorage.setItem(BOOK, this.book.text()); } catch { /* private mode */ } }
+  /** Another journey now lies under the browser keys: its book, and whom it has met. The rest is read when a canto is loaded. */ turn() { this.book.take(shelved()); this.blot = false; this.known = rememberMet(); }
   /** How many pixels are drawn, so that the game keeps up. The page's own loop tells it how long frames take; tools that call `frame` themselves do not. */ readonly pace = new Pace(); /** How long each picture stands. */ readonly beat = new Beat(); /** What the last finished picture took, from the start of our work to the end of the card's, in ms. 0: not known. */ busy = 0; private began = 0; private asked = false;
   /** Asks the card to say when the picture just handed over is done. */
   clock() { const q = (this.r.backend as unknown as { device?: GPUDevice }).device?.queue; if (!q || this.asked) return; const t = this.began; this.asked = true; void q.onSubmittedWorkDone().then(() => { this.asked = false; this.busy = performance.now() - t; }, () => { this.asked = false; }); }
@@ -206,6 +208,10 @@ export class Game {
     const k = MEN[what]; if (k) this.slow.begin(k[0], k[1]); if (what === 'stand') { const e: SimEvent = { t: 'slam', p, target: '', on: 'floor', speed: 26 }; this.fx.event(e); this.audio.event(e); this.ctl.rumble(this.rail.feel(e, this.sim) * this.rail.opts.shake); } if (what === 'stand' || what === 'deny') this.audio.event({ t: 'surge', p, n: 9 });
     if (what !== 'enter' && what !== 'stand' && what !== 'foresee') try { localStorage.setItem('inferno.rivals', JSON.stringify(this.sim.rivals.list)); } catch { /* private mode */ }
   }
+  /** While the title is up and the game is what is seen behind it: he stands and breathes, the fires burn, and nothing happens. */ private vista: Vista | null = null;
+  get viewed() { return !!this.vista; } set viewed(on: boolean) { if (on === !!this.vista) return; this.vista = on ? new Vista() : null; }
+  /** The same, from before him, to see what he has on. */ face(on: boolean) { this.vista = on ? new Vista(true) : null; }
+  /** From the title into play, with no cut if he was in the picture. */ enter() { if (!this.vista) return; const c = this.rail.cam; this.rail.glide({ p: c.position.clone(), q: c.quaternion.clone(), fov: c.fov }, 1.3); this.vista = null; }
   /** One display frame. */
   frame(dt: number) {
     if (this.opening || !this.sim) return; this.began = performance.now();
@@ -228,8 +234,8 @@ export class Game {
     const k = clamp(this.acc / DT, 0, 1), p = new Vector3().copy(this.prev).lerp(s.player.p as Vector3, s.cutscene ? 1 : k);
     const fin = s.player.fin; if (fin?.far) p.copy(fin.to as Vector3); /* the recording itself walks him */ this.me.root.position.copy(p); this.me.root.rotation.y = s.cutscene ? s.player.yaw : this.prevYaw + angDiff(s.player.yaw, this.prevYaw) * k;
     // A body held at contact stays in the very pose the blow found it in, or left it in.
-    const held = this.paused || !s.cutscene && s.hitstop > 0; NOW.tick = s.tick; NOW.on = s.cutscene ? 0 : this.acc; NOW.held = held; NOW.k = s.cutscene ? 1 : k; const him = heroNow(s.player); SUB.t = him.t - s.player.t; if (!this.paused) trail(s.player, dt); this.me.player?.(him, held || s.player.still > 0 ? 0 : run); this.me.root.visible = !film.rolling && this.rail.fade < 0.9;
-    foretell(s.fight.omen); FALLEN.now?.update(this.paused ? 0 : run);
+    const held = this.paused && !this.vista || !s.cutscene && s.hitstop > 0; NOW.tick = s.tick; NOW.on = s.cutscene ? 0 : this.acc; NOW.held = held; NOW.k = s.cutscene ? 1 : k; const him = heroNow(s.player); SUB.t = him.t - s.player.t; if (!this.paused) trail(s.player, dt); this.me.player?.(him, held || s.player.still > 0 ? 0 : run); this.me.root.visible = !film.rolling && this.rail.fade < 0.9;
+    foretell(s.fight.omen); FALLEN.now?.update(this.paused && !this.vista ? 0 : run);
     for (const e of s.enemies) { const g = this.foes.get(e.id)!; g.root.visible = !film.rolling && e.state !== 'dormant' && !(e.state === 'dead' && (e.p.y < s.level.killY - 40 || e.spared ? e.t > 4 : this.fx.buried(e.id))); 
       // Between ticks, unless it has been put somewhere else outright.
       const w = this.were.get(e.id), u = !w || s.cutscene || Math.hypot(e.p.x - w.x, e.p.y - w.y, e.p.z - w.z) > 2 ? 1 : k, a = u < 1 ? w! : e.p; g.root.position.set(lerp(a.x, e.p.x, u), lerp(a.y, e.p.y, u), lerp(a.z, e.p.z, u)); g.root.rotation.y = u < 1 ? w!.yaw + angDiff(e.yaw, w!.yaw) * u : e.yaw;
@@ -244,6 +250,7 @@ export class Game {
     else if (s.level.horde && !s.cutscene) { const c = this.rail.cam.position, dx = p.x - c.x, dz = p.z - c.z, l = Math.hypot(dx, dz) || 1; for (const e of s.enemies) { if (e.common || e.state === 'held' || s.player.lock === e.id) continue; const x = e.p.x - c.x, z = e.p.z - c.z, u = (x * dx + z * dz) / l; if (u > -0.6 && u < Math.min(2.4, l - 0.7) && Math.abs(x * dz - z * dx) / l < 0.9) this.foes.get(e.id)!.root.visible = false; } } // and a great one with his back to it
     // Whoever is seen through is seen through with all he carries: an axe left hanging in the air is worse than none.
     if (!s.cutscene) for (const e of s.enemies) { const w = (this.foes.get(e.id)?.root.userData.blade as { bone: Object3D } | undefined)?.bone; if (w) { const off = e.state !== 'dead' && !stands && this.rail.veil(e.p.x, e.p.z) > 0.35; for (const o of w.children) if (off && o.visible) { o.visible = false; o.userData.veiled = true; } else if (!off && o.userData.veiled) { o.visible = true; o.userData.veiled = false; } } }
+    if (this.vista && !s.cutscene) this.vista.frame(this.rail.cam, p, s.player.yaw, dt, (a, b) => s.world.ray(a, b, 0.2));
     this.rail.cam.updateMatrixWorld(); // the marks drawn over foes read it before the picture does
     this.stage.update(film.centre ?? s.player.p, s.level, performance.now() / 1000, s.cutscene ? run : dt, s, film.onScreen);
     this.guardians.update(s, s.cutscene || this.paused ? 0 : dt, film.centre ?? s.player.p, film.onScreen, run);

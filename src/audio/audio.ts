@@ -21,7 +21,7 @@ import { Speech } from './sfx/speech.ts';
 import { Voices, wetOf } from './sfx/voices.ts';
 
 interface Rack { ctx: AudioContext; mix: Mixer; fight: Fight; beds: Beds; voices: Voices; dante: Verdicts; speech: Speech; music: Music }
-const COMMON = ['warn_steel', 'warn_doom', 'warn_bow', 'warn_hound', 'shoot', 'hit', 'hit_heavy', 'swing_0', 'swing_1', 'swing_2', 'kill', 'hurt', 'land_soft', 'land_hard', 'leap', 'jump', 'grab', 'vault', 'mantle', 'dodge', 'guard', 'swipe', 'clang', 'cloth', 'cloak', 'alert', 'takedown', 'checkpoint', 'land_crush', 'warn', 'strike', 'gust', 'wrath', 'death', 'respawn', 'heart', 'swipe_big', 'splash_soft'];
+const COMMON = ['page_move', 'page_turn', 'page_take', 'warn_steel', 'warn_doom', 'warn_bow', 'warn_hound', 'shoot', 'hit', 'hit_heavy', 'swing_0', 'swing_1', 'swing_2', 'kill', 'hurt', 'land_soft', 'land_hard', 'leap', 'jump', 'grab', 'vault', 'mantle', 'dodge', 'guard', 'swipe', 'clang', 'cloth', 'cloak', 'alert', 'takedown', 'checkpoint', 'land_crush', 'warn', 'strike', 'gust', 'wrath', 'death', 'respawn', 'heart', 'swipe_big', 'splash_soft'];
 const RARE = ['burn', 'jet_warn', 'jet', 'knock', 'crumble', 'collapse', 'verb_off', 'verb_on', 'sense', 'horn', 'drum', 'release', 'sink', 'roar', 'collide'];
 const WINDUP: Partial<Record<EnemyKind, string>> = { umbra: 'warn_steel', brute: 'warn_doom', archer: 'warn_bow', hound: 'warn_hound' };
 const SPLASH: Record<string, string> = { gate: 'splash_water', cocytus: 'splash_water', lake: 'splash_water', styx: 'splash_water', gluttony: 'splash_mud' };
@@ -73,9 +73,18 @@ export class Audio {
     f.t += dt; if (f.i < story.shots.length && f.t >= story.shots[f.i].dur) { f.t = 0; f.i++; if (f.i < story.shots.length || story.choice) music.scene(story, f.i); }
   }
 
+  /** The title page is up: its own music plays, and nothing of the world is heard. */ private front = false; private fronted = 0;
+  /** What the hand does in the menus. While the game is paused everything is turned down, and these make up for it. */ menu(did: 'move' | 'turn' | 'take') { const m = this.k?.mix; if (m) m.play(`page_${did}`, { bus: 'sfx', db: m.paused ? 12 : 0, wet: did === 'take' ? 1.2 : 0.4 }); }
+  title(on: boolean) { if (on !== this.front) this.fronted = 0; this.front = on; }
+  /** Once a frame while the title is up. The game may be drawn behind it or not. `hush`: something else is playing. */
+  theme(dt: number, hush = false) {
+    const k = this.k; if (!k) return; const { mix, music, dante, voices, speech } = k; this.fronted += dt; voices.hush(); speech.hush(); mix.paused = false; mix.air = 0; mix.quiet = hush ? 60 : 0; mix.talk = dante.speaking && 'verdict'; mix.update(dt);
+    // It comes in low, and then the drums come and go like a tide.
+    music.level('gate', true); music.update({ intensity: Math.min(this.fronted / 9, 1) * (0.72 + 0.2 * Math.sin(this.fronted / 11)), wrath: false, cutscene: false }, dt);
+  }
   private men = false;
   update(s: Sim, dt: number) {
-    const k = this.k; if (!k) return; const { mix, beds, voices, music, ctx } = k, P = s.player;
+    if (this.front) return; const k = this.k; if (!k) return; const { mix, beds, voices, music, ctx } = k, P = s.player;
     this.still = s.tick === this.tick && !s.cutscene ? this.still + dt : 0; this.tick = s.tick; mix.paused = this.still > 0.2 && !s.done;
     if (!this.look) this.yaw += Math.atan2(Math.sin(P.yaw - this.yaw), Math.cos(P.yaw - this.yaw)) * (1 - Math.exp(-dt * 1.5)); else this.yaw = this.look.yaw;
     mix.yaw = this.yaw; mix.ear = this.look?.p ?? { x: P.p.x, y: P.p.y + 1.5, z: P.p.z }; mix.blocked = p => s.world.ray(mix.ear, { x: p.x, y: p.y + 1.2, z: p.z }) < 0.97;
