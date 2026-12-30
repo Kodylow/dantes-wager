@@ -126,7 +126,7 @@ goArc(k, 'fight', 48, t1.a1 - 4, 14);
 const lane = east.seg(4, 22, 14, { d: 17 });
 for (const r of [39.9, 56.1]) arc(k, r, lane.mid, 15.6, r / 48 * 22, 0.7, 1.6, { skin: 'masonry' });     // parapets, so a blow does not also mean a fall
 checkpoint(around(48, lane.a0 + 2, 14, 5), { do: 'heal' }, { do: 'hint', text: 'Watch one go past, then go' });
-[6.5, 12.5, 18.5].forEach((m, i) => crosser(k, lane.a0 + m / 48 / D, i % 2 ? 52.6 : 43.4, i % 2 ? 43.4 : 52.6, 14, 3, { phase: i * 0.7 }));
+[6.5, 12.5, 18.5].forEach((m, i) => crosser(k, lane.a0 + m / 48 / D, i % 2 ? 52.6 : 43.4, i % 2 ? 43.4 : 52.6, 14, 3, { phase: i * 0.7, pause: 0.6 + i * 0.17 /* never in step for ever: whichever of them bars the way, an opening comes round */ }));
 east.seg(0, 4, 18.5, { climb: true, d: 9, mode: 'climb' });
 checkpoint(around(48, east.a - 2, 18.5, 5));
 // A wreck of beams, thrown from one side of the ring to the other.
