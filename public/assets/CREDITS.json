@@ -432,6 +432,38 @@
     "changed": "Short takes cut out, levelled and joined into one file."
   },
   {
+    "file": "sound/takes.flac",
+    "title": "Female high-pitched scream SFX",
+    "author": "WuxiaScrub",
+    "source": "https://opengameart.org/content/female-high-pitched-scream-sfx",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Female Scream 1",
+    "author": "Nocturnal_Vanguard",
+    "source": "https://opengameart.org/content/female-scream-1",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Female Hurt Grunts & Groans",
+    "author": "Nocturnal_Vanguard",
+    "source": "https://opengameart.org/content/female-hurt-grunts-groans",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
+    "file": "sound/takes.flac",
+    "title": "Solo Seagull Sound Effects",
+    "author": "Rango Mango",
+    "source": "https://opengameart.org/content/solo-seagull-sound-effects",
+    "licence": "CC0-1.0",
+    "changed": "Short takes cut out, levelled and joined into one file."
+  },
+  {
     "file": "places/gluttony/*",
     "title": "Rough Linen",
     "author": "colormass, Rico Cilliers",
