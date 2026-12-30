@@ -98,6 +98,27 @@ def laurel(b, scalp, hood, seed=5):
 def tuck(b):
     """The top of the cloak goes in under the mantle."""
     me = b.parts[-1]['ob'].data; p = get(me.vertices, 'co'); t = ease(p[:, 2], 1.31, 1.40); p[:, 1] -= .030 * t; p[:, 0] *= 1 - .16 * t; me.vertices.foreach_set('co', p.astype(np.float32).ravel()); me.update()
+# Where the joints of the grown glove lie (across, up), read off its back: knuckle, middle joint, tip
+GLOVE = {'Index': ((-.083, .162), (-.090, .285), (-.096, .410)), 'Middle': ((.019, .162), (.023, .305), (.027, .440)), 'Ring': ((.112, .147), (.128, .275), (.142, .410)), 'Pinky': ((.190, .115), (.212, .210), (.232, .310)), 'Thumb': ((-.160, -.060), (-.215, .060), (-.235, .165)), 'Hand': ((.030, -.190),)}
+def gloved(b, path):
+    """Gloves grown at full size take the place of the old ones, whose joints they are bent to."""
+    q = b.parts[-1]; size = .30; d = np.load(path); v = d['v'].astype(np.float32) * size; f = d['f']; a = d['a'].astype(np.float32) / 255; cn = d['n'].reshape(-1, 3); vn = np.zeros_like(v); np.add.at(vn, f.ravel(), cn); vn /= np.linalg.norm(vn, axis=1, keepdims=True) + 1e-9; on = v[:, 2] > -.262 * size; used = on[f].all(1); keep = np.zeros(len(v), bool); keep[f[used]] = True; vn = vn[keep]; v, f, a = kept(v, f, a, on)
+    high = mesh(v, f, a, 'glove'); low = G.thinned(high, .0016, 7000); patched(low); G.charted(low); got = G.laid(high, low, .006, vn); ao = np.clip(G.aired(low) * 1.05, 0, 1); feel = got['feel']; iron = np.clip((feel[..., 0] - .3) / .3, 0, 1); col = np.clip(got['coat'], 0, 1); g = col @ np.array([.3, .59, .11], np.float32); broad = N.gaussian_filter(g, 60); worn = np.clip((g / np.maximum(broad, .02) - 1) * 1.5, -.5, 1); leath = np.array([.215, .125, .080], np.float32) * (1 + .7 * worn + .14 * K.cloud(22, (4, 1), (12, .6)))[..., None]; col = leath * (1 - iron[..., None]) + np.array([.36, .35, .34], np.float32) * (1 + worn * .4)[..., None] * iron[..., None]; rough = np.where(iron > .5, .42, np.clip(.62 - worn * .18, .4, .85)).astype(np.float32); bpy.data.objects.remove(high)
+    at = lambda x, z: np.array([x, (lambda y: (y.min() + y.max()) / 2)(v[(np.hypot(v[:, 0] - x, v[:, 2] - z) < .009), 1]), z]); joint = {k: [at(x * size, min(z, .478) * size) for x, z in p] for k, p in GLOVE.items()}; p0 = get(low.data.vertices, 'co'); names = list(K.NAMES); I = names.index; out = []
+    back_ = 1 if np.median(v[(np.abs(v[:, 0]) < .02) & (a[:, 3] > .5), 1]) > joint['Middle'][0][1] else -1   # the studs are on its back
+    for s, k in (('Left', 1), ('Right', -1)):
+        T = {n: [np.array(J[s + n + i]) for i in '12'] if n != 'Hand' else [np.array(J[s + n])] for n in GLOVE}; X = np.array([joint['Hand'][0]] + [joint[n][0] for n in ('Index', 'Middle', 'Ring', 'Pinky')]); Y = np.array([T['Hand'][0]] + [T[n][0] for n in ('Index', 'Middle', 'Ring', 'Pinky')])
+        # a flat hand laid on a flat hand: which way its back faces is known from where the fingers curl to
+        across, up = Y[1] - Y[4], Y[2] - Y[0]; up /= np.linalg.norm(up); across -= up * (across @ up); across /= np.linalg.norm(across); face = np.cross(across, up); curl = T['Middle'][1] - T['Middle'][0]; body = np.array([k, 0, 0.]); face *= np.sign(face @ body); B = np.stack([across, face, up], 1); A_ = np.stack([[1, 0, 0], [0, back_, 0], [0, 0, 1.]], 1); R = B @ A_.T; c = X - X.mean(0); w = Y - Y.mean(0); z = np.sqrt((w ** 2).sum() / (c ** 2).sum()); put = lambda p: (p - X.mean(0)) @ R.T * z + Y.mean(0); print(s, 'glove', round(float(z * size), 3), 'fit', np.linalg.norm(put(X) - Y, axis=1).round(3))
+        p = put(p0); JG = {s + n + i: put(joint[n][int(i) - 1]) for n in GLOVE if n != 'Hand' for i in '12'}; o = {'Left': 'Right', 'Right': 'Left'}[s]; JG.update({o + n + i: np.array(J[o + n + i]) for n in GLOVE if n != 'Hand' for i in '12'}); JG.update({q_ + h: np.array(J[q_ + h]) for q_ in ('Left', 'Right') for h in ('Hand', 'ForeArm')}); W = A.fingers(p, names, JG); new = p * (1 - sum(W[:, I(s + n + i)] for n in GLOVE if n != 'Hand' for i in '12'))[:, None]
+        for n in GLOVE:
+            if n == 'Hand': continue
+            j1, j2, tip = JG[s + n + '1'], JG[s + n + '2'], put(joint[n][2]); t1, t2 = T[n]; end = t2 - t1; rot = lambda u, w: np.array(mathutils.Vector(u).rotation_difference(mathutils.Vector(w)).to_matrix()); R1 = rot(j2 - j1, end); s1 = np.linalg.norm(end) / np.linalg.norm(j2 - j1); lay = lambda R_, q_, o_, g_, m_: (lambda r_: (r_ + np.outer(r_ @ g_ * (m_ - 1), g_)) @ R_.T)(q_ - o_); u1 = (j2 - j1) / np.linalg.norm(j2 - j1); u2 = (tip - j2) / np.linalg.norm(tip - j2); new += W[:, [I(s + n + '1')]] * (lay(R1, p, j1, u1, s1) + t1) + W[:, [I(s + n + '2')]] * (lay(rot(u2, end), p, j2, u2, 1) + t2)
+        out.append(new)
+    f_ = np.array([e.vertices for e in low.data.polygons]); uv = get(low.data.uv_layers[0].data, 'uv', 2).reshape(-1, 3, 2); n = len(p0); flip = lambda q_, F_: (np.cross(q_[F_[:, 1]] - q_[F_[:, 0]], q_[F_[:, 2]] - q_[F_[:, 0]]) * (q_[F_].mean(1) - q_.mean(0))).sum() < 0; F2 = []; UV = []
+    for i, q_ in enumerate(out): turn = flip(q_, f_); F2.append((f_[:, ::-1] if turn else f_) + i * n); UV.append(uv[:, ::-1] if turn else uv)
+    me = bpy.data.meshes.new('gloves'); me.from_pydata(np.concatenate(out).tolist(), [], np.concatenate(F2).tolist()); me.uv_layers.new(name='UVMap').data.foreach_set('uv', np.concatenate(UV).astype(np.float32).ravel()); me.polygons.foreach_set('use_smooth', np.ones(len(me.polygons), bool)); me.update(); ob = bpy.data.objects.new('gloves', me); bpy.context.scene.collection.objects.link(ob); bpy.data.objects.remove(q['ob']); bpy.data.objects.remove(low); q['ob'] = ob
+    b.tiles[q['tile']] = (np.dstack([np.clip(col * (.45 + .55 * ao)[..., None], 0, 1), np.ones_like(ao)]).astype(np.float32), rough, iron.astype(np.float32), got['n'].astype(np.float32))
 def leather(b):
     """His gloves: oiled dark leather, paler and rougher where it creases, not cloth."""
     i = b.parts[-1]['tile']; base, r, m, n = b.tiles[i]; c = base[..., :3]; g = (c @ np.array([.3, .59, .11], np.float32)); g = g / max(np.median(g[g > .02]), .02) if (g > .02).any() else g; a, d = K.cloud(21, (30, 1), (8, .7), (3, .5)), K.cloud(22, (2, 1), (5, .6)); c = np.array([.135, .085, .058], np.float32) * np.clip(g, .4, 1.7)[..., None] * (1 + .16 * a + .10 * d)[..., None]; h = d * .04; n = n.copy(); n[..., 0] -= np.gradient(h, axis=1) * 2; n[..., 1] += np.gradient(h, axis=0) * 2; b.tiles[i] = (np.dstack([np.clip(c, 0, 1), base[..., 3]]).astype(np.float32), np.clip(.56 + .06 * a + .05 * d, .4, .8).astype(np.float32), m * 0, np.clip(n, 0, 1).astype(np.float32))
@@ -125,7 +146,18 @@ def shared(b, first):
 BARE = bool(os.environ.get('BARE'))   # without head, hood, mantle and cloak, for those who bring them as things of their own
 def undressed(v, f, a):
     from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
-    red = (a[:, 0] / (a[:, 1] + .02) > np.where(v[:, 2] > 1.36, 1.45, 1.7)) & (a[:, 0] > .02); H = np.array(J['Head']); head = (v[:, 2] > 1.515) | ((np.hypot(v[:, 0], v[:, 1] - H[1] - .02) < .068) & (v[:, 2] > 1.46)); v, f, a = kept(v, f, a, ~(red | head)); n = len(v); e = np.r_[f[:, :2], f[:, 1:]]; c = connected_components(coo_matrix((np.ones(len(e)), e.T), (n, n)), directed=False)[1]; big = np.bincount(c); print('undressed', n, 'pieces', len(big)); return kept(v, f, a, big[c] > 15000)
+    red = (a[:, 0] / (a[:, 1] + .02) > np.where(v[:, 2] > 1.30, np.where(a[:, 3] > .35, 1.24, 1.45), 1.7)) & (a[:, 0] > .02); H = np.array(J['Head']); head = (v[:, 2] > 1.515) | ((np.hypot(v[:, 0], v[:, 1] - H[1] - .02) < .068) & (v[:, 2] > 1.46)); off = red | head; e = np.r_[f[:, :2], f[:, 1:]]; g = e[off[e[:, 0]] != off[e[:, 1]]]; rim = v[np.unique(np.where(off[g[:, 0]], g[:, 1], g[:, 0]))]; v, f, a = kept(v, f, a, ~off); n = len(v); e = np.r_[f[:, :2], f[:, 1:]]; c = connected_components(coo_matrix((np.ones(len(e)), e.T), (n, n)), directed=False)[1]; big = np.bincount(c); print('undressed', n, 'pieces', len(big)); v, f, a = kept(v, f, a, big[c] > 15000)
+    from scipy.spatial import cKDTree; r = .015   # rags hang on where the cloth was cut away: whatever is narrower than two fingers goes
+    rim = rim[rim[:, 2] > 1.20]; firm = cKDTree(rim).query(v, workers=-1, distance_upper_bound=.05)[0] > r
+    on = cKDTree(v[firm]).query(v, workers=-1, distance_upper_bound=.05)[0] < r * 1.05; v, f, a = kept(v, f, a, on); n = len(v); e = np.r_[f[:, :2], f[:, 1:]]; c = connected_components(coo_matrix((np.ones(len(e)), e.T), (n, n)), directed=False)[1]; return kept(v, f, a, np.bincount(c)[c] > 15000)
+def pressed(path):
+    """The tops of shoulders, back plate and collar pressed down under the mantle's neckline. The garments were hung on exactly this shape (agreed with the thread that makes them)."""
+    import json, struct; d = bytearray(open(path, 'rb').read()); n = struct.unpack('<I', d[12:16])[0]; j = json.loads(d[20:20 + n]); base = 28 + n
+    def at(i): a = j['accessors'][i]; o = base + j['bufferViews'][a['bufferView']].get('byteOffset', 0) + a.get('byteOffset', 0); return a, np.frombuffer(d, np.float32, a['count'] * 3, o).reshape(-1, 3)
+    for m in j['meshes']:
+        for q in m['primitives']:
+            _, p = at(q['attributes']['POSITION']); _, r = at(q['attributes']['NORMAL']); on = (p[:, 1] > 1.44) & (p[:, 1] < 1.56); k = .46 + .54 * ease(np.abs(p[on, 0]), .22, .30); p[on, 1] = 1.44 + (p[on, 1] - 1.44) * k; r[on, 1] /= k; r[on] /= np.linalg.norm(r[on], axis=1, keepdims=True) + 1e-9; print('pressed', int(on.sum()))
+    open(path, 'wb').write(d)
 def hangers(b):
     """Where the cloak's bones hang, whoever brings the cloak."""
     g = get(b.parts[-1]['ob'].data.vertices, 'co').reshape(K.NV, K.NU, 3); return {f'Cape{c}_{r}': ('Chest' if r == 0 else f'Cape{c}_{r - 1}', tuple(float(x) for x in g[int(r / 5 * (K.NV - 1)), int(round(c / 4 * (K.NU - 1)))])) for c in range(5) for r in range(5)}
@@ -179,7 +211,7 @@ def hawk(at, heads, src, out):
     m[0] = m[0] * (1 - red)[..., None] + m[0] * np.array([.84, .66, .62], np.float32) * red[..., None]   # old blood, not scarlet: the same wool as the cloak
     bed(b, top, m, got['ao'], 'bust'); iron = np.concatenate([J_iron[0], hb[::4]]), np.concatenate([J_iron[1], fe[::4, 0]]); skull = F.Head(heads + '/hawk-head.npz'); vis = P('visage.npz')
     if not os.path.exists(vis): np.savez(vis, v=skull.shape(), **F.skin(skull, heads + '/pictures', TILE))
-    hood = veil; scalp = face(b, skull, dict(np.load(vis)), hood); laurel(b, scalp, hood); hull = np.concatenate([hv, hb]); wool = hb[~reds & (hb[:, 2] < 1.46)]; A.cloak(b, np.concatenate([hv, wool])[::7], P('cloth.png'), (1.47, .06), 1.13, (.86, .17, .15)); tuck(b); hung = BARE and hangers(b); A.hands(b, src, J, .99); leather(b); plated(b, P('hand-back.npz')); shared(b, 3); A.under(b, J); b.parts[-1]['tile'] = 3; hang = A.skirts(b, hull, J, 1.01 * SIZE, .61 * SIZE, 10); mend0 = G.mended(J, iron, None); flesh(b)
+    hood = veil; scalp = face(b, skull, dict(np.load(vis)), hood); laurel(b, scalp, hood); hull = np.concatenate([hv, hb]); wool = hb[~reds & (hb[:, 2] < 1.46)]; A.cloak(b, np.concatenate([hv, wool])[::7], P('cloth.png'), (1.47, .06), 1.13, (.86, .17, .15)); tuck(b); hung = BARE and hangers(b); A.hands(b, src, J, .99); gloved(b, P('glove-2.npz')) if os.path.exists(P('glove-2.npz')) else leather(b); plated(b, P('hand-back.npz')); shared(b, 3); A.under(b, J); b.parts[-1]['tile'] = 3; hang = A.skirts(b, hull, J, 1.01 * SIZE, .61 * SIZE, 10); mend0 = G.mended(J, iron, None); flesh(b)
     if BARE: b.parts = [q for q in b.parts if q['tag'] not in ('head', 'eyes', 'cape')]; b.parts[0]['joints'].update(hung)
     size = {len(low.data.vertices): 0, len(top.data.vertices): 1}; faces = {len(o.data.vertices): get(o.data.edges, 'vertices', 2).astype(int) for o in (low, top)}
     def mend(p, W, names): return fleshed(p, sewn(p, W, names), names)
@@ -205,4 +237,5 @@ def hawk(at, heads, src, out):
         for s, k in (('Left', 1), ('Right', -1)): t = (p[:, 0] * k > .182) * low_; W *= (1 - t)[:, None]; W[:, I(s + 'Arm')] += t * .92; W[:, I(s + 'Shoulder')] += t * .08
         t = ease(p[:, 2], 1.500, 1.575) * ease(np.abs(p[:, 0]), .20, .17); W *= (1 - t)[:, None]; W[:, I('Head')] += t; return W / np.maximum(W.sum(1, keepdims=True), 1e-6)
     whole.name = 'core'; K.finish(b, J, out, 'hero', 'hide', hull=.012, fists=True, shell=whole, mend=mend)
+    if BARE: pressed(out)
 if __name__ == '__main__': hawk(*sys.argv[1:])
