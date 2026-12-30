@@ -78,6 +78,7 @@ put('great', -10, 6.6, -299, 18, 8, 4.6); k.sand(zone(-10, 7.6, -299, 17, 3, 6.4
 put('iron', -10, 12, -304.5, 18, 2, 10); put('stack', -10, 21, -304.5, 18, 2, 9, { climb: true });
 put('stack', -26.5, 15.5, -304.5, 5, 6, 28.5, { climb: true });
 put('stack', -27, 9, -270, 5, 5, 7, { climb: true }); put('stack', 7, 11, -271, 5, 5, 9, { climb: true });
+burn(-26.5, 15.5, -304.5, 5, 6, 6, 1, 1, 0); burn(-27, 9, -270, 5, 5, 6, 1, 1, 3); burn(7, 11, -271, 5, 5, 6, 1, 1, 5.5); // a perch to drop from, not one to sit on
 put('tomb', -27, 3.8, -262, 6, 3, 1.8); put('tomb', 6, 3.8, -262, 6, 3, 1.8); put('tomb', 6, 3.8, -301, 7, 3, 1.8);
 for (const x of [-21.4, 1.4]) { put('plinth', x, 4, -298.4, 3.8, 3.8, 2); put('unseen', x, 10.5, -298.4, 2.6, 2.6, 6.5); }
 k.go('run', -10, 2, -274); for (const next of ['second', 'third', 'quiet']) { k.go('fight', -10, 2, -281); k.wait(-10, 2, -281, next); } k.go('interact', -10, 2, -291);
@@ -97,7 +98,7 @@ for (const [x, z, w, d] of [[-74, -271, 44, 8], [-74, -245, 44, 8], [-91.5, -258
 put('court', PIT.x, PIT.floor, PIT.z, PIT.w, PIT.d, 13);
 for (const { id, c, yaw } of CRYPTS) { const long = Math.abs(Math.sin(yaw)) > 0.5; put('unseen', c.x, c.y + CHEST.h, c.z, long ? CHEST.l : CHEST.w, long ? CHEST.w : CHEST.l, CHEST.h, { id }); }
 // Two ways up without climbing: fallen blocks, in opposite corners. They stand hard against the chests: a foe once hid in the crack.
-for (const s of [-1, 1]) { put('grave', PIT.x + s * 11.15, 0.3, PIT.z + s * -4.6, 3.7, 2.6, 1.3); put('grave', PIT.x + s * 11.15, 1.6, PIT.z + s * -7.4, 3.7, 3.2, 2.6); }
+for (const s of [-1, 1]) { put('grave', PIT.x + s * 12.2, 0.3, PIT.z + s * -4.9, 1.6, 2, 1.3); put('grave', PIT.x + s * 12.2, 1.6, PIT.z + s * -7.4, 1.6, 3.2, 2.6); }
 // The roofs: a stand at each far corner, and to the east a walk from the one to the seer's stone.
 put('stack', -93, 7.5, -244.2, 5, 5, 5, { climb: true }); put('stack', -93, 7.5, -271.5, 6, 6, 5, { climb: true }); put('stack', -55, 7.5, -271.5, 6, 6, 5, { climb: true });
 put('lid', -57, 7.5, -257.2, 2.4, 22.6, 1.2); put('stack', -57, 6.3, -257.5, 1.8, 1.8, 3.6, { climb: true });
