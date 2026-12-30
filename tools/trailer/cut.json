@@ -76,14 +76,16 @@
   {
    "id": "gate",
    "beats": 10,
-   "film": "g-gateA",
-   "from": 15.2
+   "film": "gate-run",
+   "from": 1.0,
+   "y": 0.0
   },
   {
    "id": "shaft",
-   "beats": 3,
-   "film": "g-gateA",
-   "from": 22.1
+   "beats": 2,
+   "film": "gate-run",
+   "from": 7.0,
+   "y": 0.0
   },
   {
    "id": "fall",
@@ -317,27 +319,27 @@
   {
    "ref": "8.42",
    "who": "virgil",
-   "at": 51.0,
+   "at": 50.4,
    "en": "Get away, down there with the other dogs!"
   },
   {
    "ref": "32.7-8",
    "who": "elder",
-   "at": 76.7,
+   "at": 76.1,
    "en": "It is no work to take up in jest, to tell of the bottom of all the universe.",
    "take": "-take1"
   },
   {
    "ref": "34.25",
    "who": "elder",
-   "at": 96.9,
+   "at": 96.3,
    "en": "I did not die, and I did not stay alive.",
    "take": "-take0"
   },
   {
    "ref": "34.139",
    "who": "elder",
-   "at": 106.9,
+   "at": 106.3,
    "en": "And from there we came out, to see again the stars.",
    "take": "-take3"
   }
