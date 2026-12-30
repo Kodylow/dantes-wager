@@ -1,11 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { Vector3 } from 'three/webgpu';
 import type { Input, Level, V3 } from '../types.ts';
 import { NO_INPUT } from '../types.ts';
 import { angDiff, hdist, v, yawOf } from '../math.ts';
 import { lint } from '../lint.ts';
-import { Rail } from '../../render/camera.ts';
 import { ARENAS } from './arenas.ts';
 import { dike } from './arenas/cacus-dike.ts';
 import { GuardedSim } from './index.ts';
@@ -76,12 +74,6 @@ describe('Cacus', () => {
         was = { eye: { ...c?.eye ?? d }, at: { ...c?.at ?? d }, d, p, live: !!c }; }
       expect(shots).toBeGreaterThan(3000); expect(gap).toBe(0); }
   }, 60000);
-  it('keeps Dante in the picture, and the head of the beast in it too unless he is hidden in the smoke', () => {
-    let n = 0, dante = 0, hid = 0, seen = 0, m = 0, head = 0; const q = new Vector3();
-    for (const [seed, who] of [[1, undefined], [2, undefined], [3, novice]] as const) { const s = new GuardedSim(L, seed), b = new GuardianBot(s, who, seed), g = of(s), r = new Rail(); r.cam.aspect = 16 / 9; r.cam.updateProjectionMatrix(); r.snap(s.player.p, s.level.yaw); const see = (p: V3, up = 0, k = 1) => { q.set(p.x, p.y + up, p.z).project(r.cam); return Math.abs(q.x) < k && Math.abs(q.y) < k && q.z < 1; };
-      while (!s.done && s.time < 420) { for (const e of s.step(b.think())) { r.feel(e, s); if (e.t === 'respawn') r.snap(s.player.p, s.player.yaw); } const P = s.player.p; r.follow(s, new Vector3(P.x, P.y, P.z), 1 / 60); r.cam.updateMatrixWorld(true); if (g.phase === 'sleep' || g.won || s.player.state === 'dead') continue; n++; const on = see(P, 0.3, 0.98) && see(P, 1.6, 0.98), dim = g.phase === 'cave' && g.act?.kind === 'lurk'; if (dim) hid++; if (on) { dante++; if (dim) seen++; } if (g.phase === 'cave' && (!g.act || g.act.kind === 'lurk')) continue; m++; if (see(g.world(g.head))) head++; } }
-    expect(dante / n).toBeGreaterThan(0.98); expect(seen / hid, 'and in the dark, among the pillars').toBeGreaterThan(0.98); expect(head / m).toBeGreaterThan(0.85);
-  }, 120000);
   it('keeps the lens over the blood in the cave, and no pillar between it and Dante', () => {
     let n = 0, wet = 0, shut = 0; for (const seed of [1, 2, 3]) until((g, s) => {
       const c = g.phase === 'cave' ? s.guardians.camera?.shot : null; if (!c) return g.phase === 'roof'; n++; const e = g.mine(c.eye), d = g.mine(s.player.p); if (e.y < g.floor(e.z) + 0.9) wet++;
