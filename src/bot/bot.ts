@@ -37,7 +37,7 @@ export class Bot {
     // A guardian may have carried us far from the route: pick it up at the nearest point still ahead.
     if (won > this.won) { this.won = won; let b = Infinity; s.level.route.forEach((w, i) => { const d = Math.hypot(w.p.x - P.p.x, w.p.y - P.p.y, w.p.z - P.p.z); if (i >= this.i && d < b) { b = d; this.i = i; } }); this.best = Infinity; }
     const told = s.guardians.advise(this.pr.skill, this.n); if (told) { this.stuck = 0; return told; }
-    this.steer(inp); this.ward(inp); if (s.strikes.length) this.under(inp); if (s.arsenal.live.length) ward(s, inp, this.n, k => this.will(k)); wrath(s, inp, this.n, this.pr === NOVICE ? 4 : 3); if (s.level.yard) pupil(s, inp, this.n);
+    this.steer(inp); this.ward(inp); if (s.strikes.length) this.under(inp); if (s.perils.ask && s.perils.left < 0.3 && this.will(`peril ${s.perils.now!.peril.id} ${s.deaths}`)) { inp.attack = inp.heavy = inp.jump = inp.dodge = false; inp[s.perils.ask] = this.n % 2 === 0; } if (s.arsenal.live.length) ward(s, inp, this.n, k => this.will(k)); wrath(s, inp, this.n, this.pr === NOVICE ? 4 : 3); if (s.level.yard) pupil(s, inp, this.n);
     inp.sense = this.lies.some(p => hdist(p, P.p) < 16);
     return inp;
   }

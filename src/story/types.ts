@@ -10,7 +10,9 @@ export interface Act { at: number; by?: number; to?: V3; pose?: Pose; yaw?: numb
  *  A line without `ref` is our own writing and must set `ours`.
  *  `plain` is what the screen shows while the Italian is spoken: our own plain English for the same verses, copied from no translator. Older lines have theirs in plain.json. */
 export interface Line { who: string; text: string; ref?: [number, number, number]; ours?: true; plain?: string }
-export interface Shot { dur: number; from: V3; to?: V3; look: V3; lookTo?: V3; fov?: number; line?: Line; cast?: Cast[] }
+export interface Shot { dur: number; from: V3; to?: V3; look: V3; lookTo?: V3; fov?: number; line?: Line; cast?: Cast[];
+  /** The line that an earlier shot began is still being said over this one: speaker, listener, speaker again, on one breath. */ on?: true;
+  /** Set by `fit` on the shot that begins such a line: the shots together are long enough for it, so none is held for the reading. */ runs?: true }
 export interface Choice { prompt: string; options: { id: string; text: string; ire: number; note: string }[] }
 /** `teach`: what the scene should leave the player understanding, and where that reading comes from. */
-export interface Scene { id: string; canto: string; teach: { point: string; source: string }; shots: Shot[]; choice?: Choice }
+export interface Scene { id: string; canto: string; teach: { point: string; source: string }; shots: Shot[]; choice?: Choice; /** Nothing stops for it: its lines are said over play, one after another (the action `talk`), and its shots are only the time they take. */ talk?: true }

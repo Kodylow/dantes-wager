@@ -10,6 +10,7 @@ export interface Lesson {
   id: string; /** `{parry}` and the like become the key in use. Before the bar: what to press. After it: what it does. */ say: string | ((s: Sim) => string);
   when(s: Sim, n: Seen): boolean; did(e: SimEvent, s: Sim): boolean;
   /** Share of normal speed while it waits for him. 1: time goes on. */ slow: number; /** How many times he must do it before it is taken as known. */ times: number;
+  /** No lesson but the thing itself: it is said every time, whatever he knows. */ must?: true;
 }
 /** What has happened of late. Seconds since, and counts. */
 export interface Seen { fought: number; cuts: number; turned: number; parried: number; opened: string }
@@ -27,6 +28,8 @@ const cut = (e: SimEvent, ...ids: string[]) => e.t === 'swing' && ids.includes(e
 const ready = (s: Sim) => s.calling.going ? -1 : s.calling.slots.findIndex(id => !!id && s.calling.able(id));
 
 export const LESSONS: readonly Lesson[] = [
+  { id: 'peril-under', must: true, slow: 1, times: Infinity, say: '{dodge} Under her | Now', when: s => s.perils.ask === 'dodge', did: e => e.t === 'peril' && e.phase === 'clear' },
+  { id: 'peril-over', must: true, slow: 1, times: Infinity, say: '{jump} Over it | Now', when: s => s.perils.ask === 'jump', did: e => e.t === 'peril' && e.phase === 'clear' },
   { id: 'strike', slow: 1, times: 3, say: '{attack} Strike | Again as each blow lands, and they run together', when: (s, n) => n.cuts === 0 && at(s, 5).length > 0, did: e => e.t === 'swing' },
   { id: 'answer', slow: 0.07, times: 3, say: s => { const id = s.calling.going?.id, i = id ? s.calling.slots.indexOf(id) : -1; return `${id === 'wrath' ? '{judge}' : `{ask${i + 1}}`} Now, again | ${id ? SPECIALS[id].answer : ''}`; }, when: s => { const G = s.calling.going; return !!G && G.open >= 0 && !G.answered && !G.spoilt; }, did: e => e.t === 'special' && e.phase === 'answer' },
   { id: 'dodge', slow: 0.12, times: 2, say: '{dodge} Go through it | A red blow cannot be turned. At the last moment, time itself gives way', when: s => idle(s) && coming(s, true, 0.2), did: e => e.t === 'dodge' || e.t === 'evade' },
@@ -64,16 +67,16 @@ export class Lessons {
     const n = this.n; if (e.t === 'swing') n.cuts++; else if (e.t === 'arm') n.cuts = 0; else if (e.t === 'parry') n.parried = 0; else if (e.t === 'hit') n.turned = e.blocked ? n.turned + 1 : 0;
     for (const l of LESSONS) if (!this.known.has(this.key(l)) && l.did(e, s)) { const k = (this.did.get(l.id) ?? 0) + 1; this.did.set(l.id, k); if (this.now === l) this.drop(TEACH.soon); if (k >= l.times) { this.known.add(this.key(l)); this.learned(); } }
   }
-  private wants(q: Lesson, s: Sim) { return !this.known.has(this.key(q)) && !(this.only && !this.only.includes(q.id)) && (!!this.only || (this.offered.get(q.id) ?? 0) < TEACH.offers) && q.when(s, this.n); }
+  private wants(q: Lesson, s: Sim) { if (q.must) return q.when(s, this.n); return !this.known.has(this.key(q)) && !(this.only && !this.only.includes(q.id)) && (!!this.only || (this.offered.get(q.id) ?? 0) < TEACH.offers) && q.when(s, this.n); }
   private drop(rest: number) { this.now = null; this.rest = rest; this.up = 0; this.gone = 0; }
   /** Once a frame, in real seconds. `free`: nothing else is being said to him. */
   update(s: Sim, free: boolean, dt: number): string {
-    const n = this.n, P = s.player; n.parried += dt; if (s.inCombat) n.fought += dt; this.rest -= dt; this.haste -= dt; if (!this.on || !free || P.state === 'dead' || s.cutscene || P.state === 'finish') { if (this.now) this.drop(TEACH.soon); return ''; }
+    const n = this.n, P = s.player; n.parried += dt; if (s.inCombat) n.fought += dt; this.rest -= dt; this.haste -= dt; if (s.perils.ask && this.now && !this.now.must) this.drop(0); if (!this.on && !s.perils.ask || !free || P.state === 'dead' || s.cutscene || P.state === 'finish') { if (this.now) this.drop(TEACH.soon); return ''; }
     this.only = s.level.teaches?.find(q => s.enemies.some(e => e.spawn.group === q.foes && e.state !== 'dormant' && e.state !== 'idle' && e.state !== 'dead'))?.only ?? null;
     // A word that keeps nobody waiting gives way to one whose moment is now.
     const l = this.now; if (l && !(l.slow === 1 && LESSONS.some(q => q.slow < 1 && this.wants(q, s)))) { this.up += dt; const still = l.when(s, n); if (still) this.kept = said(l, s); this.gone = still ? 0 : this.gone + dt; if (this.up > TEACH.up || this.gone > 0.35) this.drop(l.slow === 1 ? TEACH.soon : TEACH.rest); return this.now ? this.kept : ''; }
     for (const q of LESSONS) {
-      if (l && q.slow === 1 || q.id !== 'answer' && this.rest > 0 || !this.wants(q, s)) continue;
+      if (l && q.slow === 1 || !q.must && q.id !== 'answer' && this.rest > 0 || !this.wants(q, s)) continue;
       this.now = q; this.up = this.gone = 0; this.offered.set(q.id, (this.offered.get(q.id) ?? 0) + 1); return this.kept = said(q, s);
     }
     return '';

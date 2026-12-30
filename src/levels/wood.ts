@@ -307,7 +307,7 @@ triggers.push({ id: 'one-left', cleared: 'x', after: 'home', actions: [{ do: 'he
 triggers.push({ id: 'alone', cleared: 'xl', after: 'one-left', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'She has come down' }] });
 triggers.push({ id: 'virgil', after: 'alone', delay: 5, actions: [{ do: 'cutscene', id: 'wood.virgil' }] });
 triggers.push({ id: 'road', after: 'wood.virgil', actions: [{ do: 'cutscene', id: 'wood.road' }] });
-triggers.push({ id: 'virgil-after', after: 'wood.road', actions: [{ do: 'switch', id: 'gate-mouth', on: false }, { do: 'verb', verb: 'sprint', on: false }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Follow him' }] });
+triggers.push({ id: 'virgil-after', after: 'wood.road', actions: [{ do: 'switch', id: 'gate-mouth', on: false }, { do: 'verb', verb: 'sprint', on: false }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Follow him' }, { do: 'talk', id: 'wood.walk' }] });
 triggers.push({ id: 'mouth', zone: zone(0, 1.5, 33, 14, 5, 6), after: 'virgil-after', actions: [{ do: 'cutscene', id: 'wood.places' }] });
 triggers.push({ id: 'refuse', zone: zone(0, -3, 66, 14, 8, 8), after: 'wood.places', actions: [{ do: 'cutscene', id: 'wood.refusal' }] });
 for (const a of ['afraid', 'unworthy', 'sent']) triggers.push({ id: `answer-${a}`, after: 'wood.refusal', chose: { scene: 'wood.refusal', option: a }, actions: [{ do: 'cutscene', id: `wood.answer-${a}` }] });
@@ -340,6 +340,9 @@ export default level(k, {
     { foes: 'a', only: ['strike', 'dodge'] }, { foes: 'z', only: ['strike', 'parry'] }, { foes: 'b', only: ['parry', 'riposte', 'finish'] }, { foes: 'c', only: ['wheel', 'lock', 'dodge'] }, { foes: 'k', only: ['break', 'finish'] },
     { foes: 'd', only: ['arrow'] }, { foes: 'r', only: ['arrow'] }, { foes: 'dd', only: ['riposte', 'finish', 'drive'] }, { foes: 'e', only: ['dodge'] }, { foes: 'f', only: ['rise'] }, { foes: 'g', only: ['drive', 'special'] },
   ],
+  // Down the flight, one after another, each once: she leaps at his back, or a tree comes down across him.
+  perils: ([['wolf', 0, 0.5, 'trunk', 1], ['wolf', 1, 0.42, 'spring', -1], ['wolf', 2, 0.45, 'spring', 1], ['wolf', 4, 0.4, 'trunk', -1], ['wolf', 5, 0.25, 'spring', 1], ['wolf-again', 7, 0.62, 'spring', -1], ['wolf-again', 8, 0.16, 'trunk', 1], ['wolf-again', 10, 0.35, 'spring', 1], ['wolf-again', 11, 0.58, 'trunk', -1], ['wolf-again', 12, 0.42, 'spring', -1]] as const).map(([chase, i, u, kind, side], n) => {
+    const { a, b } = k.runs[i], at = [0, 1, 2].map(j => a[j] + (b[j] - a[j]) * u); return { id: `peril-${n + 1}`, chase, kind, side, ask: kind === 'spring' ? 'dodge' as const : 'jump' as const, secs: 1.05, damage: 34, zone: zone(at[0], at[1] + 1.5, at[2], 13, 5, 3) }; }),
   strikes: [
     { id: 'eye1', what: 'weight', beast: true, lead: 0.95, every: 1.6, warn: 0.95, radius: 1.8, damage: 14, zone: zone(10.5, 14.5, -201, 11, 4, 9) },
     { id: 'eye2', what: 'weight', beast: true, every: 1.1, warn: 0.95, radius: 1.8, damage: 14, zone: zone(21.6, 14.5, -196, 9.6, 4, 12) },

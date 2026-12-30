@@ -111,6 +111,8 @@ export interface Strikes {
   /** What comes down: fire out of the sky unless it says `weight`, a body or a stone, which raises dust and no light; `shaft`, arrows. */
   what?: 'fire' | 'weight' | 'shaft'; id: string; every: number; warn: number; radius: number; damage: number; zone: Zone; /** It strikes the many under its mark as well as him. */ all?: boolean; /** It is aimed at one of the many, not at him. */ hunts?: boolean;
   /** How many seconds ahead of him it is aimed, as he runs now. Default 0.5, which misses whoever keeps running; as long as `warn`, it meets him, and he must turn or go through it. */ lead?: number; /** It is the spring of a beast, which snarls as it leaves the ground, and not of a stone. */ beast?: true }
+/** Something that comes at him once while the chase `chase` is on and he runs into `zone`: `spring`, she leaps at his back; `trunk`, she brings a tree down across him. `secs` after that it lands on him, unless in the last breath of it he does what is asked. See src/sim/perils.ts. */
+export interface Peril { id: string; chase: string; zone: Zone; kind: 'spring' | 'trunk'; ask: 'dodge' | 'jump'; secs: number; damage: number; /** From which side of him, -1 or 1. */ side: number }
 /** What a place teaches of fighting, and on whom: while one of the group `foes` is awake only these lessons are given, as often as it takes. See src/teach/lessons.ts. */
 export interface Teaching { foes: string; only: string[] }
 
@@ -121,7 +123,7 @@ export type Rank = 'common' | 'elite';
 export type Lost = 'head' | 'armL' | 'armR' | 'legL' | 'legR' | 'half';
 
 export type Action =
-  | { do: 'cutscene'; id: string } | { do: 'checkpoint' } | { do: 'objective'; text: string }
+  | { do: 'cutscene'; id: string } /** A scene that is only heard, while he goes on walking. */ | { do: 'talk'; id: string } | { do: 'checkpoint' } | { do: 'objective'; text: string }
   | { do: 'hint'; text: string } | { do: 'spawn'; group: string } | { do: 'strikes'; id: string; on: boolean }
   | { do: 'next'; level: string } | { do: 'heal' }
   /** Takes the player off their feet in a long fall to `to`, as a leap of faith does. */
@@ -157,7 +159,7 @@ export interface Level {
   id: string; title: string; canto: string; mood: Mood; /** A place to learn in: grace comes back by itself, and nobody dies of it. */ yard?: boolean; /** What its umbrae, hounds and archers are unless they say otherwise. Default 'elite'. */ foes?: Rank; /** Fought by a crowd that keeps coming. */ horde?: HordeSpec; /** Men he has killed here may come back for him. See docs/RIVALS.md. */ rivals?: RivalSpec; /** Its umbrae take up the fire, water, ice and stone that lie about, as Dante does, and throw them at him. */ turners?: boolean; /** Someone sent from Heaven walks through this fight, once. See arsenal/sent.ts. */ sent?: Passage;
   spawn: V3; yaw: number; killY: number; ire: boolean;
   /** Here a jump in the air does something: a second leap, a run along or up a wall, and a longer spring up a climb (sim/soar.ts). Only where nothing breaks if he gets 5 m up. */ soar?: boolean;
-  solids: Solid[]; props: Prop[]; winds: Wind[]; leaps: Leap[]; strikes: Strikes[];
+  solids: Solid[]; props: Prop[]; winds: Wind[]; leaps: Leap[]; strikes: Strikes[]; perils?: Peril[];
   enemies: EnemySpawn[]; triggers: Trigger[]; route: RoutePoint[];
   /** Where Dante's hand can take fire, water, ice and stone from. */ springs?: Spring[];
   /** Water that runs, and can be dammed with stones or ice. */ water?: Brook[];
@@ -231,9 +233,9 @@ export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent
   | { t: 'streak'; n: number; tier: number; was: number } | { t: 'roar' } /* The many: a side of them rushes in; one leaps; some lose heart. */ | { t: 'surge'; n: number } | { t: 'pounce'; by: string; to: V3; secs: number } | { t: 'rout'; by: string }
   | { t: 'warn'; r: number; dur: number; beast?: true } | { t: 'strike'; r: number; what?: 'fire' | 'weight' | 'shaft' }
   | { t: 'matter'; m: MatterEvent }
-  | { t: 'cutscene'; id: string } | { t: 'objective' | 'hint'; text: string } | { t: 'next'; level: string }
+  | { t: 'cutscene' | 'talk'; id: string } | { t: 'objective' | 'hint'; text: string } | { t: 'next'; level: string }
   | { t: 'ending'; id: string } | { t: 'verb'; verb: Verb; on: boolean } | { t: 'switch'; id: string; on: boolean }
-  | { t: 'hazard'; id: string; phase: HazardPhase } | { t: 'crumble'; id: string; gone: boolean }
+  | { t: 'hazard'; id: string; phase: HazardPhase } | { t: 'crumble'; id: string; gone: boolean } | { t: 'peril'; id: string; kind: Peril['kind']; phase: 'start' | 'clear' | 'hit' }
   | { t: 'siege'; id: string; phase: 'start' | 'wave' | 'over' } | { t: 'chase'; id: string; phase: 'start' | 'caught' | 'escaped' });
 export type HazardPhase = 'rest' | 'warn' | 'on';
 export type DeathCause = '' | 'fall' | 'blow' | 'crush' | 'burn' | 'mire' | 'caught' | 'gaze' | 'script';

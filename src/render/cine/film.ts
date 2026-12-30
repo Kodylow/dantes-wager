@@ -40,7 +40,7 @@ export const travel = (u: number) => lerp(u, u * u * u * (u * (u * 6 - 15) + 10)
 /** Words a second that can be read, or heard, without hurry, and the breath left after them. */
 const PACE = { words: 2.9, breath: 0.9 };
 /** A shot lasts as long as its author said, or as long as its line needs if that is longer. */
-export const shotLength = (s: Shot) => s.line ? Math.max(s.dur, s.line.text.trim().split(/\s+/).length / PACE.words + PACE.breath) : s.dur;
+export const shotLength = (s: Shot) => s.line && !s.runs ? Math.max(s.dur, s.line.text.trim().split(/\s+/).length / PACE.words + PACE.breath) : s.dur;
 export const sceneLength = (s: Scene) => s.shots.reduce((n, x) => n + shotLength(x), 0);
 
 export interface Frame { eye: V3; look: V3 }
