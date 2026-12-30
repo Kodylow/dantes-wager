@@ -48,8 +48,12 @@ function dress(m: MeshStandardNodeMaterial, L: Look, c: Texture, n: Texture, liv
   const iron = L === LOOKS.iron, shape = wear(), use = worn(base, rough, float(L.metal ?? 0), { mark: mix(one.a, other.a, patch.mul(0.85)), slow: slow.add(0.5), metal: iron, rubbed: L.metal && !iron ? 0.35 : 0.75, shape: { x: shape.x, y: shape.y } }), fine = scratches(uv()); base = use.base; rough = use.rough.add(fine.rough.mul(iron ? 0.25 : 0.1)); slope = slope.add(fine.slope.mul(iron || L.metal ? 0.5 : 0.18));
   if (L.wet) {
     const run = mx_fractal_noise_float(w.mul(vec3(0.42, 0.035, 0.42)), 3), lie = mx_fractal_noise_float(w.mul(vec3(0.16, 0.3, 0.16)).add(7), 3), damp = mix(smoothstep(-0.02, 0.32, run), smoothstep(0, 0.3, lie), smoothstep(0.5, 0.85, up)).mul(L.wet).toVar();
-    const flat = smoothstep(0.8, 0.95, up).mul(smoothstep(0.55, 1, damp)); base = base.mul(mix(1, 0.52, damp)); rough = mix(rough, rough.mul(0.5), damp); rough = mix(rough, 0.08, flat); slope = slope.mul(mix(1, 0.15, flat));
+    const flat = smoothstep(0.8, 0.95, up).mul(smoothstep(0.55, 1, damp)); base = base.mul(mix(1, 0.52, damp));
+    // What stands proud is already rubbed smooth. Wet as well, it would be a mirror, and single bumps would flash white: a wall never shines more than a wet stone does.
+    rough = mix(rough, max(rough.mul(0.6), 0.46), damp); rough = mix(rough, 0.08, flat); slope = slope.mul(mix(1, 0.15, flat));
   }
+  // Relief finer than a pixel cannot be seen as shape, so it is seen as dullness instead of as sparks (after Kaplanyan 2016).
+  const bend = dot(T.dFdx(slope), T.dFdx(slope)).add(dot(T.dFdy(slope), T.dFdy(slope))), dull = bend.mul(0.5).min(0.18); rough = rough.pow(4).add(dull).sqrt().sqrt();
   m.colorNode = base; m.normalNode = normalMap(vec3(slope, sqrt(float(1).sub(dot(slope, slope).min(0.95)))).normalize().mul(0.5).add(0.5)); m.roughnessNode = clamp(rough, 0.06, 1); m.metalnessNode = use.metal;
   // Baked light: cold with its own blueness, warm with a slow breath in it.
   const beat = sin(time.mul(7.3).add(w.x.mul(0.05))).mul(0.04).add(sin(time.mul(3.1).add(w.z.mul(0.05))).mul(0.05)).add(1), b = B.b.mul(B.b), chill = vec3(float(1).sub(b).mul(0.44), float(1).sub(b).mul(0.56), b).mul(3).mul(cold).mul(COLD), glow = vec3(1, 0.4, 0.11).mul(fire).mul(2.1 * FIRE).mul(beat), sum = chill.add(glow).mul(use.open);
@@ -57,7 +61,10 @@ function dress(m: MeshStandardNodeMaterial, L: Look, c: Texture, n: Texture, liv
   // Struck coin answers a fire with sparks: a few faces at a time, changing as you move.
   if (L.metal && L.scale === 2) { const g = nr.xy.mul(2).sub(1), V = T.normalize(T.cameraPosition.sub(w)), spark = max(0, dot(T.normalize(vec3(g.x.mul(1.6), 1, g.y.mul(1.6))), T.normalize(V.add(vec3(0.3, 0.9, 0.2))))).pow(60); own = own.add(base.mul(sum).mul(spark).mul(9)); }
   m.emissiveNode = own; m.aoNode = clamp(luminance(sum).mul(1.8), 0.04, 0.8); m.lightsNode = lights(live); m.shadowSide = DoubleSide;
-  const off = length(cross(w.sub(me), key)), far = smoothstep(26, 33, off), baked = B.g.mul(B.g); m.receivedShadowNode = T.Fn(([s]: N[]) => mix(s, baked, far)); m.needsUpdate = true;
+  const off = length(cross(w.sub(me), key)), far = smoothstep(26, 33, off), baked = B.g.mul(B.g);
+  // A wall that the light only grazes, or that turns its back, may not catch it on the bumps of its scan: they would stand in the wall's own shade.
+  // Nor may the live shadows, which the cliffs do not cast, let light in where the baked ones have none.
+  const faces = smoothstep(0.02, 0.3, dot(normalWorldGeometry, key)); m.receivedShadowNode = T.Fn(([s]: N[]) => mix(s.mul(smoothstep(0.01, 0.2, baked)), baked, far).mul(faces)); m.needsUpdate = true;
 }
 
 const on2 = (t: Texture, p: N) => [p.zy, p.xz, p.xy].map(q => texture(t, q));
