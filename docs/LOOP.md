@@ -16,7 +16,7 @@ Kody, 2026-12-29: a game without a loop is a tech demo. This page says what keep
 Dante the Warrior fights, Dante the Poet meets them, Dante the Teacher understands. Each has three deeds in every canto, and each deed is worth a ninth of the canto's lines (`src/sim/book/deeds.ts`). A part of a deed pays its share, so a bad visit still writes something. Nothing written is ever lost, by dying, by leaving or by spending.
 - **Warrior**: the first can be had by whoever gets through. The others ask for skill: running without a wound, many ways to kill, a streak.
 - **Poet**: reach the end; meet everyone on the road; find those off it.
-- **Teacher**: hear everyone out without skipping; answer what each canto asks (`src/teach/`, paid by `game.book.learn(canto)`, once for each canto); let the beaten go. Two rules: nothing in a fight stops for a lesson, and a question has one try a visit, so guessing does not pay. The questions are offered at the end of a canto and in the book, and can be left at any point.
+- **Teacher**: be there for every scene (one that is skipped counts the same: Kody asked for scenes that can be skipped freely); answer what each canto asks (`src/teach/`, paid by `game.book.learn(canto)`, once for each canto); let the beaten go. Two rules: nothing in a fight stops for a lesson, and a question has one try a visit, so guessing does not pay. The questions are offered at the end of a canto and in the book, and can be left at any point.
 
 ## Lines
 - **Source**: deeds only, so nothing can be farmed without end. **Sink**: gifts, and techniques of the three weapons (`src/sim/warrior/arts.ts`). A weapon teaches only once he has won it, one technique at a time; what is learned is always his, while gifts have to be worn.

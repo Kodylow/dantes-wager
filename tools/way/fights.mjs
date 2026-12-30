@@ -7,6 +7,8 @@ const { page: p, errors, load, close } = await openGame({ port: +opt('port', 539
 let bad = 0;
 for (const level of levels) {
   if (!await load(level)) continue;
+  // The first frames are drawn before anyone moves: that is when each drawn body is told whose it is.
+  await p.evaluate(async () => { for (let k = 0; k < 4; k++) { window.__g.frame(1 / 60); await new Promise(requestAnimationFrame); } });
   await p.evaluate(() => { const g = window.__g, { hud } = window.__ui; hud.cards = true; hud.cover(false); hud.subtitle(null); window.__fought = 0; g.ff(0); window.__bot2 = g.bot; });
   for (let shot = 0; shot < +opt('shots', 3); shot++) {
     const at = await p.evaluate(([secs, shot]) => {

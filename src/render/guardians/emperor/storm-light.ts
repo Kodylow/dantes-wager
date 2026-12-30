@@ -26,7 +26,7 @@ const HOURS: Record<string, Hour> = {
   descent: { beam: 0.35, fog: [0.008, 0.02, 0.036, 0.011], key: 0x8cc4ff, sun: 2, dir: [0.55, 0.62, 0.5], fill: 0x1f3a5c, much: 1, rim: 0xa4e0ff, edge: 3, lamp: 0xe4ecff, glow: 3.2, gold: 0 },
   turn: { beam: 0.2, fog: [0.012, 0.028, 0.052, 0.006], key: 0xa4ccff, sun: 1, dir: [0.3, 0.8, 0.5], fill: 0x2a4468, much: 1.05, rim: 0xc4e6ff, edge: 3, lamp: 0xe4ecff, glow: 3.6, gold: 0 },
   sphere: { beam: 0.16, fog: [0.011, 0.024, 0.042, 0.0072], key: 0xb4d2f6, sun: 2.3, dir: [0.34, 0.86, -0.38], fill: 0x27405f, much: 1, rim: 0xd2ecff, edge: 3.6, lamp: 0xffd2b0, glow: 4.6, gold: 0 },
-  rise: { beam: 0.3, fog: [0.009, 0.022, 0.042, 0.0085], key: 0xa8d0ff, sun: 1.5, dir: [0.12, 0.98, 0.1], fill: 0x2c4a72, much: 1.05, rim: 0xd2ecff, edge: 3, lamp: 0xffd2b0, glow: 8, gold: 0 },
+  rise: { beam: 0.3, fog: [0.009, 0.022, 0.042, 0.0085], key: 0xa8d0ff, sun: 1.5, dir: [0.12, 0.98, 0.1], fill: 0x2c4a72, much: 1.05, rim: 0xd2ecff, edge: 1.6, lamp: 0xffd2b0, glow: 4.5, gold: 0 },
   won: { beam: 0.12, fog: [0.02, 0.045, 0.088, 0.0016], key: 0xb8d2ff, sun: 2.2, dir: [-0.5, 0.5, 0.6], fill: 0x31486c, much: 1.05, rim: 0xe4f0ff, edge: 1.8, lamp: 0xc4d6f4, glow: 0.28, gold: 0 },
 };
 export function hourOf(g: Emperor): string {
