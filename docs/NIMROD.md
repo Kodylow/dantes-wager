@@ -46,10 +46,13 @@ Events (`GuardianEvent.what`) are every `h.cue(...)` in the rules, plus `<ride>-
 - The head and the horn are grown (`tools/assets/nimrod-grown.py`, `pack.sh`; `GROWN` in `body-head.ts`): one closed skin of 64,000 triangles with a jaw that opens, and it hangs on the bones of the king. Ephialtes' head is `nimrod-brother.glb`.
 
 ## Ephialtes, and what Hell mends
-- He stands in the fog beside the court at `N.brother`, five turns of chain round him, and never gets an arm free (31.85-108). `K.shake`: when he shakes himself (`g.shake`, cues `shake` and `rubble`) stones of the rim come down on marked places 1.8 s later. Picture: `brother.ts`.
+- He stands in the fog beside the court at `N.brother`, five turns of chain round him, and never gets an arm free (31.85-108). `K.shake`: when he shakes himself (`g.shake`, cues `shake` and `rubble`) stones of the rim come down on marked places 2.6 s later. Picture: `brother.ts`.
 - The floors the tower broke through close again behind it, flag by flag, while Dante climbs (`heals()`, cue `flag-closes`).
 
 ## The lens
 - On the crown it stands over Dante's shoulder on the open side of his stone, and the king hauls himself up to look (`K.horn.heave`, `K.horn.lean`).
 - In hunt and heaven the hint carries `keep`, so that with his back against a shaft the play camera goes up and round. Beside a fist, `hidden()` looks for a stone, a shaft or an arm in the way and the lens goes round it.
-- Still weak: a hand pinned out on the margin, between the two stones and a thicket of shafts, can hide Dante for a second or two.
+- A pinned hand is a wall three metres high (`lain`): Dante fights beside it, never inside the drawn stone. `lens.ts` (`hidden`, `clear`) looks for the nearest side from which neither hand, shaft nor stone covers him. `seen.test.ts` plays six fights through the real `Rail`: his breast is out of the picture at most 2% of any phase and never longer than 0.4 s.
+- What crushes: the first blast of the horn, the rubble of the rim and the shafts that come down kill his own labourers round about (`h.crush`). The weak bot dies 0.76 times on average over 120 seeds.
+- The left horn of his crown breaks off at `g.ruin` 0.8, when the fire has cleared, and tumbles down the heap (`snap.ts`: it cuts the grown head at load, both skins of it, and closes the break; no second mesh).
+- The torn strap (`belt.ts`) is a chain of links: air beats it in flight, it folds on the ground when he stands.
