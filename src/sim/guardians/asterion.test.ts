@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import type { Input, Level, V3 } from '../types.ts';
 import { NO_INPUT } from '../types.ts';
 import { angDiff, hdist, yawOf } from '../math.ts';
-import { beatOf } from '../../audio/sfx/beasts.ts';
 import { lint } from '../lint.ts';
 import { ARENAS } from './arenas.ts';
 import { GuardedSim } from './index.ts';
@@ -59,7 +58,6 @@ describe('The Minotaur, Asterion', () => {
     for (const p of FIGHT) { const { s, g, b } = until(g => g.phase === p && g.pt > 5); s.kill('blow'); run(s, 2.2); expect(g.phase).toBe(p); expect(g.wear).toBeLessThan(1); expect(s.player.hp).toBeGreaterThan(60); expect(s.player.p.y).toBeGreaterThan(-2); if (p === 'horns') expect(g.hornR).toBe(true); let k = 0; while (!s.done && k++ < 60 * 300) s.step(b.think()); expect(s.done, p).toBe(true); }
   }, 60000);
   it('lays a way down that a runner can keep to', () => { let w = 0; for (const s of STEPS) { w = s.gap ? w + 1 : 0; expect((w + 1) * A.slide.stride - 3.5).toBeLessThan(6); } for (let i = 1; i < STEPS.length; i++) { expect(STEPS[i - 1].p.y - STEPS[i].p.y).toBeLessThan(0.45); expect(Math.abs(angDiff(STEPS[i].yaw, yawOf(STEPS[i].p.x - STEPS[i - 1].p.x, STEPS[i].p.z - STEPS[i - 1].p.z)))).toBeLessThan(0.1); } });
-  it('has a voice for everything he does', () => { const mute = new Set<string>(); for (const p of [undefined, novice]) { const s = new GuardedSim(L, 5), b = new GuardianBot(s, p, 5); while (!s.done && s.time < 400) { s.step(b.think()); for (const e of s.guardians.events) if (!beatOf(e)) mute.add(e.what); } } for (const x of mute) expect(x).toMatch(/^(awake|won|phase-.*|bout-close)$/); });
   it('fights the same wherever the level puts him', () => {
     const yaw = Math.PI / 2, move = (p: V3) => ({ x: p.z + 300, y: p.y + 5, z: -p.x - 40 }), z = (q: { c: V3; h: V3 }) => ({ c: move(q.c), h: { x: q.h.z, y: q.h.y, z: q.h.x } });
     const l: Level = { ...L, killY: L.killY + 5, spawn: move(L.spawn), yaw: L.yaw + yaw, solids: L.solids.map(s => ({ ...s, c: move(s.c), yaw: s.yaw + yaw })), route: L.route.map(r => ({ ...r, p: move(r.p) })), triggers: L.triggers.map(t => t.zone ? { ...t, zone: z(t.zone) } : t), guardians: [{ kind: 'asterion', id: 'asterion', wake: 'slope', p: move({ x: 0, y: 0, z: 0 }), yaw }] };

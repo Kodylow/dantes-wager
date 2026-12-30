@@ -1,11 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { V3 } from '../../types.ts';
-import { ARENAS } from '../arenas.ts';
-import { GuardedSim } from '../index.ts';
-import type { CameraHint } from '../types.ts';
-import { GuardianBot } from '../trial.ts';
-import type { Emperor } from '../emperor.ts';
-import { Rail } from '../../../render/camera.ts';
+import type { V3 } from '../../src/sim/types.ts';
+import { ARENAS } from '../../src/sim/guardians/arenas.ts';
+import { GuardedSim } from '../../src/sim/guardians/index.ts';
+import type { CameraHint } from '../../src/sim/guardians/types.ts';
+import { GuardianBot } from '../../src/sim/guardians/trial.ts';
+import type { Emperor } from '../../src/sim/guardians/emperor.ts';
+import { Rail } from '../../src/render/camera.ts';
 
 interface Look { t: number; phase: string; ride: string; step: string; d: V3; shot: NonNullable<CameraHint['shot']> }
 const len = (a: V3, b: V3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z), unit = (a: V3, b: V3) => { const l = len(a, b) || 1; return { x: (b.x - a.x) / l, y: (b.y - a.y) / l, z: (b.z - a.z) / l }; };

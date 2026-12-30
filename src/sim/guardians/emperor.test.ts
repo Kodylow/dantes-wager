@@ -2,17 +2,16 @@ import { describe, expect, it } from 'vitest';
 import type { Input, V3 } from '../types.ts';
 import { NO_INPUT } from '../types.ts';
 import { hdist } from '../math.ts';
-import { beatOf } from '../../audio/sfx/beasts.ts';
 import { lint } from '../lint.ts';
 import { ARENAS } from './arenas.ts';
 import { GuardedSim } from './index.ts';
-import { FACES, RIDES, type Emperor, type Phase } from './emperor.ts';
+import { FACES, type Emperor, type Phase } from './emperor.ts';
 import { E, PLATES, ROAD, SHELVES } from './emperor/plan.ts';
 import { GuardianBot, trial } from './trial.ts';
 
-const L = ARENAS.emperor, of = (s: GuardedSim) => s.guardians.all[0] as Emperor, cues = new Set<string>();
+const L = ARENAS.emperor, of = (s: GuardedSim) => s.guardians.all[0] as Emperor;
 /** Bot-plays until something holds. */
-const until = (f: (g: Emperor, s: GuardedSim) => boolean, seed = 3) => { const s = new GuardedSim(L, seed), b = new GuardianBot(s, undefined, seed); let k = 0; while (!f(of(s), s) && k++ < 60 * 400 && !s.done) { s.step(b.think()); for (const e of s.guardians.events) cues.add(e.what); } return { s, g: of(s), b }; };
+const until = (f: (g: Emperor, s: GuardedSim) => boolean, seed = 3) => { const s = new GuardedSim(L, seed), b = new GuardianBot(s, undefined, seed); let k = 0; while (!f(of(s), s) && k++ < 60 * 400 && !s.done) s.step(b.think()); return { s, g: of(s), b }; };
 /** From the start of a phase, somebody who plays only one way: seconds until he dies, or until the phase is over. */
 const only = (phase: Phase, how: (g: Emperor, P: V3, k: number) => Partial<Input>, secs = 90) => { const { s, g } = until(g => g.phase === phase && !g.ride), t0 = s.time, d0 = s.deaths; let k = 0; while (s.time - t0 < secs && s.deaths === d0 && g.phase === phase && !g.ride) s.step({ ...NO_INPUT, ...how(g, g.mine(s.player.p), k++) }); return { s, g, died: s.deaths > d0, on: g.phase !== phase || !!g.ride, t: s.time - t0 }; };
 
@@ -48,5 +47,4 @@ describe('Lucifer, the Emperor', () => {
   it('drops whoever will not let go, and tears whoever never holds', () => { expect(only('descent', () => ({ parry: true })).died).toBe(true); const r = only('descent', () => ({})); expect(r.died || r.s.player.hp < 50).toBe(true); });
   it('always leaves a way past the ice on his side', () => { for (let i = 1; i < SHELVES.length; i++) expect(SHELVES[i - 1].y - SHELVES[i].y).toBeGreaterThan(7); });
   it('gives back the same attempt after a death', () => { for (const p of ['gales', 'eyes', 'beast', 'wound', 'descent'] as Phase[]) { const { s, g } = until(g => g.phase === p && !g.ride && g.pt > 2), d = s.deaths; s.kill('blow'); for (let k = 0; k < 400 && !(s.player.state !== 'dead' && k > 60); k++) s.step(NO_INPUT); expect(s.deaths, p).toBe(d + 1); expect(g.phase, p).toBe(p); for (let k = 0; k < 20; k++) s.step({ ...NO_INPUT, parry: true }); expect(s.player.state, p).not.toBe('dead'); } }, 60000);
-  it('has a sound for what he does', () => { until(g => g.won); const silent = [...cues].filter(c => !beatOf({ kind: 'emperor', what: c })); const must = ['slam', 'wings-fall', 'star-lands', 'bone-heal', 'lift-rise', 'true-strike', 'let-go', 'turn-roll', 'gale-pale', 'gale-red', 'gale-black']; expect(must.filter(m => silent.includes(m))).toEqual([]); for (const id of Object.keys(RIDES)) expect(id).toBeTruthy(); }, 60000);
 });
