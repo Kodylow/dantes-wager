@@ -2,7 +2,7 @@ import type { CastMove } from '../arsenal/types.ts';
 import type { Hit } from '../combat/moves.ts';
 
 /** What each circle has that no other has. See docs/CIRCLES.md. */
-export type BreedId = 'carried' | 'clasped' | 'hurler' | 'claw' | 'harpy' | 'entombed' | 'seer' | 'schicchi' | 'myrrha';
+export type BreedId = 'carried' | 'clasped' | 'hurler' | 'claw' | 'harpy' | 'entombed' | 'seer' | 'schicchi' | 'myrrha' | 'roller';
 const hit = (from: number, to: number, way: Hit['way'], dmg: number, poise: number, react: Hit['react'], push: number, stop: number, reach: number, arc: number): Hit => ({ from, to, way, dmg, poise, react, push, stop, reach, arc });
 const still = { from: 0, to: 0, m: 0 }, own = { near: 0, far: 0, go: still, warp: 0, weight: 0 };
 /** Weight 0: the ring on the ground never picks these. The breed begins them itself and moves the body through them. */
@@ -37,6 +37,8 @@ export const BREED_MOVES: Record<BreedId, Record<string, CastMove>> = {
     /** Dante is within arm's length and so not to be seen: he strikes all about him, slowly. */
     grope: { ...own, tell: 'red', dur: 2.1, hits: [hit(0.98, 1.1, 'round', 18, 50, 'down', 3, 6, 2.4, Math.PI)], track: 0, open: 1.2 },
   },
+  /** His chest to it, two steps back, and then all of him behind it. It has left his hands when it strikes. */
+  roller: { shove: { ...own, tell: 'white', dur: 2.7, hits: [hit(1.36, 1.6, 'thrust', 32, 45, 'down', 4, 8, 1.6, 0.6)], track: 0.85, open: 1.7 } },
   hurler: { heave: { ...own, tell: 'white', dur: 2.2, hits: [], track: 1.1, open: 1.3 } },
 };
 export const BREED = {
@@ -53,6 +55,8 @@ export const BREED = {
   seer: { near: 3.8, step: 9, every: [1.1, 2] },
   /** The mad of the tenth ditch. `v`, `rush`: metres a second at a run, and at most as they bite. `turn`: how fast they come about. `by`, `wide`: how long and how far they go on past him. `from`, `to`: from how far they begin to bite. `every`: seconds between two bites, whoever's. `dazed`: after a wall. `hold`, `drags`: how long he has him by the neck, and how fast. `sheds`: how much of her life she loses before she is another; `lone`: how long she goes about without the other two; `ring`: where they stand up again. */
   mad: { hp: 230, v: 8.2, rush: 11, turn: 3, by: 0.85, wide: 10, from: 4.2, to: 8, every: [1.1, 1.9], dazed: 1.7, hold: 0.55, drags: 7, sheds: 56, lone: 4, ring: 8.5 },
+  /** The hoarders. `r`: of the weight. `v`, `turn`: how he comes with it before him; `run`: how he goes after it. `from`, `to`: metres from which he sends it; `stand`: how far he draws back first; `loose`: when it leaves him; `speed`: least and most, `drag`: what the floor takes of it, `harm`: slower than this it hurts nobody. `cover`: how far to each side it hides him. `reach`, `aim`: how near a blow of Dante's sends it, and how far round he may look; `back`: how fast. `foot`, `spring`, `leap`: over the top. `dmg`, `own`, `poise`, `flat`: what it does to others, to him, and how long he lies open. `hurt`, `guard`: what it does to Dante. `fists`: seconds he fights without it; `tires`: how long he tries to come at it. `apart`, `stun`: two that send theirs from two sides. `sways`: how long a strong blow upon it stops him; `shoves`, `off`: how long and how fast he puts Dante off with it after that. */
+  roller: { r: 0.8, v: 2.3, turn: 1.5, run: 5, from: 2.2, to: 9, stand: 4.4, every: [2.2, 3.4], loose: 1.05, speed: [6, 16], drag: 4.5, harm: 3, cover: 1.15, reach: 1.9, aim: 0.75, back: 13, foot: 0.3, spring: 6.6, leap: 6, dmg: 70, own: 62, poise: 120, flat: 2.6, hurt: 30, guard: 40, round: 3, fists: 3.5, tires: 6, apart: 1.9, stun: 2.4, sways: 0.5, shoves: 0.22, off: 7.5 },
   hurler: { /** So much longer between two dives while the giant is about: he is enough to watch. */ awe: 1.3, every: [4.2, 6], near: 5, far: 24, reach: 16, take: 0.4, loose: 1.15 },
   /** What the storm does to a body thrown up into it: taken after so many metres. */
   storm: { side: 0.8, up: 0.95, top: 12, take: 8 },

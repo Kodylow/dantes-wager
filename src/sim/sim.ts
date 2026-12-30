@@ -743,7 +743,7 @@ export class Sim {
       if (a.t > T.arrow.life || this.world.ray(a.p, to) < 1) return false;
       const near = (q: V3, r: number = T.arrow.r) => { const ex = to.x - a.p.x, ez = to.z - a.p.z, u = clamp(((q.x - a.p.x) * ex + (q.z - a.p.z) * ez) / (ex * ex + ez * ez || 1), 0, 1), y = a.p.y + (to.y - a.p.y) * u; return Math.hypot(a.p.x + ex * u - q.x, a.p.z + ez * u - q.z) < r && y > q.y - 0.1 && y < q.y + T.height; };
       if (a.returned) {
-        const e = this.fight.live().find(o => near(o.p)); a.p = to; if (!e || this.breeds.seers.foresees(e, a.vel.x, a.vel.z) || this.breeds.mad.burst(e)) return true; if (this.rivals.catches(e)) { const x = P.p.x - to.x, y = P.p.y + 1.1 - to.y, z = P.p.z - to.z, k = T.arrow.speed / (Math.hypot(x, y, z) || 1); a.returned = false; a.t = 0; a.vel = v(x * k, y * k, z * k); a.from = { ...e.p }; a.shooter = e.id; return true; }
+        const e = this.fight.live().find(o => near(o.p)); a.p = to; if (this.breeds.rolls.stops(to)) return false; if (!e || this.breeds.seers.foresees(e, a.vel.x, a.vel.z) || this.breeds.mad.burst(e)) return true; if (this.rivals.catches(e)) { const x = P.p.x - to.x, y = P.p.y + 1.1 - to.y, z = P.p.z - to.z, k = T.arrow.speed / (Math.hypot(x, y, z) || 1); a.returned = false; a.t = 0; a.vel = v(x * k, y * k, z * k); a.from = { ...e.p }; a.shooter = e.id; return true; }
         const dmg = Math.min(e.hp, T.arrow.returned); e.hp -= dmg; e.seen = 1; if (e.hp <= 0) this.fight.slay(e, 'arrow', dmg); else { this.emit({ t: 'hit', p: { ...e.p }, target: e.id, heavy: true, move: 'arrow', dmg }); e.act = null; e.state = 'stagger'; e.t = T.stagger; } return false;
       }
       const hit = near(P.p, T.arrowR); a.p = to; if (!hit || P.state === 'dead' || P.state === 'move' || P.state === 'dive' || P.state === 'finish' || P.state === 'ask' && P.ask?.id === 'wrath' || P.state === 'dodge' && P.t > T.iFrom && P.t < this.dodgeTo || this.dashing) return true;
@@ -799,7 +799,7 @@ export class Sim {
       if (this.groupCleared(e.spawn.group) || this.level.horde?.group === e.spawn.group && e.state === 'dead') return e;
       const n = this.freshEnemy(e.spawn); if (e.spawn.dormant && this.woken.has(e.spawn.group)) { n.state = 'chase'; n.seen = 1; } return n; // a group once called is still coming
     });
-    this.breeds.tombs.reset();
+    this.breeds.tombs.reset(); this.breeds.rolls.reset();
     this.sieges.forEach((x, i) => { [x.t, x.wave] = s.sieges[i]; x.on = this.isOn(x.id); x.next = 1.5; });
     for (const c of this.chases) { c.on = this.isOn(c.id); if (c.on) this.hunt(c); }
     this.ground.load(s.ground); this.matter.load(s.matter); this.burn(false); this.at('respawn');

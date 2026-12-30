@@ -232,6 +232,11 @@ export class Bot {
     const s = this.sim, P = s.player; if (P.state !== 'ground' && P.state !== 'attack') return;
     // A head that is on its way to him is met as an arrow is, or got out of the way of.
     const e = s.rivals.here, B = e?.rival, H = B?.sent ? B.head : null; if (e && B && H) { const d = hdist(H.p, P.p), sp = Math.hypot(H.v.x, H.v.z) || 1, t = (d - 0.9) / sp, comes = (H.v.x * (P.p.x - H.p.x) + H.v.z * (P.p.z - H.p.z)) / (sp * d || 1) > 0.85, red = B.moves[B.sent!.move]?.tell === 'red'; if (comes && t < (red ? 0.2 : 0.13) && this.will(`head${e.id}${B.r.met}${B.passed}`)) { if (!red && s.can('parry') && P.wrath <= 0) inp.parry = this.n % 2 === 0; else { inp.attack = inp.heavy = false; inp.dodge = this.n % 2 === 0; inp.mx = -H.v.z / sp; inp.mz = H.v.x / sp; } } }
+    // A weight that rolls at him goes back where it came from, or he is out of its way.
+    for (const w of s.breeds.rolls.all) {
+      if (w.mode !== 'loose' || w.by !== 'foe') continue; const d = hdist(w.p, P.p), sp = Math.hypot(w.v.x, w.v.z), t = (d - w.r - T.radius) / (sp || 1); if (sp < 3 || t > 0.13 || t < 0 || Math.abs(w.p.y - P.p.y) > 1.5 || (w.v.x * (P.p.x - w.p.x) + w.v.z * (P.p.z - w.p.z)) / (sp * d || 1) < 0.8) continue;
+      if (!this.will(`${w.id} ${Math.round((s.time - w.t) * 4)}`)) continue; inp.attack = inp.heavy = false; if (s.can('parry') && P.wrath <= 0) inp.parry = this.n % 2 === 0; else { inp.dodge = this.n % 2 === 0; inp.mx = -w.v.z / sp; inp.mz = w.v.x / sp; }
+    }
     for (const a of s.arrows) {
       if (a.returned) continue; const d = hdist(a.p, P.p), sp = Math.hypot(a.vel.x, a.vel.z), t = (d - T.arrow.r) / sp; if (t > 0.13 || (a.vel.x * (P.p.x - a.p.x) + a.vel.z * (P.p.z - a.p.z)) / (sp * d || 1) < 0.9) continue;
       if (!this.will('arrow' + a.id)) continue; if (s.can('parry') && P.wrath <= 0) inp.parry = this.n % 2 === 0; else inp.dodge = this.n % 2 === 0;
@@ -304,6 +309,8 @@ export class Bot {
     // Under the ledge he stands on: go on over the edge and drop to it.
     if (tgt.state !== 'launch' && tgt.p.y < P.p.y - 1.5 && d < 2.5) { inp.mx = -Math.sin(P.yaw); inp.mz = -Math.cos(P.yaw); return; }
     if (tgt.state === 'broken' || tgt.state === 'kneel') { if (d < T.finish.range) inp.attack = tap; return; }
+    // Behind his weight nothing reaches him but the weight itself.
+    if (s.breeds.rolls.holds(tgt)) { const w = s.breeds.rolls.of(tgt)!, near = hdist(w.p, P.p); if (near < w.r + 1.7) { inp.mx = (w.p.x - P.p.x) / near; inp.mz = (w.p.z - P.p.z) / near; inp.heavy = tap && (wise || this.will(`weight ${Math.floor(s.time)}`)); } return; }
     // A brute is worth hitting only while it rests or after its charge.
     if (wise && !open(tgt) && tgt.spawn.kind === 'brute' && d < 5) { if (P.sink > 0.3) this.sway(inp); else inp.mx = inp.mz = 0; return; }
     if (d >= 3.6) return; if (d < 1.6 && P.sink < 0.3) inp.mx = inp.mz = 0; if (this.r() >= 0.4 * this.pr.aggression) return;
