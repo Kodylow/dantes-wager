@@ -266,6 +266,8 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 
 /* --- the play screen: words at the foot, nothing in the middle --------------- */
 /* All words of play stand in one place, at the foot of the picture between the life and the weapons: a hint, or a lesson of the fight, or what may be done here above them. `--u` is set by hud.ts from the height of the picture. */
+/* The key for a leap of faith: at the foot of the screen, under what he is looking down at. */
+#ui > .prompt.foot { bottom: 9%; font-size: 20px }
 #ui > :is(.status, .obj, .hint, .prompt, .ward, .held, .sin, .toll, .lesson, .saved, .gloss, .wayfinder, .arms, .slots, .timed, .ink), .rivals > * { zoom: var(--u, 1) }
 .wayfinder { --rim: 92px; top: max(16px, env(safe-area-inset-top)); right: max(18px, env(safe-area-inset-right)) }
 .gloss:not(.name) { top: 76px; left: var(--edge); translate: none; width: min(23em, 40vw); padding: 0; text-align: left; font-size: 19px; background: none } .gloss.name { top: 3% }

@@ -2,10 +2,11 @@ import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three/webgpu';
 import type { Enemy, Sim } from '../sim/sim.ts';
 import { FINISH, HERO, heroMove, type HeroMoveId, type Way } from '../sim/combat/moves.ts';
 import { ARMS } from '../sim/arsenal/weapons.ts';
-import type { SimEvent, Solid, V3 } from '../sim/types.ts';
+import type { Leap, SimEvent, Solid, V3 } from '../sim/types.ts';
 import type { World } from '../sim/world.ts';
 import type { CameraHint } from '../sim/guardians/types.ts';
 import { angDiff, clamp, fwd, inZone, lerp, yawOf } from '../sim/math.ts';
+import { offered, outward } from '../sim/offer.ts';
 import type { Shot } from '../story/types.ts';
 import { frame } from './cine/film.ts';
 import { VEIL } from './body/material.ts';
@@ -460,8 +461,11 @@ export class Rail {
       if (d > 1.5 && Math.abs(off) < 1.9) { this.turnTo(off + (hint.dist !== undefined ? this.room(p, this.yaw + off) : 0), clamp(Math.atan2(hint.look.y - p.y - C.height, d + this.len.x) * 0.7, -0.5, 0.45) - this.pitch, 1, 1, dt); return; }
     }
     if (!this.opts.autoAlign && fight === null) { this.yawV = this.pitchV = 0; return; }
+    let brink: Leap | null = null;
     if (P.state === 'dive' && P.dive) { if (this.idle > 0.2) { yaw = angDiff(P.yaw, this.yaw); wy = 1; pitch = C.pitch - this.pitch; wp = 1; } }
-    else if (P.state === 'climb' && P.climb) { if (this.idle > 0.9) { yaw = angDiff(yawOf(-P.climb.nx, -P.climb.nz), this.yaw); wy = 0.8; pitch = -0.1 - this.pitch; wp = 0.8; } }
+    else if (fight === null && P.state === 'ground' && Math.hypot(P.vel.x, P.vel.z) < 2 && (brink = offered(sim))) { // Where a leap of faith can be made he is shown what will catch him: the lens leans over with him.
+      if (this.idle > 0.3) { const o = outward(brink), far = Math.hypot(brink.to.x - p.x, brink.to.z - p.z) + this.len.x; yaw = angDiff(yawOf(o.x - p.x, o.z - p.z), this.yaw); wy = Math.abs(yaw) < 1.3 ? 0.7 : 0; pitch = clamp(Math.atan2(brink.to.y - p.y - C.head, far) + 0.18, -0.95, C.pitch) - this.pitch; wp = 1; }
+    } else if (P.state === 'climb' && P.climb) { if (this.idle > 0.9) { yaw = angDiff(yawOf(-P.climb.nx, -P.climb.nz), this.yaw); wy = 0.8; pitch = -0.1 - this.pitch; wp = 0.8; } }
     else if (fight !== null) { if (this.opts.autoAlign) { const e = this.choose(sim, p, dt); const thick = this.mass.x, over = sim.enemies.some(q => q.wing?.up && q.state !== 'dead' && Math.hypot(q.p.x - p.x, q.p.z - p.z) < 15); yaw = e ? this.slant(sim, e, p, fight) : fight;
       // Those who have gone up to mend: a glance after them when they go, and all the way while he rises.
       const nest = sim.enemies.find(q => q.wing?.up && q.wing.mode === 'nest' && q.state !== 'dead' && (P.state === 'air' || q.wing.t > 0.6 && q.wing.t < 3) && q.p.y > p.y - 2 && Math.hypot(q.p.x - p.x, q.p.z - p.z) < 18); if (nest) yaw = angDiff(yawOf(nest.p.x - p.x, nest.p.z - p.z), this.yaw);
