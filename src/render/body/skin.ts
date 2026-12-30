@@ -18,6 +18,7 @@ import { Blend } from './blend.ts';
 import { BLOW_ACTS } from './blows.ts';
 import { PRAY_ACTS } from './prayers.ts';
 import { AWE_ACTS, DIE_ACTS } from './deaths.ts';
+import { hang } from './doll.ts';
 import { EXECUTION_ACTS, EXECUTION_CUTS } from './executions/index.ts';
 import { QUICK_ACTS } from './quickcuts.ts';
 import { AIR_ACTS } from './breeds.ts';
@@ -93,7 +94,7 @@ export function when(c: Cue, m: Marks, id = c.id): number {
 }
 
 // --- look -----------------------------------------------------------------------
-const HM = new Matrix4(), HV = new Vector3();
+const HM = new Matrix4(), BM = new Matrix4(), HV = new Vector3();
 export interface SkinLook extends Look { flash?: number; /** 0 to 1: how far fire has run down inside it, from the throat to the belly. It shows between the ribs. Below 0: burnt black, by so much. */ fire?: number; /** 0 to 1: how far ice has crept over it. */ frost?: number }
 const mats = new Map<string, MeshStandardNodeMaterial>();
 let threads: DataTexture | null = null;
@@ -450,7 +451,7 @@ export class Skin {
   // --- wounds and weight ---
   readonly wounds = new Wounds(); private bare: Quaternion[] = []; private bareHips = new Vector3(); private mirror = false; private then = 0; private when = 0; /** Which of the reelings this is, in a run of them. */ private turn = 0; private warm = 0; /** Seconds since his last blow. */ private idler = 9; private heft = false; private pairs: [number, number][] | null = null;
   /** Called at each wound. `x`, `z`: which way it drives the body, in the world. */
-  hurt(x: number, z: number, way: Way, amp: number, w: Frame) { this.wounds.take(x * w.cos - z * w.sin, x * w.sin + z * w.cos, way, amp); this.turn++; }
+  hurt(x: number, z: number, way: Way, amp: number, w: Frame) { this.wounds.take(x * w.cos - z * w.sin, x * w.sin + z * w.cos, way, amp, this.id !== 'hero' && !huge(this.id)); this.turn++; }
   private ran = false;
   private pick(c: Cue) { const id = this.find(c.id); /* A blow begun at a run is the end of the run. */ if (id === 'umbra/high') { if (c.fresh) this.ran = this.pace > 2.4; if (this.ran && this.has('umbra/charge')) return 'umbra/charge'; } return id === 'brute/staggerF' && this.turn > 1 && !(this.turn & 1) && this.has('umbra/staggerF') ? 'umbra/staggerF' : id; }
   /** The pose just sampled, seen in a glass. The fingers stay as they were: the sword is still in the right hand. */
@@ -556,6 +557,15 @@ export class Skin {
     this.trod ??= [0, 0, 0, 0]; SIDES.forEach((n, i) => { const p = this.gp[this.n.get(`${n}Foot`)!]; this.trod![i * 2] = w.x + (p.x * w.cos + p.z * w.sin) * w.s; this.trod![i * 2 + 1] = w.z + (-p.x * w.sin + p.z * w.cos) * w.s; this.rose[i] = Math.max(0, p.y - this.len.ankle * 0.95) * w.s; }); if (!stands) this.afoot = false;
     this.skip ^= 1; if (far && !this.skip) return; if (this.id !== 'hero') { if (dt > 0) { const sp = Math.hypot(w.x - this.gwx, w.z - this.gwz) / dt; this.pace = sp > 30 ? 0 : this.pace + (sp - this.pace) * 0.3; } this.gwx = w.x; this.gwz = w.z; } else { const vx = live > 0 ? (w.x - this.gwx) / live : 0, vz = live > 0 ? (w.z - this.gwz) / live : 0, sp = Math.hypot(vx, vz), u = sp > 40 ? 0 : clamp((sp - 8) / 10), e = Math.exp(-live * 6); this.gwx = w.x; this.gwz = w.z; if (dt > 0) this.pace = sp > 60 ? 0 : sp; /* A rush tears at the cloak, and it goes on streaming a moment after he has stopped. */ if (sp * u > this.gale.length()) this.gale.set(-vx * u, 0, -vz * u); else this.gale.multiplyScalar(e); /* What is granted goes out from him in a ring, and takes the cloak with it. */ if (cue && cue.id in PRAY_ACTS) { const u = cue.t - cue.hits[0], was = this.asked; this.asked = u; if (u >= 0 && was < 0) { const o = cue.id.length & 1 ? 20 : -20; this.gale.set(w.sin * 24 + w.cos * o, 40, w.cos * 24 - w.sin * o); } } else this.asked = -1; wind = GUST.copy(wind).add(this.gale); } if (at) { at.x -= this.cx; at.z -= this.cz; } this.rig.update(far ? dt * 2 : dt, wind, floor); if (at) { at.x += this.cx; at.z += this.cz; }
   }
+  /** Dead, and a thing with weight: his bones hang where `at` says, and nothing recorded is shown any more. */
+  letGo(at: (i: number, out: Matrix4) => Matrix4, dt: number, wind: Vector3, floor: number) {
+    this.ups ??= this.parts.map(p => p.up); this.limp = true; this.mesh.frustumCulled = false; hang(this.parts.map(p => p.o), this.ups, at); const h = this.parts[this.n.get('RightHand')!].o, g = this.grip[1]; h.updateWorldMatrix(true, false); HM.copy(this.blade.parent!.matrixWorld).invert().multiply(h.matrixWorld).multiply(BM.compose(g.p, g.q, HV.set(1, 1, 1))).decompose(this.blade.position, this.blade.quaternion, HV); this.rig.update(dt, wind, floor);
+  }
+  private ups: number[] | null = null; private limp = false;
+  /** On his feet again. */
+  risen() { if (!this.limp) return; this.limp = false; this.mesh.frustumCulled = true; for (const p of this.parts) { p.o.position.copy(p.rest); } this.reset(); }
+  /** His bones as they are drawn, in the world, sixteen numbers each, and what they are called. */
+  bones(): { names: string[]; parents: number[]; at: Float32Array } { const at = new Float32Array(this.parts.length * 16); this.parts[0].o.updateWorldMatrix(true, true); this.parts.forEach((p, i) => p.o.matrixWorld.toArray(at, i * 16)); return { names: this.parts.map(p => p.o.name), parents: this.parts.map(p => p.up), at }; }
   /** Tells the procedural pose where this body has its feet, so that it can take them over without a slip. */
   feet(o: Pose) { for (let i = 0; i < 2; i++) { const p = this.gp[this.n.get(`${SIDES[i]}Foot`)!], f = P.foot[i]; o[f] = p.x / this.unit; o[f + 1] = 0.08; o[f + 2] = p.z / this.unit; } }
   set cast(on: boolean) { this.model.traverse(o => { if ((o as Mesh).isMesh && (o.name === 'stand-in' || o.name !== 'from-afar' && !stood(o as Mesh))) o.castShadow = on; }); }
