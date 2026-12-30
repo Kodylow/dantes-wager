@@ -8,7 +8,7 @@ for (const s of [-1, 1]) k.slab(s * 5, 6, 53, 3, 14, 8, { skin: 'none', hidden: 
 k.go('run', 0, 0, 56); k.go('run', 0, 0, 48);
 export default level(k, {
   id: 'arena-worm', title: 'Cerberus', canto: 'Canto VI', killY: -90, soar: true, spawn: at(0, 0, 58), yaw: 0,
-  mood: { sky: 0x0a0c0d, fog: 0x1a1d1c, fogDensity: 0.008, key: 0xb9c6cc, keyDir: v(-0.5, 0.62, 0.42), ambient: 0x39403f, accent: 0xc2452a, weather: 'storm', sun: 3.2 },
+  mood: { sky: 0x0a0c0d, fog: 0x1a1d1c, fogDensity: 0.0065, key: 0xb9c6cc, keyDir: v(-0.5, 0.62, 0.42), ambient: 0x39403f, accent: 0xc2452a, weather: 'storm', sun: 3.2 },
   guardians: [{ kind: 'worm', id: 'worm', wake: 'field', p: at(0, 0, 0), yaw: 0 }],
   triggers: [
     { id: 'field', zone: zone(0, 1, 42, 14, 6, 16), actions: [{ do: 'checkpoint' }] },
