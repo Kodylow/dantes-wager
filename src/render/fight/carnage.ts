@@ -42,7 +42,7 @@ export class Carnage {
   // --- who is who ---------------------------------------------------------------
   /** As the level opens everyone stands exactly where the sim has them, which is how the drawn bodies are told apart. */
   private meet(id: string, p: V3, yaw: number, taken: Set<Object3D>): Worn | null {
-    const best = bodyAt(this.scene.children, p, yaw, o => id !== 'hero' && taken.has(o)), w = best && this.wear(id, best); if (w) taken.add(w.root); return w;
+    const best = bodyAt(this.scene.children, p, yaw, o => id !== 'hero' && (taken.has(o) || /* Dante is nobody else, even before he is known for himself. */ !!o.getObjectByName('body-hero'))), w = best && this.wear(id, best); if (w) taken.add(w.root); return w;
   }
   private lent = new Set<string>();
   private wear(id: string, best: Object3D): Worn | null {
@@ -169,7 +169,7 @@ export class Carnage {
   }
   /** Once it has stopped moving, and stopped bleeding out, it is set down among the dead, and its own body is put away. */
   private settle(sim: Sim, c: Corpse, dt: number) {
-    if (c.w.gore.gash?.length) return; /* an open cut is on his own body only */ const F = sim.player.fin; if (!this.dead.can(c.w.mesh) || !c.w.root.visible || F && (F.foe === c.e.id || F.also === c.e.id) /* still in his hands, however quiet */) return; const b = c.w.mesh.skeleton.bones.find(q => q.name === 'Head'); if (!b) return; v.setFromMatrixPosition(b.matrixWorld); const far = Math.hypot(v.x - c.head.x, v.y - c.head.y, v.z - c.head.z); c.head.x = v.x; c.head.y = v.y; c.head.z = v.z; if (dt > 0) c.calm = far / dt < 0.06 ? c.calm + dt : 0;
+    if (c.w.gore.gash?.length || c.e.t < 46 && sim.level.enemies.some(e => e.breed === 'gorged') /* one who eats them pulls them about first */) return; /* an open cut is on his own body only */ const F = sim.player.fin; if (!this.dead.can(c.w.mesh) || !c.w.root.visible || F && (F.foe === c.e.id || F.also === c.e.id) /* still in his hands, however quiet */) return; const b = c.w.mesh.skeleton.bones.find(q => q.name === 'Head'); if (!b) return; v.setFromMatrixPosition(b.matrixWorld); const far = Math.hypot(v.x - c.head.x, v.y - c.head.y, v.z - c.head.z); c.head.x = v.x; c.head.y = v.y; c.head.z = v.z; if (dt > 0) c.calm = far / dt < 0.06 ? c.calm + dt : 0;
     // A siege raises its dead again after two seconds: there it is set down before that, whatever it is doing.
     const again = !!sim.level.sieges?.length, ripe = c.t > 1.95 && c.calm > QUIET && !this.opened.some(o => o.mesh === c.w.mesh); if (!ripe && !(again && c.e.t > 1.88) && c.t < 6) return;
     if (this.dead.lay(c.w.mesh, c.w.blade, c.w.gore, c.e.p, this.severed.ends(c.w.mesh))) { this.gone.add(c.e.id); c.w.root.visible = false; c.sink = 99; }
