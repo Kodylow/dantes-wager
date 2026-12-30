@@ -4,6 +4,10 @@ export type RGB = readonly [number, number, number];
 export const rgb = (hex: number): RGB => { const c = new Color(hex); return [c.r, c.g, c.b]; };
 export const shade = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
 
+const cell = (x: number, y: number, z: number) => { const q = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return q - Math.floor(q); };
+/** Soft noise, -1 to 1. */
+export const wander = (x: number, y: number, z: number): number => { const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), e = (t: number) => t * t * (3 - 2 * t), u = e(x - X), v = e(y - Y), w = e(z - Z), L = (a: number, b: number, t: number) => a + (b - a) * t, r = (k: number) => L(L(cell(X, Y, Z + k), cell(X + 1, Y, Z + k), u), L(cell(X, Y + 1, Z + k), cell(X + 1, Y + 1, Z + k), u), v); return L(r(0), r(1), w) * 2 - 1; };
+
 /** Grows one merged, vertex-coloured, flat-shaded mesh. Everything in this level that does not move is a handful of these. */
 export class Mass {
   private pos: number[] = []; private nor: number[] = []; private col: number[] = []; private frame = new Matrix4(); private a = new Vector3(); private b = new Vector3();
@@ -15,15 +19,20 @@ export class Mass {
     for (const v of [p, q, r]) { this.a.set(v[0], v[1], v[2]).applyMatrix4(this.frame); this.pos.push(this.a.x, this.a.y, this.a.z); this.nor.push(...n); this.col.push(c[0], c[1], c[2]); }
   }
   quad(a: number[], b: number[], c: number[], d: number[], k: RGB) { this.tri(a, b, c, k); this.tri(a, c, d, k); }
-  /** Box by centre and half extents. `skip` leaves out faces that can never be seen: any of "x X y Y z Z" (lower case = negative side). */
-  box(x: number, y: number, z: number, hx: number, hy: number, hz: number, c: RGB, skip = '') {
-    const X = x + hx, Y = y + hy, Z = z + hz; x -= hx; y -= hy; z -= hz;
-    if (!skip.includes('Z')) this.quad([x, y, Z], [X, y, Z], [X, Y, Z], [x, Y, Z], c);
-    if (!skip.includes('z')) this.quad([X, y, z], [x, y, z], [x, Y, z], [X, Y, z], c);
-    if (!skip.includes('X')) this.quad([X, y, Z], [X, y, z], [X, Y, z], [X, Y, Z], c);
-    if (!skip.includes('x')) this.quad([x, y, z], [x, y, Z], [x, Y, Z], [x, Y, z], c);
-    if (!skip.includes('Y')) this.quad([x, Y, Z], [X, Y, Z], [X, Y, z], [x, Y, z], c);
-    if (!skip.includes('y')) this.quad([x, y, z], [X, y, z], [X, y, Z], [x, y, Z], c);
+  /**
+   * Box by centre and half extents, its edges worn off. `skip` leaves out faces that can never be seen: any of "x X y Y z Z" (lower case = negative side).
+   * How much is gone from a corner depends on where it is, so that no two stones are broken alike.
+   */
+  box(x: number, y: number, z: number, hx: number, hy: number, hz: number, c: RGB, skip = '', wear = 0.03) {
+    const o = [x, y, z], h = [hx, hy, hz], names = ['xX', 'yY', 'zZ'], has = (a: number, s: number) => !skip.includes(names[a][s > 0 ? 1 : 0]), small = Math.min(hx, hy, hz), e = small < 0.045 ? 0 : Math.min(wear, small * 0.3);
+    const gone = (s: number[]) => { const q = Math.sin((x + s[0] * hx) * 12.9898 + (y + s[1] * hy) * 78.233 + (z + s[2] * hz) * 37.719) * 43758.5453, f = q - Math.floor(q); return e * (0.45 + 1.7 * f * f); };
+    // The corner `s` as the face across axis `a` has it.
+    const at = (a: number, s: number[]) => { const w = gone(s); return [0, 1, 2].map(b => o[b] + s[b] * (b === a || !has(b, s[b]) ? h[b] : h[b] - w)); };
+    const put = (v: number[][], n: number[], k: RGB) => { const [p, q, r] = v, u = [0, 1, 2].map(i => q[i] - p[i]), t = [0, 1, 2].map(i => r[i] - p[i]), d = (u[1] * t[2] - u[2] * t[1]) * n[0] + (u[2] * t[0] - u[0] * t[2]) * n[1] + (u[0] * t[1] - u[1] * t[0]) * n[2]; if (d < 0) v = [...v].reverse(); this.tri(v[0], v[1], v[2], k); if (v[3]) this.tri(v[0], v[2], v[3], k); };
+    for (let a = 0; a < 3; a++) for (const s of [-1, 1]) if (has(a, s)) { const b = (a + 1) % 3, d = (a + 2) % 3, n = [0, 0, 0]; n[a] = s; const v = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const q = [0, 0, 0]; q[a] = s; q[b] = i; q[d] = j; return at(a, q); }); put(v, n, c); }
+    if (!e) return; const pale = shade(c, 0.94);
+    for (let a = 0; a < 3; a++) { const b = (a + 1) % 3, d = (a + 2) % 3; for (const i of [-1, 1]) for (const j of [-1, 1]) if (has(a, i) && has(b, j)) { const n = [0, 0, 0]; n[a] = i; n[b] = j; const k = (f: number, u: number) => { const q = [0, 0, 0]; q[a] = i; q[b] = j; q[d] = u; return at(f, q); }; put([k(a, -1), k(a, 1), k(b, 1), k(b, -1)], n, pale); } }
+    for (const i of [-1, 1]) for (const j of [-1, 1]) for (const k of [-1, 1]) if (has(0, i) && has(1, j) && has(2, k)) put([0, 1, 2].map(a => at(a, [i, j, k])), [i, j, k], pale);
   }
   /** Surface of revolution about local Y through [radius, height] pairs. */
   lathe(x: number, z: number, prof: [number, number][], sides: number, c: RGB | ((i: number) => RGB), from = 0, arc = Math.PI * 2) {
@@ -32,13 +41,25 @@ export class Mass {
       this.quad(p(j, prof[i]), p(j + 1, prof[i]), p(j + 1, prof[i + 1]), p(j, prof[i + 1]), typeof c === 'function' ? c(i) : c);
     }
   }
+  /**
+   * A living trunk as square as the block it stands for: bark in ridges that twist as they rise, spreading at the foot by `flare`. `hx` and `hz` are what the player stands on and climbs, so it never leaves them by more than a hand.
+   */
+  trunk(y0: number, y1: number, hx: number, hz: number, flare: number, c: RGB, seed = 0) {
+    const N = 72, M = Math.max(4, Math.round((y1 - y0) / 0.28)), P = Array.from({ length: M + 1 }, (_, i) => { const y = y0 + (y1 - y0) * i / M, up = y - y0; return Array.from({ length: N }, (_, j) => {
+      const a = j / N * Math.PI * 2, cs = Math.cos(a), sn = Math.sin(a), n = 5, r = 1 / (Math.abs(cs) ** n + Math.abs(sn) ** n) ** (1 / n), tw = a + up * 0.06 + wander(up * 0.35, seed, 1) * 0.12, cx = Math.cos(tw), sx = Math.sin(tw);
+      const ridge = Math.abs(wander(cx * 6 + seed, up * 0.3, sx * 6)) * 0.24 + wander(cx * 14, up * 0.9 + seed, sx * 14) * 0.045, big = wander(cx * 1.7, up * 0.4, sx * 1.7 + seed) * 0.05, d = 0.06 + big - ridge * 0.8 + flare * Math.exp(-up * 1.1) * (0.5 + 0.8 * Math.max(0, wander(cx * 2.4 + 9, seed, sx * 2.4))); return { p: [cs * r * hx + cs * d, y, sn * r * hz + sn * d], k: 1.12 - ridge * 3.2 };
+    }); });
+    for (let i = 0; i < M; i++) for (let j = 0; j < N; j++) { const k = (j + 1) % N, a = P[i][j], b = P[i][k], d = P[i + 1][j], e = P[i + 1][k]; this.quad(a.p, d.p, e.p, b.p, shade(c, Math.max(0.25, (a.k + b.k + d.k + e.k) / 4))); }
+  }
   /** Tube through points, radius from `r0` to `r1`. */
-  tube(pts: number[][], r0: number, r1: number, sides: number, c: RGB) {
+  tube(pts: number[][], r0: number, r1: number, sides: number, c: RGB, knot = 0) {
+    if (knot) { const fine: number[][] = [], K = 10, V = pts.map(p => new Vector3(...p)); for (let i = 0; i < (V.length - 1) * K; i++) { const s = Math.floor(i / K), t = i % K / K, a = V[Math.max(0, s - 1)], b = V[s], d = V[s + 1], e = V[Math.min(V.length - 1, s + 2)], q = [a, b, d, e].map(v => [v.x, v.y, v.z]); fine.push([0, 1, 2].map(k => 0.5 * (2 * q[1][k] + (q[2][k] - q[0][k]) * t + (2 * q[0][k] - 5 * q[1][k] + 4 * q[2][k] - q[3][k]) * t * t + (3 * q[1][k] - q[0][k] - 3 * q[2][k] + q[3][k]) * t ** 3) + wander(i * 0.13, k * 9, pts[0][0]) * knot * (r0 + (r1 - r0) * i / ((V.length - 1) * K)))); } fine.push(pts.at(-1)!); pts = fine; }
     const rings = pts.map((p, i) => {
       const n = pts[Math.min(i + 1, pts.length - 1)], m = pts[Math.max(i - 1, 0)], t = new Vector3(n[0] - m[0], n[1] - m[1], n[2] - m[2]).normalize(), u = Math.abs(t.y) > 0.95 ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0), s = new Vector3().crossVectors(t, u).normalize(), w = new Vector3().crossVectors(s, t), r = r0 + (r1 - r0) * i / (pts.length - 1);
-      return Array.from({ length: sides }, (_, j) => { const q = j / sides * Math.PI * 2, a = Math.cos(q) * r, b = Math.sin(q) * r; return [p[0] + s.x * a + w.x * b, p[1] + s.y * a + w.y * b, p[2] + s.z * a + w.z * b]; });
+      return Array.from({ length: sides }, (_, j) => { const q = j / sides * Math.PI * 2, f = knot ? r * (1 + knot * (wander(Math.cos(q) * 2.6, i * 0.18, Math.sin(q) * 2.6 + pts[0][2]) * 0.55 - Math.abs(wander(Math.cos(q) * 6, i * 0.07, Math.sin(q) * 6)) * 0.4)) : r, a = Math.cos(q) * f, b = Math.sin(q) * f; return [p[0] + s.x * a + w.x * b, p[1] + s.y * a + w.y * b, p[2] + s.z * a + w.z * b]; });
     });
     for (let i = 0; i + 1 < rings.length; i++) for (let j = 0; j < sides; j++) { const k = (j + 1) % sides; this.quad(rings[i][j], rings[i + 1][j], rings[i + 1][k], rings[i][k], c); }
+    if (knot) for (const [R, p, way] of [[rings[0], pts[0], 1], [rings.at(-1)!, pts.at(-1)!, -1]] as const) for (let j = 0; j < sides; j++) { const k = (j + 1) % sides; if (way > 0) this.tri(p, R[j], R[k], shade(c, 0.6)); else this.tri(p, R[k], R[j], shade(c, 0.6)); }
   }
   /**
    * A dressed stone face in the plane z = `z` looking along +z (local), covering x0..x1, y0..y1 with staggered blocks.
@@ -48,8 +69,8 @@ export class Mass {
     const rows = Math.max(1, Math.round((y1 - y0) / h)), rh = (y1 - y0) / rows, cols = Math.max(1, Math.round((x1 - x0) / w)), cw = (x1 - x0) / cols, gap = 0.022;
     for (let i = 0; i < rows; i++) { const s = i % 2 ? 0.5 : 0; for (let j = 0; j < cols + (s ? 1 : 0); j++) {
       const a = Math.max(x0, x0 + (j - s) * cw), b = Math.min(x1, x0 + (j + 1 - s) * cw), y = y0 + i * rh, e = fn?.((a + b) / 2, y + rh / 2); if (e?.skip) continue;
-      const d = 0.03 + rand() * 0.07 + (e?.d ?? 0), k = (0.72 + rand() * 0.42) * (e?.k ?? 1), q = z + d, m = 0.045;
-      const A = [a + gap, y + gap, z], B = [b - gap, y + gap, z], C = [b - gap, y + rh - gap, z], D = [a + gap, y + rh - gap, z], P = [a + gap + m, y + gap + m, q], Q = [b - gap - m, y + gap + m, q], R = [b - gap - m, y + rh - gap - m, q], S = [a + gap + m, y + rh - gap - m, q], t = shade(c, k);
+      const d = 0.03 + rand() * 0.07 + (e?.d ?? 0), k = (0.88 + rand() * 0.2) * (e?.k ?? 1), q = z + d, M = Array.from({ length: 4 }, () => 0.022 + 0.06 * rand() ** 4);
+      const A = [a + gap, y + gap, z], B = [b - gap, y + gap, z], C = [b - gap, y + rh - gap, z], D = [a + gap, y + rh - gap, z], P = [a + gap + M[0], y + gap + M[0], q], Q = [b - gap - M[1], y + gap + M[1], q], R = [b - gap - M[2], y + rh - gap - M[2], q], S = [a + gap + M[3], y + rh - gap - M[3], q], t = shade(c, k);
       this.quad(P, Q, R, S, t); this.quad(A, B, Q, P, t); this.quad(B, C, R, Q, t); this.quad(C, D, S, R, t); this.quad(D, A, P, S, t);
     } }
   }

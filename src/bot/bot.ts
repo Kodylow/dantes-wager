@@ -3,7 +3,7 @@ import { actOf, LIVE, helpless, impact } from '../sim/combat/fight.ts';
 import type { Input, RoutePoint, V3 } from '../sim/types.ts';
 import { NO_INPUT } from '../sim/types.ts';
 import { Sim, type Enemy, type HazardState, type MoverState } from '../sim/sim.ts';
-import { DT, exposed, hdist, inZone, rng, yawOf } from '../sim/math.ts';
+import { angDiff, clamp, DT, exposed, hdist, inZone, rng, yawOf } from '../sim/math.ts';
 import { T } from '../sim/tuning.ts';
 import { pupil, ward, wrath } from './casts.ts';
 
@@ -26,7 +26,7 @@ export class Bot {
   /** The route point on the way to which he last died, and until when he is going round something. */
   private cost = -1; private died = -9; private round = 0;
   /** How long he has pushed at a wall he can neither climb nor jump, and the route point it stands before. Kills near by do not hide it, as they do `stuck`. */
-  private pushed = 0; private walled = -1; private was = { x: 0, z: 0 };
+  private pushed = 0; private about = 1; private walled = -1; private was = { x: 0, z: 0 };
   /** A jump judged by hand is held to the top, as a person would who wants all of it. */
   think(): Input { const inp = this.decide(), P = this.sim.player; if (P.state === 'air' && P.air.hand && P.vel.y > 0) inp.jump = true; return inp; }
   private decide(): Input {
@@ -44,7 +44,10 @@ export class Bot {
   }
   /** A blow or a lunge has carried him into a burst of fire: nobody fights on in it. He rolls out by the nearest side that has ground, and the foe can wait. */
   private flee(inp: Input) {
-    const s = this.sim, P = s.player; if (!s.inCombat || P.state === 'air' || P.state === 'climb') return; const h = s.hazards.find(h => h.phase === 'on' && h.left > 0.15 && h.left < 60 && h.hazard.dps > 40 && s.isOn(h.id) && exposed(P.p, h.hazard)); if (!h) return;
+    const s = this.sim, P = s.player; if (P.state === 'air' || P.state === 'climb' || P.state === 'dead') return;
+    // One who has eaten too much, dead or about to be: away from him, whoever else is there.
+    const b = s.breeds.gorge.bursts().find(b => hdist(b.p, P.p) < b.r + 0.4 && Math.abs(b.p.y - P.p.y) < 2); if (b && this.will(`burst ${Math.round((s.time + b.t) * 2)}`)) { const d = hdist(b.p, P.p) || 1; inp.mx = (P.p.x - b.p.x) / d; inp.mz = (P.p.z - b.p.z) / d; inp.sprint = true; inp.attack = inp.heavy = inp.parry = inp.jump = false; inp.dodge = this.n % 4 === 0; return; }
+    if (!s.inCombat) return; const h = s.hazards.find(h => h.phase === 'on' && h.left > 0.15 && h.left < 60 && h.hazard.dps > 40 && s.isOn(h.id) && exposed(P.p, h.hazard)); if (!h) return;
     const z = h.hazard.zone; let best = 0, near = Infinity; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, x = Math.sin(a), y = Math.cos(a); let d = 0.4; while (d < 8 && exposed({ x: P.p.x + x * d, y: P.p.y, z: P.p.z + y * d }, h.hazard)) d += 0.4; const g = s.world.ground(P.p.x + x * (d + 0.5), P.p.z + y * (d + 0.5), P.p.y + 0.5); if (d < near && g && g.y > P.p.y - 0.7 && !s.world.face(P.p, x, y, d)) { near = d; best = a; } }
     if (near > z.h.x + z.h.z + 8) return; inp.mx = Math.sin(best); inp.mz = Math.cos(best); inp.sprint = true; inp.attack = inp.parry = inp.jump = false; inp.dodge = this.n % 4 === 0;
   }
@@ -126,8 +129,8 @@ export class Bot {
     this.footing(inp);
     if (wp.mode === 'run' && wp.past) { // only through a fight that has thrown him off his way: elsewhere a wall may be a door about to open
       const f = s.world.face(P.p, dx / d, dz / d, 1.4)?.s, wall = !!f && !f.climb && f.c.y + f.h.y > P.p.y + 2.6 && d > 1.5; this.pushed = wall && Math.hypot(P.p.x - this.was.x, P.p.z - this.was.z) < 0.02 ? this.pushed + 1 : wall ? this.pushed : 0; this.was = { x: P.p.x, z: P.p.z };
-      if (this.pushed > 90) this.walled = this.i;
-      if (this.walled === this.i && P.state === 'ground') { if (wall) this.round = this.n + 20; if (this.n < this.round) { inp.mx = -dz / d; inp.mz = dx / d; inp.jump = false; } }
+      if (this.pushed > 90) { if (this.walled === this.i) this.about = -this.about; /* that way round led into a corner */ this.walled = this.i; this.pushed = 0; }
+      if (this.walled === this.i && P.state === 'ground') { if (wall) this.round = this.n + 20; if (this.n < this.round) { inp.mx = -dz / d * this.about; inp.mz = dx / d * this.about; inp.jump = false; } }
     }
     if (P.state === 'ground' && this.scorched(inp.mx, inp.mz)) this.hold(inp);
     if (P.state === 'ground') this.dodgeWeights(inp);
@@ -317,6 +320,10 @@ export class Bot {
     // Under the ledge he stands on: go on over the edge and drop to it.
     if (tgt.state !== 'launch' && tgt.p.y < P.p.y - 1.5 && d < 2.5) { inp.mx = -Math.sin(P.yaw); inp.mz = -Math.cos(P.yaw); return; }
     if (tgt.state === 'broken' || tgt.state === 'kneel') { if (d < T.finish.range) inp.attack = tap; return; }
+    // Two in one ice: round to the side of them, and a strong blow between.
+    const two = s.breeds.rams.of(tgt); if (two?.bound && two.mode !== 'ram' && two.mode !== 'whirl' && !(inp.dodge || inp.parry)) {
+      const x = P.p.x - two.c.x, z = P.p.z - two.c.z, l = Math.hypot(x, z) || 1, off = angDiff(yawOf(x, z), two.yaw), side = Math.abs(Math.sin(off)), way = Math.sin(off) * Math.cos(off) > 0 ? 1 : -1, out = clamp((1.7 - l) * 1.5, -1, 1); if (side < 0.85) { inp.attack = inp.heavy = false; inp.mx = z / l * way + x / l * out; inp.mz = -x / l * way + z / l * out; } else { inp.mx = -x / l; inp.mz = -z / l; inp.attack = false; inp.heavy = tap && (wise || this.will(`seam ${Math.floor(s.time)}`)); } return;
+    }
     // Behind his weight nothing reaches him but the weight itself.
     if (s.breeds.rolls.holds(tgt)) { const w = s.breeds.rolls.of(tgt)!, near = hdist(w.p, P.p); if (near < w.r + 1.7) { inp.mx = (w.p.x - P.p.x) / near; inp.mz = (w.p.z - P.p.z) / near; inp.heavy = tap && (wise || this.will(`weight ${Math.floor(s.time)}`)); } return; }
     // A brute is worth hitting only while it rests or after its charge.

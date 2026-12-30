@@ -19,7 +19,11 @@ const amount = (g: Got | undefined) => Array.isArray(g) ? g.length : g ?? 0;
 export class Book {
   private got: Record<string, Record<string, Got>> = {}; bought: Bought[] = []; /** Weapons he has ever won: each has something to teach. */ arms: WeaponId[] = ['blade']; worn: BoonId[] = []; /** Armour he has won, and what he has on. Kept for ever. */ sets: SetId[] = [...FIRST]; dress: SetId = FIRST[0]!; level = ''; private count = new Count(); private changed: () => void;
   constructor(text: string | null = null, changed: () => void = () => {}) {
-    this.changed = changed; let o: { got?: unknown; bought?: unknown; worn?: unknown; sets?: unknown; arms?: unknown; dress?: unknown } = {}; try { const x: unknown = JSON.parse(text ?? '{}'); if (x && typeof x === 'object') o = x; } catch { /* corrupt */ }
+    this.changed = changed; this.take(text);
+  }
+  /** Becomes the book that is saved in this text. */
+  take(text: string | null) {
+    this.got = {}; this.bought = []; this.arms = ['blade']; this.worn = []; this.sets = [...FIRST]; this.dress = FIRST[0]!; let o: { got?: unknown; bought?: unknown; worn?: unknown; sets?: unknown; arms?: unknown; dress?: unknown } = {}; try { const x: unknown = JSON.parse(text ?? '{}'); if (x && typeof x === 'object') o = x; } catch { /* corrupt */ }
     // Whatever is saved comes from outside: only what still makes sense is taken in.
     if (o.got && typeof o.got === 'object') for (const level of Object.keys(CANTOS)) { const row = (o.got as Record<string, unknown>)[level]; if (row && typeof row === 'object') for (const d of DEEDS[level]!) { const g = (row as Record<string, unknown>)[d.id]; if (d.ids ? Array.isArray(g) : typeof g === 'number' && Number.isFinite(g) && g > 0) (this.got[level] ??= {})[d.id] = d.ids ? d.ids.filter(i => (g as unknown[]).includes(i)) : Math.min(d.of, Math.floor(g as number)); } }
     if (Array.isArray(o.bought)) for (const id of o.bought) if ((boon(id) || art(id)) && !this.bought.includes(id) && paid(this.bought.length + 1) <= this.written) this.bought.push(id);
