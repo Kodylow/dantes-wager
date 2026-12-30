@@ -29,7 +29,7 @@ function carved(): Group {
   put('shade-a', [stood('shade-a', [0, 86.1, -2.2], [7.8, 17.5, 6]), stood('shade-a', [6.9, 86.1, -3], [7, 16, 5.4], -0.45)], 50); put('shade-b', [stood('shade-b', [-6.9, 86.1, -3], [7, 16, 5.4], 0.45)], 50);
   // And all down the road, out of the dark below it, colossal mourners who bow over whoever walks there.
   const row = (name: string, list: [number, number, number][]) => put(name, [...list.map(([s, z, h]) => stood(name, [s * 30, -34, z], [h * 0.46, h, h * 0.36], s * -Math.PI / 2 + s * 0.35)), stood(name, [name.endsWith('a') ? -18 : 18, 72.2, -2.4], [6.6, 14, 5], name.endsWith('a') ? 0.2 : -0.2)], 26, 5);
-  row('mourner-a', [[-1, 116, 50], [1, 80, 52], [-1, 44, 51]]); row('mourner-b', [[1, 119, 49], [-1, 79, 50], [1, 45, 50]]);
+  row('mourner-a', [[-1, 116, 50], [1, 80, 52], [-1, 44, 51]]); row('mourner-b', [[-1, 79, 50], [1, 45, 50]]);
   return g;
 }
 /** Slow smoke lit from beneath, seen only from without. */

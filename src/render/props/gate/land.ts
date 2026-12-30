@@ -70,6 +70,6 @@ export function lid(time: unknown, flash: unknown, fog: number): Mesh {
   const m = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false }), c = (h: number) => vec3((h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255).pow(2.2), up = smoothstep(0.0, 0.55, P.y);
   // Far over the river, something below the horizon is burning. It is where the whole poem is going.
   const below = smoothstep(0.26, 0.05, P.y).mul(smoothstep(-0.03, 0.14, P.y)).mul(smoothstep(0.35, 0.98, P.z.negate())).mul(n.mul(0.9).add(0.75).clamp(0, 1.4));
-  m.colorNode = mix(c(fog), mix(c(0x07090b), c(0x46525a), smoothstep(-0.25, 0.65, n)), up).add(vec3(0.42, 0.085, 0.03).mul(below).mul(0.42)).add(vec3(0.55, 0.035, 0.008).mul((flash as any).mul(smoothstep(0.75, -0.05, P.y)).mul(smoothstep(-0.5, 0.5, n).add(0.25))));
+  m.colorNode = mix(c(fog), mix(c(0x050708), c(0x2f3a41), smoothstep(-0.25, 0.65, n)), up).add(vec3(0.42, 0.085, 0.03).mul(below).mul(0.42)).add(vec3(0.55, 0.035, 0.008).mul((flash as any).mul(smoothstep(0.75, -0.05, P.y)).mul(smoothstep(-0.5, 0.5, n).add(0.25))));
   const o = new Mesh(new SphereGeometry(1, 32, 20), m); o.scale.setScalar(500); o.renderOrder = -10; o.frustumCulled = false; return o;
 }

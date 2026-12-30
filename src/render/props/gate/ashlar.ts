@@ -109,7 +109,7 @@ export function ground(kind: 'road' | 'rock'): Material {
   const slow = mx_fractal_noise_float(p.mul(0.11), 3).toVar(), fine = mx_noise_float(p.mul(0.7)).toVar(), up = T.smoothstep(0.7, 0.93, n.y), pool = T.smoothstep(0.06, 0.15, slow.add(fine.mul(0.1))).mul(up).toVar(), grit = T.smoothstep(-0.12, 0.16, slow.negate().add(fine.mul(0.25))).mul(up);
   const stone = T.vec3(0.098, 0.099, 0.1), clay = kind === 'road' ? T.vec3(0.058, 0.049, 0.042) : T.vec3(0.056, 0.053, 0.05);
   m.colorNode = T.mix(stone, clay, kind === 'road' ? T.float(0.9) : grit.mul(0.8)).mul(fine.mul(0.35).add(1)).mul(slow.mul(0.6).add(1)).mul(pool.mul(-0.6).add(1)).mul(ao.clamp(0.2, 1)); m.roughnessNode = T.float(0.93); m.aoNode = ao.clamp(0.1, 1);
-  overlay(m, kind === 'road' ? 'earth' : 'rock', { size: kind === 'road' ? 2.6 : 3.3, deep: 1.35, strong: 0.95 }); const dry = m.colorNode as N, N0 = m.normalNode as N, r0 = m.roughnessNode as N; m.colorNode = T.mix(dry, dry.mul(0.5), pool.sqrt()); m.roughnessNode = T.mix(r0, 0.16, pool.pow(3)); m.normalNode = T.mix(N0, T.normalView, pool.pow(3).mul(0.92)).normalize(); kept.set(key, m); return m;
+  overlay(m, kind === 'road' ? 'earth' : 'rock', { size: kind === 'road' ? 2.6 : 3.3, deep: 1.35, strong: 0.95 }); const dry = m.colorNode as N, N0 = m.normalNode as N, r0 = m.roughnessNode as N; m.colorNode = T.mix(dry, dry.mul(0.32), pool.sqrt()); m.roughnessNode = T.mix(r0, 0.4, pool); m.normalNode = T.mix(N0, T.normalView, pool.pow(3).mul(0.92)).normalize(); kept.set(key, m); return m;
 }
 /** The stone of the Gate and its road: one grey country rock, each block a little its own, soaked where water lies. */
 export function ashlar(kind: 'gate' | 'masonry' | 'timber'): Material {

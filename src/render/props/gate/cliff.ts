@@ -1,4 +1,5 @@
-import { Group, Vector2, type Object3D } from 'three/webgpu';
+import { BoxGeometry, Group, Mesh, MeshStandardNodeMaterial, Vector2, type Object3D } from 'three/webgpu';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TSL from 'three/tsl';
 import type { Solid } from '../../../sim/types.ts';
 import { rng } from '../../../sim/math.ts';
@@ -29,7 +30,9 @@ export function basin() {
   for (let z = -14; z > -330; z -= 50) { put(262 + r() * 22, z, 26, 36, (r() - 0.5) * 0.5, 14 + r() * 56); put(-402 - r() * 22, z, 26, 36, (r() - 0.5) * 0.5, 14 + r() * 56); }
   for (const s of [-1, 1]) for (let z = -360, i = 0; z > -900; z -= 58, i++) put(-58 + s * (178 - Math.min(60, i * 9) + r() * 30), z, 32, 40, (r() - 0.5) * 0.6, 6 + r() * 58);
   const c = new Crags(dress.map(s => ({ s, held: false, earth: false })), dress.map(s => ({ s, form: 'rock' })), () => -1e3, r, { ...HELL, lit: T.smoothstep(-0.35, 0.3, mx_noise_float(w.mul(0.012))).mul(T.smoothstep(-60, 10, w.y)) }), g = new Group();
-  c.root.scale.setScalar(VAST); g.add(c.root); g.userData.ready = loadCrags().then(k => { c.fill(k); }); return { g, share: (x: number, z: number, look: Vector2, cos: number) => c.share(x / VAST, z / VAST, look, cos, 80, 0.4) };
+  c.root.scale.setScalar(VAST); g.add(c.root);
+  // Something solid behind the scanned faces, or the sky shows between them and the far walls look torn out of paper.
+  const solid = new Mesh(mergeGeometries(dress.map(s => { const b = new BoxGeometry(s.h.x * 2 * VAST - 7, s.h.y * 2 * VAST, s.h.z * 2 * VAST - 7); b.rotateY(s.yaw); return b.translate(s.c.x * VAST, s.c.y * VAST - 3.5, s.c.z * VAST); }))!, new MeshStandardNodeMaterial({ color: 0x14181a, roughness: 1 })); g.add(solid); g.userData.ready = loadCrags().then(k => { c.fill(k); }); return { g, share: (x: number, z: number, look: Vector2, cos: number) => c.share(x / VAST, z / VAST, look, cos, 80, 0.4) };
 }
 export function cliffs(): Object3D & { share: (x: number, y: number, z: number, look: Vector2, cos: number) => void } {
   const r = rng(90210), dress: Solid[] = [];
