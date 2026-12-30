@@ -82,5 +82,5 @@ export function weave(m: MeshStandardNodeMaterial, mesh: Mesh, { maps, plan }: C
   })();
   const p = uv(), n = texture(maps.normal, p).xyz.mul(2).sub(1), k = texture(maps.wool, attribute<'vec2'>('metres', 'vec2').div(plan.fine)), gold = texture(maps.feel, p).b, lean = k.xy.mul(2).sub(1).mul(0.85).mul(gold.oneMinus()), q = vec3(n.xy.add(lean), n.z).normalize(), side = faceDirection;
   const face = T.mul(q.x).add(B.mul(q.y)).add(N.mul(q.z)).normalize().mul(side);
-  return { normal: face, rough: texture(maps.feel, p).g.add(k.z.sub(0.5).mul(0.3)).clamp(0.3, 1), wool: gold.oneMinus().mul(plan.wool), deep: smoothstep(0.034, -0.004, deep.mul(side)).mul(0.62).add(0.38).mul(k.w.mul(0.5).add(0.5)) };
+  return { normal: face, /** Fibres swallow most of what a smooth skin would throw back. */ dull: mix(float(0.38), float(1), gold), rough: texture(maps.feel, p).g.add(k.z.sub(0.5).mul(0.3)).clamp(0.3, 1), wool: gold.oneMinus().mul(plan.wool), deep: smoothstep(0.034, -0.004, deep.mul(side)).mul(0.62).add(0.38).mul(k.w.mul(0.5).add(0.5)) };
 }
