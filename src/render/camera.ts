@@ -217,9 +217,9 @@ export class Rail {
   /** Whether this moment is worth slowing for, as [share of full speed, seconds], or null. In a crowd one dies every second, so only about one death in nine is: a step of the streak, the last of the fight, one of the great ones, or two on one finisher. */
   savour(e: SimEvent, sim: Sim): [number, number] | null {
     const since = sim.time - this.dwelt, go = (rate: number, secs: number): [number, number] => { this.dwelt = sim.time; return [rate, secs]; }; if (since < 0) this.dwelt = -9;
-    if (e.t === 'finish') this.other = e.also ?? ''; if (e.t === 'streak') return e.n > e.was && e.tier > 0 ? go(0.28, 0.2 + e.tier * 0.05) : null; if (e.t !== 'kill') return null;
+    if (e.t === 'finish') this.other = e.also ?? ''; if (e.t === 'streak') return e.n > e.was && e.tier > 0 && since > 1 /* one blow slows the clock once, or the two of them stand there stuck */ ? go(0.28, 0.2 + e.tier * 0.05) : null; if (e.t !== 'kill') return null;
     const two = e.move === 'finish' && e.target === this.other, foe = sim.enemies.find(o => o.id === e.target);
-    if (!sim.inCombat) return go(0.22, 0.42); if (since < 2.5) return null; if (foe && !foe.common) return go(0.35, 0.22); return two ? go(0.4, 0.13) : null;
+    if (!sim.inCombat) return go(0.22, 0.42); if (since < 2.5) return null; if (foe && !foe.common) return go(0.45, 0.2); return two ? go(0.4, 0.13) : null;
   }
   /** Cut to behind the player: the next `follow` starts settled. */
   /** `close`: a long finisher is over. The lens is right behind him, whatever the crowd or the place asks, and draws back over a second and a half. */
