@@ -24,11 +24,13 @@ function plain(s: SkinnedMesh, ix: Map<string, number>): BufferGeometry {
   const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(P, 3)); g.setAttribute('normal', new Float32BufferAttribute(O, 3)); g.setAttribute('kJoint', new Uint16BufferAttribute(J, 4)); g.setAttribute('kWeight', new Float32BufferAttribute(W, 4)); g.setAttribute('kInfo', new Float32BufferAttribute(X, 4)); if (c) g.setAttribute('kPiece', new Float32BufferAttribute(C, 4)); g.setIndex(G.index); g.computeBoundingSphere(); return g;
 }
 
+/** What a frame of bones needs to know of a figure. `bind`: how each bone lay when the figure was sculpted, where that is not the T pose. */
+export type Frame = Pick<King, 'names' | 'rest' | 'parent'> & { bind?: Matrix4[] };
 /** Where every bone is, in his own frame, and the matrices the shaders read. */
-export class Bones {
-  /** Bone to frame. */ m: Matrix4[]; /** Rest pose to posed: what a vertex is multiplied with. */ skin: Matrix4[]; readonly k: King; private ix: Map<string, number>; private inv: Matrix4[];
-  constructor(k: King) { this.k = k; this.ix = new Map(k.names.map((n, i) => [n, i])); this.m = k.rest.map(r => new Matrix4().makeTranslation(r)); this.skin = k.rest.map(() => new Matrix4()); this.inv = k.rest.map(r => new Matrix4().makeTranslation(-r.x, -r.y, -r.z)); }
-  id(n: string) { const i = this.ix.get(n); if (i === undefined) throw new Error(`Nimrod has no bone ${n}`); return i; }
+export class Bones<K extends Frame = King> {
+  /** Bone to frame. */ m: Matrix4[]; /** Rest pose to posed: what a vertex is multiplied with. */ skin: Matrix4[]; readonly k: K; private ix: Map<string, number>; private inv: Matrix4[];
+  constructor(k: K) { this.k = k; this.ix = new Map(k.names.map((n, i) => [n, i])); this.m = k.rest.map(r => new Matrix4().makeTranslation(r)); this.skin = k.rest.map(() => new Matrix4()); this.inv = k.bind ? k.bind.map(b => b.clone().invert()) : k.rest.map(r => new Matrix4().makeTranslation(-r.x, -r.y, -r.z)); }
+  id(n: string) { const i = this.ix.get(n); if (i === undefined) throw new Error(`there is no bone ${n}`); return i; }
   bake() { for (let i = 0; i < this.m.length; i++) this.skin[i].multiplyMatrices(this.m[i], this.inv[i]); }
   /** Moves a point of the sculpture, given at rest, with one bone. */
   carry(bone: number, p: Vector3, out: Vector3) { return out.copy(p).applyMatrix4(this.skin[bone]); }
