@@ -690,7 +690,7 @@ export class Sim {
   takedown(): Enemy | null {
     const P = this.player;
     return this.fight.live().find(e => {
-      const d = hdist(e.p, P.p), drop = P.p.y - e.p.y; if (e.state !== 'idle' || e.spawn.kind === 'brute' && drop < 2) return false;
+      const d = hdist(e.p, P.p), drop = P.p.y - e.p.y; if (e.state !== 'idle' || e.spawn.kind === 'brute' && drop < 2 || this.breeds.thieves.low(e) || this.breeds.lockeds.fast(e)) return false;
       if (drop >= 2 && drop < 9) { // Out over the edge and down: never through a floor.
         const over = { x: e.p.x, y: P.p.y + 1.2, z: e.p.z }; return d < 3.4 && this.world.ray({ ...P.p, y: over.y }, over) >= 1 && this.world.ray(over, { ...e.p, y: e.p.y + 0.5 }) >= 1;
       }
@@ -816,7 +816,7 @@ export class Sim {
       if (this.groupCleared(e.spawn.group) || this.level.horde?.group === e.spawn.group && e.state === 'dead') return e;
       const n = this.freshEnemy(e.spawn); if (e.spawn.dormant && this.woken.has(e.spawn.group)) { n.state = 'chase'; n.seen = 1; } return n; // a group once called is still coming
     });
-    this.breeds.tombs.reset(); this.breeds.rolls.reset(); this.breeds.purses.reset(); this.breeds.rams.reset(); this.breeds.gorge.reset(); this.breeds.tears.reset(); this.breeds.curs.reset(); this.breeds.leads.reset(); this.breeds.clefts.reset(); this.breeds.stings.reset(); this.breeds.sullens.reset(); this.breeds.ruleds.reset();
+    this.breeds.tombs.reset(); this.breeds.rolls.reset(); this.breeds.purses.reset(); this.breeds.rams.reset(); this.breeds.gorge.reset(); this.breeds.tears.reset(); this.breeds.curs.reset(); this.breeds.leads.reset(); this.breeds.clefts.reset(); this.breeds.stings.reset(); this.breeds.sullens.reset(); this.breeds.ruleds.reset(); this.breeds.thieves.reset(); this.breeds.lockeds.reset(); this.breeds.neutrals.reset();
     this.sieges.forEach((x, i) => { [x.t, x.wave] = s.sieges[i]; x.on = this.isOn(x.id); x.next = 1.5; });
     for (const c of this.chases) { c.on = this.isOn(c.id); if (c.on) this.hunt(c); }
     this.ground.load(s.ground); this.matter.load(s.matter); this.burn(false); this.at('respawn');

@@ -218,6 +218,9 @@ export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent
   /** The Cloven: he goes his round, is cut on it, is whole. */ | { t: 'cleft'; id: string; as: 'walk' | 'torn' | 'shut' }
   /** Hornets: they leave him, sting, turn to another, are driven apart. */ | { t: 'swarm'; id: string; as: 'loose' | 'sting' | 'turn' | 'scatter' }
   /** The Sullen: the mire bubbles, a hand comes up, shuts on his ankle or on nothing, pulls, and is hauled out with its man, who goes down again. */ | { t: 'sullen'; id: string; as: 'stir' | 'reach' | 'seize' | 'miss' | 'pull' | 'haul' | 'sink' }
+  /** The Neutral: they see who is winning and are his (`to`), one of them strikes a demon for him, they go. */ | { t: 'neutral'; id: string; as: 'side' | 'strike' | 'leave'; to?: 'hero' | 'foe' }
+  /** The Locked: his teeth are heard, he has one of his own side by the leg, Dante has come down on him, the ice has let go of him. */ | { t: 'locked'; id: string; as: 'chatter' | 'gnaw' | 'trod' | 'out' }
+  /** The Thief: his teeth in him, or smoke out of his wound, up in his shape, down out of it, Dante has his own again, or never will. */ | { t: 'thief'; id: string; as: 'bite' | 'smoke' | 'rise' | 'fall' | 'back' | 'keep' }
   /** The Ruled: up the wall, off it, down on the floor, knocked off it, let go of, pulled up again, and rid of what wore him. */ | { t: 'ruled'; id: string; as: 'climb' | 'loose' | 'land' | 'shaken' | 'limp' | 'jerk' | 'free' }
   /** The Curs: the mire stirs over one, he comes up, goes down, howls. */ | { t: 'cur'; id: string; as: 'stir' | 'rise' | 'dive' | 'howl' }
   /** Two in one piece of ice: a blow falls on the ice, goes in between and cracks it, they part, the ice melts; they go at him; they butt each other. */ | { t: 'ram'; id: string; as: 'ice' | 'crack' | 'part' | 'ram' | 'butt' | 'melt' }
