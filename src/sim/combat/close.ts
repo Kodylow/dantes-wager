@@ -9,7 +9,7 @@ export class Close {
   private s: Sim; /** The blow at the end of the way, whom it is for, and how long he has been going. */ on: { id: HeroMoveId; foe: string; t: number } | null = null;
   constructor(s: Sim) { this.s = s; }
   /** Metres from him to where he stands when `id` meets `e`. */
-  gap(id: HeroMoveId, e: Enemy) { return hdist(e.p, this.s.player.p) - T.enemy[e.spawn.kind].r - ((heroMove(id) as ArmsMove).keep ?? T.stand + T.nearer - (this.s.warrior.armed === 'blade' ? T.nearer : 0)); }
+  gap(id: HeroMoveId, e: Enemy) { return hdist(e.p, this.s.player.p) - this.s.breeds.rolls.keeps(e) - T.enemy[e.spawn.kind].r - ((heroMove(id) as ArmsMove).keep ?? T.stand + T.nearer - (this.s.warrior.armed === 'blade' ? T.nearer : 0)); }
   /** What the blow's own step covers at the pace of a man. */
   private own(id: HeroMoveId) { const m = heroMove(id); return Math.max(T.close.least, T.close.v * T.close.share * (Math.min(m.go.to, m.hits[0].from) - m.go.from)); }
   /** He sets off, unless the man is near enough to be struck from here. */
