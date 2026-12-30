@@ -37,7 +37,7 @@ export class Eye {
 
 /** Light standing in the air: marches each ray through the sun's own shadow map and the cloud pattern, at quarter resolution. */
 export class Shafts {
-  /** The shafts at quarter size, smoothed; read it with `enlarged`. */ readonly node: N; private raw: N; private map: N; private sun: DirectionalLight | null = null; private blank = new DepthTexture(1, 1);
+  /** The shafts at quarter size, smoothed; read it with `enlarged`. */ readonly node: N; get nodes(): N[] { return [this.raw, this.node]; } private raw: N; private map: N; private sun: DirectionalLight | null = null; private blank = new DepthTexture(1, 1);
   constructor(scene: Scene, steps: number, viewAt: (p: N) => N, world: N, eye: N) {
     scene.traverse(o => { const l = o as DirectionalLight; if (l.isDirectionalLight && l.castShadow) this.sun = l; });
     this.blank.compareFunction = LessEqualCompare; this.blank.minFilter = this.blank.magFilter = LinearFilter; const map = this.map = texture(this.blank) as N, mat = uniform(new Matrix4()).onRenderUpdate((_: unknown, self: N) => { if (this.sun) self.value.copy(this.sun.shadow.matrix); }) as N;
