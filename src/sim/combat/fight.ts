@@ -177,7 +177,7 @@ export class Fight {
     const h = m.hits[A.n];
     if (h && (m as ArmsMove).lets && A.t >= h.from && !A.met) s.warrior.let(A.id);
     if (h && A.t >= h.from) {
-      if (A.n === 0) s.grasp.release(); if (h.poise >= T.guard.breaks) { s.rites.smash(P.p, P.yaw); s.breeds.tombs.struck(); } if (!P.attackHit) s.breeds.rolls.struck(h);
+      if (A.n === 0) s.grasp.release(); if (h.poise >= T.guard.breaks) { s.rites.smash(P.p, P.yaw); s.breeds.tombs.struck(); } if (!P.attackHit) { s.breeds.rolls.struck(h); s.breeds.stings.struck(h); }
       if (!P.attackHit && P.streak.tier > 2 && h.poise >= T.guard.breaks) this.quake(P.p); P.attackHit = true; let ire = -1; const far = h.reach + T.streak.reach[P.streak.tier];
       for (const o of this.live()) {
         const K = T.enemy[o.spawn.kind], d = hdist(o.p, P.p); if (A.struck.includes(o.id) || o.state === 'held' || o.state === 'fall' || d > (o.common ? far : h.reach) - this.nearer + K.r || Math.abs(o.p.y - P.p.y) > (o.state === 'launch' ? 2.8 : 1.6)) continue;
@@ -197,7 +197,7 @@ export class Fight {
   /** One hit of the hero's meets one foe. Returns the ire it stirs: little into an opening, much for flailing at a guard. */
   private land(o: Enemy, h: Hit, move: HeroMoveId, f: { x: number; z: number }): number {
     // Two in one ice: it falls upon the ice, or goes in between them.
-    { const w = this.s.breeds.rams.ward(o, h), P = this.s.player; if (w) { P.lastHit = move; P.still = h.stop; const side = sideOf(P.p, o.p, o.yaw), react: React = w === 'ice' ? 'turned' : 'flinch'; /* no flinch: they hold each other up */ this.s.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: atLeast(h.react, 'stagger'), blocked: w === 'ice' || undefined, move, n: P.act?.n ?? 0, dmg: h.dmg, react, side, way: h.way, stop: h.stop }); if (w === 'ice') this.s.jarred = true; return w === 'ice' ? T.ire.blocked : T.ire.clean; } }
+    { const q = this.s.breeds.leads.ward(o, h), w = q ? q === 'ring' ? 'ice' : 'in' : this.s.breeds.rams.ward(o, h), P = this.s.player; if (w) { P.lastHit = move; P.still = h.stop; const side = sideOf(P.p, o.p, o.yaw), react: React = w === 'ice' ? 'turned' : 'flinch'; /* no flinch: they hold each other up */ this.s.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: atLeast(h.react, 'stagger'), blocked: w === 'ice' || undefined, move, n: P.act?.n ?? 0, dmg: h.dmg, react, side, way: h.way, stop: h.stop }); if (w === 'ice') this.s.jarred = true; return w === 'ice' ? T.ire.blocked : T.ire.clean; } }
     if (this.s.breeds.mad.burst(o)) return T.ire.clean; if (this.s.breeds.rolls.shields(o)) return T.ire.whiff; const s = this.s, P = s.player, kind = o.spawn.kind, band = s.level.ire ? s.band : 'calm', am = actOf(o), side = sideOf(P.p, o.p, o.yaw), mighty = h.poise >= T.guard.breaks;
     // It has heard this argument before.
     const twice = !helpless(o) && !mighty && s.rites.refutes(o, move, P.act?.prev ?? null); P.lastHit = move; const lost = s.rivals.blind(o);
@@ -239,7 +239,7 @@ export class Fight {
   }
   /** Something thrown, raised or asked for reaches a foe. The same rules as a blow, without the ire. `opens`: as a parry does. */
   smite(o: Enemy, h: { dmg: number; poise: number; react: React; push: number; opens?: boolean }, f: { x: number; z: number }, move: 'cast' = 'cast') {
-    if (this.s.breeds.mad.burst(o) || this.s.breeds.rams.smitten(o, h)) return;
+    if (this.s.breeds.mad.burst(o) || this.s.breeds.rams.smitten(o, h) || this.s.breeds.leads.smitten(o, h)) return;
     const s = this.s, brute = o.spawn.kind === 'brute', dmg = Math.min(o.hp, h.dmg * (brute && !helpless(o) ? T.brute.hide : 1)); o.hp -= dmg; o.poise -= h.poise; o.seen = 1; o.calm = 0; if (o.state === 'idle') { o.state = 'chase'; o.t = 0; }
     // A strong enough one stops a blow already begun; a lesser one does not.
     const low = o.state === 'broken' || o.state === 'kneel'; let react: React = o.poise <= 0 && !low ? 'broken' : h.opens ? 'stagger' : brute ? 'turned' : o.act && !helpless(o) && h.poise < T.guard.breaks ? 'turned' : h.react; if (low) react = 'broken';
@@ -255,7 +255,7 @@ export class Fight {
   private shot = false;
   /** Something greater than a blow takes it off its feet: nothing stands against that. Its speed over the ground is the sender's to keep up. */
   toss(o: Enemy, h: { dmg: number; poise: number; push: number; /** Whether it is torn as it dies. */ tears?: boolean; force?: number }, f: { x: number; z: number }, up: number) {
-    if (this.s.breeds.mad.burst(o)) return; const dmg = Math.min(o.hp, h.dmg); this.cease(o); o.hp -= dmg; o.poise = Math.max(1, o.poise - h.poise); o.seen = 1; o.calm = 0; o.taken = 0; this.pain(o, 'launch', sideOf({ x: o.p.x - f.x, y: 0, z: o.p.z - f.z }, o.p, o.yaw), 'thrust');
+    if (this.s.breeds.mad.burst(o) || this.s.breeds.leads.smitten(o, h)) return; const dmg = Math.min(o.hp, h.dmg); this.cease(o); o.hp -= dmg; o.poise = Math.max(1, o.poise - h.poise); o.seen = 1; o.calm = 0; o.taken = 0; this.pain(o, 'launch', sideOf({ x: o.p.x - f.x, y: 0, z: o.p.z - f.z }, o.p, o.yaw), 'thrust');
     if (o.hp <= 0) { if (h.tears) { o.lost = this.tear(); if (!o.lost.length) o.lost = [this.s.rand() < 0.5 ? 'armL' : 'legR']; } o.blow = { x: f.x, z: f.z, force: h.force ?? 2, way: 'left' }; this.slay(o, 'cast', dmg, 'launch', f, h.push); o.vy = up; o.hurled = 2; return; }
     this.s.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: true, move: 'cast', dmg, react: 'launch' }); o.state = 'launch'; o.t = 9; o.vy = up; o.lifted = 99; o.mercy = 0; this.drive(o, f, h.push); o.hurled = 1;
   }

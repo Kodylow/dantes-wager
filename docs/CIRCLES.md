@@ -45,3 +45,18 @@ From the movement thread, 18:01 on 29 December. The critical path must be playab
 
 ## Order
 Lust first, to the bar. Then those whose foes share the most with it: Malebolge's Claws and Violence's Harpies fly as the Carried do; then Heresy, Avarice, Styx, Gluttony, Cocytus, the Gate and the wood.
+
+## The foes that are built, and how to place them
+All are `kind: 'umbra'` with a `breed`, except where it says otherwise. Bodies come with the level's `CAST` in `src/render/assets/index.ts`.
+
+| Breed | Circle | What Dante must find out | What the place must have |
+|---|---|---|---|
+| `gorged` (`kind: 'brute'`) | Gluttony | He eats the dead and swells. Full, he bursts over all who are near, his own side too. | Two or three common foes near him, to be his meal. |
+| `cur` | Gluttony | They lie under the mire until Dante is near; `dormant` ones rise with their group. | Mire, and three or four of them. |
+| `tearer` | Styx | Two tear at each other until he comes between them. | An even number, no more than 3 m apart. |
+| `ram` | Cocytus | Backs of ice. A strong blow between them, fire or a wall parts them. | Two in one group, 12 m of floor. |
+| `leaden` | Malebolge, sixth ditch | No blade goes through the lead. A strong blow while he swings it, or from behind, throws him down; there he breaks. He crushes whoever he falls on. | 8 m of level floor. One at a time, or two, with common foes before them. |
+| `cloven` | Malebolge, ninth ditch | Let alone, he goes his round and his wounds close. Cut on the way, or by a blow straight down, they stay open. | Room for a round of 6 m. Two or three. |
+| `stung` | The Gate, the vestibule | He runs past and lashes out. Cut, his hornets leave him and go for whoever is nearest. | 14 m of open floor, three or four, and others for the hornets to find. |
+
+To see any of them at work before a level has them: `bash tools/card/run.sh NAME node tools/card/foe.mjs OUT tools/card/looks/stung.mjs`. One look takes a minute and costs under a cent.

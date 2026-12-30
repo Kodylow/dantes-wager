@@ -131,6 +131,14 @@ export class FoeReader {
         return e.speed > 4.6 ? cue('cur/run', pace(h.far, 3.27, 0.467), 0.467) : e.speed > 0.3 ? cue('cur/walk', pace(h.far, 1.56, 0.933), 0.933) : cue('cur/stand', at % 1.7, 1.7);
       }
     } }
+    { const h = HUNGRY.get(e.id), b = e.spawn.breed; if (h && (b === 'leaden' || b === 'cloven' || b === 'stung') && (st === 'chase' || st === 'circle' || st === 'idle' || st === 'windup' || st === 'strike' || st === 'recover' && (e.act || h.at !== 'go'))) {
+      const at = this.in % 60; if (b === 'leaden') {
+        if (e.act) return cue(`leaden/${e.act.id}`, e.act.t, e.act.id === 'sweep' ? 2.4 : 1.6, begins(BREED_MOVES.leaden[e.act.id]!)); if (h.at === 'fell') return cue('leaden/drop', Math.min(h.t + BREED.leaden.falls, 1.59), 1.6); if (h.at === 'topple') return cue('leaden/topple', Math.min(h.t, 0.89), 0.9); if (h.at === 'lie') return cue('leaden/lie', h.t % 2, 2); if (h.at === 'rise') return cue('leaden/rise', Math.min(h.t, 1.79), 1.8);
+        return e.speed > 0.3 ? cue('leaden/walk', pace(h.far, 1.364, 2.2), 2.2) : cue('leaden/stand', at % 3.6, 3.6);
+      }
+      if (b === 'cloven') { if (h.at === 'walk') return e.speed > 0.3 ? cue('cloven/walk', pace(h.far, 1.485, 1.1), 1.1) : cue('cloven/stand', at % 2.6, 2.6); if (h.at === 'close') return cue('cloven/close', Math.min(h.t, 1.09), 1.1); }
+      else { if (e.act) return cue('stung/lash', e.act.t, 1.2, begins(BREED_MOVES.stung.lash!)); return e.speed > 0.8 ? cue('stung/run', pace(h.far, 8.773, 1.567), 1.567) : cue('stung/stand', at % 1.5, 1.5); }
+    } }
     if (e.spawn.breed === 'squanderer' && e.act) return e.act.id === 'fling' ? cue('umbra/high', e.act.t, BREED_MOVES.squanderer.fling!.dur, [BREED.squanderer.loose]) : cue('umbra/lunge', e.act.t, BREED_MOVES.squanderer.snatch!.dur, begins(BREED_MOVES.squanderer.snatch!));
     if (who === 'archer' && e.act?.id === 'grope') return cue('umbra/sweep', e.act.t, BREED_MOVES.seer.grope!.dur, begins(BREED_MOVES.seer.grope!));
     if (st === 'kneel') return cue(`${who}/kneel`, this.in, 1);
