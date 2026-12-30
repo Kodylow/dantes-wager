@@ -43,9 +43,9 @@ export class Hand {
       /* A ready one steps out of the great blow; one whose own blow is spent, or that was turned aside, cannot. */
       case 'heavy': { const e = this.of('behind'); if (!alive(e)) { this.go('last'); break; } const q = to(e!), open = e!.state === 'recover' && e!.t > 0.35 || e!.state === 'stagger' || e!.state === 'broken'; if (!e!.act) F.token = Math.min(F.token, 0.1); i.mx = q.x; i.mz = q.z; if (q.d < 1.6 && !open) i.mx = i.mz = 0; if (!P.act && open && q.d < 4 && this.rest <= 0) { i.heavy = true; this.rest = 0.12; } break; }
       case 'last': { F.token = Math.max(F.token, 0.8); const e = this.of('last'); if (!alive(e)) { this.go('breath'); break; } wake('last'); const q = to(e!); if (P.state === 'finish') break; if (this.since < 1.6) walk(-q.z * 0.8 + q.x * 0.3, q.x * 0.8 + q.z * 0.3, 0.25); else if (q.d > 2.5) walk(q.x, q.z, 0.35); else if (q.d < 2.15) walk(-q.x, -q.z, 0.25); else if (!e!.act) /* one unbroken take from here, by its name */ F.finish(e!, 'last'); break; }
-      case 'breath': /* counted from when he is done with the last of them */ if (P.state === 'finish') this.since = 0; if (P.state !== 'finish' && this.since > /* a breath, and the blade wiped */ 4.3) walk(ahead.x, ahead.z); break;
+      case 'breath': /* counted from when he is done with the last of them */ if (P.state === 'finish') this.since = 0; if (P.state !== 'finish' && this.since > /* a breath, and the blade wiped */ 3.1) walk(ahead.x, ahead.z); break;
     }
     return i;
   }
-  get over() { return this.beat === 'breath' && this.s.player.state !== 'finish' && this.since > 5.4; }
+  get over() { return this.beat === 'breath' && this.s.player.state !== 'finish' && this.since > 4.5; }
 }
