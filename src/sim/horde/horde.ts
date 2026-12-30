@@ -101,7 +101,7 @@ export class Horde {
   /** Keeps the place full: as they die, more come over the walls. */
   private fill(o: HordeSpec) {
     const s = this.s; let here = 0, left: Enemy | null = null, old = -1; this.dead = this.risen; for (let i = 0; i < s.enemies.length; i++) { const e = s.enemies[i]!; if (e.spawn.group !== o.group) continue; if (e.state === 'dead') { this.dead++; if (old < 0 && e.t > HORDE.rise) old = i; } else if (e.state === 'dormant') left ??= e; else here++; }
-    if (o.until && this.done(o.until)) { if (here) for (const e of s.enemies) if (e.spawn.group === o.group && LIVE(e)) { e.act = null; e.vault = null; e.state = 'dormant'; } return; }
+    if (o.until && this.done(o.until)) { for (const e of s.enemies) if ((e.spawn.group === o.group || e.spawn.ebbs) && LIVE(e)) { e.act = null; e.vault = null; e.state = 'dormant'; } return; }
     if (this.ebbing) return;
     for (const b of o.beats ?? []) if (this.dead >= b.at && !this.called.has(b.group) && (!b.after || s.groupCleared(b.after))) { this.called.add(b.group); s.summon(b.group); if (o.climb) for (const e of s.enemies) if (e.spawn.group === b.group && LIVE(e)) { /* the great ones too come in by the nearest mouth, and at him */ let best = Infinity; o.mouths.forEach((m, i) => { const d = hdist(m.to, e.spawn.p); if (d < best) { best = d; this.mouth = i; } }); this.enter(e, o); } }
     if (!left && o.endless && old >= 0) left = this.raise(old);
@@ -132,7 +132,7 @@ export class Horde {
 
   /** The rest of the thousand, shoulder to shoulder between him and the gate. */
   private muster(o: HordeSpec) {
-    const s = this.s; if (s.rites.sent?.phase === 'gone') { if (this.stood) for (const e of s.enemies) if (e.spawn.group === o.group && LIVE(e)) { e.act = null; e.vault = null; e.state = 'dormant'; } return; } if (this.stood) return; this.stood = true; const W = o.within!, c = W.c ?? { x: 0, z: 0 }; let n = 0; this.wave.t = 0;
+    const s = this.s; if (s.rites.sent?.phase === 'gone') { if (this.stood) for (const e of s.enemies) if ((e.spawn.group === o.group || e.spawn.ebbs) && LIVE(e)) { e.act = null; e.vault = null; e.state = 'dormant'; } return; } if (this.stood) return; this.stood = true; const W = o.within!, c = W.c ?? { x: 0, z: 0 }; let n = 0; this.wave.t = 0;
     for (let i = 0; i < s.enemies.length; i++) { let e = s.enemies[i]!; if (e.spawn.group !== o.group) continue; if (e.state === 'dead') { if (!o.endless || n >= o.host!.many) continue; e = this.raise(i); } e.act = null; e.vault = null; e.push.x = e.push.z = 0; e.state = 'dormant'; if (n >= o.host!.many) continue;
       for (let k = 0; k < 12; k++) { const x = c.x + (s.rand() * 2 - 1) * (W.x - 1.5), z = c.z - 2.5 + (s.rand() * 2 - 1) * (W.z - 4), g = s.world.ground(x, z, s.player.p.y + 1, 0.3); if (!g || Math.abs(g.y - o.mouths[0]!.to.y) > 0.2 || s.world.blocked(x, g.y + 0.05, z, 0.4, 1.6) || s.enemies.some(q => q.common && LIVE(q) && hdist(q.p, { x, y: 0, z }) < 1)) continue; e.p = { x, y: g.y, z }; e.state = 'chase'; e.t = 0; e.seen = 1; e.yaw = yawOf(s.player.p.x - x, s.player.p.z - z); n++; break; } }
   }

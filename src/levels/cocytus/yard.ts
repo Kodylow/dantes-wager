@@ -24,5 +24,5 @@ export const SHOAL: HordeSpec = {
 /** "Two so close together the hair upon their heads was intertwined" (32.41-42), and a hundred more. */
 export function risen(foe: Foe) {
   for (let i = 0; i < MANY; i++) { const p = polar(160 + (i % 9) * 2.2, 90 + (i % 5) * 3, L); foe(`m${i}`, 'umbra', p, 0, 'mirror', { dormant: true, rank: 'common' }); }
-  foe('great1', 'brute', at(-15, L, -101), 0, 'mirror-great', { dormant: true }); foe('great2', 'brute', at(-28, L, -98), 0, 'mirror-greats', { dormant: true }); foe('great3', 'brute', at(-7, L, -97), 0, 'mirror-greats', { dormant: true });
+  foe('great1', 'brute', at(-15, L, -101), 0, 'mirror-great', { dormant: true, ebbs: true }); foe('great2', 'brute', at(-28, L, -98), 0, 'mirror-greats', { dormant: true, ebbs: true }); foe('great3', 'brute', at(-7, L, -97), 0, 'mirror-greats', { dormant: true, ebbs: true });
 }
