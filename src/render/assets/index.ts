@@ -56,7 +56,7 @@ let suit: SuitId = SUITS.find(s => typeof location !== 'undefined' && new URLSea
 /** Puts a suit on him. Bodies already standing keep what they had: call it before a level is built, or build him anew when it resolves. */
 export async function wear(id: SuitId): Promise<void> { suit = id; fitted.forEach((_, k) => { if (k.startsWith('hero|')) fitted.delete(k); }); await dress(); await hero(); }
 /** Bodies and suits whose head is a face that lives (render/face). `still`: the squares of the body's own picture (u and v from, u and v to) that hold the head and eyes it was built with; what lies in them is left out. One more speaking figure is one more line here. */
-const FACES: Partial<Record<string, { file: string; still: readonly (readonly [number, number, number, number])[] }>> = { hawk: { file: 'face/hawk.glb', still: [[0, 0.5, 0.5, 1.001], [0.7502, 0.5002, 1.001, 0.7498]] } };
+export const FACES: Partial<Record<string, { file: string; still: readonly (readonly [number, number, number, number])[] }>> = { hawk: { file: 'face/hawk.glb', still: [[0, 0.5, 0.5, 1.001], [0.8748, 0.7498, 1.001, 0.8752]] } };
 /** The face for a body, if it has one and it is loaded: hang it on with `Face`. */
 export const faceOf = (id: BodyId | CreatureId) => { const f = FACES[id === 'hero' ? suit : id], scene = f && got.get(f.file)?.scene; return scene ? { scene, still: f.still } : null; };
 const faces = (id: string) => { const f = FACES[id === 'hero' ? suit : id]; return f ? [once(f.file, () => load(f.file))] : []; };
