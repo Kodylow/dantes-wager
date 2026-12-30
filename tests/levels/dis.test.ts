@@ -62,7 +62,7 @@ describe('dis', () => {
     const w = new GuardedSim(dis, 1).world; for (let y = TOMB.foot + 13; y < TOMB.lip - 9; y += 1.5) for (let i = 0; i < 72; i++) { const a = i / 72 * Math.PI * 2, r = tombR(y) - 1, x = TOMB.x + Math.cos(a), z = TOMB.z + Math.sin(a), p = { x: TOMB.x + (x - TOMB.x) * r, y, z: TOMB.z + (z - TOMB.z) * r }; expect(w.ray(p, { x: TOMB.x + (x - TOMB.x) * (r + 3), y, z: TOMB.z + (z - TOMB.z) * (r + 3) }), `${y} ${i}`).toBeLessThan(1); }
   });
   it('has his arm torn open where there is no arm underfoot, and nowhere else', () => {
-    const w = new GuardedSim(dis, 1).world, box = new BoxGeometry(40, 1, 90, 1, 1, 60); box.translate(-42, 11, 122); box.setAttribute('color', new BufferAttribute(new Float32Array(box.attributes.position.count * 4).fill(1), 4));
+    const w = new GuardedSim(dis, 1).world, box = new BoxGeometry(24, 1, 90, 1, 1, 60); box.translate(-42, 11, 122); box.setAttribute('color', new BufferAttribute(new Float32Array(box.attributes.position.count * 4).fill(1), 4));
     const g = torn(box), p = g.attributes.position, c = g.attributes.color, ix = g.index!, R = splits(); expect(R.length).toBe(2);
     for (const r of R) {
       const on = (d: number) => w.ground(r.a.x + r.t.x * d, r.a.z + r.t.z * d, 14)?.y ?? -99; expect(r.long).toBeGreaterThan(5); expect(on(-0.6)).toBeGreaterThan(8.5); expect(on(r.long + 0.6)).toBeGreaterThan(9.5); expect(on(r.long / 2)).toBeLessThan(9.1);
