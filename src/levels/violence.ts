@@ -158,6 +158,8 @@ export default level(k, {
     // Those "who dealt in bloodshed and in pillaging" (12.105) are the great ones among them.
     beats: [{ at: BANK.first, group: 'tyrant' }, { at: BANK.second, group: 'tyrants', after: 'tyrant' }], mouths: [brink(-27.5, 2.5), brink(-6, 4), brink(5, 5), brink(17, 5)],
     things: [T('stake', -6, -194), T('stake', 9.5, -194.2), T('barricade', 0.5, -192.6, 0.1), T('barricade', -12, -186, 0.7), T('rack', -17, -179, 0.6), T('barrel', -14, -174), T('barrel', -14.8, -174.8, 1), T('cart', 4.6, -176.5, 0.5)] },
+  // Down from Capaneus' rock, into the ash that has drifted against it. `into` is for the signs (docs/WAY.md); until they know it, leaves fall.
+  leaps: [{ zone: zone(39.4, P.capaneus.y + 1, -454.2, 2.8, 3, 5), to: at(30.6, Y.sand, -454.6), ...{ into: 'ash' } }],
   strikes: [
     { id: 'shafts', what: 'shaft', every: 3, warn: 0.95, radius: 2, damage: 7, all: true, zone: zone(0, Y.bank + 4, -184, 64, 16, 34) },
     // "Shooting with shafts whatever soul emerges" (12.74): all through the fight, and then all of them at once.
@@ -202,11 +204,13 @@ export default level(k, {
     { id: 'hounds', zone: zone(P.chase.x, Y.bank + 1, P.chase.z - 1, 11, 6, 5), actions: [{ do: 'cutscene', id: 'violence.hounds' }, { do: 'checkpoint' }, { do: 'objective', text: 'Gather up the scattered leaves' }] },
     ...LEAF_PILES.map(([x, lz], i) => ({ id: `leaf${i}`, zone: zone(x, Y.bank + 1, lz, 3.4, 4, 3.4), after: 'hounds', interact: 'Gather the leaves', actions: [{ do: 'hint' as const, text: ['More lie along the way the chase went', 'More lie along the way the chase went', 'The torn bush is close. Give them back'][i] }] })),
     { id: 'leaves', zone: zone(P.bush.x + 1, Y.bank + 1, P.bush.z + 1, 4, 4, 4), after: 'leaf2', interact: 'Give them back', actions: [{ do: 'cutscene', id: 'violence.leaves' }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Climb out at the confine' }] },
-    { id: 'crete', zone: zone(P.brook, Y.dike + 1.5, -408, 14, 5, 6), after: 'confine', actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'violence.crete' }] },
+    { id: 'capaneus', zone: zone(P.brook, Y.dike + 1.5, -408, 14, 5, 6), after: 'confine', actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'violence.capaneus' }] },
     { id: 'confine', zone: zone(0, -40, -396, 66, 3, 8), actions: [{ do: 'checkpoint' }, { do: 'verb', verb: 'sprint', on: true }, { do: 'strikes', id: 'fire0', on: true }, { do: 'strikes', id: 'fire', on: true }, { do: 'strikes', id: 'fire2', on: true }, { do: 'objective', text: 'Follow the stone margins of the stream' }, { do: 'hint', text: 'Stone is safe. On the sand, never stop running' }] },
     { id: 'dike1', zone: zone(0, Y.sand + 3, -424, 120, 7, 9), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Open both sluices to drown the fire that bars the plain. The way on follows the stream' }, { do: 'hint', text: 'When it all falls, be under a rock. When the rock kindles, run' }] },
     { id: 'sluiceW', zone: zone(P.sluiceW.x, Y.dike + 1, P.sluiceW.z, 7, 3, 6), interact: 'Open the sluice', actions: [{ do: 'switch', id: 'wall0', on: false }, { do: 'checkpoint' }, { do: 'hint', text: 'The stream runs, and the nearer fire goes out' }] },
     { id: 'sluiceE', zone: zone(P.sluiceE.x, Y.dike + 1, P.sluiceE.z, 7, 3, 6), interact: 'Open the sluice', actions: [{ do: 'switch', id: 'wall1', on: false }, { do: 'checkpoint' }, { do: 'hint', text: 'The stream runs, and the farther fire goes out' }] },
+    // "No thing has been discovered by thine eyes so notable as is the present river" (14.88-89): told where it runs again.
+    { id: 'crete', after: 'sluiceE', delay: 1.6, actions: [{ do: 'cutscene', id: 'violence.crete' }] },
     { id: 'pierSand', zone: zone(13, Y.dike + 1, -462, 26, 3, 24), actions: [{ do: 'checkpoint' }] },
     { id: 'pierHounds', cleared: 'pier', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'spawn', group: 'pier2' }] },
     { id: 'pierClear', cleared: 'pier2', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Open both sluices to drown the fire that bars the plain. The way on follows the stream' }] },
@@ -215,7 +219,7 @@ export default level(k, {
     { id: 'ring', zone: zone(P.wheel.x, Y.sand + 1, P.wheel.z, 23, 4, 19), after: 'brunetto', actions: [{ do: 'hint', text: 'They may not stop. Run the ring with them, the way they run' }] },
     // The wheel may be joined at any quarter: four chains, each a lap and a quarter from where it began.
     ...TREAD.flatMap((_, from) => [0, 1, 2, 3, 4, 5].map(i => { const q = TREAD[(from + i) % 4]; return { id: `tread${from}.${i}`, zone: zone(q.x, Y.sand + 1, q.z, 5, 4, 5), after: i ? `tread${from}.${i - 1}` : 'ring', actions: i === 5 ? [{ do: 'cutscene' as const, id: 'violence.wheel' }, { do: 'heal' as const }, { do: 'objective' as const, text: 'Run for the edge of the plain' }] : [] }; })),
-    { id: 'capaneus', zone: zone(44, P.capaneus.y + 1, -456, 12, 3, 9), actions: [{ do: 'cutscene', id: 'violence.capaneus' }, { do: 'heal' }] },
+    { id: 'thebes', zone: zone(44, P.capaneus.y + 1, -456, 12, 3, 9), actions: [{ do: 'cutscene', id: 'violence.thebes' }, { do: 'heal' }] },
     { id: 'verge', zone: zone(0, Y.verge + 1, -558, 70, 4, 11), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 'fire', on: false }, { do: 'strikes', id: 'fire2', on: false }, { do: 'objective', text: 'Something has followed you out of the wood. Hold the edge' }] },
     ...BRINK.triggers,
     { id: 'cord', /* as wide as this end of the edge: the last of the Harpies may fall anywhere on it */ zone: zone(25, Y.verge + 1, -562, 20, 4, 20), after: 'harpies-out', actions: [{ do: 'cutscene', id: 'violence.cord' }, { do: 'checkpoint' }, { do: 'objective', text: 'Virgil will speak with the beast. Go alone to those who sit at the edge' }] },
