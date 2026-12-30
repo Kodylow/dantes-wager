@@ -187,7 +187,7 @@ function skinMaterial(id: BodyId, src: MeshStandardMaterial, whole = false, clot
       return vec3(7, 1.35, 0.13).mul(run).mul(between.add(0.035)).mul(beat);
     }));
   }
-  if (id === 'hero') light = light.add(vec3(0.3, 0.45, 0.58).mul(rim.pow(2.2)).mul(uniform(0).onObjectUpdate(() => SADDLE.rim)).mul(normalView.y.mul(0.5).add(0.6)));
+  if (id === 'hero') light = light.add(vec3(0.3, 0.45, 0.58).mul(rim.pow(2.2)).mul(uniform(0).onObjectUpdate(() => SADDLE.rim)).mul(normalView.y.mul(0.5).add(0.6))).add(flesh.mul(vec3(1.25, 0.98, 0.9)).mul(normalView.dot(positionViewDirection).max(0).mul(0.55).add(0.45)).mul(uniform(0).onObjectUpdate(() => SADDLE.fill)));
   m.outputNode = vec4(output.rgb.mul(lined), FIGURE); m.emissiveNode = near && !old ? light.add(signLight().mul(float(1).sub(texture(src.roughnessMap!, uv()).r)).mul(luminance(texture(src.map!, uv()).rgb).mul(1.5).add(0.06))) : light; m.envMapIntensity = src.envMapIntensity; if (!cloth) mats.set(key, m); return m;
 }
 /** Only the torn hem of Dante's cloak has holes in it. All the rest of him is drawn with no test for holes: a card that must first ask whether a point is there at all cannot throw away the shirt behind the cloak, and works out every layer of him. */
@@ -235,7 +235,7 @@ export class Skin {
     this.hipsUp = rig.bone('Hips').getWorldPosition(new Vector3()).y; this.len = { up: L('LeftForeArm').length(), low: L('LeftHand').length(), thigh: shin, shin: low, leg: (shin + low) / (k.thigh + k.shin), ankle };
     // Their arms rest straight out, ours half way down.
     this.bindArm = [0, 1].map(i => new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), side(i) * Math.PI / 4).multiply(k.bindQ[B.arm[i]]).invert());
-    const w = rig.hold('Right', SWORD[id]?.id ?? null); if (w) { w.removeFromParent(); this.blade.add(w); if (id === 'hero') { bloodyWeapon(w); w.traverse(o => { o.userData.gore = this.mesh.userData.gore; }); } standIns(w); } if ((id as string) === 'squanderer') { this.sack = sack(); this.sack.scale.setScalar(1.1); this.blade.add(this.sack); } this.model.add(this.blade);
+    const w = rig.hold('Right', SWORD[id]?.id ?? null); if (w) { w.removeFromParent(); this.blade.add(w); if (id === 'hero') { bloodyWeapon(w); w.traverse(o => { o.userData.gore = this.mesh.userData.gore; }); } standIns(w); } if ((id as string) === 'squanderer') { this.sack = sack(); this.sack.scale.setScalar(1.1); this.blade.add(this.sack); } this.blade.name = 'blade'; this.model.add(this.blade);
     // How a hand closes is taken from one that is holding a sword.
     const any = clipIds().find(c => c === (id === 'hero' ? 'hero/light1' : huge(id) ? 'brute/idle' : 'umbra/cut')); if (any) { this.sample(any, marksOf(any)!.hit[0] ?? 0); FINGERS.forEach(f => SIDES.forEach(s => [1, 2].forEach(j => { const i = this.n.get(`${s}${f}${j}`); if (i !== undefined) this.fist[i].copy(this.q[i]); }))); SIDES.forEach((s, h) => FINGERS.forEach(f => [1, 2].forEach(j => { const i = this.n.get(`${s}${f}${j}`), o = this.n.get(`Right${f}${j}`); if (i !== undefined && o !== undefined && !h) { const q = this.fist[o]; this.fist[i].set(q.x, -q.y, -q.z, q.w); } }))); }
     const sh = k.b.sheath; if (sh) {

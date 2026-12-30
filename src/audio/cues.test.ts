@@ -26,7 +26,11 @@ import { RIDES as ABOARD } from '../sim/guardians/charon.ts';
 import { charon } from './sfx/charon.ts';
 import { minos } from './sfx/minos.ts';
 import { asterion, Stalker, type Prey } from './sfx/asterion.ts';
-import { bull } from './score/director.ts';
+import { geryonFall } from './sfx/geryon-fall.ts';
+import { RIDES as IN_AIR } from '../sim/guardians/fall/plan.ts';
+import { bull, thief } from './score/director.ts';
+import { cacus } from './sfx/cacus.ts';
+import { RIDES as WITH_HIM } from '../sim/guardians/cacus.ts';
 import { Turner } from '../bot/turner.ts';
 import { roar, severed, spring, step, stir, thin, twofold } from './sfx/blows.ts';
 import { AWAY, laugh, OWN, RIVALS, RivalVoices } from './sfx/rivals.ts';
@@ -91,6 +95,11 @@ describe('blows', () => {
     known([...roar(half), ...twofold(half), ...step(1, half), ...step(3, half), ...severed([], half), ...severed(['head'], half), ...severed(['half'], half)]); expect(sum(severed(['half'], half))).toBeGreaterThan(sum(severed(['head'], half))); expect(sum(severed(['head'], half))).toBeGreaterThan(sum(severed([], half))); expect(sum(step(3, half))).toBeGreaterThan(sum(step(1, half)) + 3);
     const all = contact({ by: 'hero', on: 'umbra', react: 'stagger', dmg: 34 }, half), few = thin(all, 5); expect(few.length).toBe(5); expect(sum(few)).toBeGreaterThan(sum(all) - 2);
   });
+  it('gives Geryon in the air a sound for everything he does, and no blow louder than the thrust that ends him', () => {
+    const src = readFileSync('src/sim/guardians/geryon-fall.ts', 'utf8'), said = new Set([...src.matchAll(/(?:cue\(|bite\([^;']*|hurt\([^;']*)'([a-z-]+)'/g)].map(m => m[1])); for (const [id, l] of Object.entries(IN_AIR)) for (const b of l) said.add(`${id}-${b.cue}`); for (const p of ['hang', 'fall', 'blind', 'walls', 'neck']) said.add(`phase-${p}`); for (const x of ['rake-tell', 'gale-tell', 'spur-tell', 'through', 'coil', 'cord', 'wound', 'struck']) said.add(x);
+    expect(said.size).toBeGreaterThan(55); const loud = (w: string) => sum(geryonFall(w, 1, half)!.ls);
+    for (const w of said) { const x = geryonFall(w, 1, half); expect(x, w).toBeDefined(); known(x!.ls); expect(x!.ls.length, w).toBeGreaterThan(0); if (!/^(end|phase|skin|locusts)/.test(w)) expect(loud(w), w).toBeLessThan(loud('end-throat') + 1); }
+  });
   it('gives Nimrod a sound for everything he does, and nothing louder than his horn and his end', () => {
     const src = readFileSync('src/sim/guardians/nimrod.ts', 'utf8'), said = new Set([...src.matchAll(/cue\('([a-z-]+)'/g)].map(m => m[1])); for (const [id, beats] of Object.entries(RIDES)) { said.add(`${id}-mount`); for (const b of beats) said.add(`${id}-${b.cue}`); } for (const x of ['slam-tell', 'sweep-tell', 'grab-tell', 'phase-babel']) said.add(x);
     said.delete('shade'); /* A shadow has no sound. */ expect(said.size).toBeGreaterThan(40); const loud = (w: string) => sum(nimrod(w, 1, half)!.ls);
@@ -99,6 +108,12 @@ describe('blows', () => {
   it('gives the Minotaur a sound for everything he does, and nothing louder than his death blow', () => {
     const src = readFileSync('src/sim/guardians/asterion.ts', 'utf8'), said = new Set([...src.matchAll(/cue\('([a-zA-Z0-9-]+)'/g)].map(m => m[1])), blows = src.slice(src.indexOf('const BLOWS = {'), src.indexOf('} as const;', src.indexOf('const BLOWS = {'))); for (const m of blows.matchAll(/([a-zA-Z]+): \{ rate/g)) said.add(`${m[1]}-tell`); for (const [id, beats] of Object.entries(ON_HIM)) for (const b of beats) said.add(`${id}-${b.cue}`); for (const x of ['fist', 'cut', 'stagger1', 'stagger2', 'stagger3', 'phase-horns', 'phase-slide']) said.add(x);
     expect(said.size).toBeGreaterThan(60); const loud = (w: string) => sum(asterion(w, 1, half)!.ls); for (const w of said) { const x = asterion(w, 1, half); expect(x, w).toBeDefined(); known(x!.ls); expect(x!.ls.length, w).toBeGreaterThan(0); expect(x!.ls.length, w).toBeLessThan(22); if (!/^(bout-mortal|phase-slide|taken-gone)$/.test(w)) expect(loud(w), w).toBeLessThan(loud('bout-mortal')); }
+  });
+  it('gives Cacus a sound for everything he does, and nothing louder than the sword going home', () => {
+    const src = readFileSync('src/sim/guardians/cacus.ts', 'utf8'), said = new Set([...src.matchAll(/cue\(([^,]*)/g)].flatMap(m => [...m[1].matchAll(/'([a-zA-Z0-9-]+)'/g)].map(x => x[1])).filter(w => !['swat', 'cave'].includes(w))); for (const [id, beats] of Object.entries(WITH_HIM)) for (const b of beats) said.add(`${id}-${b.cue}`); for (const x of ['swat-tell', 'gout-tell', 'cutR-tell', 'cutL-tell', 'cleave-tell', 'phase-road', 'phase-blade', 'phase-cave', 'phase-roof']) said.add(x);
+    expect(said.size).toBeGreaterThan(80); const loud = (w: string, k = 1) => sum(cacus(w, k, half)!.ls); for (const w of said) { const x = cacus(w, 1, half); expect(x, w).toBeDefined(); known(x!.ls); expect(x!.ls.length, w).toBeGreaterThan(0); expect(x!.ls.length, w).toBeLessThan(24); if (!/^(home|hill|doom|crash|tip-breaks|phase-.*)$/.test(w)) expect(loud(w), w).toBeLessThan(loud('home')); }
+    for (let k = 1; k < 10; k++) expect(loud('mace', k + 1), `${k}`).toBeGreaterThan(loud('mace', k) - 1); expect(loud('unfelt')).toBeLessThan(loud('mace', 10));
+    for (const phase of ['road', 'blade', 'cave', 'roof', 'won']) { const [n] = thief({ phase, tip: 0, ride: null, act: null }); if (n !== 'level') expect(SCORES[n], n).toBeDefined(); }
   });
   it('gives Minos a sound for everything he does, and nothing louder than the bite', () => {
     const src = readFileSync('src/sim/guardians/minos.ts', 'utf8'), said = new Set([...src.matchAll(/cue\('([a-z-]+)'/g)].map(m => m[1])); for (const [id, beats] of Object.entries(UNDER_JUDGMENT)) for (const b of beats) { said.add(`${id}-${b.cue}`); if (b.ask && (b.n ?? 1) > 1) said.add(`${id}-heave`); if (b.fuse) said.add(`${b.cue}-tell`); } for (const s of SENTENCES) said.add(`sin-${s.sin}`); for (const x of ['noose', 'lash', 'gavel', 'topple', 'sting', 'clap', 'roar']) said.add(`${x}-tell`); for (const x of ['court', 'judge', 'coils', 'duel']) said.add(`phase-${x}`); said.add('sting'); said.add('turned');

@@ -207,7 +207,9 @@ export class Sim {
     const dead = new Set(rest.dead); for (const e of this.enemies) if (dead.has(e.id)) { e.state = 'dead'; e.hp = 0; e.t = 99; e.p = { ...e.p, y: this.level.killY - 60 }; }
     this.breeds.tombs.reset(); /* whoever is gone for good lies under his lid, or his group would count as living */ this.respawn(); this.guardians.restore(rest.guardians); this.events = []; this.mercy = 2;
     // The level may have been rebuilt since. If there is nothing under his feet, or something about his ears, the save is worth nothing.
-    const under = this.world.ground(snap.p.x, snap.p.z, snap.p.y + 0.5); return !!under && under.y > snap.p.y - 3 && !this.world.blocked(snap.p.x, snap.p.y + T.step + 0.1, snap.p.z, 0.2, 1);
+    // A guardian whose place has been rebuilt sets him down himself, and there he comes back to from now on.
+    const p = this.player.p; if (Math.hypot(p.x - snap.p.x, p.y - snap.p.y, p.z - snap.p.z) > 0.5) { snap.p = { ...p }; this.cp = { p: { ...p }, yaw: this.player.yaw }; }
+    const under = this.world.ground(p.x, p.z, p.y + 0.5); return !!under && under.y > p.y - 3 && !this.world.blocked(p.x, p.y + T.step + 0.1, p.z, 0.2, 1);
   }
   /** What goes with him out of here. */
   bears(): Bears { return { grace: this.arsenal.grace.have, weapon: this.player.weapon, forms: { ...this.warrior.forms }, prayers: [...this.calling.prayers] }; }

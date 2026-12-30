@@ -59,6 +59,20 @@ export interface EmperorSpec extends Base {
   /** Where he stands in the ice (y 0 is the lake), and the way he faces: at yaw 0 he looks to +Z. */
   p: V3; yaw: number;
 }
+/** Geryon as a fall (Inferno 16.106 to 17.136): the seat, the hide, the second body, the walls, one thrust. Rules and measures: `fall/plan.ts`; design: docs/GERYON.md. */
+export interface GeryonFallSpec extends Base {
+  kind: 'geryon-fall';
+  /** The middle of the shaft at the height of the brink. At yaw 0 Dante comes in from +Z, and the river falls on his right. */
+  p: V3; yaw: number;
+}
+/** Cacus, among the thieves (25.16-33): the road he gallops, the sword he steals, his cave under it, the ride and the count. Rules and measures: `cacus/plan.ts`; design: docs/CACUS.md. */
+export interface CacusSpec extends Base {
+  kind: 'cacus';
+  /** The middle of the dike, on its top. At yaw 0 it runs along Z, and he comes from -Z. */
+  p: V3; yaw: number;
+  /** The ditches are the level's own, and lie so far under the road and run so far out from its middle, metres: the serpents come up in them when he wakes, and go down again when it is over. Left out, he brings ditches of his own. */ ditch?: { deep: number; wide: number };
+  /** What of the level's stands by the edge of the road: from `z0` to `z1` along it, `side` 1 or -1 of X, so high. The lens keeps off it. */ beside?: { side: 1 | -1; z0: number; z1: number; top: number }[];
+}
 /** The judge of Hell, whose tail is the pillars of his hall (5.4-24). Rules and measures: `minos/plan.ts`. */
 export interface MinosSpec extends Base {
   kind: 'minos';
@@ -78,7 +92,7 @@ export interface WormSpec extends Base {
   /** The middle of the field, at the height of its ground. At yaw 0 Dante comes in from +Z, 44 m out. The field has to be made by him alone, for he takes it up with him; and there must be nothing of the level's for 50 m under it. */
   p: V3; yaw: number;
 }
-export type GuardianSpec = WormSpec | CharonSpec | MinosSpec | EmperorSpec | AsterionSpec | NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
+export type GuardianSpec = WormSpec | GeryonFallSpec | CacusSpec | CharonSpec | MinosSpec | EmperorSpec | AsterionSpec | NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
 export type GuardianKind = GuardianSpec['kind'];
 
 declare module '../types.ts' { interface Level { guardians?: GuardianSpec[] } }

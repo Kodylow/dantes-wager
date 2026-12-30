@@ -1,3 +1,4 @@
+import { A as CACUS } from '../sim/guardians/cacus/plan.ts';
 import { BackSide, BufferAttribute, BufferGeometry, FrontSide, InstancedBufferAttribute, MeshBasicNodeMaterial, SphereGeometry, type Mesh, type Scene } from 'three/webgpu';
 import { attribute, cameraPosition, float, Fn, max, mix, dFdx, dFdy, normalize, normalGeometry, positionGeometry, positionWorld, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { readScan } from './skins/scans.ts';
@@ -24,6 +25,7 @@ export class Sky {
   constructor(scene: Scene, env: Env, level: Level) {
     this.scene = scene; this.env = env; let seed = 7; for (const c of level.id) seed = Math.imul(seed, 31) + c.charCodeAt(0);
     let low = Infinity; for (const s of level.solids) low = Math.min(low, s.c.y + s.h.y); if (!Number.isFinite(low)) low = level.spawn.y;
+    /* A cave that a guardian opens is part of the level, and no smoke lies in it. */ for (const g of level.guardians ?? []) if (g.kind === 'cacus') low = Math.min(low, g.p.y - CACUS.cave.deep);
     const open = OPEN.has(level.id); this.meshes = [this.cliffs(rng(seed), open), this.smoke()]; this.meshes.push(open ? this.dawn() : this.abyss(low - 14)); if (!open && !EMPTY.has(level.id)) this.meshes.push(this.walkers(rng(seed + 5))); scene.add(...this.meshes);
     // They stand round the eye, so three.js would draw them first, every pixel of them, and then the level over the top. Last, they cost only what is seen.
     // A level that hides them finds them by `common`: their order has changed once and may again.
@@ -68,7 +70,8 @@ export class Sky {
     if (!open) { const P0 = g.getAttribute('position'); for (let j = 1; j < ROWS; j++) for (let i = 0; i < SEG; i++) { const v = j * (SEG + 1) + i; if (P0.getY(v) > -170 && P0.getY(v) < 190 && nr.getY(v) > 0.55 && Math.hypot(P0.getX(v), P0.getZ(v)) > 230) this.ledges.push(v); } this.ground = P0 as BufferAttribute; }
     const E = this.env, m = new MeshBasicNodeMaterial(); m.fog = false; m.side = FrontSide;
     const cave = varying(attribute('cave', 'float')), nrm = varying(normalGeometry), l = varying(positionGeometry);
-    m.positionNode = Fn(() => positionGeometry.add(cameraPosition.mul(FOLLOW)))();
+    // What lies past the end of the camera's sight is drawn in to where it ends, along the same line: cut off there, it left black holes in the wall.
+    m.positionNode = Fn(() => { const rel = positionGeometry.sub(cameraPosition.mul(1 - FOLLOW)).toVar(); return cameraPosition.add(rel.mul(float(585).div(rel.length()).min(1))); })();
     m.colorNode = Fn(() => {
       // Projected on whichever axis the face looks along, so strokes never smear.
       const onX = nrm.z.abs().sub(nrm.x.abs()).mul(2.5).add(0.5).clamp(0, 1).toVar();

@@ -5,14 +5,16 @@ import { WORLD } from './world.ts';
 import { BEASTS } from './beasts.ts';
 import { WEIGHTS } from './blows.ts';
 import { ASTERION } from './asterion.ts';
+import { FALL } from './geryon-fall.ts';
 import { CHARON } from './charon.ts';
 import { MINOS } from './minos.ts';
 import { WORM } from './worm.ts';
 import { NIMROD } from './nimrod.ts';
+import { CACUS } from './cacus.ts';
 import { RIVALS } from './rivals.ts';
 import INDEX from '../takes/index.json' with { type: 'json' };
 
-export const RECIPES: Record<string, Recipe> = { ...FOLEY, ...COMBAT, ...WORLD, ...BEASTS, ...WEIGHTS, ...NIMROD, ...ASTERION, ...MINOS, ...CHARON, ...WORM, ...RIVALS };
+export const RECIPES: Record<string, Recipe> = { ...FOLEY, ...COMBAT, ...WORLD, ...BEASTS, ...WEIGHTS, ...NIMROD, ...ASTERION, ...MINOS, ...CHARON, ...WORM, ...FALL, ...CACUS, ...RIVALS };
 /** Where each recorded take lies in public/assets/sound/takes.flac: [start, length] in seconds. */
 export const CUTS = INDEX as unknown as Record<string, [number, number][]>;
 export type LoopName = 'pink' | 'brown' | 'white' | 'crackle' | 'rain' | 'boil' | 'grind' | 'pant';

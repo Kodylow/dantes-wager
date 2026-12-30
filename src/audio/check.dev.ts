@@ -15,6 +15,7 @@ import { ASTERION, asterion } from './sfx/asterion.ts';
 import { circle, CIRCLES } from './sfx/circles.ts';
 import { HARPY } from './sfx/harpy.ts';
 import { NIMROD, nimrod } from './sfx/nimrod.ts';
+import { CACUS, cacus } from './sfx/cacus.ts';
 import { Mixer, type PlayOpt } from './sfx/mixer.ts';
 import { RIVALS } from './sfx/rivals.ts';
 import { seeded } from './sfx/dsp.ts';
@@ -61,8 +62,9 @@ export const ODD: Record<string, () => Layer[]> = {
   ...Object.fromEntries((['fire', 'water', 'ice', 'earth', 'wind'] as const).flatMap(k => (['take', 'keep', 'throw', 'land', 'burst'] as const).map(d => [`${k} ${d}`, () => touch(k, d, d === 'burst' ? 3 : 1.5, R)]))),
   'water on fire': () => meet('water', 'fire', 2, R), 'water on ice': () => meet('water', 'ice', 2, R), 'fire on ice': () => meet('fire', 'ice', 2, R), frozen: () => beset('frozen', true, R), shatter: () => shatter(R), answered: () => answered(0, R), 'whip crack': () => air('hero', 12, 0.2, R, 'cord'), leap: () => spring('umbra', true, R), stir: () => stir('umbra', R),
   ...Object.fromEntries((['wind', 'fire', 'water', 'earth', 'ice'] as const).map(k => [`doom ${k}`, () => [...doom(k, 'let', R)!, ...(k === 'wind' || k === 'fire' ? [] : doom(k, k === 'earth' ? 'fall' : 'burst', R)!.map(l => ({ ...l, at: (l.at ?? 0) + 1.6 })))]])),
-  ...Object.fromEntries(['rise', 'roar', 'slam', 'sweep', 'cut', 'crack', 'inhale', 'horn', 'flay-tear', 'severed', 'loose', 'shaft', 'pierced', 'spout', 'phase-babel', 'stone-falls', 'punch', 'strap-part', 'ruin-turn', 'ruin-breath', 'ruin-burst', 'ruin-fall'].map(w => [`N ${w}`, () => nimrod(w, 0, R)!.ls])), ...Object.fromEntries(Object.keys({ ...NIMROD, ...ASTERION }).map(n => [n, () => [{ n, db: 0 }]])),
+  ...Object.fromEntries(['rise', 'roar', 'slam', 'sweep', 'cut', 'crack', 'inhale', 'horn', 'flay-tear', 'severed', 'loose', 'shaft', 'pierced', 'spout', 'phase-babel', 'stone-falls', 'punch', 'strap-part', 'ruin-turn', 'ruin-breath', 'ruin-burst', 'ruin-fall'].map(w => [`N ${w}`, () => nimrod(w, 0, R)!.ls])), ...Object.fromEntries(Object.keys({ ...NIMROD, ...ASTERION, ...CACUS }).map(n => [n, () => [{ n, db: 0 }]])),
   ...Object.fromEntries(['creak', 'burst', 'charge-tell', 'hoof', 'wall', 'gored', 'pier', 'horn-cut', 'horn-breaks', 'fist', 'fury', 'bite', 'tear', 'slain', 'neck-home', 'bout-jaw', 'bout-mortal', 'phase-slide', 'taken-lip', 'taken-gone'].map(w => [`A ${w}`, () => asterion(w, 1, R)!.ls])),
+  ...Object.fromEntries(['scream', 'hoof', 'charge-tell', 'gout', 'hamstring', 'pillar', 'hill', 'home', 'crash', 'mace', 'unfelt', 'transfixed', 'after-burns', 'after-again'].map(w => [`C ${w}`, () => cacus(w, 1, R)!.ls])),
   ...Object.fromEntries(Object.keys(HARPY).map(k => [`harpy ${k}`, () => HARPY[k](R)])),
   ...Object.fromEntries(CIRCLES.map(k => [k, () => circle(...k.split(':') as [string, string], R)!])),
   'wing beats': () => flail(2.2, R), 'wing torn': () => plucked(R), half: () => severed(['half'], R), head: () => severed(['head'], R), roar: () => roar(R), twofold: () => twofold(R), 'step 1': () => step(1, R), 'step 3': () => step(3, R),
