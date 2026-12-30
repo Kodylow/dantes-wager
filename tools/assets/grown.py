@@ -170,6 +170,14 @@ def soothed(J, mend, reach=.05):
         for _ in range(6): o = np.einsum('ij,ijk->ik', g, o[i])
         k = np.clip((q[:, 2] - J['Hips'][2]) / .08, 0, 1) * np.clip((a[0] + .06 - np.abs(q[:, 0])) / .08, 0, 1); w[on] = own * (1 - k)[:, None] + o * k[:, None]; return w
     return ease
+def legged(J, mend):
+    """Rags wound about a shin are loose strips too, and tore into spikes when he knelt. From the thigh to the ankle each point bends by its height alone, and a coat's skirt between the legs goes half with each."""
+    def fix(p, w, names):
+        w = mend(p, w, names); I = names.index; hip, knee, ankle = (J[q][2] for q in ('LeftLeg', 'LeftShin', 'LeftFoot')); rise = lambda x, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); z = p[:, 2]
+        k = rise(z, hip - .1, hip - .24) * rise(z, ankle - .01, ankle + .05) * (np.abs(p[:, 0]) < .45); left = np.where(z > knee, .5 + .5 * np.sign(p[:, 0]) * rise(np.abs(p[:, 0]), 0, .06), p[:, 0] > 0); own = np.zeros_like(w); up = rise(z, knee - .07, knee + .07); foot = rise(z, ankle + .05, ankle - .03)
+        for s, m in (('Left', left), ('Right', 1 - left)): own[:, I(s + 'Leg')] = m * up; own[:, I(s + 'Shin')] = m * (1 - up) * (1 - foot); own[:, I(s + 'Foot')] = m * (1 - up) * foot
+        return w * (1 - k)[:, None] + own * k[:, None]
+    return fix
 def handless(J, mend):
     """A body that has wings and no arms: what the arms would pull at goes with the chest."""
     def fix(p, w, names):
@@ -251,5 +259,5 @@ def grown(name, path, out, front=None, back=None):
     col, rough, metal, n = worn(np.clip(coat, 0, 1), np.clip(feel[..., 1], .22, 1), feel[..., 0] * (feel[..., 0] > .35) * w.get('metal', 1), n, ao, P, w.get('dirt', 1.), w.get('gore', 1.))
     for lo, hi, by in w.get('tint', ()): t = np.clip(np.minimum(P - np.array(lo, np.float32), np.array(hi, np.float32) - P).min(-1) / .05, 0, 1)[..., None]; col = col * (1 - t + t * np.array(by, np.float32))
     base = np.clip(col * (.30 + .70 * ao)[..., None] * w.get('light', 1), 0, 1); b = K.Body(); b.add(low, b.tile(np.dstack([base, np.ones((TILE, TILE))]).astype(np.float32), rough, metal, n), tag='hide'); J = K.sides(dict(w['J']))
-    K.finish(b, K.fists(J), out, name, 'hide', hull=.012, fists=True, shell=core, mend=robed(low, J, w['robe'], mended(J, iron, None), w.get('legs')) if 'robe' in w else (lambda m: handless(J, m) if w.get('armless') else soothed(J, m) if w.get('rags') else m)(mended(J, iron, w.get('flap'), w.get('hold', ()), w['side'] if 'side' in w else chest(mv, J), 'side' in w)))
+    K.finish(b, K.fists(J), out, name, 'hide', hull=.012, fists=True, shell=core, mend=robed(low, J, w['robe'], mended(J, iron, None), w.get('legs')) if 'robe' in w else (lambda m: handless(J, m) if w.get('armless') else legged(J, m) if w.get('side') else soothed(J, m) if w.get('rags') else m)(mended(J, iron, w.get('flap'), w.get('hold', ()), w['side'] if 'side' in w else chest(mv, J), 'side' in w)))
 if __name__ == '__main__': look(*sys.argv[2:]) if sys.argv[1] == 'look' else grown(*sys.argv[1:])
