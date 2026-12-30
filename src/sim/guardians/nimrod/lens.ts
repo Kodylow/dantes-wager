@@ -1,5 +1,5 @@
 import type { V3 } from '../../types.ts';
-import { clamp, DT, lerp, v } from '../../math.ts';
+import { angDiff, clamp, DT, lerp, v } from '../../math.ts';
 import type { CameraHint } from '../types.ts';
 import { mark, type Mark, Operator, play } from '../operator.ts';
 import { K, RIDES, stepOf, WALLS, type Nimrod } from '../nimrod.ts';
@@ -13,22 +13,23 @@ const on = (g: Nimrod, p: V3) => { const c = g.frame.chest, C = Math.cos(c.yaw),
 const FACE = v(0, 24, 5);
 /** What stands on the margin of his court and can come between the lens and Dante: middle, half its width and depth, height, all in his own frame. */
 const STONES = [[-13, 33.5, 1.5, 1, 4.2], [12, 31.5, 1.5, 1, 4.2], [-7.5, 48.5, 2, 1.2, 5], [7.5, 48.5, 2, 1.2, 5]] as const;
-const hidden = (g: Nimrod, e: V3, d: V3) => {
+const hidden = (g: Nimrod, e: V3, d: V3, wide = 1.4) => {
   const arms = HANDS.map(h => { /* to the ends of the fingers */ const a = elbowOf(g.frame, h), p = g.frame[h].p, l = Math.hypot(p.x - a.x, p.y - a.y, p.z - a.z) || 1; return [a, v(p.x + (p.x - a.x) / l * 4, p.y + (p.y - a.y) / l * 4, p.z + (p.z - a.z) / l * 4)] as const; }), to = Math.hypot(e.x - d.x, e.y - d.y - 1, e.z - d.z);
-  for (let i = 1; i <= 12; i++) {
-    const u = i / 12, x = lerp(d.x, e.x, u), y = lerp(d.y + 1.3, e.y, u), z = lerp(d.z, e.z, u); if (u * to > 1.3) for (const [sx, sz, w, t, h] of STONES) if (Math.abs(x - sx) < w + 1.4 && Math.abs(z - sz) < t + 1.4 && y < h + 2) return true; /* the ruin on them stands out from the block */
-    if (u * to < 1.6) continue; for (const s of g.shafts) if (s.down && y < 12 && Math.hypot(x - s.p.x, z - s.p.z) < 1.9) return true;
+  const flesh = g.lain(), by = wide > 1 ? 0.2 : -0.35; for (let i = 1; i <= 16; i++) {
+    const u = i / 16, x = lerp(d.x, e.x, u), y = lerp(d.y + 1.3, e.y, u), z = lerp(d.z, e.z, u); if (u * to > 1.3) for (const [sx, sz, w, t, h] of STONES) if (Math.abs(x - sx) < w + wide && Math.abs(z - sz) < t + wide && y < h + 0.6 + wide) return true; /* the ruin on them stands out from the block */
+    if (u * to > 0.7) for (const q of flesh) { const c = Math.cos(q.yaw), k = Math.sin(q.yaw), X = x - q.c.x, Z = z - q.c.z; if (Math.abs(X * c - Z * k) < q.x + by && Math.abs(X * k + Z * c) < q.z + by && y < q.c.y + q.y + 0.3) return true; }
+    if (u * to < 1.6) continue; /* a shaft thins out before him, so it is the least of them */ if (wide > 0.35) for (const s of g.shafts) if (s.down && y < 12 && Math.hypot(x - s.p.x, z - s.p.z) < (wide > 1 ? 1.9 : 1.35)) return true;
     if (u * to > 2.6) for (const [a, b] of arms) { const X = b.x - a.x, Y = b.y - a.y, Z = b.z - a.z, t = clamp(((x - a.x) * X + (y - a.y) * Y + (z - a.z) * Z) / (X * X + Y * Y + Z * Z || 1), 0, 1); if (Math.hypot(x - a.x - X * t, y - a.y - Y * t, z - a.z - Z * t) < 3) return true; }
   } return false;
 };
 /** Seconds of play in which the lens still comes back to Dante's shoulder from having shown the tower rise. */
 const VISTA = 1.1;
-interface Rig { op: Operator; roll: number; /** Which side of the arm he cuts the lens is on. */ hand: 1 | -1; /** Where round Dante, and how high, he has been found to be in plain sight beside the fist. */ clear: [number, number] | null; /** How long nothing has been staged. */ idle: number }
+interface Rig { op: Operator; roll: number; /** Which side of the arm he cuts the lens is on. */ hand: 1 | -1; /** Where round Dante, and how high, he has been found to be in plain sight beside the fist. */ clear: [number, number, number] | null; /** Seconds since that was looked for. */ sought: number; /** How long nothing has been staged. */ idle: number }
 const rigs = new WeakMap<Nimrod, Rig>();
 
 /** `at`: where Dante is, in the world. Called once in every tick. */
 export function lens(g: Nimrod, at: V3): CameraHint | null {
-  let r = rigs.get(g); if (!r) rigs.set(g, r = { op: new Operator(), roll: 0, hand: 1, clear: null, idle: 9 }); if (g.won || g.phase === 'sleep' || g.phase === 'won') { r.op.drop(); return null; }
+  let r = rigs.get(g); if (!r) rigs.set(g, r = { op: new Operator(), roll: 0, hand: 1, clear: null, sought: 9, idle: 9 }); if (g.won || g.phase === 'sleep' || g.phase === 'won') { r.op.drop(); return null; }
   const d = g.mine(at), O = r.op, m = staged(g, d, r), h = m && g.ride ? null : hint(g, d); O.rest += DT; if (m) O.rest = 0; r.idle = m ? 0 : r.idle + DT; if (r.idle > 0.5) r.clear = null; if (!m) r.roll *= 0.94;
   const now = h?.look ? play(d, { look: g.mine(h.look), dist: h.dist ?? 6.4, height: h.height, fov: h.fov }, 0.42) : null, R = g.ride, high = g.phase === 'babel' || g.phase === 'horn' || R?.id === 'pierce' && R.step >= 5, end = R?.id === 'ruin' && R.step > 2, low = end ? 0.45 : high && !(R?.id === 'pierce') ? -40 : 0.6;
   // What it has led somewhere it gives back only when it has come to where play begins.
@@ -57,8 +58,14 @@ function staged(g: Nimrod, d: V3, r: Rig): Mark | null {
     // Beside a fist as tall as he is there is no room for a boom at his back. The lens stands off from the arm on Dante's side of it, and above it when he is in line with it.
     const p = F[a.hand].p, e = elbowOf(F, a.hand), f = flat(p.x - e.x, p.z - e.z), n = { x: f.z, z: -f.x }, x = d.x - p.x, z = d.z - p.z, w = Math.hypot(x, z); if (w < (r.idle < 0.1 ? 11.5 : 9.5)) {
       const k = x * n.x + z * n.z; if (r.idle > 0.1) r.hand = n.x * p.x > 0 ? k > 1 ? 1 : -1 : k < -1 ? -1 : 1; else if (k * r.hand < -1.6) r.hand = r.hand > 0 ? -1 : 1; const q = 6 * r.hand; const eye = v(clamp(d.x + n.x * q + f.x * 3, -28, 28), d.y + 3.4, Math.max(13, d.z + n.z * q + f.z * 3)); /* A stone, a shaft or an arm between them: round to the nearest place from which he is seen, and it stays with that while it serves. */
-      const from = (az: number, up: number) => v(d.x + Math.sin(az) * 6.4, d.y + up, d.z + Math.cos(az) * 6.4); if (r.clear && !hidden(g, from(...r.clear), d)) Object.assign(eye, from(...r.clear)); else if (hidden(g, eye, d)) { const a0 = Math.atan2(eye.x - d.x, eye.z - d.z); r.clear = null; for (let i = 1; i < 51 && !r.clear; i++) { const c: [number, number] = [a0 + (i % 2 ? 1 : -1) * Math.ceil((i % 17) / 2) * 0.36, i < 17 ? 3.4 : i < 34 ? 5.6 : 8]; if (!hidden(g, from(...c), d)) r.clear = c; } if (r.clear) Object.assign(eye, from(...r.clear)); else eye.y += 5; }
-      return mark(d, eye, mix(v(d.x, d.y + 1.4, d.z), mix(face, p, 0.5), 0.1), 66, 0.5);
+      const from = (az: number, up: number) => v(d.x + Math.sin(az) * 6.4, d.y + up, d.z + Math.cos(az) * 6.4); const O = r.op, here = O.live ? O.side * Math.PI / 180 : Math.atan2(d.x, Math.max(6, d.z)), way = Math.atan2(eye.x - d.x, eye.z - d.z), turn = angDiff(way, here), barred = r.idle > 0.1 && [0.35, 0.7].some(u => hidden(g, from(here + turn * u, 3.4), d));
+      // Looked for when it is wanted, and again no sooner than half a second after: the hand heaves, and the lens may not heave with it.
+      if (r.idle > 0.1) r.sought = 9; r.sought += DT; const want = r.clear ? r.clear[2] < 1 || hidden(g, from(r.clear[0], r.clear[1]), d, r.clear[2] - 0.2) : barred || hidden(g, eye, d);
+      if (want && r.sought > 0.5) {
+        r.sought = 0; let found: [number, number, number] | null = null; for (const wide of [1.4, 0.4, 0.3]) for (const up of [3.4, 5.6, 8]) for (let i = 1, step = wide > 1 ? 0.36 : 0.13; i * step < 6.4 && !found; i++) { const c = [here + (i % 2 ? 1 : -1) * Math.floor(i / 2) * step, up] as const; if (!hidden(g, from(...c), d, wide)) found = [...c, wide]; }
+        if (found) r.clear = found; else if (!r.clear) eye.y += 5;
+      } if (r.clear) Object.assign(eye, from(r.clear[0], r.clear[1]));
+      return mark(d, eye, mix(v(d.x, d.y + 1.4, d.z), mix(face, p, 0.5), 0.1), 66, a.t < 0.9 && r.clear ? 0.34 : 0.5);
     }
   }
   if (g.phase === 'rise') {
@@ -108,7 +115,7 @@ function hint(g: Nimrod, d: V3): CameraHint | null {
       const i = Math.max(0, stepOf(d)), hit = a?.kind === 'punch', near = hit ? 0 : S((13 - (i - g.fallen)) / 5) * S((g.pt - K.fall.from) / 0.8), m = RAMP[Math.min(RAMP.length - 1, i + 3)], in1 = 0.62, leg = i < WALLS[0] ? 0 : i < WALLS[1] ? 1 : 2;
       // At his heels up to the first wall. To the second from outside him, with the king going by in the arches. The last of it from below, against the sky.
       const [dist, height, fov, ahead, inner, up] = leg === 0 ? [3.7, 0.25, 66, 10, 0.82, 1.6] : leg === 1 ? [4.3, 0.45, 70, 6, 0.56, 0.6] : [3.9, -0.45, 72, 9, 0.8, 5], n = RAMP[Math.min(RAMP.length - 1, i + ahead)];
-      return { dist: lerp(dist + (hit ? 1.6 : 0), 5.4, near), height: lerp(height + (hit ? 0.5 : 0), 1.3, near), fov: lerp(fov + (hit ? 6 : 0), 78, near), look: g.world(mix(v(n.p.x * inner, n.p.y + up, n.p.z * inner), v(m.p.x * in1, m.p.y + 0.5, m.p.z * in1), near)) };
+      return { dist: lerp(dist + (hit ? 1 : 0), 4.3, near), height: lerp(height + (hit ? 0.5 : 0), 1.1, near), fov: lerp(fov + (hit ? 4 : 0), 70, near), look: g.world(mix(v(n.p.x * inner, n.p.y + up, n.p.z * inner), v(m.p.x * in1, m.p.y + 0.5, m.p.z * in1), near)) };
     }
     case 'horn': { const b = g.hornState === 'blow' ? 1 : 0, s = g.hornState === 'slap' ? 1 : 0, c = b || g.hornState === 'breathe' ? 2.6 : 0; /* Eye to eye, from low behind Dante; over the stone while he shelters. */ return { dist: 6.4 + b * 0.6 + s * 1.6, height: 0.5 + s * 1.2 + c, fov: 70 + b * 10 + s * 6, look: g.world(v(face.x, face.y + 1 + s * 5, face.z)) }; }
   }

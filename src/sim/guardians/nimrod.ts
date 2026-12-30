@@ -98,8 +98,8 @@ export class Nimrod extends Being<NimrodSpec> {
   onCrown(o: number, y: number, d: number): V3 { const c = this.crown(), a = Math.atan2(c.x, c.z); return v(c.x + Math.cos(a) * o - Math.sin(a) * d, c.y + 1.5 + y, c.z - Math.sin(a) * o - Math.cos(a) * d); }
   private renew(h: Host) { this.solids = this.build(); h.rebuild(); }
   /** The hand that lies on the court, and as much of the arm behind it as he could walk into. */
-  private lain(): { id: string; c: V3; x: number; y: number; z: number; yaw: number }[] {
-    const a = this.act; if (!a || a.mark !== 'stuck' && a.mark !== 'pinned') return []; const l = this.frame[a.hand], w = wristOf(l), e = elbowOf(this.frame, a.hand), out = [{ id: 'hand', c: v(l.p.x, 1.1, l.p.z), x: 3.8, y: 1.5, z: 3.8, yaw: l.yaw }, { id: 'wrist', c: v(w.x, 1.4, w.z), x: 2, y: 1.9, z: 2.4, yaw: l.yaw }];
+  lain(): { id: string; c: V3; x: number; y: number; z: number; yaw: number }[] {
+    const a = this.act; if (!a || a.mark !== 'stuck' && a.mark !== 'pinned') return []; const l = this.frame[a.hand], w = wristOf(l), e = elbowOf(this.frame, a.hand), high = a.mark === 'pinned' ? 3 : 1.5, /* On the shaft it stands half clenched, twice a man's height: he fights beside it, for on it he would be in it. */ out = [{ id: 'hand', c: v(l.p.x, high - 0.4, l.p.z), x: 3.8, y: high, z: 3.8, yaw: l.yaw }, { id: 'wrist', c: v(w.x, 1.4, w.z), x: 2, y: 1.9, z: 2.4, yaw: l.yaw }];
     for (const k of [0.22, 0.42]) { const q = mixV(w, e, k), top = q.y + skin(k); if (top < 7.5) out.push({ id: `fore${k * 100}`, c: v(q.x, top / 2, q.z), x: 1.9, y: top / 2, z: 1.9, yaw: l.yaw }); } return out;
   }
   /** Whether a man who stands there would be in it. */
@@ -442,7 +442,7 @@ export class Nimrod extends Being<NimrodSpec> {
       const s = this.shafts.find(s => !s.down && s.t > s.land - 1.15 + late && hdist(s.p, P) < K.cast.r + 1.2); if (s) return run(away(s.p));
       if (a?.kind === 'slam') {
         if (a.mark === 'stuck' && this.phase === 'hunt') { const l = this.frame[a.hand], d = hdist(P, l.p); if (this.cuts[a.hand] >= K.open) { if (this.near(h, l)) { inp.interact = n % 20 < 3; return d > 5 ? Object.assign(run(l.p, false), { interact: inp.interact }) : inp; } return run(l.p); } if (d > 5) return run(l.p); run(l.p, false); inp.mx *= 0.3; inp.mz *= 0.3; inp.attack = beat; return inp; }
-        if (a.mark === 'pinned' && this.baits < 2) { const l = this.frame.L; if (hdist(P, l.p) > 5) return run(l.p); run(l.p, false); inp.mx *= 0.3; inp.mz *= 0.3; inp.attack = beat; return inp; }
+        if (a.mark === 'pinned' && this.baits < 2) { const l = this.frame.L; if (hdist(P, l.p) > 5.9) return run(l.p); run(l.p, false); inp.mx *= 0.3; inp.mz *= 0.3; inp.attack = beat; return inp; }
         if (a.mark === 'pinned') { inp.interact = n % 20 < 3; return this.near(h, this.frame.L) ? inp : run(a.at); }
         if (!a.mark && a.t < K.slam.aim + K.slam.fall + 0.05) { if (this.phase === 'heaven') { const t = this.shafts.filter(s => s.down).sort((x, y) => hdist(x.p, P) - hdist(y.p, P))[0]; if (t && a.t < K.slam.aim - 0.28 + late) return hdist(t.p, P) > 2.4 ? run(t.p) : inp; } if (a.t > K.slam.aim - 0.3 + late || this.phase === 'hunt' && a.t > 0.5 + late) { if (hdist(a.at, P) < K.slam.r + 1.5) { run(away(a.at)); inp.dodge = a.t > K.slam.aim + 0.02 + late * 0.3 && n % 4 < 2; return inp; } } return inp; }
         return inp;
