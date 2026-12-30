@@ -4,7 +4,7 @@ import { angDiff, clamp, DT, hdist, lerp, v, yawOf } from '../math.ts';
 import { Being } from './base.ts';
 import type { Carry, Host, NimrodSpec } from './types.ts';
 import { lens } from './nimrod/lens.ts';
-import { box, CHEEK, elbowOf, FLAGS, HANDS, HANG, KEPT, N, PUNCHES, RAFT, RAMP, rampAt, raftAt, shoulderOf, side, STRIDE, SWING, TOPPLE, toppled, wristOf, type Frame, type Hand, type Limb, type RideId, type Shaft, type Wound, WOUNDS } from './nimrod/plan.ts';
+import { box, CHEEK, elbowOf, FLAGS, HANDS, HANG, KEPT, N, PUNCHES, RAFT, RAMP, rampAt, raftAt, shoulderOf, side, STRIDE, SWING, TOPPLE, toppled, wristOf, type Frame, type Hand, type Limb, type RideId, type Shaft, type Shaken, type Wound, WOUNDS } from './nimrod/plan.ts';
 
 /** Seconds, metres and wounds. */
 export const K = {
@@ -19,7 +19,9 @@ export const K = {
   spout: { aim: 1.1, pour: 2.6, turn: 0.62, half: 0.13, dps: 34 },
   cast: { wind: 1, air: 2.5, r: 3, dmg: 34, tall: 9 }, bait: 4.2, pinned: 9,
   fall: { from: 2.5, rate: 2.5, rush: 8, /** While his fist props the wall. */ propped: 0.75 }, fist: { cuts: 6, reach: 4.6 }, punch: { see: 7, tell: 0.95, out: 0.5, reach: 1.7, dmg: 28 },
-  horn: { /** How far he hauls himself up to meet Dante on the crown. */ heave: 10, breathe: 1.4, blow: 2.2, rest: 3.4, chip: 34, /** Rounds after which the crown itself goes. */ rounds: 6, slap: 1.25, r: 3.9, dmg: 30 },
+  horn: { /** How far he hauls himself up to meet Dante on the crown. */ heave: 18, /** And how far he leans over to him. */ lean: 9.5, breathe: 1.4, blow: 2.2, rest: 3.4, chip: 34, /** Rounds after which the crown itself goes. */ rounds: 6, slap: 1.25, r: 3.9, dmg: 30 },
+  /** "Never was an earthquake of such might ... as Ephialtes suddenly shook himself" (31.106-108): `first` seconds into a phase, then `every` so many. His chains are heard at once, the first stone lands at `warn`, the others `gap` apart. */
+  shake: { first: 15, every: 24, warn: 1.8, gap: 0.3, stones: 4, r: 2.7, dmg: 20, still: 1.1, over: 3.4 },
   /** How long he is given to answer in a ride, and what a slip costs. */
   answer: 1.9, slip: 14, /** The farthest a ride may carry him in one tick: 36 m a second. */ leash: 0.6, /** In the burst: when Dante is struck off him. */ gone: 0.36, /** Seconds in which the tower stands up. */ raise: 4.6, /** His other hand comes for Dante while he works. */ swat: { t: 1.05, dmg: 18 },
 } as const;
@@ -28,6 +30,7 @@ export type ActKind = 'slam' | 'sweep' | 'gale' | 'grab' | 'cast' | 'spout' | 'p
 /** The blow he is dealing. `at` is where it is meant to land, in his frame. */
 export interface Act { kind: ActKind; hand: Hand; t: number; at: V3; from: V3; hit: boolean; mark: 'stuck' | 'pinned' | 'held' | 'wall' | null; tugs: number; /** Blows still to come before this hand stays down, or passes of the arm. */ more: number; /** Which way this pass of the arm goes: 1 inwards from his own side, -1 back. */ dir?: number }
 interface Beat { dur: number; /** Presses it takes. */ n?: number; /** His other hand comes first: dodge it. */ swat?: true; /** The button that carries it. */ ask?: 'attack' | 'interact' | 'jump'; cue: string; wound?: Wound; hint?: string }
+const TURN = Math.PI * 2;
 /** What Dante does while he is on the body, step by step. A step that asks waits for the button, then runs. */
 export const RIDES: Record<RideId, Beat[]> = {
   flay: [{ dur: 0.8, cue: 'mount' }, { dur: 0.6, ask: 'attack', cue: 'stab', wound: 'wristL', hint: '{attack} Drive it in' }, { dur: 1.2, ask: 'attack', n: 3, cue: 'tear', wound: 'foreL1', hint: '{attack} {attack} {attack} Tear' }, { dur: 1.3, ask: 'attack', n: 4, swat: true, cue: 'tear', wound: 'foreL2', hint: '{attack} {attack} {attack} Tear it off him' }, { dur: 1.1, cue: 'leave' }],
@@ -64,7 +67,8 @@ export class Nimrod extends Being<NimrodSpec> {
   shafts: Shaft[] = []; /** How far the tower has risen, 0 to 1; stones of the ramp that have gone, counted from the foot. */ tower = 0; fallen = -8; /** Stones knocked out by his fist. */ holes = new Set<number>(); /** How far the ruin has gone, 0 to 1. */ ruin = 0; /** Seconds since the tower broke, or -1. */ topple = -1; /** The ring of his belt is in Dante's hand. */ trophy = false;
   /** Thrown or let fall: from, to, how high between, and what it costs him to land. */ tumble: { from: V3; to: V3; t: number; dur: number; up: number; dmg: number } | null = null; private aside: V3 | null = null; /** The hand that lies there is solid. */ private shut = false;
   /** Pins so far: from the first he tears himself loose. */ baits = 0; /** Cuts in the fist that blocks the ramp, 0 to 1. */ fist = 0; /** The two stones of the crown that shelter: near, far. */ merlons = [true, true];
-  private inWindow = 0; private stage = 0; /** Not yet cut, when he last chose a blow. */ private hale = true; /** Volleys he owes, one upon the other. */ private rage = 0; private rounds = 0; private ducked = -9; private lull = 1.5; private n = 0; private volley = 0; private best = 0; private lost = 0; private gone = 0; private told = new Set<string>(); private cycle = 0; private sayRide = -1;
+  /** Ephialtes shaking himself: seconds, and the stones of the rim it brings down on the court. */ shake: { t: number; stones: Shaken[] } | null = null; private calm: number = K.shake.first;
+  private inWindow = 0; private stage = 0; /** Not yet cut, when he last chose a blow. */ private hale = true; /** Volleys he owes, one upon the other. */ private rage = 0; private rounds = 0; private shakes = 0; private ducked = -9; private lull = 1.5; private n = 0; private volley = 0; private best = 0; private lost = 0; private gone = 0; private told = new Set<string>(); private cycle = 0; private sayRide = -1;
   constructor(s: NimrodSpec) { super(s); this.solids = this.build(); }
 
   /** `flay-tear`, `strap-cut` and so on (see RIDES); `held` while his fist is shut on Dante. */
@@ -119,7 +123,7 @@ export class Nimrod extends Being<NimrodSpec> {
     const F = this.frame, P = this.mine(h.player.p), a = this.act, breath = Math.sin(this.pt * 0.9) * 0.3; let lean = 0, x = 0, y = breath, yaw = 0, jaw = 0.1 + 0.1 * Math.sin(this.pt * 2.3), horn = 0, look = v(P.x, P.y + 2, Math.max(P.z, 12));
     if (a && a.kind !== 'gale') { const l = F[a.hand].p; lean = clamp((l.z - 14) * 0.42, 0, 11); x = clamp(l.x * 0.16, -4, 4); yaw = clamp(l.x * 0.012, -0.35, 0.35) * (a.hand === 'L' ? 1 : 1); y = -lean * 0.28; }
     if (a?.kind === 'gale') { const u = a.t < K.gale.breathe ? a.t / K.gale.breathe : 1; horn = 1; lean = -4 * smooth(u) + (a.t > K.gale.breathe ? 8 : 0); jaw = 0.3; }
-    if (this.phase === 'horn') { const c = this.crown(); yaw = Math.atan2(c.x, c.z) * 0.62; look = this.mine(h.player.p); x = 3; if (this.hornState === 'breathe' || this.hornState === 'blow') { horn = 1; } lean = -2; y += K.horn.heave; /* he hauls himself up out of the well to have him, eye to eye */ if (this.topple >= 0) { /* What he stood on goes from under him, and he with it, turning to the court. */ yaw *= 1 - 0.86 * smooth((this.topple - 2.6) / 5.5); y = breath + lerp(K.horn.heave, 2.4, smooth((this.topple - 2.4) / 7.5)); x = 0; } }
+    if (this.phase === 'horn') { const c = this.crown(); const l = Math.hypot(c.x, c.z), near = K.horn.lean * (this.hornState === 'breathe' ? 0.72 : 1); yaw = Math.atan2(c.x, c.z) * 0.92; look = this.mine(h.player.p); x = c.x / l * near; if (this.hornState === 'breathe' || this.hornState === 'blow') { horn = 1; } lean = c.z / l * near; y += K.horn.heave; /* he hauls himself up out of the well to have him, eye to eye */ if (this.topple >= 0) { /* What he stood on goes from under him, and he with it, turning to the court. */ yaw *= 1 - 0.9 * smooth((this.topple - 1.6) / 6); y = breath + lerp(K.horn.heave, 2.4, smooth((this.topple - 2.4) / 7.5)); const u = 1 - smooth((this.topple - 0.4) / 3); x *= u; lean = lerp(-2, lean, u); } }
     if (this.phase === 'babel') { const q = P; yaw = clamp(Math.atan2(q.x, q.z), -1, 1) * 0.6; look = q; lean = -3; }
     if (this.phase === 'rise') { const u = smooth(this.pt / 4.2); y = lerp(-38, 0, u); lean = lerp(-4, 5 * Math.sin(u * Math.PI), u); jaw = this.pt > 4 ? 1 : 0.1; }
     if (this.ride) { jaw = this.ride.id === 'flay' || this.ride.id === 'pierce' ? 0.9 : 0.6; if (this.ride.id === 'ruin') { const s = this.ride.step; horn = s ? 1 : smooth(this.ride.t - 0.4); lean = s === 2 ? -5 * smooth(this.ride.t) : s >= 3 ? 4 * Math.sin(this.pt * 31) * (1 - this.ruin) - 8 * this.ruin : 0; if (s >= 3) y = lerp(y, -9, smooth(this.ruin * 1.6)); /* Open round the horn, until Dante hangs on it with all his weight. */ jaw = s === 1 ? 1 - 0.35 * this.ride.pull : s === 2 ? lerp(0.65, 0.12, smooth(this.ride.t / 0.6)) : s === 3 ? this.ride.t < 0.36 ? 0.12 : 1 : 1; } }
@@ -139,6 +143,7 @@ export class Nimrod extends Being<NimrodSpec> {
   tick(h: Host, inp: Input) {
     this.pt += DT; h.rouse(); this.lands(h); this.flagsFall(h); if (this.topple >= 0) this.topple += DT; this.swept(h); this.clear(h);
     if (this.phase === 'sleep') { this.go(h, 'rise'); h.cue('rise', this.world(v(0, 0, 12))); h.say('objective', 'These are not towers, but giants'); }
+    this.quake(h);
     if (this.tumble) this.tumbling(h); else if (this.ride) this.riding(h);
     else switch (this.phase) {
       case 'rise': if (this.pt > 4.1 && this.pt - DT <= 4.1) h.cue('roar', this.world(N.mouth)); if (this.pt >= K.rise) { this.go(h, 'hunt'); h.say('objective', 'Cut off his hands'); } break;
@@ -163,6 +168,23 @@ export class Nimrod extends Being<NimrodSpec> {
   }
   private crack(h: Host, id: string) { const s = this.flags.get(id)!, f = FLAGS.find(q => q.id === id)!; if (s.k === 0) { s.k = 1; h.cue('crack', this.world(f.p)); } else if (s.k === 1 && !KEPT.has(id)) { s.k = 2; s.t = 0.9; h.cue('give', this.world(f.p)); } }
   private flagsFall(h: Host) { for (const [id, s] of this.flags) if (s.k === 2 && (s.t -= DT) <= 0) { s.k = 3; h.cue('flag-falls', this.world(FLAGS.find(f => f.id === id)!.p)); this.renew(h); } }
+
+  /** The other giant of the well. He never gets an arm free; but the whole court feels him try. It begins between two blows of Nimrod's and never while Dante is on the arm. */
+  private quake(h: Host) {
+    const S = K.shake, q = this.shake, on = this.phase === 'hunt' || this.phase === 'heaven'; if (!on || this.ride) { if (q && (!on || q.t < S.warn)) this.shake = null; if (!on) return; }
+    if (!this.shake) {
+      if (this.ride || (this.calm -= DT) > 0 || this.act || this.tumble || h.player.state === 'dead') return; const P = this.reachable(this.mine(h.player.p)); this.calm = S.every; this.lull = Math.max(this.lull, S.still); this.shakes++;
+      // The first where he stands; the rest round him, so that the way out of one is not into the next.
+      const a0 = this.shakes * 2.4, stones: Shaken[] = [{ p: P, land: S.warn, down: false }]; for (let i = 1; i < S.stones; i++) { const a = a0 + i * TURN / (S.stones - 1); stones.push({ p: this.reachable(v(P.x + Math.sin(a) * 7.5, 0, P.z + Math.cos(a) * 7.5)), land: S.warn + i * S.gap, down: false }); }
+      this.shake = { t: 0, stones: stones.filter(s => { const f = FLAGS.find(f => Math.abs(f.p.x - s.p.x) <= 5 && Math.abs(f.p.z - s.p.z) <= 4.5); return !!f && this.flags.get(f.id)!.k < 3; }) }; h.cue('shake', this.world(N.brother.p)); this.once(h, 'shake', 'Ephialtes shakes his chains. Move'); return;
+    }
+    const k = this.shake; k.t += DT;
+    for (const s of k.stones) if (!s.down && k.t >= s.land) {
+      s.down = true; const w = this.world(s.p), P = h.player, d = hdist(w, P.p); h.cue('rubble', w, S.r); h.crush(w, S.r); if (this.ride || this.tumble || d >= S.r || P.p.y - w.y > 3) continue;
+      const hp = P.hp; h.hurt(S.dmg, w); if (P.hp < hp && P.hp > 0) h.fling((P.p.x - w.x) / (d || 1) * 6, 4, (P.p.z - w.z) / (d || 1) * 6);
+    }
+    if (k.t > S.over) this.shake = null;
+  }
 
   // --- I. "He was a mighty hunter" (Genesis 10:9) ----
   private hunt(h: Host, inp: Input) {
@@ -282,7 +304,10 @@ export class Nimrod extends Being<NimrodSpec> {
   }
 
   // --- III. "Let us build us a city and a tower" (Genesis 11:4) ----
+  /** Hell is for ever ("before me there were no created things, only eterne, and I eternal last", 3.7-8): what has been broken through on the way up closes again, one flag after the other, under the tower. */
+  private heals(h: Host) { let i = 0; for (const [id, s] of this.flags) { if (s.k < 2) continue; if (this.pt < 1.6 + 0.35 * i++) break; s.k = 0; s.t = 0; h.cue('flag-closes', this.world(FLAGS.find(f => f.id === id)!.p)); this.renew(h); break; } }
   private babel(h: Host) {
+    this.heals(h);
     this.tower = Math.min(1, this.tower + DT / K.raise); const P = this.mine(h.player.p), i = stepOf(P, this.fallen); if (i > this.best) { this.best = i; if (PEOPLE.includes(i)) h.raise(`${this.spec.id}-people`, [this.world(this.ahead(i + 5, -1.6)), this.world(this.ahead(i + 6, 1.4))]); }
     if (this.pt > K.fall.from) { const was = Math.floor(this.fallen); this.fallen = Math.min(RAMP.length - 6, Math.max(this.fallen + (this.act?.mark === 'wall' ? K.fall.propped : K.fall.rate) * DT, this.best - K.fall.rush)); const now = Math.floor(this.fallen); if (now > was && now >= 0) { for (let s = Math.max(0, was + 1); s <= now; s++) h.cue('stone-falls', this.world(RAMP[s].p), s); this.renew(h); } }
     if (this.pt > K.fall.from - 0.6 && this.gone === 0) { this.gone = 1; h.cue('collapse', this.world(RAMP[0].p)); this.once(h, 'run', 'Run. It falls behind you'); }
@@ -391,6 +416,7 @@ export class Nimrod extends Being<NimrodSpec> {
   }
 
   reset(h: Host) {
+    this.shake = null; this.calm = K.shake.first;
     const back = this.phase === 'rise' ? 'hunt' : this.phase; this.ride = null; this.act = null; this.shafts = []; this.ruin = 0; this.topple = -1; this.trophy = false; this.tumble = this.aside = null; this.lull = 1.5; this.volley = Math.min(this.volley, 1); this.lost = 0; this.pt = 0;
     if (back === 'hunt' || back === 'heaven') this.tower = 0; if (back === 'hunt' || back === 'heaven') for (const s of this.flags.values()) { s.k = Math.min(s.k, 1) as 0 | 1; }
     this.holes.clear(); this.told.clear(); this.stage = 0; this.rage = 0; this.fist = 0; this.baits = Math.min(this.baits, 1);
@@ -411,6 +437,7 @@ export class Nimrod extends Being<NimrodSpec> {
     if (this.phase === 'rise' || this.phase === 'sleep') return hdist(P, v(0, 0, 30)) > 3 ? run(v(0, 0, 30)) : inp;
     if (this.phase === 'hunt' || this.phase === 'heaven') {
       const safe = (q: V3) => { const f = FLAGS.find(f => Math.abs(f.p.x - q.x) <= 5 && Math.abs(f.p.z - q.z) <= 4.5); return !!f && KEPT.has(f.id); }, away = (from: V3) => { let best = v(0, 0, 33), s = -1; for (const x of [-12, -6, 0, 6, 12]) for (const z of [24, 30, 36, 42]) { const q = v(x, 0, z); if (!safe(q)) continue; const k = Math.min(12, hdist(q, from)) - hdist(q, P) * 0.35; if (k > s) { s = k; best = q; } } return best; };
+      const rock = this.shake?.stones.find(s => !s.down && s.land - this.shake!.t < 1.2 - late && hdist(s.p, P) < K.shake.r + 0.9); if (rock && !a) { const o = hdist(rock.p, P) || 1, others = this.shake!.stones.filter(s => !s.down && s !== rock); let to = v(P.x + (P.x - rock.p.x) / o * 5, 0, P.z + (P.z - rock.p.z) / o * 5), best = -99; for (let i = 0; i < 12; i++) { const q = v(rock.p.x + Math.sin(i * TURN / 12) * 4.6, 0, rock.p.z + Math.cos(i * TURN / 12) * 4.6), k = Math.min(9, ...others.map(s => hdist(s.p, q))) * 1.4 - hdist(q, P) + (safe(q) ? 0 : -20); if (k > best) { best = k; to = q; } } return run(to); }
       const busy = a && (a.kind === 'sweep' && a.t > 0.6 || a.kind === 'slam' && !a.mark && a.t > 0.55 || a.kind === 'grab' || a.kind === 'gale' && a.t > 0.8 || a.mark === 'pinned'); if (!busy && h.pressing) return null;
       const s = this.shafts.find(s => !s.down && s.t > s.land - 1.15 + late && hdist(s.p, P) < K.cast.r + 1.2); if (s) return run(away(s.p));
       if (a?.kind === 'slam') {
@@ -437,5 +464,5 @@ export class Nimrod extends Being<NimrodSpec> {
     if (this.phase === 'horn') { const cover = this.onCrown(3.4, 0, -1.3), c = v(this.crown().x, 0, this.crown().z); void c; if (this.hornState === 'rest') { if (this.atEdge(h)) { if (this.hornT > 0.3 + late) inp.interact = n % 20 < 3; return inp; } return run(this.onCrown(0.4, 0, 5.4)); } const d = hdist(cover, P); if (d > 0.7) { run(cover, d > 3); return inp; } inp.parry = true; return inp; }
     return inp;
   }
-  override hash() { const F = this.frame; return [this.pt, this.phase.length, F.L.p.x, F.L.p.y, F.R.p.x, F.chest.z, this.cuts.L, this.cuts.R, this.fallen, this.ruin, this.shafts.length, this.ride?.step ?? -1]; }
+  override hash() { const F = this.frame; return [this.pt, this.phase.length, F.L.p.x, F.L.p.y, F.R.p.x, F.chest.z, this.cuts.L, this.cuts.R, this.fallen, this.ruin, this.shafts.length, this.ride?.step ?? -1, this.shake?.t ?? -1]; }
 }

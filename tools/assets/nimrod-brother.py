@@ -1,0 +1,7 @@
+"""python3 tools/assets/nimrod-brother.py <nimrod-head raw.glb> <raw.glb>          then: sh tools/assets/pack.sh raw.glb public/assets/body/nimrod-brother.glb 64
+The face, hair and beard of Nimrod's head without his crown, in few triangles and without a picture, for Ephialtes, who is never nearer than a hundred metres. Needs bpy numpy."""
+import sys, bpy, bmesh, numpy as np
+bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=sys.argv[1]); o = next(q for q in bpy.context.scene.objects if q.type == 'MESH'); bpy.context.view_layer.objects.active = o; o.select_set(True); bpy.ops.object.transform_apply(); m = bmesh.new(); m.from_mesh(o.data); bmesh.ops.remove_doubles(m, verts=m.verts, dist=1e-4)
+Y, Z, S = 23.3, 2.3, 19.   # as in nimrod-grown.py; Blender has the height in z and the depth in -y. The brim of the crown rises towards his brow.
+bmesh.ops.delete(m, geom=[v for v in m.verts if (v.co.z - Y) / S - (-v.co.y - Z) / S * .33 > .185], context='VERTS'); m.to_mesh(o.data); m.free(); o.data.materials.clear(); [o.data.uv_layers.remove(u) for u in list(o.data.uv_layers)]; d = o.modifiers.new('d', 'DECIMATE'); d.ratio = 7000 / len(o.data.polygons); [setattr(p, 'use_smooth', True) for p in o.data.polygons]
+bpy.ops.export_scene.gltf(filepath=sys.argv[2], export_apply=True, export_materials='NONE', export_texcoords=False); print(len(o.data.polygons), o.dimensions)

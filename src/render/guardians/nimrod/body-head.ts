@@ -1,4 +1,4 @@
-import { BufferAttribute, DoubleSide, Mesh, MeshStandardNodeMaterial, RepeatWrapping, Vector4, type BufferGeometry, type Matrix4, type Texture } from 'three/webgpu';
+import { BufferAttribute, DoubleSide, Matrix4, Mesh, MeshStandardNodeMaterial, RepeatWrapping, Vector3, Vector4, type BufferGeometry, type Texture } from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -12,14 +12,35 @@ type N = any; const { abs, attribute, cos, cross, dot, float, Fn, length, max, m
 /** His head, grown as one stone crying out (tools/assets/nimrod-grown.py), in the rest frame of the sculpture. `S`: metres to one length of it; `Y`, `Z`: its middle. */
 export const HEAD = { S: 19, Y: 23.3, Z: 2.3, hinge: [23.1, 2.4], shut: 0.42 } as const;
 export interface Grown { geometry: BufferGeometry; map: Texture; normal: Texture; orm: Texture }
-let asked: Promise<Grown | null> | null = null;
-/** Off until public/assets/body/nimrod-head.glb is baked, packed and credited; till then he keeps the head he had. Never yet seen in the game. */
-export const GROWN = false;
-export const fetchHead = (): Promise<Grown | null> => asked ??= (async () => { if (!GROWN) return null;
-  const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL('assets/body/nimrod-head.glb', new URL(import.meta.env.BASE_URL, document.baseURI)).href); g.scene.updateMatrixWorld(true); let o: Mesh | null = null; g.scene.traverse(q => { if ((q as Mesh).isMesh) o = q as Mesh; }); const { geometry, matrixWorld, material } = o! as Mesh, m = material as MeshStandardNodeMaterial;
-  for (const k of ['position', 'normal', 'uv']) { const a = geometry.getAttribute(k), n = a.itemSize, f = new Float32Array(a.count * n); for (let i = 0; i < a.count; i++) for (let c = 0; c < n; c++) f[i * n + c] = a.getComponent(i, c); geometry.setAttribute(k, new BufferAttribute(f, n)); }
-  geometry.applyMatrix4(matrixWorld); geometry.deleteAttribute('tangent'); for (const t of [m.map, m.normalMap, m.roughnessMap]) { t!.anisotropy = 8; t!.wrapS = t!.wrapT = RepeatWrapping; } return { geometry, map: m.map!, normal: m.normalMap!, orm: m.roughnessMap! };
-})().catch(e => { console.error('Nimrod’s head could not be fetched', e); return null; });
+let asked: Promise<{ head: Grown; horn: Grown } | null> | null = null;
+/** With this off he keeps the head and the horn of nimrod-king.glb. */
+export const GROWN: boolean = true;
+const mesh = async (name: string): Promise<Mesh> => {
+  const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL(`assets/body/${name}.glb`, new URL(import.meta.env.BASE_URL, document.baseURI)).href); g.scene.updateMatrixWorld(true); let o: Mesh | null = null; g.scene.traverse(q => { if ((q as Mesh).isMesh) o = q as Mesh; }); const { geometry, matrixWorld } = o! as Mesh;
+  for (const k of ['position', 'normal', 'uv']) { const a = geometry.getAttribute(k); if (!a) continue; const n = a.itemSize, f = new Float32Array(a.count * n); for (let i = 0; i < a.count; i++) for (let c = 0; c < n; c++) f[i * n + c] = a.getComponent(i, c); geometry.setAttribute(k, new BufferAttribute(f, n)); }
+  geometry.applyMatrix4(matrixWorld); geometry.deleteAttribute('tangent'); return o!;
+};
+const stone = async (name: string): Promise<Grown> => { const o = await mesh(name), m = o.material as MeshStandardNodeMaterial; for (const t of [m.map, m.normalMap, m.roughnessMap]) { t!.anisotropy = 8; t!.wrapS = t!.wrapT = RepeatWrapping; } return { geometry: o.geometry, map: m.map!, normal: m.normalMap!, orm: m.roughnessMap! }; };
+/** The same face without crown or colour, in 7,000 triangles: for his brother, far off. */
+export const fetchFar = () => mesh('nimrod-brother').then(o => o.geometry);
+/** His head and his horn, or nothing: then he keeps those he was modelled with. */
+export const fetchHead = (): Promise<{ head: Grown; horn: Grown } | null> => asked ??= (GROWN ? Promise.all([stone('nimrod-head'), stone('nimrod-horn')]).then(([head, horn]) => { horn.geometry.applyMatrix4(HORN.to); return { head, horn }; }) : Promise.resolve(null)).catch(e => { console.error('Nimrod’s head could not be fetched', e); return null; });
+
+/** The grown horn, ten metres long about its own middle, brought into the frame of `Horn_0`: the mouthpiece at the origin, the bow of it down and to his right, the bell before him. `x`, `y`: which way its length and its bow lie there; `bell`: the middle of its mouth, `out`: where that looks. */
+export const HORN = (() => {
+  const k = 1.3, x = new Vector3(-0.35, -0.36, 0.865).normalize(), y = new Vector3(0.7, 0.7, 0); y.addScaledVector(x, -y.dot(x)).normalize(); const z = new Vector3().crossVectors(x, y), tip = new Vector3(-4.95, 0.85, 0), to = new Matrix4().makeBasis(x, y, z).scale(new Vector3(k, k, k)); to.setPosition(new Vector3(0, 0, 0.1).sub(tip.applyMatrix4(to)));
+  return { to, x, y, z, bell: new Vector3(4, 1.8, 0).applyMatrix4(to), out: new Vector3().addScaledVector(x, 0.574).addScaledVector(y, 0.82) };
+})();
+export class Horn {
+  readonly mesh: Mesh;
+  constructor(G: Grown, T: Told) {
+    const m = new MeshStandardNodeMaterial({ side: DoubleSide }), u = T as unknown as Record<keyof Told, N>, t = texture(G.map, uv()), orm = texture(G.orm, uv()), P = varying(positionGeometry) as N, d = P.sub(vec3(HORN.bell.x, HORN.bell.y, HORN.bell.z)).toVar(), along = dot(d, vec3(HORN.out.x, HORN.out.y, HORN.out.z)), wide = length(d.sub(vec3(HORN.out.x, HORN.out.y, HORN.out.z).mul(along)));
+    // Down the throat: the inside of the bell faces the way out.
+    const throat = smoothstep(1.5, 0.9, wide).mul(smoothstep(-0.25, -0.9, along)).mul(smoothstep(-3.2, -1.6, along)), face = max(dot(varying(normalGeometry) as N, vec3(HORN.out.x, HORN.out.y, HORN.out.z)), 0), hole = throat.mul(smoothstep(0.02, 0.3, face));
+    m.colorNode = mix(t.rgb.mul(vec3(0.86, 0.8, 0.72)), vec3(0.01), hole.mul(0.9)); m.emissiveNode = fire(hole.mul(u.blast)); m.roughnessNode = orm.g.mul(0.75).add(0.2); m.metalnessNode = orm.b.mul(0.5); m.normalNode = normalMap(texture(G.normal, uv()));
+    this.mesh = new Mesh(G.geometry, m); this.mesh.name = 'nimrod-horn-grown'; this.mesh.matrixAutoUpdate = false; this.mesh.frustumCulled = false; this.mesh.castShadow = this.mesh.receiveShadow = true;
+  }
+}
 
 /** Takes the old head off: every triangle that hangs on these bones. */
 export function behead(g: BufferGeometry, bones: Set<number>) {
@@ -49,7 +70,7 @@ export class Head {
     // The relief in the sculpture's own picture, laid on the surface as it now stands.
     const flat = transformNormalToView(vN.normalize()).toVar(), nm = normalMap(texture(G.normal, uv())); m.normalNode = flat.add(nm.sub((TSL.normalViewGeometry as N) ?? flat).mul(1)).normalize();
     const staged = (uniform(0) as N).onRenderUpdate(() => STAGED.k) as N; m.maskNode = smoothstep(2.2, 5.5, (TSL.positionView as N).z.negate()).greaterThan((TSL.interleavedGradientNoise as N)((TSL.screenCoordinate as N).xy).mul(0.98).add(0.01)).or(staged.greaterThan(0.5));
-    this.mesh = new Mesh(G.geometry, m); this.mesh.name = 'nimrod-head'; this.mesh.frustumCulled = false; this.mesh.castShadow = this.mesh.receiveShadow = true;
+    this.mesh = new Mesh(G.geometry, m); this.mesh.name = 'nimrod-head'; this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; /* his shade (body-skin.ts) throws the shadow of this too */
   }
   /** `open`: 0 shut to 1 crying out, as he was grown. */
   update(open: number, x: number, z: number) { this.state.set(HEAD.shut * (1 - Math.min(1.1, Math.max(0, open))), x, z, 0); }

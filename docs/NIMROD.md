@@ -43,4 +43,13 @@ Events (`GuardianEvent.what`) are every `h.cue(...)` in the rules, plus `<ride>-
 - The tower rises from the fling off the shoulder (`g.tower` over 0 while the phase is still `heaven`), and in the picture only a few strides ahead of him as he climbs.
 - `nimrod/lens.ts` gives marks to one `Operator`; `cut` is always 0. A test holds the lens, its turn and Dante's place to what a real move allows in a tick.
 - Dante's poses for these beats are in `src/render/guardians/nimrod/cuts.ts`, put into `RIDE_CUTS` from outside. `belt.ts` draws strap and ring.
-- Not on yet: the grown head (`body-head.ts`, `GROWN`). It wants `public/assets/body/nimrod-head.glb` from `tools/assets/nimrod-grown.py` and `pack.sh`, with its credit beside it, and has never been looked at in the game.
+- The head and the horn are grown (`tools/assets/nimrod-grown.py`, `pack.sh`; `GROWN` in `body-head.ts`): one closed skin of 64,000 triangles with a jaw that opens, and it hangs on the bones of the king. Ephialtes' head is `nimrod-brother.glb`.
+
+## Ephialtes, and what Hell mends
+- He stands in the fog beside the court at `N.brother`, five turns of chain round him, and never gets an arm free (31.85-108). `K.shake`: when he shakes himself (`g.shake`, cues `shake` and `rubble`) stones of the rim come down on marked places 1.8 s later. Picture: `brother.ts`.
+- The floors the tower broke through close again behind it, flag by flag, while Dante climbs (`heals()`, cue `flag-closes`).
+
+## The lens
+- On the crown it stands over Dante's shoulder on the open side of his stone, and the king hauls himself up to look (`K.horn.heave`, `K.horn.lean`).
+- In hunt and heaven the hint carries `keep`, so that with his back against a shaft the play camera goes up and round. Beside a fist, `hidden()` looks for a stone, a shaft or an arm in the way and the lens goes round it.
+- Still weak: a hand pinned out on the margin, between the two stones and a thicket of shafts, can hide Dante for a second or two.
