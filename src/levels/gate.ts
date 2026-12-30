@@ -138,7 +138,7 @@ k.river(zone(32, R + 1, -112, 144, 3, 18), at(0.4, 0, 0), { slow: 1 }); k.river(
 
 export default level(k, {
   id: 'gate', title: 'The Gate and Acheron', canto: 'Canto III', mood: LIVID, spawn: at(0, 0, 160), yaw: 0, killY: -58,
-  leaps: [{ zone: zone(0, 62, -5.8, 12, 6, 4.6), to: at(0, -46, -80) }, { zone: zone(75, -2, -166.6, 10, 6, 4.8), to: at(72, R, -182) }, { zone: zone(-60, -18, -301.6, 14, 6, 4.8), to: at(-60, -50, -334) }, ...W.leaps, ...Y.leaps],
+  leaps: [{ zone: zone(0, 62, -5.8, 12, 6, 5), to: at(0, -46, -80) }, { zone: zone(75, -2, -166.6, 10, 6, 5.3), to: at(72, R, -182) }, { zone: zone(-60, -18, -301.6, 14, 6, 4.8), to: at(-60, -50, -334) }, ...W.leaps, ...Y.leaps],
   // Stops short of the climbable walls, so the flow never drags on a climb.
   winds: [...W.winds, ...C.winds, flow(-40, 104, -121, -103, 1), flow(-150, 90, -191, -173, -1), ...exposed.map(e => flow(e.x0, e.x1, e.z0, e.z1, -1, S.y))],
   // The gadflies and hornets of 3.66: they land where you will be if you do not keep moving. The oar of 3.111 does the same.

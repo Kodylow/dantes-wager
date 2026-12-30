@@ -336,8 +336,8 @@ export default level(k, {
   id: 'wood', title: 'The Dark Wood', canto: 'Cantos I–II', spawn: at(0, 0, 14), yaw: 0, killY: -14, enemies, triggers,
   mood: { sky: 0x0b1218, fog: 0x1c2a30, fogDensity: 0.006, mist: 0.3, key: 0xcfdde8, keyDir: at(-0.34, 0.6, -0.72), ambient: 0x747d7c, accent: 0x63503c, weather: 'none' },
   leaps: [{ zone: zone(-5, 9.4, -85, 4.8, 3, 4.8), to: at(-6, -2, -100) }, { zone: zone(49.5, 13.2, -204, 5.4, 3, 6.4), to: at(63, -8, -207) },
-    { zone: zone(85.6, 16, -264.6, 2.2, 3, 7), to: at(77, -8, -262) }, { zone: zone(60.6, 15.2, -272.8, 2.8, 3, 6), to: at(60, -8, -256) }, { zone: zone(109, 16, -238.8, 7, 3, 1.8), to: at(97, -8, -246) },
-    { zone: zone(99.5, 41, -267.7, 4.4, 3, 1.2), to: at(92, -8, -277) }],
+    { zone: zone(85.6, 16, -264.6, 2.5, 3, 7), to: at(77, -8, -262) }, { zone: zone(60.6, 15.2, -272.8, 2.8, 3, 6.6), to: at(60, -8, -256) }, { zone: zone(109, 16, -238.8, 7, 3, 1.8), to: at(97, -8, -246) },
+    { zone: zone(99.5, 41, -267.7, 4.4, 3, 1.8), to: at(92, -8, -277) }],
   winds: [
     { zone: zone(86, 13, -371, 22, 18, 66), dir: at(0, 0, 1), strength: 12, period: 6, on: 1.8, phase: 0 },
     { zone: zone(39.6, 24, -420, 35.2, 22, 34), dir: at(-1, 0, 0), strength: 12, period: 5.5, on: 3, phase: 0 },
