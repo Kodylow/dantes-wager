@@ -37,8 +37,8 @@ export const BLOW_ACTS: Record<string, Act> = {
   // Something struck it. The blade gives to the blow, his back foot takes it, and it is up again.
   'hero/guardHit': { takes: [{ at: 0, clip: 'hero/beat', map: [[0, 0.2], [0.05, 0.27], [0.12, 0.29], [0.3, 0.17]], span: 0.05 }], go: [[0, 0], [0.05, 0, 0, -0.03, 0.05, 7], [0.3, 0]] },
   // The blow is met at the first picture and beaten aside; where that leaves his arm the riposte begins.
-  'hero/parryR': { takes: [{ at: 0, clip: 'hero/beat', map: [[0, 0.16], [0.08, 0.28], [0.2, 0.42], [0.42, 0.82]], flow: true, span: 0.05 }] },
-  'hero/parryL': { takes: [{ at: 0, clip: 'hero/across', map: [[0, 0.16], [0.08, 0.28], [0.2, 0.42], [0.42, 0.82]], flow: true, span: 0.05 }] },
+  'hero/parryR': { takes: [{ at: 0, clip: 'hero/parry', map: [[0, 3.55], [0.08, 3.8], [0.2, 4.25], [0.42, 5.0]], flow: true, span: 0.06 }] },
+  'hero/parryL': { takes: [{ at: 0, clip: 'hero/parry', map: [[0, 0.95], [0.08, 1.2], [0.2, 1.65], [0.42, 2.25]], flow: true, span: 0.06 }] },
   'hero/rise': { takes: [{ at: 0, clip: 'hero/blow-rise', map: [[0, 0.3], [0.24, 0.71], [0.46, 1.02], [0.92, 1.54]], flow: true, span: 0.12 }], go: [[0, 0], [0.16, 16], [0.4, 16], [0.92, 0]] },
   // In the air the arms and the trunk cut as they do on the ground; the legs, with nothing under them, scissor against each cut, tuck for the round one and are thrown back before the one that goes down.
   'hero/sky1': { takes: [{ at: 0, clip: 'hero/combo', map: [[0, L1 - 0.26], [0.11, L1], [0.24, B1], [0.42, B1 + 0.06]], flow: true, span: 0.09, loose: true, legs: [[0, -0.1, -0.62, -0.28, 0.12, -0.72, 0.3], [0.11, -0.12, -0.78, 0.18, 0.12, -0.5, -0.3], [0.3, -0.1, -0.8, 0.3, 0.12, -0.55, -0.2], [0.42, -0.1, -0.78, 0.26, 0.12, -0.6, -0.1]] }], go: [[0, 0, 0, 0, 0, -6, -6], [0.11, -10, 0, 0, 0, -14, 8], [0.3, -10, 0, 0, 0, -8, 10], [0.42, 0]] },

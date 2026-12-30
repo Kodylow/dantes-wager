@@ -3,6 +3,7 @@ No recording of a swordsman was bought or copied. Video models know how a man cu
 
 1. `film.py NAME MODEL SECONDS RESOLUTION SEED prompt.txt`: a masked man in an empty studio does ONE blow at quarter speed, still camera. `x-ai/grok-imagine-video-1.5-lite` costs $0.24 a film. Ask for one blow only: in chains of four the man doubles. Prompts and films are in the project files, `swordsman/`.
 2. `card/watch.sh <films> <takes>` on a rented card: NVIDIA's GEM-X turns each film into 77 joints (code Apache-2.0, weights NVIDIA Open Model License).
+   For a parry let a long padded pole swing in from outside the picture: with something real to meet, he beats it aside; without it he only waves.
 3. `steel.py film take out sheet.jpg`: finds the blade itself in every picture. Look at the sheet: the red line must lie on the steel.
 4. `fit.py take out --from .3 --fast 18`: the pose of `figure.py` (82 kg, every joint inside a man's limits, a wrist of two hinges) nearest to the film, edge first through the cut, at a man's speed. `--fast` is the speed of the point in m/s.
 5. A chain is filmed one cut at a time, each film begun from the last picture of the one before (`film.py next FILM SECONDS out.png`). `chain.py out.npz a.npz:from:to ... --ease 12` joins the fits with his feet left where they stand, `pace.py in out picture:second ...` sets when each cut lands, and `polish.py in out` takes out what no body can do (jumps, sliding feet).
