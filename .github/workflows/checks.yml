@@ -15,7 +15,7 @@ jobs:
   check:
     name: Types, tests and build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     outputs:
       levels: ${{ steps.levels.outputs.levels }}
     steps:

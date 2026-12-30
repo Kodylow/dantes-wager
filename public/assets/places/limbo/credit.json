@@ -1,0 +1,59 @@
+{
+ "sources": [
+  {
+   "title": "Large Sandstone Blocks 01 (walls)",
+   "author": "Rob Tuytel",
+   "url": "https://polyhaven.com/a/large_sandstone_blocks_01",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Leafy Grass (turf)",
+   "author": "Charlotte Baglioni",
+   "url": "https://polyhaven.com/a/leafy_grass",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Saint Paul the Apostle (Homer)",
+   "author": "WirtualneMuzeaMalopolski",
+   "url": "https://sketchfab.com/3d-models/saint-paul-the-apostle-2195c3c0b9a140628e938ddb146d00ca",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Saint Peter (a poet, and the head of the Master)",
+   "author": "WirtualneMuzeaMalopolski",
+   "url": "https://sketchfab.com/3d-models/saint-peter-9e6b4da152f64fa1b4b0613a57318751",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "The Prophet Simeon (a poet)",
+   "author": "WirtualneMuzeaMalopolski",
+   "url": "https://sketchfab.com/3d-models/the-prophet-simeon-51f06415321d42f0817097c3d8bcd792",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Sculpture “Saint Anthony the Abbot” (a poet)",
+   "author": "WirtualneMuzeaMalopolski",
+   "url": "https://sketchfab.com/3d-models/sculpture-saint-anthony-the-abbot-386db75c5c694706a034d890f3ddfb37",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Saint Mechtilde of Hackeborn (a queen)",
+   "author": "WirtualneMuzeaMalopolski",
+   "url": "https://sketchfab.com/3d-models/saint-mechtilde-of-hackeborn-8cf44a96cbd9426a8fb2a9d2fbddc13c",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "A Greek Poet or Philosopher (the Master of those who know)",
+   "author": "geoffreymarchal",
+   "url": "https://sketchfab.com/3d-models/a-greek-poet-or-philosopher-c81cce6325b9486caa3477a770ec0f86",
+   "licence": "CC-BY-4.0"
+  },
+  {
+   "title": "Veiled Vestal (Raffaele Monti) (a daughter kneeling)",
+   "author": "light_heists",
+   "url": "https://sketchfab.com/3d-models/veiled-vestal-raffaele-monti-d4714df6a4a84e2ead5cf99abd5592c4",
+   "licence": "CC-BY-4.0"
+  }
+ ],
+ "changes": "Built by tools/places/limbo.py, limbo_shades.py and limbo_pack.py. The walls, stands, columns, altar and moving stones are ours, cut by script from the level's own blocks and dressed in the scans; light baked to pictures; textures resized. The seven figures were reduced, closed at the back with a folded mantle of ours, scaled to living height, stripped of colour, and their detail kept as slopes. The seated Master was given the head of Saint Peter. Paving, plain stone and iron are the scans already under places/arena."
+}

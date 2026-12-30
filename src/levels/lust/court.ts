@@ -24,7 +24,7 @@ export function court(p: Plan) {
   for (const [n, x, a, b] of [[1, -12, -20, -5]] as const) enemies.push({ id: `watch${n}`, kind: 'umbra', p: at(x, -41.6, bz + 3.9), yaw: Math.PI / 2, group: `watch${n}`, patrol: [at(a, -41.6, bz + 3.9), at(b, -41.6, bz + 3.9)] });
   // One who does not walk: he keeps the only way back up. Beside him, whoever took the slow road can hear the judged.
   enemies.push({ id: 'watch3', kind: 'umbra', p: at(13.4, -41.6, bz + 5), yaw: Math.PI / 2, group: 'watch3' });
-  triggers.push({ id: 'listen', zone: zone(6, -40.6, bz + 7, 5, 3, 3.4), interact: 'Listen to the judged', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'cutscene', id: 'lust-judged' }] });
+  triggers.push({ id: 'listen', zone: zone(6, -40.6, bz + 7, 5, 3, 3.4), interact: 'Listen to the judged', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'talk', id: 'lust-judged' }] });
   triggers.push({ id: 'above-hint', zone: zone(-11.5, B + 1, bz, 4, 3, 4), actions: [{ do: 'hint', text: 'Attack from above, before it sees you' }] });
   k.slab(20, B, bz + 5, 4, 6.4, 8, { id: 'under-climb', climb: true, skin: 'masonry' });
   k.slab(22.4, B, -126.4, 5.6, 7.6, 26, { skin: 'masonry' }); k.go('run', 23, B, -126.5); p.check('cp-gallery2', 23, B, -127, 4, 4);

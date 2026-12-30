@@ -40,7 +40,7 @@ let MOUTH = 0;
 const inv = new Matrix4(), v = new Vector3(), q = new Quaternion(), POLE = new Vector3(0, 0, -1);
 
 export class Face {
-  readonly life: Life; /** What he is doing. Set it, then `step`. */ acting: Acting = { ...REST }; private meshes: SkinnedMesh[] = []; private near: SkinnedMesh[] = []; private eyes: [Bone, Bone]; private home: [Vector3, Vector3]; private far = 9; private head: Object3D; private influences: number[]; private ball!: SkinnedMesh;
+  readonly life: Life; /** What he is doing. Set it, then `step`. */ acting: Acting = { ...REST }; private meshes: SkinnedMesh[] = []; /** Head and neck. */ get skin(): SkinnedMesh { return this.meshes[0]!; } private near: SkinnedMesh[] = []; private eyes: [Bone, Bone]; private home: [Vector3, Vector3]; private far = 9; private head: Object3D; private influences: number[]; private ball!: SkinnedMesh;
   /** `body`: the skinned mesh he hangs on, whose `grain` and userData he shares. */
   constructor(id: string, src: Group, body: SkinnedMesh, grain: Texture, seed = 1) {
     this.life = new Life(seed); const bones = body.skeleton.bones, at = (n: string) => bones.findIndex(b => b.name === n), h = at('Head'), nk = at('Neck1'); this.head = bones[h]!;

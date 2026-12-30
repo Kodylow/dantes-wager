@@ -16,6 +16,8 @@ export const MOODS: Record<Mood, Partial<Record<Control, number>>> = {
   scorn: { browDownL: 0.4, browDownR: 0.2, browOutR: 0.3, noseL: 0.25, upperUpL: 0.3, dimple: 0.2, squint: 0.35, frownR: 0.15 },
   pain: { browDownL: 0.7, browDownR: 0.62, browIn: 0.35, blinkL: 0.45, blinkR: 0.52, squint: 0.7, cheek: 0.6, stretch: 0.5, noseL: 0.4, noseR: 0.35, upperUpL: 0.35, upperUpR: 0.3, jaw: 0.1, lowerDown: 0.35 },
   tender: { browIn: 0.22, browDownL: -0.2, browDownR: -0.2, smileL: 0.13, smileR: 0.1, squint: 0.15, cheek: 0.12 },
+  /* Tears without a pout: it is in the brows and the lids. */ sorrow: { browIn: 0.55, browDownL: 0.06, browDownR: 0.04, squint: 0.3, cheek: 0.14, frownL: 0.1, frownR: 0.07, blinkL: 0.12, blinkR: 0.12 },
+  love: { browIn: 0.16, browDownL: -0.18, browDownR: -0.2, browOutL: 0.08, browOutR: 0.06, smileL: 0.36, smileR: 0.32, squint: 0.14, cheek: 0.26 },
 };
 /** The mood that goes with how he stands, where a scene does not say. */
 export const moodOf = (p: Pose): Mood => ({ beg: 'fear', weep: 'grief', level: 'wrath', crawl: 'pain', wake: 'pain', embrace: 'tender', hands: 'fear', sink: 'fear', kneel: 'grief' } as Partial<Record<Pose, Mood>>)[p] ?? 'calm';

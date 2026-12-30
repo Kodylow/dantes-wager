@@ -25,10 +25,10 @@ export default level(PLAN, {
   id: 'heresy', title: 'The Burning Tombs', canto: 'Cantos IX–XI', mood: FURNACE, spawn: at(0, 0, 12), yaw: 0, killY: -12,
   winds: BREATHS,
   leaps: [
-    { zone: zone(-10, 30, -244.6, 4, 3, 6.6), to: at(-10, 2, -262) },
-    { zone: zone(-74, 28, -242.8, 10, 3, 2.6), to: at(-74, -1, -258) },
-    { zone: zone(-10, 22, -304.5, 18, 3, 3), to: at(-10, 2, -262) },
-    { zone: zone(-99, 39, -313, 4, 3, 6), to: at(-115.5, 10, -283) },
+    { zone: zone(-10, 30, -244.6, 4, 3, 6.6), to: at(-10, 2, -262), into: 'ash' },
+    { zone: zone(-74, 28, -242.8, 10, 3, 2.6), to: at(-74, -1, -258), into: 'ash' },
+    { zone: zone(-10, 22, -304.5, 18, 3, 3), to: at(-10, 2, -262), into: 'ash' },
+    { zone: zone(-99, 39, -313, 4, 3, 6), to: at(-115.5, 10, -283), into: 'ash' },
   ],
   enemies: [
     // One alone, with a ledge above him: here the parry is taught, or not needed at all.

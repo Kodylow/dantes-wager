@@ -65,7 +65,8 @@ export class Director {
   get rolling() { return !!this.s && this.phase !== 'close'; }
   get scene() { return this.s; }
   /** For props that play a part. While a question waits, the last shot stays up, finished. */
-  get onScreen(): OnScreen | null { if (!this.s || !this.rolling) return null; const u = Math.min(1, this.t / this.dur), f = frame(this.shot, u), now = this.phase === 'ask' ? 1 : u, c = this.shot.cue, q = c && Math.min(lerp(c[0], c[1], now), Math.ceil(c[1]) - 1e-4); return { id: this.s.id, shot: q === undefined ? this.i : Math.floor(q), u: q === undefined ? now : q % 1, eye: f.eye, look: f.look }; }
+  get onScreen(): OnScreen | null { if (!this.s || !this.rolling) return null; const u = Math.min(1, this.t / this.dur), f = frame(this.shot, u), now = this.phase === 'ask' ? 1 : u, c = this.shot.cue, q = c && Math.min(lerp(c[0], c[1], now), Math.ceil(c[1]) - 1e-4); return { id: this.s.id, shot: q === undefined ? this.i : Math.floor(q), u: q === undefined ? now : q % 1, eye: f.eye, look: f.look, said: this.saying() }; }
+  private saying() { const s = this.s!; let i = this.i, t = this.t; while (i > 0 && s.shots[i].on) t += shotLength(s.shots[--i]!); const l = s.shots[i].line; return l?.ref ? { who: l.who, key: keyOf(l), t: t - before(l) } : undefined; }
   /** Where the picture is about: shadows should be drawn round here. Null when the player is. */
   get centre(): V3 | null {
     if (!this.rolling) return null; const s = this.shot, u = Math.min(1, this.t / this.dur), f = frame(s, u), d = Math.hypot(f.look.x - f.eye.x, f.look.z - f.eye.z), near = s.cast?.map(c => placeOf(c, u)).filter(p => Math.hypot(p.x - f.look.x, p.z - f.look.z) < 40);
@@ -132,7 +133,7 @@ export class Director {
   private cut(i: number) {
     const b = this.phase === 'roll' && i === this.i + 1 ? this.shot : null, x = this.s!.shots[i], step = this.step, end = b ? frame(b, Math.min(1, this.t / shotLength(b))) : null;
     this.joined = b && end && !x.film?.cut && unbroken(b, x) && alike(b, x) ? { eye: mixV(end.eye, end.look, step), look: end.look, fov: b.fov ?? 42 } : null;
-    this.i = i; this.t = 0; this.phase = 'roll'; const s = this.shot, f = frame(s, 0); if (!this.joined) this.lights.set(f.eye, f.look, s.film);
+    this.i = i; this.t = 0; this.phase = 'roll'; const s = this.shot, f = frame(s, 0); if (!this.joined) { const on = this.about(s, f); this.lights.set(f.eye, f.look, s.film, on?.far, s.fov, on?.c.yaw); }
     for (const a of this.troupe.values()) a.rig.root.visible = false;
     for (const c of s.cast ?? []) {
       let a = this.troupe.get(c.who.toLowerCase());
@@ -141,6 +142,11 @@ export class Director {
       const stayed = a.seen === i - 1 && Math.hypot(a.p.x - c.p.x, a.p.y - c.p.y, a.p.z - c.p.z) < 0.5; a.from = stayed ? a.yaw : c.yaw; a.turn = stayed && Math.abs(angDiff(c.yaw, a.from)) > 0.06 ? 0 : 9; a.aim = c.yaw; a.seen = i; a.rig.root.visible = true; if (!stayed) this.settle(a.rig, c);
     }
     if (!this.joined) this.seed = i * 3.7 + s.from.x; const exact = s.film?.exact, fov = s.fov ?? 42, asp = this.rail.cam.aspect; this.lift = exact ? [0, 0, 0] : [headroom(s, 0, fov, asp), headroom(s, 0.5, fov, asp), headroom(s, 1, fov, asp)]; this.step = exact ? 0 : this.clear(s); if (!s.on) this.crew.line(s.line ?? null);
+  }
+  /** Whoever stands nearest to the middle of the picture, and how far from the lens. The lamps are hung for them. */
+  private about(s: Shot, f: { eye: V3; look: V3 }) {
+    const d = Math.hypot(f.look.x - f.eye.x, f.look.y - f.eye.y, f.look.z - f.eye.z) || 1, x = (f.look.x - f.eye.x) / d, y = (f.look.y - f.eye.y) / d, z = (f.look.z - f.eye.z) / d; let best: { c: Cast; far: number } | null = null, off = Infinity;
+    for (const c of s.cast ?? []) { const p = placeOf(c, 0), px = p.x - f.eye.x, py = p.y + 1.4 - f.eye.y, pz = p.z - f.eye.z, far = px * x + py * y + pz * z; if (far < 0.3) continue; const o = Math.hypot(px - x * far, pz - z * far) / far; if (o < off) { off = o; best = { c, far }; } } return best;
   }
   /** Run a figure in before the cut, unseen: cloth hangs, and whoever is walking is already in stride. */
   private settle(rig: Rig, c: Cast, u = 0) {
@@ -159,7 +165,7 @@ export class Director {
     if (this.push) f.eye = mixV(f.eye, f.look, 0.09 * (1 - Math.exp(-this.push / 9)));
     let fov = s.fov ?? 42; const j = this.joined, k = j ? ease(this.t / T.join) : 1; if (j && k < 1) { f.eye = mixV(j.eye, f.eye, k); f.look = mixV(j.look, f.look, k); fov = j.fov + (fov - j.fov) * k; }
     const [a, b, c] = this.lift, tilt = u < 0.5 ? a + (b - a) * ease(u * 2) : b + (c - b) * ease(u * 2 - 1);
-    this.rail.film(f.eye, f.look, fov, this.clock, this.seed, tilt, s.film?.hand ?? 1); const [x, y, z, h] = this.force.shake(real); if (!this.rail.opts.reducedMotion) { const m = this.rail.cam, r = s.film?.roll; m.position.y += h; m.rotateX(x); m.rotateY(y); m.rotateZ(z + (r ? lerp(r[0], r[1], ease(clamp(u * 1.6 - 0.15, 0, 1))) : 0)); }
+    this.lights.follow(f.eye, f.look); this.rail.film(f.eye, f.look, fov, this.clock, this.seed, tilt, s.film?.hand ?? 1); const [x, y, z, h] = this.force.shake(real); if (!this.rail.opts.reducedMotion) { const m = this.rail.cam, r = s.film?.roll; m.position.y += h; m.rotateX(x); m.rotateY(y); m.rotateZ(z + (r ? lerp(r[0], r[1], ease(clamp(u * 1.6 - 0.15, 0, 1))) : 0)); }
     const says = s.line ? speaker(s) : undefined; for (const c of s.cast ?? []) {
       const m = this.troupe.get(c.who.toLowerCase())!, p = this.stands(c, u), d = doing(c, u); m.turn += dt; m.p = p; if (Math.abs(angDiff(d.yaw, m.aim)) > 0.06) { m.from = m.yaw; m.turn = 0; m.aim = d.yaw; } m.yaw = m.turn < T.turn ? m.from + angDiff(d.yaw, m.from) * ease(m.turn / T.turn) : d.yaw;
       m.rig.root.position.set(p.x, p.y, p.z); m.rig.root.rotation.y = m.yaw; m.rig.pose(d.pose, this.clock, { eyes: sight(s, d.eyes, u), hand: d.hand, mood: d.mood, say: c === says ? { key: keyOf(s.line!), t: this.t - before(s.line!) } : null });
