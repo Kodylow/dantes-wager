@@ -62,7 +62,7 @@ export class Nimrod extends Being<NimrodSpec> {
   cuts: Record<Hand, number> = { L: 0, R: 0 }; /** The right hand is off at the wrist; later brick and fire stand in for it. */ severed = false;
   /** Each flag: 0 whole, 1 cracked, 2 going, 3 gone. */ flags = new Map<string, { k: 0 | 1 | 2 | 3; t: number }>(FLAGS.map(f => [f.id, { k: 0, t: 0 }]));
   shafts: Shaft[] = []; /** How far the tower has risen, 0 to 1; stones of the ramp that have gone, counted from the foot. */ tower = 0; fallen = -8; /** Stones knocked out by his fist. */ holes = new Set<number>(); /** How far the ruin has gone, 0 to 1. */ ruin = 0; /** Seconds since the tower broke, or -1. */ topple = -1; /** The ring of his belt is in Dante's hand. */ trophy = false;
-  /** Thrown or let fall: from, to, how high between, and what it costs him to land. */ tumble: { from: V3; to: V3; t: number; dur: number; up: number; dmg: number } | null = null; private aside: V3 | null = null;
+  /** Thrown or let fall: from, to, how high between, and what it costs him to land. */ tumble: { from: V3; to: V3; t: number; dur: number; up: number; dmg: number } | null = null; private aside: V3 | null = null; /** The hand that lies there is solid. */ private shut = false;
   /** Pins so far: from the first he tears himself loose. */ baits = 0; /** Cuts in the fist that blocks the ramp, 0 to 1. */ fist = 0; /** The two stones of the crown that shelter: near, far. */ merlons = [true, true];
   private inWindow = 0; private stage = 0; /** Not yet cut, when he last chose a blow. */ private hale = true; /** Volleys he owes, one upon the other. */ private rage = 0; private rounds = 0; private ducked = -9; private lull = 1.5; private n = 0; private volley = 0; private best = 0; private lost = 0; private gone = 0; private told = new Set<string>(); private cycle = 0; private sayRide = -1;
   constructor(s: NimrodSpec) { super(s); this.solids = this.build(); }
@@ -86,15 +86,25 @@ export class Nimrod extends Being<NimrodSpec> {
       const c = this.crown(), turned = Math.atan2(c.x, c.z); out.push(this.solid('crown', c, 6.5, 1.5, 6.5, turned)); for (const k of [-1, 1]) if (this.merlons[k < 0 ? 0 : 1]) out.push(this.solid(`merlon${k}`, this.onCrown(k * 3.4, 2.4, 0.4), 1.3, 2, 0.6, turned));
     }
     if (this.act?.mark === 'wall') { const s = RAMP[this.act.tugs]; out.push(this.solid('fist', v(s.p.x, s.p.y + 1.8, s.p.z), 1.9, 1.9, N.tower.wide / 2 + 0.3, s.a)); }
-    const a = this.act; if (a && !this.aside && (a.mark === 'stuck' || a.mark === 'pinned')) { const l = this.frame[a.hand], w = wristOf(l); out.push(this.solid('hand', v(l.p.x, 1.1, l.p.z), 3.8, 1.5, 3.8, l.yaw)); out.push(this.solid('wrist', v(w.x, 1.4, w.z), 2, 1.9, 2.4, l.yaw)); const e = elbowOf(this.frame, a.hand); for (const k of [0.22, 0.42]) { const q = mixV(w, e, k), top = q.y + skin(k); if (top < 7.5) out.push(this.solid(`fore${k * 100}`, v(q.x, top / 2, q.z), 1.9, top / 2, 1.9, l.yaw)); } }
+    if (this.shut) for (const q of this.lain()) out.push(this.solid(q.id, q.c, q.x, q.y, q.z, q.yaw));
     return out;
   }
   /** The unfinished top of the tower, and a point on it: `o` metres along the way he came, `y` above it, `d` out from the middle. */
   crown(): V3 { const e = RAMP[RAMP.length - 1], a = e.a + 7.6 / N.tower.r; return v(Math.sin(a) * N.tower.r, e.p.y - 1.5, Math.cos(a) * N.tower.r); }
   onCrown(o: number, y: number, d: number): V3 { const c = this.crown(), a = Math.atan2(c.x, c.z); return v(c.x + Math.cos(a) * o - Math.sin(a) * d, c.y + 1.5 + y, c.z - Math.sin(a) * o - Math.cos(a) * d); }
   private renew(h: Host) { this.solids = this.build(); h.rebuild(); }
-  /** The hand has come down where Dante's dodge left him: he is beside it, not in it. */
-  private clear(h: Host, l: Limb) { const P = this.mine(h.player.p), dx = P.x - l.p.x, dz = P.z - l.p.z, d = Math.hypot(dx, dz); if (d < 5.6 && P.y < 2.6 && h.player.state !== 'dead' && h.player.state !== 'move') { const k = d < 0.1 ? 1 : d, ux = d < 0.1 ? 0 : dx / k, uz = d < 0.1 ? 1 : dz / k; /* The nearest way out that has a floor. */ for (const t of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.2, -2.2, 3.1]) { const c = Math.cos(t), n = Math.sin(t), q = v(l.p.x + (ux * c - uz * n) * 5.7, P.y, l.p.z + (uz * c + ux * n) * 5.7), f = FLAGS.find(f => Math.abs(f.p.x - q.x) <= 5 && Math.abs(f.p.z - q.z) <= 4.5); if (f && this.flags.get(f.id)!.k < 3) { this.aside = q; break; } } } }
+  /** The hand that lies on the court, and as much of the arm behind it as he could walk into. */
+  private lain(): { id: string; c: V3; x: number; y: number; z: number; yaw: number }[] {
+    const a = this.act; if (!a || a.mark !== 'stuck' && a.mark !== 'pinned') return []; const l = this.frame[a.hand], w = wristOf(l), e = elbowOf(this.frame, a.hand), out = [{ id: 'hand', c: v(l.p.x, 1.1, l.p.z), x: 3.8, y: 1.5, z: 3.8, yaw: l.yaw }, { id: 'wrist', c: v(w.x, 1.4, w.z), x: 2, y: 1.9, z: 2.4, yaw: l.yaw }];
+    for (const k of [0.22, 0.42]) { const q = mixV(w, e, k), top = q.y + skin(k); if (top < 7.5) out.push({ id: `fore${k * 100}`, c: v(q.x, top / 2, q.z), x: 1.9, y: top / 2, z: 1.9, yaw: l.yaw }); } return out;
+  }
+  /** Whether a man who stands there would be in it. */
+  private inside(P: V3, by: number) { return this.lain().some(q => { const c = Math.cos(q.yaw), s = Math.sin(q.yaw), x = P.x - q.c.x, z = P.z - q.c.z; return P.y < q.c.y + q.y && P.y + 1.7 > q.c.y - q.y && Math.abs(x * c - z * s) < q.x + by && Math.abs(x * s + z * c) < q.z + by; }); }
+  /** The hand has come down where Dante's dodge left him: it is nothing solid until he is beside it and not in it. */
+  private clear(h: Host) {
+    const a = this.act; if (!a || a.mark !== 'stuck' && a.mark !== 'pinned') { this.shut = false; return; } if (this.shut || this.aside) return; const P = this.mine(h.player.p); if (!this.inside(P, 0.45)) { this.shut = true; this.renew(h); return; } if (h.player.state === 'dead' || h.player.state === 'move') return;
+    for (let r = 0.4; r < 11; r += 0.4) for (let i = 0; i < 24; i++) { const q = v(P.x + Math.cos(i * Math.PI / 12) * r, P.y, P.z + Math.sin(i * Math.PI / 12) * r), f = FLAGS.find(f => Math.abs(f.p.x - q.x) <= 5 && Math.abs(f.p.z - q.z) <= 4.5); if (f && this.flags.get(f.id)!.k < 3 && !this.inside({ ...q, y: 0 }, 0.6) && !this.shafts.some(s => s.down && hdist(s.p, q) < 1.9)) { this.aside = q; return; } }
+  }
   /** The wind of it, which takes him there in a few ticks and not in one. */
   private swept(h: Host) { const q = this.aside, P = h.player; if (!q) return; if (P.state === 'dead' || P.state === 'move' || this.ride) { this.aside = null; this.renew(h); return; } const p = this.mine(P.p), d = hdist(p, q), k = Math.min(1, 0.3 / (d || 1)); P.p = this.world(v(lerp(p.x, q.x, k), p.y, lerp(p.z, q.z, k))); if (k >= 1) { this.aside = null; this.renew(h); } }
   private once(h: Host, key: string, text: string) { if (!this.told.has(key)) { this.told.add(key); h.say('hint', text); } }
@@ -127,7 +137,7 @@ export class Nimrod extends Being<NimrodSpec> {
 
   // --- a tick ----
   tick(h: Host, inp: Input) {
-    this.pt += DT; h.rouse(); this.lands(h); this.flagsFall(h); if (this.topple >= 0) this.topple += DT; this.swept(h);
+    this.pt += DT; h.rouse(); this.lands(h); this.flagsFall(h); if (this.topple >= 0) this.topple += DT; this.swept(h); this.clear(h);
     if (this.phase === 'sleep') { this.go(h, 'rise'); h.cue('rise', this.world(v(0, 0, 12))); h.say('objective', 'These are not towers, but giants'); }
     if (this.tumble) this.tumbling(h); else if (this.ride) this.riding(h);
     else switch (this.phase) {
@@ -175,7 +185,7 @@ export class Nimrod extends Being<NimrodSpec> {
         a.hit = true; l.p = v(a.at.x, 1.1, a.at.z); this.smash(h, a.at, S.r, S.dmg); if (a.more > 0) { a.more--; a.hit = false; a.t = S.aim - 0.72; h.cue('slam-tell', this.world(l.p)); return; } const i = this.phase === 'heaven' ? this.shafts.findIndex(s => s.down && hdist(s.p, a.at) < K.bait) : -1;
         if (i >= 0 && P.y > 4 && hdist(P, this.shafts[i].p) < 2.4) { const s = this.shafts.splice(i, 1)[0], w = this.world(s.p); h.cue('shaft-breaks', w); const hp = h.player.hp; h.hurt(26, w); if (h.player.hp > 0 && h.player.hp < hp) { const d = this.dir(-Math.sign(s.p.x || 1), 0, 0.6); h.fling(d.x * 7, 5, d.z * 7); } a.mark = 'stuck'; a.t = 0; }
         else if (i >= 0) { const s = this.shafts[i]; l.p = v(s.p.x, 3.2, s.p.z); a.at = { ...s.p }; a.mark = 'pinned'; a.t = 0; this.wounds.palmL = 1; h.cue('pierced', this.world(l.p)); h.addIre(12); this.baits++; this.inWindow = 0; h.say('objective', this.baits > 1 ? 'Climb the arrow' : 'Cut the hand while it is pinned'); } else { a.mark = 'stuck'; a.t = 0; this.once(h, 'stuck', 'His hand is down. Cut it open'); }
-        this.clear(h, l); this.renew(h);
+        this.shut = false; this.clear(h); this.renew(h);
       }
       return;
     }
