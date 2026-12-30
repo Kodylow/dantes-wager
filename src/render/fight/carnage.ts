@@ -30,7 +30,7 @@ export class Carnage {
   constructor(scene: Scene, env: Env, sim: Sim, tone: readonly [number, number, number]) {
     this.sim = sim; this.scene = scene; this.blood = new Blood(env, { floor: (x, y, z) => this.floor(x, y, z), stone: (a, b) => this.stone(a, b), backed: (at, n) => this.sim.world.ray({ x: at.x + n.x * 0.12, y: at.y, z: at.z + n.z * 0.12 }, { x: at.x - n.x * 0.12, y: at.y, z: at.z - n.z * 0.12 }) < 1 }); this.quake = new Quake(env, tone); this.severed = new Severed(scene); this.dead = new Corpses(scene); this.severed.laid = put => this.dead.ends(put);
     this.severed.ground = (x, z, y) => this.floor(x, y, z) ?? -1e3; this.severed.wall = (a, b) => this.sim.world.ray(a, b);
-    this.severed.onBleed = (p, w, hard) => { const s = Math.hypot(w.x, w.z) || 1; if (hard) { this.blood.stain(STAIN.splat, { x: p.x, y: this.floor(p.x, p.y + 0.2, p.z) ?? p.y, z: p.z }, w.x / s, 0, w.z / s, 0, 1, 0, 0.35 + 0.5 * hard, 0.3 + 0.2 * hard, 0, 0); this.blood.spray(p, { x: w.x / s * 0.5, y: 0.6, z: w.z / s * 0.5 }, 3 + Math.round(hard * 6), 2.4, 0.9, p.y - 0.3, 0.8, 0.2); } else this.blood.spray(p, { x: -w.x / s * 0.3, y: 0.1, z: -w.z / s * 0.3 }, 2, 1.6, 0.6, -1e3, 0.9, 0.35); };
+    this.severed.onBleed = (p, w, hard) => { const s = Math.hypot(w.x, w.z) || 1; if (hard) { this.blood.stain(STAIN.splat, { x: p.x, y: this.floor(p.x, p.y + 0.2, p.z) ?? p.y, z: p.z }, w.x / s, 0, w.z / s, 0, 1, 0, 0.35 + 0.5 * hard, 0.3 + 0.2 * hard, 0, 0); this.blood.spray(p, { x: w.x / s * 0.5, y: 0.6, z: w.z / s * 0.5 }, 3 + Math.round(hard * 6), 2.4, 0.9, p.y - 0.3, 0.8, 0.2); } else { const y = this.floor(p.x, p.y + 0.1, p.z) ?? -1e3; this.blood.spray(p, { x: -w.x / s * 0.4, y: 0.25, z: -w.z / s * 0.4 }, 4, 1.9, 0.7, y, 1.2, 0.35); this.blood.splash(p, { x: -w.x / s * 0.5, y: 0.1, z: -w.z / s * 0.5 }, 3, 1.5, 0.9, y, 1); } };
   }
   get meshes(): Mesh[] { return [this.blood.jets, this.blood.veils, this.blood.stains, this.quake.mesh]; }
   get caps(): InstancedMesh { return this.severed.caps; }
@@ -54,9 +54,9 @@ export class Carnage {
   // --- what a blade does ----------------------------------------------------------
   /** `p`: where the edge met the body. `d`: the way it was going. `k`: 0 to 1, how heavy. */
   wound(o: Enemy, p: V3, d: V3, k: number, way: Way, dies: boolean, neck = false) {
-    const Q = this.sim.player.p, l = Math.hypot(o.p.x - Q.x, o.p.z - Q.z) || 1, out = { x: (o.p.x - Q.x) / l, y: 0, z: (o.p.z - Q.z) / l }, y = o.p.y, S = this.blood; if (dies) {
-      S.sheet(p, d, out, 6.4 + k * 2.4, 0.3 + k * 0.14, y); if (k > 0.3) S.sheet(p, { x: d.x, y: d.y + 0.35, z: d.z }, out, 4.6 + k * 2, 0.24 + k * 0.1, y, 0.025); S.sheet(p, { x: d.x * 0.5 + out.x * 0.7, y: 0.5, z: d.z * 0.5 + out.z * 0.7 }, out, 4 + k * 2, 0.26 + k * 0.12, y); S.spray(p, d, 26 + Math.round(k * 18), 6.2 + k * 3, 0.5, y, 1.35, 0.26); S.spray(p, { x: out.x, y: 0.5, z: out.z }, 7, 3.6, 0.6, y, 1.2, 0.3);
-    } else { S.spray(p, d, 16 + Math.round(k * 14), 5 + k * 2.6, 0.42, y, 0.95, 0.26); S.sheet(p, d, out, 4.6 + k * 2, 0.15 + k * 0.1, y); }
+    const Q = this.sim.player.p, l = Math.hypot(o.p.x - Q.x, o.p.z - Q.z) || 1, out = { x: (o.p.x - Q.x) / l, y: 0, z: (o.p.z - Q.z) / l }, y = o.p.y, S = this.blood; ({ p, d } = this.path(p, d)); this.load(dies ? 0.6 + 0.4 * k : 0.25 + 0.4 * k, p); /* It comes out where the steel comes out, and a little where it went in. */ const r = 0.17, ex = { x: p.x + d.x * r, y: p.y + d.y * r, z: p.z + d.z * r }, en = { x: p.x - d.x * r, y: p.y - d.y * r, z: p.z - d.z * r }; S.spray(en, { x: -d.x * 0.6 - out.x * 0.5, y: 0.25 - d.y * 0.4, z: -d.z * 0.6 - out.z * 0.5 }, dies ? 9 : 5, 2.6, 0.8, y, 0.9, 0.2); if (dies) {
+      S.sheet(ex, d, out, 5 + k * 2, 0.3 + k * 0.14, y); S.splash(ex, d, 24 + Math.round(k * 14), 7.4 + k * 2, 0.6, y, 1.25); S.splash(ex, { x: d.x * 0.5 + out.x * 0.6, y: d.y * 0.4 + 0.55, z: d.z * 0.5 + out.z * 0.6 }, 18, 5.6, 0.9, y, 1.3); S.spray(ex, d, 40 + Math.round(k * 26), 5.4 + k * 2.4, 0.42, y, 1.3, 0.24); S.spray(ex, { x: d.x + out.x * 0.5, y: d.y + 0.5, z: d.z + out.z * 0.5 }, 16, 3.2, 0.7, y, 1.5, 0.3);
+    } else { S.spray(ex, d, 22 + Math.round(k * 16), 4.4 + k * 2.4, 0.42, y, 1.05, 0.24); S.sheet(ex, d, out, 4 + k * 2, 0.15 + k * 0.1, y); S.splash(ex, d, 9 + Math.round(k * 7), 5.6 + k * 1.6, 0.5, y, 0.95); }
     const w = this.worn.get(o.id); if (w) { const s = o.spawn.kind === 'brute' ? 1.32 : 1, f = -Math.sin(o.yaw) * out.x - Math.cos(o.yaw) * out.z, r = Math.cos(o.yaw) * out.x - Math.sin(o.yaw) * out.z, side = (S.rand() - 0.5) * 0.1; const G = w.gore, W = G.wound, dog = o.spawn.kind === 'hound', x = dog ? -r * 0.14 : (-r * 0.13 + side) * s, h = dog ? 0.86 + (S.rand() - 0.5) * 0.14 : (way === 'down' ? 1.42 : way === 'up' ? 1.16 : way === 'round' ? 1.12 : 1.28) * s, z = dog ? f * 0.3 + side : -Math.sign(-f || 1) * 0.11 * s, more = dog ? 0.12 + 0.08 * k : (0.13 + 0.1 * k) * s, top = G.cuts.neck;
       // The head is off, or going: it all comes from there, and runs down.
       if (!dog && (neck || o.lost.includes('head') || W.w > 0 && W.y > top - 0.06)) W.set(0, top - 0.03, -0.09 * s, 0.13 * s); else
@@ -102,11 +102,30 @@ export class Carnage {
   burst(p: V3, n: V3, k: number, floor: number) { this.blood.spray(p, n, 8 + Math.round(12 * k), 3 + 3 * k, 0.8, floor, 1.1, 0.3); }
   roar(p: V3, r: number) { this.quake.hit(p, r, (x, z) => this.floor(x, p.y + 0.3, z)); }
 
-  /** Dante's edge this frame, for the plane of a cut: where in a body it is, along the blade, and the way it goes. */ private steel: { p: Vector3; b: Vector3; v: Vector3 } | null = null; private edgeWas: Edge | null = null;
-  /** Told every frame before `update`. Null: no blade in his hand. */
-  blade(e: Edge | null, near: V3 | null) {
+  /** Dante's edge this frame, for the plane of a cut: where in a body it is, along the blade, and the way it goes. */ private steel: { p: Vector3; b: Vector3; v: Vector3 } | null = null; private edgeWas: Edge | null = null; /** The edge as it is in his hand in this frame and the two before, act or no act. */ private hand: Edge[] = [];
+  /** What the blade carries out of a body: strands, each with its place along the edge, its share of the speed there, how thick it is and how many metres of swing it lasts. */ private film: { k: number; f: number; w: number; left: number; seed: number; out: number }[] = []; private dripped = 0;
+  /** Told every frame before `update`. `e`: null when no blow is being struck. `held`: the edge in his hand whatever he does. */
+  blade(e: Edge | null, near: V3 | null, held: Edge | null = e) {
     const o = this.edgeWas; if (e && o) { const b = new Vector3(e[3] - e[0], e[4] - e[1], e[5] - e[2]), l = b.length() || 1, k = near ? Math.min(1, Math.max(0.25, ((near.x - e[0]) * b.x + (near.z - e[2]) * b.z) / (b.x * b.x + b.z * b.z || 1))) : 0.7, at = (q: Edge) => new Vector3(q[0] + (q[3] - q[0]) * k, q[1] + (q[4] - q[1]) * k, q[2] + (q[5] - q[2]) * k), p = at(e), v = p.clone().sub(at(o)); if (v.lengthSq() > 1e-5) this.steel = { p, b: b.divideScalar(l), v }; } else if (!e) this.steel = null;
-    this.edgeWas = e ? [...e] as Edge : null;
+    this.edgeWas = e ? [...e] as Edge : null; if (!held) this.hand.length = 0; else { this.hand.unshift([...held] as Edge); if (this.hand.length > 3) this.hand.pop(); }
+  }
+  /** The steel is in him: which way it really goes and where it is, if it is anywhere near `p`. */
+  private path(p: V3, d: V3): { p: V3; d: V3 } { const s = this.steel; if (!s || s.v.length() < 0.02 || Math.hypot(s.p.x - p.x, s.p.y - p.y, s.p.z - p.z) > 0.75) return { p, d }; const l = s.v.length(); return { p: { x: (s.p.x + p.x) / 2, y: (s.p.y * 2 + p.y) / 3, z: (s.p.z + p.z) / 2 }, d: { x: s.v.x / l, y: s.v.y / l, z: s.v.z / l } }; }
+  /** The blade comes away wet: `k` 0 to 1. */
+  private load(k: number, at: V3) {
+    const R = this.blood.rand, e = this.hand[0]; let m = 0.7; if (e) { const x = e[3] - e[0], y = e[4] - e[1], z = e[5] - e[2]; m = Math.min(0.95, Math.max(0.3, ((at.x - e[0]) * x + (at.y - e[1]) * y + (at.z - e[2]) * z) / (x * x + y * y + z * z || 1))); }
+    const n = Math.round(7 + 15 * k); this.film.length = 0; for (let i = 0; i < n; i++) { const big = i < n * 0.28; this.film.push({ k: Math.min(1, Math.max(0.12, m + (R() - 0.35) * (big ? 0.4 : 0.85))), f: big ? 0.16 + R() * 0.14 : 0.2 + R() * 0.3, w: (big ? 0.008 + R() * 0.011 : 0.0028 + R() * R() * 0.006) * (0.7 + 0.5 * k), left: (big ? 0.5 + R() * 0.9 : 0.7 + R() * R() * 2.6) * (0.6 + 0.6 * k), seed: R(), out: 0.08 + R() * 0.25 }); }
+  }
+  /** What is on the steel leaves it along the arc the steel is really drawn on. */
+  private shed(dt: number) {
+    const [e, o, z] = this.hand; if (!e || !o || dt < 1e-4) return; const S = this.blood, R = S.rand, tip = Math.hypot(e[3] - o[3], e[4] - o[4], e[5] - o[5]), wet = this.edge?.soak ?? 0;
+    if (tip > 2.5 || tip / dt < 3) { // Held still, it runs down to the point and lets go there.
+      if (tip / dt < 2.2 && wet > 0.18) { this.dripped -= dt; if (this.dripped <= 0) { this.dripped = (0.12 + R() * 0.4) / Math.min(1, wet * 1.4); const low = e[4] < e[1] ? 3 : 0, p = { x: e[low], y: e[low + 1], z: e[low + 2] }; S.drip(p, this.floor(p.x, p.y + 0.1, p.z) ?? -1e3); } } return; }
+    if (!this.film.length) return; const n = Math.min(4, Math.ceil(tip / 0.35)), h = dt / n, at = (k: number, u: number): V3 => { const c = (i: number) => { const g = (q: Edge) => q[i] + (q[i + 3] - q[i]) * k, b = g(o), a = z ? g(z) : b * 2 - g(e), d = g(e), run = d - b, m = (d - a) / 2, w = run * 1.5 - m * 0.5, u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * b + (u3 - 2 * u2 + u) * m + (3 * u2 - 2 * u3) * d + (u3 - u2) * w; }; return { x: c(0), y: c(1), z: c(2) }; };
+    const lx = e[3] - e[0], ly = e[4] - e[1], lz = e[5] - e[2], L = Math.hypot(lx, ly, lz) || 1, y0 = this.floor(e[3], e[4] + 0.4, e[5]) ?? -1e3; for (const f of this.film) for (let i = 0; i < n && f.left > 0; i++) {
+      const p = at(f.k, i / n), q = at(f.k, (i + 1) / n), a = at(f.k, i / n - 0.05), b = at(f.k, (i + 1) / n + 0.05), dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z, far = Math.hypot(dx, dy, dz), v = far / h; if (v < 2) continue; f.left -= far; const g = f.f * Math.min(1, 15 / v), go = (s: V3, t: V3, w: number): V3 => { const l = Math.hypot(t.x - s.x, t.y - s.y, t.z - s.z) || 1, k = v * g * w; return { x: (t.x - s.x) / l * k + lx / L * k * f.out * 2, y: (t.y - s.y) / l * k + ly / L * k * f.out * 2, z: (t.z - s.z) / l * k + lz / L * k * f.out * 2 }; };
+      S.flung(p, q, go(a, { x: p.x + (p.x - a.x), y: p.y + (p.y - a.y), z: p.z + (p.z - a.z) }, 1), go({ x: q.x - (b.x - q.x), y: q.y - (b.y - q.y), z: q.z - (b.z - q.z) }, b, 1), h, f.w * Math.min(1, 0.35 + f.left), y0, f.seed, R() < 0.3 ? 0.07 + f.w * 9 : 0);
+    } this.film = this.film.filter(f => f.left > 0);
   }
   // --- every frame ------------------------------------------------------------------
   update(sim: Sim, dt: number, flow = dt) {
@@ -117,10 +136,10 @@ export class Carnage {
     // The low cut that takes the leg comes before the one that kills.
     const F = sim.player.fin; if (F && (F.id as string) === 'reap' && F.stop >= 1 && this.legged !== F) { this.legged = F; const e = sim.enemies.find(q => q.id === F.foe); if (e) { const y = sim.player.yaw; this.due.push({ e, lost: ['legL'], push: { x: -Math.cos(y) * 3, y: 0.6, z: Math.sin(y) * 3 } }); } }
     for (const c of this.due) {
-      const w = this.worn.get(c.e.id); if (!w) continue; const ice = this.iced(w); if (this.steel && c.lost.includes('half')) this.severed.steer(w.mesh, this.steel.p, this.steel.b, this.steel.v); for (const part of c.lost) for (const q of this.severed.cut(w.mesh, [part], c.push, S.rand, w.blade, c.e.still / 60)) { if (ice) continue; this.opened.push({ mesh: w.mesh, part: PARTS.indexOf(part), t: 0, next: 0, last: part === 'head' ? 1.9 : part === 'half' ? 1.3 : 1.4 }); const a = Math.hypot(c.push.x, c.push.z) || 1, d = { x: c.push.x / a, y: 0.25, z: c.push.z / a }; S.spray(q.p, d, 16, 7, 0.45, c.e.p.y, 1.4, 0.3); S.sheet(q.p, d, q.d, 5.6, part === 'half' ? 0.36 : 0.22, c.e.p.y); if (part === 'half') S.spray(q.p, UP, 12, 3.6, 0.9, c.e.p.y, 1.5, 0.35); }
+      const w = this.worn.get(c.e.id); if (!w) continue; const ice = this.iced(w); if (this.steel && c.lost.includes('half')) this.severed.steer(w.mesh, this.steel.p, this.steel.b, this.steel.v); for (const part of c.lost) for (const q of this.severed.cut(w.mesh, [part], c.push, S.rand, w.blade, c.e.still / 60)) { if (ice) continue; this.opened.push({ mesh: w.mesh, part: PARTS.indexOf(part), t: 0, next: 0, last: part === 'head' ? 1.9 : part === 'half' ? 1.3 : 1.4 }); const a = Math.hypot(c.push.x, c.push.z) || 1, d = { x: c.push.x / a, y: 0.25, z: c.push.z / a }; S.spray(q.p, d, 16, 7, 0.45, c.e.p.y, 1.4, 0.3); if (part === 'half') { const v = this.steel?.v, m = v?.length() || 1; S.sheet(q.p, v ? { x: v.x / m, y: v.y / m + 0.1, z: v.z / m } : d, { x: d.x, y: 0, z: d.z }, 4.6, 0.34, c.e.p.y); S.spray(q.p, { x: d.x * 0.6, y: 0.35, z: d.z * 0.6 }, 14, 2.4, 1.1, c.e.p.y, 1.7, 0.3); } else S.sheet(q.p, d, q.d, 5, 0.2, c.e.p.y); }
     } this.due.length = 0;
     const p = { x: 0, y: 0, z: 0 }, d = { x: 0, y: 0, z: 0 };
-    for (const o of this.opened) { o.t += flow; while (o.next < o.t && o.next < o.last) { if (this.severed.stump(o.mesh, o.part, p, d)) { const f = this.floor(p.x, p.y + 0.2, p.z) ?? -1e3; S.gush(p, d, 1 - o.next / o.last, f); } o.next += 0.085 + 0.13 * (Math.floor(o.next / 0.085) % 3 === 2 ? 1 : 0); } } this.opened = this.opened.filter(o => o.t < o.last);
+    for (const o of this.opened) { o.t += flow; while (o.next < o.t && o.next < o.last) { if (this.severed.stump(o.mesh, o.part, p, d)) { const f = this.floor(p.x, p.y + 0.2, p.z) ?? -1e3; S.gush(p, d, 1 - o.next / o.last, f, PARTS[o.part] === 'half' ? 0.13 : 0.035); } o.next += 0.085 + 0.13 * (Math.floor(o.next / 0.085) % 3 === 2 ? 1 : 0); } } this.opened = this.opened.filter(o => o.t < o.last);
     for (const c of this.corpses) {
       c.t += dt; if (c.e.state !== 'dead') { c.done = true; c.sink = 99; this.gone.delete(c.e.id); this.severed.mend(c.w.mesh, c.w.blade); this.rime(c.e.id, 0); c.w.gore.want = c.w.gore.soak = 0; c.w.gore.wound.w = 0; continue; }
       const m = Math.hypot(c.e.p.x - c.x, c.e.p.z - c.z); if (m > 0.55 && m < 3 && c.e.hurled !== 2) { const f = this.floor(c.e.p.x, c.e.p.y + 0.3, c.e.p.z); if (f !== null && c.e.p.y - f < 0.2) S.stain(STAIN.smear, { x: (c.x + c.e.p.x) / 2, y: f, z: (c.z + c.e.p.z) / 2 }, (c.e.p.x - c.x) / m, 0, (c.e.p.z - c.z) / m, 0, 1, 0, m * 1.5, 0.5); c.x = c.e.p.x; c.z = c.e.p.z; } else if (m >= 3) { c.x = c.e.p.x; c.z = c.e.p.z; }
@@ -128,7 +147,7 @@ export class Carnage {
       if (c.t > 0.75 && !c.done && (c.t > 3 || c.e.p.y - (this.floor(c.e.p.x, c.e.p.y + 0.3, c.e.p.z) ?? -1e3) < 0.25)) { c.done = true; const cut = c.w.gore.lost.findIndex(x => x === 1), b = c.w.mesh.skeleton.bones; if (cut < 0 || !this.severed.stump(c.w.mesh, cut, p, d)) { v.setFromMatrixPosition((b.find(q => q.name === 'Chest') ?? b[B.chest] ?? b[0]).matrixWorld); p.x = v.x; p.y = v.y; p.z = v.z; } S.pool({ x: p.x + d.x * 0.15, y: p.y, z: p.z + d.z * 0.15 }, cut >= 0 ? 1.5 + S.rand() * 0.6 : 1.15 + S.rand() * 0.4, 2.6); }
       if (c.sink < 0) this.settle(sim, c, dt);
     } this.lie(dt);
-    this.severed.update(dt); S.update(flow); this.quake.update();
+    this.shed(flow); this.severed.update(dt); S.update(flow); this.quake.update();
   }
   /** Once it has stopped moving, and stopped bleeding out, it is set down among the dead, and its own body is put away. */
   private settle(sim: Sim, c: Corpse, dt: number) {
@@ -149,7 +168,10 @@ export class Carnage {
   buried(id: string) { return this.gone.has(id); }
   /** Back at the last checkpoint: the floor is cleared of the dead, not of the blood. */
   risen() { this.dead.clear(); this.gone.clear(); for (const c of this.corpses) this.severed.mend(c.w.mesh, c.w.blade); this.corpses.length = 0; this.opened.length = 0; }
-  private floor(x: number, y: number, z: number): number | null { const g = this.sim.world.ground(x, z, y + 0.4, 0.05); return g && y - g.y < 40 && !this.sim.level.movers.some(m => m.solid === g.s.id) ? g.y : null; }
+  private floor(x: number, y: number, z: number): number | null { const g = this.sim.world.ground(x, z, y + 0.4, 0.05); return g && y - g.y < 40 && !this.sim.level.movers.some(m => m.solid === g.s.id) ? g.y + this.soft(x, g.y, z) : null; }
+  /** How far the drawn ground stands above or below the level floor of the rules here. */ soft: (x: number, y: number, z: number) => number = () => 0;
+  /** The drawn body of this one, the hero under 'hero'. */
+  bodyOf(id: string): Object3D | null { return (id === 'hero' ? this.me : this.worn.get(id))?.root ?? null; }
   /** What a drop meets on its way that is not floor. Two more lines, either side, tell which way the stone faces. */
   private stone(a: V3, b: V3): { at: V3; n: V3 } | null {
     const W = this.sim.world, k = W.ray(a, b); if (k >= 1) return null; const at = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k }, f = this.floor(at.x, at.y, at.z); if (f !== null && at.y - f < 0.12) return null;
