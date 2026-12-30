@@ -1,5 +1,5 @@
 import { AdditiveBlending, BoxGeometry, BufferAttribute, type BufferGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, LatheGeometry, LOD, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion, Sphere, SphereGeometry, Vector2, Vector3, Object3D } from 'three/webgpu';
-import { attribute, cameraPosition, cos, normalGeometry, positionGeometry, positionWorld, sin, smoothstep, normalView, time, transformNormalToView, uv, varying, vec3 } from 'three/tsl';
+import { attribute, cameraPosition, cos, float, mix, normalGeometry, positionGeometry, positionWorld, sin, smoothstep, normalView, time, transformNormalToView, uv, varying, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import level from '../../../levels/malebolge.ts';
 import type { Tick } from '../types.ts';
@@ -81,10 +81,12 @@ export function vapour(key: string, hex: number, w: number, d: number, dens: num
 }
 /** Fire: a teardrop whose tip wanders. */
 export const teardrop = (r = 0.34, h = 1.9, seg = 10): BufferGeometry => new LatheGeometry([[0.001, 0], [0.62, 0.04], [0.95, 0.14], [1, 0.25], [0.86, 0.4], [0.6, 0.56], [0.36, 0.72], [0.16, 0.87], [0.001, 1]].map(([x, y]) => new Vector2(x * r, y * h)), seg);
+/** A flame torn as it climbs: blue and thin at its root, yellow in the heart, red where it breaks up. Its outline is soft, so that no drop is seen. */
 export function flameLook(m: MeshBasicNodeMaterial, h: N, ph: N, hot = 1) {
-  const n = mx_noise_float(vec3(geo.x.mul(4), geo.y.mul(2.2).sub(clock.mul(2.6)), geo.z.mul(4).add(ph))) as N;
-  const c = (vec3(1, 0.86, 0.5) as N).mul(smoothstep(0.55, 0, h)).add((vec3(1, 0.36, 0.06) as N).mul(smoothstep(1, 0.1, h)));
-  m.transparent = true; m.depthWrite = false; m.blending = AdditiveBlending; m.colorNode = c.mul(n.mul(0.5).add(0.9)).mul(hot * 1.9); m.opacityNode = (smoothstep(1, 0.5, h) as N).mul(0.55).add(0.12).mul((normalView as N).z.abs().pow(2.4));
+  const rush = (a: number, b: number, v: number) => mx_noise_float(vec3(geo.x.mul(a), geo.y.mul(b).sub(clock.mul(v)), geo.z.mul(a).add(ph))) as N, n = (rush(3.2, 1.7, 2.6).mul(0.6).add(rush(8.5, 3.6, 4.4).mul(0.4)) as N);
+  const face = (normalView as N).z.abs() as N, body = (smoothstep(-0.05, 0.6, n.mul(1.15).add(1.02).sub(h.mul(1.25)).sub((float(1).sub(face) as N).mul(0.75))) as N), heart = body.mul(smoothstep(0.8, 0.1, h)).mul(face.pow(2)) as N;
+  const c = mix(mix(vec3(0.75, 0.07, 0.01), vec3(1.5, 0.34, 0.045), body), vec3(1.9, 1.12, 0.42), heart.pow(1.6)) as N;
+  m.transparent = true; m.depthWrite = false; m.blending = AdditiveBlending; m.colorNode = c.mul(n.mul(0.35).add(1)).mul(hot); m.opacityNode = body.mul(face.pow(1.5)).mul(smoothstep(0, 0.2, h)).mul(0.92);
 }
 export const lick = (p: N, h: N, ph: N, amp: N): N => p.add((vec3((sin(clock.mul(3.1).add(ph).add(h.mul(3))) as N).mul(amp), 0, (cos(clock.mul(2.3).add(ph.mul(1.7)).add(h.mul(2.4))) as N).mul(amp)) as N).mul(h.mul(h)));
 /** Pool of light on the ground beneath a fire: we cannot afford a real lamp for each. */

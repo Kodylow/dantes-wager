@@ -80,6 +80,14 @@
     "changed": "Resized, repacked as WebP; meshes thinned, assembled and lit in Blender by tools/places/arena.py"
   },
   {
+    "file": "skins/close.webp",
+    "title": "Close-up of wool, leather, steel and skin",
+    "author": "The Inferno project (ours)",
+    "source": "tools/assets/README.md",
+    "licence": "CC0-1.0",
+    "changed": "Drawn in code: lean of the light, roughness and hollows, four side by side"
+  },
+  {
     "file": "skins/rock-*.webp",
     "title": "Rock Face 03",
     "author": "Dario Barresi, Rico Cilliers",
