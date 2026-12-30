@@ -134,6 +134,34 @@ def plated(b, path):
     tile = b.tile(np.dstack([col, metal]).astype(np.float32), out[1].astype(np.float32), out[2].astype(np.float32), out[3].astype(np.float32)); me = low.data.copy(); q = get(me.vertices, 'co') * [-1, 1, 1]; me.vertices.foreach_set('co', q.astype(np.float32).ravel()); me.flip_normals(); two = bpy.data.objects.new('plate2', me); bpy.context.scene.collection.objects.link(two)
     def rigid(p, names): W = np.zeros((len(p), len(names)), np.float32); W[np.arange(len(p)), np.where(p[:, 0] > 0, names.index('LeftHand'), names.index('RightHand'))] = 1; return W
     for ob in (low, two): ob.data.materials.clear(); b.add(ob, tile, tag='plate'); b.parts[-1]['weigh'] = rigid
+def quilted(size):
+    """The padded coat worn under plate, sewn in channels: colour, roughness, metal and relief."""
+    y, x = np.mgrid[:size, :size] / size; u, w = (x * 20) % 1, (y * 7 + .5 * (np.floor(x * 20) % 2)) % 1; tall = np.sqrt(np.clip(1 - (2 * u - 1) ** 2, 0, 1)) * (.55 + .45 * np.clip(np.minimum(w, 1 - w) * 7, 0, 1) ** .5); tall = N.gaussian_filter(tall, 1.0, mode='wrap'); n = np.dstack([-np.gradient(tall, axis=1) * size / 55, np.gradient(tall, axis=0) * size / 55, np.ones_like(tall)]); n /= np.linalg.norm(n, axis=2, keepdims=True)
+    c = np.array([.105, .072, .056]) * (.30 + .70 * tall)[..., None] * (1 + .25 * np.asarray(Image.fromarray(K.cloud(37, (30, 1), (8, .6), (2, .4)).astype(np.float32)).resize((size, size))))[..., None]; return c.astype(np.float32), np.full((size, size), .9, np.float32), np.zeros((size, size), np.float32), (n * .5 + .5).astype(np.float32)
+def doublet(b):
+    """His padded coat. Plate leaves the armpit open, and where he lifted the sword one looked through the breastplate at the trees behind him."""
+    V, F, U, who = [], [], [], []; n = 28
+    def tube(rings, close=()):   # each ring: middle, two half axes, its name for the weights
+        at = len(V)
+        for i, (c, p, q, w) in enumerate(rings):
+            for e in range(n + 1): g = e / n * 2 * np.pi; V.append(np.array(c) + np.cos(g) * np.array(p) + np.sin(g) * np.array(q)); U.append((e / n, i / (len(rings) - 1))); who.append(w)
+        for i in range(len(rings) - 1): F.extend([(at + i * (n + 1) + e, at + i * (n + 1) + e + 1, at + (i + 1) * (n + 1) + e + 1, at + (i + 1) * (n + 1) + e) for e in range(n)])
+    tube([((0, y, z), (x, 0, 0), (0, d, 0), {'Spine2': 1 - t, 'Chest': t}) for z, y, x, d, t in ((1.08, .02, .122, .088, 0), (1.14, .015, .128, .092, .4), (1.20, .015, .138, .108, .8), (1.26, .008, .149, .122, 1), (1.32, .002, .150, .122, 1), (1.37, -.004, .150, .112, 1), (1.41, -.006, .142, .098, 1), (1.44, -.004, .115, .075, 1), (1.455, 0, .06, .045, 1))])
+    for s, k in (('Left', 1), ('Right', -1)):
+        a, e = np.array(J[s + 'Arm']), np.array(J[s + 'ForeArm']); d = (e - a) / np.linalg.norm(e - a); fore = np.array([0, 1., 0]) - d * d[1]; fore /= np.linalg.norm(fore); out = np.cross(d, fore) * -k; rings = []
+        for t, r_, w in ((-.10, .058, 0), (-.05, .064, .15), (0, .066, .5), (.12, .066, .85), (.28, .060, 1), (.5, .054, 1), (.72, .048, 1), (.9, .042, 1)):
+            c = a + (e - a) * max(t, 0) + np.array([min(t, 0) * k * .8, 0, 0]); q = np.clip((t + .10) / .30, 0, 1); x = np.array([0, 0, k]) * (1 - q) + out * q; x /= np.linalg.norm(x); y = np.array([0, 1., 0]) * (1 - q) + fore * q; y /= np.linalg.norm(y); rings.append((c, x * r_, y * r_ * k, {'Chest': 1 - w, s + 'Arm': w}))
+        tube(rings)
+    me = bpy.data.meshes.new('quilt'); me.from_pydata([tuple(p) for p in V], [], F); me.uv_layers.new(name='UVMap'); [setattr(p, 'use_smooth', True) for p in me.polygons]
+    for l, q in zip(me.uv_layers[0].data, me.loops): u, w = U[q.vertex_index]; l.uv = (.753 + .244 * u, .003 + .244 * w)
+    bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.triangulate(bm, faces=bm.faces)
+    bm.to_mesh(me); bm.free(); o = bpy.data.objects.new('quilt', me); bpy.context.scene.collection.objects.link(o); from scipy.spatial import cKDTree; tree = cKDTree(np.array(V))
+    def weigh(p, names):
+        W = np.zeros((len(p), len(names)), np.float32)
+        for i, q in enumerate(tree.query(p)[1]):
+            for m, w in who[q].items(): W[i, names.index(m)] = w
+        return W
+    b.parts.append(dict(ob=o, tile=3, tag='quilt', weigh=weigh))
 def shared(b, first):
     """Cloak, gloves, wreath and eyes share the last square of the texture. What is left of it is plain dark."""
     T = TILE; h, k = T // 2, T // 4; spot = {'cape': (0, 0, h, T), 'glove': (h, 0, h, h), 'laurel': (h, h, k, k), 'eyes': (h + k, h, k, k), 'plate': (h, h + k, k, k)}; big = [np.zeros((T, T, 4), np.float32), np.ones((T, T), np.float32), np.zeros((T, T), np.float32), np.full((T, T, 3), (.5, .5, 1), np.float32)]; big[0][h + k:, h + k:] = (.050, .034, .026, 1); sign = np.zeros((T, T), np.float32); sign[:, :h] = np.asarray(Image.fromarray(b.sign).resize((h, T), Image.BOX))
@@ -144,6 +172,7 @@ def shared(b, first):
         d = q['ob'].data.uv_layers[0].data; at = np.empty(len(d) * 2, np.float32); d.foreach_get('uv', at); at = at.reshape(-1, 2) % 1.000001; d.foreach_set('uv', np.stack([(x + at[:, 0] * w) / T, 1 - (y + (1 - at[:, 1]) * u) / T], 1).astype(np.float32).ravel()); q['tile'] = first
     for q in b.parts:
         if q['tag'] == 'under': q['tile'] = first; [setattr(l, 'uv', (.9, .1)) for l in q['ob'].data.uv_layers[0].data]
+    for i, im in enumerate(quilted(T - h - k)): big[i][h + k:, h + k:, ...] = np.dstack([im, np.ones(im.shape[:2], np.float32)]) if i == 0 else im
     big[0] = np.clip(big[0], 0, 1); b.tiles = b.tiles[:first] + [tuple(big)]; b.sign = b.signs + [sign]
 BARE = bool(os.environ.get('BARE')); LEGS = os.environ.get('BARE') == '2'   # without head, hood, mantle and cloak, for those who bring them as things of their own; BARE=2 also without the skirts of his coat
 def undressed(v, f, a):
@@ -235,7 +264,7 @@ def hawk(at, heads, src, out):
     if not os.path.exists(vis): np.savez(vis, v=skull.shape(), **F.skin(skull, heads + '/pictures', TILE))
     for o in (low, top):   # his mantle lies on these plates: 1 cm nearer to the arm, and they stay under it when the arms go forward
         p = get(o.data.vertices, 'co').copy(); m = np.where(p[:, :1] < 0, -1, 1) ** np.array([1, 0, 0]); q = p * m; d = q - limb(q, *arm); r = np.linalg.norm(d, axis=1, keepdims=True); t = ease(q[:, 2], 1.235, 1.275) * (1 - ease(q[:, 2], 1.385, 1.435)) * ease(q[:, 0], .195, .225); q = q - d / np.maximum(r, 1e-6) * np.minimum(.010, np.maximum(r - .050, 0)) * t[:, None]; o.data.vertices.foreach_set('co', (q * m).astype(np.float32).ravel()); o.data.update()
-    hood = veil; scalp = face(b, skull, dict(np.load(vis)), hood); laurel(b, scalp, hood); hull = np.concatenate([hv, hb]); wool = hb[~reds & (hb[:, 2] < 1.46)]; A.cloak(b, np.concatenate([hv, wool])[::7], P('cloth.png'), (1.47, .06), 1.13, (.86, .17, .15)); tuck(b); hung = BARE and hangers(b); A.hands(b, src, J, .99); gloved(b, P('glove-2.npz')) if os.path.exists(P('glove-2.npz')) else leather(b); plated(b, P('hand-back.npz')); shared(b, 3); A.under(b, J, (.062, .052, .044, .036) if LEGS else (.070, .058, .046, .036)); b.parts[-1]['tile'] = 3; hang = A.skirts(b, hull, J, 1.01 * SIZE, .61 * SIZE, 10); mend0 = G.mended(J, iron, None); flesh(b)
+    hood = veil; scalp = face(b, skull, dict(np.load(vis)), hood); laurel(b, scalp, hood); hull = np.concatenate([hv, hb]); wool = hb[~reds & (hb[:, 2] < 1.46)]; A.cloak(b, np.concatenate([hv, wool])[::7], P('cloth.png'), (1.47, .06), 1.13, (.86, .17, .15)); tuck(b); hung = BARE and hangers(b); A.hands(b, src, J, .99); gloved(b, P('glove-2.npz')) if os.path.exists(P('glove-2.npz')) else leather(b); plated(b, P('hand-back.npz')); shared(b, 3); A.under(b, J, (.062, .052, .044, .036) if LEGS else (.070, .058, .046, .036)); b.parts[-1]['tile'] = 3; doublet(b); hang = A.skirts(b, hull, J, 1.01 * SIZE, .61 * SIZE, 10); mend0 = G.mended(J, iron, None); flesh(b)
     if BARE: b.parts = [q for q in b.parts if q['tag'] not in ('head', 'eyes', 'cape')]; b.parts[0]['joints'].update(hung)
     size = {len(low.data.vertices): 0, len(top.data.vertices): 1}; faces = {len(o.data.vertices): get(o.data.edges, 'vertices', 2).astype(int) for o in (low, top)}
     def mend(p, W, names): return fleshed(p, sewn(p, W, names), names)
