@@ -190,7 +190,7 @@ export class Game {
     this.men = l.rivals ? new RivalRigs(this.stage.scene, this.sim) : null; for (const e of this.sim.enemies) { const g = this.men?.rig(e) ?? this.legion?.rig(e) ?? makeEnemy(e.spawn.kind, e.id, !!e.spawn.guise, e.spawn.breed, this.sim.enemies.filter(o => o.spawn.group === e.spawn.group).indexOf(e)); this.foes.set(e.id, g); this.stage.scene.add(g.root); }
     for (const g of [this.me, ...this.foes.values()]) g.root.traverse(o => o.layers.enable(BY_FIRE));
     this.arms = new Arms(this.stage.scene, this.sim, this.me.root, this.foes);
-    this.director = new Director(this.rail, this.stage.scene, this.sim, { line: l => { this.hud.subtitle(l); if (l) this.audio.line(l.who, l.text); }, veil: k => { this.r.domElement.style.opacity = k < 1 ? k.toFixed(3) : ''; }, ask: s => this.ask(s), over: () => { const id = this.sim.cutscene; if (id && !this.meets?.of(id)) this.wrote(this.book.heard(id)); this.sim.endCutscene(); this.rail.snap(this.sim.player.p, this.sim.player.yaw); }, blaze: (b, age) => this.fx.stage.blaze(b, age), glow: (b, age) => this.fx.stage.glow(b, age), burst: b => this.fx.burstOn(b), noise: n => this.audio.noise(n), hush: () => this.fx.stage.clear() });
+    this.director = new Director(this.rail, this.stage.scene, this.sim, { line: l => { this.hud.subtitle(l); if (l) this.audio.line(l.who, l.text); }, veil: k => { this.r.domElement.style.opacity = k < 1 ? k.toFixed(3) : ''; }, ask: s => this.ask(s), over: () => { const id = this.sim.cutscene; if (id && !this.meets?.of(id)) this.wrote(this.book.heard(id)); this.sim.endCutscene(); this.rail.snap(this.sim.player.p, this.sim.player.yaw); }, blaze: (b, age) => this.fx.stage.blaze(b, age), glow: (b, age) => this.fx.stage.glow(b, age), dim: () => this.fx.stage.dim(), burst: b => this.fx.burstOn(b), noise: n => this.audio.noise(n), hush: () => this.fx.stage.clear() });
     this.meets = new Entrances(this.sim, this.known); this.meets.on = this.hud.cards;
     this.steady = new Steady(this.r, this.stage.scene); dozing(this.stage.scene); this.rail.snap(this.sim.player.p, this.sim.player.yaw); this.mark(); if (this.saves && !this.resumed && told(l.id)) writeSave({ level: l.id, kept: null });
   }
@@ -275,7 +275,7 @@ export class Game {
     for (const b of ASKS.bursts.splice(0)) this.fx.burstOn(b); for (const n of ASKS.noises.splice(0)) this.audio.noise(n); for (const j of ASKS.jolts.splice(0)) { const far = Math.hypot(j.p.x - p.x, j.p.y - p.y, j.p.z - p.z), k = j.k * Math.max(0, 1 - far / 26); if (k > 0.02 && !s.cutscene) { this.rail.kick(k * 0.7, { x: 0, y: -1, z: 0 }); this.ctl.rumble(k * 0.6 * this.rail.opts.shake); } }
     this.fx.still = this.rail.opts.reducedMotion;
     this.fx.update(s, run, dt); for (const r of this.fx.rang) this.audio.scrape(r);
-    if (this.fx.elements) { this.stage.fires.splice(0, Infinity, ...this.fx.elements.glow); this.post.warp = this.fx.elements.shimmer(this.rail.cam, s); } this.audio.listen(this.rail.yaw, film.rolling ? this.rail.cam.position : undefined);
+    if (this.fx.elements) { this.stage.fires.splice(0, Infinity, ...this.fx.elements.glow); this.stage.kindle(film.centre ?? s.player.p); this.post.warp = this.fx.elements.shimmer(this.rail.cam, s); } this.audio.listen(this.rail.yaw, film.rolling ? this.rail.cam.position : undefined);
     if (!this.paused) this.speak(dt); this.audio.update(s, dt);
     this.hud.update(s, dt); this.hud.ink.update(this.paused ? 0 : dt, s.inCombat || !!s.guardians.active, !!s.cutscene); this.shelve(dt);
     if (!this.offered && (this.book.ready || this.book.apt) && !s.inCombat && !s.cutscene && !this.paused) { this.offered = true; this.hud.tell('You have written enough for a gift or a technique. Both are in the pause menu.', 6); }
@@ -307,6 +307,10 @@ export class Game {
   // --- test hooks ---
   /** Let the bot play, unrendered, until it reaches route point `n`. */
   ff(n: number) { const s = this.sim; this.bot ??= new Bot(s); while (this.bot.i < n && s.tick < 60 * 1800) { if (s.cutscene) s.endCutscene(); if (s.done) break; for (const e of s.step(this.bot.think())) this.hud.event(e); } this.mark(); this.rail.snap(s.player.p, s.player.yaw); }
-  showShot(id: string, i: number, u = 0.5) { this.sim.cutscene = id; this.director.show(SCENES[id], i, u); }
+  showShot(id: string, i: number, u = 0.5) {
+    // He is left standing where the scene finds him: much of a level is drawn only near him.
+    const S = this.sim, at = S.level.triggers.find(t => t.zone && t.actions.some(a => a.do === 'cutscene' && a.id === id))?.zone?.c; if (at && S.cutscene !== id) { S.player.p = { ...at }; S.player.vel = { x: 0, y: 0, z: 0 }; }
+    S.cutscene = id; this.director.show(SCENES[id], i, u);
+  }
   info() { const i = this.r.info; return { level: this.id, state: this.sim.player.state, p: this.sim.player.p, hp: this.sim.player.hp, objective: this.sim.objective, calls: i.render.drawCalls, tris: i.render.triangles, tick: this.sim.tick }; }
 }

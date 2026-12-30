@@ -1,6 +1,6 @@
 import type { V3 } from '../sim/types.ts';
-import { face, over, toward } from './frame.ts';
-import type { Cast, Line, Scene, Shot } from './types.ts';
+import { heard, looks, over } from './frame.ts';
+import type { Cast, Line, Scene } from './types.ts';
 import '../levels/lust.ts';
 import { ISLES, on, type Isle } from '../levels/lust/gale.ts';
 import { SECRET } from '../levels/lust/rim.ts';
@@ -8,13 +8,6 @@ import { AXIS, MINOS } from '../levels/lust/plan.ts';
 import { book, francesca } from './lust/summit.ts';
 const V = (x: number, y: number, z: number): V3 => ({ x, y, z });
 const say = (who: string, a: number, b: number, text: string): Line => ({ who, text, ref: [5, a, b] });
-/** A lamp beyond the lens, for eyes that would lie in the dark: the fire of the court, or the cold of the storm. */
-const lit = (p: V3, colour = 0xcdd8ff, power = 4) => ({ at: 0, glow: { p, colour, power, radius: 6, secs: 40 } });
-const brow = (p: V3): V3 => V(p.x, p.y + 1.62, p.z);
-/** His face, or Virgil's, as he looks at `to`. `side`: how far round the lens stands from that. */
-const looks = (who: 'dante' | 'virgil', p: V3, yaw: number, to: V3, side: number, dur: number, o: { h?: number; colour?: number; power?: number; push?: number } = {}): Shot => {
-  const az = toward(p, to) + side, a = az * Math.PI / 180, e = brow(p); return { dur, ...face(e, az, { h: o.h ?? 0.32, fov: 19, push: o.push ?? 0.08 }), cast: [{ who, p, yaw, eyes: to }], film: { focus: who, beats: [lit(V(e.x + Math.sin(a) * 2.6 + 0.5, e.y + 0.7, e.z + Math.cos(a) * 2.6), o.colour, o.power)] } };
-};
 const PREVIEW = 'https://www.theascent.io/p/the-saddest-story-in-hell (free preview)';
 
 // The court. Dante and Virgil stand on the first ledge, small against the hall.
@@ -50,8 +43,6 @@ const minos: Scene = {
   ],
 };
 
-/** Words with no picture: said over play. */
-const heard = (...l: Line[]): Shot[] => l.map(line => ({ dur: 1, from: V(0, 0, 0), look: V(0, 0, -1), line }));
 // The slow road, under the lip of the gallery: near enough to the queue to hear it, and it goes on while he listens.
 const judged: Scene = {
   id: 'lust-judged', canto: 'Canto V', talk: true, teach: { point: 'Nobody accuses them. Each soul says the whole of it aloud, and that is the trial.', source: 'Inferno 5.7–15' },
