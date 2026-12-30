@@ -8,6 +8,7 @@ import { ashlar, core, crag, headers, Near } from './mason.ts';
 import { fbm, sculpt, tint } from './sculpt.ts';
 import { figures, grown, stacks, under as torn } from './pieces.ts';
 import { masonry, rock, slick } from './matter.ts';
+import { clad, ledges, needle, steps } from './cliffs.ts';
 const FLOOR = -84, ROCK = 0xd6dae4, WALL = 0xd2d3d8, HOLD = 0xf2ebdf;
 const small = (id: string, c: [number, number, number], h: [number, number, number], yaw: number): Solid => ({ id, c: { x: c[0], y: c[1], z: c[2] }, h: { x: h[0], y: h[1], z: h[2] }, yaw });
 
@@ -56,10 +57,12 @@ export function stone(r: () => number): Group {
   const at = (s: Solid) => `${Math.floor(s.c.x / SIDE)},${Math.floor(s.c.z / SIDE)}`;
   const bit = (s: Solid, key: string, m: Material, geo: BufferGeometry[]) => { const k = at(s) + key; let b = bits.get(k); if (!b) bits.set(k, b = { m, g: [] }); b.g.push(...geo); };
   for (const s of level.solids) {
-    const skin = s.skin ?? 'rock'; if (skin === 'flesh' || s.id === 'rungs4' || s.id.startsWith('risen') || s.id.startsWith('ruin') || s.id.startsWith('tooth')) continue;
+    const skin = s.skin ?? 'rock'; if (skin === 'flesh' || /^(cliff|portal|lintel)/.test(s.id) || s.id === 'rungs4' || s.id.startsWith('risen') || s.id.startsWith('ruin') || s.id.startsWith('tooth')) continue;
     const kind = s.climb || skin === 'masonry' ? 'm' : skin === 'ice' ? 'i' : 'r', m = kind === 'm' ? masonry() : kind === 'i' ? slick() : rock(), k = at(s) + kind; let b = bins.get(k); if (!b) bins.set(k, b = { m, near: [], far: [], shade: [], z: (Math.floor(s.c.z / SIDE) + 1) * SIDE });
     if (grown(s)) { b.shade.push(s.id.startsWith('menhir') ? menhir(s) : shadow(s, FLOOR)); continue; }
-    const f = draw(s, true); b.near.push(draw(s)); b.far.push(f); b.shade.push(kind === 'm' ? core(s) : s.id.startsWith('menhir') ? f : shadow(s, FLOOR));
+    if (needle(s)) { b.shade.push(shadow(s, FLOOR)); continue; }
+    // Under scanned rock only a dark body is needed, a stride within it; its floor is the floor.
+    const under = clad(s) ? { ...s, h: { ...s.h, x: s.h.x - 0.55, z: s.h.z - 0.55 } } : s, f = draw(under, true); b.near.push(draw(under)); b.far.push(f); b.shade.push(kind === 'm' ? core(s) : s.id.startsWith('menhir') ? f : shadow(s, FLOOR));
     if (s.climb) bit(s, 'm', masonry(), [headers(s, HOLD, s.id.length * 77 + Math.round(s.c.z * 9))]);
     if (s.id.startsWith('isle-') || s.id.startsWith('float')) bit(s, 'r', rock(), roots(s, r));
     if (kind === 'r' && s.h.x < 12 && s.h.y > 1.3 && !s.id.startsWith('menhir')) bit(s, 'r', rock(), rubble(s, r));
@@ -67,7 +70,7 @@ export function stone(r: () => number): Group {
   for (const b of bins.values()) { const mesh = (q: BufferGeometry[]) => { const o = new Mesh(mergeGeometries(q), b.m); o.receiveShadow = true; return o; }, cast = new Mesh(mergeGeometries(b.shade.map(q => { q = q.clone(); for (const n of ['normal', 'uv', 'color']) q.deleteAttribute(n); return q; })), ghost); cast.castShadow = true; cast.layers.set(UNSEEN); g.add(cast); if (b.near.length) g.add(new Near(mesh(b.near), mesh(b.far), 32, b.z < -235)); }
   // Holds and rubble are too small to be worth drawing into the shadow map, or from afar.
   for (const b of bits.values()) { const o = new Mesh(mergeGeometries(b.g), b.m); o.receiveShadow = true; g.add(o); b.g.forEach(q => q.dispose()); }
-  g.add(figures()); return g;
+  g.add(figures(), steps()); const rocks = ledges(); g.add(rocks); g.userData.tick = rocks.userData.tick; g.userData.ready = rocks.userData.ready; return g;
 }
 /** The stairs that come up out of the tower: one on the crown when the brute falls, and three on the setback for whoever is thrown there. */
 export function stair(): Group {
