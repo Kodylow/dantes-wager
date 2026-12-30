@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, Matrix4, Mesh, MeshPhysicalNodeMaterial, Vector3, type Object3D } from 'three/webgpu';
-import { attribute, cameraPosition, cameraViewMatrix, exp, mix, modelWorldMatrix, normalize, output, positionWorld, uniform, varying, vec3, vec4 } from 'three/tsl';
+import { attribute, cameraPosition, cameraViewMatrix, exp, interleavedGradientNoise, mix, modelWorldMatrix, normalize, output, positionWorld, screenCoordinate, uniform, varying, vec3, vec4 } from 'three/tsl';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { V3 } from '../../sim/types.ts';
 import { FIGURE } from '../body/sever.ts';
@@ -10,6 +10,8 @@ export type Cut = 'slash' | 'heavy' | 'light' | 'back' | 'thrust' | 'neck';
 interface Shape { at: number; go: number; t: number[]; from: number[]; n: number; v: [number, number]; i: [number, number] }
 interface Clip { shape: Shape; p: BufferAttribute; n: BufferAttribute; u: BufferAttribute; index: BufferAttribute }
 interface Slot { mesh: Mesh; clip: Clip | null; t: number; wait: number }
+/** Nearer the lens than this no blood is drawn: a string that crosses it fills the picture. */
+const LENS = 0.8;
 const SLOTS = 9, X = new Vector3(), Y = new Vector3(), Z = new Vector3(), M = new Matrix4();
 
 /** Blood as a liquid. Each kind of cut was solved once, drop for drop with its surface tension, on a large card; here its skins are only shown one after the other,
@@ -51,6 +53,6 @@ export class Solved {
     const N = varying(nrm).normalize(), n = noise().sample(positionWorld.xz.add(positionWorld.y).mul(2.3)), world = normalize(modelWorldMatrix.mul(vec4(N.add(vec3(n.r.sub(0.5), n.g.sub(0.5), n.b.sub(0.5)).mul(0.25)), 0)).xyz), eye = normalize(cameraPosition.sub(positionWorld)), face = world.dot(eye).abs();
     m.normalNode = normalize(cameraViewMatrix.mul(vec4(world, 0)).xyz);
     // Where the eye looks along the skin it looks through a rim that light comes through; straight on, blood is all but black, with a wet gleam.
-    const body = ramp(0.12, 0.75, face); m.colorNode = mix(vec3(0.5, 0.011, 0.007), vec3(0.19, 0.003, 0.003), body); m.roughnessNode = mix(vec3(0.16), vec3(0.24), n.r).x; m.specularIntensityNode = mix(vec3(0.5), vec3(0.85), body).x; m.emissiveNode = vec3(0.022, 0.0004, 0.0003).mul(exp(body.mul(-1.5))); m.outputNode = vec4(output.rgb, FIGURE); return m;
+    const body = ramp(0.12, 0.75, face), far = positionWorld.distance(cameraPosition), off = ramp(2.5, 6, far).mul(0.55).add(0.45); m.colorNode = mix(vec3(0.5, 0.011, 0.007), vec3(0.19, 0.003, 0.003), body).mul(off) /* across a clearing it has to be redder than it is in the hand to be seen at all */; m.maskNode = far.greaterThan(interleavedGradientNoise(screenCoordinate.xy).mul(0.3).add(LENS)); m.roughnessNode = mix(vec3(0.16), vec3(0.24), n.r).x; m.specularIntensityNode = mix(vec3(0.5), vec3(0.85), body).x; m.emissiveNode = vec3(0.022, 0.0004, 0.0003).mul(exp(body.mul(-1.5))); m.outputNode = vec4(output.rgb, FIGURE); return m;
   }
 }

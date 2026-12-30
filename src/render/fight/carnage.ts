@@ -69,8 +69,8 @@ export class Carnage {
   /** The same wound, with solved blood: the great shapes come from there, and only the fine drops and what lies on the ground from here. */
   private pour(ex: V3, d: V3, out: V3, k: number, dies: boolean, way: Way) {
     const S = this.blood, Q = this.solved!, R = S.rand, y = this.floor(ex.x, ex.y, ex.z) ?? ex.y - 1.2, cut: Cut = way === 'thrust' ? 'thrust' : dies ? k > 0.55 ? 'heavy' : 'slash' : k > 0.6 ? 'slash' : 'light', to = way === 'thrust' ? out : d;
-    const lean = (R() < 0.5 ? -1 : 1) * (0.12 + R() * 0.3), big = (dies ? 1.75 : 1.25) * (0.92 + R() * 0.16), far = { x: ex.x - d.x * 0.16, y: ex.y + 0.03, z: ex.z - d.z * 0.16 }; Q.splash(cut, ex, to, out, big, 0, lean);
-    if (dies) { Q.splash('light', ex, { x: to.x, y: to.y + 0.35, z: to.z }, out, 1.9, 0.01, -Math.sign(lean) * 0.6); Q.splash('back', far, { x: out.x * 0.8 + d.x * 0.5, y: 0.4, z: out.z * 0.8 + d.z * 0.5 }, { x: d.x, y: 0, z: d.z }, 1.7, 0.012, lean); }
+    const near = S.near ? 0.6 : 1 /* in a finisher the lens stands beside him */, lean = (R() < 0.5 ? -1 : 1) * (0.12 + R() * 0.3), big = (dies ? 1.75 : 1.25) * (0.92 + R() * 0.16) * near, far = { x: ex.x - d.x * 0.16, y: ex.y + 0.03, z: ex.z - d.z * 0.16 }; Q.splash(cut, ex, to, out, big, 0, lean);
+    if (dies) { Q.splash('light', ex, { x: to.x, y: to.y + 0.35, z: to.z }, out, 1.9 * near, 0.01, -Math.sign(lean) * 0.6); Q.splash('back', far, { x: out.x * 0.8 + d.x * 0.5, y: 0.4, z: out.z * 0.8 + d.z * 0.5 }, { x: d.x, y: 0, z: d.z }, 1.7 * near, 0.012, lean); }
     S.spray(ex, to, dies ? 16 : 8, 4.6 + k * 2, 0.45, y, 0.8, 0.3); S.marks(ex, to, dies ? 11 : 5, 3.4 + k * 1.6, 0.45, dies ? 1.2 : 0.8); if (dies) S.marks(ex, { x: out.x * 0.7, y: 0.2, z: out.z * 0.7 }, 5, 2.4, 0.6); this.mist?.(ex, to, dies ? 0.5 + 0.35 * k : 0.25 + 0.2 * k, y);
   }
   /** It is to spread, in a second or two, as far as this from where he was opened. */
