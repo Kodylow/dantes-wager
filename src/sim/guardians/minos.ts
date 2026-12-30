@@ -84,7 +84,7 @@ export class Minos extends Being<MinosSpec> {
 
   // --- a tick ----
   tick(h: Host, inp: Input) {
-    this.pt += DT; h.rouse(); this.pose(h);
+    this.pt += DT; if (this.won) { this.judging(); this.pose(h); return; } h.rouse(); this.pose(h);
     if (this.ride) this.riding(h);
     else switch (this.phase) {
       case 'sleep': this.go(h, 'wake'); h.say('objective', 'Go up to the judge'); break;
@@ -96,6 +96,9 @@ export class Minos extends Being<MinosSpec> {
     }
     this.camera = lens(this, h.player.p);
   }
+
+  /** After the end: the tail comes out from between his teeth, and he girds himself for the next of the dead, as many times as that one's circle. */
+  private judging() { const t = this.pt - 3.2; if (t < 0) return; const n = [2, 5, 3, 7][Math.floor(t / 6) % 4], u = t % 6; this.girds = u < 4.4 ? n * smooth(u / 2.4) : n * (1 - smooth((u - 4.4) / 1.4)); this.bitten = Math.max(0, this.bitten - DT); }
 
   // --- the body follows its orders ----
   private limbTo(g: Hand, q: V3, rate: number, o: Partial<Omit<Limb, 'p'>> = {}) { const l = this.frame[g], k = 1 - Math.exp(-DT * rate), s = shoulderOf(this.frame, g); l.p.x += (q.x - l.p.x) * k; l.p.y += (q.y - l.p.y) * k; l.p.z += (q.z - l.p.z) * k; l.pitch += ((o.pitch ?? 0) - l.pitch) * k; l.roll += ((o.roll ?? 0) - l.roll) * k; l.curl += ((o.curl ?? 0.35) - l.curl) * k; l.yaw += ((o.yaw ?? clamp(Math.atan2(l.p.x - s.x, Math.max(4, l.p.z - s.z)), -1.3, 1.3)) - l.yaw) * k; }
@@ -109,8 +112,9 @@ export class Minos extends Being<MinosSpec> {
     if (this.phase === 'coils') { base = v(0, 15.6 + Math.sin(t * 1.2) * 0.4, 6); const q = Math.atan2(P.x - 0, P.z - 6); yaw = clamp(q, -1.2, 1.2) * 0.55; lean = 2; jaw = 0.5 + 0.3 * Math.sin(t * 3); }
     if (this.phase === 'duel') { base = v(Math.sin(t * 0.9) * 1.6, 15.6, 5); lean = 4 + (a?.kind === 'roar' && a.t > K.duel.roar ? 4 : 0); jaw = a?.kind === 'roar' ? (a.t < K.duel.roar ? 0.2 : 1.2) : 0.35; yaw *= 0.6; }
     if (this.ride) { const id = this.ride.id; if (id === 'seam') { base = v(0, 7, 6); lean = B === 'seam-roof' || B === 'seam-slit' ? -4 : 2; jaw = 1; look = v(P.x, Math.min(P.y, 40), P.z); } if (id === 'weigh') { base = v(0, 15.6, 5); lean = B === 'weigh-snuff' || B === 'weigh-loose' ? 7 : 3; jaw = B === 'weigh-snuff' ? 0.5 : 0.2; }
-      if (id === 'gorge') { const r = this.ruin; base = v(0, 15.6 - 26 * r * r, 5); lean = B === 'gorge-bite' ? 9 : B === 'gorge-ninth' ? -3 : 6; jaw = this.bitten > 0 ? 0.28 : 1.1; yaw = 0; } }
-    if (this.phase === 'won') { base = v(0, -60, 5); jaw = 0.3; }
+      if (id === 'gorge') { const r = this.ruin; base = v(0, 15.6 - 5.5 * r * r, 5); lean = B === 'gorge-bite' ? 9 : B === 'gorge-ninth' ? -3 : 6; jaw = this.bitten > 0 ? 0.28 : 1.1; yaw = 0; } }
+    // "And judges, and sends according as he girds him" (5.6). He is not killed, and he does not stop: the next one is already before him.
+    if (this.phase === 'won') { base = v(0, 10.1, 5); lean = 4 + Math.sin(t * 0.7); jaw = t < 2.6 ? 0.28 : 0.15 + 0.1 * Math.sin(t * 2); yaw = 0.25 * Math.sin(t * 0.4); look = v(-9, 2, 40); }
     F.base.x += (base.x - F.base.x) * k(2.4); F.base.y += (base.y - F.base.y) * k(this.ruin > 0 ? 6 : 2.2); F.base.z += (base.z - F.base.z) * k(a?.kind === 'gavel' ? 4 : 2); F.lean += (lean - F.lean) * k(3.4); F.yaw += (yaw - F.yaw) * k(2.6); F.jaw += (jaw - F.jaw) * k(8); F.gaze = mixV(F.gaze, look, k(5));
     // Hands.
     for (const g of HANDS) {
@@ -125,6 +129,7 @@ export class Minos extends Being<MinosSpec> {
     // The end of the tail hangs over him and is never still; it is what he sees with.
     if (this.phase === 'duel' && a?.kind === 'sting') { const D = K.duel, q = a.at, tell = a.n < 0 ? D.quick : D.tell; if (a.stuck) this.tipTo(v(q.x, M.knot.c.y + 1.1 + 0.12 * Math.sin(t * 40), q.z), v(0, -1, 0.35), 40); else if (a.t < tell) { const u = a.t / tell, up = lerp(5.5, 9.5, smooth(u)); this.tipTo(v(q.x, M.knot.c.y + up, q.z + 1.5), v((P.x - this.tip.p.x) * 0.1, -1, (P.z - this.tip.p.z) * 0.1), 9); } else this.tipTo(v(q.x, M.knot.c.y + 0.6, q.z), v(0, -1, 0.3), 46); }
     else if (this.phase === 'coils' && a?.kind === 'sting') this.tipTo(v(a.at.x, a.at.y + (a.t < K.road.tell - 0.12 ? 7 : 0.6), a.at.z), v(0, -1, 0), a.t < K.road.tell - 0.12 ? 7 : 40);
+    else if (this.phase === 'won') this.tipTo(this.pt < 2.6 ? v(headOf(F).x, headOf(F).y - 2.4, headOf(F).z + 4.6) : v(-7 + 2 * Math.sin(t * 0.8), 14, 27), this.pt < 2.6 ? v(0, 0.25, -1) : v(-0.1, -0.8, 0.5), this.pt < 2.6 ? 16 : 1.6);
     else if (this.ride?.id === 'gorge') { const m = headOf(F), at = this.ride.step >= 4 ? v(m.x, m.y - 2.4, m.z + 4.6) : v(P.x, P.y + 1.3, P.z + 0.6); this.tipTo(at, v(0, 0.25, -1), 16); }
     else { const q = this.phase === 'duel' ? v(M.knot.c.x + 5 * Math.sin(t * 1.3), M.knot.c.y + 9 + Math.sin(t * 2), M.knot.c.z + 6) : this.phase === 'coils' ? v(P.x * 1.35, P.y + 8, 6 + (P.z - 6) * 1.35) : v(F.base.x + 9 * Math.sin(t * 0.6), F.base.y + 30, F.base.z + 13 + 3 * Math.sin(t)); this.tipTo(q, v(P.x - q.x, P.y - q.y, P.z - q.z), 3); const l = Math.hypot(this.tip.d.x, this.tip.d.y, this.tip.d.z) || 1; if (l > 1.5) { this.tip.d.x /= l; this.tip.d.y /= l; this.tip.d.z /= l; } }
   }

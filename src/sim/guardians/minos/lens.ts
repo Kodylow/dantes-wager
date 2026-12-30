@@ -1,15 +1,21 @@
 import type { V3 } from '../../types.ts';
-import { clamp, hdist, lerp, v } from '../../math.ts';
+import { clamp, DT, lerp, v } from '../../math.ts';
 import type { CameraHint } from '../types.ts';
+import { mark, type Mark, Operator, play } from '../operator.ts';
 import { RIDES, type Minos } from '../minos.ts';
 import { COIL, headOf, M, stepOf } from './plan.ts';
 
-/** Where the camera would stand. In play it leans on the player's own view, low and wide, with the judge over him. On the tail it is one moving shot and never cuts. */
+/** Where the camera would stand. In play it leans on the player's own view, low and wide, with the judge over him. On the tail, in the coil and at his teeth one operator has it (see `operator.ts`), and there is not one cut. */
 const S = (u: number) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, mix = (a: V3, b: V3, k: number) => v(lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.z, b.z, k));
+const ops = new WeakMap<Minos, Operator>();
 export function lens(g: Minos, at: V3): CameraHint | null {
-  if (g.won || g.phase === 'sleep' || g.phase === 'won') return null;
-  const d = g.mine(at), face = headOf(g.frame), a = g.act, look = (q: V3) => g.world(q);
-  if (g.ride) return ride(g, d, face);
+  let O = ops.get(g); if (!O) ops.set(g, O = new Operator()); if (g.won || g.phase === 'sleep' || g.phase === 'won') { O.drop(); return null; }
+  const d = g.mine(at), m = g.ride ? ride(g, d) : null, h = m ? null : hint(g, d); O.rest += DT; if (m) O.rest = 0; const now = h?.look ? play(d, { look: g.mine(h.look), dist: h.dist ?? 6.4, height: h.height, fov: h.fov }, 0.34) : null;
+  if (m || now && O.live && O.rest < 0.7) { const c = O.carry(d, m ?? now!, now, g.phase === 'court' || g.phase === 'judge' ? 0.5 : -Infinity); return { shot: { eye: g.world(c.eye), at: g.world(c.at), fov: c.fov, cut: 0, rider: !!g.ride } }; }
+  O.drop(); return h;
+}
+function hint(g: Minos, d: V3): CameraHint | null {
+  const face = headOf(g.frame), a = g.act, look = (q: V3) => g.world(q);
   switch (g.phase) {
     case 'wake': { const u = S(g.pt / 3.4); return { dist: lerp(5, 8.4, u), height: lerp(0.4, -0.3, u), fov: lerp(58, 74, u), look: look(v(0, lerp(5, 19, u), 4)) }; }
     case 'court': {
@@ -23,13 +29,11 @@ export function lens(g: Minos, at: V3): CameraHint | null {
   }
   return null;
 }
-/** Points of one path for the lens, step by step: [side, up, back] from Dante, how far the look goes to the king, and the field of view. Each step glides from where the last ended. */
-const PATHS: Record<string, [number, number, number, number, number][]> = {
-  seam: [[4, 1.6, 5, 0, 58], [4.4, 0.8, 4.4, 0, 52], [5.4, -4.5, 5, 0, 66], [5, -4, 6, 0, 68], [9, 5, 13, 0, 66], [5, 2, 7, 0, 58], [5, 6, 7, 0.1, 72], [4, 2, 8, 0.15, 64]],
-  weigh: [[5, 1.5, 7, 0, 60], [7, -3, 10, 0.25, 66], [6.5, 0.5, 7, 0.35, 56], [5, 1, 6, 0.25, 54], [4, 3, 8, 0, 66]],
-  gorge: [[4.5, 1.4, 5.5, 0.2, 58], [5, 0.6, 5.5, 0.35, 56], [6, 0, 9, 0.35, 62], [7, 0.5, 9, 0.35, 60], [6.5, -0.4, 8, 0.4, 54], [10, 0, 15, 0.7, 54], [14, 5, 24, 0.75, 62], [10, 4, 20, 0.6, 64], [5, 5, -12, 0.7, 72], [2.2, 1.7, 6, 0.35, 60]],
+/** For each step: where the lens stands from Dante (aside, up, towards the door), how far the look leans to the king's face, the field of view, and the seconds it takes to get there. */
+type Place = [number, number, number, number, number, number];
+const PATHS: Record<string, Place[]> = {
+  seam: [[4, 1.6, 5, 0, 58, 0.4], [3.6, 0.8, 3.6, 0, 50, 0.35], [4.6, -4.2, 4.6, 0, 66, 0.4], [4.6, -3.6, 5.4, 0, 68, 0.4], [9, 4.5, 11, 0, 66, 0.7], [4.4, 1.4, 5.6, 0, 56, 0.5], [4.6, 5, 6, 0.1, 72, 0.4], [4, 2, 8, 0.15, 64, 0.5]],
+  weigh: [[4.4, 1.2, 6, 0, 60, 0.4], [6, -2.6, 8.6, 0.25, 66, 0.7], [5.4, 0.4, 6, 0.35, 56, 0.6], [4.2, 0.8, 5, 0.25, 54, 0.5], [4, 3, 8, 0, 66, 0.4]],
+  gorge: [[4.2, 1.2, 5, 0.2, 58, 0.4], [4.4, 0.4, 4.8, 0.35, 56, 0.6], [5.4, 0, 7.6, 0.35, 62, 0.4], [6, 0.4, 7.4, 0.35, 60, 0.35], [5.2, -0.3, 6.4, 0.35, 52, 0.5], [8, 0, 13, 0.6, 54, 0.5], [13, 5, 22, 0.7, 60, 0.8], [10, 4, 20, 0.6, 64, 0.5], [6, 4, 13, 0.6, 72, 0.8], [2.4, 1.2, 6.4, 0.3, 58, 0.8]],
 };
-function ride(g: Minos, d: V3, face: V3): CameraHint {
-  const R = g.ride!, B = RIDES[R.id][R.step], P = PATHS[R.id], u = S(R.go ? R.t / Math.min(B.dur, 1.6) : 0), b = P[R.step], q = P[Math.max(0, R.step - 1)], [x, y, z, k, fov] = b.map((n, i) => lerp(q[i], n, u)), body = v(d.x, d.y + 1.1, d.z), s = R.id === 'seam' && g.seat0.x > 0 ? -1 : 1, eye = v(d.x + x * s, Math.max(0.6, d.y + 1 + y), d.z + z); void hdist;
-  return { shot: { eye: g.world(eye), at: g.world(mix(body, face, k)), fov, cut: 1 } };
-}
+function ride(g: Minos, d: V3): Mark { const R = g.ride!, [x, y, z, k, fov, time] = PATHS[R.id][Math.min(R.step, RIDES[R.id].length - 1)], s = R.id === 'seam' && g.seat0.x > 0 ? -1 : 1, body = v(d.x, d.y + 1.1, d.z); return mark(d, v(d.x + x * s, d.y + 1 + y, d.z + z), mix(body, headOf(g.frame), k), fov, time); }
