@@ -12,6 +12,7 @@ export const N = {
   tower: { r: 31, wide: 7.5, y0: 1, y1: 36, a0: 0.5, turns: 1.2, n: 92, inner: 26.8 },
   strap: { from: v(-7, 17.5, 6.5), over: v(0, 13, 9.4), to: v(7.5, 7.5, 7) },
   mouth: v(0, 21.6, 7.8),
+  /** Where Ephialtes stands in the same well, "far more fierce and large", bound fast (31.84-90): his waist, and which way he faces. */ brother: { p: v(-66, -3, -16), yaw: 0.95 },
 };
 export type Hand = 'L' | 'R';
 export const HANDS: readonly Hand[] = ['L', 'R'];
@@ -41,6 +42,8 @@ export const WOUNDS: readonly Wound[] = ['palmL', 'wristL', 'foreL1', 'foreL2', 
 
 /** The parts of him that move. Everything the picture needs to pose sixty metres of king; the sim's boxes hang on the same numbers. */
 export interface Limb { /** Middle of the palm. */ p: V3; /** Turn about Y: 0 has the fingers pointing at +Z. */ yaw: number; /** 0 palm down, 1.57 fingers up, palm to +Z. */ pitch: number; /** 0 palm down, 1.57 thumb up. */ roll: number; /** 0 spread flat, 1 a fist. */ curl: number }
+/** A stone shaken from the rim: where it comes down, when (seconds into the shaking), and whether it has. */
+export interface Shaken { p: V3; land: number; down: boolean }
 export interface Frame { /** Lean of the trunk: metres its shoulders move from rest, and its turn. */ chest: { x: number; y: number; z: number; yaw: number }; /** Where the face looks. */ gaze: V3; /** 0 shut to 1 wide. */ jaw: number; L: Limb; R: Limb; /** 0 hanging at the strap, 1 at the lips. */ horn: number }
 /** Where an arm starts and bends. */
 export function shoulderOf(f: Frame, h: Hand): V3 { const s = side(h) * N.size.half, c = Math.cos(f.chest.yaw), q = Math.sin(f.chest.yaw); return v(s * c + f.chest.x, N.size.shoulder + f.chest.y, -s * q + f.chest.z); }

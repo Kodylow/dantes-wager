@@ -188,7 +188,7 @@ class Storm implements NimrodPart {
 
     // And on the crown it is the glow of the open face that he stands against.
     // On the open court he has a light of his own at his shoulder, or his red is black there. It lies on his back, where the picture looks from.
-    if ((g.phase === 'hunt' || g.phase === 'heaven') && !ride && this.burnt < 0.2) { const P = sim.player.p, c = sim.guardians.camera?.shot?.eye, x = c ? c.x - P.x : 0, z = c ? c.z - P.z : 1, l = Math.hypot(x, z) || 1; this.torch.color.setHex(0xffd2b0); this.torch.position.set(P.x + (x * 2.1 - z * 1.1) / l, P.y + 2.7, P.z + (z * 2.1 + x * 1.1) / l); this.torch.intensity = 70; } else this.torch.color.setHex(0xff8a3a);
+    const last = !!ride && (ride.id === 'pendent' || ride.id === 'strap' || ride.id === 'ruin'); if (last || (g.phase === 'hunt' || g.phase === 'heaven') && this.burnt < 0.2) { const P = sim.player.p, c = sim.guardians.camera?.shot?.eye, x = c ? c.x - P.x : 0, z = c ? c.z - P.z : 1, l = Math.hypot(x, z) || 1; this.torch.color.setHex(0xffd2b0); this.torch.position.set(P.x + (x * 2.1 - z * 1.1) / l, P.y + 2.7, P.z + (z * 2.1 + x * 1.1) / l); this.torch.intensity = last ? 95 : 70; } else this.torch.color.setHex(0xff8a3a);
     if (g.phase === 'horn' && !ride) { const P = sim.player.p, w = this.wind(); this.torch.position.set(P.x - w.x * 1.7 - w.z, P.y + 2.3, P.z - w.z * 1.7 + w.x); this.torch.intensity = Math.max(this.torch.intensity, 60 * flick); }
 
     this.shock.update(dt, sim.player.p); this.bits.flush();

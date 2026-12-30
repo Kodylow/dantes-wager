@@ -34,6 +34,13 @@ describe('Nimrod', () => {
       P.p = w; P.state = 'dodge'; run(s, 0.6); if ((P.state as string) === 'dead') continue; const q = P.p; expect(s.world.blocked(q.x, q.y + 0.5, q.z, 0.1, 1), `${mark} ${k}: ${q.x}, ${q.y}, ${q.z}`).toBe(false);
     }
   }, 60000);
+  it('shakes the court when Ephialtes shakes himself: heard first, then stones, and a man who runs is not under them', () => {
+    const at: number[] = [], { s, g } = until((g, s) => { for (const e of s.guardians.events) if (e.what === 'shake') at.push(s.time); return !!g.shake && g.phase === 'hunt'; }); expect(at.length).toBe(1); expect(g.act).toBeNull(); const k = g.shake!; expect(k.stones[0].land).toBeGreaterThan(1.5); expect(k.stones.length).toBeGreaterThan(1);
+    // Whoever stands still under it is hit; whoever has gone four metres by then is not.
+    for (const stay of [true, false]) { const { s, g } = until(g => !!g.shake), q = g.shake!, hp = s.player.hp, p = g.world({ ...q.stones[0].p }); let hit = false; for (let i = 0; i < 60 * 1.9; i++) { s.player.p = stay ? { ...p } : { x: p.x + 3.4, y: p.y, z: p.z }; const was = s.player.hp; s.step(NO_INPUT); if (s.guardians.events.some(e => e.what === 'rubble')) hit ||= s.player.hp < was; } expect(hit, stay ? 'stood' : 'ran').toBe(stay); void hp; }
+    void s;
+  });
+  it('never shakes him off an arm, nor under a blow that has begun', () => { let began = 0; until((g, s) => { if (s.guardians.events.some(e => e.what === 'shake')) { began++; expect(g.act).toBeNull(); expect(g.ride).toBeNull(); } return g.phase === 'babel'; }); expect(began).toBeGreaterThan(1); });
   it('gives back the foot of the tower to whoever falls from it', () => { const { s, g } = until(g => g.phase === 'babel' && g.pt > 9); s.player.p = { x: 60, y: 10, z: 0 }; s.player.state = 'air'; run(s, 6); expect(s.deaths).toBeGreaterThan(0); expect(g.phase).toBe('babel'); expect(s.player.hp).toBeGreaterThan(0); });
   it('builds a ramp a runner can climb', () => { for (let i = 1; i < RAMP.length; i++) expect(RAMP[i].p.y - RAMP[i - 1].p.y).toBeLessThan(0.45); let w = 0; for (const s of RAMP) { w = s.gap ? w + 1 : 0; expect(w * STRIDE).toBeLessThan(6); } });
   it('keeps his arms joined to him', () => { until(g => { for (const h of HANDS) { const a = shoulderOf(g.frame, h), e = elbowOf(g.frame, h), w = wristOf(g.frame[h]), d = (p: typeof a, q: typeof a) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z); for (const n of [d(a, e) / N.size.upper, d(e, w) / N.size.fore]) { expect(n).toBeGreaterThan(0.9); expect(n, `${g.phase} ${g.act?.kind} ${h}`).toBeLessThan(1.75); } } return g.won; }); });
@@ -87,8 +94,8 @@ describe('Nimrod', () => {
     }
   });
   it('goes on falling with whoever will not leap, cut or haul, and makes him pay for it', () => {
-    const { s, g } = until(g => g.ride?.id === 'pendent' && g.ride.step === 2); let hp = s.player.hp; run(s, K.answer + 0.2); expect(s.player.hp).toBeLessThan(hp); expect(g.ride?.go).toBe(true); run(s, 1.8); expect(g.ride?.id).toBe('strap'); hp = s.player.hp; run(s, K.answer + 0.2); expect(s.player.hp).toBeLessThan(hp);
-    for (let k = 0; k < 60 * 30 && !s.deaths; k++) s.step(NO_INPUT); expect(s.deaths).toBe(1); run(s, 3); expect(g.phase).toBe('horn'); expect(g.topple).toBe(-1); expect(g.trophy).toBe(false); expect(g.ride).toBeNull();
+    const { s, g } = until(g => g.ride?.id === 'pendent' && g.ride.step === 2), was = s.deaths; let hp = s.player.hp; run(s, K.answer + 0.2); expect(s.player.hp).toBeLessThan(hp); expect(g.ride?.go).toBe(true); run(s, 1.8); expect(g.ride?.id).toBe('strap'); hp = s.player.hp; run(s, K.answer + 0.2); expect(s.player.hp).toBeLessThan(hp);
+    for (let k = 0; k < 60 * 30 && s.deaths === was; k++) s.step(NO_INPUT); expect(s.deaths).toBe(was + 1); run(s, 3); expect(g.phase).toBe('horn'); expect(g.topple).toBe(-1); expect(g.trophy).toBe(false); expect(g.ride).toBeNull();
   });
   it('throws the tower over as one stone, away from him', () => { const a = { x: 20, y: 33, z: 14 }, b = { x: -20, y: 24, z: 9 }, d = (p: V3, q: V3) => Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z), w = d(a, b); for (const t of [0.5, 2, 3, 4]) expect(d(toppled(a, t), toppled(b, t))).toBeCloseTo(w, 6); expect(toppled(a, 0)).toEqual(a); expect(toppled(a, 3).y).toBeLessThan(a.y); expect(Math.hypot(toppled(a, 3).x, toppled(a, 3).z)).toBeGreaterThan(Math.hypot(a.x, a.z)); });
 });
