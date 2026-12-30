@@ -8,6 +8,7 @@ import { CAST } from './body/cast.ts';
 import { Claw, Harpy } from './body/harpy.ts';
 import { Hound } from './body/hound.ts';
 import { DUEL } from './body/scene.ts';
+import { wearOf } from './body/wear.ts';
 import { DEVILS, ready, SINNERS, UMBRAS, type BodyId } from './assets/index.ts';
 import { cavalcante } from './body/cavalcante.ts';
 import { lovers } from './body/lovers.ts';
@@ -24,7 +25,7 @@ const UMBRAE = ['umbra', 'umbra-headsman', 'umbra-reaper']; let dealt = 0;
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h ^ h >>> 13) >>> 0); };
 /** Who strikes next, by the sim's own word, for the sign its body gives. */
 export const foretell = (o: { id: string; in: number } | null | undefined) => { DUEL.omen = o ?? null; };
-export const makeEnemy = (k: EnemyKind, id?: string, soul = false, breed?: BreedId): Rig => { if (k === 'hound') return new Hound(); const n = id === undefined ? dealt++ : hash(id), d = (CAST[k === 'umbra' ? UMBRAE[n % 3] : k] ?? CAST.umbra)(); if (k === 'cherub' && ready('cherub')) return new Actor({ ...d, skin: 'cherub' as BodyId, scale: 1.22, glow: 0xff7a24 }, n); if (breed === 'seer' && ready('umbra-hood')) return new Actor({ ...d, skin: 'umbra-hood', scale: 1.06, glow: 0xe8f0ff }, n); if (k === 'archer' && ready('archer')) return new Actor({ ...d, skin: 'archer' as BodyId }, n); if (breed === 'hurler' && ready('hurler')) return new Actor({ ...d, skin: 'hurler' as BodyId }, n); if (k !== 'umbra') return new Actor(d, n);
+export const makeEnemy = (k: EnemyKind, id?: string, soul = false, breed?: BreedId, /** His place among those he stands with. */ seat?: number): Rig => { if (k === 'hound') return new Hound(); const n = id === undefined ? dealt++ : hash(id), d = (CAST[k === 'umbra' ? UMBRAE[n % 3] : k] ?? CAST.umbra)(); if (k === 'cherub' && ready('cherub')) return new Actor({ ...d, skin: 'cherub' as BodyId, scale: 1.22, glow: 0xff7a24 }, n); if (breed === 'seer' && ready('umbra-hood')) return new Actor({ ...d, skin: 'umbra-hood', scale: 1.06, glow: 0xe8f0ff }, n); if (k === 'archer' && ready('archer')) return new Actor({ ...d, skin: 'archer' as BodyId }, n); if (breed === 'hurler' && ready('hurler')) return new Actor({ ...d, skin: 'hurler' as BodyId }, n); if (k !== 'umbra') return new Actor(d, n);
   if (breed === 'harpy' && ready('harpy' as BodyId) && ready('wings')) return new Harpy(n);
   if (breed === 'claw' && ready('claw' as BodyId) && ready('wings')) return new Claw(n);
   // Whom the wind has are hooded, and all alike; the sheets that stream from them are the level's to draw.
@@ -33,7 +34,7 @@ export const makeEnemy = (k: EnemyKind, id?: string, soul = false, breed?: Breed
   // Where the devils are, they do the fighting; `soul` is one of the dead under his punishment, and stays a man.
   const devils = soul || id && SINNERS.test(id) ? [] : DEVILS.filter(b => ready(b)); if (devils.length) return new Actor({ ...CAST.umbra(), skin: devils[n % devils.length] as BodyId, scale: 1.06 }, n);
   // Three heads on three builds: a hood, a skull, a cowl.
-  const skin = UMBRAS[(n + Math.floor(n / 3)) % UMBRAS.length]; return new Actor(ready(skin) ? { ...d, skin } : d, n); };
+  const skin = UMBRAS[(seat ?? n + Math.floor(n / 3)) % UMBRAS.length], wear = wearOf(seat ?? n); return new Actor(ready(skin) ? { ...d, skin, wear, scale: (d.scale ?? 1) * wear.tall } : d, n); };
 const ODD: Record<string, () => Rig> = { cherub: () => makeEnemy('cherub', 'cherub'), geryon, vigna, ulysses, hound: () => new Hound() };
 const ALIAS: Record<string, string> = { pier: 'vigna', 'pier della vigna': 'vigna', 'filippo argenti': 'argenti', satan: 'lucifer', dis: 'lucifer', angel: 'messenger', diomed: 'ulysses', player: 'dante' };
 /** Everyone the cutscenes can call for. */
