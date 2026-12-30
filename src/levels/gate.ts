@@ -124,7 +124,7 @@ const C = barge(k, box);
 export const YARDS = C.yards;
 
 k.prop('gate.world', 0, 0, 0);
-const LIVID: Mood = { sky: 0x1e282d, fog: 0x1e282d, fogDensity: 0.0043, key: 0xffffff, keyDir: v(-0.74, 0.6, 0.3), sun: 3.6, ambient: 0x4a5863, accent: 0x1d1512, weather: 'ash' };
+const LIVID: Mood = { sky: 0x1e282d, fog: 0x1e282d, fogDensity: 0.0043, key: 0xffffff, keyDir: v(-0.74, 0.6, 0.3), sun: 3.6, ambient: 0x4a5863, accent: 0x1d1512, weather: 'ash', mist: 0.18 };
 const flow = (x0: number, x1: number, z0: number, z1: number, dir: number, y: number = R): Wind =>
   ({ zone: zone((x0 + x1) / 2, y + 4, (z0 + z1) / 2, x1 - x0, 10, z1 - z0), dir: v(dir, 0, 0), strength: 18, period: 1, on: 1, phase: 0 });
 
