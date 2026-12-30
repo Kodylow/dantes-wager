@@ -18,6 +18,11 @@ import { answered, beset, doom, meet, shatter, touch, type Deed, type Stuff } fr
 import { nimrod } from './sfx/nimrod.ts';
 import { RIDES } from '../sim/guardians/nimrod.ts';
 import { RIDES as ON_HIM } from '../sim/guardians/asterion.ts';
+import { RIDES as UNDER_JUDGMENT } from '../sim/guardians/minos.ts';
+import { SENTENCES } from '../sim/guardians/minos/plan.ts';
+import { RIDES as ABOARD } from '../sim/guardians/charon.ts';
+import { charon } from './sfx/charon.ts';
+import { minos } from './sfx/minos.ts';
 import { asterion, Stalker, type Prey } from './sfx/asterion.ts';
 import { bull } from './score/director.ts';
 import { Turner } from '../bot/turner.ts';
@@ -92,6 +97,14 @@ describe('blows', () => {
   it('gives the Minotaur a sound for everything he does, and nothing louder than his death blow', () => {
     const src = readFileSync('src/sim/guardians/asterion.ts', 'utf8'), said = new Set([...src.matchAll(/cue\('([a-zA-Z0-9-]+)'/g)].map(m => m[1])), blows = src.slice(src.indexOf('const BLOWS = {'), src.indexOf('} as const;', src.indexOf('const BLOWS = {'))); for (const m of blows.matchAll(/([a-zA-Z]+): \{ rate/g)) said.add(`${m[1]}-tell`); for (const [id, beats] of Object.entries(ON_HIM)) for (const b of beats) said.add(`${id}-${b.cue}`); for (const x of ['fist', 'cut', 'stagger1', 'stagger2', 'stagger3', 'phase-horns', 'phase-slide']) said.add(x);
     expect(said.size).toBeGreaterThan(60); const loud = (w: string) => sum(asterion(w, 1, half)!.ls); for (const w of said) { const x = asterion(w, 1, half); expect(x, w).toBeDefined(); known(x!.ls); expect(x!.ls.length, w).toBeGreaterThan(0); expect(x!.ls.length, w).toBeLessThan(22); if (!/^(bout-mortal|phase-slide|taken-gone)$/.test(w)) expect(loud(w), w).toBeLessThan(loud('bout-mortal')); }
+  });
+  it('gives Minos a sound for everything he does, and nothing louder than the bite', () => {
+    const src = readFileSync('src/sim/guardians/minos.ts', 'utf8'), said = new Set([...src.matchAll(/cue\('([a-z-]+)'/g)].map(m => m[1])); for (const [id, beats] of Object.entries(UNDER_JUDGMENT)) for (const b of beats) { said.add(`${id}-${b.cue}`); if (b.ask && (b.n ?? 1) > 1) said.add(`${id}-heave`); if (b.fuse) said.add(`${b.cue}-tell`); } for (const s of SENTENCES) said.add(`sin-${s.sin}`); for (const x of ['noose', 'lash', 'gavel', 'topple', 'sting', 'clap', 'roar']) said.add(`${x}-tell`); for (const x of ['court', 'judge', 'coils', 'duel']) said.add(`phase-${x}`); said.add('sting'); said.add('turned');
+    expect(said.size).toBeGreaterThan(70); const loud = (w: string) => sum(minos(w, 1, half)!.ls); for (const w of said) { const x = minos(w, 1, half); expect(x, w).toBeDefined(); known(x!.ls); expect(x!.ls.length, w).toBeGreaterThan(0); if (!/^(gorge-(ninth|pit)|seam-roof)$/.test(w)) expect(loud(w), w).toBeLessThanOrEqual(loud('gorge-bite')); }
+  });
+  it('gives Charon a sound for everything he does, and nothing louder than his ship breaking', () => {
+    const src = readFileSync('src/sim/guardians/charon.ts', 'utf8'), said = new Set([...src.matchAll(/cue\('([a-z-]+)'/g)].map(m => m[1])); for (const [id, beats] of Object.entries(ABOARD)) for (const b of beats) { said.add(`${id}-${b.cue}`); if (b.ask && (b.n ?? 1) > 1) said.add(`${id}-heave`); if (b.fuse) said.add(`${b.cue}-tell`); } for (const m of src.matchAll(/this\.begin\(h, '([a-z]+)'/g)) said.add(`${m[1]}-tell`); for (const x of ['wake', 'deck', 'rise', 'hull', 'halves', 'keel', 'won']) said.add(`phase-${x}`); said.add('fist'); said.add('turned');
+    expect(said.size).toBeGreaterThan(50); const loud = (w: string) => sum(charon(w, 1, half)!.ls); for (const w of said) { const x = charon(w, 1, half); expect(x, w).toBeDefined(); known(x!.ls); expect(x!.ls.length, w).toBeGreaterThan(0); if (w !== 'vex-quake') expect(loud(w), w).toBeLessThanOrEqual(loud('halves')); }
   });
   it('gives each giant, hound and archer who comes back his own voice, on the blow and where his mouth is', () => {
     const used = new Set<string>(), note = (l: Layer[]) => { known(l); for (const x of l) used.add(x.n); return l; };

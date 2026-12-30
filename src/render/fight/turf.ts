@@ -6,6 +6,7 @@ import type { V3 } from '../../sim/types.ts';
 import { field } from '../elements/field.ts';
 import { drawn, type Env, noise, ramp } from '../fx/env.ts';
 import { MARK, type Scuffs } from './scuffs.ts';
+import { fleeting } from '../post/past.ts';
 
 const CAP = 640, STRIDE = 16, G = 9.8;
 /** Seconds that what was thrown up lies about before it sinks into the rest. */
@@ -41,7 +42,7 @@ export class Turf {
   /** A heap of dry leaves that a man has fallen into: it closes over him, and they go up all round and sail down again. */
   drift(p: V3) { const R = this.rand; for (let i = 0; i < 260; i++) { const a = R() * 6.283, l = 0.2 + Math.sqrt(R()) * 1.2, high = i % 5 < 2, out = high ? 1 + R() * 3 : 4 + R() * 6; this.put(true, { x: p.x + Math.cos(a) * l, y: p.y + 0.7 + R() * 0.5, z: p.z + Math.sin(a) * l }, Math.cos(a) * out, high ? 8 + R() * 9 : 4 + R() * 6, Math.sin(a) * out, 0.06 + R() * R() * 0.07, true); } }
   private matter() {
-    const m = new MeshStandardNodeMaterial({ side: DoubleSide }), at = attribute<'vec4'>('lAt', 'vec4'), vel = attribute<'vec4'>('lVel', 'vec4'), form = attribute<'vec4'>('lForm', 'vec4'), rest = attribute<'vec4'>('lRest', 'vec4'), leaf = step(1, form.y), age = this.env.clock.sub(at.w), nrm = varying(vec3(0, 1, 0)), own = varying(vec3(rest.z, leaf, form.y.fract())), dry = varying(step(2, form.y)), along = varying(positionGeometry.xz);
+    const m = fleeting(new MeshStandardNodeMaterial({ side: DoubleSide })), at = attribute<'vec4'>('lAt', 'vec4'), vel = attribute<'vec4'>('lVel', 'vec4'), form = attribute<'vec4'>('lForm', 'vec4'), rest = attribute<'vec4'>('lRest', 'vec4'), leaf = step(1, form.y), age = this.env.clock.sub(at.w), nrm = varying(vec3(0, 1, 0)), own = varying(vec3(rest.z, leaf, form.y.fract())), dry = varying(step(2, form.y)), along = varying(positionGeometry.xz);
     m.positionNode = Fn(() => {
       const t = age.clamp(0, vel.w).toVar(), k = mix(AIR.clod, AIR.leaf, leaf), e = exp(k.mul(t).negate()).oneMinus().div(k), u = t.div(vel.w.max(0.01)).toVar(), c = form.z.cos(), s = form.z.sin();
       const sway = leaf.mul(t.mul(u.oneMinus())).mul(0.22), here = vec3(at.x.add(vel.x.mul(e)).add(t.mul(7).add(form.z.mul(3)).sin().mul(sway)), mix(at.y.add(vel.y.add(k.reciprocal().mul(G)).mul(e)).sub(k.reciprocal().mul(G).mul(t)), rest.x, step(1, u)), at.z.add(vel.z.mul(e)).add(t.mul(6).add(form.z.mul(5)).cos().mul(sway))).toVar();

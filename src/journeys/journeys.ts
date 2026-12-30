@@ -1,0 +1,69 @@
+/** The player's journeys, up to nine of them. The one being played lives under the browser keys the game has always used, so that a save from before there were several opens as it did. The others lie beside it as whole copies of those keys.
+ *  Nothing in here knows the game: the page tells it when to put a copy away and when to bring another out. */
+export interface Shelf { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }
+/** All that belongs to one journey and not to the player. */
+export const LIVE = ['inferno.save', 'inferno.level', 'inferno.known', 'inferno.met', 'inferno.book', 'inferno.choices', 'inferno.rivals'] as const;
+/** The part of `inferno.ui` that belongs to a journey: how far it came, and what lies on his four keys. */
+export interface Reach { reached: number; finished: boolean; slots: unknown[] }
+export const FRESH: Reach = { reached: 0, finished: false, slots: [] };
+/** What the page of journeys shows of one. */
+export interface Card { id: string; /** When it was last played. */ at: number; level: string; /** What he was about. */ place: string; lines: number; /** Seconds played. */ secs: number; /** A small picture, as a data address. */ pic: string }
+interface Kept { keys: Record<string, string>; reach: Reach }
+export const MOST = 9;
+const INDEX = 'inferno.journeys', ONE = 'inferno.journey.', FORMAT = 'dantes-wager-journey';
+const text = (x: unknown, d = '', most = 200) => typeof x === 'string' ? x.slice(0, most) : d, count = (x: unknown) => typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : 0;
+const picture = (x: unknown) => typeof x === 'string' && x.length < 200000 && /^data:image\/(jpeg|webp|png);base64,[\w+/=]+$/.test(x) ? x : '';
+function card(x: unknown): Card | null { if (!x || typeof x !== 'object') return null; const c = x as Record<string, unknown>, id = text(c.id, '', 40); return /^\w+$/.test(id) ? { id, at: count(c.at), level: text(c.level, '', 40), place: text(c.place), lines: Math.round(count(c.lines)), secs: count(c.secs), pic: picture(c.pic) } : null; }
+function kept(x: unknown): Kept | null {
+  if (!x || typeof x !== 'object') return null; const o = x as { keys?: unknown; reach?: unknown }, keys: Record<string, string> = {}; if (!o.keys || typeof o.keys !== 'object') return null;
+  for (const k of LIVE) { const v = (o.keys as Record<string, unknown>)[k]; if (typeof v === 'string') keys[k] = v; }
+  const r = (o.reach && typeof o.reach === 'object' ? o.reach : {}) as Record<string, unknown>; return { keys, reach: { reached: Math.round(count(r.reached)), finished: r.finished === true, slots: Array.isArray(r.slots) ? r.slots.slice(0, 4) : [] } };
+}
+const json = (t: string | null): unknown => { try { return JSON.parse(t ?? 'null'); } catch { return null; } };
+
+export class Journeys {
+  private S: Shelf; private cards: Card[] = []; private live = '';
+  constructor(S: Shelf) {
+    this.S = S; const o = json(this.get(INDEX)) as { now?: unknown; cards?: unknown } | null; if (Array.isArray(o?.cards)) for (const c of o.cards) { const x = card(c); if (x && !this.cards.some(y => y.id === x.id)) this.cards.push(x); }
+    // Whoever played before there were several has one: the one he is in.
+    this.live = this.cards.some(c => c.id === o?.now) ? o!.now as string : ''; if (!this.live) { const c = this.blank(); this.cards.push(c); this.live = c.id; }
+  }
+  private get(k: string) { try { return this.S.getItem(k); } catch { return null; } }
+  private blank(): Card { let n = 1; while (this.cards.some(c => c.id === `j${n}`)) n++; return { id: `j${n}`, at: 0, level: '', place: '', lines: 0, secs: 0, pic: '' }; }
+  private write() { this.S.setItem(INDEX, JSON.stringify({ v: 1, now: this.live, cards: this.cards })); }
+  /** The last played first. */ get list(): readonly Card[] { return [...this.cards].sort((a, b) => +(b.id === this.live) - +(a.id === this.live) || b.at - a.at); }
+  get now(): Card { return this.cards.find(c => c.id === this.live)!; } get full() { return this.cards.length >= MOST; }
+  /** Says how the journey being played stands. False where the browser keeps nothing, or no more. */
+  tell(c: Partial<Omit<Card, 'id'>>): boolean {
+    Object.assign(this.now, c); try { this.write(); return true; } catch { /* full: the pictures go before the words do */ }
+    const pics = this.cards.map(c => c.pic); for (const c of this.cards) c.pic = ''; try { this.write(); return true; } catch { this.cards.forEach((c, i) => { c.pic = pics[i]!; }); return false; }
+  }
+  private copy(reach: Reach): Kept { const keys: Record<string, string> = {}; for (const k of LIVE) { const v = this.get(k); if (v !== null) keys[k] = v; } return { keys, reach }; }
+  /** Puts these under the live keys, or if the browser will not have it, leaves everything as it was. */
+  private lay(k: Kept): boolean {
+    const was = this.copy(FRESH).keys, put = (x: Record<string, string>) => { for (const n of LIVE) this.S.removeItem(n); for (const [n, v] of Object.entries(x)) this.S.setItem(n, v); };
+    try { put(k.keys); return true; } catch { try { put(was); } catch { /* it fitted a moment ago */ } return false; }
+  }
+  /** Puts the one being played away and takes up another. Gives how far that one had come, or null, with nothing changed. */
+  go(id: string, reach: Reach): Reach | null {
+    if (id === this.live) return reach; const next = kept(json(this.get(ONE + id))); if (!next || !this.cards.some(c => c.id === id)) return null; return this.over(id, next, reach);
+  }
+  private over(id: string, next: Kept, reach: Reach): Reach | null {
+    const from = this.live; try { this.S.setItem(ONE + from, JSON.stringify(this.copy(reach))); } catch { this.drop(ONE + from); return null; }
+    if (!this.lay(next)) { this.drop(ONE + from); return null; } this.live = id;
+    // Its copy goes only once the page of contents says that it is the one being played.
+    try { this.write(); } catch { this.live = from; this.lay(kept(json(this.get(ONE + from)))!); this.drop(ONE + from); return null; } this.drop(ONE + id); return next.reach;
+  }
+  private drop(k: string) { try { this.S.removeItem(k); } catch { /* blocked */ } }
+  /** Puts the one being played away and begins another from nothing. */
+  fresh(reach: Reach): Reach | null { if (this.full) return null; const c = this.blank(); c.at = Date.now(); this.cards.push(c); const r = this.over(c.id, { keys: {}, reach: { ...FRESH } }, reach); if (!r) this.cards = this.cards.filter(x => x !== c); return r; }
+  /** For good. Not the one being played. */
+  erase(id: string): boolean { if (id === this.live || !this.cards.some(c => c.id === id)) return false; this.cards = this.cards.filter(c => c.id !== id); this.drop(ONE + id); try { this.write(); } catch { /* blocked */ } return true; }
+  /** One journey as the text of a file, to be kept outside the browser or taken to another one. */
+  pack(id: string, reach: Reach): string | null { const c = this.cards.find(c => c.id === id), k = id === this.live ? this.copy(reach) : kept(json(this.get(ONE + id))); return c && k ? JSON.stringify({ format: FORMAT, v: 1, card: c, ...k }) : null; }
+  /** A journey out of such a file goes beside the others. Null when it is not one, or there is no room. */
+  unpack(file: string): Card | null {
+    const o = json(file) as { format?: unknown; card?: unknown } | null; if (o?.format !== FORMAT || this.full) return null; const k = kept(o), c = card(o.card); if (!k || !c) return null; c.id = this.blank().id; this.cards.push(c);
+    try { this.S.setItem(ONE + c.id, JSON.stringify(k)); this.write(); return c; } catch { this.cards = this.cards.filter(x => x !== c); this.drop(ONE + c.id); return null; }
+  }
+}

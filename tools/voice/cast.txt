@@ -400,10 +400,13 @@ violence-brunetto|elder|15.123-124|e parve di costoro quelli che vince, non colu
 violence-wheel|elder|16.21|fenno una rota di sé tutti e trei.
 violence-wheel|rusticucci|16.31-33|la fama nostra il tuo animo pieghi a dirne chi tu se', che i vivi piedi così sicuro per lo 'nferno freghi.
 violence-wheel|young|16.58-60|Di vostra terra sono, e sempre mai l'ovra di voi e li onorati nomi con affezion ritrassi e ascoltai.
+violence-capaneus|young|14.46-48|Chi è quel grande che non par che curi lo 'ncendio, e giace dispettoso e torto, sì che la pioggia non par che 'l maturi?
 violence-capaneus|capaneus|14.51|Qual io fui vivo, tal son morto.
 violence-capaneus|capaneus|14.59-60|e me saetti con tutta sua forza: non ne potrebbe aver vendetta allegra.
 violence-capaneus|virgil|14.63-64|O Capaneo, in ciò che non s'ammorza la tua superbia, se' tu più punito;
 violence-capaneus|virgil|14.65-66|nullo martiro, fuor che la tua rabbia, sarebbe al tuo furor dolor compito.
+violence-thebes|virgil|14.68-70|Quei fu l'un d'i sette regi ch'assiser Tebe; ed ebbe, e par ch'elli abbia, Dio in disdegno, e poco par che 'l pregi.
+violence-thebes|virgil|14.71-72|Ma, com'io dissi lui, li suoi dispetti sono al suo petto assai debiti fregi.
 violence-cord|elder|16.1-2|Già era in loco onde s'udia 'l rimbombo de l'acqua che cadea ne l'altro giro,
 violence-cord|elder|16.106-108|Io avea una corda intorno cinta, e con essa pensai alcuna volta prender la lonza a la pelle dipinta.
 violence-cord|elder|16.113-114|e alquanto di lunge da la sponda la gittò giuso in quell'alto burrato.

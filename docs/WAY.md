@@ -34,6 +34,15 @@ Kody could not tell where and when one could be made (30 December). So the world
 - `zone` should end at the edge and hold no ground but what one leaps from. If something hangs over the landing, give the leap `by`, a point outside the edge to go out by.
 - `node tools/way/leaps.ts <level|all>` tries every leap from every place where one can stand. `node tools/way/leaps.mjs <level> --leap 0` photographs one from behind, at the brink, half way down and landed. `src/sim/offer.test.ts` holds the rule for all levels.
 
+## Climbs
+
+Every wall that can be climbed bears the same sign in every circle: pale prints of the hands that went up before him, left and right, up to the lip (`src/render/fx/hands.ts`). They are laid at load from `climb: true`, so a level adds nothing, and a wall that crumbles takes its prints with it. Soot round each keeps it plain on pale stone; from afar it is drawn larger; those within his reach take the light. A level has 14,000 at the most, and the walls by the way are served first. A wall that moves has none.
+
+- `src/render/fx/hands.test.ts`: every climb of every way is signed.
+- `node tools/way/climbs.mjs <level> --climb 0,3 --far 12` photographs a climb from so far off, `--gap 0,1` the open gaps between two footings.
+- A leap may say what he comes down in: `into: 'ash'` lays grey ash with live embers and sends flakes of it over the edge; `into: 'snow'` lays drifted snow. Leaves otherwise.
+- `node tools/way/leaps.ts <level>` now fails also where the brink of a leap of faith lies outside its zone: there the key and the leap would be gone at the very edge.
+
 ## Rules
 - After 22 seconds without getting on he is told how the next piece is taken; after two deaths on one piece, at once. Never in a fight or before a guardian. A level's own hint always comes first.
 - Each control is taught when he could use it, twice at most, and never again once he has done it.

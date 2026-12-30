@@ -23,7 +23,7 @@ function grafter() {
 
 const N = 96, R = 9;
 /** A snake that comes over the ground, up the back and round the neck of a standing man, and draws tight. */
-class Serpent {
+export class Serpent {
   readonly mesh: Mesh; private pos = new Float32Array((N + 1) * (R + 1) * 3); private g = new BufferGeometry(); private side: number; private turns: number; private low: number; private top: number; private from: number;
   constructor(o: { side: number; turns: number; low: number; top: number; from: number }, mat: MeshStandardNodeMaterial) {
     this.side = o.side; this.turns = o.turns; this.low = o.low; this.top = o.top; this.from = o.from; const ix: number[] = [], t = new Float32Array((N + 1) * (R + 1) * 2);
@@ -44,12 +44,14 @@ class Serpent {
     this.g.attributes.position!.needsUpdate = true; this.g.computeVertexNormals();
   }
 }
+/** Scaled back, pale belly. `uv`: along him and round him. */
+export function serpentHide() { const hide = new MeshStandardNodeMaterial({ roughness: 0.42 }), scale = mx_noise_float(uv().mul(6)).mul(0.5).add(0.5), belly = uv().y.div(7).sub(0.75).abs().mul(5).clamp(0, 1); hide.colorNode = mix(color(0x6b6248), mix(color(0x10170f), color(0x3c4526), scale), belly); return hide; }
 function fucci(rand: () => number) {
   const root = new Group(); root.visible = false;
   const when = uniform(0.42), ash = phoenix(rand, when, '-scene'); root.add(ash);
   // His steel does not come back with him the last time. It is the man who curses.
   const man = new Many([{ x: 0, y: 0, z: 0, clip: 'shade/kneel', yaw: -2 }], { body: 'shade', clips: ['shade/kneel', 'shade/watch', 'shade/reach', 'shade/idle', 'shade/stoop'], shadow: true }); root.add(man.root);
-  const hide = new MeshStandardNodeMaterial({ roughness: 0.42 }), scale = mx_noise_float(uv().mul(6)).mul(0.5).add(0.5), belly = uv().y.div(7).sub(0.75).abs().mul(5).clamp(0, 1); hide.colorNode = mix(color(0x6b6248), mix(color(0x10170f), color(0x3c4526), scale), belly);
+  const hide = serpentHide();
   const snakes = [new Serpent({ side: 1, turns: 1.7, low: 0.8, top: 1.52, from: 2.4 }, hide), new Serpent({ side: -1, turns: 1.6, low: 0.45, top: 1.25, from: 0.5 }, hide)]; root.add(...snakes.map(s => s.mesh));
   const CLIP = ['shade/stoop', 'shade/kneel', 'shade/watch', 'shade/watch', 'shade/reach', 'shade/idle'];
   root.userData.tick = ((time, _dt, _sim, on) => {

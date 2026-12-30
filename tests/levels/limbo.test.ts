@@ -52,7 +52,7 @@ describe('limbo', () => {
     expect(R.slice(1)).toHaveLength(7); for (let i = 1; i <= 7; i++) { expect(H[i]).toBeGreaterThan(H[i - 1]); expect(looks.filter(l => l.style === 'wall' && l.ring === i).length).toBeGreaterThanOrEqual(24); expect(wallTop(i)).toBeGreaterThan(H[i]); }
     expect(LETTERS.map(l => l[0]).join('').toUpperCase()).toBe('LITTERA');
   });
-  const inside = (route: Level['route'], less = ''): Level => ({ ...limbo, spawn: pol(LAST.a, 20, 0, H[7]), route, triggers: [...limbo.triggers.filter(t => t.id === 'mark' || COMPANIES.includes(t.id as 'heroes')).map(t => ({ ...t, after: undefined, actions: t.actions.filter(a => a.do !== 'cutscene' && !(a.do === 'switch' && a.id === `stone-${less}`)) })), { id: 'top', zone: { c: pol(0, 27, 0, BALCONY.y + 1), h: { x: 3, y: 1.5, z: 3 } }, actions: [{ do: 'next', level: 'end' }] }] });
+  const inside = (route: Level['route'], less = ''): Level => ({ ...limbo, spawn: pol(LAST.a, 20, 0, H[7]), route, triggers: [...limbo.triggers.filter(t => t.id === 'mark' || COMPANIES.includes(t.id as 'heroes')).map(t => ({ ...t, after: undefined, actions: t.actions.filter(a => a.do !== 'cutscene' && a.do !== 'talk' && !(a.do === 'switch' && a.id === `stone-${less}`)) })), { id: 'top', zone: { c: pol(0, 27, 0, BALCONY.y + 1), h: { x: 3, y: 1.5, z: 3 } }, actions: [{ do: 'next', level: 'end' }] }] });
   const legs = (order: readonly string[]) => [...order, 'end'].flatMap(c => limbo.route.slice(...LEGS[c]));
   it('lets the four companies be met in any order', () => {
     const orders = (l: readonly string[]): string[][] => l.length < 2 ? [[...l]] : l.flatMap((x, i) => orders([...l.slice(0, i), ...l.slice(i + 1)]).map(o => [x, ...o]));
@@ -86,5 +86,5 @@ describe('limbo', () => {
       expect(s.player.state, `${a}`).not.toBe('dead'); expect(s.fired.has('fallen'), `${a}`).toBe(true);
     }
   });
-  it('plays every scene it owns', () => { const used = new Set(limbo.triggers.flatMap(t => t.actions).flatMap(a => a.do === 'cutscene' ? [a.id] : [])); for (const id of Object.keys(SCENES).filter(i => i.startsWith('limbo.'))) expect(used.has(id), id).toBe(true); expect(used.size).toBe(13); expect(SCENES['limbo.lofty'].shots).toHaveLength(4); });
+  it('plays every scene it owns', () => { const used = new Set(limbo.triggers.flatMap(t => t.actions).flatMap(a => a.do === 'cutscene' || a.do === 'talk' ? [a.id] : [])); for (const id of Object.keys(SCENES).filter(i => i.startsWith('limbo.'))) expect(used.has(id), id).toBe(true); expect(used.size).toBe(16); expect(SCENES['limbo.lofty'].shots.at(-1)?.cue).toEqual([3, 3.99]); });
 });

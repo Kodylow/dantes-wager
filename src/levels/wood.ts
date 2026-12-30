@@ -247,8 +247,9 @@ k.chase('wolf-again', LANE.slice(TURN + 1), { speed: 5.1, lead: 26, slack: 26, r
 
 // --- VII. Dusk: the clearing again, and the deep and savage way ----------------------------------
 // All that the wood taught him, asked for at once, where he woke. They are what she has left of men: "many a one she forces to live wretched" (1.51), and they stand between him and the only way he knows.
+// Two of them are weak and fall to a blow or two, so that he wades in; two must be fought; and the last is alone.
 const FIVE: [string, number, number, string][] = [['x1', 0.4, 5, 'x'], ['x2', -3.6, 3, 'x'], ['x3', 3.4, 2, 'x'], ['x4', -7.5, 9, 'x'], ['x5', 0.6, -1.5, 'xl']];
-for (const [id, x, z, group] of FIVE) umbra(id, group, x, 0, z, 1.57, { dormant: true });
+for (const [id, x, z, group] of FIVE) umbra(id, group, x, 0, z, 1.57, { dormant: true, ...(id === 'x2' || id === 'x4') && { rank: 'common' as const } });
 k.go('run', -18, 0, 11, 2.3); k.go('fight', -4, 0, 6); k.go('fight', -3, 0, 5); k.go('run', -8, 0, 13); k.wait(-8, 0, 13, 'virgil');
 k.thicket(0, 0, 41, 14, 2, 9, 'gate-mouth'); k.put('ground', 0, 0, 35, 14, 15, 5); k.slope(0, 0, 42.4, 0, -5.4, 77.4, 12, 5, 'ground');
 // Where he walks, the way holds. Boughs lie across a drop, three abreast, and only one in each row will bear a man.
@@ -341,8 +342,8 @@ export default level(k, {
   id: 'wood', title: 'The Dark Wood', canto: 'Cantos I–II', spawn: at(0, 0, 14), yaw: 0, killY: -14, enemies, triggers,
   mood: { sky: 0x0b1218, fog: 0x1c2a30, fogDensity: 0.006, mist: 0.3, key: 0xcfdde8, keyDir: at(-0.34, 0.6, -0.72), ambient: 0x747d7c, accent: 0x63503c, weather: 'none' },
   leaps: [{ zone: zone(-5, 9.4, -85, 4.8, 3, 4.8), to: at(-6, -2, -100) }, { zone: zone(49.5, 13.2, -204, 5.4, 3, 6.4), to: at(63, -8, -207) },
-    { zone: zone(85.6, 16, -264.6, 2.2, 3, 7), to: at(77, -8, -262) }, { zone: zone(60.6, 15.2, -272.8, 2.8, 3, 6), to: at(60, -8, -256) }, { zone: zone(109, 16, -238.8, 7, 3, 1.8), to: at(97, -8, -246) },
-    { zone: zone(99.5, 41, -267.7, 4.4, 3, 1.2), to: at(92, -8, -277) }],
+    { zone: zone(85.6, 16, -264.6, 2.5, 3, 7), to: at(77, -8, -262) }, { zone: zone(60.6, 15.2, -272.8, 2.8, 3, 6.6), to: at(60, -8, -256) }, { zone: zone(109, 16, -238.8, 7, 3, 1.8), to: at(97, -8, -246) },
+    { zone: zone(99.5, 41, -267.7, 4.4, 3, 1.8), to: at(92, -8, -277) }],
   winds: [
     { zone: zone(86, 13, -371, 22, 18, 66), dir: at(0, 0, 1), strength: 12, period: 6, on: 1.8, phase: 0 },
     { zone: zone(39.6, 24, -420, 35.2, 22, 34), dir: at(-1, 0, 0), strength: 12, period: 5.5, on: 3, phase: 0 },

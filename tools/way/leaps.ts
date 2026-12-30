@@ -1,5 +1,5 @@
 /** node tools/way/leaps.ts [level|all]
- *  Every leap of faith, tried from every place inside its zone where a man can stand. Says for each: from how many places it works, whether the way down goes through stone, whether the landing can be seen from the brink, and how far back from the brink a press already takes him. */
+ *  Every leap of faith, tried from every place inside its zone where a man can stand. Says for each: from how many places it works, whether the way down goes through stone, whether the landing can be seen from the brink, whether the brink itself lies in the zone (outside it key and leap are gone at the very edge), and how far back from the brink a press already takes him. */
 import { LEVELS } from '../../src/levels/index.ts'; import { Sim } from '../../src/sim/sim.ts'; import { NO_INPUT } from '../../src/sim/types.ts'; import { brink, outward } from '../../src/sim/offer.ts';
 const want = process.argv[2] ?? 'all'; let bad = 0;
 for (const [id, level] of Object.entries(LEVELS)) {
@@ -13,8 +13,8 @@ for (const [id, level] of Object.entries(LEVELS)) {
       const P = s.player; if (!dived) say('no leap'); else if (P.state === 'dead' || s.deaths) say('killed him'); else if (!level!.leaps.some(l => Math.hypot(P.p.x - l.to.x, P.p.z - l.to.z) < 4 && Math.abs(P.p.y - l.to.y) < 1.5)) say(`came down at ${[P.p.x, P.p.y, P.p.z].map(v => v.toFixed(1))}`); else if (stone > 3) say('through stone'); else works++;
       if (b) back = Math.max(back, (b.p.x - x) * b.dir.x + (b.p.z - z) * b.dir.z);
     }
-    const eye = b && { x: b.p.x + b.dir.x * 0.5, y: b.p.y + 1.6, z: b.p.z + b.dir.z * 0.5 }, seen = !!eye && w.ray(eye, { x: l.to.x, y: l.to.y + 0.6, z: l.to.z }) >= 0.97, carried = !b && level!.movers.some(m => m.id), fault = !carried && (!b || !tried || works < tried); if (fault) bad++;
-    console.log(`${id.padEnd(10)} ${String(n).padStart(2)} ${fault ? 'FAULT' : carried ? 'moved' : seen ? 'good ' : 'UNSEEN'} works ${works}/${tried}  drop ${b ? (b.p.y - l.to.y).toFixed(0) : '?'} m, ${b ? Math.hypot(l.to.x - b.p.x, l.to.z - b.p.z).toFixed(0) : '?'} m out, up to ${back.toFixed(1)} m back  brink ${b ? [b.p.x, b.p.y, b.p.z].map(v => v.toFixed(1)) : 'none'}  ${[...why].map(([k, v]) => `${k} x${v}`).join('; ')}${hit.size ? `  [${[...hit].slice(0, 5)}]` : ''}`);
+    const eye = b && { x: b.p.x + b.dir.x * 0.5, y: b.p.y + 1.6, z: b.p.z + b.dir.z * 0.5 }, seen = !!eye && w.ray(eye, { x: l.to.x, y: l.to.y + 0.6, z: l.to.z }) >= 0.97, carried = !b && level!.movers.some(m => m.id), past = b ? Math.max(0, Math.abs(b.p.x - c.x) - h.x, Math.abs(b.p.z - c.z) - h.z) : 0, fault = !carried && (!b || !tried || works < tried || past > 0.01); if (fault) bad++;
+    console.log(`${id.padEnd(10)} ${String(n).padStart(2)} ${fault ? 'FAULT' : carried ? 'moved' : seen ? 'good ' : 'UNSEEN'} works ${works}/${tried}  drop ${b ? (b.p.y - l.to.y).toFixed(0) : '?'} m, ${b ? Math.hypot(l.to.x - b.p.x, l.to.z - b.p.z).toFixed(0) : '?'} m out, up to ${back.toFixed(1)} m back  brink ${b ? [b.p.x, b.p.y, b.p.z].map(v => v.toFixed(1)) : 'none'}${past > 0.01 ? `  BRINK ${past.toFixed(2)} m outside its zone` : ''}  ${[...why].map(([k, v]) => `${k} x${v}`).join('; ')}${hit.size ? `  [${[...hit].slice(0, 5)}]` : ''}`);
   });
 }
 console.log(bad ? `${bad} leaps to look at` : 'every leap works from wherever it can be asked for'); process.exit(bad ? 1 : 0);

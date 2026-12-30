@@ -1,0 +1,7 @@
+{
+ "sources": [
+  { "title": "Virgil, his living face, hair and laurel", "author": "Inferno", "url": "tools/assets/face.py", "licence": "ours" },
+  { "title": "GNM Head v4 (the mesh of his head and the shapes that move it, reshaped)", "author": "Google", "url": "https://github.com/google/GNM", "licence": "Apache-2.0" }
+ ],
+ "changes": "The head is the GNM mesh fitted to our own pictures (Qwen-Image and FLUX.2 klein, both Apache-2.0) and painted from them. Shut lids are painted, and hair, lashes, brows and laurel grown, by our own code."
+}

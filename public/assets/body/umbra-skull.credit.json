@@ -1,17 +1,11 @@
 {
  "sources": [
   {
-   "title": "Skeleton Lord",
-   "author": "DJMaesen (bumstrum)",
-   "url": "https://sketchfab.com/3d-models/skeleton-lord-a3f7b44275cf4c489ad62c535268ac16",
-   "licence": "CC-BY-4.0"
-  },
-  {
-   "title": "Skull",
-   "author": "soidev",
-   "url": "https://sketchfab.com/3d-models/skull-a1c936d72a9f4fa0ac15033339bd6efe",
-   "licence": "CC-BY-4.0"
+   "title": "Dead men of the wood",
+   "author": "Inferno",
+   "url": "tools/assets/grown.py",
+   "licence": "ours"
   }
  ],
- "changes": "Armour and cloth under a skull, given rust, ash, mud and rot, simplified, repacked and bound to our skeleton."
+ "changes": "Drawn from our own words with Z-Image-Turbo (Apache-2.0), made into a figure with TRELLIS.2 (MIT), then closed, thinned, worn and bound to our skeleton by our own code."
 }

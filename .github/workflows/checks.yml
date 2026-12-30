@@ -12,10 +12,10 @@ concurrency:
 env:
   PLAYWRIGHT: "1.63.0"
 jobs:
-  check:
-    name: Types, tests and build
+  types:
+    name: Types and build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     outputs:
       levels: ${{ steps.levels.outputs.levels }}
     steps:
@@ -32,20 +32,45 @@ jobs:
         run: |
           if [ -n "$BASE" ]; then git diff --name-only --no-renames "$BASE...HEAD" > /tmp/changed; else echo package.json > /tmp/changed; fi
           levels=$(node tools/lab/affected.ts < /tmp/changed); echo "levels=$levels" | tee -a "$GITHUB_OUTPUT"
-      - run: npm run check
+      - run: npm run typecheck
       - run: npm run build
         if: ${{ !cancelled() }}
+  # All of `npm test`, shared out over three machines by tests/share.ts. Every file runs on exactly one of them.
+  tests:
+    name: Tests ${{ matrix.share }} of 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test -- --shard=${{ matrix.share }}/3
+  # One word for all of it, under the name that people and pull requests know.
+  check:
+    name: Types, tests and build
+    needs: [types, tests]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: '[ "${{ needs.types.result }}" = success ] && [ "${{ needs.tests.result }}" = success ]'
   play:
     name: Play ${{ matrix.level }}
-    needs: check
+    needs: [types, tests]
     # Runs even when a test failed: a broken level is when the report is most useful.
-    if: ${{ !cancelled() && needs.check.outputs.levels != '' && needs.check.outputs.levels != '[]' }}
+    if: ${{ !cancelled() && needs.types.outputs.levels != '' && needs.types.outputs.levels != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        level: ${{ fromJSON(needs.check.outputs.levels) }}
+        level: ${{ fromJSON(needs.types.outputs.levels) }}
     env:
       LEVEL: ${{ matrix.level }}
     steps:
@@ -73,12 +98,12 @@ jobs:
         with: { name: "lab-${{ matrix.level }}", path: "shots/lab/*.*", retention-days: 7, if-no-files-found: ignore }
   report:
     name: Playtest report
-    needs: [check, play]
+    needs: [types, play]
     if: ${{ !cancelled() && needs.play.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      LEVELS: ${{ needs.check.outputs.levels }}
+      LEVELS: ${{ needs.types.outputs.levels }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

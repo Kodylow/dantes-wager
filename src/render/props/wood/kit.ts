@@ -32,6 +32,16 @@ function rise(b: ArrayBuffer) {
   for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const a = c / (C - 1) * 2 - 1, x = 400 * (0.45 * a + 0.55 * a ** 3), z = -150 + 480 * (r / (R - 1)) ** 1.35; p.push(x, v.getUint16(8 + (r * C + c) * 2, true) / 65535 * top, z); t.push((x + 400) / 800, 1 - (z + 150) / 480); if (r && c) { const q = r * C + c; i.push(q - C - 1, q - 1, q, q - C - 1, q, q - C); } }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(t), 2)); g.setIndex(i); g.computeVertexNormals(); return g;
 }
+/** The land round the wood, the same colours: ridges measured in New Zealand, each in the shade of those that stand before it. */
+export const RIDGES = texture(one([20, 128, 90, 255]));
+/** A ring of it in `n` pieces, so that only what is looked at is drawn. Made by tools/places/ridges.py: rows go outwards, columns round from -z towards +x. */
+function ring(b: ArrayBuffer, n: number) {
+  const v = new DataView(b), C = v.getUint16(0, true), R = v.getUint16(2, true), top = v.getFloat32(4, true), W = C / n;
+  return Array.from({ length: n }, (_, k) => {
+    const p: number[] = [], t: number[] = [], i: number[] = []; for (let r = 0; r < R; r++) for (let c = 0; c <= W; c++) { const q = k * W + c, a = q / C * Math.PI * 2, d = 300 + 155 * r / (R - 1); p.push(Math.sin(a) * d, v.getUint16(8 + (r * (C + 1) + q) * 2, true) / 65535 * top * d, -Math.cos(a) * d); t.push(q / C, r / (R - 1)); if (r && c) { const o = r * (W + 1) + c; i.push(o - W - 2, o, o - 1, o - W - 2, o - W - 1, o); } }
+    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(t), 2)); g.setIndex(i); g.computeBoundingSphere(); return g;
+  });
+}
 interface Kit { shapes: Map<string, BufferGeometry> }
 let asked: Promise<Kit> | null = null;
 export function loadKit(): Promise<Kit> {
@@ -50,6 +60,7 @@ export function loadKit(): Promise<Kit> {
     }, e => console.error('what lies on the floor of the wood could not be fetched', e)));
     for (const f of FIGURES) jobs.push(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${DIR}${f}.glb`).then(g => { g.scene.updateMatrixWorld(true); g.scene.traverse(o => { const m = o as Mesh; if (m.isMesh) shapes.set((m.geometry.name || m.name || m.parent!.name).replace(/\./g, ''), plain(m)); }); }, e => console.error(`${f} could not be fetched`, e)));
     jobs.push((async () => { try { const [b, t] = await Promise.all([fetch(`${DIR}mountain.bin`).then(r => r.arrayBuffer()), get(`${DIR}mountain.webp`, false, true)]); shapes.set('mountain', rise(b)); MOUNT.value = t; } catch (e) { console.error('the mountain could not be fetched', e); } })());
+    jobs.push((async () => { try { const [b, t] = await Promise.all([fetch(`${DIR}ridges.bin`).then(r => r.arrayBuffer()), get(`${DIR}ridges.webp`, false, true)]); ring(b, 6).forEach((g, i) => shapes.set(`ridge${i}`, g)); t.wrapS = RepeatWrapping; RIDGES.value = t; } catch (e) { console.error('the ridges could not be fetched', e); } })());
     jobs.push(new GLTFLoader().loadAsync(`${DIR}beatrice.glb`).then(g => { g.scene.traverse(o => { const m = o as Mesh; if (m.isMesh) shapes.set('lady', m.geometry); }); }, e => console.error('Beatrice could not be fetched', e)));
     await Promise.all(jobs);
     // A giant that stands on a sculpted foot gives up its own.
@@ -79,9 +90,9 @@ const around = (W: N, k: N = float(2.4)) => pmremTexture(mirror.texture, W, floa
 const patch = (at: number, scale: number, oct = 3) => mx_fractal_noise_float(vec3(pw.xz.mul(scale).add(at), at * 0.37), oct);
 /** Moss over whatever lies open to the sky: colour, relief and roughness, and how much of it there is. */
 export const mossOn = (nw: N, amount: N, grain: N) => { const m = pic('moss'), p = pw.xz.div(0.9), c = m.c.sample(p), n = m.n.sample(p), k = smoothstep(0.6, 0.92, nw.y.mul(0.55).add(amount).add(grain.mul(0.35)).add(c.a.mul(0.25))); return { c: c.rgb.mul(MOSS), n: slopes(n, 1.2), k }; };
-/** With the low sun behind the lens, what gets past the trees of the other side falls on this one in long gold patches. The great light's shadow has no gaps small enough for that, so they are let in here, and only south of the clearing. */
+/** With the low sun behind the lens, what gets past the trees of the other side falls on this one in long gold patches. The great light's shadow has no gaps small enough for that, so they are let in here, round the clearing and never in it. */
 const gilt = () => smoothstep(-0.1, 0.2, mx_noise_float(pw.mul(vec3(0.42, 0.15, 0.14))));
-const beyond = () => smoothstep(11, 19, pw.z).mul(AIRY.seen);
+const beyond = () => max(smoothstep(11, 19, pw.z), smoothstep(13, 20, T.abs(pw.x)).mul(smoothstep(-70, -40, pw.z)).mul(0.75)).mul(AIRY.seen);
 function gilded<M extends MeshStandardNodeMaterial>(m: M, k = 2.2): M { m.receivedShadowNode = Fn(([s]: N) => max(s, gilt().mul(beyond()).mul(k))) as never; return m; }
 /** Bark: the shared scan, its grain following each limb, darker where rain runs and green where it lies. `kit`: vertex colour is baked shadow; otherwise it is a tone. */
 function barked(kit: boolean) {
@@ -164,7 +175,7 @@ const crown = (() => {
 /** Whole bare trees as pictures, for those nobody comes near. They turn to the eye. */
 const card = (name: string, foot: number, tone = 1) => {
   const m = new MeshBasicNodeMaterial({ side: DoubleSide }), t = pic(name).c.sample(uv()), E = normalize(cameraPosition.sub(pw)), up = uv().y.mul(foot).fract();
-  m.colorNode = t.rgb.mul(around(normalize(E.add(vec3(0, 0.4, 0)))).mul(mix(vec3(1.6), vec3(2.4, 3.1, 4.1), beyond())).add(LIT.mul(max(dot(E, KEY), 0).mul(gilt().pow(3).mul(2.2).add(0.06)).add(0.03)))).mul(up.mul(0.5).add(0.6).mul(tone)).mul(mx_noise_float(pw.xz.mul(0.09)).mul(0.5).add(1)); m.opacityNode = t.a; m.alphaTest = 0.48; return m;
+  m.colorNode = t.rgb.mul(around(normalize(E.add(vec3(0, 0.4, 0)))).mul(mix(vec3(1.6), vec3(2.4, 3.1, 4.1), beyond())).add(LIT.mul(max(dot(E, KEY).mul(0.75).add(0.25), 0).mul(gilt().pow(3).mul(2.2).add(0.06)).add(0.03)))).mul(up.mul(0.5).add(0.6).mul(tone)).mul(mx_noise_float(pw.xz.mul(0.09)).mul(0.5).add(1)); m.opacityNode = t.a; m.alphaTest = 0.48; return m;
 };
 /** Each picture on its sheet, a metre high (brambles: two wide), foot at the origin. */
 export const bares = () => ([['bare', 0, 0.5, 0.5, 0.5], ['bare', 0.5, 0.5, 0.5, 0.5], ['bare', 0, 0, 0.5, 0.5], ['bare', 0.5, 0, 0.5, 0.5], ...[0, 1, 2, 3].map(i => ['edge-b', i % 2 / 2, i < 2 ? 0.75 : 0.5, 0.5, 0.25] as const), ...[0, 1, 2, 3].map(i => ['edge-p', i / 4, 0, 0.25, 0.5] as const)] as const).map(([n, x, y, w, h], i) => { const g = new BufferGeometry(), e = w / h / 2; g.setAttribute('position', new BufferAttribute(new Float32Array([-e, 0, 0, e, 0, 0, e, 1, 0, -e, 1, 0]), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array([x + 0.002, y + 0.002, x + w - 0.002, y + 0.002, x + w - 0.002, y + h - 0.002, x + 0.002, y + h - 0.002]), 2)); g.setIndex([0, 1, 2, 0, 2, 3]); return [`${n}${i % 4}`, g] as const; });
@@ -221,7 +232,7 @@ export function rounded(g: BufferGeometry, k = 0.75) {
 /** One plant: where it stands, how large, which way. */
 export interface Plant { /** Stands bare. */ bare?: boolean; x: number; y: number; z: number; s: number; yaw: number; tilt?: number; roll?: number; /** Drawn out taller than it is, so many times. */ tall?: number }
 /** How far each thing is drawn, in metres, and whether it throws a shadow. */
-interface Sort { near: string; far?: string; swap?: number; dim?: string; fade?: number; reach: number; shade?: 'self' | 'far'; /** So small and so many that what lies behind the eye is never drawn. */ low?: boolean; /** The lesser it is, the sooner it is drawn simply, and not at all. `swap` and `reach` are for one a metre across. */ bySize?: boolean; /** A picture: turned to the eye. */ face?: boolean }
+interface Sort { near: string; far?: string; swap?: number; dim?: string; fade?: number; reach: number; shade?: 'self' | 'near' | 'far'; /** So small and so many that what lies behind the eye is never drawn. */ low?: boolean; /** The lesser it is, the sooner it is drawn simply, and not at all. `swap` and `reach` are for one a metre across. */ bySize?: boolean; /** A great carved thing: it keeps its shape however many fight before it. */ steady?: boolean; /** A picture: turned to the eye. */ face?: boolean }
 const dir = new Vector3(), flat = new Vector2();
 /** Many of one thing. Only those in front of the eye and near enough are drawn, the near ones in full. */
 class Bed {
@@ -229,15 +240,15 @@ class Bed {
   private list: Plant[]; private sort: Sort;
   constructor(root: Group, list: Plant[], sort: Sort, shapes: Map<string, BufferGeometry>, leaves?: BufferGeometry, gaps?: BufferGeometry) {
     this.list = list; this.sort = sort; const mat = MATTER.find(q => q[0].test(sort.near))![1], make = (n: string, m: Material, cast: boolean, most = list.length) => { const g = shapes.get(n); if (!g) throw new Error(`no ${n} in the kit`); return this.mesh(root, g, m, cast, most); };
-    this.near = make(sort.near, mat, sort.shade === 'self'); if (sort.far) this.far = make(sort.far, mat, false); if (sort.dim) this.dim = make(sort.dim, mat, false); if (sort.shade === 'far') this.dark = make(sort.far!, ghost, true); if (leaves) this.tops = this.mesh(root, leaves, crown, false, list.length); if (gaps) this.roof = this.mesh(root, gaps, crownGhost, true, list.length);
+    this.near = make(sort.near, mat, sort.shade === 'self'); if (sort.far) this.far = make(sort.far, mat, false); if (sort.dim) this.dim = make(sort.dim, mat, false); if (sort.shade === 'far' || sort.shade === 'near') this.dark = make(sort.shade === 'near' ? sort.near : sort.far!, ghost, true); if (leaves) this.tops = this.mesh(root, leaves, crown, false, list.length); if (gaps) this.roof = this.mesh(root, gaps, crownGhost, true, list.length);
     this.at = list.map(p => new Matrix4().makeRotationFromEuler(new Euler(p.tilt ?? 0, p.yaw, p.roll ?? 0, 'YXZ')).scale(dir.set(p.s, p.s * (p.tall ?? 1), p.s)).setPosition(p.x, p.y, p.z));
   }
   private mesh(root: Group, g: BufferGeometry, m: Material, cast: boolean, most: number) { const o = new InstancedMesh(g, m, Math.max(1, most)); o.instanceMatrix.setUsage(DynamicDrawUsage); o.count = 0; o.frustumCulled = false; o.castShadow = cast; o.receiveShadow = !cast || m !== ghost && m !== crownGhost; root.add(o); return o; }
   /** Shares the list out by distance and by whether the eye could see it. */
   share(x: number, z: number, look: Vector2, cos: number, far: number, near: number) {
-    const { sort } = this, /* What shuts the view, the far wood, stays however much is fought before it: it costs next to nothing, and to see it go is worse. */ reach = sort.reach * (sort.face || sort.dim ? 1 : near), swap = (sort.swap ?? 999) * near, fade = (sort.fade ?? 999) * near, most = Math.min(reach, far); let a = 0, b = 0, c = 0, d = 0, e = 0, f = 0;
+    const { sort } = this, /* What shuts the view, the far wood, stays however much is fought before it: it costs next to nothing, and to see it go is worse. */ reach = sort.reach * (sort.face || sort.dim ? 1 : near), swap = (sort.swap ?? 999) * (sort.steady ? 1 : near), fade = (sort.fade ?? 999) * near, most = Math.min(reach, far); let a = 0, b = 0, c = 0, d = 0, e = 0, f = 0;
     for (let i = 0; i < this.list.length; i++) {
-      const p = this.list[i], dx = p.x - x, dz = p.z - z, l = Math.hypot(dx, dz); if (l > most || sort.bySize && l > 7 + 60 * p.s) continue; const seen = l < (sort.low ? 2.5 : 14) || dx * look.x + dz * look.y > l * cos - (sort.low ? 1.5 : 9);
+      const p = this.list[i], dx = p.x - x, dz = p.z - z, l = Math.hypot(dx, dz); if (l > most || sort.bySize && l > 7 + 60 * p.s) continue; /* What throws no shadow and stands no higher than a man is wanted only where the eye can meet it. */ const small = !sort.shade && !sort.face && !this.tops && sort.reach <= 45 && !p.tall, seen = l < (sort.low ? 2.5 : small ? 3 + 2 * p.s : 14) || dx * look.x + dz * look.y > l * cos - (sort.low ? 1.5 : small ? 2 + 1.5 * p.s : 9);
       if (this.dark && l < 34 * near) { this.dark.setMatrixAt(c++, this.at[i]); if (this.roof && !p.bare) this.roof.setMatrixAt(f++, this.at[i]); } if (this.tops && !p.bare && (seen || l < 30)) this.tops.setMatrixAt(d++, this.at[i]); if (!seen) continue; if (sort.face) this.at[i].makeRotationY(Math.atan2(-dx, -dz)).scale(dir.set(i % 2 ? p.s : -p.s, p.s, p.s)).setPosition(p.x, p.y, p.z); if (l < (sort.bySize ? Math.min(swap, 1.6 + swap * p.s) : swap) || !this.far) this.near.setMatrixAt(a++, this.at[i]); else if (l < fade || !this.dim) this.far.setMatrixAt(b++, this.at[i]); else this.dim.setMatrixAt(e++, this.at[i]);
     }
     for (const [o, n] of [[this.near, a], [this.far, b], [this.dim, e], [this.dark, c], [this.roof, f], [this.tops, d]] as const) if (o) { o.count = n; o.visible = n > 0; o.instanceMatrix.needsUpdate = true; }
@@ -272,10 +283,10 @@ export function sprays(rand: () => number, count: number, H = 30) {
 
 // ---- air ----
 /** Colour of the far air along a level direction. The sky meets the ground in this. */
-export const airColour = (d: N): N => { /* Mist throws light on, not back: it is brightest towards the sun itself. */ const s = T.vec2(AIRY.sun.x, AIRY.sun.z).normalize(), az = max(mix(d.z.negate(), dot(T.vec2(d.x, d.z), s), AIRY.seen.mul(0.75)), 0), k = pow(az, 11).add(pow(max(dot(d, AIRY.sun), 0), 40).mul(AIRY.seen).mul(0.9)).mul(AIRY.dawn).mul(smoothstep(-0.25, 0.12, d.y)); return mix(AIRY.cold.mul(pow(az, 2).mul(0.7).add(0.65).add(AIRY.seen.mul(0.6))), AIRY.warm, clamp(k, 0, 1)); };
+export const airColour = (d: N): N => { /* Mist throws light on, not back: it is brightest towards the sun itself. */ const s = T.vec2(AIRY.sun.x, AIRY.sun.z).normalize(), az = max(mix(d.z.negate(), dot(T.vec2(d.x, d.z), s), AIRY.seen.mul(0.75)), 0), k = pow(az, 11).add(pow(max(dot(d, AIRY.sun), 0), 40).mul(AIRY.seen).mul(0.9)).mul(AIRY.dawn).mul(smoothstep(-0.25, 0.12, d.y)); return mix(AIRY.cold.mul(pow(az, 2).mul(0.7).add(0.65).add(AIRY.seen.mul(float(0.95).sub(pow(az, 2).mul(0.35))))), AIRY.warm, clamp(k, 0, 1)); };
 export const airNode = () => {
   const v = pw.sub(cameraPosition), l = v.length().max(0.01), d = v.div(l), H = float(2.6), y0 = clamp(cameraPosition.y.sub(AIRY.floor).div(H), 0, 9), y1 = clamp(pw.y.sub(AIRY.floor).div(H), 0, 9), dy = y1.sub(y0), e0 = exp(y0.negate()), e1 = exp(y1.negate());
   // Mist that lies: the exact sum of its thickness along the line of sight, heaped and torn by slow noise.
   const sum = mix(e0, e0.sub(e1).div(dy.abs().max(0.02).mul(dy.sign().add(0.001).sign())), smoothstep(0.02, 0.05, dy.abs())), heap = mx_fractal_noise_float(vec3(pw.x.mul(0.055).add(time.mul(0.02)), pw.y.mul(0.16), pw.z.mul(0.055).add(time.mul(0.012))), 2).mul(1.1).add(1).clamp(0.15, 2);
-  /* Never quite whole: what stands far off stays a shade darker than the air, as trees in mist do, and does not become a hole cut in the hill. */ return T.fog(airColour(d), float(0.9).mul(float(1).sub(exp(l.mul(AIRY.thin).mul(/* thin on the fighters, thick behind them, so that the trees stand one behind the other and not as one wall */ smoothstep(14, 60, l).mul(AIRY.seen).mul(2.2).add(1)).add(/* pale air between the first row of trees south of the clearing and the next, or they are one black wall */ smoothstep(25, 37, pw.z).mul(smoothstep(24, 12, cameraPosition.z)).mul(AIRY.seen).mul(0.42)).add(l.mul(AIRY.low).mul(sum).mul(heap).mul(smoothstep(2, 22, l))).negate()))));
+  /* Never quite whole: what stands far off stays a shade darker than the air, as trees in mist do, and does not become a hole cut in the hill. */ return T.fog(airColour(d), float(0.9).mul(float(1).sub(exp(l.mul(AIRY.thin).mul(/* thin on the fighters, thick behind them, so that the trees stand one behind the other and not as one wall */ smoothstep(14, 60, l).mul(AIRY.seen).mul(2.2).add(1)).add(/* pale air between the first row of trees south of the clearing and the next, or they are one black wall */ smoothstep(25, 37, pw.z).mul(smoothstep(24, 12, cameraPosition.z)).mul(AIRY.seen).mul(0.42)).add(smoothstep(17, 32, T.abs(pw.x)).mul(smoothstep(20, 13, T.abs(cameraPosition.x))).mul(AIRY.seen).mul(0.3)).add(l.mul(AIRY.low).mul(sum).mul(heap).mul(smoothstep(2, 22, l))).negate()))));
 };
