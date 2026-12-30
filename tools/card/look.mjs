@@ -1,12 +1,21 @@
 /** node tools/card/look.mjs <out> [level ...]: every level on a real graphics card, as a player sees it: three fights a level, a picture just before and just after the first blood, and two scenes. One sheet a level, and whatever the card refused.
  *  What passes the software renderer can still be refused by a card, and is then simply not drawn: run this before a build goes to anyone.
+ *  With `scenes` before the levels, every scene of each instead: three moments a scene, and a complaint about any that is black.
  *  LIMIT=20m bash tools/card/run.sh look node tools/card/look.mjs shots/look */
 import { mkdirSync, writeFileSync } from 'node:fs'; import { spawnSync } from 'node:child_process'; import { openGame } from '../lab/page.mjs';
-const [out = 'shots/look', ...asked] = process.argv.slice(2), levels = asked.length ? asked : ['wood', 'gate', 'limbo', 'lust', 'gluttony', 'avarice', 'styx', 'heresy', 'violence', 'malebolge', 'cocytus', 'dis']; mkdirSync(out, { recursive: true });
+const args = process.argv.slice(2), scenes = args.includes('scenes'), [out = 'shots/look', ...asked] = args.filter(a => a !== 'scenes'), levels = asked.length ? asked : ['wood', 'gate', 'limbo', 'lust', 'gluttony', 'avarice', 'styx', 'heresy', 'violence', 'malebolge', 'cocytus', 'dis']; mkdirSync(out, { recursive: true });
 const { page, errors, load, close } = await openGame({ port: 5391, width: 1280 }); page.setDefaultTimeout(400000); let bad = 0;
 for (const level of levels) {
   if (!await load(level)) { bad++; console.log(level, 'did not start', errors.splice(0).join('\n')); continue; }
   await page.waitForFunction(() => { const g = window.__g; g.paused = true; g.frame(1 / 60); return !g.stage.loading; }, null, { polling: 300 });
+  if (scenes) {
+    const names = await page.evaluate(async level => { const { SCENES } = await import('/src/story/index.ts'); return Object.keys(SCENES).filter(k => k.startsWith(level + '.') || k.startsWith(level + '-')).map(k => [k, SCENES[k].shots.length]); }, level), dark = []; let k = 0;
+    for (const [id, n] of names) for (const i of [...new Set([0, n >> 1, n - 1])]) {
+      const [url, light] = await page.evaluate(async ([id, i]) => { const g = window.__g; for (let k = 0; k < 24; k++) { g.showShot(id, i, 0.6); g.paused = false; g.frame(1 / 30); g.paused = true; } const url = g.r.domElement.toDataURL('image/jpeg', 0.85), m = new Image(); m.src = url; await m.decode(); const c = document.createElement('canvas'); c.width = 64; c.height = 36; const x = c.getContext('2d'); x.drawImage(m, 0, 0, 64, 36); const d = x.getImageData(0, 0, 64, 36).data; let most = 0; for (let j = 0; j < d.length; j += 4) most = Math.max(most, d[j] + d[j + 1] + d[j + 2]); return [url, most / 3]; }, [id, i]);
+      writeFileSync(`${out}/${level}-${String(k++).padStart(3, '0')}.jpg`, Buffer.from(url.split(',')[1], 'base64')); if (light < 12) dark.push(`${id}:${i} (${light.toFixed(0)})`); }
+    spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', `${out}/${level}-%03d.jpg`, '-vf', `scale=320:-1,tile=6x${Math.ceil(k / 6)}`, '-frames:v', '1', `${out}/sheet-${level}.jpg`]);
+    const e = [...new Set(errors.splice(0))]; if (e.length) bad++; console.log(`${level}: ${names.length} scenes, ${k} moments; dark: ${dark.join(', ') || 'none'}${e.length ? `\nREFUSED ${e.length}\n${e.slice(0, 4).join('\n').slice(0, 1500)}` : ', nothing refused'}`); continue;
+  }
   await page.evaluate(async () => { const g = window.__g, s = g.sim, { Bot, EXPERT } = await import('/src/bot/bot.ts'), bot = new Bot(s, EXPERT, 1), step = s.step.bind(s), n = s.level.route.length; await g.legion?.coming; s.step = () => step(bot.think());
     const live = k => { for (; k > 0; k--) { g.paused = false; g.frame(1 / 30); g.paused = true; } };
     const shot = () => g.r.domElement.toDataURL('image/jpeg', 0.88);
