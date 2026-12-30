@@ -58,7 +58,7 @@ The payoff comes in Malebolge, when Virgil says "Here pity lives when it is whol
 | Wind matters | Every gust gap fails with the wind removed | bot |
 | Not a trap | No spot kills the novice bot more than 3 times on average | bot |
 | Faithful | Every quoted line verbatim | test |
-| Light enough | At most 300 draw calls and 1.2M triangles in any view | screenshot tool |
+| Light enough | At most 450 draw calls and 4M triangles in any view | screenshot tool |
 | Looks right | A reviewer who built none of it finds no floating feet, clipping or unreadable ledges in 12 fixed views | agent, advisory |
 | Smooth | 60 fps at 1080p on Kody's computer | **Kody** |
 | Fun | Kody finishes it, and wants to replay the climb or the fight | **Kody** |

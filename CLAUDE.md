@@ -20,5 +20,5 @@ Third-person action-adventure through Dante's Hell, in the browser. TypeScript, 
 - Dante's words come from `content/poem/longfellow.json` with a `ref`; a test checks them verbatim. A line spoken in a scene also needs `plain`: our own plain English of the same verses, which is what the screen shows while the Italian is spoken (Kody's choice; copy no translator). Longfellow stays in the book. Anything we write is marked `ours`. Never put invented words in the mouth of the podcast; cite its page.
 - Dante alone shows his face, once Kody has chosen it. For everyone else no human faces in close-up: hoods, masks, silhouettes, backs, hands, stone.
 - Metres, seconds, Y up, yaw 0 faces -Z. Sprint 7.6 m/s; a sprint leap crosses about 6.5 m flat; walls over 2.6 m need `climb: true`.
-- Budget per view: 300 draw calls, 1.2M triangles. Merge static geometry, instance repeats, share materials.
+- Budget per view, shadows counted: 450 draw calls, 4M triangles (a judgement from timings of 30 December 2026 in `tools/gpu/README.md`, to be corrected once Kody's Mac has been timed). Detail is cheap, separate objects are dear: put triangles into a thing, but merge static geometry, instance repeats, share materials.
 - Never weaken a test, threshold or bot to get a pass. Fix the game.

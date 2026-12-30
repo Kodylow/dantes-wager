@@ -79,9 +79,9 @@ export const placeOf = (c: Cast, u: number): V3 => { let p = c.to ? mixV(c.p, c.
 export const walks = (c: Cast) => !!c.to || !!c.then?.some(a => a.to);
 /** What he is doing at `u`. */
 export function doing(c: Cast, u: number) {
-  let pose: Pose = c.pose ?? 'stand', yaw = c.yaw, eyes: string | V3 | null | undefined = c.eyes, hand: V3 | null | undefined = c.hand;
-  for (const a of c.then ?? []) { if (u < a.at) break; if (a.pose) pose = a.pose; if (a.eyes !== undefined) eyes = a.eyes; if (a.hand !== undefined) hand = a.hand && hand && a.by !== undefined ? mixV(hand, a.hand, pace((u - a.at) / (a.by - a.at), 0.4)) : a.hand; if (a.yaw !== undefined) yaw = a.yaw; else if (a.to) { const p = placeOf(c, a.at); if (Math.hypot(a.to.x - p.x, a.to.z - p.z) > 0.3) yaw = Math.atan2(p.x - a.to.x, p.z - a.to.z); } }
-  return { pose, yaw, eyes, hand };
+  let pose: Pose = c.pose ?? 'stand', yaw = c.yaw, eyes: string | V3 | null | undefined = c.eyes, hand: V3 | null | undefined = c.hand, mood = c.mood;
+  for (const a of c.then ?? []) { if (u < a.at) break; if (a.pose) pose = a.pose; if (a.eyes !== undefined) eyes = a.eyes; if (a.hand !== undefined) hand = a.hand && hand && a.by !== undefined ? mixV(hand, a.hand, pace((u - a.at) / (a.by - a.at), 0.4)) : a.hand; if (a.mood) mood = a.mood; if (a.yaw !== undefined) yaw = a.yaw; else if (a.to) { const p = placeOf(c, a.at); if (Math.hypot(a.to.x - p.x, a.to.z - p.z) > 0.3) yaw = Math.atan2(p.x - a.to.x, p.z - a.to.z); } }
+  return { pose, yaw, eyes, hand, mood };
 }
 /** The point somebody looks at: another's eyes, or the place itself. */
 export function sight(s: Shot, eyes: string | V3 | null | undefined, u: number): V3 | null { if (!eyes) return null; if (typeof eyes !== 'string') return eyes; const c = s.cast?.find(q => same(q.who, eyes)); if (!c) return null; const p = placeOf(c, u); return { x: p.x, y: p.y + (headOf({ ...c, pose: doing(c, u).pose }) ?? 0.5), z: p.z }; }

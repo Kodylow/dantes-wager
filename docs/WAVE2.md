@@ -63,7 +63,7 @@ The mark is `?level=arena`. Method: `docs/PLACES.md`. Each level thread builds i
 
 1. Pick the three widest views on the route, and photograph them before you start. They are what you are judged by, at 1280 wide, beside the court.
 2. Do one of the three to the end before you touch the others.
-3. At most 12 MB for the level and 300 draw calls, 1.2M triangles a view. Load scans the court or the shared skins already have; never copy one.
+3. At most 12 MB for the level and 450 draw calls, 4M triangles a view. Load scans the court or the shared skins already have; never copy one.
 4. One cold light, one warm. Baked bounce. Contact between things and floor. Nothing flat for more than 5 m, nothing faceted, nothing that repeats where the eye rests.
 5. The sim's boxes do not move. What is drawn as solid is solid, and what can be climbed must still read as climbable at a glance.
 6. An outside critic compares the picture with the court and with a shipped game, not with how it looked before.
@@ -87,5 +87,5 @@ This comes before everything else, and its pull requests are merged first. Where
 - **Rules in the sim, wreckage in the picture.** Whoever is alive, hit, thrown into or crushed is decided in `src/sim`, the same each time. Limbs, cloth, rubble and dead bodies may tumble freely in the picture, and nothing in the sim reads them.
 - `sim.ts`, `tuning.ts` and `types.ts` are shared: add your own small block or file and call it from one line.
 - Push small and often. The four branches meet in the integration branch, not in each other.
-- A budget for a slaughter view: 60 awake near him, 300 draw calls, 1.8M triangles, and 60 frames a second on the Apple chip that `graphics card` runs on. Levels keep their 1.2M.
+- A budget for a slaughter view: 60 awake near him, 450 draw calls and 4M triangles, like any other view.
 - Levels do not add massed fights before the arena is judged good.

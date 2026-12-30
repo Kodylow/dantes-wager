@@ -13,7 +13,7 @@ if (await load(level)) {
       const back = view === 'back' ? 8 : 0.35; let d = back; const at = q => ({ x: b.p.x - b.dir.x * q, z: b.p.z - b.dir.z * q }); while (d > 1) { const q = at(d), y = s.world.ground(q.x, q.z, b.p.y + 1.5); if (y && Math.abs(y.y - b.p.y) < 1.2 && !s.world.blocked(q.x, y.y + 0.05, q.z, 0.35, 1.7)) break; d -= 0.5; }
       const q = at(d), y = s.world.ground(q.x, q.z, b.p.y + 1.5)?.y ?? b.p.y; Object.assign(P, { state: 'ground', t: 1, move: null, dive: null, yaw, vel: { x: 0, y: 0, z: 0 } }); P.p = { x: q.x, y, z: q.z };
       const still = { ...(await import('/src/sim/types.ts')).NO_INPUT }, draw = async (k, dt = 1 / 15) => { for (let i = 0; i < k; i++) { g.frame(dt); await new Promise(requestAnimationFrame); } };
-      g.paused = false; let inp = still; g.bot = { think: () => inp }; g.rail.snap(P.p, yaw); await draw(3);
+      g.paused = false; let inp = still; g.bot = { think: () => { if (s.cutscene) s.endCutscene(); return inp; } }; g.rail.snap(P.p, yaw); await draw(3);
       if (view === 'fall' || view === 'after') { inp = { ...still, mx: b.dir.x, mz: b.dir.z, jump: true }; await draw(2); inp = still; let k = 0; while (P.state !== 'dive' && k++ < 120) await draw(1); const m = P.move; while (P.state === 'dive' && !(view === 'fall' && P.t > m.dur * 0.6)) await draw(1); if (view === 'after') await draw(4); return `${P.state} ${[P.p.x, P.p.y, P.p.z].map(v => v.toFixed(1))}`; }
       await draw(view === 'brink' ? 24 : 5); return `${d.toFixed(1)} m back, ${P.state} ${JSON.stringify(g.info()).slice(0, 160)}`;
     }, [n, view]);
