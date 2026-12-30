@@ -26,7 +26,7 @@ export class Bot {
   /** The route point on the way to which he last died, and until when he is going round something. */
   private cost = -1; private died = -9; private round = 0;
   /** How long he has pushed at a wall he can neither climb nor jump, and the route point it stands before. Kills near by do not hide it, as they do `stuck`. */
-  private pushed = 0; private walled = -1; private was = { x: 0, z: 0 };
+  private pushed = 0; private about = 1; private walled = -1; private was = { x: 0, z: 0 };
   /** A jump judged by hand is held to the top, as a person would who wants all of it. */
   think(): Input { const inp = this.decide(), P = this.sim.player; if (P.state === 'air' && P.air.hand && P.vel.y > 0) inp.jump = true; return inp; }
   private decide(): Input {
@@ -126,8 +126,8 @@ export class Bot {
     this.footing(inp);
     if (wp.mode === 'run' && wp.past) { // only through a fight that has thrown him off his way: elsewhere a wall may be a door about to open
       const f = s.world.face(P.p, dx / d, dz / d, 1.4)?.s, wall = !!f && !f.climb && f.c.y + f.h.y > P.p.y + 2.6 && d > 1.5; this.pushed = wall && Math.hypot(P.p.x - this.was.x, P.p.z - this.was.z) < 0.02 ? this.pushed + 1 : wall ? this.pushed : 0; this.was = { x: P.p.x, z: P.p.z };
-      if (this.pushed > 90) this.walled = this.i;
-      if (this.walled === this.i && P.state === 'ground') { if (wall) this.round = this.n + 20; if (this.n < this.round) { inp.mx = -dz / d; inp.mz = dx / d; inp.jump = false; } }
+      if (this.pushed > 90) { if (this.walled === this.i) this.about = -this.about; /* that way round led into a corner */ this.walled = this.i; this.pushed = 0; }
+      if (this.walled === this.i && P.state === 'ground') { if (wall) this.round = this.n + 20; if (this.n < this.round) { inp.mx = -dz / d * this.about; inp.mz = dx / d * this.about; inp.jump = false; } }
     }
     if (P.state === 'ground' && this.scorched(inp.mx, inp.mz)) this.hold(inp);
     if (P.state === 'ground') this.dodgeWeights(inp);

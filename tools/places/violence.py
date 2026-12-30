@@ -1,15 +1,15 @@
 """Builds the places of the seventh circle, the burning sand (Inferno 14-16) and the river of blood (12), from the sim's own boxes and CC0 scans (Poly Haven), and bakes its light.
-Run: node tools/places/boxes.ts violence > boxes.json; python3 -I tools/places/violence.py <sources> <out> <render|bake> <boxes.json> <samples> <sand|river>
+Run: node tools/places/boxes.ts violence > boxes.json; python3 -I tools/places/violence.py <sources> <out> <render|bake> <boxes.json> <samples> <sand|river|brink>
 Blender axes: x right, y north (game -z), z up, in world metres of the level. Two lights are baked: `cold`, the sky and the bounce of the key;
 `fire`, what the glowing sand and the burning air throw on everything from below and from the sides."""
 import bpy, bmesh, sys, math, glob, random, os, json
 import numpy as np
 from mathutils import Vector, Matrix, noise
 from math import pi
-SRC, OUT, MODE, BOXES = sys.argv[1:5]; SAMPLES = int(sys.argv[5]); PLACE = sys.argv[6]; ON_SAND = PLACE == 'sand'
-os.makedirs(OUT, exist_ok=True); R = random.Random(14); SAND = -46.0; BLOOD = -47.6; Z0, Z1, X = (-390.0, -556.0, 82.0) if ON_SAND else (-160.0, -204.0, 40.0)
+SRC, OUT, MODE, BOXES = sys.argv[1:5]; SAMPLES = int(sys.argv[5]); PLACE = sys.argv[6]; ON_SAND = PLACE == 'sand'; BRINK = PLACE == 'brink'; RIVER = PLACE == 'river'
+os.makedirs(OUT, exist_ok=True); R = random.Random(14); SAND = -46.0; BLOOD = -47.6; Z0, Z1, X = (-390.0, -556.0, 82.0) if ON_SAND else (-160.0, -204.0, 40.0) if RIVER else (-552.0, -572.0, 35.0)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; col = sc.collection
-boxes = [b for b in json.load(open(BOXES)) if (-553 < b['z'] < -395 if ON_SAND else -300 < b['z'] < -165)]
+boxes = [b for b in json.load(open(BOXES)) if (-553 < b['z'] < -395 if ON_SAND else -300 < b['z'] < -165 if RIVER else -600 < b['z'] < -553)]
 def of(*m): return [b for b in boxes if b['matter'] in m]
 def n3(x, y, z, k): return noise.noise(Vector((x * k, y * k, z * k)))
 def smooth(a, b, x): t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t)
@@ -46,7 +46,9 @@ def carve(b, cell, rough, seed):
         else: p.co.x += nrm.x * o; p.co.y += nrm.y * o; p.co.z += rough * .12 * n3(x, y, z + 40, .9) if down > .3 else 0; 
         if side > .3 and z < SAND + 1.6: k = (SAND + 1.6 - z) * .22; p.co.x += nrm.x * k; p.co.y += nrm.y * k
     m = bpy.data.meshes.new('rock'); q.to_mesh(m); q.free(); m.materials.append(ROCK); m.shade_smooth(); return m
-CRAG = thin(load("namaqualand_boulder_06")[0], 6000); CRAG.materials.clear(); SCAN = plain('boulder', (.1, .07, .05)); CRAG.materials.append(SCAN); FACE = load('namaqualand_cliff_02')[0]; FACE.materials.clear(); CLM = plain('cliff', (.13, .11, .1)); FACE.materials.append(CLM); FACE = thin(FACE, 9000)
+CRAG = thin(load("namaqualand_boulder_06")[0], 6000); CRAG.materials.clear(); SCAN = plain('boulder', (.1, .07, .05)); CRAG.materials.append(SCAN); FACE = load('namaqualand_cliff_02')[0]; FACE.materials.clear(); CLM = plain('cliff', (.13, .11, .1)); FACE.materials.append(CLM)
+if BRINK: q = bmesh.new(); q.from_mesh(FACE); bmesh.ops.remove_doubles(q, verts=q.verts, dist=.004); q.to_mesh(FACE); q.free(); FACE.shade_smooth(); WALL = thin(FACE, 2800)  # or it splits at the seams of its picture
+FACE = thin(FACE, 5000 if BRINK else 9000)
 def size(m): v = np.empty(len(m.vertices) * 3, 'f'); m.vertices.foreach_get('co', v); v = v.reshape(-1, 3); return v.min(0), v.max(0)
 print('crag', *size(CRAG), 'face', *size(FACE))
 def crag(cx, cz, foot, w, d, h, yaw, name='boulder', flat=None, of_=None):
@@ -152,7 +154,7 @@ def tyrant(b, over, yaw, cut, name='marble', lift=0):
         x, y = p.co.x, p.co.y; r = math.hypot(x, y) / (w * .5); f = lim - .06 * abs(n3(x, y, 7, .8)) - max(0, r - .92) * w * .10 * (1 + n3(x, y, 1, .7))
         if p.co.z > f: p.co.z = f
     return put(m, b['x'], -b['z'], foot, name=name)
-if PLACE == 'river':
+if RIVER:
     MARBLE = plain('marble', (.3, .28, .26)); HEAD = bust(); KING = sorted([b for b in of('king') if b['h']['x'] >= 2.5 and b['h']['z'] == b['h']['x']], key=lambda b: -b['z'])
     for i, b in enumerate(KING): tyrant(b, 1.32 if b['h']['x'] < 3.4 else 1.24, (.35, -.5, .22, .7, -.4)[i], .24 if b['h']['x'] < 3.4 else .16)
     small = [b for b in of('king') if b['h']['x'] < 2]; o = tyrant({**small[0], 'x': 0, 'z': 0, 'y': -small[0]['h']['y']}, 1.3, .3, .24, 'bob'); o.location.x += 21.4; o.location.y += 258; o.location.z += -46.5  # baked where the first of them floats; its top is then moved to the origin
@@ -183,41 +185,123 @@ if PLACE == 'river':
         for i, y in enumerate((186, 236, 286)): s = R.uniform(8, 10); put(CLF, e * (100 + R.uniform(-3, 6)), y, SAND + 6, (pi / 2 if e < 0 else -pi / 2) + R.uniform(-.3, .3), s, 'cliff', sc3=(s, s, s * R.uniform(1, 1.4)))
     m = bpy.data.meshes.new('sea'); m.from_pydata([(-120, 199, BLOOD), (120, 199, BLOOD), (120, 300, BLOOD), (-120, 300, BLOOD)], [], [(0, 1, 2, 3)]); SEA = plain('sea', (.05, .006, .004)); m.materials.append(SEA); put(m, 0, 0, 0, name='sea')
 
+if BRINK:
+    # ---- the edge of the abyss: "the margin, which of stone encloses the sand" (17.24), broken, and beyond it the great well with its walls of "stone of an iron colour" (18.2) ----
+    FLOOR = plain('floor', (.2, .19, .2)); LIT = plain('lit', (0, 0, 0)); GLOW = [(LIT, 1.0)]; VERGE = -44.0; WELL = Vector((30, 628, 0))
+    CRAG = thin(CRAG, 850)
+    HIGH = np.load(f'{OUT}/brink-floor.npy')  # violence_floor.py
+    def top(x, z): i = min(840, max(0, (x + 35) * 12)); j = min(252, max(0, (-552 - z) * 12.6)); a, b = int(min(839, i)), int(min(251, j)); u, w = i - a, j - b; q = HIGH[b:b + 2, a:a + 2]; return float((q[0, 0] * (1 - u) + q[0, 1] * u) * (1 - w) + (q[1, 0] * (1 - u) + q[1, 1] * u) * w)
+    def eaten(x):  # how far in the lip is broken
+        return .12 + .3 * max(0, n3(x, 0, 11, .5)) + .22 * max(0, n3(x, 0, 5, 1.7))
+    nx, nz = 420, 126; Hx, z0, z1 = 35.0, -552.0, -572.0; v = []; f = []
+    for j in range(nz + 1):
+        for i in range(nx + 1):
+            x = -Hx + 2 * Hx * i / nx; z = z0 + (z1 - z0) * j / nz; s = min(j, nz - j); y = VERGE + top(x, z)
+            if s == 0: y -= .5
+            if j <= 1: z += (.25 - eaten(x)) if not j else -.05
+            if j >= nz - 1: z -= (.1 - eaten(x + 50)) if j == nz else -.05
+            y -= .5 * (1 - smooth(0, .5, min(z0 - z, z - z1) - .1)) * max(0, n3(x, z, 30, .9)); v.append((x, -z, y))
+    f = [(j * (nx + 1) + i, j * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i) for j in range(nz) for i in range(nx)]
+    m = bpy.data.meshes.new('floor'); m.from_pydata(v, [], f); m.materials.append(FLOOR); m.shade_smooth(); put(m, 0, 0, 0, name='floor')
+    def body(b, deep, cell, rough, seed):
+        """The rock under a floor, as deep as it is looked at closely."""
+        t = b['y'] + b['h']['y']; h = min(deep, b['h']['y'] * 2); bb = {**b, 'y': t - h / 2, 'h': {**b['h'], 'y': h / 2}}; me = carve(bb, cell, rough, seed)
+        for p in me.vertices:  # under its brink it draws back, and the scanned cliff stands before it
+            k = 1 - .9 * smooth(.5, 2.6, h / 2 - p.co.z) / max(1.8, min(b['h']['x'], b['h']['z'])); p.co.x *= 1 - (1 - k) * min(1, 4 / b['h']['x']); p.co.y *= k
+        for p in me.vertices:
+            if p.co.z > h / 2 - .4: x, z = p.co.x + b['x'], -(p.co.y - b['z']); p.co.z += top(x * 1.7 + 9, -552 - abs(z * 1.3 + 700) % 20) - .02
+        q = bmesh.new(); bmesh.ops.create_cube(q, size=1); bmesh.ops.scale(q, vec=(b['h']['x'] * 2 - 3, b['h']['z'] * 2 - 3, 60), verts=q.verts)
+        for ax, reach in enumerate((b['h']['x'] - 1.5, b['h']['z'] - 1.5, 30)):  # cut small, so that the bake finds it dark behind the cladding and not lit from its far corners
+            for i in range(1, int(reach)): bmesh.ops.bisect_plane(q, geom=q.verts[:] + q.edges[:] + q.faces[:], plane_co=[(-reach + 2 * i * reach / int(reach)) if k == ax else 0 for k in range(3)], plane_no=[float(k == ax) for k in range(3)])
+        for v in q.verts: v.co += Vector((v.co.x, v.co.y, 0)).normalized() * .9 * n3(v.co.x + b['x'], v.co.y + v.co.z * .4, seed, .35)
+        m2 = bpy.data.meshes.new('rock'); q.to_mesh(m2); q.free(); m2.materials.append(ROCK); put(m2, b['x'], -b['z'], t - h - 29.8 if b['h']['y'] > 5 else t - 33, name='rock') if b['h']['y'] > 5 else None
+        return put(me, bb['x'], -bb['z'], bb['y'], name='rock')
+    def cladding(b, side, y, s, up, thick, deep_from, seed, n=1, mesh=None, flush=False):
+        """Scanned cliff laid against one side of a box, its head at height `y`."""
+        a, e = size(FACE); L, D, H_ = e[0] - a[0], e[1] - a[1], e[2] - a[2]; ex, ez = side; W = b['h']['z'] if ex else b['h']['x']; out = b['h']['x'] if ex else b['h']['z']; R2 = random.Random(seed)
+        for i in range(n):
+            t = -W + 2 * W * (i + .5) / n; w = 2 * W / n * 1.22; h = up * R2.uniform(.9, 1.12); x = b['x'] + (ex * out if ex else t); z = b['z'] + (ez * out if ez else t); yaw = {(0, 1): 0, (1, 0): pi / 2, (0, -1): pi, (-1, 0): -pi / 2}[(ex, ez)] + R2.uniform(-.06, .06); flip = R2.choice((-1, 1))
+            me = (mesh or FACE).copy(); lift = .22 * h if flush else 0; head = h - lift - .05
+            if flush:  # its own ragged head stands above the floor, and is broken off level there
+                for p in me.vertices: zz = p.co.z * h / H_; o = -p.co.y * thick / D + deep_from; p.co.z = min(zz, head - (.1 + .75 * o if o > 0 else -1.1 * o) - .3 * max(0, n3(p.co.x * w / L + x, seed, 3, .9))) * H_ / h
+            put(me, x + ex * deep_from, -(z + ez * deep_from), y - h + lift, yaw, name='cliff', sc3=(flip * w / L, thick / D, h / H_))
+    big = {('v' if b['h']['x'] == 35 else 's' if b['matter'] == 'rock' and b['h']['y'] == 30 else 'foot' if b['matter'] == 'rock' else f"{b['x']:.0f}{b['z']:.0f}") + (str(i) if b['h']['y'] == 30 else ''): b for i, b in enumerate(boxes)}; print(list(big))
+    V_ = big['v']; body({**V_, 'h': {**V_['h'], 'x': 34.6, 'z': 9.7}, 'y': V_['y'] - .22}, 9, .42, .8, 2.2)
+    for r_, (y, up, th, o_) in enumerate(((VERGE, 17, 3.0, .75), (-55, 26, 6, 1.5), (-80, 40, 9, 2.2), (-116, 50, 11, 3.4))): cladding(V_, (0, -1), y, 1, up, th, o_, 5 + r_, 5 if r_ < 2 else 3, FACE if r_ < 2 else WALL, not r_)
+    for r_, (y, up, th, o_) in enumerate(((VERGE, 18, 3, .4), (-56, 34, 7, 1.4))): cladding(V_, (-1, 0), y, 1, up, th, o_, 15 + r_, 1, FACE, not r_)
+    for i, (k, b) in enumerate((k, b) for k, b in big.items() if k[0] == 's'):  # the stacks
+        t = b['y'] + b['h']['y']; body(b, 7, .26, .3, i * 7.7 + 1)
+        for q, side in enumerate(((0, 1), (1, 0), (0, -1), (-1, 0))):
+            cladding(b, side, t, 1, R.uniform(10, 13), 1.7, .55, 40 + i * 8 + q, 1, FACE, True); cladding(b, side, t - 7.2, 1, R.uniform(17, 21), 3.4, 1.1, 90 + i * 8 + q, 1, WALL); cladding(b, side, t - 23, 1, 38, 5, 1.2, 140 + i * 8 + q, 1, CLT)
+            x, z = (b['x'] + side[0] * b['h']['x'], b['z'] + side[1] * b['h']['z'])
+            for _ in range(2): j = R.uniform(-.8, .8); crag(x + (j * b['h']['x'] if side[1] else side[0] * .1), z + (j * b['h']['z'] if side[0] else side[1] * .1), t - R.uniform(2.2, 4.2), R.uniform(1.6, 3), R.uniform(1.6, 3), R.uniform(1.4, 2.1), R.uniform(0, 6))
+        for cx in (-1, 1):  # corners fallen away
+            for cz in (-1, 1): crag(b['x'] + cx * (b['h']['x'] - .1), b['z'] + cz * (b['h']['z'] - .1), t - R.uniform(3.6, 5), R.uniform(1.7, 2.9), R.uniform(1.7, 2.9), R.uniform(3.4, 4.7), R.uniform(0, 6))
+    for k, b in big.items():  # the spur he comes down by, and the tongue of rock the beast lies against
+        if k in ('40-563', '40-577'): body(b, 10, .34, .35, b['z'] * .1); t = b['y'] + b['h']['y']; [cladding(b, s_, t, 1, 16, 2.4, .55, 200 + int(b['z']) % 9 + s_[0], 1, FACE, True) for s_ in ((1, 0), (-1, 0), (0, -1))]; [cladding(b, s_, t - 11, 1, 40, 6, .8, 230 + s_[0], 1, WALL) for s_ in ((1, 0), (-1, 0), (0, -1))]
+        elif k == '40-592': body(b, 4, .24, .5, 8.8); [crag(b['x'] + R.uniform(-1.6, 1.6), b['z'] - 7 + i * 3.4, b['y'] - 4.6, R.uniform(4, 5), R.uniform(4, 5.5), R.uniform(3.4, 4.2), i * 1.9) for i in range(5)]
+        elif k == '48-553': body(b, 14, .4, .9, 4.4); [crag(b['x'] - 12 + i * 4, b['z'] + (.7 if i % 2 else -.7), SAND - 1, R.uniform(4, 6), R.uniform(2.4, 3.2), R.uniform(5, 8.2), i * 2.3) for i in range(7)]
+    x = -35.5
+    while x < 35:  # the step up out of the sand: fallen blocks shouldered against it, never higher than it
+        w = R.uniform(1.6, 4.2)
+        if abs(x + 16) > 3.6: crag(x + w / 2, -551.9 + R.uniform(-.1, .35), SAND - R.uniform(.5, .9), w * 1.2, R.uniform(1.4, 2.4), R.uniform(1.7, 2.55), R.uniform(0, 6))
+        x += w * .8
+    x = -34.0
+    while x < 34:  # and along the lip, torn teeth that hang below it
+        w = R.uniform(1.4, 3.6); crag(x + w / 2, -572.1 - R.uniform(0, .5), VERGE - R.uniform(2.6, 3.6), w * 1.25, R.uniform(1.6, 2.8), R.uniform(2, 2.75), R.uniform(0, 6)); x += w * R.uniform(.7, 1.3)
+    SM.materials.clear(); SM.materials.append(ROCK)
+    for _ in range(520):  # small stones: along the lips and against what stands there; swept thin where people fight
+        x = R.uniform(-34, 34); u = R.random() ** 2.6; z = -552.6 - u * 9 if R.random() < .5 else -571.5 + u * 9
+        if abs(x + 16) > 2.4: s = R.uniform(.05, .26) * (1.2 - u); put(SM, x, -z, VERGE + top(x, z) + s * .12, R.uniform(0, 6.3), s, 'rock', (R.uniform(-.8, .8), R.uniform(-.8, .8)))
+    # ---- the well: three great steps of wall, each further back than the one below ----
+    a, e = size(FACE); L, D, H_ = e[0] - a[0], e[1] - a[1], e[2] - a[2]
+    for r_, (rad, foot, h, s, n) in enumerate(((58, -164, 62, 3.0, 11), (70, -108, 64, 3.5, 13), (88, -58, 62, 4.3, 14), (118, -14, 58, 5.6, 14))):
+        for i in range(n):
+            an = 2 * pi * (i + .5 * (r_ % 2)) / n + R.uniform(-.06, .06); rr = rad + R.uniform(-2.5, 4); x, y = WELL.x + math.sin(an) * rr, WELL.y + math.cos(an) * rr
+            if y < 574 + (8 if r_ < 1 else 0) and (-52 < x < 60 or r_ > 1): continue
+            up = h * R.uniform(.82, 1.3) if r_ else h * 1.05; put(WALL, x, y, foot, -an + R.uniform(-.16, .16), name='cliff', sc3=(R.choice((-1, 1)) * s, s * .95, up / H_)); HULL = thin(FACE, 420) if not i and not r_ else HULL; put(HULL, x + math.sin(an) * s * 1.6, y + math.cos(an) * s * 1.6, foot - 2, -an, name='cliff', sc3=(s * 1.15, s * .8, up * 1.0 / H_))
+    for x, y, foot, s, h, yaw in ((58, 563, -92, 2.2, 47, .1), (84, 570, -96, 2.6, 60, .25), (-50, 562, -92, 2.0, 46, -.15), (-72, 566, -96, 2.4, 58, -.3)): put(WALL, x, y, foot, pi + yaw, name='cliff', sc3=(s, s, h / H_)); [crag(x + R.uniform(-9, 9), -y + 1 + R.uniform(-2, 1), SAND - 1, R.uniform(5, 9), R.uniform(4, 7), R.uniform(3, 7), R.uniform(0, 6)) for _ in range(5)]
+    # What burns, for the bake: the plain behind, and the fire that comes down over it.
+    for (vs, name) in (([(-90, 440, SAND), (90, 440, SAND), (90, 551, SAND), (-90, 551, SAND)], 'lit'), ([(-90, 546, SAND), (-90, 546, SAND + 16), (90, 546, SAND + 16), (90, 546, SAND)], 'lit')): m = bpy.data.meshes.new(name); m.from_pydata(vs, [], [(0, 1, 2, 3)]); m.materials.append(LIT); put(m, 0, 0, 0, name=name)
+    BRINK_SHOTS = (((-10, -41.6, -554), (-6, -43.5, -590)), ((14, -42, -553), (-20, -45, -585)), ((0, -39, -590), (-10, -43, -560)), ((24, -40, -566), (60, -60, -680)), ((30, -90, -600), (10, -60, -572)))
+    BRINK_EYES = [Vector((x, y, z)) for x in (-30, 0, 30) for y in (500, 540, 555, 568) for z in (-43, -36)] + [Vector((x, y, -36)) for x in (-20, 0) for y in (589,)] + [Vector((30 + 24 * math.sin(q), 628 + 24 * math.cos(q), z)) for q in (0, 1.57, 3.14, 4.71) for z in (-40, -70, -100, -130)] + [Vector((40, 598, -44)), Vector((36, 636, -147)), Vector((18, 660, -147))]
+
 # ---- light ----
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; T = w.node_tree; bg = T.nodes['Background']; tc = T.nodes.new('ShaderNodeTexCoord'); sx = T.nodes.new('ShaderNodeSeparateXYZ'); ra = T.nodes.new('ShaderNodeValToRGB'); T.links.new(tc.outputs['Generated'], sx.inputs[0]); T.links.new(sx.outputs[2], ra.inputs[0]); T.links.new(ra.outputs[0], bg.inputs[0]); E = ra.color_ramp.elements
-north = T.nodes.new('ShaderNodeMapRange'); T.links.new(sx.outputs[1], north.inputs[0]); north.inputs[1].default_value = -.1; north.inputs[2].default_value = 1; north.inputs[3].default_value = .18; north.inputs[4].default_value = 2.2; (T.links.new(north.outputs[0], bg.inputs[1]) if not ON_SAND else None)  # over the river the fire of the sand burns beyond the wood, to the north
-sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); col.objects.link(sun); sun.data.color = (.66, .78, 1); sun.data.angle = .02; sun.rotation_euler = Vector((-.6, -.42, .6)).to_track_quat('Z', 'Y').to_euler()
+north = T.nodes.new('ShaderNodeMapRange'); T.links.new(sx.outputs[1], north.inputs[0]); north.inputs[1].default_value = -.1; north.inputs[2].default_value = 1; north.inputs[3].default_value = .18; north.inputs[4].default_value = 2.2; (T.links.new(north.outputs[0], bg.inputs[1]) if RIVER else None)  # over the river the fire of the sand burns beyond the wood, to the north
+sun = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); col.objects.link(sun); sun.data.color = (.66, .78, 1); sun.data.angle = .02; sun.rotation_euler = Vector((.5, .6, .62) if BRINK else (-.6, -.42, .6)).to_track_quat('Z', 'Y').to_euler()
+GLOW = GLOW if BRINK else []
 def light(kind):
     on = kind in ('sky', 'both'); fire = kind in ('fire', 'both')
     E[0].position = 0; E[1].position = 1
-    E[0].color = (.0, .0, .0, 1) if kind == 'sky' else (.30, .10, .026, 1) if kind != 'sun' else (0, 0, 0, 1); E[1].color = (.40, .52, .78, 1) if kind == 'sky' else (.09, .03, .01, 1) if kind == 'fire' else (.22, .27, .4, 1) if kind == 'both' else (0, 0, 0, 1)
-    bg.inputs[1].default_value = 1; north.inputs[3].default_value, north.inputs[4].default_value = (.18, 2.2) if fire else (1, 1); (setattr(SEA.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'], 'default_value', .3 if fire else 0) if not ON_SAND else None); sun.data.energy = 2.6 if kind in ('sun', 'both') else 0; SANDM.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = .55 if kind == 'fire' else .06 if kind == 'both' else 0
+    E[0].color = (.0, .0, .0, 1) if kind == 'sky' else ((.03, .012, .006, 1) if BRINK else (.30, .10, .026, 1)) if kind != 'sun' else (0, 0, 0, 1); E[1].color = (.40, .52, .78, 1) if kind == 'sky' else (.09, .03, .01, 1) if kind == 'fire' else (.22, .27, .4, 1) if kind == 'both' else (0, 0, 0, 1)
+    bg.inputs[1].default_value = 1; north.inputs[3].default_value, north.inputs[4].default_value = (.18, 2.2) if fire else (1, 1); (setattr(SEA.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'], 'default_value', .3 if fire else 0) if RIVER else None); [setattr(q.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'], 'default_value', k if fire else 0) for q, k in GLOW]; sun.data.energy = 2.6 if kind in ('sun', 'both') else 0; SANDM.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = .55 if kind == 'fire' else .06 if kind == 'both' else 0
 sc.render.engine = 'CYCLES'; sc.cycles.samples = SAMPLES; sc.cycles.max_bounces = 5
 print('triangles', sum(len(o.data.polygons) * (1 if o.name.split('.')[0] in ('cliff', 'boulder') else 2) for o in sc.objects if o.type == 'MESH'), 'objects', len(sc.objects), flush=True)
 if MODE == 'render':
     light('both'); sc.cycles.use_denoising = True; sc.view_settings.view_transform = 'AgX'; sc.view_settings.exposure = 1.2; cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); col.objects.link(cam); sc.camera = cam; cam.data.angle = 1.25; cam.data.clip_end = 500; sc.render.resolution_x, sc.render.resolution_y = 960, 540
-    for i, (p, t) in enumerate((((-12, -41, -416), (-10, -44.5, -470)), ((-22, -44, -430), (-31, -43.5, -462)), ((4, -41.5, -520), (-18, -45, -490))) if ON_SAND else (((-8, -43.4, -190), (-8, -44, -240)), ((14, -43, -205), (-10, -42, -227)), ((-6, -41, -262), (-20, -43, -277)))):
+    for i, (p, t) in enumerate((((-12, -41, -416), (-10, -44.5, -470)), ((-22, -44, -430), (-31, -43.5, -462)), ((4, -41.5, -520), (-18, -45, -490))) if ON_SAND else BRINK_SHOTS if BRINK else (((-8, -43.4, -190), (-8, -44, -240)), ((14, -43, -205), (-10, -42, -227)), ((-6, -41, -262), (-20, -43, -277)))):
         cam.location = (p[0], -p[2], p[1]); cam.rotation_euler = (Vector((t[0], -t[2], t[1])) - cam.location).to_track_quat('-Z', 'Y').to_euler(); sc.render.filepath = f'{OUT}/{PLACE}-{i}.png'; bpy.ops.render.render(write_still=True)
     sys.exit()
 
 # ---- bake ----
 dg = bpy.context.evaluated_depsgraph_get(); obs = {}
-GROUPS = {'sand': SANDM, 'rock': ROCK, 'stone': STONE, 'boulder': SCAN, 'cliff': CLM, **({} if ON_SAND else {'marble': MARBLE, 'bob': MARBLE, 'sea': SEA})}
-EYES = [Vector((x, y, z)) for x in (-56, 0, 56) for y in (396, 440, 480, 520, 552) for z in (SAND + .4, SAND + 9)] + [Vector((x, y, -22)) for x in (28, 43, 58) for y in (440, 456, 472)] + [Vector((x, y, SAND + z)) for x in (-24, 0, 24) for y, z in ((372, 1.5), (384, 4), (396, 8))] if ON_SAND else [Vector((x, y, z)) for x in (-34, 0, 34) for y in (170, 196, 225, 250, 276, 296) for z in (SAND + 1, SAND + 11)]
-def buried(c): return c.z < (sand(min(X, max(-X, c.x)), -c.y) - .25 if ON_SAND or c.y < 199 else BLOOD - .7)
+GROUPS = {'floor': FLOOR, 'rock': ROCK, 'boulder': SCAN, 'cliff': CLM, 'lit': LIT} if BRINK else {'sand': SANDM, 'rock': ROCK, 'stone': STONE, 'boulder': SCAN, 'cliff': CLM, **({} if ON_SAND else {'marble': MARBLE, 'bob': MARBLE, 'sea': SEA})}
+EYES = BRINK_EYES if BRINK else [Vector((x, y, z)) for x in (-56, 0, 56) for y in (396, 440, 480, 520, 552) for z in (SAND + .4, SAND + 9)] + [Vector((x, y, -22)) for x in (28, 43, 58) for y in (440, 456, 472)] + [Vector((x, y, SAND + z)) for x in (-24, 0, 24) for y, z in ((372, 1.5), (384, 4), (396, 8))] if ON_SAND else [Vector((x, y, z)) for x in (-34, 0, 34) for y in (170, 196, 225, 250, 276, 296) for z in (SAND + 1, SAND + 11)]
+def buried(c): return c.z < -168 if BRINK else c.z < (sand(min(X, max(-X, c.x)), -c.y) - .25 if ON_SAND or c.y < 199 else BLOOD - .7)
 for g in GROUPS:
     q = bmesh.new()
     for o in [o for o in sc.objects if o.type == 'MESH' and o.name.split('.')[0] == g]: me = o.data.copy(); me.transform(o.matrix_world); q.from_mesh(me); bpy.data.meshes.remove(me)
     q.normal_update()
-    if g not in ('sand', 'sea'):  # what no eye can see is not shipped
+    if g not in ('sand', 'sea', 'floor', 'lit'):  # what no eye can see is not shipped
         bmesh.ops.delete(q, geom=[f for f in q.faces if buried(max((v.co for v in f.verts), key=lambda c: c.z) if g in ('marble', 'bob') else f.calc_center_median()) or f.normal.z < -.8 and g == 'stone' or all((e - f.verts[0].co).dot(f.normal) < -.02 for e in EYES)], context='FACES')
     if g != 'sand': bmesh.ops.triangulate(q, faces=q.faces[:])
-    me = bpy.data.meshes.new(g); q.to_mesh(me); q.free(); me = thin(me, 72000) if g == "stone" else me; me.materials.clear(); me.materials.append(GROUPS[g]); me.shade_smooth(); (me.set_sharp_from_angle(angle=.62) if g == 'stone' else None); obs[g] = me; print(g, len(me.polygons), flush=True)
+    me = bpy.data.meshes.new(g); q.to_mesh(me); q.free(); me = thin(me, 72000 if g == "stone" else 110000) if g == "stone" or BRINK and g == "rock" else me; me.materials.clear(); me.materials.append(GROUPS[g]); me.shade_smooth(); (me.set_sharp_from_angle(angle=.62) if g == 'stone' else None); obs[g] = me; print(g, len(me.polygons), flush=True)
 for o in [q for q in sc.objects if q.type == 'MESH']: bpy.data.objects.remove(o)
 obs = {g: put(me, 0, 0, 0, name=g) for g, me in obs.items()}; vl = bpy.context.view_layer; N = 1536
 def only(o): [q.select_set(False) for q in sc.objects]; o.select_set(True); vl.objects.active = o
-o = obs['sand']; L = o.data.uv_layers.new(name='UVMap')
-for l in o.data.loops: c = o.data.vertices[l.vertex_index].co; L.data[l.index].uv = ((c.x + X) / (2 * X), (c.y + Z0) / (Z0 - Z1))
+o = obs.get('sand'); L = o and o.data.uv_layers.new(name='UVMap')
+for l in o.data.loops if o else (): c = o.data.vertices[l.vertex_index].co; L.data[l.index].uv = ((c.x + X) / (2 * X), (c.y + Z0) / (Z0 - Z1))
 sc.cycles.use_denoising = False; bk = sc.render.bake; bk.margin = 2; res = {}
 for k, flt in (('sky', {'DIRECT', 'INDIRECT'}), ('sun', {'INDIRECT'}), ('fire', {'DIRECT', 'INDIRECT'})):
     light(k); sc.cycles.samples = SAMPLES if k != 'sun' else SAMPLES // 2
@@ -237,9 +321,10 @@ for g, o in obs.items():
     for _ in range(2): s = q.copy(); n = np.ones(len(q)); np.add.at(s, e[:, 0], q[e[:, 1]]); np.add.at(s, e[:, 1], q[e[:, 0]]); np.add.at(n, e[:, 0], 1); np.add.at(n, e[:, 1], 1); q = s / n[:, None]
     q[:, 3] /= .5; q = np.sqrt(np.clip(q, 0, 1)); me.color_attributes['B'].data.foreach_set('color', q.astype('f').ravel())
 q = bmesh.new()  # shadows are cast by a plain double
-for g, n in (('rock', 9000), ('stone', 16000), *(() if ON_SAND else (('marble', 9000),))): q.from_mesh(thin(obs[g].data, n))
+for g, n in (('rock', 14000), ('boulder', 6000)) if BRINK else (('rock', 9000), ('stone', 16000), *(() if ON_SAND else (('marble', 9000),))): q.from_mesh(thin(obs[g].data, n))
 me = bpy.data.meshes.new('shade'); q.to_mesh(me); [me.color_attributes.remove(l) for l in me.color_attributes[:]]; obs['shade'] = put(me, 0, 0, 0, name='shade')
 for m in bpy.data.materials: m.node_tree.nodes.clear()
 
-if not ON_SAND: bpy.data.objects.remove(obs['sea']); obs['bob'].data.transform(Matrix.Translation((-21.4, -258, 46.5)))
+if BRINK: bpy.data.objects.remove(obs.pop('lit'))
+if RIVER: bpy.data.objects.remove(obs['sea']); obs['bob'].data.transform(Matrix.Translation((-21.4, -258, 46.5)))
 [q.select_set(q.type == 'MESH') for q in sc.objects]; bpy.ops.export_scene.gltf(filepath=f'{OUT}/{PLACE}-raw.glb', use_selection=True, export_vertex_color='ACTIVE', export_all_vertex_colors=True, export_materials='EXPORT', export_yup=True, export_apply=False, export_tangents=False)

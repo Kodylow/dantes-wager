@@ -7,7 +7,7 @@ const clamp = (x: number) => Math.min(1, Math.max(0, x)), ease = (x: number) => 
 export class Globe {
   private w: Water | null = null; private scene: Scene; private at = new Vector3(); private v = new Vector3(); private p = new Vector3(); private way = new Vector3(); private fall = 9; private live = 0; private state: { d: Drowned; t: number; hand: Vector3; chest: Vector3; head: Vector3; floor: number } | null = null; private burst = false; private time = 0; private floor = 0;
   constructor(scene: Scene) { this.scene = scene; }
-  hold(d: Drowned, t: number, hand: Vector3, chest: Vector3, head: Vector3, floor: number) { if (t < d.from) { this.burst = false; return; } if (!this.w) { this.w = new Water(230); this.w.wild.value = 0.3; this.w.long = 9; this.scene.add(this.w.mesh); } if (t < d.shut && !this.state) this.at.copy(chest); this.state = { d, t, hand, chest, head, floor }; this.live = 2.5; }
+  hold(d: Drowned, t: number, hand: Vector3, chest: Vector3, head: Vector3, floor: number) { if (t < d.from) { this.burst = false; return; } if (!this.w) { this.w = new Water(230); this.w.wild.value = 0.3; this.w.long = 9; this.scene.add(this.w.mesh, this.w.small); } if (t < d.shut && !this.state) this.at.copy(chest); this.state = { d, t, hand, chest, head, floor }; this.live = 2.5; }
   update(dt: number) {
     const w = this.w; if (!w || this.live <= 0) return; this.live -= dt; this.time += dt; const T = this.time; w.begin(); const s = this.state; this.state = null;
     if (s && s.t < s.d.burst) {
@@ -26,5 +26,5 @@ export class Globe {
     if (this.burst && this.fall < 0.4) { this.fall += dt; const f = this.fall, k = 1 - f / 0.4, y = this.at.y - 0.1 - 6 * f * f - 1.2 * f; for (let i = 0; i < 9; i++) { const a = i * 2.4, r = 0.17 + 0.05 * (i % 3); w.put({ x: this.at.x + Math.cos(a) * r, y: Math.max(this.floor, y - 0.05 * (i % 4)), z: this.at.z + Math.sin(a) * r }, 0.085 * k, { x: 0, y: -32, z: 0 }); } }
     w.end(dt, DRY);
   }
-  drop() { if (this.w) { this.scene.remove(this.w.mesh); this.w.dispose(); this.w = null; } this.live = 0; this.state = null; }
+  drop() { if (this.w) { this.scene.remove(this.w.mesh, this.w.small); this.w.dispose(); this.w = null; } this.live = 0; this.state = null; }
 }

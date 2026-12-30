@@ -11,7 +11,9 @@ import { hail } from './gluttony/hail.ts';
 import { hall } from './gluttony/hall.ts';
 import { carcass, heap, hook, jar, leavings, root, rubble, wick } from './gluttony/clutter.ts';
 import { dead, type Lying } from './gluttony/dead.ts';
-import { build, crag, dress, floorAt, table, timber, cluster } from './gluttony/masonry.ts';
+import { build, crag, dress, floorAt, table, timber, cluster, ragged, springer } from './gluttony/masonry.ts';
+import { sculpted, Strewn } from './gluttony/strewn.ts';
+import { pieces } from './gluttony/pieces.ts';
 import * as M from './gluttony/matter.ts';
 import { noise, Soup, type P3 } from './gluttony/mesh.ts';
 
@@ -42,6 +44,9 @@ function world(): Group {
   for (const s of solids) {
     const look = s.id.split(':')[0], z = s.c.z, top = s.c.y + s.h.y, big = s.h.x > 12 || s.h.z > 12 || s.h.y > 9;
     const face = y.in(M.coursed, z); if (z < F0 && z > G.shades.near && look === 'wall' && s.h.x === 1.2 && s.h.z === 1.2) continue; if (look === 'rock') crag(y.in(M.rock, z), s);
+    // The broken aqueduct: each stone he lands on is the springing of an arch that fell.
+    else if (look === 'wall' && z < -204 && z > -253 && s.h.y === 1 && s.h.x < 3) springer(y.in(M.marble, z), s, r, floorAt(z));
+    else if (look === 'wall' && z < -204 && z > -253 && s.h.x === 1.1 && s.h.z === 1.1) continue;
     else if (look === 'wall') build(y.in(M.masonry, z), s, r, big ? { face, course: barn(z) ? 1.15 : 0.75, long: barn(z) ? 2.5 : 1.7, skip: z < F0 ? n => n[0] * (s.c.x - N.x) > 1 : undefined } : barn(z) ? { face, course: 0.7, long: 1.5 } : { face, course: 0.5, long: 1.1 });
     else if (look === 'stone') build(y.in(M.masonry, z), s, r, big ? { face, course: 0.8, long: 1.8 } : { face, course: 0.6, long: 1.2 });
     else if (look === 'pier') { build(y.in(M.pale, z), s, r, { course: 0.52, long: 0.95, holds: true, ruin: 0.04 }); if (z > G.shades.near && s.c.y - s.h.y < 1) rubble(y.in(M.pale, z), s.c.x, Math.max(-0.05, s.c.y - s.h.y - 0.05), z, Math.min(8, Math.max(s.h.x, s.h.z) * 2 + 1.4), 9, r); }
@@ -51,8 +56,11 @@ function world(): Group {
     if (z < G.torrent - 4 && look === 'table') { const p: P3[] = Array.from({ length: 9 }, (_, i) => [s.c.x + (noise(i, z, 0) - 0.5) * 1.4, s.c.y - s.h.y - i * 4.5, z + (noise(i, z, 9) - 0.5) * 1.4]); y.in(M.rock, z).tube(p, t => 1.2 + t * 2.6, 9); }
   }
   // The hall's long walls: the far one, and the cellar's, on both its sides.
-  for (const s of solids) if (s.id.startsWith('wall') && s.h.x > 30 && s.c.y + s.h.y > 10 && s.c.z > -104) dress(y.in(M.masonry, s.c.z + 3), y.in(M.cloth, s.c.z + 3), s, [0, 0, 1], -0.2, r, { bay: 8, hang: 0.8 }); else if (s.id.startsWith('wall') && s.h.z > 19 && s.h.x < 1 && s.c.z > -80 && s.c.x > 15) dress(y.in(M.masonry, s.c.z), y.in(M.cloth, s.c.z), s, [-1, 0, 0], -0.2, r, { bay: 5.5, hang: 0 });
+  for (const s of solids) if (s.id.startsWith('wall') && s.h.x > 30 && s.c.y + s.h.y > 10 && s.c.z > -104) dress(y.in(M.masonry, s.c.z + 3), y.in(M.curtain, s.c.z + 3), s, [0, 0, 1], -0.2, r, { bay: 8, hang: 0.8 }); else if (s.id.startsWith('wall') && s.h.z > 19 && s.h.x < 1 && s.c.z > -80 && s.c.x > 15) dress(y.in(M.masonry, s.c.z), y.in(M.curtain, s.c.z), s, [-1, 0, 0], -0.2, r, { bay: 5.5, hang: 0 });
   for (let i = 0; i < 6; i++) y.in(M.wood, -78).box([-27, 18.15, -71 - i * 2.8], 9.3, 0.28, 0.24, 0, 0.7 + r() * 0.4);
+  // Every wall that stands alone ends broken against the sky.
+  for (const s of solids) if (s.id.startsWith('wall') && s.h.x === 1 && s.h.z === 8 && s.c.z < -155) ragged(y.in(M.masonry, s.c.z), s, r, u => 6.5 * Math.pow(noise(u * 0.35 + s.c.x, 2, s.c.z), 1.6) - 0.6);
+  for (const s of solids) if (s.id.startsWith('wall') && s.c.z === -256.2 && s.c.y + s.h.y === 29.5) ragged(y.in(M.masonry, s.c.z), s, r, u => { const x = s.c.x + u; return (7.2 - Math.abs(x - 1.2) * 0.385) * Math.min(1, 0.35 + noise(x * 0.3, 7, 2) * 1.1); });
   // The hall: ribs of what was eaten, jars, roots down the cliffs.
   for (const [x, z, yaw, s] of [[9, -99.5, 0.5, 2.6], [15, -55, 2.4, 2.6], [-30, -58, 1.2, 4.4], [24, -160, 0.3, 6.5], [-26, -206, 2.8, 7], [18, -222, 0.9, 5]]) carcass(y.in(M.bone, z), x, -0.5, z, yaw, s, r);
   for (const [x, z, t, a, s] of [[-17, -52, 0.5, 1, 1], [9, -56, 1.25, 4, 0.8], [15, -98, 0.7, 2.2, 1.5], [-33, -90, 0.35, 5, 1.5], [-22, -112, 1.1, 0.4, 1.2], [15, -112, 0.2, 3, 1.1], [-24, -136, 0.45, 2, 1.5], [28, -146, 0.9, 5.4, 1.8], [17, -204, 0.6, 1.5, 2], [-15, -226, 1.2, 3.6, 1.6]]) jar(y.in(M.marble, z), x, -0.7 * s, z, t, a, s);
@@ -82,9 +90,10 @@ function world(): Group {
     for (let j = 0; j < 6; j++) bars.box([gate.c.x, y0 + 0.6 + j * 0.85, z + 0.05], gate.h.x, 0.05, 0.035); const o = new Mesh(bars.geometry(), M.iron()); o.castShadow = true; lift.add(o); g.add(lift); }
   // The dead. Thin in the hall, where the tables stand on them; then nothing else.
   const lie: Lying[] = []; const put = (x: number, h: number, z: number, s = 1) => { lie.push({ x, y: h - r() * 0.05, z, yaw: r() * 6.283, s: s * (0.92 + r() * 0.2), pose: Math.floor(r() * 4) }); };
-  for (let i = 0; i < 210; i++) { const z = -52 - r() * 225, x = (r() * 2 - 1) * 30; if (!solids.some(s => !s.id.startsWith('mire') && Math.abs(s.c.x - x) < s.h.x + 0.9 && Math.abs(s.c.z - z) < s.h.z + 0.9 && s.c.y - s.h.y < 0.5)) put(x, 0, z); }
+  for (let i = 0; i < 620; i++) { const z = -47 - r() * 230, x = (r() + r() - 1) * 34; if (!solids.some(s => !s.id.startsWith('mire') && Math.abs(s.c.x - x) < s.h.x + 0.9 && Math.abs(s.c.z - z) < s.h.z + 0.9 && s.c.y - s.h.y < 0.5)) put(x, 0, z); }
   for (let i = 0; i < 300; i++) { const z = G.shades.near - 3 - r() * (G.shades.near - G.shades.far - 6), x = (r() + r() - 1) * 30; if (Math.hypot(x - G.ciacco.x, z - G.ciacco.z) > 2.2) put(x, G.shades.y, z); }
-  const prone = dead(lie); g.add(prone.root);
+  // A few, away from the road, still stir: he tries to rise, or turns to shelter his other side. The rest are sculpted, and lie as they fell.
+  const still = sculpted(), stirs = (b: Lying, i: number) => !still || i % 5 === 0 && (b.pose & 1) === 1 && Math.abs(b.x) > 9, prone = dead(lie.filter(stirs)); g.add(prone.root); if (still) g.add(new Strewn(lie.filter((b, i) => !stirs(b, i))));
   // The mire comes over the kitchens' stones while they fight there: first in the low places, then everywhere.
   // What the ovens breathe over the yard: a row of great flames down each lane, and at the end from wall to wall.
   { const f = new Group(), lanes = ['oven-a', 'oven-b', 'oven-wide'].map(id => { const z = level.hazards.find(h => h.id === id)!.zone, wide = id === 'oven-wide', at: P3[] = []; if (wide) for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) at.push([z.c.x - 10.6 + i * 7 + (j % 2) * 1.6, 0.4, z.c.z + 13.5 - j * 5.6]); else for (let i = 0; i < 5; i++) at.push([z.c.x - z.h.x + 1.2 + i * (z.h.x * 2 - 2.4) / 4, 0.4, z.c.z]);
@@ -102,8 +111,9 @@ function world(): Group {
   // The way down, and the first gold.
   { const e = G.descent, h = y.in(M.gold, e.z - 40); for (let i = 0; i < 12; i++) heap(h, (r() - 0.5) * 40, e.y - 16, e.z - 38 - r() * 34, 4 + r() * 7, 2 + r() * 6); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) crag(y.in(M.rock, e.z), { id: 'c', c: { x: s * (20 + i * 1.5), y: e.y + 6 - i * 5, z: e.z - 8 - i * 14 }, h: { x: 5, y: 24, z: 9 }, yaw: 0 }); sheet(g, M.gold(), 0, e.y - 16, e.z - 58, 90, 74, 3, 1.6); const l = new PointLight(0xffb043, 380, 70, 1.8); l.position.set(0, e.y - 9, e.z - 40); g.add(l); }
   // One of them will sit up. Before and after, he is one of the prone.
-  { const him = dead([{ x: G.ciacco.x, y: G.ciacco.y + 0.06, z: G.ciacco.z, yaw: 0.9, s: 1.04, pose: 0 }]); g.add(him.root); const feast = hall(r); g.add(feast.o); g.userData.ready = Promise.all([M.ready(), scans(r, (z, o) => near(g, z, SEEN, o), feast.rolling)]); g.userData.tick = ((t, dt, sim, on) => { feast.tick(t, dt, sim, on); lift.position.y = (sim?.movers.find(m => m.solid === 'grate')?.c.y ?? gate.c.y) - gate.c.y; prone.live(t); him.live(t); him.root.visible = on?.id !== 'gluttony-ciacco' && on?.id !== 'gluttony-wakes-no-more'; }) as Tick; }
-  g.add(hail()); y.into(g); g.add(weather('rain', Math.round(5200 * 0.75), r), weather('hail', 650, r), weather('snow', 1300, r)); return g;
+  { const lies: Lying[] = [{ x: G.ciacco.x, y: G.ciacco.y + 0.06, z: G.ciacco.z, yaw: 0.9, s: 1.04, pose: 0 }], doll = still ? undefined : dead(lies), him = doll?.root ?? new Strewn(lies); g.add(him); const feast = hall(r); g.add(feast.o); g.userData.ready = Promise.all([M.ready(), scans(r, (z, o) => near(g, z, SEEN, o), feast.rolling)]); g.userData.tick = ((t, dt, sim, on) => { feast.tick(t, dt, sim, on); { // It goes up into the wall above the arch, so it is drawn in from its foot and never stands over the kennel.
+      const up = (sim?.movers.find(m => m.solid === 'grate')?.c.y ?? gate.c.y) - gate.c.y, k = Math.max(0.03, 1 - up / (gate.h.y * 2)); lift.scale.y = k; lift.position.y = (gate.c.y + gate.h.y) * (1 - k); } prone.live(t); doll?.live(t); him.visible = on?.id !== 'gluttony-ciacco' && on?.id !== 'gluttony-wakes-no-more'; }) as Tick; }
+  g.add(hail(), pieces(rng(41))); y.into(g); g.add(weather('rain', Math.round(5200 * 0.75), r), weather('hail', 650, r), weather('snow', 1300, r)); return g;
 }
 /** Set dressing for this level. Keys are Prop.kind values, prefixed with the level id. */
 const props: PropSet = { 'gluttony:world': world };

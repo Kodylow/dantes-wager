@@ -3,6 +3,7 @@ import { NOW_AND_THEN } from '../sim/rivals/rivals.ts';
 import type { Action, EnemyKind, EnemySpawn, Mood, V3, Zone } from '../sim/types.ts';
 import { at, level, zone } from './kit.ts';
 import { bridges, lane, oaths, yard } from './cocytus/lake.ts';
+import { FIRM, risen, SHOAL, SHOAL_ENDS, THIN } from './cocytus/yard.ts';
 import { wings } from './cocytus/wings.ts';
 import { sleepers } from './cocytus/sleepers.ts';
 import { ANTAEUS, BOCCA, BROTHERS, CAUSE, EPHIALTES, EXIT, HOLE, KEY, LAKE, LOCKS, local, NIMROD, PALM, polar, RIM, Ring, SET_DOWN, STOOP_PATH, yawAt } from './cocytus/plan.ts';
@@ -106,9 +107,9 @@ k.arc(138.6, 93.4, L + 11, 5, 6, { m: 'ice', h: 13 }); k.arc(141.9, 88.6, L + 10
 k.arc(145.6, 91.4, L + 18.5, 5, 6, { m: 'ice', climb: true, h: 20 }); k.to('climb', 145.8, 92.4, L + 18.5); k.to('run', 145.9, 89.8, L + 18.5);
 const drift3 = polar(152, 88, L + 0.4); k.arc(152, 88, L + 0.4, 6, 6, { m: 'drift', h: 0.4 }); k.go('leap', drift3.x, L + 0.4, drift3.z);
 for (const [a, r] of [[135.4, 85.6], [136.4, 96.6], [139.4, 85], [142.4, 97.6]]) head(a, r);
-k.arc(166.5, 98, L + 3, 5, 4, { m: 'ice', climb: true, h: 4 });
-foe('c1', 'umbra', polar(158, 90, L), yawAt(158) - 1.57, 'mirror', { dormant: true }); foe('c2', 'umbra', polar(160, 97, L), yawAt(158) - 1.57, 'mirror1', { dormant: true });
-k.to('fight', 156, 94, L); k.to('run', 170, 90, L); k.to('run', 175, 79, L);
+// "Livid, as far down as where shame appears, were the disconsolate shades within the ice" (32.34-35): here they come out of it. The floor of the fight is a lake, and it breaks (cocytus/yard.ts).
+k.arc(180.5, 108, L + 3, 5, 4, { m: 'ice', climb: true, h: 4 }); risen(foe);
+k.to('run', 157, 92, L); k.to('fight', 167, 95, L); k.to('run', 170, 90, L); k.to('run', 175, 79, L);
 
 // ---- 8. Antenora: no hand to raise ----------------------------------------------------------------------------------
 k.spoke(136, 50, 80); k.ridge(181, 292.4, 79); k.ridge(299.6, 350, 79); k.ridge(292.4, 299.6, 86.5); k.spoke(291.8, 78, 88); k.spoke(300.2, 78, 88); k.ridge(162, 346, 52.5); k.spoke(357, 49.5, 80);
@@ -131,7 +132,8 @@ k.part(CAUSE.a, -10, 10, -8, 9.5, L - 2, L + 40); for (const s of [-1, 1]) k.par
 
 // The cold lies in the bottom of the well like water: it takes the sprint in Caina and the sword arm in Antenora, and anywhere high enough gives them back.
 const low = zone(0, L + 0.8, 0, 236, 3.6, 236);
-k.cold(low, [], { id: 'caina', secs: 15, max: 0.5, off: true }); k.cold(low, [], { id: 'antenora', secs: 50, max: 0.79, off: true });
+k.cold(low, [], { id: 'caina', secs: 15, max: 0.5, off: true }); /* Fighting on the ice keeps it from taking anything, but he carries it on into Antenora. */ k.cold(low, [], { id: 'shoal', secs: 15, max: 0.28, off: true }); /* It goes deeper at the first lock, just through the gap in the wall: there it takes the sword arm of whoever is slow, but not before a fair fight with its keeper is over. */ k.cold(zone(-2, L + 0.8, -73, 24, 3.6, 24), [], { id: 'gap', secs: 50, max: 0.79, off: true });
+k.cold(low, [], { id: 'antenora', secs: 50, max: 0.79, off: true });
 const out = polar(275, 1), gust = polar(284, 33);
 const MOOD: Mood = { sky: 0x070b10, fog: 0x121a22, fogDensity: 0.0105, key: 0xd6e6f8, keyDir: KEY, ambient: 0x4a5a6a, accent: 0x10202c, weather: 'snow', sun: 5 };
 const bocca = polar(BOCCA.a, BOCCA.r, L), bros = polar(BROTHERS.a, BROTHERS.r, L), crown = local(E, 0, 103.8, 20.5), hole = polar(HOLE.a - 2.6, HOLE.r, L);
@@ -144,6 +146,7 @@ export default level(k, {
     // The breath that is only felt, on the way to Alberigo. The wings themselves keep its time, and so does the blast of the last walk (`cocytus/wings.ts`).
     { zone: zone(gust.x, L + 3, gust.z, 12, 10, 14), dir: at(out.x, 0, out.z), strength: 9, period: 5.4, on: 3, phase: 3 },
   ],
+  lake: { sheet: sheet.map(s => s.id), y: L, deep: 5, thin: THIN, firm: FIRM }, horde: SHOAL,
   leaps: [
     ...asleep.leaps,
     { zone: zone(0, 9.4, 137.6, 40, 3, 4), to: at(-3, 0.9, 131), into: 'snow' },
@@ -186,10 +189,13 @@ export default level(k, {
     { id: 'spire', zone: near(149.4, 99.4, L + 11.4, 6, 4), actions: [{ do: 'checkpoint' }] },
     ...rolling,
     { id: 'summit', zone: near(145.6, 91.4, L + 18.5, 6, 4), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'A thousand faces, made purple with cold.' }] },
-    { id: 'mirror', zone: near(156, 94, L, 17), actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'spawn', group: 'mirror' }, { do: 'hint', text: 'Your own shapes come up out of the ice.' }] },
-    { id: 'mirror1', cleared: 'mirror', actions: [{ do: 'heal' }, { do: 'spawn', group: 'mirror1' }] },
-    { id: 'mirrored', cleared: 'mirror1', actions: [{ do: 'heal' }, { do: 'checkpoint' }] },
-    { id: 'numb', zone: near(173, 73, L, 20), actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'switch', id: 'caina', on: false }, { do: 'switch', id: 'antenora', on: true }, { do: 'objective', text: 'Break the two locks the brutes keep' }, { do: 'hint', text: 'Deeper, the cold takes your sword arm too.' }] },
+    { id: 'mirror', zone: near(156, 94, L, 17), actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'switch', id: 'caina', on: false }, { do: 'switch', id: 'shoal', on: true }, { do: 'objective', text: 'They come up out of the ice' }, { do: 'hint', text: 'The ice bears you, but not a great blow. Leap, and strike down' }] },
+    { id: 'mirror1', after: 'mirror', slain: 90, actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'hint', text: 'It freezes over again, and thinner' }] },
+    // The first great one's fall buys him a breath.
+    { id: 'mirror2', after: 'mirror1', cleared: 'mirror-great', actions: [{ do: 'checkpoint' }, { do: 'heal' }] },
+    // Not before the great ones are down too: one that is left would follow him through the gap to the first lock.
+    { id: 'mirrored', after: 'mirror2', cleared: 'mirror-last', slain: SHOAL_ENDS, actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Go on toward the middle' }] },
+    { id: 'numb', zone: near(173, 73, L, 20), actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'switch', id: 'caina', on: false }, { do: 'switch', id: 'shoal', on: false }, { do: 'switch', id: 'gap', on: true }, { do: 'switch', id: 'antenora', on: true }, { do: 'objective', text: 'Break the two locks the brutes keep' }, { do: 'hint', text: 'Deeper, the cold takes your sword arm too.' }] },
     ...yoke,
     { id: 'bocca', zone: spot(bocca, 2.6), actions: [{ do: 'cutscene', id: 'cocytus-bocca' }] },
     { id: 'ugolino', zone: spot(hole, 13), after: 'quiet', actions: [{ do: 'cutscene', id: 'cocytus-ugolino' }, { do: 'checkpoint' }, { do: 'objective', text: 'Go on' }] },

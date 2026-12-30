@@ -36,6 +36,8 @@ export const PLAN = {
 
 // --- 1. The broken road: every verb once, over nothing, with the Gate ahead ---------------------------------------
 box('masonry', -8, 8, 135, 168, 0, 9); box('masonry', -5, 5, 147, 147.6, 1, 1.2); k.go('run', 0, 0, 141);
+// What is left of its parapets, so that the road has an edge to read and to be stopped by.
+for (const [x, z0, z1, t] of [[-7.65, 158.5, 167.6, 1.05], [-7.65, 151, 157.2, 0.55], [-7.65, 136.2, 143, 0.95], [7.65, 161, 167.6, 0.6], [7.65, 146, 158, 1.1], [7.65, 135.8, 139.5, 0.7]]) box('masonry', x - 0.33, x + 0.33, z0, z1, t, t + 0.3);
 box('masonry', -5, 5, 117, 131, 0, 8); k.go('run', 0, 0, 124);
 box('rock', -7.5, -0.5, 102.5, 111.5, 0.6, 14); k.go('run', -4, 0.6, 107);
 box('rock', 0, 6, 90, 98, 1.2, 16); k.go('run', 3, 1.2, 93);
@@ -122,7 +124,7 @@ const C = barge(k, box);
 export const YARDS = C.yards;
 
 k.prop('gate.world', 0, 0, 0);
-const LIVID: Mood = { sky: 0x2b343b, fog: 0x2b343b, fogDensity: 0.0048, key: 0xffffff, keyDir: v(-0.62, 0.62, 0.48), sun: 3.6, ambient: 0x3d4952, accent: 0x1d1512, weather: 'ash' };
+const LIVID: Mood = { sky: 0x1e282d, fog: 0x1e282d, fogDensity: 0.0043, key: 0xffffff, keyDir: v(-0.74, 0.6, 0.3), sun: 3.6, ambient: 0x4a5863, accent: 0x1d1512, weather: 'ash', mist: 0.18 };
 const flow = (x0: number, x1: number, z0: number, z1: number, dir: number, y: number = R): Wind =>
   ({ zone: zone((x0 + x1) / 2, y + 4, (z0 + z1) / 2, x1 - x0, 10, z1 - z0), dir: v(dir, 0, 0), strength: 18, period: 1, on: 1, phase: 0 });
 
@@ -165,14 +167,17 @@ export default level(k, {
     { id: 'start', actions: [{ do: 'objective', text: 'Follow the broken road to the Gate' }, { do: 'hint', text: 'Hold sprint. Run at an edge and you will leap it' }] },
     { id: 'half', zone: zone(0, 10, 81, 12, 4, 12), actions: [{ do: 'checkpoint' }] },
     { id: 'plaza', zone: zone(0, 1, 30, 52, 4, 22), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'gate.inscription' }, { do: 'objective', text: 'Climb the Gate' }, { do: 'hint', text: 'There is no floor beyond the doors. The way in is over the words' }] },
+    { id: 'plaza-after', after: 'gate.inscription', delay: 1.5, actions: [{ do: 'talk', id: 'gate.place' }] },
     { id: 'doors', zone: zone(-11.2, 23, 7.5, 5, 3, 4), actions: [{ do: 'checkpoint' }] },
     { id: 'cornice', zone: zone(0, 35, 5, 52, 3, 4), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Climb the inscription' }] },
     { id: 'crown', zone: zone(0, 61, -2, 40, 3, 12), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Go through' }, { do: 'hint', text: 'Stand in the arch and jump' }] },
     { id: 'land', zone: zone(0, -45, -82, 26, 4, 24), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'gate.neutrals' }, { do: 'objective', text: 'Cross the ring of the neutrals' }] },
+    { id: 'land-after', after: 'gate.neutrals', delay: 1, actions: [{ do: 'talk', id: 'gate.ring' }] },
     { id: 'enter', zone: zone(-9, R + 1, -110, 62, 4, 18), actions: [{ do: 'strikes', id: 'hornets', on: true }, { do: 'hint', text: 'Run with them. The wasps settle on whoever stands still' }] },
     { id: 'ridge', zone: zone(89, -41, -132, 22, 4, 20), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Fight clear of the ridge' }, { do: 'hint', text: 'Parry as the blade falls, then strike' }] },
     { id: 'pair', cleared: 'first', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'pair' }] },
     { id: 'west', cleared: 'pair', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Go west along the ridge, above the running' }] },
+    { id: 'west-after', after: 'west', delay: 2, actions: [{ do: 'talk', id: 'gate.envy' }] },
     { id: 'perch', zone: zone(12, -37, -146, 5, 3, 5), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Take the hall below' }, { do: 'hint', text: 'Attack from above, before you are seen' }] },
     { id: 'hall', cleared: 'watch', actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'hall' }, { do: 'objective', text: 'Hold the floor' }] },
     { id: 'hall2', cleared: 'hall', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'hall2' }, { do: 'hint', text: 'You cannot parry the great ones. Dodge, then strike' }] },
@@ -187,7 +192,9 @@ export default level(k, {
     { id: 'against2', zone: zone(-71, S.y + 1, -218.5, 4, 4, 5), actions: [{ do: 'checkpoint' }] },
     { id: 'through', zone: zone(-13, S.y + 1, -220.5, 9, 4, 13), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Go down to the river' }] },
     { id: 'shore', zone: zone(-24, B.y + 1, -262, 40, 4, 12), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'He comes at signals. Light the three lamps in the bay to the west' }] },
+    { id: 'shore-after', after: 'shore', delay: 1, actions: [{ do: 'talk', id: 'gate.bank' }] },
     { id: 'margin', after: 'signal', zone: zone(-60, -19, -293, 14, 4, 12), actions: [{ do: 'checkpoint' }, { do: 'cutscene', id: 'gate.charon' }, { do: 'objective', text: 'Throw yourself from the margin' }, { do: 'hint', text: 'Stand at the end of the margin and jump' }] },
+    { id: 'margin-after', after: 'gate.charon', delay: 0.5, actions: [{ do: 'talk', id: 'gate.curse' }] },
     ...Y.triggers, ...C.triggers,
   ],
 });

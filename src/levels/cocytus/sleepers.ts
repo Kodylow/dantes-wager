@@ -33,8 +33,9 @@ export function sleepers(k: Ring, foe: Foe): { triggers: Trigger[]; leaps: Leap[
   k.part(B, -4.2, 1.2, 169.4, 174.4, 0, 0.4, { m: 'drift' });
 
   // Fire under the stone.
-  const jet = (id: string, x: number, r: number, w: number, d: number, phase: number, off = false) => { const q = p(x, r); k.jet(zone(q.x, 2, q.z, w, 5, d), { id, rest: 2, warn: 1, on: 1.3, phase, off }); };
-  jet('t1', -2, 143, 4, 4, 0); jet('t2', -14, 141, 4, 4, 1.4); jet('t3', 21, 164, 4, 4, 2.4); jet('t4', -30, 164, 4, 4, 0.8);
+  const jet = (id: string, x: number, r: number, w: number, d: number, phase: number, off = false, dps = 160) => { const q = p(x, r); k.jet(zone(q.x, 2, q.z, w, 5, d), { id, rest: 2, warn: 1, on: 1.3, phase, off, dps }); };
+  // He fights among these four, held to a blow he has begun: one burst takes nearly all he has, never all.
+  const open = 72; jet('t1', -2, 143, 4, 4, 0, false, open); jet('t2', -14, 141, 4, 4, 1.4, false, open); jet('t3', 21, 164, 4, 4, 2.4, false, open); jet('t4', -30, 164, 4, 4, 0.8, false, open);
   jet('v1', 5, 134.2, 2.4, 2.4, 0, true); jet('v2', 4.6, 173.6, 2.4, 2.4, 1, true); jet('v3', -15.6, 172.6, 1.6, 1.6, 2, true);
   const ice = [0, 1, 2].map(i => { const s = k.part(B, -34.4, -24.6, 125.4 + i * 1.7, 126.6 + i * 1.7, -1, 8.4); s.hidden = false; s.skin = 'ice'; s.id = `sheet${i}`; return s.id; });
 
