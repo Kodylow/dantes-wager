@@ -869,13 +869,15 @@ export class Sim {
     if (P.fin && P.state === 'finish' && executionOf(P.fin.id)) { this.strikes = []; return; } // Nothing falls on him while he ends a man: he cannot step aside.
     for (const s of this.level.strikes) {
       const next = this.strikeOn.get(s.id); if (next === undefined || !inZone(P.p, s.zone) || s.beast && this.perils.busy) continue;
-      if (next > s.every) { this.strikeOn.set(s.id, 0); const p = s.hunts ? this.prey() : this.ahead(s.lead ?? 0.5); if (!p) continue; this.strikes.push({ id: s.id, p, t: 0, dur: s.warn, r: s.radius, dmg: s.damage, what: s.what, all: s.all }); this.emit({ t: 'warn', p, r: s.radius, dur: s.warn, ...(s.beast ? { beast: true as const } : {}) }); }
+      if (next > s.every) { const p = s.hunts ? this.prey() : this.ahead(s.lead ?? 0.5); if (p && s.beast && !this.firm(p)) continue; /* she waits until he is over */ this.strikeOn.set(s.id, 0); if (!p) continue; this.strikes.push({ id: s.id, p, t: 0, dur: s.warn, r: s.radius, dmg: s.damage, what: s.what, all: s.all }); this.emit({ t: 'warn', p, r: s.radius, dur: s.warn, ...(s.beast ? { beast: true as const } : {}) }); }
       else this.strikeOn.set(s.id, next + DT);
     }
     for (const s of this.strikes) { s.t += DT; if (s.t >= s.dur) { this.emit({ t: 'strike', p: s.p, r: s.r, what: s.what }); if (hdist(s.p, P.p) < s.r && Math.abs(P.p.y - s.p.y) < 2.5) this.hurt(s.dmg * this.ease, s.p); if (s.all) this.fight.pierce(s.p, s.r); } }
     this.strikes = this.strikes.filter(s => s.t < s.dur);
     const g = this.level.winds.some(w => inZone(P.p, w.zone) && this.blowing(w)); if (g && !this.gusting) this.at('gust'); this.gusting = g;
   }
+  /** Whether there is ground all the way from him to `p`. Nothing springs at a man who is about to leap, or is in the air over a drop: he has no way aside. */
+  private firm(p: V3) { const P = this.player.p; for (const u of [0, 0.25, 0.5, 0.75, 1]) { const g = this.world.ground(P.x + (p.x - P.x) * u, P.z + (p.z - P.z) * u, P.y + 1, 0.2); if (!g || g.y < P.y - 2.6) return false; } return true; }
   /** Siege groups are endless, so they are never cleared. */
   groupCleared(group: string) { if (this.siegeGroups.has(group)) return false; const g = this.enemies.filter(e => e.spawn.group === group); return g.length > 0 && g.every(e => e.state === 'dead'); }
   /** Trigger waiting on the interact button here, if any: used for the prompt. */
