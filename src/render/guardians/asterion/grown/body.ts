@@ -34,7 +34,7 @@ class Body {
     this.g = g; const P = this.P, n = P.bones.length; this.want = new Pose(n); this.from = new Pose(n); this.shown = new Pose(n); const skin = P.meshes.get('skin')!;
     // From the sculpture as modelled into each bone's own frame, for what is stuck in him.
     const back = skin.bindMatrix.clone().multiply(P.still.get('skin')!.clone().invert()); for (const b of ['Chest', 'Head', 'Jaw', 'Hips', 'LeftForeArm', 'RightShoulder', 'RightArm', 'Spine2']) this.seats.set(b, skin.skeleton.boneInverses[P.ix.get(b)!].clone().multiply(back)); this.toHip = this.seats.get('Hips')!;
-    this.comb(skin, skin.material as MeshStandardMaterial, P.still.get('skin')!);
+    for (const [name, m] of P.meshes) this.shave(m, P.still.get(name)!); this.comb(skin, skin.material as MeshStandardMaterial, P.still.get('skin')!);
     for (const [name, m] of P.meshes) { const part: Part = /^(horn|stub)/.test(name) ? 'horn' : name as Part, old = m.material as MeshStandardMaterial; m.material = dress(part, old, P.still.get(name)!, this.T); m.castShadow = part === 'skin' || part === 'horn'; m.receiveShadow = true; m.frustumCulled = false; }
     this.gauge(); P.rig.root.scale.setScalar(S); this.holder.add(P.rig.root); this.group.add(this.holder); this.group.name = 'asterion-body';
     this.horn = this.loose(); this.cow = this.shell(); this.cow.caul = this.sheets; this.souls = new Souls(g); this.prize = part('minotaur-horn'); this.prize.name = 'asterion-trophy'; this.prize.matrixAutoUpdate = false; this.prize.traverse(o => { o.frustumCulled = false; o.castShadow = true; }); this.group.add(this.prize, this.horn, this.cow.mesh, this.souls.mesh, this.tail.mesh, this.drops.mesh, this.sheets.mesh, this.reek.mesh);
@@ -43,6 +43,12 @@ class Body {
   dispose() { for (const m of [...this.P.meshes.values(), ...this.hair, this.horn]) { m.geometry.dispose(); (m.material as MeshStandardNodeMaterial).dispose(); } this.cow.dispose(); this.souls.dispose(); this.tail.dispose(); this.drops.dispose(); this.sheets.dispose(); this.reek.dispose(); }
 
   // --- made once ----
+  /** The end of his beard was grown fast to his breast, and his lip to his chin. They are cut free, or they would be drawn out in strings when he throws up his head and roars: a triangle goes that hangs partly on the one and partly on the other. */
+  private shave(skin: SkinnedMesh, Q: Matrix4) {
+    const g = skin.geometry, p = g.getAttribute('position'), si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight'), ix = g.index!, jaw = this.P.ix.get('Jaw')!, head = this.P.ix.get('Head')!, keep: number[] = [];
+    const on = (i: number, both: boolean) => { let k = 0; for (let j = 0; j < 4; j++) { const n = si.getComponent(i, j); if (n === jaw || both && n === head) k += sw.getComponent(i, j); } return k; }, wide = (t: number[], both: boolean) => { const k = t.map(i => on(i, both)); return Math.max(...k) - Math.min(...k); }, lips = (i: number) => { a.fromBufferAttribute(p, i).applyMatrix4(Q); return Math.abs(a.x) < 0.17 && a.y > 1.1 && a.y < 1.5 && a.z < -0.24; }, beard = (i: number) => { a.fromBufferAttribute(p, i).applyMatrix4(Q); return Math.abs(a.x) < 0.13 && a.y > 0.98 && a.y < 1.3 && a.z < -0.19; };
+    for (let i = 0; i < ix.count; i += 3) { const t = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)]; if (!(t.every(beard) && wide(t, true) > 0.12 || t.every(lips) && wide(t, false) > 0.22)) keep.push(...t); } g.setIndex(keep);
+  }
   /** Hair over all of him that is not face, belly, palm or hoof: the same skin again, a layer at a time, with those triangles left out. */
   private comb(skin: SkinnedMesh, src: MeshStandardMaterial, Q: Matrix4) {
     const g = skin.geometry, p = g.getAttribute('position'), ix = g.index!, keep: number[] = [], bare = (i: number) => { a.fromBufferAttribute(p, i).applyMatrix4(Q); const x = Math.abs(a.x); return a.y < 0.12 || a.z < -0.33 && a.y > 1.2 && x < 0.16 || a.z < -0.02 && x < 0.27 && a.y > 0.82 && a.y < 1.24 && !(x < 0.1 && a.y > 1.02) /* The end of his beard grew fast to his breast, and is a tuft on it when he lifts his head. */ || x > 0.5 && a.y < 0.62; }; for (let i = 0; i < ix.count; i += 3) { const [u, v, w] = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)]; if (!bare(u) || !bare(v) || !bare(w)) keep.push(u, v, w); }

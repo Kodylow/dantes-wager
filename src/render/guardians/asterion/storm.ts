@@ -231,8 +231,8 @@ class Storm implements AsterionPart {
   }
   /** The dark under him, gone as he leaves the ground. */
   private press(there: boolean) {
-    for (let i = 0; i < 4; i++) { const p = this.on(HOOF[i], this.a), f = this.floor(p); this.tread.set(i, p.x, f, p.z, there ? 0.85 * clamp(1.35 - (p.y - f) / 1.4, 0, 1) : 0); }
-    const h = this.on('Hips', this.a), x = h.x, y = h.y, z = h.z, c = this.on('Chest', this.a); c.x = (c.x + x) / 2; c.z = (c.z + z) / 2; const f = this.floor(c); this.tread.set(4, c.x, f, c.z, there ? 0.72 * clamp(1.5 - (Math.min(y, c.y) - f) / 5, 0, 1) : 0);
+    for (let i = 0; i < 4; i++) { const p = this.on(HOOF[i], this.a), f = this.floor(p); this.tread.set(i, p.x, f, p.z, there ? 0.94 * clamp(1.6 - (p.y - f) / 1.4, 0, 1) : 0); }
+    const h = this.on('Hips', this.a), x = h.x, y = h.y, z = h.z, c = this.on('Chest', this.a); c.x = (c.x + x) / 2; c.z = (c.z + z) / 2; const f = this.floor(c); this.tread.set(4, c.x, f, c.z, there ? 0.8 * clamp(1.7 - (Math.min(y, c.y) - f) / 5, 0, 1) : 0);
   }
   /** Four hooves, each where it truly comes down. */
   private steps(dt: number, at: V3) {

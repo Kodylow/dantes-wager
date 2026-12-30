@@ -41,8 +41,8 @@ export class Tread {
   mesh: Mesh; private at = Array.from({ length: 5 }, () => new Vector4(0, -900, 0, 0));
   constructor() {
     const m = glaze(), own = varying(vec2(0)), k = varying(float(0)), A = uniformArray(this.at as never, 'vec4') as unknown as { element(i: unknown): ReturnType<typeof vec4> }; m.polygonOffset = true; m.polygonOffsetFactor = -12; m.polygonOffsetUnits = -12;
-    m.vertexNode = Fn(() => { const q = positionGeometry.xy.mul(2).toVar(), a = A.element(instanceIndex).toVar(), r = select(instanceIndex.equal(4), float(3.1), float(1.25)); own.assign(q); k.assign(a.w); const p = modelWorldMatrix.mul(vec4(a.x.add(q.x.mul(r)), a.y.add(0.07), a.z.add(q.y.mul(r)), 1)).xyz; return cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(p.add(cameraPosition.sub(p).mul(0.02)), 1))); })();
-    m.colorNode = Fn(() => { const a = ramp(1, 0.1, own.length()).pow(1.6).mul(k).toVar(); return vec4(vec3(0.004, 0.003, 0.003).mul(a), a); })();
+    m.vertexNode = Fn(() => { const q = positionGeometry.xy.mul(2).toVar(), a = A.element(instanceIndex).toVar(), r = select(instanceIndex.equal(4), float(4), float(1.9)); own.assign(q); k.assign(a.w); const p = modelWorldMatrix.mul(vec4(a.x.add(q.x.mul(r)), a.y.add(0.07), a.z.add(q.y.mul(r)), 1)).xyz; return cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(p.add(cameraPosition.sub(p).mul(0.02)), 1))); })();
+    m.colorNode = Fn(() => { const a = ramp(1, 0.15, own.length()).mul(k).toVar(); return vec4(vec3(0.004, 0.003, 0.003).mul(a), a); })();
     const g = strip(); g.instanceCount = 5; this.mesh = drawn(g, m, 6);
   }
   /** `i`: which hoof, 4 for the body. */
