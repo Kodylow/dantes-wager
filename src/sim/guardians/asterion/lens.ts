@@ -31,7 +31,7 @@ export function lens(g: Asterion, at: V3): CameraHint | null {
 const gateway = (e: V3) => { const C = -A.court.half, k = S((e.z - C + 6.5) / 2) * S((C + 1.5 - e.z) / 2); if (k > 0) { e.x = lerp(e.x, clamp(e.x, -1.2, 1.2), k); e.y = lerp(e.y, clamp(e.y, 1.2, 3.2), k); } };
 /** No nearer the wall of the court than a metre, and never with a pier between: round to the side that is open, or closer. */
 function stone(g: Asterion, d: V3, m: Mark, r: Rig): Mark {
-  if (g.phase === 'slide' || g.gate) return m; const out = m.far * Math.cos(m.el * Math.PI / 180), room = (o: number) => { const a = (m.az + o) * Math.PI / 180; return clear(d, Math.sin(a), Math.cos(a), A.court.half - 0.6); }, need = Math.min(out, 3);
+  if (g.phase === 'slide' || g.gate || d.z > 13 && Math.abs(d.x) < 4 /* The gorge he came by is open. */) return m; const out = m.far * Math.cos(m.el * Math.PI / 180), room = (o: number) => { const a = (m.az + o) * Math.PI / 180; return clear(d, Math.sin(a), Math.cos(a), A.court.half - 0.6); }, need = Math.min(out, 3);
   if (room(r.round) < need || r.round && room(0) > out + 0.5) { let best = 0, top = -1e9; for (const o of [0, 20, -20, 40, -40, 60, -60, 85, -85]) { const k = Math.min(room(o), out) * 2 - Math.abs(o) * 0.035 - Math.abs(o - r.round) * 0.03; if (k > top) { top = k; best = o; } } r.round = best; }
   const k = Math.min(1, Math.max(2.2, room(r.round)) / out); return { ...m, az: m.az + r.round, far: m.far * k, look: v(m.look.x * k, m.look.y, m.look.z * k) };
 }
@@ -42,7 +42,7 @@ const beside = (g: Asterion, d: V3) => (f: number, x: number, y: number, ly: num
 function staged(g: Asterion, d: V3, r: Rig): Mark | null {
   const a = g.act, by = beside(g, d), breast = v(d.x, d.y + 1.2, d.z); if (g.ride) return ride(g, d);
   // Past Dante's shoulder, along the ground, to what lies on the edge of the chasm; and in, with a long glass, until the arm and the teeth fill the picture. Dante's back stays in it. Then out again with him as he goes.
-  if (a?.kind === 'wake') { const x = d.x - g.p.x, z = d.z - g.p.z, near = S((a.t - 0.5) / 1.5) * (1 - S((a.t - K.wake.go + 0.1) / 0.7)); return { az: deg(Math.atan2(x, z)) + lerp(15, 9, near), el: lerp(7, 3, near), far: lerp(5.6, 5, near), look: mix(v(0, 0.3, 0), v(-x, lerp(1.6, 1.9, near) - HUB, -z), lerp(0.6, 0.97, near)), fov: lerp(50, 21, near), time: 0.45, turn: 0.45 }; }
+  if (a?.kind === 'wake') { const x = d.x - g.p.x, z = d.z - g.p.z, near = S((a.t - 0.5) / 1.5) * (1 - S((a.t - K.wake.go + 0.1) / 0.7)); return { az: deg(Math.atan2(x, z)) + lerp(-13, -7.5, near), el: lerp(7, 4, near), far: lerp(5.6, 5, near), look: mix(v(0, 0.3, 0), v(-x, lerp(1.6, 1.9, near) - HUB, -z), lerp(0.6, 0.97, near)), fov: lerp(50, 21, near), time: 0.45, turn: 0.45 }; }
   // He has his death blow. Dante on his feet before the lens, and beyond him all of that, going from side to side.
   if (a?.kind === 'mortal') { const x = d.x - g.p.x, z = d.z - g.p.z, l = Math.hypot(x, z); return { az: deg(Math.atan2(x, z)) + 14 * r.hand, el: 6, far: 5.4, look: mix(v(0, 0.2, 0), v(-x, 2.9 - HUB - d.y, -z), clamp(0.75 - l * 0.012, 0.4, 0.7)), fov: 60, time: 0.5 }; }
   // Something moves inside it. From behind Dante, near the ground, with the whole of it before him.
