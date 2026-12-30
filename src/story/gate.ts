@@ -136,7 +136,7 @@ const charon: Shot[] = [
     { dur: 2.8, ...face(D6, 192, { h: 0.31, fov: 19, push: 0.1 }), cue: [6.7, 6.99], cast: [stands(), beside()], film: { focus: 'dante', beats: [pale(-61.6, -17.6, -299)] } }),
   // The oar comes up out of the water and is held out level over all their heads, at one man.
   ...over(L(C, 88, 89, 'And thou, that yonder standest, living soul,\nWithdraw thee from these people, who are dead!', 'And you there, you living soul, get away from these. They are dead!'),
-    { dur: 4.6, from: v(-59.75, -18.05, -293.2), to: v(-59.8, -18.1, -293.6), look: v(-60.6, -30.5, -384), fov: 20, cue: [7, 7.8], cast: [stands()], film: { focus: FACE, soft: 0.5, exact: true, beats: [{ at: 0.05, sound: { name: 'creak', p: v(-60, -36, -370), db: 4 } }, { at: 0.28, shake: 0.4, secs: 1, sound: { name: 'gust', p: v(-60, -28, -340), db: 5 } }] } },
+    { dur: 4.6, from: v(-59.5, -16.8, -292.6), to: v(-59.55, -16.8, -293), look: v(-60.6, -32.5, -384), fov: 17, cue: [7, 7.8], cast: [stands()], film: { focus: FACE, soft: 0.5, exact: true, beats: [{ at: 0.05, sound: { name: 'creak', p: v(-60, -36, -370), db: 4 } }, { at: 0.28, shake: 0.4, secs: 1, sound: { name: 'gust', p: v(-60, -28, -340), db: 5 } }] } },
     // He is afraid, and he does not move.
     { dur: 3.4, ...face(D6, 166, { h: 0.35, fov: 18, push: 0.1 }), cue: [7.8, 7.99], cast: [stands({ then: [{ at: 0.4, hand: v(-60.9, -18.8, -296.92) }] }), beside({ yaw: 2.2, eyes: 'dante' })], film: { focus: 'dante', hand: 1.4, beats: [pale(-60, -17.6, -299.4)] } }),
   // The oar: up, and it waits, and down; and then again (props/gate.ts lifts it on the same count).

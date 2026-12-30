@@ -28,6 +28,8 @@ export class Leaps {
     this.meshes = [this.all, heap]; 
   }
   update(sim: Sim, dt: number) {
+    // A sign for the hand that plays: a scene has no use for it, and through a scene's long lens its leaves stand as high as a man.
+    for (const m of this.meshes) m.visible = !sim.cutscene;
     // An ordinary gap: a few leaves settle on the far side where he would come down, while he stands before it and is let think.
     if (this.n++ % 6 === 0) this.over = sim.inCombat || sim.guardians.active ? null : across(sim); const o = this.over, w = this.spot.value, same = !!o && Math.hypot(o.x - w.x, o.y - w.y, o.z - w.z) < 0.9; if (o && this.shown.value < 0.06) w.set(o.x, o.y, o.z); else if (same) w.lerp(this.to.set(o.x, o.y, o.z), 1 - Math.exp(-dt * 6)); this.shown.value += ((same ? 1 : 0) - this.shown.value) * (1 - Math.exp(-dt * (same ? 6 : 12)));
     const down = sim.player.state === 'dive' ? sim.player.dive : null, l = down ? this.signs.find(s => Math.hypot(s.leap.to.x - down.x, s.leap.to.y - down.y, s.leap.to.z - down.z) < 0.1)?.leap ?? null : offered(sim), i = l ? this.signs.findIndex(s => s.leap === l) : -1;
