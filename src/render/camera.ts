@@ -33,7 +33,7 @@ const C = {
   /** A quick finisher in a crowd: a step in, a longer lens, a lean. Never a cut. */ push: { dist: 1.15, fov: -6, roll: 0.055 },
   fightMax: 5.8, few: 4.4, lockMax: 4.8, threatR: 13, focus: 1.1,
   /** Added to the player's own field of view: a longer lens gives bodies weight. */
-  fovFight: -7, fovDuel: -14,
+  fovFight: -11, fovDuel: -14,
   /** Pitch the view settles at; slack added to the follow so that a lunge does not drag the lens; and where a fixed foe stands, as a share of half the picture right of its middle. */
   /** The view comes up by this while anyone rides the air about him. */ over: 0.17, fightPitch: -0.12, loose: 0.05, /** The same on an open road: he pulls away a little, and it catches him up. */ stroll: 0.04, aside: 0.2, /** The diagonal of a fight. How far off the line from hero to foe the view may be asked to stand, how far round it may be left, beyond which angle on the wrong side the other shoulder is nearer, and how far off a foe must be for the right one to be taken again. */ slant: 0.7, slantMax: 1.25, cross: 1.35, part: 3, turnFight: 4.2, turnLock: 6.5, turnDuel: 5,
   /** Metres of boom given up per radian by which an obstacle misses the boom. Higher keeps more distance, lower pulls in earlier. */
@@ -258,7 +258,7 @@ export class Rail {
       if (e.common && d > 0.1) { const q = smooth((11 - d) / 6); mx += dx / d * q; mz += dz / d * q; }
       if (!mark && !pair && !soar) { fx += dx * w; fz += dz * w; fw += w; }
       about++; const right = dx * cy - dz * sy, ahead = -dx * sy - dz * cy; need = Math.max(need, (Math.abs(right) / t - ahead) * smooth((C.threatR - d) / 4) * (hot || e.rank < 2 ? 1 : 0.7)); if (hot && ahead < 0) need = Math.max(need, 1.9 - ahead);
-      /* Whoever is about to strike is measured from where the lens really stands, which is to one side of the hero and behind where it is going. */ const c = this.cam.position, off = hot && !this.fresh ? Math.atan2((e.p.x - c.x) * cy - (e.p.z - c.z) * sy, Math.max(0.05, -(e.p.x - c.x) * sy - (e.p.z - c.z) * cy)) : Math.atan2(right, ahead + this.len.x), over = Math.abs(off) - half * 0.5; if (over > 0) { swing -= Math.sign(off) * over * w; swingW += w; if (hot && d < 10) { this.alarm = Math.max(this.alarm, smooth(over / 0.4)); due -= Math.sign(off) * over * w; dueW += w; } }
+      /* Whoever is about to strike is measured from where the lens really stands, which is to one side of the hero and behind where it is going. */ const c = this.cam.position, off = hot && !this.fresh ? Math.atan2((e.p.x - c.x) * cy - (e.p.z - c.z) * sy, Math.max(0.05, -(e.p.x - c.x) * sy - (e.p.z - c.z) * cy)) : Math.atan2(right, ahead + this.len.x), over = Math.abs(off) - half * 0.4 /* the longer lens sees less to the sides, so it turns to him sooner */; if (over > 0) { swing -= Math.sign(off) * over * w; swingW += w; if (hot && d < 10) { this.alarm = Math.max(this.alarm, smooth(over / 0.4)); due -= Math.sign(off) * over * w; dueW += w; } }
       // One that stands between the lens and the hero hides both what it does and what is done to it: swing out from behind it.
       if (ahead < 0) { const b = Math.atan2(right, -ahead), hid = (0.85 - Math.abs(b)) * smooth((this.len.x + 0.6 + ahead) / 1.2); if (hid > 0) { const g = (b < 0 ? -1 : 1) * hid * w; swing -= g; swingW += w; if (hot && d < 7) { this.alarm = Math.max(this.alarm, smooth(hid / 0.4)); due -= g; dueW += w; } } }
     }
