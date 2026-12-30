@@ -7,6 +7,8 @@ import { angDiff, clamp, DT, lerp } from './sim/math.ts';
 import type { SimEvent, V3 } from './sim/types.ts';
 import { LEVELS, ORDER } from './levels/index.ts';
 import { SCENES } from './story/index.ts';
+import { ASKS } from './render/fx/asks.ts';
+import { Talk } from './render/cine/talk.ts';
 import { loadPoem } from './story/verse.ts';
 import type { Scene as Story } from './story/types.ts';
 import { Stage } from './render/stage.ts';
@@ -186,7 +188,7 @@ export class Game {
   private want = { hurt: 1, aim: 1, pace: 1 }; private calm = 1;
   /** Hand one event of the sim to everything that shows or sounds it. */
   private tell(e: SimEvent) {
-    const s = this.sim; this.fx.event(e); if (e.t === 'plunge') this.legion?.plunge(e.p, e.by); this.arms.event(e); this.audio.event(e); this.hud.event(e); this.wrote(this.book.read(e, this.look)); this.ctl.rumble(this.rail.feel(e, s) * this.rail.opts.shake);
+    const s = this.sim; this.fx.event(e); if (e.t === 'plunge') this.legion?.plunge(e.p, e.by); this.arms.event(e); this.audio.event(e); this.hud.event(e); if (e.t === 'talk' && SCENES[e.id]) this.talk.begin(SCENES[e.id]); this.wrote(this.book.read(e, this.look)); this.ctl.rumble(this.rail.feel(e, s) * this.rail.opts.shake);
     const slow = this.rail.savour(e, s); if (slow && !SHOW.on) this.slow.begin(...slow, s.inCombat);
     if (e.t === 'meet' && (e.phase === 'let' || e.kind === 'bolt' && e.n === 1)) this.slow.begin(e.kind === 'bolt' ? 0.3 : 0.4, e.kind === 'bolt' ? 0.3 : 0.26, true);
     if (e.t === 'doom') { const d = e.phase === 'end' ? null : SLOWS[e.kind][e.phase]; if (d) this.slow.begin(d[0], d[1], true); }
@@ -206,9 +208,10 @@ export class Game {
     if (this.opening || !this.sim) return;
     dt = Math.min(dt, 0.067); const s = this.sim, film = this.director; let run = dt; /** The game's own seconds in this frame. */ this.r.info.reset();
     if (!this.paused && !this.stage.loading) {
+      this.talk.update(dt, !!s.cutscene || s.inCombat);
       if (s.cutscene) { this.play(dt); run = dt * film.rate; }
       else {
-        this.director.idle(dt); this.rail.look(this.ctl.lookX, this.ctl.lookY); this.ctl.lookX = this.ctl.lookY = 0; this.calm += ((s.inCombat || s.guardians.active ? this.want.pace : 1) - this.calm) * Math.min(1, dt * 4); this.poise += ((s.warrior.aiming ? T.far.aim.slow : 1) - this.poise) * Math.min(1, dt * (s.warrior.aiming ? 14 : 22)); run = dt * Math.min(this.slow.rate(dt, s.hitstop > 0), s.hitstop > 0 ? 1 : this.poise) * SHOW.rate(s) * this.calm * (this.learn += (this.hud.lessons.slow - this.learn) * Math.min(1, dt * 26)); if (this.passes(dt)) run = HURRY.ticks * DT; this.acc += run; this.ctl.fixed = !!s.player.lock && s.player.state !== 'finish';
+        this.director.idle(dt); this.rail.look(this.ctl.lookX, this.ctl.lookY); this.ctl.lookX = this.ctl.lookY = 0; this.calm += ((s.inCombat || s.guardians.active ? this.want.pace : 1) - this.calm) * Math.min(1, dt * 4); this.poise += ((s.warrior.aiming ? T.far.aim.slow : 1) - this.poise) * Math.min(1, dt * (s.warrior.aiming ? 14 : 22)); run = dt * this.breath(dt) * Math.min(this.slow.rate(dt, s.hitstop > 0), s.hitstop > 0 ? 1 : this.poise) * SHOW.rate(s) * this.calm * (this.learn += (this.hud.lessons.slow - this.learn) * Math.min(1, dt * 26)); if (this.passes(dt)) run = HURRY.ticks * DT; this.acc += run; this.ctl.fixed = !!s.player.lock && s.player.state !== 'finish';
         const inp = this.bot ? null : { ...this.ctl.read(this.rail.yaw, run, dt, s.inCombat && !s.player.lock ? this.rail.turned : null), look: this.rail.yaw };
         if (inp) this.hud.lessons.press(inp);
         while (this.acc >= DT && !s.cutscene) { if (this.hurry && !SHOW.rows(s)) { this.acc = 0; this.hurry = false; break; } this.acc -= DT; this.mark(); const free = s.hitstop <= 0, long = SHOW.rows(s); for (const e of s.step(inp ?? this.bot!.think())) this.tell(e);
@@ -242,6 +245,7 @@ export class Game {
     this.stage.update(film.centre ?? s.player.p, s.level, performance.now() / 1000, s.cutscene ? run : dt, s, film.onScreen);
     this.guardians.update(s, s.cutscene || this.paused ? 0 : dt, film.centre ?? s.player.p, film.onScreen, run);
     this.stage.moving.update(s, s.cutscene ? 1 : k, performance.now() / 1000);
+    for (const b of ASKS.bursts.splice(0)) this.fx.burstOn(b); for (const n of ASKS.noises.splice(0)) this.audio.noise(n); for (const j of ASKS.jolts.splice(0)) { const far = Math.hypot(j.p.x - p.x, j.p.y - p.y, j.p.z - p.z), k = j.k * Math.max(0, 1 - far / 26); if (k > 0.02 && !s.cutscene) { this.rail.kick(k * 0.7, { x: 0, y: -1, z: 0 }); this.ctl.rumble(k * 0.6 * this.rail.opts.shake); } }
     this.fx.still = this.rail.opts.reducedMotion;
     this.fx.update(s, run, dt); for (const r of this.fx.rang) this.audio.scrape(r);
     if (this.fx.elements) { this.stage.fires.splice(0, Infinity, ...this.fx.elements.glow); this.post.warp = this.fx.elements.shimmer(this.rail.cam, s); } this.audio.listen(this.rail.yaw, film.rolling ? this.rail.cam.position : undefined);
@@ -254,6 +258,10 @@ export class Game {
   /** Dante's words over the foe he is ending, heard and read. */
   private speak(dt: number) { const id = this.judge.update(this.sim, dt); if (id) this.audio.verdict(id); if (this.judge.now === this.saying) return; this.saying = this.judge.now; if (this.saying) this.hud.verdict(VERDICTS[this.saying]); else { this.audio.verdict(null); if (!this.sim.cutscene) this.hud.verdict(null); } }
   onEnd() { this.paused = true; }
+  /** The world holds its breath while a peril of the flight waits for his answer, and lets it go when he has given it. */
+  private hush = 1;
+  private breath(dt: number) { const q = this.sim.perils, n = q.now, want = q.ask ? 0.2 : n && n.answer && q.left > -0.12 ? 0.42 : 1; return this.hush += (want - this.hush) * Math.min(1, dt * (want < this.hush ? 20 : 7)); }
+  /** What is said to him on the way. */ private talk = new Talk(l => { this.hud.subtitle(l); if (l) { this.audio.walking = true; this.audio.line(l.who, l.text); } else this.audio.quiet(); }, id => this.wrote(this.book.heard(id)));
   /** Seconds the skip button has been held, from a press made in this scene; under nought when none was. */ private press = -1; /** Seconds of this scene. */ private since = 0; /** He is not made to watch the rest of this finisher. */ private hurry = false;
   private play(dt: number) {
     const id = this.sim.cutscene!, s = this.meets.of(id) ?? SCENES[id]; if (!s) { console.warn('missing scene', id); this.sim.endCutscene(); return; }
