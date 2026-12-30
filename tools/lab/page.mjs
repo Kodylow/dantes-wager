@@ -1,11 +1,11 @@
 /** Opens the game in a headless browser for photographs. Shared by tools/shot.mjs and tools/lab/pictures.mjs. */
 import { createServer } from 'vite'; import { createRequire } from 'node:module';
 let pw; try { pw = createRequire(import.meta.url)('playwright'); } catch { pw = createRequire('/opt/node22/lib/node_modules/')('playwright'); }
-export async function openGame({ port = 5300, width = 960, webgpu = false, warm = false } = {}) {
+export async function openGame({ port = 5300, width = 960, height = Math.round(width * 9 / 16), webgpu = false, warm = false } = {}) {
   const srv = await createServer({ server: { port, hmr: false, watch: null }, logLevel: 'error' }); await srv.listen();
   /* With INFERNO_CARD set, on a machine that has a graphics card, that card draws and WebGPU is used. */ const card = !!process.env.INFERNO_CARD, soft = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--use-gl=angle', '--use-angle=swiftshader'];
   const browser = await pw.chromium.launch(card ? { headless: process.platform === 'linux', channel: 'chromium', args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] } : { args: soft }); webgpu ||= card;
-  const page = await browser.newPage({ viewport: { width, height: Math.round(width * 9 / 16) } }), errors = [];
+  const page = await browser.newPage({ viewport: { width, height } }), errors = [];
   page.on('response', r => { if (r.status() >= 400 && !r.url().endsWith('/favicon.ico')) errors.push(`${r.status()} ${new URL(r.url()).pathname}`); });
   page.on('console', m => { if (/Failed to load resource/.test(m.text())) return; /* said better above */ if (m.type() === 'error' || /unknown prop|missing scene/.test(m.text())) errors.push(m.text()); }); page.on('pageerror', e => errors.push(String(e)));
   return {
