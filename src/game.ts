@@ -1,6 +1,6 @@
 import { Beat, Pace } from './render/pace.ts';
 import { readQuality } from './render/post/quality.ts';
-import { Vector3, WebGPURenderer, type InstancedBufferGeometry, type InstancedMesh, type Light, type LOD, type Mesh, type Object3D, type PointLight } from 'three/webgpu';
+import { Vector3, WebGPURenderer, type InstancedBufferGeometry, type InstancedMesh, type Light, type LOD, type Mesh, type Object3D, type PointLight, type Texture } from 'three/webgpu';
 import { Sim } from './sim/sim.ts';
 import { T } from './sim/tuning.ts';
 import { angDiff, clamp, DT, lerp } from './sim/math.ts';
@@ -66,6 +66,8 @@ const HELD: Record<string, [number, number]> = { 'horn-breaks': [0.15, 0.35], 'n
 const MEN: Partial<Record<RivalPhase, [number, number]>> = { stand: [0.22, 0.45], deny: [0.18, 0.4], blind: [0.35, 0.2], unforeseen: [0.3, 0.3], saves: [0.25, 0.8], final: [0.15, 0.7] };
 /** How much goes into one bunch of what is drawn behind the cover: triangles, each thing counting as `each` of them besides, for a draw has its own price. */
 const BUNCH = { most: 1.5e6, each: 5000 };
+/** Lets the browser paint one frame (the home reel and embers) between load slices. */
+const yieldFrame = () => typeof requestAnimationFrame === 'function' ? new Promise<void>(r => { const t = setTimeout(r, 32); requestAnimationFrame(() => { clearTimeout(t); r(); }); }) : Promise.resolve();
 /** The picture flows when `run` frames in a row took under `fine` milliseconds each. The cover lifts after `most` in any case. */
 const SETTLE = { run: 10, fine: 40, most: 5000 };
 /** Real seconds of ordinary time between two of the slow moments that a crowd brings on often. */
@@ -109,7 +111,7 @@ export class Game {
   /** Another journey now lies under the browser keys: its book, and whom it has met. The rest is read when a canto is loaded. */ turn() { this.book.take(shelved()); this.blot = false; this.known = rememberMet(); }
   /** How many pixels are drawn, so that the game keeps up. The page's own loop tells it how long frames take; tools that call `frame` themselves do not. */ readonly pace = new Pace(); /** How long each picture stands. */ readonly beat = new Beat(); /** What the last finished picture took, from the start of our work to the end of the card's, in ms. 0: not known. */ busy = 0; private began = 0; private asked = false;
   /** Asks the card to say when the picture just handed over is done. */
-  clock() { const q = (this.r.backend as unknown as { device?: GPUDevice }).device?.queue; if (!q || this.asked) return; const t = this.began; this.asked = true; void q.onSubmittedWorkDone().then(() => { this.asked = false; this.busy = performance.now() - t; }, () => { this.asked = false; }); }
+  clock() { const q = (this.r.backend as unknown as { device?: GPUDevice }).device?.queue; if (!q) { this.busy = performance.now() - this.began; return; } if (this.asked) return; const t = this.began; this.asked = true; void q.onSubmittedWorkDone().then(() => { this.asked = false; this.busy = performance.now() - t; }, () => { this.asked = false; }); }
   async init() { void loadPoem(); await this.r.init(); mail(this.r); press(this.r); this.resize(); addEventListener('resize', () => this.resize()); addEventListener('pagehide', () => this.shelve()); }
   resize() { const q = this.post?.quality ?? readQuality(), drawn = this.pace.ratio(innerWidth, innerHeight, devicePixelRatio, q), shown = Post.steady ? this.pace.screen(innerWidth, innerHeight, devicePixelRatio, q) : drawn; this.r.setPixelRatio(shown); if (this.post) this.post.share = drawn / shown; this.r.setSize(innerWidth, innerHeight, false); this.rail.cam.aspect = innerWidth / innerHeight; this.rail.cam.updateProjectionMatrix(); }
   private wanted = 0;
@@ -118,7 +120,7 @@ export class Game {
     const l = LEVELS[id] ?? LEVELS.gym, me = ++this.wanted; this.opening = true;
     if (!DRESSED && this.book.dress !== wearing()) await wear(this.book.dress);
     try { await prepare(l, k => this.hud.progress(k)); } catch (e) { console.error('some of the picture could not be fetched', e); }
-    if (me === this.wanted) { this.build(l, seed, kept, way); if (this.warms) try { await this.warm(); } catch (e) { console.error('the picture could not be readied ahead', e); } if (me === this.wanted) this.opening = false; }
+    if (me === this.wanted) { await this.build(l, seed, kept, way, me); if (me === this.wanted && this.warms) try { await this.warm(); } catch (e) { console.error('the picture could not be readied ahead', e); } if (me === this.wanted) this.opening = false; }
   }
   /** A level is being fetched or readied: nothing is drawn. */ opening = false;
   /** Whether to ready every shader behind the loading cover. Off for tools that draw in software, where it takes minutes. */
@@ -133,11 +135,35 @@ export class Game {
     type Drawn = { scene: unknown; object: Object3D; getVertexBuffers(): unknown[] };
     const scene = this.stage.scene, still = (dt = 0) => { const was = this.paused; this.paused = true; this.opening = false; try { this.frame(dt); } finally { this.opening = true; this.paused = was; } };
     const pipes = (this.r as unknown as { _pipelines: { getForRender(o: Drawn, asked?: Promise<unknown>[] | null): unknown } })._pipelines, plain = pipes.getForRender, asked: Promise<unknown>[] = [];
+    // Pre-upload scene textures (including those nested inside TSL TextureNodes) in small slices so _copyImageToTexture and BC7 compression never stall a single frame.
+    const seenObj = new WeakSet<object>(), seenTex = new Set<Texture>(), queue: Texture[] = [];
+    const collectTex = (v: unknown, depth = 0) => {
+      if (!v || typeof v !== 'object' || depth > 8 || seenObj.has(v)) return;
+      seenObj.add(v);
+      if ((v as Texture).isTexture) { if (!seenTex.has(v as Texture)) { seenTex.add(v as Texture); queue.push(v as Texture); } return; }
+      if (Array.isArray(v)) { for (const x of v) collectTex(x, depth + 1); return; }
+      const o = v as Record<string, unknown>;
+      if (o.isNode || o.isMaterial) {
+        for (const key of Object.keys(o)) {
+          if (key === 'parent' || key === 'scene' || key === 'object' || key === 'geometry' || key === 'userData') continue;
+          collectTex(o[key], depth + 1);
+        }
+      }
+    };
+    scene.traverse(o => { const m = (o as Mesh).material; if (m) collectTex(m); });
+    let tSlice = performance.now();
+    for (const tex of queue) {
+      if (me !== this.wanted) return;
+      if (tex.image) { try { this.r.initTexture(tex); } catch (e) { console.warn('texture pre-upload skipped', tex.name || tex.id, e); } }
+      if (performance.now() - tSlice > 10) { await yieldFrame(); tSlice = performance.now(); }
+    }
+    if (me !== this.wanted) return;
+    await yieldFrame();
     pipes.getForRender = function (o, p) {
       // WebGPU takes eight lists for each point. With one thing that has more in it, the whole frame is thrown away. WebGL takes sixteen, so say it there too.
       const n = o.getVertexBuffers().length; if (n > 8) console.error(`WebGPU cannot draw ${o.object.name || o.object.type}: it has ${n} lists for each point, and eight is the most`);
-      return plain.call(this, o, p ?? (o.scene === scene ? asked : null)); }; try { still(); await this.whole(me); } finally { pipes.getForRender = plain; } await Promise.all(asked); if (me !== this.wanted) return;
-    still(); await this.whole(me); if (me === this.wanted) { this.hud.rehearse(true); try { await this.settle(me, still); } finally { this.hud.rehearse(false); } }
+      return plain.call(this, o, p ?? (o.scene === scene ? asked : null)); }; try { still(); await yieldFrame(); await this.whole(me); } finally { pipes.getForRender = plain; } await Promise.all(asked); if (me !== this.wanted) return;
+    await yieldFrame(); still(); await yieldFrame(); await this.whole(me); if (me === this.wanted) { this.hud.rehearse(true); try { await this.settle(me, still); } finally { this.hud.rehearse(false); } }
   }
   /** Milliseconds each frame took behind the cover, from asking for it to the card being done with it. */ readonly settled: number[] = [];
   /** Whether a slow machine starts with fewer pixels. Off for tools that weigh the whole picture. */ fits = true;
@@ -145,15 +171,15 @@ export class Game {
    *  So it is given the opening view here, one frame at a time, while the fires burn and nobody moves. A slow machine gets in all the same after a few seconds. */
   private async settle(me: number, still: (dt?: number) => void) {
     const took = this.settled, end = performance.now() + SETTLE.most; took.length = 0; let good = 0;
-    const frame = async (all: boolean) => {
+    const frame = async () => {
       // A page that is not being looked at is given no frames.
       await new Promise<void>(r => { const t = setTimeout(r, 100); requestAnimationFrame(() => { clearTimeout(t); r(); }); }); if (me !== this.wanted) return 0;
-      const t = performance.now(); still(1 / 60); if (all) await this.whole(me); else await this.drawn(); return performance.now() - t;
+      const t = performance.now(); still(1 / 60); await this.drawn(); return performance.now() - t;
     };
-    while (good < SETTLE.run && performance.now() < end) { const all = took.length % 4 === 1, ms = await frame(all); if (me !== this.wanted) return; took.push(ms); if (!all) good = ms < SETTLE.fine ? good + 1 : 0; }
-    const last = took.filter((_, i) => i % 4 !== 1).slice(-SETTLE.run).sort((a, b) => a - b); if (this.fits && last.length && this.pace.open(last[last.length >> 1]!)) {
+    while (good < SETTLE.run && performance.now() < end) { const ms = await frame(); if (me !== this.wanted) return; took.push(ms); good = ms < SETTLE.fine ? good + 1 : 0; }
+    const last = took.slice(-SETTLE.run).sort((a, b) => a - b); if (this.fits && last.length && this.pace.open(last[last.length >> 1]!)) {
       // Every picture the effects draw into is made anew at the new size. That is a stop too, so it is had here.
-      this.resize(); for (let i = 0; i < 4 && me === this.wanted; i++) await frame(i === 1);
+      this.resize(); for (let i = 0; i < 4 && me === this.wanted; i++) await frame();
     }
   }
   /** Waits until the card has done all it was asked. */
@@ -164,7 +190,13 @@ export class Game {
   }
   /** Draws everything in the level once, whether it shows or not: a bunch at a time, each waited for. All of Malebolge in one picture is ten million triangles in some two thousand draws,
    *  and a small Mac's card was lost over it, which ends the game. Every bunch is a whole picture, so nothing can tell the difference but the card. */
-  private async whole(me: number) { for (let k = 0, n = 1; k < n && me === this.wanted; k++) { n = this.bunch(k); await this.drawn(); } }
+  private async whole(me: number) {
+    let slice = performance.now();
+    for (let k = 0, n = 1; k < n && me === this.wanted; k++) {
+      n = this.bunch(k); await this.drawn();
+      if (performance.now() - slice > 12) { await yieldFrame(); slice = performance.now(); }
+    }
+  }
   /** Draws the bunch of that number and says how many there are. Lights stay as they are: which ones shine is part of every shader. */
   private bunch(k: number): number {
     const s = this.sim, scene = this.stage.scene; let load = 0;
@@ -189,17 +221,28 @@ export class Game {
   save() { if (!this.saves || !this.sim || !told(this.id)) return; const kept = this.sim.keep(); if (kept) { if (!(this.id in PART)) this.way = null; writeSave({ level: this.id, kept, ...this.way ? { way: this.way } : {} }); this.owed = false; } }
   /** What he has met and killed goes with him from canto to canto, and is written down as it happens. */
   private know() { const k = this.sim.known = new Toll(this.saves ? readKnown() : null); if (this.saves) k.onChange = () => writeKnown(k.keep()); }
-  private build(l: Level, seed: number, kept: unknown = null, way: Way | null = null) {
+  private async build(l: Level, seed: number, kept: unknown = null, way: Way | null = null, me = this.wanted) {
     if (this.sim) { this.director.dispose(); this.arms.dispose(); this.legion?.dispose(); this.men?.dispose(); this.fx.dispose(); FALLEN.now?.dispose(); FALLEN.now = null; this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
     const on = !!way && circle(l.id) === this.circle && this.goes; this.goes = false; this.id = l.id; this.way = way; const sim = () => new Sim(l, seed, recall(), rivals()); this.sim = sim(); this.owed = false; this.resumed = !!kept && this.sim.resume(kept); if (!this.resumed) { if (kept) console.warn('the save no longer fits this level'); if (kept || way) this.sim = arrive(l, way, sim); } this.know(); this.help = this.want; if (!on) this.book.open(this.circle); this.book.hold(this.sim.warrior.arms); if (!on) { this.tried.clear(); this.stood = standing(this.book, this.circle); } this.offered = this.book.ready || this.book.apt; this.dress();
-    this.stage = new Stage(l); this.stage.renderer = this.r;
+    await yieldFrame(); if (me !== this.wanted) return;
+    this.stage = new Stage(l, { deferProps: true }); this.stage.renderer = this.r;
+    await this.stage.buildProps(yieldFrame); if (me !== this.wanted) return;
     if (!this.sim.level.horde) FALLEN.now = new Dolls(this.sim); this.fx = new Fx(this.stage.scene, this.sim, this.r); if (this.fx.elements) this.fx.elements.eye = this.rail.cam;
+    await yieldFrame(); if (me !== this.wanted) return;
     this.post = new Post(this.r, this.stage.scene, this.rail.cam); this.resize();
     this.audio.level(this.circle);
+    await yieldFrame(); if (me !== this.wanted) return;
     this.guardians = new GuardianRigs(this.stage.scene, this.sim); this.me = makePlayer(); this.stage.scene.add(this.me.root); this.foes.clear(); this.bot = null; this.acc = 0; this.were.clear(); this.slow.stop(); this.hud.seat = id => this.foes.get(id)?.root.position ?? null;
+    await yieldFrame(); if (me !== this.wanted) return;
     this.legion = Legion.fits(this.sim) ? new Legion(this.stage.scene, this.sim, !!(this.r.backend as unknown as { device?: unknown }).device || (navigator.hardwareConcurrency ?? 0) > 4) : null;
-    this.men = l.rivals ? new RivalRigs(this.stage.scene, this.sim) : null; for (const e of this.sim.enemies) { const g = this.men?.rig(e) ?? this.legion?.rig(e) ?? makeEnemy(e.spawn.kind, e.id, !!e.spawn.guise, e.spawn.breed, this.sim.enemies.filter(o => o.spawn.group === e.spawn.group).indexOf(e)); this.foes.set(e.id, g); this.stage.scene.add(g.root); }
+    this.men = l.rivals ? new RivalRigs(this.stage.scene, this.sim) : null;
+    let slice = performance.now();
+    for (const e of this.sim.enemies) {
+      const g = this.men?.rig(e) ?? this.legion?.rig(e) ?? makeEnemy(e.spawn.kind, e.id, !!e.spawn.guise, e.spawn.breed, this.sim.enemies.filter(o => o.spawn.group === e.spawn.group).indexOf(e)); this.foes.set(e.id, g); this.stage.scene.add(g.root);
+      if (performance.now() - slice > 12) { await yieldFrame(); if (me !== this.wanted) return; slice = performance.now(); }
+    }
     for (const g of [this.me, ...this.foes.values()]) g.root.traverse(o => o.layers.enable(BY_FIRE));
+    await yieldFrame(); if (me !== this.wanted) return;
     this.arms = new Arms(this.stage.scene, this.sim, this.me.root, this.foes);
     this.director = new Director(this.rail, this.stage.scene, this.sim, { line: l => { this.hud.subtitle(l); if (l) this.audio.line(l.who, l.text); }, veil: k => { this.r.domElement.style.opacity = k < 1 ? k.toFixed(3) : ''; }, ask: s => this.ask(s), over: () => { const id = this.sim.cutscene; if (id && !this.meets?.of(id)) this.wrote(this.book.heard(id)); this.sim.endCutscene(); this.rail.snap(this.sim.player.p, this.sim.player.yaw); }, blaze: (b, age) => this.fx.stage.blaze(b, age), glow: (b, age) => this.fx.stage.glow(b, age), dim: () => this.fx.stage.dim(), burst: b => this.fx.burstOn(b), noise: n => this.audio.noise(n), hush: () => this.fx.stage.clear() });
     this.meets = new Entrances(this.sim, this.known); this.meets.on = this.hud.cards;
