@@ -35,7 +35,7 @@ export const CUES: Record<string, Cue> = {
   'limbo.wake': q('hush', 'descent', { e: [0.6, 0.45, 0.4, 0.3, 0.4, 0.5, 0.4], end: 'open' }), 'limbo.sighs': q('grief', 'descent', { lead: 'choir_u', mode: 'lydian', end: 'open' }), 'limbo.poets': q('awe', 'guide', { mode: 'lydian', e: [0.5, 0.55, 0.65, 0.5, 0.85, 0.6] }),
   // The best that can be had without hope. It climbs to everything but the last note, and Virgil's line has almost nothing under it.
   'limbo.summit': q('awe', 'guide', { mode: 'lydian', e: [0.4, 0.4, 0.5, 0.95, 0.7, 0.3], end: 'open', turn: { 3: 'hope', 5: 'grief' } }), 'limbo.apart': q('hush', 'descent', { lead: 'strings', e: [0.5, 0.4], end: 'open' }), 'limbo.leave': q('grief', 'guide', { e: [0.45, 0.3] }),
-  'lust-minos': q('judgment', 'dies', { e: [0.6, 0.55, 0.8, 0.9, 0.5, 0.5], turn: { 3: 'wrath' } }), 'lust-storm': q('dread', 'descent', { lead: 'choir_a', e: [0.35, 0.9, 0.7, 0.5], turn: { 3: 'grief' } }), 'lust-semiramis': q('grief', 'love', { lead: 'strings' }),
+  'lust-minos': q('judgment', 'dies', { e: [0.6, 0.55, 0.8, 0.3, 0.9, 0.5, 0.5], turn: { 4: 'wrath' } }), 'lust-storm': q('dread', 'descent', { lead: 'choir_a', e: [0.35, 0.9, 0.7], turn: { 2: 'grief' } }), 'lust-semiramis': q('grief', 'love', { lead: 'strings' }),
   'lust-francesca': q('tender', 'love', { e: [0, 0.2, 0.3, 0.45, 0.4, 0.6, 0.75, 0.6, 0.1], end: 'open', turn: { 8: 'hush' } }),
   // They read, and the tune is nearly allowed to finish. "That day no farther did we read therein" gets a bar of nothing.
   'lust-book': q('tender', 'love', { e: [0.25, 0.3, 0.4, 0.5, 0.7, 0.95, 0.08, 0.5, 0.3, 0], end: 'fall', turn: { 7: 'grief', 8: 'hush' } }),

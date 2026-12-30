@@ -96,7 +96,7 @@ const ahead: Shot[] = [
 ];
 /** Dante at the feet of the man he has read since he was a boy. The wolf comes from the west, the hill stands in the north, and the way is south and down. src/render/props/wood/life.ts moves her by the same shots. */
 const him = (o: Partial<Cast> = {}): Cast => ({ who: 'virgil', p: v(0, 0, 14), yaw: W, eyes: 'dante', ...o }), low = (o: Partial<Cast> = {}): Cast => ({ who: 'dante', p: v(-2.6, 0, 14), yaw: E, pose: 'beg', eyes: 'virgil', ...o });
-const AT = v(-0.8, 0, 14.12), HEM = v(-0.2, 0.92, 13.86), SHOULDER = v(-0.66, 1.0, 13.98), SHE_IS = v(-13, 2.6, 16), DOWN = v(0, -3, 60);
+const AT = v(-0.8, 0, 14.12), HEM = v(-0.2, 0.92, 13.86), SHOULDER = v(-0.66, 1.0, 13.98), WRIST = v(-0.36, 1.04, 13.95), SHE_IS = v(-13, 2.6, 16), DOWN = v(0, -3, 60);
 const held = (o: Partial<Cast> = {}) => low({ p: AT, hand: HEM, ...o });
 /** Their two faces: his on his knees, then with a hand on the robe, and the poet's over him. */
 const D1 = eye('dante', -2.52, 0, 14, 'beg'), D2 = eye('dante', -0.74, 0, 14.12, 'beg'), D3 = eye('dante', -0.8, 0, 14.12), V1 = eye('virgil', 0, 0, 14);
@@ -124,8 +124,8 @@ export const virgil: Shot[] = [
   { dur: 4, ...face(D1, 40, { h: 0.31, fov: 20, push: 0.12, y: 0.1 }), cast: [low({ pose: 'kneel', eyes: v(-1.6, 0, 14), then: [{ at: 0.2, pose: 'beg', eyes: 'virgil' }] })], line: plain(say(D, 1, 85, 85, 'Thou art my master, and my author thou,'), 'You are my master. My author.'), film: { cut: 'cut', focus: 'dante', beats: [lamp(-1.45, 1.75, 15.2)] } },
   { dur: 2.4, from: v(-1.2, 1.5, 15.7), look: v(-16, 2.2, 16.2), fov: 15, film: { focus: v(-16, 2.4, 16.2), hand: 1.7, beats: [{ at: 0.1, sound: { name: 'g_growl', p: SHE_IS, db: 3 } }, { at: 0.55, shake: 0.35, secs: 0.6, sound: { name: 'g_step', p: SHE_IS, db: 2 } }] } },
   ...over(plain(say(D, 1, 88, 90, 'Behold the beast, for which I have turned back;\nDo thou protect me from her, famous Sage,\nFor she doth make my veins and pulses tremble.”'), 'See the beast that I turned back from. Help me. She makes the blood shake in my veins.'),
-    { dur: 2.9, from: v(1.5, 1.05, 17.6), to: v(1.4, 1.05, 17.4), look: v(-1.2, 0.98, 14), fov: 25, cast: [low({ eyes: SHE_IS, then: [{ at: 0.05, by: 0.45, to: AT, pose: 'stand', yaw: E }, { at: 0.45, pose: 'beg', hand: HEM }] }), him({ then: [{ at: 0.3, eyes: 'dante' }] })], film: { focus: 'dante', hand: 2 } },
-    { dur: 2.2, from: v(0.35, 1.2, 15.75), to: v(0.27, 1.17, 15.65), look: v(-0.3, 0.88, 13.95), fov: 20, cast: [held({ eyes: SHE_IS }), him()], film: { cut: 'cut', exact: true, focus: HEM, hand: 1.6 } },
+    { dur: 2.9, from: v(1.5, 1.05, 17.6), to: v(1.4, 1.05, 17.4), look: v(-1.2, 0.98, 14), fov: 25, cast: [low({ eyes: SHE_IS, then: [{ at: 0.05, by: 0.45, to: AT, pose: 'stand', yaw: E }, { at: 0.45, pose: 'beg', hand: HEM }] }), him({ then: [{ at: 0.3, eyes: 'dante' }, { at: 0.6, hand: WRIST }] })], film: { focus: 'dante', hand: 2 } },
+    { dur: 2.2, from: v(0.35, 1.2, 15.75), to: v(0.27, 1.17, 15.65), look: v(-0.3, 0.88, 13.95), fov: 20, cast: [held({ eyes: SHE_IS }), him({ hand: WRIST })], film: { cut: 'cut', exact: true, focus: HEM, hand: 1.6 } },
     { dur: 3.6, ...face(D2, 58, { h: 0.32, fov: 19, push: 0.1 }), cast: [held({ eyes: SHE_IS, then: [{ at: 0.3, eyes: 'virgil' }] }), him()], film: { cut: 'cut', focus: 'dante', hand: 1.6, beats: [lamp(0.4, 1.8, 15.1)] } }),
 ];
 /** The same hour, from the other road on. life.ts counts its shots on from the ones above. */
