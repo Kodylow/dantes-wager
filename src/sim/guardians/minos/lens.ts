@@ -36,19 +36,25 @@ function climb(g: Minos, d: V3): Mark {
   const C = M.coil.c, x = d.x - C.x, z = d.z - C.z, r = Math.max(6, Math.hypot(x, z)), n = v(x / r, 0, z / r), f = v(n.z, 0, -n.x), i = Math.max(0, stepOf(d)), q = COIL[Math.min(COIL.length - 1, i + 7)].p, top = S((i - M.coil.n + 18) / 12);
   const body = v(d.x, d.y + 1.2, d.z), stand = ([out, back, up]: readonly number[]) => v(d.x + n.x * lerp(out, out * 0.6, top) - f.x * back, d.y + up, d.z + n.z * lerp(out, out * 0.6, top) - f.z * back), was = stood.get(g) ?? 0;
   let best = 0, most = -9; STANDS.forEach((s, k) => { const clear = Math.min(1, room(g, stand(s), body)) - k * 0.06 + (k === was ? 0.25 : 0); if (clear > most) { most = clear; best = k; } }); stood.set(g, best);
-  return mark(d, stand(STANDS[best]), v(lerp(d.x, q.x, 0.4) - n.x * 0.8, lerp(d.y, q.y, 0.6) + 1.5, lerp(d.z, q.z, 0.4) - n.z * 0.8), 66, 0.42);
+  return mark(d, stand(STANDS[best]), v(lerp(d.x, q.x, 0.28) - n.x * 0.5, lerp(d.y, q.y, 0.42) + 1.4, lerp(d.z, q.z, 0.28) - n.z * 0.5), 60, 0.42);
 }
 /** Outside him, behind him, above him, metres, in the order they are liked; and which of them it has. */
-const STANDS = [[7.4, 4.6, 2.7], [4.6, 6.8, 1.9], [7.6, 1, 2.2], [6, 5, 0.6], [6, 4.4, 5.4], [3.4, 4.6, 1.8]] as const, stood = new WeakMap<Minos, number>();
+const STANDS = [[5.8, 3.4, 2.1], [4, 5.4, 1.6], [6, 0.8, 1.8], [4.8, 4, 0.6], [4.8, 3.6, 4.4], [3, 3.8, 1.6]] as const, stood = new WeakMap<Minos, number>();
 /** Metres between the king's arms and breast and the line from the lens to Dante. */
 function room(g: Minos, a: V3, b: V3): number {
   let m = 9; const at = (q: V3, r: number) => { const x = b.x - a.x, y = b.y - a.y, z = b.z - a.z, u = clamp(((q.x - a.x) * x + (q.y - a.y) * y + (q.z - a.z) * z) / (x * x + y * y + z * z), 0, 0.9); m = Math.min(m, Math.hypot(a.x + x * u - q.x, a.y + y * u - q.y, a.z + z * u - q.z) - r); };
   for (const h of HANDS) { const s = shoulderOf(g.frame, h), l = g.frame[h].p; for (let k = 0; k <= 6; k++) { const u = k / 6; at(v(lerp(s.x, l.x, u) + side(h) * Math.sin(u * Math.PI) * 3, lerp(s.y, l.y, u) - Math.sin(u * Math.PI) * 1.5, lerp(s.z, l.z, u)), k === 6 ? 4.4 : 2.8); } }
+  // And the end of his tail, which hangs outside the coils as the lens does.
+  { const t = g.tip, n = Math.hypot(t.d.x, t.d.y, t.d.z) || 1, x = a.x, y = a.y, z = a.z; for (let k = 0; k < 7; k++) { const q = v(t.p.x - t.d.x / n * k * 2.4, t.p.y - t.d.y / n * k * 2.4, t.p.z - t.d.z / n * k * 2.4); at(q, 2); m = Math.min(m, Math.hypot(q.x - x, q.y - y, q.z - z) - 3); } }
   at(headOf(g.frame), 5); return m;
 }
 /** Over a knot he is cutting, or under a hand that has come down: from behind him and to one side, so that neither he nor what he strikes hides the other. */
 function close(d: V3, g: Minos): Mark | null {
-  const a = g.act; if (!a || !(a.kind === 'noose' && a.stuck || a.kind === 'gavel' && a.t > 0.7)) return null; let x = d.x - a.at.x, z = d.z - a.at.z + (a.kind === 'gavel' ? 5 : 2.5); if (Math.hypot(x, z) > 9) return null; const l = Math.hypot(x, z) || 1, s = d.x > 0 ? -1 : 1, big = a.kind === 'gavel' ? 1.4 : 1; x /= l; z /= l;
+  const a0 = g.act; if (a0?.kind === 'noose' && !a0.stuck) { // The loop comes down round him, and may not come down round the lens as well: it waits outside, above the rim.
+    const x = d.x - a0.at.x, l = Math.hypot(x, 9) || 1, r = a0.r + 1.45 + 4; return mark(d, v(a0.at.x + x / l * r, d.y + 6.4, a0.at.z + 9 / l * r), v(lerp(d.x, a0.at.x, 0.35), d.y + 1.6, lerp(d.z, a0.at.z, 0.35)), 62, 0.4); }
+  const a = g.act; if (!a || !(a.kind === 'noose' && a.stuck || a.kind === 'gavel' && a.t > 0.7)) return null; let x = d.x - a.at.x, z = d.z - a.at.z + (a.kind === 'gavel' ? 5 : 2.5); if (Math.hypot(x, z) > 9) return null; const l = Math.hypot(x, z) || 1, big = a.kind === 'gavel' ? 1.4 : 1; x /= l; z /= l;
+  // Whichever side has no pillar standing in it.
+  const eye = (s: number) => v(d.x + (x * 4 + z * 3 * s) * big, 0, d.z + (z * 4 - x * 3 * s) * big), clear = (s: number) => { const e = eye(s); let m = 4; for (const q of PILLARS) { const ex = e.x - d.x, ez = e.z - d.z, u = clamp(((q.x - d.x) * ex + (q.z - d.z) * ez) / (ex * ex + ez * ez), 0, 1.2); m = Math.min(m, Math.hypot(d.x + ex * u - q.x, d.z + ez * u - q.z)); } return m; }, home = d.x > 0 ? -1 : 1, s = clear(home) >= Math.min(3, clear(-home)) ? home : -home;
   return mark(d, v(d.x + (x * 4 + z * 3 * s) * big, d.y + 2.3 * big, d.z + (z * 4 - x * 3 * s) * big), v(lerp(d.x, a.at.x, 0.5), d.y + 1.2 * big, lerp(d.z, a.at.z, 0.5)), 62, 0.45);
 }
 /** For each step: where the lens stands from Dante (aside, up, towards the door), how far the look leans to the king's face, the field of view, and the seconds it takes to get there. */

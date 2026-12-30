@@ -159,8 +159,9 @@ export class Guardians implements Host {
   }
   /** The guardian being faced now, if any. */
   get active(): Guardian | null { return this.all.find(g => this.awake.has(g) && !g.won) ?? null; }
-  get carry() { return this.active?.carry ?? null; }
-  get camera() { return this.active?.camera ?? null; }
+  /** One who is beaten may still have Dante and the picture, till he lets go of them. */ private get holding() { return this.active ?? this.all.find(g => g.won && (g.carry || g.camera)) ?? null; }
+  get carry() { return this.holding?.carry ?? null; }
+  get camera() { return this.holding?.camera ?? null; }
   prompt(): Trigger | null { const g = this.active, t = g?.prompt(this); return g && t ? { id: `${g.spec.id}.prompt`, interact: t, actions: [] } : null; }
   advise(skill: number, n: number): Input | null { return this.player.state === 'dead' ? { ...NO_INPUT } : this.active?.advise(this, skill, n) ?? null; }
   hash() { return this.all.flatMap(g => [g.t, +g.won, ...g.hash()]); }

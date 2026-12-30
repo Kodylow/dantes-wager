@@ -29,7 +29,7 @@ export const RIDES: Record<RideId, Beat[]> = {
   stave: [{ dur: 1.3, cue: 'run' }, { dur: 0.8, ask: 'attack', cue: 'fist', hint: '{attack} His hand' }, { dur: 1.6, cue: 'lift' }, { dur: 0.9, ask: 'jump', cue: 'beard', hint: '{jump} Into his beard' }, { dur: 1.2, ask: 'attack', n: 4, cue: 'wheel', hint: '{attack} {attack} {attack} Put out the wheel of fire' }, { dur: 1.3, cue: 'thrown' }, { dur: 3.4, cue: 'break' }],
   over: [{ dur: 0.9, cue: 'top' }, { dur: 0.9, ask: 'jump', fuse: 1.1, cue: 'tip', hint: '{jump} She goes over. Get on her back' }, { dur: 2.4, cue: 'turn' }, { dur: 0.6, cue: 'land' }],
   // Nobody strikes him down. "It is so willed there where is power to do / That which is willed" (3.95-96).
-  vex: [{ dur: 1.5, cue: 'raise' }, { dur: 1, ask: 'interact', cue: 'lower', hint: '{interact} Put up the sword' }, { dur: 5.2, cue: 'word' }, { dur: 3, cue: 'quiet' }, { dur: 4.2, cue: 'quake' }, { dur: 3.4, cue: 'sleep' }],
+  vex: [{ dur: 1.5, cue: 'raise' }, { dur: 1, ask: 'interact', cue: 'lower', hint: '{interact} Put up the sword' }, { dur: 9.6, cue: 'word' }, { dur: 3.4, cue: 'quiet' }, { dur: 5.4, cue: 'quake' }, { dur: 4.6, cue: 'sleep' }],
 };
 const DECK = ['sweep', 'chop', 'grab', 'sweep', 'hurl', 'chop', 'sweep', 'grab', 'chop'] as const, HULL = ['pike', 'swat', 'pike', 'heave', 'pike', 'swat'] as const, KEEL = ['fist', 'rake', 'fist', 'rock', 'fist', 'fist', 'rake'] as const;
 const mixV = (a: V3, b: V3, k: number) => v(lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.z, b.z, k)), smooth = (u: number) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
@@ -53,7 +53,7 @@ export class Charon extends Being<CharonSpec> {
   get carry(): Carry | null { const R = this.ride; if (!R) return this.asleep ? { id: 'vex-sleep', t: RIDES.vex.at(-1)!.dur, dur: RIDES.vex.at(-1)!.dur, waits: false } : null; const B = RIDES[R.id][R.step] ?? RIDES[R.id].at(-1)!; return { id: `${R.id}-${B.cue}`, t: R.go ? R.t : R.wait, dur: R.go ? B.dur : B.fuse ?? B.dur, waits: !R.go }; }
 
   /** "And as a man whom sleep hath seized I fell" (3.136). He lies there until the place is taken from under him. */
-  get asleep() { return this.won && this.pt < 9; }
+  get asleep() { return this.won && this.pt < 90; }
 
   // --- frames ----
   world(q: V3): V3 { const { p, yaw } = this.spec, c = Math.cos(yaw), s = Math.sin(yaw); return v(p.x + q.x * c + q.z * s, p.y + q.y, p.z - q.x * s + q.z * c); }
@@ -98,13 +98,13 @@ export class Charon extends Being<CharonSpec> {
   // --- the body follows its orders ----
   private limbTo(g: Hand, q: V3, rate: number, o: Partial<Omit<Limb, 'p'>> = {}) { const l = this.frame[g], k = 1 - Math.exp(-DT * rate), s = shoulderOf(this.frame, g); l.p.x += (q.x - l.p.x) * k; l.p.y += (q.y - l.p.y) * k; l.p.z += (q.z - l.p.z) * k; const e = Math.hypot(l.p.x - s.x, l.p.y - s.y, l.p.z - s.z), most = (M.size.upper + M.size.fore + M.size.hand / 2) * 1.12; if (e > most) { const f = most / e; l.p.x = s.x + (l.p.x - s.x) * f; l.p.y = s.y + (l.p.y - s.y) * f; l.p.z = s.z + (l.p.z - s.z) * f; } l.pitch += ((o.pitch ?? 0) - l.pitch) * k; l.roll += ((o.roll ?? 0) - l.roll) * k; l.curl += ((o.curl ?? 0.4) - l.curl) * k; const yaw = o.yaw ?? this.frame.yaw + clamp(Math.atan2((l.p.x - s.x) * Math.cos(this.frame.yaw) - (l.p.z - s.z) * Math.sin(this.frame.yaw), Math.max(3, (l.p.x - s.x) * Math.sin(this.frame.yaw) + (l.p.z - s.z) * Math.cos(this.frame.yaw))), -1.2, 1.2); l.yaw += (yaw - l.yaw) * k; }
   /** Both hands on the shaft, and the end of it at `end`. */
-  private oarTo(end: V3, near: V3, rate: number, gripAt = 0) { const k = 1 - Math.exp(-DT * rate), T = this.tip, d = v(end.x - near.x, end.y - near.y, end.z - near.z), l = Math.hypot(d.x, d.y, d.z) || 1; T.p = mixV(T.p, end, k); const g = this.grip = mixV(this.grip, near, k); T.d = v(d.x / l, d.y / l, d.z / l); const e = v(T.p.x - g.x, T.p.y - g.y, T.p.z - g.z), n = Math.hypot(e.x, e.y, e.z) || 1; T.d = v(e.x / n, e.y / n, e.z / n); this.limbTo('R', v(g.x + T.d.x * (gripAt + 2.6), g.y + T.d.y * (gripAt + 2.6), g.z + T.d.z * (gripAt + 2.6)), 30, { curl: 0.85, roll: 0.3 }); this.limbTo('L', v(g.x - T.d.x * 2, g.y - T.d.y * 2, g.z - T.d.z * 2), 30, { curl: 0.85, roll: -0.3 }); }
+  private oarTo(end: V3, near: V3, rate: number, gripAt = 0, one = false) { const k = 1 - Math.exp(-DT * rate), T = this.tip, d = v(end.x - near.x, end.y - near.y, end.z - near.z), l = Math.hypot(d.x, d.y, d.z) || 1; T.p = mixV(T.p, end, k); const g = this.grip = mixV(this.grip, near, k); T.d = v(d.x / l, d.y / l, d.z / l); const e = v(T.p.x - g.x, T.p.y - g.y, T.p.z - g.z), n = Math.hypot(e.x, e.y, e.z) || 1; T.d = v(e.x / n, e.y / n, e.z / n); this.limbTo('R', v(g.x + T.d.x * (gripAt + 2.6), g.y + T.d.y * (gripAt + 2.6), g.z + T.d.z * (gripAt + 2.6)), 30, { curl: 0.85, roll: 0.3 }); if (one) { const s = shoulderOf(this.frame, 'L'); this.limbTo('L', v(s.x + 3.4, s.y - 9.5, s.z - 0.8), 1.8, { pitch: 0.3, curl: 0.25 }); } else this.limbTo('L', v(g.x - T.d.x * 2, g.y - T.d.y * 2, g.z - T.d.z * 2), 30, { curl: 0.85, roll: -0.3 }); }
   /** Where the end of the oar is when it is laid over the deck at an angle from her length. */
   private blow(th: number, y: number = M.oar.high, l: number = M.oar.l): V3 { return v(PIVOT.x + Math.sin(th) * l, y, PIVOT.z + Math.cos(th) * l); }
   private pose(h: Host) {
     const F = this.frame, P = this.mine(h.player.p), a = this.act, B = this.carry?.id ?? '', t = this.pt, k = (r: number) => 1 - Math.exp(-DT * r), up = (u: number) => lerp(-8, M.bed + M.size.hip, u); let base = v(0, up(this.tall), -33), lean = 2 + Math.sin(t * 0.9) * 0.3, jaw = 0.1 + 0.06 * Math.sin(t * 2.1), yaw = clamp(Math.atan2(P.x, Math.max(8, P.z + 33)), -0.4, 0.4), look = v(P.x, P.y + 1.4, P.z);
     if (this.phase === 'wake') { jaw = t > 1 && t < 3 ? 1 : 0.1; lean = 3; }
-    if (this.phase === 'deck' && a?.kind === 'grab' && a.t < K.grab.tell + K.grab.lie - 0.3) { const o = a.at.x > 0 ? 1 : -1; base = v(o * 14.5, up(0) + 1, clamp(a.at.z + 1, -20, 22)); yaw = -o * Math.PI / 2; lean = a.hit ? 7 : 3; jaw = 0.5; }
+    if (this.phase === 'deck' && a?.kind === 'grab' && a.t < K.grab.tell + K.grab.lie - 0.3) { const o = a.at.x > 0 ? 1 : -1; base = v(o * 15.5, up(0) + 1, clamp(a.at.z + 1, -20, 22)); yaw = -o * Math.PI / 2; lean = a.hit ? 4.4 : 3; jaw = 0.5; }
     if (this.phase === 'rise') { this.tall = smooth((t - 1) / 2.6); base.y = up(this.tall); lean = t < 1 ? 5 : t < 3.6 ? -1 : t < 5.4 ? 1 : 6; jaw = t > 1.4 && t < 3.6 ? 1 : 0.2; const go = smooth((t - 2.8) / 2.2); base.x = lerp(0, BESIDE, go); base.z = lerp(-33, -4, go); yaw = lerp(yaw, Math.PI / 2, go); }
     if (this.phase === 'hull') { base = v(BESIDE, up(1), clamp(P.z * 0.8, -16, 16)); yaw = Math.PI / 2 + clamp((base.z - P.z) * 0.03, -0.4, 0.4); lean = 4; if (a?.kind === 'heave') { lean = 6; base.y -= 2 * smooth(a.t / K.heave.tell); } if (a?.kind === 'swat') lean = 6.5; if (a?.kind === 'pike') lean = a.t < K.pike.tell ? 1 : 6; }
     if (this.phase === 'halves') { base = v(BESIDE - 1, up(1) + clamp(P.y - 9, -2, 1), Math.sin(t * 0.6) * 1.5); yaw = Math.PI / 2; lean = 4 + (a?.hit ? 2 : 0); jaw = 0.4 + 0.3 * Math.sin(t * 3); }
@@ -138,12 +138,12 @@ export class Charon extends Being<CharonSpec> {
     if (this.phase === 'halves') { this.oarBack(); const r = a ? a.at : null; for (const g of HANDS) { if (r && g === a!.hand) this.limbTo(g, a!.t < K.rung.tell ? v(-9, r.y + 6, r.z * 1.2) : v(r.x - 0.6, r.y + 0.9, r.z), a!.t < K.rung.tell ? 8 : 34, { curl: 1 }); else idle(g); } return; }
     if (B.startsWith('over')) { this.oarBack(); for (const g of HANDS) this.limbTo(g, v(-3, 14 * (1 - this.over) + 1, side(g) * -6), 6, { curl: 0.7 }); return; }
     if (this.phase === 'keel') {
-      if (B) { const q = headOf(F), k = this.stilled; this.oarTo(v(lerp(q.x + 9, q.x + 3, k), lerp(q.y + 20, 5, k), q.z + lerp(4, 9, k)), v(lerp(q.x + 1, q.x + 5, k), lerp(q.y + 7, 8, k), q.z), B === 'vex-raise' ? 5 : 2.2); return; }
+      if (B) { const q = headOf(F), k = B === 'vex-raise' || B === 'vex-lower' ? 0 : smooth(B === 'vex-word' ? this.ride!.t / 3.4 : 1); this.oarTo(v(lerp(q.x + 9, q.x + 4, k), lerp(q.y + 20, -4, k), q.z + lerp(4, 9.6, k)), v(lerp(q.x + 1, q.x + 3, k), lerp(q.y + 7, 6, k), q.z + 8.6 * k), B === 'vex-raise' ? 5 : 2.2, 0, k > 0.12); return; }
       if (a?.kind === 'rake') { const z = a.t < K.keel.rake ? -a.dir * 13 : a.u; this.limbTo('L', v(BESIDE + 7, 7, F.base.z + 5), 5); this.oarBack(); this.limbTo('R', v(0, a.t < K.keel.rake ? 6 : M.keel.y + 0.7, z), a.t < K.keel.rake ? 7 : 40, { roll: 1.3 * a.dir, curl: 0.3 }); return; }
       if (a?.kind === 'rock') { for (const g of HANDS) this.limbTo(g, v(-3.4, 0.4 + 1.4 * Math.sin(a.t * 7), F.base.z - side(g) * 4), 9, { curl: 0.7 }); this.oarBack(); return; }
       if (a?.kind === 'fist') { this.oarBack(); for (const g of HANDS) { if (g !== a.hand) { idle(g); continue; } const T0 = a.dir < 0 ? K.keel.quick : K.keel.tell; this.limbTo(g, a.stuck || a.t >= T0 ? v(a.at.x, M.keel.y + 0.8, a.at.z) : v(-6, 12, a.at.z), a.stuck || a.t >= T0 ? 34 : 9, { curl: 1 }); } return; }
     }
-    if (this.phase === 'won') { this.oarTo(v(BESIDE + 8, -4, 12), v(BESIDE + 7, 9, 3), 1.4); return; } this.oarBack(); for (const g of HANDS) idle(g);
+    if (this.phase === 'won') { const q = headOf(F); this.oarTo(v(q.x + 4, -4, q.z + 9.6), v(q.x + 3, 6, q.z + 8.6), 1.4, 0, true); return; } this.oarBack(); for (const g of HANDS) idle(g);
   }
   /** The stave is stood in the river bed behind him while he has both hands for something else. */
   private oarBack() { const F = this.frame, k = 1 - Math.exp(-DT * 4), c = v(BESIDE - 5, 14, F.base.z + 9); this.grip = mixV(this.grip, c, k); this.tip.p = mixV(this.tip.p, v(c.x, -12, c.z), k); const d = v(this.tip.p.x - this.grip.x, this.tip.p.y - this.grip.y, this.tip.p.z - this.grip.z), l = Math.hypot(d.x, d.y, d.z) || 1; this.tip.d = v(d.x / l, d.y / l, d.z / l); }
@@ -278,13 +278,13 @@ export class Charon extends Being<CharonSpec> {
     } else R.t += DT;
     const c = B.cue, u = R.go ? clamp(R.t / B.dur, 0, 1) : 0; if (c === 'wheel' && R.go) this.wheels = 1; if (c === 'break') { const was = this.broken; this.broken = smooth((R.t - 1.1) / 2.1); if (was === 0 && this.broken > 0) { h.cue('halves', this.world(v(0, 0, 0))); this.clear(() => true, 0, 8); } }
     if (R.id === 'over') { if (R.step >= 2) this.over = Math.max(this.over, R.step > 2 ? 1 : smooth(u)); this.flood += (M.water - this.flood) * DT * 1.5; }
-    if (R.id === 'vex') { if (c === 'word') this.stilled = smooth((u - 0.25) / 0.6); if (R.step > 2) this.stilled = 1; if (c === 'quake') this.quake = smooth(u * 1.3); if (R.step > 4) { this.quake = 1; this.sleep = smooth(u * 1.4); } }
+    if (R.id === 'vex') { if (c === 'word') this.stilled = smooth((u - 0.25) / 0.6); if (R.step > 2) this.stilled = 1; if (c === 'quake') this.quake = smooth(u * 1.3); if (R.step > 4) { this.quake = 1; this.sleep = smooth(u * 1.6 - 0.25); } }
     const s = this.saddle(); h.seat(this.world(s.p), s.yaw + this.spec.yaw); if (R.t < B.dur) return; if (++R.step < L.length) return; const id = R.id; if (id === 'vex') this.lay0 = R.from; else h.release(); this.ride = null;
     if (id === 'stave') { this.best = 0; this.broken = 1; this.cuts = 0; this.go(h, 'halves'); this.onRung(h, 0); h.say('objective', 'He has broken his own ship. Climb between the halves'); }
     else if (id === 'over') { this.over = 1; this.flood = M.water; this.go(h, 'keel'); h.release(); h.place(this.world(v(0, M.keel.y + 0.05, -4)), Math.PI / 2 + this.spec.yaw); h.say('objective', 'Hold the keel'); }
     else { this.stilled = this.quake = this.sleep = 1; this.go(h, 'won'); this.win(); this.phase = 'won'; h.say('objective', 'It is so willed there where is power to do / That which is willed'); }
   }
-  private strikeBeat(h: Host, B: Beat) { const R = this.ride!; h.cue(`${R.id}-${B.cue}`, h.player.p, R.step); if (B.ask === 'attack') h.addIre(10); }
+  private strikeBeat(h: Host, B: Beat) { const R = this.ride!; h.cue(`${R.id}-${B.cue}`, h.player.p, R.step); if (B.ask === 'attack') h.addIre(10); if (R.id === 'vex') h.flag(`${this.spec.id}.${B.cue}`); }
   // --- death, saves ----
   /** What each part of the fight begins with. */
   private lay(p: Phase) {
