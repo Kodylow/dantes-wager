@@ -9,10 +9,10 @@ import { cl, mixn, U } from './kit.ts';
 interface Look { sky: number; fog: number; key: number; sun: number; fill: number; much: number; rim: number; edge: number }
 const LOOKS: Record<string, Look> = {
   brink: { sky: 0x0b0e16, fog: 0x161a26, key: 0xb9cdf2, sun: 3.6, fill: 0x46536e, much: 1.15, rim: 0xff7a35, edge: 1.5 },
-  fall: { sky: 0x07090f, fog: 0x14141c, key: 0xb4caf4, sun: 4.0, fill: 0x3c4762, much: 1.15, rim: 0xff7a30, edge: 2.6 },
+  fall: { sky: 0x07090f, fog: 0x1b1114, key: 0xb4caf4, sun: 4.0, fill: 0x3c4762, much: 1.15, rim: 0xff7a30, edge: 2.6 },
   hide: { sky: 0x140805, fog: 0x2a1008, key: 0xffb070, sun: 1.4, fill: 0x6a3218, much: 1.3, rim: 0xff7020, edge: 2.6 },
-  walls: { sky: 0x080709, fog: 0x1c1210, key: 0xc4d0ee, sun: 3.7, fill: 0x4c4450, much: 1.2, rim: 0xff6a22, edge: 3.4 },
-  neck: { sky: 0x0a0605, fog: 0x24110a, key: 0xa8bbe8, sun: 2.6, fill: 0x4c4048, much: 1.1, rim: 0xff6a20, edge: 4.2 },
+  walls: { sky: 0x080709, fog: 0x1c1210, key: 0xc4d0ee, sun: 4.8, fill: 0x4c4450, much: 1.2, rim: 0xff7a30, edge: 5.4 },
+  neck: { sky: 0x0a0605, fog: 0x24110a, key: 0xa8bbe8, sun: 4.2, fill: 0x6a5c66, much: 1.7, rim: 0xff7a30, edge: 6 },
   foot: { sky: 0x120906, fog: 0x2b160d, key: 0xc6d2ee, sun: 3.4, fill: 0x54505c, much: 1.2, rim: 0xff7a30, edge: 3 },
 };
 const COLOURS = ['sky', 'fog', 'key', 'fill', 'rim'] as const, SUMS = ['sun', 'much', 'edge'] as const;
@@ -29,7 +29,7 @@ export class Light {
     if (this.sun) { const s = this.sun, d = this.dir, r = this.r.set(0, 1, 0).cross(d).normalize(), u = this.u.crossVectors(d, r), a = this.a.set(p.x, p.y, p.z), tx = 72 / 3072, x = a.dot(r), y = a.dot(u); a.addScaledVector(r, Math.round(x / tx) * tx - x).addScaledVector(u, Math.round(y / tx) * tx - y); s.target.position.copy(a); s.position.copy(a).addScaledVector(d, 60); s.color.copy(c.key); s.intensity = n.sun + this.flash * 5; if (!this.aimed) { this.aimed = true; aimGobo(d, 0.1); } }
     // From under him and beyond him: the fires draw his edge wherever the lens is.
     if (this.rim) { const x = p.x - eye.x, z = p.z - eye.z, l = Math.hypot(x, z) || 1; this.rim.position.set(x / l * 0.8 - z / l * 0.45, mixn(0.1, -0.7, h), z / l * 0.8 + x / l * 0.45); this.rim.color.copy(c.rim); this.rim.intensity = n.edge * (0.7 + 0.8 * h); }
-    const M = this.mood, far = Math.abs(c.key.r - this.t.setHex(L.key).r) + Math.abs(c.fog.r - this.t.setHex(L.fog).r) * 3; if (MOOD.now !== M || far > 0.004 || this.told > 0) { this.told = far > 0.004 ? 2 : this.told - 1; M.sky = c.sky.getHex(); M.fog = c.fog.getHex(); M.key = c.key.getHex(); M.ambient = c.fill.getHex(); M.accent = c.rim.getHex(); M.sun = n.sun; M.fogDensity = 0.006; MOOD.now = M; MOOD.tint = 0.08; MOOD.moved = true; }
+    const M = this.mood, far = Math.abs(c.key.r - this.t.setHex(L.key).r) + Math.abs(c.fog.r - this.t.setHex(L.fog).r) * 3; if (MOOD.now !== M || far > 0.004 || this.told > 0) { this.told = far > 0.004 ? 2 : this.told - 1; M.sky = c.sky.getHex(); M.fog = c.fog.getHex(); M.key = c.key.getHex(); M.ambient = c.fill.getHex(); M.accent = c.rim.getHex(); M.sun = n.sun; M.fogDensity = 0.0035; MOOD.now = M; MOOD.tint = 0.08; MOOD.moved = true; }
   }
   dispose() { MOOD.now = null; MOOD.tint = 0; MOOD.moved = true; }
 }

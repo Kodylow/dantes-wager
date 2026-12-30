@@ -47,7 +47,7 @@ export class GeryonFall extends Being<GeryonFallSpec> {
   /** What it heard, and where. */ ear: { p: V3; t: number; e: V3; done: boolean; breath: boolean } | null = null; quiet = 0; bared = -1; wounds = 0;
   /** How far awake the rock is, 0 to 1. */ wake = 0; ring: Ring | null = null; pins = 0; private rung = 0; /** The great fork: from the wall at `from`, for `at`. */ stab: { t: number; from: V3; at: V3; hit: boolean; set: boolean } | null = null; /** Where the coils are nailed: depth and way. */ nails: { s: number; e: V3 }[] = [];
   /** The sting that comes round Virgil. */ wait: { t: number; feint: boolean } | null = null; tries = 0;
-  ride: { id: RideId; step: number; t: number; go: boolean; wait: number; n: number; from: V3; cost: number } | null = null; op = new Operator(); private lull = 1.4; private n = 0; private told = new Set<string>(); private stand = 0; private plate = v(); private circled = 0; private dove = 0; /** Holds that were asked of him so far. */ asked = 0; /** How high they were when he began to bear them down. */ private high = 150;
+  ride: { id: RideId; step: number; t: number; go: boolean; wait: number; n: number; from: V3; cost: number } | null = null; op = new Operator(); private hook: { s: Snake; j: number; t: number } | null = null; private lull = 1.4; private n = 0; private told = new Set<string>(); private stand = 0; private plate = v(); private circled = 0; private dove = 0; /** Holds that were asked of him so far. */ asked = 0; /** How high they were when he began to bear them down. */ private high = 150;
   constructor(s: GeryonFallSpec) { super(s); this.a.swim = 0.15; this.solids = this.build(); }
 
   // --- frames ----
@@ -88,7 +88,7 @@ export class GeryonFall extends Being<GeryonFallSpec> {
       case 'walls': this.closing(h, inp); break;
       case 'neck': this.letting(h, inp); break;
     }
-    if ((h.player.state as string) === 'dead') return; this.follow();
+    if ((h.player.state as string) === 'dead') return; this.hooked(); this.follow();
     if (this.ride || this.phase !== 'lie' && this.phase !== 'won') this.hold(h);
     this.camera = lens(this, this.phase === 'lie' && !this.ride || this.phase === 'won' ? this.mine(h.player.p) : this.d);
   }
@@ -101,6 +101,7 @@ export class GeryonFall extends Being<GeryonFallSpec> {
   /** Virgil is midway, between him and the sting (17.83-84). */
   private follow() {
     const R = this.ride; if (this.phase === 'lie' || R?.id === 'seat') { this.virgil = this.a.at(F.virgil, 0, back(F.virgil)); return; } if (R?.id === 'end') return;
+    /* While Dante is on the blind one he keeps wide of it, on the side the lens is not. */ if (R?.id === 'pale') { const w = this.b.way(8), r = cross(this.b.upAt(8), w); this.virgil = mix(this.virgil, add(add(add(this.d, r, -6.5), v(0, 1, 0), 0.6), w, -3.5), 1 - Math.exp(-DT * 6)); return; }
     const fork = this.stab ? this.stab.from : this.bare < 0 ? this.a.fork : this.phase === 'neck' ? add(this.d, v(-6, 5, -5)) : this.b.fork, to = add(this.d, v(0, 1, 0)), w = across(add(fork, to, -1), v(0, 1, 0), v(1, 0, 0)), f = this.ahead, r = v(-f.z, 0, f.x), side = dot(w, r) < 0 ? -1 : 1, q = add(add(this.d, r, side * 2.7), v(f.x * 1.1, 0.9 + 0.35 * Math.sin(this.pt * 1.3), f.z * 1.1)), k = 1 - Math.exp(-DT * 2.4); this.virgil = mix(this.virgil, q, k);
   }
   private hurt(h: Host, dmg: number, what = 'struck') { if (this.safe > 0) return; this.safe = 0.7; this.doing = 'struck'; this.dt = 0; h.cue(what, this.world(this.d)); h.hurt(dmg, null); }
@@ -111,7 +112,7 @@ export class GeryonFall extends Being<GeryonFallSpec> {
     if (free && h.pressed('dodge') && this.dashed > D.again && this.doing !== 'over' && this.doing !== 'thrown') { const l = Math.hypot(m.x, m.z), e = l > 0.25 ? v(m.x / l, 0, m.z / l) : v(-this.ahead.x, 0, -this.ahead.z); this.dashed = 0; this.safe = Math.max(this.safe, D.safe); this.dv = v(e.x * D.v, 0, e.z * D.v); this.doing = 'dash'; this.dt = 0; h.cue('dash', this.world(this.d)); }
     this.mode = !free ? 'own' : inp.dodge && this.dashed > 0.24 ? 'dive' : inp.jump ? 'wide' : 'own'; const want = F.fall[this.mode]; this.v += clamp(want - this.v, -15 * DT, 18 * DT);
     const s = K.steer[this.mode], g = this.dashed < D.t ? 10 : K.steer.gain, slow = this.doing === 'struck' ? 0.4 : 1; this.dv.x += clamp(m.x * s * slow - this.dv.x, -g * DT, g * DT); this.dv.z += clamp(m.z * s * slow - this.dv.z, -g * DT, g * DT); this.d.x += this.dv.x * DT; this.d.z += this.dv.z * DT;
-    const l = Math.hypot(this.d.x, this.d.z); if (l > F.room) { this.d.x *= F.room / l; this.d.z *= F.room / l; } this.d.y += -this.d.y * (1 - Math.exp(-DT * 3)); const f = this.ahead, y = Math.atan2(-f.x, -f.z); this.yaw += Math.atan2(Math.sin(y - this.yaw), Math.cos(y - this.yaw)) * (1 - Math.exp(-DT * 3));
+    const l = Math.hypot(this.d.x, this.d.z); if (l > F.room) { /* The wall of the wind: it bears him in, and is not a wall. */ const n = Math.max(F.room, l - ((l - F.room) * 7 + 2) * DT); this.d.x *= n / l; this.d.z *= n / l; } this.d.y += -this.d.y * (1 - Math.exp(-DT * 3)); const f = this.ahead, y = Math.atan2(-f.x, -f.z); this.yaw += Math.atan2(Math.sin(y - this.yaw), Math.cos(y - this.yaw)) * (1 - Math.exp(-DT * 3));
   }
   /** The blade goes: true on the tick of a stroke. */
   private stroked(h: Host) { if (!h.pressed('attack') || this.swung < K.cut.again || this.doing === 'struck' && this.dt < 0.35 || this.doing === 'thrown') return false; this.swung = 0; if (this.doing !== 'over') { this.doing = 'cut'; this.dt = 0; } h.cue('swing', this.world(this.d)); return true; }
@@ -178,13 +179,15 @@ export class GeryonFall extends Being<GeryonFallSpec> {
         if (saved) { Q.broke = 0; this.a.vel = v(); this.a.fly([[0.24, v(Q.x + 2, 0.8, Q.z)], [0.6, v(Q.x + 1.2, 1.4, Q.z)], [G.lie, v(Q.x + 3.5, 4, Q.z + f.z * 2)], [G.lie + 1.4, v(f.x * 18, 16, f.z * 18)], [G.lie + 2.4, v(f.x * 24, -8, f.z * 24)]]); h.cue('spur', this.world(v(Q.x + 2, 0.5, Q.z))); A.from = { ...head }; }
         else { this.hurt(h, G.dmg, 'dashed'); this.dv = v(-14, 0, 0); Q.broke = 0; this.a.fly([[0.5, v(-9, 11, Q.z + f.z * 9)], [1.4, v(f.x * 20, 20, f.z * 20)], [2.6, v(f.x * 24, -8, f.z * 24)]]); }
       }
-      if (Q.broke >= 0) Q.broke += DT; if (A.hit && Q.broke >= 0 && A.clang && !A.won) { this.a.limp = 1; const T = A.u - G.hit; this.glow = S((T - 0.25) / 0.25) * (1 - S((T - G.lie + 0.2) / 0.2)); if (T > 0.25 && T < G.lie && struck) { if (near() < G.reach) { const o = this.a.at(cord, 0, back(cord)); this.d = add(o, v(-f.x * 1.1, -1.1, -f.z * 1.1)); won(); } } }
+      if (Q.broke >= 0) Q.broke += DT; if (A.hit && Q.broke >= 0 && A.clang && !A.won) { this.a.limp = 1; const T = A.u - G.hit; this.glow = S((T - 0.25) / 0.25) * (1 - S((T - G.lie + 0.2) / 0.2)); if (T > 0.25 && T < G.lie && struck) { if (near() < G.reach) { this.hook = { s: this.a, j: cord, t: 0 }; won(); } } }
       if (A.won && this.steel.k > 0.05) this.pulled(cord); if (A.u > G.hit + (A.clang ? G.lie + 1.6 : 2)) { this.a.limp = 0; this.over(); this.spur = null; } else if (A.u > G.hit + G.lie) this.a.limp = 0;
     }
   }
   private over() { this.act = null; this.mark = -1; this.lull = this.cut.size >= F.cords.length ? 0.5 : 0.9; this.paws = 0; }
   /** While the blade is in the cord he goes where it goes. */
-  private pulled(c: number) { const u = this.a.upAt(c), q = add(this.a.at(c, 0, back(c) + 0.75), v(0, -1, 0)); void u; this.d = mix(this.d, q, 0.35); this.steel.p = this.a.at(c, 0, back(c) - 0.3); }
+  /** Flung on to him behind his own blade: a sixth of a second, from wherever he was. */
+  private hooked() { const H = this.hook; if (!H) return; H.t += DT; const f = this.ahead, to = add(H.s.at(H.j, 0, back(H.j) * 0.8), v(-f.x * 1.1, -1.1, -f.z * 1.1)), d = add(to, this.d, -1), l = Math.hypot(d.x, d.y, d.z), n = Math.min(l, 32 * DT); if (l > 0.01) this.d = add(this.d, d, n / l); if (H.t > 0.3 || this.ride) this.hook = null; }
+  private pulled(c: number) { const u = this.a.upAt(c), q = add(this.a.at(c, 0, back(c) + 0.75), v(0, -1, 0)); void u; const s = mix(this.d, q, 0.35), l = Math.hypot(s.x - this.d.x, s.y - this.d.y, s.z - this.d.z); this.d = l > 32 * DT ? mix(this.d, s, 32 * DT / l) : s; this.steel.p = this.a.at(c, 0, back(c) - 0.3); }
   /** A shield turns the blade, and the arm with it. */
   private turned(h: Host, A: Act) { A.clang = true; h.cue('clang', this.world(add(this.d, v(0, 1, 0)))); this.once(h, 'shield', 'Not the shields. The cord'); this.dv = mix(v(), this.ahead, -9); this.hurt(h, K.rake.clang, 'turned'); }
   /** Shields torn loose come at him like the locusts that had the faces of men, and stings in their tails (Revelation 9:7-10). */
@@ -204,7 +207,7 @@ export class GeryonFall extends Being<GeryonFallSpec> {
   private hunted(h: Host, inp: Input) {
     const B = K.blind, struck = this.stroked(h); this.steer(h, inp); this.stroke += DT * 9; const f = this.ahead, r = v(-f.z, 0, f.x), P = add(this.d, v(0, 1, 0)); this.b.swim = 0.7; if (this.pt < 0.1) this.once(h, 'blind', 'It is blind. It hears the blade'); this.bared = Math.max(-1, this.bared - DT); this.quiet += DT; const E = this.ear;
     if (struck) { h.cue('ring', this.world(P)); this.quiet = 0; const near = this.b.near(P);
-      if (this.bared > 0 && near.d < B.reach) { this.wounds++; this.bared = -1; const j = clamp(near.i, 5, 14); this.d = add(this.b.at(j, 0, back(j) * 0.8), v(-f.x, -1, -f.z)); this.bite(h, this.b, j, 'wound'); this.steel.p = this.b.at(j, 0, back(j) * 0.6); this.doing = 'cut'; this.dt = 0; if (this.wounds >= B.wounds) { this.ear = null; this.start(h, 'pale'); return; } } else if (!E) this.ear = { p: { ...P }, t: 0, e: r, done: false, breath: false }; if (this.ear && this.ear.t === 0) h.cue('heard', this.world(this.b.head)); }
+      if (this.bared > 0 && near.d < B.reach) { this.wounds++; this.bared = -1; const j = clamp(near.i, 5, 14); this.hook = { s: this.b, j, t: 0 }; this.bite(h, this.b, j, 'wound'); this.steel.p = this.b.at(j, 0, back(j) * 0.6); this.doing = 'cut'; this.dt = 0; if (this.wounds >= B.wounds) { this.ear = null; this.start(h, 'pale'); return; } } else if (!E) this.ear = { p: { ...P }, t: 0, e: r, done: false, breath: false }; if (this.ear && this.ear.t === 0) h.cue('heard', this.world(this.b.head)); }
     if (this.pt > 1.2 && !E && !this.ear && this.quiet > B.quiet) { this.quiet = 0; this.ear = { p: { ...P }, t: 0, e: r, done: false, breath: true }; h.cue('heard', this.world(this.b.head)); }
     const Q = this.ear; if (!Q) { this.b.face = mix(this.b.face, unit(add(P, this.b.head, -1)), DT * 4); const a = this.pt * 1.1; this.b.tick(add(add(v(0, -5 + 3 * Math.sin(this.pt * 1.7), 0), f, 13 + 3 * Math.sin(a)), r, 11 * Math.cos(a)), 15); this.paws *= 1 - DT * 3; return; }
     const T = B.tell * (Q.breath ? 1.15 : 1); if (Q.t === 0) { const a = this.b.head, e = unit(add(Q.p, a, -1)); Q.e = e; this.b.fly([[T * 0.55, add(a, e, -2.5)], [T, add(Q.p, e, -6)], [T + 0.16, { ...Q.p }], [T + 0.62, add(add(Q.p, e, 15), v(0, 3, 0))], [T + 1.7, add(add(Q.p, f, 17), v(0, -3, 0))], [T + 2.3, add(v(0, -5, 0), f, 15)]]); }
@@ -262,14 +265,14 @@ export class GeryonFall extends Being<GeryonFallSpec> {
     }
     if (R.id === 'skin') { this.v += clamp(24 - this.v, -9 * DT, 9 * DT); this.d.x *= 1 - DT; this.d.z *= 1 - DT; this.d.y *= 1 - 3 * DT; const s = this.b; this.b.swim = 0.6; if (begun && B.cue === 'off') s.fly([[0.7, add(s.head, v(f.x * 10, -12, f.z * 10))], [1.6, v(f.x * 20, -30, f.z * 20)]]); if (s.flying) s.tick(null, 0); else s.tick(v(f.x * 22, -18, f.z * 22), 14); return; }
     if (R.id === 'pale') { this.v += clamp(27 - this.v, -9 * DT, 9 * DT); this.onPale(B.cue, t, u, begun, sit); return; }
-    this.floor = Math.max(60, this.floor - this.v * DT); this.last(h, B.cue, t, u, f, r, begun);
+    if (R.step < 5) this.floor = Math.max(60, this.floor - this.v * DT); /* From there on he is borne down to it. */ this.last(h, B.cue, t, u, f, r, begun);
   }
   /** Dante on the back of the blind one: joint 7, behind the skull. It drives on through whatever is there. */
   private onPale(cue: string, t: number, u: number, begun: boolean, sit: (s: Snake, j: number, up?: number) => void) {
     const s = this.b, R = this.ride!, f = this.ahead; s.swim = 0.5; this.stroke += DT * 8; this.steel.k = 0; const a = this.pt * 1.35, wall = cue === 'wall' || cue === 'neck' && R.wait < 0.4;
     const goal = cue === 'blood' ? v(lerp(4, F.river.x + 10, u), 2, lerp(-4, F.river.z, u)) : wall ? v(-30, 2 + 3 * Math.sin(a), -20) : cue === 'slit' || cue === 'off' ? v(f.x * 14, 3, f.z * 14) : v(Math.sin(a) * 13, 1.5 * Math.sin(a * 1.6), Math.cos(a) * 13 - 4);
-    s.face = mix(s.face, wall ? v(0.7, 0.8, 0.2) : cue === 'arch' && R.go ? v(0.8, 0.5, 0) : v(0.25 * Math.sin(a * 1.3), 1, 0), DT * 5); s.limp = cue === 'off' ? 1 : 0; s.tick(goal, cue === 'slit' ? 6 : 15); const j = cue === 'slit' ? lerp(7, 20, S(u * 1.05)) : cue === 'off' ? 20 : 7; const was = { ...this.d }; sit(s, j); if (cue === 'on') this.d = mix(R.from, this.d, S(u * 1.6)); void begun;
-    if (cue === 'slit') { this.steel.k = 1; this.steel.p = s.at(j - 0.8, 0, back(j - 0.8) - 0.4); } else if (cue === 'neck') { const q = R.n > 0 && !R.go || R.go ? 1 : 0; this.steel.k = q; this.steel.p = s.at(6.2, 0, back(6.2) - 0.3); } else if (cue === 'off') { this.d = add(mix(was, v(), S(u)), v(0, DT * 7 * (1 - u), 0)); }
+    s.face = mix(s.face, wall ? v(0.7, 0.8, 0.2) : cue === 'arch' && R.go ? v(0.8, 0.5, 0) : v(0.25 * Math.sin(a * 1.3), 1, 0), DT * 5); s.limp = cue === 'off' ? 1 : 0; /* It cannot turn on the spot: it bears round to where it is going. */ const ahead = unit(add(s.head, s.p[4], -1)), way = unit(add(goal, s.head, -1)), c = dot(way, ahead), bear = c > 0.55 ? goal : add(s.head, unit(add(across(way, ahead, v(0, 1, 0)), ahead, 1.1)), 16); if (s.flying) { s.stop(); const l = Math.hypot(s.vel.x, s.vel.y, s.vel.z); if (l > 26) s.vel = mix(v(), s.vel, 26 / l); } s.tick(bear, cue === 'slit' ? 6 : 15); const j = cue === 'slit' ? lerp(7, 20, S(u * 1.05)) : cue === 'off' ? 20 : 7; const was = { ...this.d }; sit(s, j); if (cue === 'on') this.d = mix(R.from, this.d, S(u * 1.6)); void begun;
+    if (cue === 'slit') { this.steel.k = 1; this.steel.p = s.at(j - 0.8, 0, back(j - 0.8) - 0.4); } else if (cue === 'neck') { const q = R.n > 0 && !R.go || R.go ? 1 : 0; this.steel.k = q; this.steel.p = s.at(6.2, 0, back(6.2) - 0.3); } else if (cue === 'off') { if (begun) R.from = was; this.d = add(mix(R.from, v(), S(u)), v(0, 1.6 * Math.sin(u * Math.PI), 0)); }
   }
   /** The end, in one breath. Where the great fork is, and what it goes through, is for the picture to read off `ride`. */
   private last(h: Host, cue: string, t: number, u: number, f: V3, r: V3, begun: boolean) {
@@ -299,7 +302,7 @@ export class GeryonFall extends Being<GeryonFallSpec> {
 
   // --- death, and what is remembered ----
   reset(h: Host) {
-    this.ride = null; this.hang = null; this.act = null; this.locusts = []; this.spur = null; this.ear = null; this.ring = null; this.stab = null; this.wait = null; this.doing = 'none'; this.steel.k = 0; this.glow = 0; this.mark = -1; this.op.drop(); this.lull = 2; this.pt = 0; this.safe = 1.2; this.bared = -1; this.quiet = 0; this.paws = 0; this.gaze = v();
+    this.ride = null; this.hang = null; this.act = null; this.locusts = []; this.spur = null; this.ear = null; this.hook = null; this.ring = null; this.stab = null; this.wait = null; this.doing = 'none'; this.steel.k = 0; this.glow = 0; this.mark = -1; this.op.drop(); this.lull = 2; this.pt = 0; this.safe = 1.2; this.bared = -1; this.quiet = 0; this.paws = 0; this.gaze = v();
     if (this.phase === 'hang') { this.d = v(0, 0, 0); this.v = 9; this.a = new Snake(v(0, 2.5, 17), v(-1, 0, -0.3)); this.a.face = v(0, -1, 0); for (let i = 0; i < 60; i++) this.drift(1); this.stand = 0; this.plate = v(); this.renew(h); return; }
     if (this.phase === 'sleep' || this.phase === 'lie') { this.phase = 'lie'; this.depth = this.v = 0; this.floor = 1500; this.a = new Snake(v(0, 3, 40.5), v(0, -0.12, -1)); this.a.swim = 0.15; this.renew(h); return; }
     const f = this.ahead; this.d = v(0, 0, 0); this.dv = v(); this.stand = 0; this.v = 22; if (this.phase === 'fall') { this.cut.clear(); this.n = 0; this.bare = -1; this.a = new Snake(v(f.x * 20, -12, f.z * 20), v(-f.z, -0.4, f.x)); }

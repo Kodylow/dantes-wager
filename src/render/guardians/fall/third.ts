@@ -2,7 +2,7 @@
 import { BufferAttribute, Group, MeshStandardNodeMaterial, Quaternion, Vector3, type Mesh } from 'three/webgpu';
 import type { GeryonFall } from '../../../sim/guardians/geryon-fall.ts';
 import { Chain, facing } from '../emperor/body-kit.ts';
-import { calm, cl, fog, grid, coilC, coilN, hideN, lit, mesh, mixn, ramp, relief, rim, sides, slope, sm, spin, tri, tsl, U, V, type N } from './kit.ts';
+import { calm, cl, fog, grid, coilC, coilN, hideN, lit, mesh, mixn, ramp, relief, rim, sides, slope, sm, spin, tri, tsl, U, V, type N, lean } from './kit.ts';
 import type { Grown } from './load.ts';
 const { attribute, cos, float, Fn, fract, length, max, mix, normalGeometry, normalLocal, normalMap, normalize, normalWorld, positionGeometry, sin, texture, transformNormalToView, uniform, uv, varying, vec2, vec3, vec4, cross, normalView, positionWorld, dot, cameraPosition } = tsl, PI2 = Math.PI * 2;
 /** The hide on anything long: `at` across and along in tiles, `T` and `B` the ways those grow, in the world. */
@@ -26,7 +26,7 @@ export class Neck {
     const m = new MeshStandardNodeMaterial(); m.name = 'fall:neck'; m.side = 2; m.positionNode = Fn(() => { const h = texture(coilN(), vec2(uv().y.mul(3), uv().x.mul(6))).level(0).b; normalLocal.assign(normalize(spin(this.chain.turn, normalGeometry))); return this.chain.put(positionGeometry.add(normalGeometry.mul(h.mul(1.1).add(sin(U.time.mul(1.6).sub(uv().x.mul(12))).mul(0.25))))); })();
     const n = normalize(varying(normalLocal)) as N, T = varying(spin(this.chain.turn, vec3(normalGeometry.y, normalGeometry.x.negate(), 0))) as N, B = varying(spin(this.chain.turn, vec3(0, 0, 1))) as N; hideOn(m, vec2(uv().y.mul(3), uv().x.mul(6)), n, normalize(T), normalize(B), 12.6); this.tube = mesh(g, m, 'neck');
     // In shadow: only the fires under his chin and a cold edge say what it is.
-    const h = new MeshStandardNodeMaterial(); h.name = 'fall:face'; const q = varying(positionGeometry) as N, w = sides(normalize(varying(normalGeometry)), 5), c = texture(H.map, uv()).rgb.mul(0.7).mul(tri(hideN(), q.div(0.8), w).b.mul(0.3).add(0.8)); h.colorNode = vec4(c, 1); h.normalNode = normalize(normalMap(texture(H.normal, uv()), vec2(1.3, 1.3)).add(transformNormalToView(relief(hideN(), q.div(0.42), w).mul(0.25)))); h.roughnessNode = float(0.62); h.metalnessNode = float(0); h.maskNode = q.y.greaterThan(-3.4).and(q.z.lessThan(5.6)); const nw = normalize(normalWorld); h.emissiveNode = c.mul(lit(nw)).mul(0.75).add(vec3(0.5, 0.65, 0.95).mul(rim(nw, 2.6)).mul(0.3)); calm(h, 0.7); this.face = mesh(H.g, h, 'face'); this.root.add(this.tube, this.face); this.root.visible = false;
+    const h = new MeshStandardNodeMaterial(); h.name = 'fall:face'; const q = varying(positionGeometry) as N, w = sides(normalize(varying(normalGeometry)), 5), c = texture(H.map, uv()).rgb.mul(0.7).mul(tri(hideN(), q.div(0.8), w).b.mul(0.3).add(0.8)); h.colorNode = vec4(c, 1); h.normalNode = normalize(normalMap(texture(H.normal, uv()), vec2(1.3, 1.3)).add(lean(relief(hideN(), q.div(0.42), w).mul(0.7)))); h.roughnessNode = float(0.62); h.metalnessNode = float(0); h.maskNode = q.y.greaterThan(-3.4).and(q.z.lessThan(5.6)); const nw = normalize(normalWorld); h.emissiveNode = c.mul(lit(nw)).mul(0.75).add(vec3(0.5, 0.65, 0.95).mul(rim(nw, 2.6)).mul(0.3)); calm(h, 0.7); this.face = mesh(H.g, h, 'face'); this.root.add(this.tube, this.face); this.root.visible = false;
     void [cl, fog, ramp, fract, length, max, normalView, positionWorld, dot, cameraPosition];
   }
   update(g: GeryonFall, dt: number) {

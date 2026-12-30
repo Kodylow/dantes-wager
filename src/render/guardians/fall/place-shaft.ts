@@ -9,10 +9,10 @@ const far = (t: N, p: N): N => (texture(t, p) as N).level(0);
 const basalt = () => pic('places/crags/rock_face_02-c', true), basaltN = () => pic('places/crags/rock_face_02-n');
 
 /** Rock of his: dark, wet, split along its beds. For the wall and for whatever juts out of it. */
-export const stone = (p: N, n: N): { c: N; n: N } => { const w = sides(n, 5), a = tri(basalt(), p.div(9), w).rgb, b = tri(basalt(), p.div(2.7), w).rgb, big = fog(p.xz.mul(0.02).add(p.y.mul(0.013))).r; return { c: a.mul(b.mul(1.3).add(0.35)).mul(mix(vec3(0.42, 0.4, 0.44), vec3(0.62, 0.5, 0.44), big)), n: normalize(n.add(relief(basaltN(), p.div(9), w).mul(1.6)).add(relief(basaltN(), p.div(2.7), w).mul(1.1))) }; };
+export const stone = (p: N, n: N): { c: N; n: N } => { const w = sides(n, 5), a = tri(basalt(), p.div(9), w).rgb, b = tri(basalt(), p.div(2.7), w).rgb, big = fog(p.xz.mul(0.02).add(p.y.mul(0.013))).r; return { c: a.mul(b.mul(1.3).add(0.35)).mul(mix(vec3(0.27, 0.23, 0.25), vec3(0.46, 0.33, 0.27), big)), n: normalize(n.add(relief(basaltN(), p.div(9), w).mul(1.6)).add(relief(basaltN(), p.div(2.7), w).mul(1.1))) }; };
 
 export function shaft(): { root: Object3D; update(g: GeryonFall): void } {
-  const root = new Group(), base = uniform(0), g = grid(NX, NY, (u, v) => [Math.cos(u * PI2) * 47, TOP - v * (TOP - LOW), Math.sin(u * PI2) * 47]);
+  const root = new Group(), base = uniform(0), back = uniform(1), g = grid(NX, NY, (u, v) => [Math.cos(u * PI2) * 47, TOP - v * (TOP - LOW), Math.sin(u * PI2) * 47]);
   const m = new MeshStandardNodeMaterial(); m.name = 'fall:shaft';
   const a = uv().x, y0 = float(TOP).sub(uv().y.mul(TOP - LOW)), s = base.sub(y0), w = s.div(TURN).sub(a), slide = U.wake.mul(U.time).mul(0.018);
   const at = vec2(a.mul(ROUND).add(slide), w), fr = fract(w), arch = max(float(0.0004), fr.mul(2).sub(1).pow(2).oneMinus()).sqrt(), h = far(coilN(), at).b.pow(1.4), crag = far(fog(vec2(a.mul(9), s.mul(9 / TURNS))).value ? (fog(vec2(0, 0)).value as N) : (fog(vec2(0, 0)).value as N), vec2(a.mul(9), s.mul(9 / TURNS))).r, bed = far(fog(vec2(0, 0)).value as N, vec2(a.mul(2), s.mul(24 / TURNS))).g;
@@ -21,15 +21,15 @@ export function shaft(): { root: Object3D; update(g: GeryonFall): void } {
   const A = varying(a) as N, Sv = varying(s) as N, W = varying(w) as N, uvh = vec2(A.mul(ROUND).add(slide), W), O = varying(out) as N, T = vec3(O.z.negate(), 0, O.x), P = varying(vec3(a.mul(289), s, float(0))) as N;
   m.colorNode = Fn(() => {
     const H = texture(coilN(), uvh), paint = texture(coilC(), uvh).rgb, cliff = texture(basalt(), vec2(A.mul(24), Sv.div(12))).rgb.mul(texture(basalt(), vec2(A.mul(72), Sv.div(4))).rgb.mul(1.4).add(0.3)), big = fog(vec2(A.mul(5), Sv.mul(5 / TURNS))).r, f = fract(W), seam = ramp(0, 0.1, f).mul(ramp(1, 0.9, f));
-    const rock = cliff.mul(mix(vec3(0.4, 0.4, 0.47), vec3(0.72, 0.55, 0.46), big)).mul(H.b.mul(0.9).add(0.45)), blood = ramp(0.62, 0.8, fog(vec2(A.mul(14), Sv.mul(2 / TURNS))).g).mul(0.6);
+    const beds = texture(basalt(), vec2(A.mul(3), Sv.div(30))).g, rock = cliff.mul(ramp(0.05, 0.42, beds).mul(1.5).add(0.45)).mul(mix(vec3(0.95, 0.95, 1.1), vec3(1.6, 1.15, 0.86), big)).mul(H.b.mul(0.9).add(0.45)), blood = ramp(0.62, 0.8, fog(vec2(A.mul(14), Sv.mul(2 / TURNS))).g).mul(0.6);
     const open = ramp(0, 0.24, U.wake.mul(1.34).sub(fog(vec2(A.mul(8), Sv.mul(8 / TURNS))).r.mul(0.9).add(0.12)).add(H.b.sub(0.5).mul(0.35))), worn = mix(paint.mul(paint).mul(vec3(1.25, 0.72, 0.52)).mul(H.b.mul(0.9).add(0.35)), rock, ramp(0.66, 0.8, fog(vec2(A.mul(31), Sv.mul(31 / TURNS))).b).mul(0.6));
-    return vec4(mix(mix(rock, vec3(0.09, 0.008, 0.006), blood), worn, open).mul(mix(float(0.3), float(1), seam)), 1);
+    return vec4(mix(mix(rock, vec3(0.09, 0.008, 0.006), blood), worn.mul(back), open).mul(mix(float(0.3), float(1), seam)), 1);
   })();
   const Hn = texture(coilN(), uvh), sl = slope(Hn, 41, 2.6).mul(mix(float(0.55), float(1.15), U.wake)), fr2 = fract(W).mul(2).sub(1), roll = fr2.div(max(float(0.18), fr2.mul(fr2).oneMinus().sqrt())).negate().mul(mix(float(0.22), float(0.5), U.wake)), rough = texture(basaltN(), vec2(A.mul(24), Sv.div(12))).xy.sub(0.5).mul(2.4).add(texture(basaltN(), vec2(A.mul(96), Sv.div(3))).xy.sub(0.5).mul(1.4)).mul(mix(float(1), float(0.3), U.wake));
   const n = varying(vec3(0)).x.mul(0).add(normalize(O.negate().add(T.mul(sl.x.negate().add(rough.x))).add(vec3(0, 1, 0).mul(sl.y.add(roll).add(rough.y))))); m.normalNode = normalize(transformNormalToView(n)); void P;
-  m.roughnessNode = mix(float(0.78), float(0.5), U.wake); m.metalnessNode = float(0); m.emissiveNode = (m.colorNode as N).rgb.mul(lit(n)).mul(1.5); m.envMapIntensity = 0.7; calm(m);
+  m.roughnessNode = mix(float(0.78), float(0.5), U.wake); m.metalnessNode = float(0); m.emissiveNode = (m.colorNode as N).rgb.mul(lit(n)).mul(1.5).add((m.colorNode as N).rgb.mul(vec3(1, 0.36, 0.1).mul(ramp(0.05, -0.75, n.y).pow(1.5)).mul(1.5).add(vec3(0.42, 0.6, 1).mul(ramp(0.1, 0.8, n.y)).mul(1.0))).mul(U.wake.oneMinus().mul(0.85).add(0.15))); m.envMapIntensity = 0.7; calm(m);
   const wall = mesh(g, m, 'shaft'); root.add(wall);
-  return { root, update(q) { shift = ((q.depth % ROW) + ROW) % ROW; base.value = (((q.depth - shift) % TURNS) + TURNS) % TURNS + TURNS; } };
+  /* Once he has been shown it, the wall stands back from whoever falls before it. */ return { root, update(q) { const to = q.phase === 'walls' && q.pt < 5 || q.ride?.id === 'pale' ? 0.8 : q.phase === 'walls' ? 0.42 : 0.36; back.value += (to - (back.value as number)) * 0.03; shift = ((q.depth % ROW) + ROW) % ROW; base.value = (((q.depth - shift) % TURNS) + TURNS) % TURNS + TURNS; } };
 }
 
 /** Crags that stand out of the wall and go by; the great one he breaks himself on; and the arch. */
@@ -66,10 +66,10 @@ let last = 0, sum = 0; const clock = (g: GeryonFall) => { const d = g.depth - la
 /** What burns at the bottom: ten ditches, ring in ring (18.1-9), and then ground under his feet. */
 export function fires(): { root: Object3D; update(g: GeryonFall): void } {
   const root = new Group(), g = new CircleGeometry(1, 128).rotateX(-Math.PI / 2), m = new MeshBasicNodeMaterial(), near = uniform(0), wide = uniform(300); m.name = 'fall:fires'; m.fog = false;
-  const p = varying(positionGeometry.xz) as N, w = p.mul(wide), r = length(w), a = atan(p.y, p.x), fl = fog(w.mul(0.004).add(vec2(U.time.mul(0.004), 0))).r, tongues = fog(vec2(a.mul(9 / PI2 * 3), r.mul(0.011).sub(U.time.mul(0.05)))).g.mul(0.6).add(fog(w.mul(0.021).add(U.time.mul(0.02))).b.mul(0.55)), ring = fract(r.div(70).add(fl.sub(0.5).mul(0.35)).pow(0.92)), ditch = ramp(0.32, 0.5, ring).mul(ramp(0.86, 0.62, ring)), pit = ramp(26, 9, r);
-  const burn = ditch.mul(ramp(0.42, 0.9, tongues)), col = vec3(0.022, 0.014, 0.013).mul(fl.add(0.5)).add(mix(vec3(0.9, 0.12, 0.012), vec3(1.7, 0.75, 0.18), ramp(0.35, 1, burn)).mul(burn).mul(2.1)).add(vec3(0.32, 0.06, 0.012).mul(ditch).mul(0.55)).add(vec3(0.3, 0.42, 0.6).mul(pit).mul(0.12));
+  const p = varying(positionGeometry.xz) as N, w = p.mul(wide), r = length(w), a = atan(p.y, p.x), fl = fog(w.mul(0.004).add(vec2(U.time.mul(0.004), 0))).r, tongues = mix(fog(w.mul(0.009).add(U.time.mul(0.02))).g, fog(vec2(a.mul(9 / PI2 * 3), r.mul(0.011).sub(U.time.mul(0.05)))).g, ramp(500, 900, r)).mul(0.6).add(fog(w.mul(0.021).add(U.time.mul(0.02))).b.mul(0.55)), ring = fract(r.div(70).add(fl.sub(0.5).mul(0.35)).pow(0.92)), ditch = ramp(0.32, 0.5, ring).mul(ramp(0.86, 0.62, ring)), pit = ramp(26, 9, r);
+  const burn = ditch.mul(ramp(0.42, 0.9, tongues)), col = vec3(0.022, 0.014, 0.013).mul(fl.add(0.5)).add(mix(vec3(0.9, 0.12, 0.012), vec3(1.7, 0.75, 0.18), ramp(0.35, 1, burn)).mul(burn).mul(2.1)).add(vec3(0.32, 0.06, 0.012).mul(ditch).mul(0.55)).add(vec3(1.5, 0.5, 0.09).mul(ramp(170, 20, r)).mul(tongues.mul(0.8).add(0.12)).mul(0.8)).add(pit.mul(0));
   // Near by it is stone, and the ditches are elsewhere.
-  const st = stone(vec3(w.x, 0, w.y), vec3(0, 1, 0)), floor = st.c.mul(vec3(0.75, 0.7, 0.75)).mul(0.55).add(vec3(0.5, 0.13, 0.03).mul(ramp(24, 60, r)).mul(0.12)); m.colorNode = mix(col.add(airAtDown().mul(0.35)), floor, near); const o = mesh(g, m, 'fires'); root.add(o);
+  const st = stone(vec3(w.x, 0, w.y), vec3(0, 1, 0)), floor = st.c.mul(vec3(0.95, 0.8, 0.75)).mul(1.9).add(vec3(0.5, 0.13, 0.03).mul(ramp(24, 60, r)).mul(0.12)); m.colorNode = mix(col.add(airAtDown().mul(0.35)), floor, near); const o = mesh(g, m, 'fires'); root.add(o);
   return { root, update(q) { const far = 330, L = Math.max(0.02, q.floor), k = Math.min(1, far / L), R = 620; o.position.y = -Math.min(L, far); o.scale.setScalar(R * k); wide.value = R; near.value = sm((70 - L) / 60); } };
 }
 const airAtDown = (): N => mix(vec3(0.1, 0.03, 0.015), vec3(0.6, 0.16, 0.03), U.heat);

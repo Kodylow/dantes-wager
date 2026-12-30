@@ -16,9 +16,12 @@ export const coilC = () => pic('body/geryon/coil-c', true), coilN = () => pic('b
 /** How it rises along the tile's own two ways at a place, by how many metres one square of it is laid over and how high its shields stand. */
 export const slope = (t: N, wide: number, high: number): N => t.rg.sub(0.5).mul(vec2(-1, 1)).mul(high * 1024 / 9 / wide);
 
+/** A small lean of the surface, from the thing's own frame to the lens's. (`transformNormalToView` makes whatever it is given one long, and of nothing it makes black.) */
+export const lean = (d: N): N => tsl.cameraViewMatrix.mul(vec4(tsl.modelWorldMatrix.mul(vec4(d, 0)).xyz, 0)).xyz;
+
 /** The air: night above, and below the breath of the ten ditches. */
 export const airAt = (d: N): N => { const down = ramp(0.35, -0.98, d.y), up = smoothstep(0.1, 1, d.y); return mix(mix(vec3(0.026, 0.03, 0.045), vec3(0.03, 0.045, 0.085), up), mix(vec3(0.085, 0.032, 0.02), vec3(0.62, 0.17, 0.035), U.heat), down.pow(mix(float(2.4), float(1.5), U.heat))); };
-export const THICK = uniform(0.0088);
+export const THICK = uniform(0.0066);
 export const inAir = (c: N, keep = 1): N => { const v = positionWorld.sub(cameraPosition), l = length(v), k = exp(l.mul(THICK).mul(keep).pow(2).negate()); return mix(airAt(v.div(l)), c, k); };
 export const calm = <M extends MeshStandardNodeMaterial>(m: M, keep = 1): M => { m.fog = false; m.outputNode = vec4(inAir(output.rgb.clamp(0, 4), keep), output.a); return m; };
 export const mesh = (g: BufferGeometry, m: Material, name: string, shadow = false, take = false) => { const o = new Mesh(g, m); o.name = `fall-${name}`; o.castShadow = shadow; o.receiveShadow = take; o.frustumCulled = false; return o; };

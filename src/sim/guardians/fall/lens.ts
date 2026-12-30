@@ -17,7 +17,7 @@ const tilt = (g: GeryonFall) => g.phase === 'won' || g.ride?.id === 'end' ? 0 : 
 const push = { x: 0, y: 0, z: 0 };
 function clear(g: GeryonFall, d: V3, eye: V3) {
   const s = g.bare < 0 ? g.a : g.b, h = v(d.x, d.y + 1.1, d.z), l = Math.hypot(eye.x - h.x, eye.y - h.y, eye.z - h.z) || 1, w = v((eye.x - h.x) / l, (eye.y - h.y) / l, (eye.z - h.z) / l); let x = 0, y = 0, z = 0; const mine = g.ride || g.hang;
-  if (!mine) for (let i = 1; i < 36; i += 1) { const p = s.p[i], q = v(p.x - h.x, p.y - h.y, p.z - h.z), t = clamp(q.x * w.x + q.y * w.y + q.z * w.z, 0, l + 1); if (t < 1.6) continue; const c = v(q.x - w.x * t, q.y - w.y * t, q.z - w.z * t), a = Math.hypot(c.x, c.y, c.z) || 0.01, need = back(i) + 1.3 - a; if (need > 0) { const k = need * (l / t); if (k > Math.hypot(x, y, z)) { x = -c.x / a * k; y = -c.y / a * k; z = -c.z / a * k; } } }
+  if (!mine) for (let i = g.bare >= 0 ? 0 : 1; i < 36; i += 1) { const p = s.p[i], q = v(p.x - h.x, p.y - h.y, p.z - h.z), t = clamp(q.x * w.x + q.y * w.y + q.z * w.z, 0, l + 1); if (t < 1.6) continue; const c = v(q.x - w.x * t, q.y - w.y * t, q.z - w.z * t), a = Math.hypot(c.x, c.y, c.z) || 0.01, need = back(i) + (g.bare >= 0 && i < 6 ? 2.9 : 1.3) - a; if (need > 0) { const k = need * (l / t); if (k > Math.hypot(x, y, z)) { x = -c.x / a * k; y = -c.y / a * k; z = -c.z / a * k; } } }
   const e = 1 - Math.exp(-DT * 5); push.x += (x - push.x) * e; push.y += (y - push.y) * e; push.z += (z - push.z) * e; eye.x += push.x; eye.y += push.y; eye.z += push.z;
 }
 function ask(g: GeryonFall, d: V3): Mark | null {
@@ -37,20 +37,20 @@ function ask(g: GeryonFall, d: V3): Mark | null {
     if (c === 'turn') return mark(d, at(-0.8, 1.7, -4.4), at(0, 1.2, 0), 62, 0.6); if (c === 'throat') return mark(d, at(-2.4, 2.3, -6.8), at(lerp(0, 4, S(T / 1.2)), 1.4, 0), 66, 0.5);
     if (c === 'three') return mark(d, at(lerp(1, 5, S(T / 2)), 3.4, -11.5), at(5.5, 1, 0), 66, 0.8, { turn: 0.6 }); if (c === 'groan') return mark(d, at(-1, -1.6, -7.5), at(3, 4.6, 2), 72, 1.0); if (c === 'fold') return mark(d, at(-5, 5, -8.5), at(1.5, -1, 0), 64, 1.1);
     if (c === 'bear' || c === 'set') { const w = g.a.way(F.seat), r = cross(v(0, 1, 0), w), k = c === 'set' ? 1 : S((T - 1) / 5), q = (s: number, h: number, b: number) => add(add(add(d, r, s), v(0, 1, 0), h), w, b); if (c === 'set' && T > 1.4) return mark(d, v(d.x + 5.5, d.y + 1.7, d.z + 7.5), v(2, d.y + 1.6, 0), 60, 0.8); return mark(d, q(lerp(-6, -8, k), lerp(4.6, 3.2, k), lerp(5.4, -3, k)), q(0, 0.2, -2), 58, 1.0); }
-    return mark(d, v(d.x + 3.6, d.y + 1.3, d.z + 6.2), c === 'away' ? v(-2, lerp(2, 16, S((T - 0.5) / 0.8)), -6) : v(-3, 8, -8), c === 'away' ? 66 : 60, c === 'away' ? 0.5 : 1.4);
+    return mark(d, v(d.x + 3.6, d.y + 1.3, d.z + 6.2), c === 'away' ? v(-2, lerp(2, 8.2, S((T - 0.5) / 0.8)), -6) : v(d.x - 1.6, d.y + 1.9, d.z - 3), c === 'away' ? 66 : 60, c === 'away' ? 0.5 : 1.4);
   }
   const wide = g.mode === 'wide' ? 1 : 0, dive = g.mode === 'dive' ? 1 : 0, sway = 14 * Math.sin(t * 0.13), A = g.act;
   if (g.phase === 'fall') {
-    if (g.doing === 'thrown') return M(sway, 24, 9, by(0, 0.4, 1), 72, 0.6);
-    if (A?.kind === 'rake') { const k = S((A.u - 1.2) / 0.5); return M(sway - 10, lerp(40, 12, k), lerp(7.4, 8.4, k), by(0.4, lerp(-1, 1.1, k), 2.2), 74, 0.38); }
-    if (A?.kind === 'gale') return A.over >= 0 && !A.won ? M(sway + 24, 32, 9, by(0.5, -0.6, 2), 74, 0.4) : M(sway + 12, A.u > 3.6 ? 34 : 20, 8.4, by(0, 0.2, 3.4), 72, 0.55);
-    if (A?.kind === 'spur') { const k = S((A.u - 2.2) / 0.4); return M(sway + 4, 26, lerp(8.4, 9.4, k), by(lerp(1.8, -2.2, k), -0.1, 2), 74, 0.45); }
+    if (g.doing === 'thrown') return M(sway, 24, 7, by(0, 0.4, 1), 72, 0.6);
+    if (A?.kind === 'rake') { const k = S((A.u - 1.2) / 0.5); return M(sway - 10, lerp(40, 12, k), lerp(6, 7, k), by(0.4, lerp(-1, 1.1, k), 2.2), 74, 0.38); }
+    if (A?.kind === 'gale') return A.over >= 0 && !A.won ? M(sway + 24, 32, 7.4, by(0.5, -0.6, 2), 74, 0.4) : M(sway + 12, A.u > 3.6 ? 34 : 20, 6.8, by(0, 0.2, 3.4), 72, 0.55);
+    if (A?.kind === 'spur') { const k = S((A.u - 2.2) / 0.4); return M(sway + 4, 26, lerp(6.8, 7.8, k), by(lerp(1.8, -2.2, k), -0.1, 2), 74, 0.45); }
     return M(sway, 50 + 10 * dive - 9 * wide, 5.3 - 0.8 * dive + 1.0 * wide, by(0, -0.7, 0.9), 71 + 12 * dive - 3 * wide, 0.5);
   }
   if (g.phase === 'blind') { const Q = g.ear, k = Q && !Q.done ? 1 : 0; return M(sway * 1.4, lerp(36, 28, k), 6.4 - 0.8 * dive, by(0, -0.4, lerp(2.6, 3.2, k)), 73 + 8 * dive, 0.5); }
   if (g.phase === 'walls') {
     if (t < 6) { const k = S(t / 2.6) * (1 - S((t - 4.4) / 1.5)); return M(sway + 26 * S(t / 5), lerp(48, 74, k), lerp(7, 50, k), v(0, lerp(-0.8, 4, k), 0), lerp(70, 74, k), 0.75); }
-    const X = g.stab; if (X && X.t < K_STAB + 0.9) { const s = X.from.x * -f.z + X.from.z * f.x > 0 ? 1 : -1; return M(sway - s * 16, 24, 9.2, by(s * 2.2, 0.8, 1.6), 74, 0.42); }
+    const X = g.stab; if (X && X.t < K_STAB + 0.9) { const s = X.from.x * -f.z + X.from.z * f.x > 0 ? 1 : -1; return M(sway - s * 16, 26, 5.8, by(s * 1.7, 0.6, 1.6), 78, 0.42); }
     return M(sway, 62 + 4 * dive - 6 * wide, 5.5 - 0.8 * dive + 1.0 * wide, by(0, -1.1, 0.5), 74 + 11 * dive, 0.5);
   }
   if (g.phase === 'neck') { const k = S((t - 0.6) / 2); return M(lerp(sway, 8, k), lerp(40, -17, k), lerp(6, 4.8, k), by(lerp(0, -1.2, k), lerp(0, 1.5, k), lerp(0, 2, k)), 76, 0.8); }
