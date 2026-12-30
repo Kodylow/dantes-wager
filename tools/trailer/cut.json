@@ -34,20 +34,20 @@
    "id": "feet",
    "beats": 3,
    "film": "w-steps",
-   "from": 2.05,
+   "from": 1.8,
    "fade": 0.6
   },
   {
    "id": "drop",
    "beats": 3,
-   "film": "g-leap",
-   "from": 4.12
+   "film": "m-leap-of-faith",
+   "from": 0.35
   },
   {
    "id": "wood",
    "beats": 5,
    "film": "w-steps",
-   "from": 3.55
+   "from": 3.65
   },
   {
    "id": "fight",
@@ -88,8 +88,8 @@
   {
    "id": "fall",
    "beats": 4,
-   "film": "g-glide",
-   "from": 6.0
+   "film": "m-glide",
+   "from": 2.4
   },
   {
    "id": "charon",
@@ -167,14 +167,14 @@
   {
    "id": "dive",
    "beats": 3,
-   "film": "g-lust",
-   "from": 2.5
+   "film": "m-lust-storm",
+   "from": 0.4
   },
   {
    "id": "hail",
    "beats": 4,
-   "film": "g-hail",
-   "from": 3.7
+   "film": "m-fall-from-dis",
+   "from": 0.1
   },
   {
    "id": "nimrod",
@@ -197,8 +197,8 @@
   {
    "id": "emperor",
    "beats": 5,
-   "film": "g-skate",
-   "from": 0.2,
+   "film": "m-skating-on-cocytus",
+   "from": 0.0,
    "fade": 0.5
   },
   {
@@ -626,7 +626,7 @@
   ],
   [
    "drop",
-   2.3,
+   1.4,
    "t_fall",
    2
   ],
@@ -906,14 +906,14 @@
   ],
   [
    "hail",
-   2.7,
+   1.85,
    "g_slam",
    9,
    0.7
   ],
   [
    "hail",
-   2.7,
+   1.85,
    "g_shatter",
    6,
    0.8
