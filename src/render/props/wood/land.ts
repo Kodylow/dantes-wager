@@ -31,7 +31,10 @@ export class Land {
   private at(mat: Material, x: number, z: number, small = false) { if (this.into) return this.into; const i = Math.round(x / CELL), j = Math.round(z / CELL), k = `${mat.id}:${i}:${j}:${small}`; let c = this.cells.get(k); if (!c) this.cells.set(k, c = { m: new Mesher(), mat, x: i * CELL, z: j * CELL, small }); return c.m; }
   private add(o: Mesh | InstancedMesh, cast: boolean, reach = Infinity) { o.castShadow = cast; o.receiveShadow = true; const s = o instanceof InstancedMesh ? (o.computeBoundingSphere(), o.boundingSphere!) : o.geometry.boundingSphere!; this.parts.push({ o, x: s.center.x, z: s.center.z, r: s.radius, reach }); this.root.add(o); }
   /** Hide what the fog hides. */
-  cull(x: number, z: number, far: number) { for (const p of this.parts) p.o.visible = Math.hypot(p.x - x, p.z - z) - p.r < Math.min(far, p.reach); }
+  cull(x: number, z: number, far: number) {
+    // Down among the thorn walls of the first clearings the wood seems to go on for ever: the rock and ruin of later places, which stand behind those walls, are not drawn.
+    const walled = z > -150 && Math.abs(x) < 32; for (const p of this.parts) p.o.visible = Math.hypot(p.x - x, p.z - z) - p.r < Math.min(far, p.reach) && !(walled && Math.abs(p.x) - p.r > 34);
+  }
 
   private solids() {
     const drop = new Set(WOOD.falls.map(f => f.id));
@@ -153,7 +156,9 @@ export class Land {
       // Clumps, not a sprinkling: a patch of ferns, then bare floor.
       for (let i = 0; i < area / 85; i++) { const [cx, cz] = spot(), n = 3 + Math.floor(r() * 8); for (let j = 0; j < n; j++) { const x = cx + w(4), z = cz + w(4), y = this.stand(x, z); if (y !== null && clear(x, z, 1.2)) one(fern).push({ x, y: y - 0.03, z, s: 0.55 + r() * 0.9, yaw: r() * 6.28, tilt: w(0.25), roll: w(0.25) }); } }
       // Loose leaves, thick in the hollows and thin where feet go, and what grows up through them.
-      for (let i = 0; i < area * 2.6; i++) { const [x, z] = spot(), y = this.stand(x, z); if (y === null || fbm(x * 0.33, 7, z * 0.33) + r() * 0.6 < 0.02) continue; one(fall).push({ x, y: y - 0.012, z, s: 0.8 + r() * 0.6, yaw: r() * 6.28, tilt: w(0.12), roll: w(0.12) }); }
+      for (let i = 0; i < area * 2.6; i++) { const [x, z] = spot(), y = this.stand(x, z); if (y === null || fbm(x * 0.33, 7, z * 0.33) + r() * 0.6 < 0.02) continue; const l = one(fall), k = 0.55 + r() * 0.56, a = r() * 6.28, q = w(0.08), t = w(0.08); l.push({ x, y: y - 0.016, z, s: k, yaw: a, tilt: q, roll: t });
+        // Each has a twin a step away, no draw of the lot, so that nothing else in the wood moves for it.
+        const u = x + Math.cos(a * 3) * 0.6, v = z + Math.sin(a * 3) * 0.6, h = this.stand(u, v); if (i % 3 && h !== null) l.push({ x: u, y: h - 0.02, z: v, s: 1.55 - k, yaw: a * 5, tilt: t, roll: q }); }
       for (let i = 0; i < area / 9; i++) { const [cx, cz] = spot(), l = r() < 0.6 ? grass : sprout; for (let j = 0, n = 2 + r() * 5; j < n; j++) { const x = cx + w(1.5), z = cz + w(1.5), y = this.stand(x, z); if (y !== null && clear(x, z, 0.6)) one(l).push({ x, y: y - 0.02, z, s: 0.5 + r() * 0.7, yaw: r() * 6.28, tilt: w(0.3), roll: w(0.3) }); } }
       lay(area / 70, weed, () => 0.45 + r() * 0.4, 2.5, 0.03); lay(area / 14, branch, () => 0.6 + r() * 0.9, 0.5, 0.02, 0.1); lay(area / 26, rock, () => 0.07 + r() ** 2 * 0.17, 0.6, 0.01, 0.6);
       for (const e of [-1, 1]) for (let q = -s.h.x + 2; q < s.h.x - 2; q += 0.5 + r() ** 2 * 5) { const x = s.c.x + q, z = s.c.z + e * (s.h.z - 0.5 - r() * 0.8), y = this.stand(x, z); if (y !== null && clear(x, z, 1.6)) one(fern).push({ x, y: y - 0.03, z, s: 0.6 + r() * 0.9, yaw: r() * 6.28, tilt: e * 0.25 }); }
