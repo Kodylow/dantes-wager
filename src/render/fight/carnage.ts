@@ -94,7 +94,7 @@ export class Carnage {
   /** Taken off one who still lives, in the middle of a long finisher. */
   sever(o: Enemy, lost: readonly Lost[], push: V3) { this.due.push({ e: o, lost: [...lost], push }); }
   /** One of the many has no body of his own until he is taken in hand: this is the one he is lent, until `release`, which says whether it was so. */
-  adopt(id: string, root: Object3D) { if (this.worn.get(id)) return; this.lent.add(id); const w = this.wear(id, root); if (w) this.worn.set(id, w); else this.lent.delete(id); }
+  adopt(id: string, root: Object3D) { if (this.worn.get(id)) return; /* One of a few is only met late: the body is his own, and what is cut off it stays off. */ if (this.sim.enemies.find(e => e.id === id)?.common !== false) this.lent.add(id); const w = this.wear(id, root); if (w) this.worn.set(id, w); else this.lent.delete(id); }
   release(id: string): boolean { if (!this.lent.delete(id)) return false; const w = this.worn.get(id); this.worn.set(id, null); if (w) { this.opened = this.opened.filter(o => o.mesh !== w.mesh); this.severed.mend(w.mesh, w.blade); w.gore.want = w.gore.soak = 0; w.gore.wound.w = 0; } return true; }
   /** Thrown against stone or a friend. */
   burst(p: V3, n: V3, k: number, floor: number) { this.blood.spray(p, n, 8 + Math.round(12 * k), 3 + 3 * k, 0.8, floor, 1.1, 0.3); }
