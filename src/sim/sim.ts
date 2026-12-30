@@ -34,7 +34,7 @@ import { Boons } from './book/boons.ts';
 
 export interface Player {
   p: V3; vel: V3; yaw: number; state: PlayerState; t: number; hp: number; ire: number; wrath: number;
-  move: { kind: MoveKind; from: V3; to: V3; dur: number; arc: number; on: Solid | null } | null;
+  move: { kind: MoveKind; from: V3; to: V3; dur: number; arc: number; on: Solid | null; /** In her claws: seconds since he cut at her. */ cut?: number } | null;
   climb: { s: Solid; nx: number; nz: number } | null;
   combo: number; attackHit: boolean; assisted: boolean; dive: V3 | null; /** The stream of air ridden, and how far leaned across it: -1 to 1. */ stream: string | null; lean: number; sinceHurt: number; inWind: boolean;
   /** In the air: whether he judged this jump by hand and from what height, the speed gained by falling faster than the world does, whether a dash is left, and seconds of the one under way. */
@@ -401,7 +401,7 @@ export class Sim {
     for (const b of ['jump', 'attack', 'parry', 'dodge'] as const) if (this.buf[b] > 0 && !this.can(b)) this.buf[b] = 0; if (!this.can('attack')) this.buf.heavy = 0;
     if (P.sink > T.mire.held) this.buf.jump = this.buf.dodge = 0;
     switch (P.state) {
-      case 'move': return this.scripted();
+      case 'move': if (this.breeds.talons.carry(inp, dx, dz, b => this.take(b))) return; return this.scripted();
       case 'dive': return this.diving();
       case 'climb': return this.climbing(inp, dx, dz);
       case 'fly': return this.flight.step(inp, dx, dz, b => this.take(b));
@@ -793,7 +793,7 @@ export class Sim {
   }
   /** Checkpoints are taken only on firm, safe ground, so a respawn can never loop. */
   private settle() {
-    const P = this.player; if (!this.cpWanted || P.state !== 'ground' || !P.on || P.on.lie || P.sink > 0.2 || P.p.y < this.level.killY + 1) return;
+    const P = this.player; if (!this.cpWanted || P.state !== 'ground' || !P.on || P.on.lie || P.on.astray || P.sink > 0.2 || P.p.y < this.level.killY + 1) return;
     if (this.hazards.some(h => this.isOn(h.id) && exposed(P.p, h.hazard))) return;
     const under = this.world.ground(P.p.x, P.p.z, P.p.y + 0.5); if (!under || under.y < P.p.y - 0.6) return; // on the last few centimetres of an edge he would wake over the drop
     this.cpWanted = false; this.struggle = Math.max(0, this.struggle - 1); this.cp = { p: { ...P.p }, yaw: P.yaw }; this.snap = this.save(P.p, P.yaw); this.player.last.spent = false; this.at('checkpoint');

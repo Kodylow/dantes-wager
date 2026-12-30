@@ -38,6 +38,8 @@ export interface Solid {
   hidden?: boolean;
   /** A false thing: holds for `delay` seconds after it is first stood on or gripped, then falls away. Returns after `back` seconds (default 6). */
   lie?: { delay: number; back?: number };
+  /** Off the road: a checkpoint asked for while he stands on it waits until he is back, so that he never wakes there. */
+  astray?: boolean;
   /** Starts absent. A `switch` action brings it in. */
   off?: boolean;
 }
@@ -191,7 +193,7 @@ export interface Input {
 export const NO_INPUT: Input = { mx: 0, mz: 0, sprint: false, jump: false, attack: false, parry: false, dodge: false, interact: false, sense: false };
 
 export type PlayerState = 'ground' | 'air' | 'fly' | 'climb' | 'move' | 'dive' | 'dodge' | 'attack' | 'parry' | 'guard' | 'ask' | 'finish' | 'hurt' | 'dead';
-export type MoveKind = /** After his spear, or along his chain. */ 'pursue' | 'vault' | 'hop' | 'mantle' | 'wallrun' | 'takedown';
+export type MoveKind = /** After his spear, or along his chain. */ 'pursue' | /** In a Harpy's claws. */ 'borne' | 'vault' | 'hop' | 'mantle' | 'wallrun' | 'takedown';
 export type EnemyState = 'dormant' | 'idle' | 'chase' | 'circle' | 'windup' | 'strike' | 'recover' | 'stagger' | 'launch' | 'down' | 'broken' | 'kneel' | 'held' | 'fall' | 'vault' | 'dead';
 export type IreBand = 'sullen' | 'calm' | 'righteous' | 'wrath';
 
@@ -199,7 +201,7 @@ export type SimpleEvent = 'aim' | 'step' | 'jump' | 'leap' | 'dive' | 'splash' |
 /** Where a wound came from: a move of the hero's, or: brute: a brute's blow landing on its own side. slam: driven into stone or a friend. ledge: a fall. */
 export type Blow = HeroMoveId | 'arrow' | 'takedown' | 'brute' | 'finish' | 'slam' | 'ledge' | 'cast' | 'burn';
 export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent
-  /** The wind and those who ride it (grappled: two of the Claws have hold of each other): up from the ground, thrown by the giant, parted, whole again, and taken by the storm. */ | { t: 'wing'; by: string; as: 'up' | 'thrown' | 'parted' | 'whole' | 'taken' | 'grappled' }
+  /** The wind and those who ride it (grappled: two of the Claws have hold of each other): up from the ground, thrown by the giant, parted, whole again, and taken by the storm. */ | { t: 'wing'; by: string; as: 'up' | 'thrown' | 'parted' | 'whole' | 'taken' | 'grappled' | /** She has him, he cuts at her, she can't hold the height, she lets him fall. */ 'dive' | 'seized' | 'cut' | 'broken' | 'driven' | 'dropped' }
  
   /** He asks for something, and is answered or not. A weapon is taken up. The spear closes the wound it made. A frozen body breaks. */
   | { t: 'ask'; power: PowerId; answer: Answer } | { t: 'arm'; weapon: WeaponId } /** One of the ten is called, lands, is answered in time or too soon. */ | { t: 'special'; id: SpecialId; phase: SpecialPhase; n: number } /** He has one more to choose from. `key`: where it went, or -1. */ | { t: 'given'; id: SpecialId; key: number } | { t: 'healed'; target: string; hp: number; move: string } | { t: 'shatter'; target: string }
