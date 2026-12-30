@@ -218,8 +218,8 @@
   {
    "id": "palm",
    "beats": 4,
-   "film": "n-lucifer-first",
-   "from": 86.0
+   "film": "b-lucifer-hand-lifts",
+   "from": 3.45
   },
   {
    "id": "lake",
@@ -241,8 +241,8 @@
   {
    "id": "turn",
    "beats": 8,
-   "film": "n-lucifer-end",
-   "from": 67.0,
+   "film": "b-lucifer-world-turns",
+   "from": 1.4,
    "fade": 0.6
   },
   {
