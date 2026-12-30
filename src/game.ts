@@ -59,6 +59,8 @@ const rivals = (): Rival[] => { try { return remembered(JSON.parse(localStorage.
 const HELD: Record<string, [number, number]> = { 'horn-breaks': [0.15, 0.35], 'neck-home': [0.22, 0.45], 'bout-entry': [0.04, 0.5] };
 /** How time drops for each thing they do. */
 const MEN: Partial<Record<RivalPhase, [number, number]>> = { stand: [0.22, 0.45], deny: [0.18, 0.4], blind: [0.35, 0.2], unforeseen: [0.3, 0.3], saves: [0.25, 0.8], final: [0.15, 0.7] };
+/** How much goes into one bunch of what is drawn behind the cover: triangles, each thing counting as `each` of them besides, for a draw has its own price. */
+const BUNCH = { most: 1.5e6, each: 5000 };
 /** The picture flows when `run` frames in a row took under `fine` milliseconds each. The cover lifts after `most` in any case. */
 const SETTLE = { run: 10, fine: 40, most: 5000 };
 /** Real seconds of ordinary time between two of the slow moments that a crowd brings on often. */
@@ -122,8 +124,8 @@ export class Game {
     pipes.getForRender = function (o, p) {
       // WebGPU takes eight lists for each point. With one thing that has more in it, the whole frame is thrown away. WebGL takes sixteen, so say it there too.
       const n = o.getVertexBuffers().length; if (n > 8) console.error(`WebGPU cannot draw ${o.object.name || o.object.type}: it has ${n} lists for each point, and eight is the most`);
-      return plain.call(this, o, p ?? (o.scene === scene ? asked : null)); }; try { still(); this.whole(); } finally { pipes.getForRender = plain; } await Promise.all(asked); if (me !== this.wanted) return;
-    still(); this.whole(); await this.drawn(); if (me === this.wanted) { this.hud.rehearse(true); try { await this.settle(me, still); } finally { this.hud.rehearse(false); } }
+      return plain.call(this, o, p ?? (o.scene === scene ? asked : null)); }; try { still(); await this.whole(me); } finally { pipes.getForRender = plain; } await Promise.all(asked); if (me !== this.wanted) return;
+    still(); await this.whole(me); if (me === this.wanted) { this.hud.rehearse(true); try { await this.settle(me, still); } finally { this.hud.rehearse(false); } }
   }
   /** Milliseconds each frame took behind the cover, from asking for it to the card being done with it. */ readonly settled: number[] = [];
   /** Whether a slow machine starts with fewer pixels. Off for tools that weigh the whole picture. */ fits = true;
@@ -134,7 +136,7 @@ export class Game {
     const frame = async (all: boolean) => {
       // A page that is not being looked at is given no frames.
       await new Promise<void>(r => { const t = setTimeout(r, 100); requestAnimationFrame(() => { clearTimeout(t); r(); }); }); if (me !== this.wanted) return 0;
-      const t = performance.now(); still(1 / 60); if (all) this.whole(); await this.drawn(); return performance.now() - t;
+      const t = performance.now(); still(1 / 60); if (all) await this.whole(me); else await this.drawn(); return performance.now() - t;
     };
     while (good < SETTLE.run && performance.now() < end) { const all = took.length % 4 === 1, ms = await frame(all); if (me !== this.wanted) return; took.push(ms); if (!all) good = ms < SETTLE.fine ? good + 1 : 0; }
     const last = took.filter((_, i) => i % 4 !== 1).slice(-SETTLE.run).sort((a, b) => a - b); if (this.fits && last.length && this.pace.open(last[last.length >> 1]!)) {
@@ -148,20 +150,26 @@ export class Game {
     if (b.device) await b.device.queue.onSubmittedWorkDone();
     else if (b.gl) { const gl = b.gl, f = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, f); }
   }
-  /** Draws one frame with everything in the level showing. Lights stay as they are: which ones shine is part of every shader. */
-  private whole() {
-    const s = this.sim, scene = this.stage.scene;
+  /** Draws everything in the level once, whether it shows or not: a bunch at a time, each waited for. All of Malebolge in one picture is ten million triangles in some two thousand draws,
+   *  and a small Mac's card was lost over it, which ends the game. Every bunch is a whole picture, so nothing can tell the difference but the card. */
+  private async whole(me: number) { for (let k = 0, n = 1; k < n && me === this.wanted; k++) { n = this.bunch(k); await this.drawn(); } }
+  /** Draws the bunch of that number and says how many there are. Lights stay as they are: which ones shine is part of every shader. */
+  private bunch(k: number): number {
+    const s = this.sim, scene = this.stage.scene; let load = 0;
     // What there is none of yet, an effect or the dead, is drawn as one. Otherwise only its shader is made, and many cards put off the last of that work until something is drawn with it: a second's stop at the first death.
     const undo: (() => void)[] = [], put = <T extends object, K extends keyof T>(o: T, k: K, v: T[K]) => { const was = o[k]; if (was !== v) { o[k] = v; undo.push(() => { o[k] = was; }); } };
     const visit = (o: Object3D, seen: boolean) => {
       if ((o as LOD).isLOD) put(o as LOD, 'autoUpdate', false); const lamp = (o as Light).isLight ? (o as PointLight).shadow : undefined; if (lamp && !lamp.autoUpdate) lamp.needsUpdate = true; const many = o as InstancedMesh, q = (o as Mesh).geometry as InstancedBufferGeometry | undefined;
       if (many.isInstancedMesh && many.count === 0 && many.instanceMatrix.count > 0) put(many, 'count', 1); if (q?.isInstancedBufferGeometry && (q.instanceCount === 0 || q.instanceCount === Infinity)) put(q, 'instanceCount', 1); if (q?.drawRange.count === 0) put(q.drawRange, 'count', 3);
-      seen &&= o.visible; put(o, 'visible', (o as { isLight?: boolean }).isLight ? seen : true); put(o, 'frustumCulled', false); for (const c of o.children) visit(c, seen);
+      seen &&= o.visible; put(o, 'visible', (o as { isLight?: boolean }).isLight ? seen : true); put(o, 'frustumCulled', false);
+      const g = (o as Mesh).geometry; if (g) { if (Math.floor(load / BUNCH.most) !== k) put(o.layers, 'mask', 0); const n = Math.min(g.drawRange.count, g.index?.count ?? g.attributes.position?.count ?? 0) / 3; load += BUNCH.each + n * (many.isInstancedMesh ? many.count : q?.isInstancedBufferGeometry ? q.instanceCount : 1); }
+      for (const c of o.children) visit(c, seen);
     // A lamp that draws its shadows only when told is told to now. Else the crowd's shadow by firelight has its shader built in the first moment of the fight.
     }; visit(scene, true);
     // three.js draws the scene once per screen refresh however often it is asked, so say that a new one has begun.
     (this.r as unknown as { _nodes: { nodeFrame: { update(): void } } })._nodes.nodeFrame.update();
     try { LAMPS.all = true; this.steady.during(() => this.post.render(s, 0)); } finally { LAMPS.all = false; for (const f of undo.reverse()) f(); }
+    return Math.max(1, Math.ceil(load / BUNCH.most));
   }
   /** Whether the story is written down as it goes. Off for tools and tests. */ saves = false; /** A checkpoint has been passed and is not written down yet. */ private owed = false; /** The level was taken up from a save. */ resumed = false;
   /** Writes down where the story stands, if it can be told now: not in the middle of a scene or of some fights. */
