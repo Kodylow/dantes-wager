@@ -6,7 +6,7 @@ import type { Hit } from '../combat/moves.ts';
 import { BREED, BREED_MOVES } from './moves.ts';
 
 /** Two brothers in one piece of ice. `yaw`: from the first to the second. `mode`: what the two of them are at. `lead`: which goes before when they ram. `far`: metres they have gone, for their feet. */
-export interface Pair { id: string; a: Enemy; b: Enemy; c: V3; yaw: number; bound: boolean; mode: 'turn' | 'ram' | 'butt'; t: number; wait: number; rows: number; cracks: number; melt: number; struck: boolean; lead: 0 | 1; far: number; /** Which way that was: 1, the first goes forward. */ way: number; /** Alone: seconds until they next go for each other; whether they are running at it. */ spite: number; hate: boolean; hit: boolean }
+export interface Pair { id: string; a: Enemy; b: Enemy; c: V3; yaw: number; bound: boolean; mode: 'turn' | 'ram' | 'whirl' | 'butt'; t: number; wait: number; rows: number; cracks: number; melt: number; struck: boolean; lead: 0 | 1; far: number; /** Which way that was: 1, the first goes forward. */ way: number; /** Alone: seconds until they next go for each other; whether they are running at it. */ spite: number; hate: boolean; hit: boolean }
 const RUNS = new Set(['chase', 'circle', 'windup', 'strike', 'recover', 'idle']);
 export const ram = (e: Enemy) => e.spawn.breed === 'ram';
 
@@ -63,14 +63,21 @@ export class Rams {
     if (a.state === 'idle' && b.state === 'idle' && (d > 20 || Math.abs(p.c.y - P.p.y) > 4)) { this.place(p); return; } a.seen = b.seen = 1;
     const near = Math.abs(angDiff(to, p.yaw)) < Math.PI / 2 ? p.yaw : p.yaw + Math.PI, off = angDiff(to, near); a.speed = b.speed = 0;
     if (p.mode === 'ram') return this.ramming(p, to);
+    if (p.mode === 'whirl') return this.whirling(p);
     if (p.mode === 'butt') { for (const [i, at] of [0.42, 1.22].entries()) if (p.rows === i && p.t >= at) { p.rows++; this.say(p, 'butt'); } if (p.t >= C.butts) { p.mode = 'turn'; p.t = 0; } a.state = b.state = 'chase'; this.place(p); return; }
     a.state = b.state = 'chase'; a.act = b.act = null; const w = clamp(off, -C.turn * DT, C.turn * DT); p.yaw += w; if (Math.abs(w) > 0.004) { p.far += Math.abs(w) * 0.6; a.speed = b.speed = 0.6; }
     if (d > C.near && Math.abs(off) < 0.9) { const f = fwd(near); if (this.go(p, f, C.v) !== 'edge') a.speed = b.speed = C.v; }
     if (P.state !== 'dead' && P.state !== 'finish' && p.wait <= 0 && Math.abs(p.c.y - P.p.y) < 1) {
       if (d < C.to && d > C.from && Math.abs(off) < 0.22 && !s.enemies.some(o => o !== a && o !== b && o.act)) { p.mode = 'ram'; p.t = 0; p.struck = false; p.lead = near === p.yaw ? 1 : 0; s.fight.start(p.lead ? b : a, 'ram'); p.wait = (C.every[0] + s.rand() * (C.every[1] - C.every[0])) / s.ease; this.place(p); return; }
-      if (d <= C.from + 0.6 && p.wait < -1.2) this.quarrel(p);
+      if (d < 2.2 && p.wait < -0.35 && !s.enemies.some(o => o !== a && o !== b && o.act)) { p.mode = 'whirl'; p.t = 0; s.fight.start(a, 'whirl'); p.wait = C.every[0] / s.ease; }
     }
     this.place(p);
+  }
+  /** Half a step back, once round, and then they are at each other over whose fault it was. */
+  private whirling(p: Pair) {
+    const s = this.s, C = BREED.ram, { a, b } = p, m = BREED_MOVES.ram.whirl!, h = m.hits[0]!, A = a.act; if (!A) { p.mode = 'turn'; p.t = 0; return; } A.t += DT; p.t = A.t; b.state = 'chase'; const [on, off] = C.whirls, w = A.t < 0.25 ? 0 : A.t < on ? -0.9 / (on - 0.25) : A.t < off ? (Math.PI * 2 + 0.9) / (off - on) : 0;
+    p.yaw += w * DT; p.far += Math.abs(w) * DT * BREED.ram.half; a.speed = b.speed = Math.abs(w) > 3 ? 4 : w ? 0.6 : 0; if (A.t < h.from) { a.state = 'windup'; a.t = h.from - A.t; } else if (A.t < h.to) { a.state = 'strike'; a.t = h.to - A.t; if (A.t - DT < h.from) this.say(p, 'ram'); const at = a.p; if (!a.struck) { a.p = { ...p.c }; s.fight.blow(a, h, m); a.p = at; } if (a.act !== A) { p.mode = 'turn'; return; } } else { a.state = 'recover'; a.t = m.dur - A.t; }
+    this.place(p); if (A.t >= m.dur) { a.act = null; a.landed = false; const hit = a.struck; a.struck = false; if (hit) { p.mode = 'turn'; p.t = 0; } else this.quarrel(p); }
   }
   private quarrel(p: Pair) { p.mode = 'butt'; p.t = 0; p.rows = 0; p.a.act = p.b.act = null; p.wait = Math.max(p.wait, 2.2); }
   /** One drives, the other goes backward before him, and what they weigh is behind that back. */

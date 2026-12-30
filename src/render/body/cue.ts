@@ -102,6 +102,7 @@ export class FoeReader {
       const r = RAMS.get(e.id), S = 1.15 * 0.933; if (r?.p.bound) {
         const p = r.p, ahead = p.mode === 'ram' && (p.lead === 1) !== r.first; if (p.mode === 'butt') return cue('ram/butt', p.t % 0.8, 0.8, [0.42]);
         if (p.mode === 'ram' && p.t > BREED.ram.goes - 0.24 && p.t < BREED.ram.ends + 0.12) return ahead ? cue('ram/driven', p.t % 0.5, 0.5) : cue('ram/drive', p.t % 0.433, 0.433);
+        if (p.mode === 'whirl' && e.speed > 3) return cue(r.first ? 'ram/drive' : 'ram/driven', p.t % (r.first ? 0.433 : 0.5), r.first ? 0.433 : 0.5);
         if (e.speed < 0.4) return cue('ram/stand', (this.in + (r.first ? 0 : 1.2)) % 2.4, 2.4); const k = p.far / S % 1; return cue('ram/walk', (r.first === (p.way > 0) ? k : 1 - k) * 0.933, 0.933);
       }
       if (e.act?.id === 'gore') return cue('ram/gore', e.act.t, 1.3, begins(BREED_MOVES.ram.gore!)); if (!e.act && e.speed > 3) return cue('ram/run', this.in % 0.6, 0.6);

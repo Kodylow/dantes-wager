@@ -3,7 +3,7 @@ import { actOf, LIVE, helpless, impact } from '../sim/combat/fight.ts';
 import type { Input, RoutePoint, V3 } from '../sim/types.ts';
 import { NO_INPUT } from '../sim/types.ts';
 import { Sim, type Enemy, type HazardState, type MoverState } from '../sim/sim.ts';
-import { DT, exposed, hdist, inZone, rng, yawOf } from '../sim/math.ts';
+import { angDiff, clamp, DT, exposed, hdist, inZone, rng, yawOf } from '../sim/math.ts';
 import { T } from '../sim/tuning.ts';
 import { pupil, ward, wrath } from './casts.ts';
 
@@ -317,6 +317,10 @@ export class Bot {
     // Under the ledge he stands on: go on over the edge and drop to it.
     if (tgt.state !== 'launch' && tgt.p.y < P.p.y - 1.5 && d < 2.5) { inp.mx = -Math.sin(P.yaw); inp.mz = -Math.cos(P.yaw); return; }
     if (tgt.state === 'broken' || tgt.state === 'kneel') { if (d < T.finish.range) inp.attack = tap; return; }
+    // Two in one ice: round to the side of them, and a strong blow between.
+    const two = s.breeds.rams.of(tgt); if (two?.bound && two.mode !== 'ram' && two.mode !== 'whirl' && !(inp.dodge || inp.parry)) {
+      const x = P.p.x - two.c.x, z = P.p.z - two.c.z, l = Math.hypot(x, z) || 1, off = angDiff(yawOf(x, z), two.yaw), side = Math.abs(Math.sin(off)), way = Math.sin(off) * Math.cos(off) > 0 ? 1 : -1, out = clamp((1.7 - l) * 1.5, -1, 1); if (side < 0.85) { inp.attack = inp.heavy = false; inp.mx = z / l * way + x / l * out; inp.mz = -x / l * way + z / l * out; } else { inp.mx = -x / l; inp.mz = -z / l; inp.attack = false; inp.heavy = tap && (wise || this.will(`seam ${Math.floor(s.time)}`)); } return;
+    }
     // Behind his weight nothing reaches him but the weight itself.
     if (s.breeds.rolls.holds(tgt)) { const w = s.breeds.rolls.of(tgt)!, near = hdist(w.p, P.p); if (near < w.r + 1.7) { inp.mx = (w.p.x - P.p.x) / near; inp.mz = (w.p.z - P.p.z) / near; inp.heavy = tap && (wise || this.will(`weight ${Math.floor(s.time)}`)); } return; }
     // A brute is worth hitting only while it rests or after its charge.

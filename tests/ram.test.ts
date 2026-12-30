@@ -22,6 +22,10 @@ describe('the brothers in one ice', () => {
   });
   it('go at him, and through whoever stands', () => { const log = run(pit(two()), 8, () => ({}), well); expect(had(log, 'ram')).toBeGreaterThan(0); expect(log.some(e => e.t === 'hurt' && 'by' in e && String(e.by).startsWith('ram'))).toBe(true); });
   it('miss, and are at each other', () => { const log = run(pit(two()), 12, q => { const p = pair(q); return p.mode === 'ram' && p.t > 0.75 && p.t < 0.8 ? { dodge: true, mx: 1 } : {}; }, well); expect(had(log, 'butt')).toBeGreaterThan(0); });
+  it('go round with both backs when he is at the side of them, and are open after it', () => {
+    const s = pit(two()); run(s, 0.1); let seen = false, after = false; const log = run(s, 8, q => { const p = pair(q); if (p.mode === 'turn') facing(q, p.yaw + Math.PI / 2, 1.4); return {}; }, q => { well(q); const m = pair(q).mode; seen ||= m === 'whirl'; }); expect(seen).toBe(true); expect(log.some(e => e.t === 'hurt' && 'by' in e)).toBe(true);
+    const q = pit(two()); run(q, 0.1); run(q, 8, z => { const p = pair(z); if (p.mode === 'turn' && !after) facing(z, p.yaw + Math.PI / 2, 1.4); else if (p.mode === 'whirl') z.player.p = at(p.c.x + 5, 0, p.c.z); return {}; }, z => { well(z); after ||= pair(z).mode === 'butt'; }); expect(after).toBe(true);
+  });
   it('a wall parts them', () => { const s = pit(two(0, -6), [box('w', 0, 1.5, 2.2, 12, 3, 1)]); const log = run(s, 12, q => { const p = pair(q); return p.mode === 'ram' && p.t > 0.7 && p.t < 0.75 ? { dodge: true, mx: 1 } : {}; }, q => { well(q); if (pair(q).mode === 'turn') { q.player.p = at(0, 0, 1); } }); expect(had(log, 'part')).toBe(1); });
   it('fire parts them', () => { const s = pit(two()); run(s, 0.2); for (let i = 0; i < 4; i++) s.fight.wear(s.enemies[0], 8, 0); expect(pair(s).bound).toBe(false); });
   it('parted, they go for each other, and for whoever is between', () => {
