@@ -36,7 +36,7 @@ const AIR: [(x: number, y: number, z: number, s: { fled: boolean; met: boolean }
   [(_x, _y, _z, s) => s.met, { fog: 0x2a2224, d: 0.011, dawn: 0.05, sun: 0.7, fill: 2.6, dusk: 1, low: 0.04, floor: -9, key: 0xb8a8c0 }],
   /* "Day was departing, and the embrowned air" (2.1). The five stand in the last red light: it draws their edges and lies long over the leaves, and what it does not reach is cold. */
   [(x, _y, z, s) => s.fled && x > -20 && z > -30, { fog: 0x2a2b38, d: 0.006, dawn: 0.5, sun: 4.2, fill: 1.1, thrown: 2.4, front: 2.4, dusk: 1.5, low: 0.02, key: 0xff8648, from: EVE, warm: [0.95, 0.3, 0.1] }],
-  [(x, _y, z, s) => s.fled && (x < -20 || z > -30), { fog: 0x3d3338, d: 0.0075, dawn: 0.12, sun: 1.7, fill: 2.6, dusk: 1.5, low: 0.02, floor: 4, key: 0xd8b8b0 }],
+  [(x, _y, z, s) => s.fled && (x < -20 || z > -30), { fog: 0x3d3136, d: 0.0075, dawn: 0.2, sun: 3.4, fill: 1.9, dusk: 1.5, low: 0.02, floor: 4, key: 0xff9c66 }],
   [(_x, y, z) => y > 60 && z < -481, { fog: 0x8d9298, d: 0.0032, dawn: 1, sun: 4.4, fill: 2.2, low: 0.01, floor: 60, key: 0xffe2b8 }],
   [(_x, _y, z) => z < -406, { fog: 0x626a72, d: 0.005, dawn: 0.85, sun: 3.6, fill: 2.2, low: 0.02, floor: 14, key: 0xffe6c6 }],
   [(x, y) => x > 52 && y > 8, { fog: 0x46525a, d: 0.007, dawn: 0.55, sun: 3, fill: 2.2, low: 0.05, floor: -8 }],
