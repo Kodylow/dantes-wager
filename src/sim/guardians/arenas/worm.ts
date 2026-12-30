@@ -13,6 +13,7 @@ export default level(k, {
   triggers: [
     { id: 'field', zone: zone(0, 1, 42, 14, 6, 16), actions: [{ do: 'checkpoint' }] },
     ...['throat', 'chain', 'back'].map(p => ({ id: `cp-${p}`, after: `worm.${p}`, actions: [{ do: 'heal' as const }, { do: 'checkpoint' as const }] })),
-    { id: 'end', after: 'worm.won', delay: 3, actions: [{ do: 'next', level: 'end' }] },
+    ...([['wakes', 'field', 1.2], ['eaten', 'throat', 2], ['earth', 'first', 0.4], ['quiet', 'sinks', 1.2]] as const).map(([id, after, delay]) => ({ id: `said-${id}`, after: `worm.${after}`, delay, actions: [{ do: 'talk' as const, id: `gluttony.worm-${id}` }] })),
+    { id: 'end', after: 'worm.won', delay: 5, actions: [{ do: 'next', level: 'end' }] },
   ],
 });

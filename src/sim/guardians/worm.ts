@@ -228,7 +228,7 @@ export class Worm extends Being<WormSpec> {
     const s = this.saddle(); h.seat(this.world(s.p), s.yaw + this.spec.yaw); if (R.t < B.dur) return; if (++R.step < L.length) return; const id = R.id; this.ride = null; h.release();
     if (id === 'gulp') { h.place(this.world(v(0, M.throat.y + 0.05, M.throat.from)), Math.PI + this.spec.yaw); this.go(h, 'throat'); h.say('objective', 'He has eaten you. Get to the light'); }
     else if (id === 'burst') { this.ground = 0; this.gone = 0; this.best = 2; this.next = 1.4; this.go(h, 'chain'); this.onLink(h, 2); h.say('objective', 'He is up. Climb the chain of Hercules'); }
-    else { this.ground = 1; this.go(h, 'won'); this.win(); this.phase = 'won'; h.say('objective', 'Even as the dog, that barking craves / And quiet grows soon as his food he gnaws'); }
+    else { this.ground = 1; this.go(h, 'won'); this.win(); this.phase = 'won'; h.say('objective', 'Such as that dog is, who by barking craves, / And quiet grows soon as his food he gnaws'); }
   }
   private strikeBeat(h: Host, B: Beat) { const R = this.ride!; h.cue(`${R.id}-${B.cue}`, h.player.p, R.step); if (B.ask === 'attack') h.addIre(10); if (R.id === 'earth') h.flag(`${this.spec.id}.${B.cue}`); }
 
