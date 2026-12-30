@@ -2,7 +2,7 @@
 Not called dis.py, because Python has a module of that name.
 
 Run: node tools/places/judecca.ts dis.json; python3 -I tools/places/judecca.py <sources> <dis.json> <out dir> <him|head|ice|rift|pit|cave|shaft|far|dead|limbs|hand|flank|legs|hollow> ...
-Each is then packed with gltf-transform (weld, meshopt --level high). himfar.glb is `gltf-transform simplify him.glb himfar.glb --ratio 0.3 --error 0.01`, packed the same way."""
+Each is then packed with gltf-transform (weld, meshopt --level high)."""
 import bpy, sys, json, math, os
 import numpy as np
 from mathutils import Vector

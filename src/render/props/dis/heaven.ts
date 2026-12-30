@@ -12,7 +12,7 @@ export function heavens() {
   // The Milky Way goes down behind the mountain. Low over the sea the air drowns it.
   const at = vec2(atan(d.z, d.x).div(Math.PI * 2), h.clamp(0, 1).asin().div(Math.PI / 2)), milk = texture(way, at).level(0).rgb.pow(1.5), air = smoothstep(0.02, 0.34, h);
   const deep = mix(color(0x01030a), color(0x0a1730), smoothstep(0.85, 0, h)), low = smoothstep(0.24, -0.02, h).pow(1.6), dawn = mix(color(0x16263f), color(0xb9785a), east.pow(5)).mul(low).mul(east.mul(0.85).add(0.3)).add(color(0x3f6a94).mul(smoothstep(0.55, 0, h)).mul(east.pow(3)).mul(0.4));
-  m.colorNode = deep.add(milk.mul(vec3(0.42, 0.47, 0.62)).mul(air).mul(east.pow(3).mul(0.8).oneMinus())).add(dawn); const sky = new Mesh(new SphereGeometry(495, 48, 32), m); sky.renderOrder = -3; sky.frustumCulled = false;
+  m.colorNode = deep.add(milk.mul(vec3(0.5, 0.52, 0.55)).mul(air).mul(east.pow(3).mul(0.8).oneMinus())).add(dawn); const sky = new Mesh(new SphereGeometry(495, 48, 32), m); sky.renderOrder = -3; sky.frustumCulled = false;
   // The stars one by one, each with its own strength and colour. A star has no size: the bright ones only spill more light into the eye.
   const N = 5201, g = new InstancedBufferGeometry(), quad = new PlaneGeometry(1, 1), at3 = new Float32Array(N * 3), hue = new Float32Array(N * 4); g.setIndex(quad.index); g.setAttribute('position', quad.getAttribute('position')); g.setAttribute('uv', quad.getAttribute('uv')); g.setAttribute('normal', new BufferAttribute(new Float32Array(12).fill(1), 3));
   const A = new InstancedBufferAttribute(at3, 3), B = new InstancedBufferAttribute(hue, 4); g.setAttribute('aStar', A); g.setAttribute('aHue', B); g.instanceCount = N;

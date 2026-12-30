@@ -23,11 +23,13 @@ function plates(): MeshStandardNodeMaterial {
 }
 /** Sculpted once (tools/places/judecca_ice.py), its plates kept sharp. */
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-async function shape(name: string): Promise<BufferGeometry> {
+export async function shape(name: string, crease = 0.6): Promise<BufferGeometry> {
   const g = await loader.loadAsync(`assets/places/dis/ice/${name}.glb`); g.scene.updateMatrixWorld(true); let o: Mesh | null = null; g.scene.traverse(q => { if ((q as Mesh).isMesh) o = q as Mesh; }); const { geometry, matrixWorld } = o! as Mesh, out = new BufferGeometry();
   for (const [k, n] of [['position', 3], ['color', 4]] as const) { const a = geometry.getAttribute(k), f = new Float32Array(a.count * n); for (let i = 0; i < a.count; i++) for (let c = 0; c < n; c++) f[i * n + c] = a.getComponent(i, c); out.setAttribute(k, new BufferAttribute(f, n)); }
-  out.setIndex(geometry.index); out.applyMatrix4(matrixWorld); return toCreasedNormals(out, 0.6);
+  out.setIndex(geometry.index); out.applyMatrix4(matrixWorld); return sound(toCreasedNormals(out, crease));
 }
+/** A sliver of a triangle has no normal, and one point without a normal is a black hole on the card. */
+function sound(g: BufferGeometry): BufferGeometry { const n = g.getAttribute('normal'); for (let i = 0; i < n.count; i++) if (!(Math.hypot(n.getX(i), n.getY(i), n.getZ(i)) > 0.5)) n.setXYZ(i, 0, 1, 0); return g; }
 type Set = { at: [number, number, number]; yaw: number; tilt?: number; size: [number, number, number] };
 const NAMES = ['ridge1', 'ridge2', 'ridge3', 'berg2', 'berg3'] as const;
 /** `standing`: the boxes of ice whose faces want breaking up. */
@@ -46,7 +48,7 @@ export function broken(standing: Solid[], rand: () => number): { ice: Group; arm
   // Out past where anyone can go, blocks as high as houses, frozen in where they stopped.
   for (let i = 0; i < 26; i++) { const e = i % 2 ? 1 : -1, h = S(7, 24); lots[3 + (i >> 1) % 2].push({ at: [e > 0 ? S(104, 230) : -S(146, 270), -h * 0.12, S(40, 420)], yaw: S(0, 6.28), tilt: S(-0.2, 0.2), size: [h * S(0.6, 1.1), h, h * S(0.6, 1.1)] }); }
   const Q = new Quaternion(), T = new Quaternion(), M = new Matrix4(), P = new Vector3(), Z = new Vector3(), b = new Box3();
-  const ready = Promise.all(NAMES.map(shape)).then(all => { const m = plates(); all.forEach((g, k) => {
+  const ready = Promise.all(NAMES.map(n => shape(n))).then(all => { const m = plates(); all.forEach((g, k) => {
     b.setFromBufferAttribute(g.getAttribute('position') as never); const d = b.getSize(new Vector3());
     const lay = (list: Set[], into: Group) => { if (!list.length) return; const o = new InstancedMesh(g, m, list.length); list.forEach((s, i) => { Q.setFromAxisAngle(P.set(0, 1, 0), s.yaw).multiply(T.setFromAxisAngle(P.set(0, 0, 1), s.tilt ?? 0)); o.setMatrixAt(i, M.compose(P.set(...s.at), Q, Z.set(s.size[0] / d.x, s.size[1] / d.y, s.size[2] / d.z))); }); o.computeBoundingSphere(); o.castShadow = false; o.receiveShadow = true; o.name = `broken-${k}`; into.add(o); };
     // By stretches of the lake, so that what lies behind the lens is not drawn.
