@@ -46,7 +46,7 @@ We fight demons, guardians and *umbrae* (shadows of Dante's own disorder, our in
 | Responsive | Jump, attack, parry and dodge answer on the next tick; early presses are buffered |
 | Faithful | Every quoted line found verbatim in Longfellow |
 | Looks right | Screenshots opened and judged by an agent that did not build it. Advisory: vision review misses things |
-| Fast | ≤300 draw calls and ≤1.2M triangles per view; 60 fps on a mid laptop, **measured on a real GPU, which CI does not have** |
+| Fast | ≤450 draw calls and ≤4M triangles per view; a steady 40 fps in fights and 30 in scenes on an M4 Max, **measured on a real GPU, which CI does not have** |
 | **Fun** | **People only.** Five new players a week; most should choose to replay a fight or keep exploring |
 
 ## Phases

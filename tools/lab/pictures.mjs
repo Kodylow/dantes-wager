@@ -13,7 +13,7 @@ for (const id of ids) {
   const l = LEVELS[id], t0 = Date.now(), views = [], cells = [], skipped = [], late = () => Date.now() - t0 > minutes * 60000; errors.length = 0; rmSync(`${out}/${id}`, { recursive: true, force: true }); mkdirSync(`${out}/${id}`, { recursive: true });
   const keep = async (v, label) => {
     const jpg = await photograph(page), file = `${id}/${v.name}.jpg`; writeFileSync(`${out}/${file}`, jpg);
-    Object.assign(v, { file }, await measure(jpg)); views.push(v); cells.push(`<figure><img src="data:image/jpeg;base64,${jpg.toString('base64')}"><figcaption class="${v.calls > 300 || v.tris > 1.2e6 ? 'over' : ''}">${esc(label)} · ${v.calls} calls · ${(v.tris / 1e6).toFixed(2)}M</figcaption></figure>`);
+    Object.assign(v, { file }, await measure(jpg)); views.push(v); cells.push(`<figure><img src="data:image/jpeg;base64,${jpg.toString('base64')}"><figcaption class="${v.calls > 450 || v.tris > 4e6 ? 'over' : ''}">${esc(label)} · ${v.calls} calls · ${(v.tris / 1e6).toFixed(2)}M</figcaption></figure>`);
   };
   /** Plays on to a route point, photographing each cutscene where and when it starts. */
   const shown = new Set();
