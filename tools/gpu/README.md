@@ -19,6 +19,18 @@ For each level, in WebGPU and in WebGL, the bot plays to four route points. At e
 
 **Without a card of your own:** put the label `graphics card` on a pull request. GitHub plays the levels it touches on a Mac with an Apple chip and puts the table in the run's summary. The Macs are virtual and shared: trust them for "does WebGPU work", for errors and for comparing two builds, not for what a player's computer will reach. To run it again after a change, take the label off and put it back.
 
+## A rented NVIDIA card: the quick way to film and time
+`bash tools/card/run.sh NAME COMMAND...` packs this folder as it stands, uncommitted work too, runs any tool of ours on a Hugging Face card in real WebGPU, and brings back what it wrote to `shots/`. A 27 second fight takes about a minute; the fast card costs about 5 cents a minute. Look at motion this way before you call a picture finished: software drawing is too slow for it and hides faults.
+
+```
+pip install -U huggingface_hub; export HF_TOKEN=hf_dummy      # the key is added on the way out, never in the folder
+CARD=rtx-pro-6000 LIMIT=15m bash tools/card/run.sh wood1 node tools/duel.mjs --level wood --seed 2 --out shots/wood1
+CARD=rtx-pro-6000 LIMIT=15m bash tools/card/run.sh crowd1 node tools/strip.mjs slaughter --out shots/crowd1 --from "s.time>12" --secs 12 --film
+```
+`tools/duel.mjs` plays the same fight tick for tick each time, so two films, one with `INFERNO_ADDRESS='&without=past'` before `node` (inside `bash -c "..."`), can be laid side by side. Always give a `LIMIT`, use your own `NAME`, and write the cost down. **Trust it for pictures, films and errors. For time, trust it only to compare our own work (the processor's part):** the card is so fast that most shader costs vanish. What a shader costs is timed on GitHub's Mac.
+
+**What do past frames, triangles and draws cost?** `node tools/gpu/past.mjs shots/past wood:2` draws one moment many ways and waits for each picture.
+
 ## Shaders built during play
 `node tools/gpu/variants.mjs <level>` plays the route in software and lists every shader built after loading, with the lights that came or went. There should be none. `Game.warm` draws everything once behind the loading cover, and `src/render/steady.ts` keeps hidden lights in the count. What can still break it: a material, mesh or light made after the level has loaded. Make it at load and hide it.
 
