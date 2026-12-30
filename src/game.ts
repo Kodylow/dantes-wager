@@ -82,7 +82,7 @@ export class Game {
   r: WebGPURenderer; sim!: Sim; stage!: Stage; rail = new Rail(); fx!: Fx; post!: Post; audio = new Audio(); private judge = new Judge(); private saying: string | null = null; hud: Hud; ctl: Controls; bot: Bot | null = null; paused = true; id = '';
   /** How fast the world goes for a throw held back. */ private poise = 1;
   private steady!: Steady; me!: Rig; private guardians!: GuardianRigs; private foes = new Map<string, Rig>(); private arms!: Arms; /** The many, drawn together, where a level has a horde. */ private legion: Legion | null = null; /** Whoever comes back for him. */ private men: RivalRigs | null = null; private acc = 0; private prev = new Vector3(); private prevYaw = 0; /** Where each foe stood a tick ago. */ private were = new Map<string, V3 & { yaw: number }>(); private slow = new Slow(); director!: Director;
-  constructor(canvas: HTMLCanvasElement, ui: HTMLElement, forceWebGL: boolean) { this.r = new WebGPURenderer({ canvas, antialias: true, forceWebGL }); shorten(this.r); this.r.shadowMap.enabled = true; this.r.info.autoReset = false; this.hud = new Hud(ui); this.ctl = new Controls(canvas); }
+  constructor(canvas: HTMLCanvasElement, ui: HTMLElement, forceWebGL: boolean) { this.r = new WebGPURenderer({ canvas, antialias: true, forceWebGL }); shorten(this.r); this.r.shadowMap.enabled = true; this.r.info.autoReset = false; this.hud = new Hud(ui); this.hud.onPass = w => { this.wave = w; }; this.hud.long = s => SHOW.rows(s); this.ctl = new Controls(canvas); }
   /** What he has written of the poem, and what it bought him. */ readonly book: Book = new Book(shelved(), () => { this.blot = true; }); private blot = false; private dried = 0;
   /** What each deed of this canto had written when he came in. */ private stood: Record<string, number> = {}; private offered = false;
   /** Given by the page: shows what the canto came to, and goes on from there. Without it the next level opens at once. */ onWritten: ((level: string, was: Record<string, number>, next: string) => void) | null = null;
@@ -211,13 +211,13 @@ export class Game {
     if (this.opening || !this.sim) return; this.began = performance.now();
     dt = Math.min(dt, 0.067); const s = this.sim, film = this.director; let run = dt; /** The game's own seconds in this frame. */ this.r.info.reset();
     if (!this.paused && !this.stage.loading) {
-      this.talk.update(dt, !!s.cutscene || s.inCombat);
+      this.talk.update(dt, !!s.cutscene || s.inCombat); if (!s.cutscene) { if (this.ctl.next() || this.wave) this.talk.next(); if (this.wave && this.killing(s)) this.hurry = true; this.wave = null; }
       if (s.cutscene) { this.play(dt); run = dt * film.rate; }
       else {
         this.director.idle(dt); this.rail.look(this.ctl.lookX, this.ctl.lookY); this.ctl.lookX = this.ctl.lookY = 0; this.calm += ((s.inCombat || s.guardians.active ? this.want.pace : 1) - this.calm) * Math.min(1, dt * 4); this.poise += ((s.warrior.aiming ? T.far.aim.slow : 1) - this.poise) * Math.min(1, dt * (s.warrior.aiming ? 14 : 22)); run = dt * this.breath(dt) * Math.min(this.slow.rate(dt, s.hitstop > 0), s.hitstop > 0 ? 1 : this.poise) * SHOW.rate(s) * this.calm * (this.learn += (this.hud.lessons.slow - this.learn) * Math.min(1, dt * 26)); if (this.passes(dt)) run = HURRY.ticks * DT; this.acc += run; this.ctl.fixed = !!s.player.lock && s.player.state !== 'finish';
         const inp = this.bot ? null : { ...this.ctl.read(this.rail.yaw, run, dt, s.inCombat && !s.player.lock ? this.rail.turned : null), look: this.rail.yaw };
         if (inp) this.hud.lessons.press(inp);
-        while (this.acc >= DT && !s.cutscene) { if (this.hurry && !SHOW.rows(s)) { this.acc = 0; this.hurry = false; break; } this.acc -= DT; this.mark(); const free = s.hitstop <= 0, long = SHOW.rows(s); for (const e of s.step(inp ?? this.bot!.think())) this.tell(e);
+        while (this.acc >= DT && !s.cutscene) { if (this.hurry && !this.killing(s)) { this.acc = 0; this.hurry = false; break; } this.acc -= DT; this.mark(); const free = s.hitstop <= 0, long = SHOW.rows(s); for (const e of s.step(inp ?? this.bot!.think())) this.tell(e);
           if (long && !s.player.fin) this.mark(); // he stands where it took him, all at once
           if (inp && free) inp.swap = this.ctl.swap = 0; // one flick, one tick; the sim is deaf while the world holds still
           for (const e of s.guardians.events) { this.guardians.event(e); this.audio.guardian(e); const k = HELD[e.what]; if (k && !SHOW.on) this.slow.begin(...k); } }
@@ -266,15 +266,18 @@ export class Game {
   /** The world holds its breath while a peril of the flight waits for his answer, and lets it go when he has given it. */
   private hush = 1;
   private breath(dt: number) { const q = this.sim.perils, n = q.now, want = q.ask ? 0.2 : n && n.answer && q.left > (n.peril.kind === 'brink' ? -0.8 : -0.12) ? 0.42 : 1; return this.hush += (want - this.hush) * Math.min(1, dt * (want < this.hush ? 20 : 7)); }
-  /** What is said to him on the way. */ private talk = new Talk(l => { this.hud.subtitle(l); if (l) { this.audio.walking = true; this.audio.line(l.who, l.text); } else this.audio.quiet(); }, id => this.wrote(this.book.heard(id)));
+  /** What is said to him on the way. */ private talk = new Talk(l => { this.hud.subtitle(l, true); if (l) { this.audio.walking = true; this.audio.line(l.who, l.text); } else this.audio.quiet(); }, id => this.wrote(this.book.heard(id)));
   /** Seconds the skip button has been held, from a press made in this scene; under nought when none was. */ private press = -1; /** Seconds of this scene. */ private since = 0; /** He is not made to watch the rest of this finisher. */ private hurry = false;
   private play(dt: number) {
     const id = this.sim.cutscene!, s = this.meets.of(id) ?? SCENES[id]; if (!s) { console.warn('missing scene', id); this.sim.endCutscene(); return; }
-    if (this.director.scene !== s) { this.ctl.skip = false; this.press = -1; this.since = 0; } this.since += dt; const skip = this.ctl.skip && (this.ctl.sure || this.since > MEANT); this.ctl.skip = false;
-    this.press = skip ? 0 : this.press >= 0 && this.ctl.passing() ? this.press + dt : -1; const all = this.press >= PASS; this.hud.passing(all ? 0 : clamp(this.press / PASS, 0, 1)); if (all) this.press = -1; this.director.play(s, dt, all ? 'scene' : skip);
+    if (this.director.scene !== s) { this.ctl.skip = false; this.wave = null; /* A key still held from the scene before goes on to pass this one over as well. */ this.press = this.ctl.passing(true) && this.ctl.device === 'keyboard' ? 0 : -1; this.since = 0; } this.since += dt; const skip = this.ctl.skip && (this.ctl.sure || this.since > MEANT) || this.wave === 'line'; this.ctl.skip = false;
+    this.press = skip ? 0 : this.press >= 0 && this.ctl.passing() ? this.press + dt : -1; const all = this.press >= PASS || this.wave === 'all'; this.wave = null; this.hud.passing(all ? 0 : clamp(this.press / PASS, 0, 1)); if (all) this.press = -1; this.director.play(s, dt, all ? 'scene' : skip);
   }
   /** Whether the finisher now playing is to be run through. The rules are the same and every tick of them is played. */
-  private passes(dt: number) { if (!SHOW.rows(this.sim)) { this.press = -1; return this.hurry = false; } this.press = this.ctl.passing(true) ? Math.max(0, this.press) + dt : -1; return this.hurry ||= this.press >= HURRY.hold; }
+  private passes(dt: number) { if (!this.killing(this.sim)) { this.press = -1; this.hud.passing(0); return this.hurry = false; } this.press = this.ctl.passing(true) ? Math.max(0, this.press) + dt : -1; this.hud.passing(clamp(this.press / HURRY.hold, 0, 1)); return this.hurry ||= this.press >= HURRY.hold; }
+  /** He is ending a man, and his hands are not yet his own again. */
+  private killing(s: Sim) { return s.player.state === 'finish' && (SHOW.rows(s) || !s.fight.freed); }
+  /** What was asked for with a finger or a free mouse. */ private wave: 'line' | 'all' | null = null;
   private ask(s: Story) {
     document.exitPointerLock();
     this.hud.choose(s.choice!, o => { this.sim.choose(s.id, o); try { localStorage.setItem('inferno.choices', JSON.stringify(this.sim.choices)); } catch { /* private mode */ } this.sim.player.ire = s.choice!.options.find(x => x.id === o)!.ire; this.ctl.lock(); this.director.finish(); });
