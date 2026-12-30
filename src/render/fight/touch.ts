@@ -8,7 +8,7 @@ import { STEEL, type RGB, type Spray } from './spray.ts';
 
 const UP: V3 = { x: 0, y: 1, z: 0 }, ASH: RGB = [0.1, 0.094, 0.09], WATER: RGB = [0.2, 0.22, 0.25], SNOW: RGB = [0.5, 0.57, 0.68], MUD: RGB = [0.055, 0.045, 0.03], /** Steel torn off by stone. */ SHED: RGB = [2.6, 1.75, 0.85];
 /** Where a blade was, and where it last touched. */
-interface Was { e: Edge; at: V3 | null; on: V3; t: number; owed: number; struck: number }
+interface Was { /** It was held still where it is. */ rest: boolean; e: Edge; at: V3 | null; on: V3; t: number; owed: number; struck: number }
 /** Metres a second below which steel rests on stone and does not strike it. */
 const BITES = 5;
 
@@ -24,14 +24,15 @@ export class Touch {
 
   /** A drawn edge, once a frame. `live`: it is being swung. */
   blade(id: string, e: Edge, dt: number, live: boolean) {
-    let w = this.was.get(id); if (!w) this.was.set(id, w = { e: [...e] as Edge, at: null, on: UP, t: 0, owed: 0, struck: -9 }); const o = w.e, now = this.sim.time;
+    let w = this.was.get(id); if (!w) this.was.set(id, w = { e: [...e] as Edge, at: null, on: UP, t: 0, owed: 0, struck: -9, rest: false }); const o = w.e, now = this.sim.time;
     const far = Math.hypot(e[3] - o[3], e[4] - o[4], e[5] - o[5]), speed = dt > 1e-4 ? far / dt : 0;
-    if (!live || speed < BITES || far > 3) { if (!live || dt > 1e-4) { w.at = null; w.e = [...e] as Edge; } return; }
+    if (!live || speed < BITES || far > 3) { if (!live || dt > 1e-4) { w.at = null; w.e = [...e] as Edge; w.rest = live; } return; }
+    const stood = w.rest && !!this.meets(o); w.rest = false;
     // A fast cut goes half a metre between two frames, so it is looked at on the way too.
     const n = Math.min(6, Math.ceil(far / 0.12)); for (let i = 1; i <= n; i++) {
       const k = i / n, q = e.map((v, j) => o[j] + (v - o[j]) * k), hit = this.meets(q as Edge); if (!hit) { w.at = null; continue; }
       const last = w.at && now - w.t < 0.08 && w.on === hit.on ? w.at : null, hard = Math.min(1, speed / 24);
-      if (!last) { /* A stroke that loses the wall for an instant and finds it again has not struck twice. */ if (now - w.struck > 0.2) this.strike(hit.p, hit.on, e, o, hard); w.struck = now; w.owed = 0; }
+      if (!last) { /* A stroke that loses the wall for an instant and finds it again has not struck twice. */ if ((i > 1 || !stood /* steel that stood in the ground is drawn out of it, not struck on it */) && now - w.struck > 0.2) this.strike(hit.p, hit.on, e, o, hard); w.struck = now; w.owed = 0; }
       else {
         const dx = hit.p.x - last.x, dy = hit.p.y - last.y, dz = hit.p.z - last.z, l = Math.hypot(dx, dy, dz); if (l < 0.04) continue;
         const d = { x: dx / l, y: dy / l, z: dz / l }; this.score(last, hit.p, d, l, hit.on); w.owed += l * 26; const m = Math.min(8, Math.floor(w.owed)); w.owed -= m;
