@@ -12,17 +12,19 @@ type N = ReturnType<typeof vec3>; type F = ReturnType<typeof float>;
 class Living extends PhysicalLightingModel {
   direct(...given: Parameters<PhysicalLightingModel['direct']>) {
     super.direct(...given); const input = given[0] as unknown as { lightDirection: N; lightColor: N; reflectedLight: { directDiffuse: N } }; const d = (normalViewGeometry as unknown as N).dot(input.lightDirection) as unknown as F, round = d.add(0.32).div(1.32).clamp(0, 1).pow(2).sub(d.clamp(0, 1).mul(0.9)).max(0);
-    (input.reflectedLight.directDiffuse as unknown as { addAssign(n: unknown): void }).addAssign(input.lightColor.mul((diffuseColor as unknown as { rgb: N }).rgb).mul(vec3(1, 0.24, 0.12)).mul(round).mul(0.3183 * 0.85));
+    (input.reflectedLight.directDiffuse as unknown as { addAssign(n: unknown): void }).addAssign(input.lightColor.mul((diffuseColor as unknown as { rgb: N }).rgb).mul(vec3(1, 0.24, 0.12)).mul(round).mul(0.3183 * 0.55));
   }
 }
+/** His picture was taken in good light: bare skin in our low sun must not outshine the steel beside it. */
+const TONE = 0.8;
 class Flesh extends MeshStandardNodeMaterial { setupLightingModel(): never { return new Living() as never; } }
 
 const kept = new Map<string, { skin: MeshStandardNodeMaterial; mouth: MeshStandardNodeMaterial; eyes: MeshStandardNodeMaterial; hair: MeshStandardNodeMaterial }>();
 const own = (f: (o: Object3D) => number) => uniform(0).onObjectUpdate(({ object }) => object ? f(object) : 0) as unknown as F;
 function materials(id: string, src: Record<string, MeshStandardMaterial>, grain: Texture) {
   const had = kept.get(id); if (had) return had; const g = attribute<'vec3'>('grain', 'vec3') as unknown as N, blood = bloodied(g as never, true), figure = (m: MeshStandardNodeMaterial, light: N) => { m.emissiveNode = light; m.outputNode = vec4(output.rgb, FIGURE); return m; }, flash = blood.flash as unknown as N;
-  const S = src.skin!, skin = new Flesh(), p = uv(), wet = attribute<'vec2'>('_wet', 'vec2').x, n = texture(S.normalMap!, p), pores = texture(grain, p.mul(15)).xy.sub(0.5).mul(2).mul(0.16).add(texture(grain, p.mul(37)).xy.sub(0.5).mul(2).mul(0.10)), orm = texture(S.roughnessMap!, p), tension = own(o => { const w = (o as Mesh).morphTargetInfluences; return w ? Math.min(1, (w[C.browDownL]! + w[C.browDownR]!) * 0.35 + (w[C.noseL]! + w[C.noseR]!) * 0.35) : 0; });
-  skin.colorNode = vec4(blood.colour(texture(S.map!, p).rgb.mul(vec3(1, float(1).sub(tension.mul(0.05)), float(1).sub(tension.mul(0.06)))) as never) as never, 1); skin.aoNode = orm.r; skin.normalNode = normalMap(vec3(n.xy.add(pores.mul(wet.oneMinus())), n.z), vec2(1.15)); skin.roughnessNode = blood.rough(mix(orm.g.add(pores.length().mul(0.25)).clamp(0.2, 1), float(0.12), wet) as never) as never; skin.metalness = 0; figure(skin, flash);
+  const S = src.skin!, skin = new Flesh(), p = uv(), wet = attribute<'vec2'>('_wet', 'vec2').x, n = texture(S.normalMap!, p), close = texture(grain, p.mul(20)).depth(3), pores = close.xy.sub(0.5).mul(0.5), orm = texture(S.roughnessMap!, p), tension = own(o => { const w = (o as Mesh).morphTargetInfluences; return w ? Math.min(1, (w[C.browDownL]! + w[C.browDownR]!) * 0.35 + (w[C.noseL]! + w[C.noseR]!) * 0.35) : 0; });
+  skin.colorNode = vec4(blood.colour(texture(S.map!, p).rgb.mul(TONE).mul(vec3(1, float(1).sub(tension.mul(0.05)), float(1).sub(tension.mul(0.06)))) as never) as never, 1); skin.aoNode = orm.r.mul(mix(float(1), close.w, 0.3)); skin.normalNode = normalMap(vec3(n.xy.add(pores.mul(wet.oneMinus())), n.z), vec2(1.15)); skin.roughnessNode = blood.rough(mix(orm.g.add(close.z.sub(0.5).mul(0.4)).clamp(0.36, 1), float(0.12), wet) as never) as never; skin.metalness = 0; figure(skin, flash);
   // The mouth is a cave: what little light there is comes in between the lips.
   const mouth = new MeshStandardNodeMaterial(), agape = own(o => { const w = (o as Mesh).morphTargetInfluences; return w ? Math.min(1, w[C.jaw]! * 1.6 * (1 - 0.8 * w[C.close]!) + (w[C.upperUpL]! + w[C.upperUpR]!) * 0.4 + w[C.lowerDown]! * 0.5) : 0; }), deep = smoothstep(-0.052, -0.098, g.z.sub(uniform(MOUTH))) as unknown as F, day = mix(float(0.14), float(0.8), agape).mul(mix(float(0.12), float(1), deep));
   mouth.colorNode = vec4(attribute<'vec3'>('color', 'vec3').mul(day), 1); mouth.roughness = 0.58; mouth.metalness = 0; mouth.envMapIntensity = 0.12; mouth.aoNode = day; figure(mouth, flash);
