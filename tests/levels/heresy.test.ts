@@ -32,6 +32,12 @@ describe('the burning tombs', () => {
   }, 30000);
   const until = (scene: string) => { const s = new Sim(heresy, 1), b = new Bot(s, EXPERT, 1); while (!s.seenScenes.has(scene) && s.time < 400) { if (s.cutscene) s.endCutscene(); else s.step(b.think()); } return s; };
   const walk = (s: Sim, mx: number, mz: number, secs: number, stop: () => boolean) => { for (let i = 0; i < secs * 60 && !stop(); i++) { if (s.cutscene) s.endCutscene(); s.step({ ...NO_INPUT, mx, mz, sprint: true }); } };
+  it('does not leave a hound shut in between the tombs of the court', () => {
+    const s = new Sim(heresy, 1), b = s.enemies.find(e => e.id === 'b2')!, P = s.player; for (const e of s.enemies) if (e !== b) e.state = 'dead';
+    // Where one was thrown once: a tomb before it, a taller one behind, and the wall. It paced there, and the gate stayed shut.
+    P.p = { x: -80.35, y: -1, z: -250 }; b.p = { x: -83.35, y: -1, z: -250.7 }; b.state = 'chase'; b.seen = 1; let out = false;
+    for (let i = 0; i < 60 * 15 && !out; i++) { if (s.cutscene) { s.endCutscene(); continue; } P.hp = 100; P.p = { x: -80.35, y: -1, z: -250 }; s.step({ ...NO_INPUT }); out = b.p.x > -82.5; } expect(out, JSON.stringify({ ...b, spawn: 0 })).toBe(true);
+  });
   it('does not let anyone walk out on Farinata: there is no road yet', () => { const s = until('heresy.farinata'); s.player.p = at(-30, 2, -282); walk(s, -1, 0, 3, () => s.player.p.x < -33); expect(s.player.p.x).toBeGreaterThan(-33); });
   it('opens the way left once he has finished', () => { const s = until('heresy.cavalcante'), was = s.deaths; s.player.p = at(-30, 2, -282); walk(s, -1, 0, 9, () => s.player.p.x < -37 && s.player.state === 'ground'); expect(s.player.p.x).toBeLessThan(-37); expect(s.deaths).toBe(was); });
   it('lets you climb back from the crag', () => { for (const [x, y, z] of [[-252.5, -3, -281], [-261, -6.5, -277], [-269, -9.5, -280]]) { const s = new Sim(heresy, 1); s.endCutscene(); s.player.p = at(x, y, z); walk(s, 1, 0, 20, () => s.player.p.y >= 1 && s.player.state === 'ground'); expect(s.player.p.y).toBeGreaterThanOrEqual(1); } });
