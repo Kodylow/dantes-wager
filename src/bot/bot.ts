@@ -15,10 +15,10 @@ const ASLEEP = ['dead', 'dormant'], CALM = ['dead', 'dormant', 'idle'];
 
 /** Plays through the same Input a person uses. It may read the sim, but may never write to it. */
 export class Bot {
-  i = 0; stuck = 0; private best = Infinity; private r: () => number; private n = 0; private plan = new Map<string, boolean>();
+  i = 0; stuck = 0; private best = Infinity; private r: () => number; private r2: () => number; private n = 0; private plan = new Map<string, boolean>();
   /** When a rolling weight last struck him, in ticks of his own; 0 when he has got over it. */ private swept = 0; private sim: Sim; private pr: Profile; private lies: V3[]; private weights: MoverState[]; private cp: V3; private cpI = 0; private waited = 0; private won = 0; private fell = -1; private lull = false;
   constructor(sim: Sim, profile = EXPERT, seed = 7) {
-    this.sim = sim; this.pr = profile; this.r = rng(seed); this.cp = sim.checkpoint; this.weights = sim.movers.filter(m => m.mover.hit);
+    this.sim = sim; this.pr = profile; this.r = rng(seed); this.r2 = rng(seed * 31 + 977); this.cp = sim.checkpoint; this.weights = sim.movers.filter(m => m.mover.hit);
     this.lies = [...sim.level.solids.filter(s => s.lie).map(s => s.c), ...sim.level.triggers.filter(t => t.lie && t.zone).map(t => t.zone!.c)];
   }
   /** A new bot that takes over from `other` at route point `i`, remembering its last checkpoint and the guardians already beaten: either one new to it would move it to another point. */
@@ -37,9 +37,16 @@ export class Bot {
     // A guardian may have carried us far from the route: pick it up at the nearest point still ahead.
     if (won > this.won) { this.won = won; let b = Infinity; s.level.route.forEach((w, i) => { const d = Math.hypot(w.p.x - P.p.x, w.p.y - P.p.y, w.p.z - P.p.z); if (i >= this.i && d < b) { b = d; this.i = i; } }); this.best = Infinity; }
     const told = s.guardians.advise(this.pr.skill, this.n); if (told) { this.stuck = 0; return told; }
-    this.steer(inp); this.ward(inp); if (s.arsenal.live.length) ward(s, inp, this.n, k => this.will(k)); wrath(s, inp, this.n, this.pr === NOVICE ? 4 : 3); if (s.level.yard) pupil(s, inp, this.n);
+    this.steer(inp); this.ward(inp); if (s.strikes.length && this.pr !== NOVICE) /* a novice does not look up */ this.under(inp); if (s.perils.ask && s.perils.left < 0.3 && this.will(`peril ${s.perils.now!.peril.id} ${s.deaths}`)) { inp.attack = inp.heavy = inp.jump = inp.dodge = false; inp[s.perils.ask] = this.n % 2 === 0; } if (s.arsenal.live.length) ward(s, inp, this.n, k => this.will(k)); wrath(s, inp, this.n, this.pr === NOVICE ? 4 : 3); if (s.level.yard) pupil(s, inp, this.n);
+    this.flee(inp);
     inp.sense = this.lies.some(p => hdist(p, P.p) < 16);
     return inp;
+  }
+  /** A blow or a lunge has carried him into a burst of fire: nobody fights on in it. He rolls out by the nearest side that has ground, and the foe can wait. */
+  private flee(inp: Input) {
+    const s = this.sim, P = s.player; if (!s.inCombat || P.state === 'air' || P.state === 'climb') return; const h = s.hazards.find(h => h.phase === 'on' && h.left > 0.15 && h.left < 60 && h.hazard.dps > 40 && s.isOn(h.id) && exposed(P.p, h.hazard)); if (!h) return;
+    const z = h.hazard.zone; let best = 0, near = Infinity; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, x = Math.sin(a), y = Math.cos(a); let d = 0.4; while (d < 8 && exposed({ x: P.p.x + x * d, y: P.p.y, z: P.p.z + y * d }, h.hazard)) d += 0.4; const g = s.world.ground(P.p.x + x * (d + 0.5), P.p.z + y * (d + 0.5), P.p.y + 0.5); if (d < near && g && g.y > P.p.y - 0.7 && !s.world.face(P.p, x, y, d)) { near = d; best = a; } }
+    if (near > z.h.x + z.h.z + 8) return; inp.mx = Math.sin(best); inp.mz = Math.cos(best); inp.sprint = true; inp.attack = inp.parry = inp.jump = false; inp.dodge = this.n % 4 === 0;
   }
   /** Stand still on purpose: not being stuck, up to a limit. */
   private hold(inp: Input, limit = 60) { inp.mx = inp.mz = 0; inp.sprint = inp.jump = false; this.waited += DT; if (this.waited < limit) this.stuck = 0; else this.stuck += DT; }
@@ -47,7 +54,7 @@ export class Bot {
   private holds: { id: string; p: V3; by: number } | null = null; private tried = '';
   private advance() { this.i++; this.best = Infinity; this.stuck = this.waited = 0; }
   private steer(inp: Input) {
-    if (this.wing(inp)) return;
+    if (this.sim.breeds.talons.load) return this.hung(inp); if (this.wing(inp)) return;
     if (this.sim.player.state === 'air') { const n = this.sim.enemies.find(e => e.wing?.up && e.wing.mode === 'nest' && LIVE(e)); if (n && this.sim.player.p.y > n.p.y - 4) return this.rise(inp, n.p); }
     const s = this.sim, P = s.player; let wp = s.level.route[this.i]; const hunted = s.chases.some(c => c.on);
     if (s.events.some(e => e.t === 'kill')) { this.best = Infinity; this.stuck = 0; } // a fight moves him off his way
@@ -95,7 +102,7 @@ export class Bot {
       return;
     }
     const pr = s.prompt(); if (wp.mode === 'interact' && pr && !pr.lie) { inp.mx = inp.mz = 0; inp.interact = this.n % 20 < 2; return; }
-    if (wp.mode === 'leap') { inp.jump = s.level.leaps.some(l => inZone(P.p, l.zone)) && this.n % 12 === 0; inp.sprint = !inp.jump; return; }
+    if (wp.mode === 'leap') { const l = s.level.leaps.filter(l => inZone(P.p, l.zone)).sort((a, b) => hdist(a.to, wp.p) - hdist(b.to, wp.p))[0]; if (l?.by) { const x = l.by.x - P.p.x, z = l.by.z - P.p.z, r = Math.hypot(x, z) || 1; inp.mx = x / r; inp.mz = z / r; } inp.jump = !!l && this.n % 12 === 0; inp.sprint = !inp.jump; return; }
     if (wp.mode === 'gust' && (P.state === 'ground' || P.state === 'parry')) {
       // Ground a long way below the lip is a fall, not a floor.
       const w = s.windAt(P.p), blows = w.x * dx + w.z * dz > 0, lip = (k: number) => { const g = s.world.ground(P.p.x + inp.mx * k, P.p.z + inp.mz * k, P.p.y + 0.5); return !g || g.y < P.p.y - 5; };
@@ -210,6 +217,8 @@ export class Bot {
     const side = cl(ox * f.r.x + oy * f.r.y + oz * f.r.z) - F.side, up = cl(ox * f.u.x + oy * f.u.y + oz * f.u.z) - F.up, now = a.frame(F.s, P.yaw), h = Math.hypot(now.t.x, now.t.z), gx = fork ? Math.sign(side) : Math.max(-1, Math.min(1, (side - F.vSide * 0.25) / 1.2)), gy = Math.max(-1, Math.min(1, (up - F.vUp * 0.25) / 1.2));
     const hx = h > 0.05 ? now.t.x / h : -Math.sin(P.yaw), hz = h > 0.05 ? now.t.z / h : -Math.cos(P.yaw); inp.mx = now.r.x * gx + hx * gy; inp.mz = now.r.z * gx + hz * gy; return true;
   }
+  /** In a Harpy's claws. Whoever has the wit cuts at her, and lets her come down where she took him; whoever has not is let fall where she nests. */
+  private hung(inp: Input) { const L = this.sim.breeds.talons.load!; this.stuck = 0; if (!L.broken && L.t > 0.5 && this.will(`hung${L.id}${Math.round(this.sim.time - L.t)}`)) inp.attack = this.n % 8 < 2; }
   private sway(inp: Input) { inp.mx = this.n % 90 < 45 ? 1 : -1; this.waited += DT; if (this.waited < 300) this.stuck = 0; }
   /** Parry an arrow about to land, whatever else is going on. */
   private ward(inp: Input) {
@@ -221,6 +230,15 @@ export class Bot {
       if (!this.will('arrow' + a.id)) continue; if (s.can('parry') && P.wrath <= 0) inp.parry = this.n % 2 === 0; else inp.dodge = this.n % 2 === 0;
     }
   }
+  /** Out from under what is about to come down on him, at the last moment, as he would from a red blow. */
+  private under(inp: Input) {
+    const s = this.sim, P = s.player; if (P.state !== 'ground' && P.state !== 'attack') return;
+    for (const k of s.strikes) { const left = k.dur - k.t; if (left > 0.2 || left < 0.04 || Math.abs(k.p.y - P.p.y) > 2.5 || Math.hypot(k.p.x - P.p.x - P.vel.x * left, k.p.z - P.p.z - P.vel.z * left) > k.r + 0.1) continue; if (this.dare(`strike ${Math.round((s.time + left) * 10)}`) && this.floored(inp)) { inp.attack = inp.heavy = inp.jump = false; inp.dodge = this.n % 2 === 0; } }
+  }
+  /** Like `will`, by dice of its own, so that a strike overhead does not change what he does about everything else. */
+  private dare(key: string) { let ok = this.plan.get(key); if (ok === undefined) { ok = this.r2() < this.pr.skill; this.plan.set(key, ok); } return ok; }
+  /** Floor where a dodge would end, the way he leans: nobody rolls off a ledge to save his skin. */
+  private floored(inp: Input) { const P = this.sim.player, l = Math.hypot(inp.mx, inp.mz), x = l > 0.1 ? inp.mx / l : -Math.sin(P.yaw), z = l > 0.1 ? inp.mz / l : -Math.cos(P.yaw); return [1.5, 3, 4.2].every(d => { const g = this.sim.world.ground(P.p.x + x * d, P.p.z + z * d, P.p.y + 1); return g && g.y > P.p.y - 1.2; }); }
   private will(key: string) { let ok = this.plan.get(key); if (ok === undefined) { ok = this.r() < this.pr.skill; this.plan.set(key, ok); } return ok; }
   /** Whether the way from here can go on at place `j`, further on: only running lies between, and he sees it and has floor all the way there. */
   private ahead(j: number) {

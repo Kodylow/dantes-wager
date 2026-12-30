@@ -12,7 +12,7 @@ interface Kind extends Partial<Amount> { bank: number; scan: Scanned; stone: num
 /** Floors that stay clean: decks, plates, living things, and what is not ground at all. */
 const BARE = ['bark', 'iron', 'flesh', 'ward', 'weight'];
 const KINDS: Record<string, Kind> = {
-  wood: { /* The first clearing's floor heaps itself against its trunks (props/wood/land.ts). */ clear: [[0, -28, 80, 120]], bank: 0x44392a, scan: 'earth', stone: 0x5e5244, high: 0.7 },
+  // The wood lays its own earth and broken stone: props/wood/land.ts.
   gate: { bank: 0x3f4245, scan: 'earth', stone: 0x6c7074 },
   limbo: { bank: 0x3b3a44, scan: 'earth', stone: 0x565663, high: 0.35 },
   lust: { bank: 0x46484c, scan: 'earth', stone: 0x6b6e74, high: 0.6 },
