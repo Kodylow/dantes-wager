@@ -39,6 +39,14 @@ describe('the hoarders and their weights', () => {
     const steps = Array.from({ length: 10 }, (_, i) => box(`s${i}`, 0, -1 - 0.28 * i, 8 - 2.8 * i, 13, 2, 2.8)), go = (z: number, y: number, v: number) => { const q = new Sim({ ...lust, id: 'slope', spawn: at(-5, 0, 8), solids: steps, movers: [], winds: [], streams: [], guardians: [], enemies: [he('r', 5, 8)], strikes: [], triggers: [], hazards: [], springs: [], route: [] } as typeof lust, 3); q.summon('g'); run(q, 0.1); const w = q.breeds.rolls.all[0]; w.p = at(0, y, z); w.mode = 'loose'; w.v = { x: 0, z: v }; w.by = 'hero'; w.t = 0; let top = z; for (let i = 0; i < 60 * 12 && (w.mode as string) !== 'lost'; i++) { q.step(NO_INPUT); q.player.hp = 100; top = Math.max(top, w.p.z); } return { w, top }; };
     expect(go(5, -0.28, -4).w.mode).toBe('lost'); const up = go(-12, -2.24 + 0.28, 7); expect(up.top).toBeGreaterThan(-9); expect(up.w.mode).toBe('lost');
   });
+  it('keeps his weight while Dante is still behind a ledge', () => {
+    // Dante stands four metres up, behind the brink: no weight could be rolled at him from there.
+    const s = pit([he('r', 0, -8)], [box('ledge', 0, 2, 2, 20, 4, 8)]); s.player.p = at(0, 4, 3); run(s, 0.2); expect(s.breeds.rolls.all[0].mode).toBe('held'); run(s, 6, () => ({}), well); expect(s.breeds.rolls.all[0].mode).toBe('held');
+  });
+  it('goes back for a weight that lies lower down a slope', () => {
+    const steps = Array.from({ length: 16 }, (_, i) => box(`s${i}`, 0, -1 - 0.14 * i, 8 - 1.4 * i, 13, 2, 1.4)), q = pit([he('r', 3, 4)], steps, 3, box('end', 0, -3.24, -20, 13, 2, 12)); q.player.p = at(-4, 0, 8); run(q, 0.2);
+    const w = q.breeds.rolls.all[0], e = q.enemies[0]; w.p = at(3, -0.14 * 8, -3.2); w.mode = 'loose'; w.v = { x: 0, z: 0 }; w.by = null; expect(e.p.y - w.p.y).toBeGreaterThan(0.6); expect(had(run(q, 14, () => ({}), well), 'grab')).toBeGreaterThan(0);
+  });
   it('has it again when Dante wakes', () => { const s = pit([he()]); run(s, 4); s.kill('fall'); run(s, 6); s.summon('g'); run(s, 0.3); expect(s.breeds.rolls.all.length).toBe(1); expect(s.breeds.rolls.all[0].mode).toBe('held'); });
   it('two can be beaten by a good player and by a beginner', () => {
     for (const [who, seed] of [[EXPERT, 1], [EXPERT, 2], [NOVICE, 2], [NOVICE, 3]] as const) { const s = pit([he('a', -4), he('b', 5)], [], seed), bot = new Bot(s, who, seed); for (let i = 0; i < 60 * 150 && !s.groupCleared('g'); i++) { if (s.player.state === 'ground' && s.enemies.every(e => e.state === 'dormant')) s.summon('g'); s.step(bot.think()); } expect(s.groupCleared('g'), `${who === EXPERT ? 'expert' : 'novice'} ${seed}: ${s.time.toFixed(0)} s, ${s.deaths} deaths`).toBe(true); }

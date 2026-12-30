@@ -1,9 +1,10 @@
-import { CatmullRomCurve3, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, SphereGeometry, TorusGeometry, TubeGeometry, Vector3, type Object3D } from 'three/webgpu';
+import { CatmullRomCurve3, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion, SphereGeometry, TorusGeometry, TubeGeometry, Vector3, type Object3D } from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
 import { A, B, clock, cloak, crowd, flameLook, geo, join, lick, matte, num, once, pool, poolLook, shade, spin, spunNormal, teardrop, tint, vapour, type N } from './west-kit.ts';
 import type { Tick } from '../types.ts';
 import { mourner } from '../../assets/throng.ts';
+import { makeRig, ready } from '../../assets/index.ts';
 import { mx_noise_float } from '../../noise.ts';
 const { Fn, normalGeometry, normalLocal, texture, uniform, uv, atan, attribute, cameraPosition, cos, float, floor, fract, mix, normalWorld, positionWorld, select, sin, smoothstep, vec3 } = TSL as N;
 
@@ -31,14 +32,28 @@ export function procession(rand: () => number): Object3D {
 }
 /** One gilded friar standing still, for scenes and for the roadside. Faces -Z. */
 export const friar = (): Object3D => { const m = new Mesh(once('friar', () => mourner('bowed')?.geometry ?? cloak(0xc98a24, 0x4a4c52)), once('gilt', gilt)); m.castShadow = true; return m; };
-/** Caiaphas: staked across the path, head turned from us (23.111-120). */
+/** Caiaphas: "One crucified with three stakes on the ground" (23.111), naked across the path where all must step on him (23.118-120), his head turned from us. One of the dead, laid on his back and his limbs drawn out to the stakes. */
 export function staked(): Object3D {
-  const body = shade({ hip: [0, 0.16, 0.1], chest: [0, 0.2, -0.42], neck: [0.03, 0.2, -0.66], head: [0.13, 0.2, -0.8], arms: [[[-0.2, 0.2, -0.5], [-0.52, 0.15, -0.56], [-0.84, 0.1, -0.52]], [[0.2, 0.2, -0.5], [0.52, 0.15, -0.56], [0.84, 0.1, -0.52]]], legs: [[[-0.09, 0.15, 0.1], [-0.1, 0.24, 0.5], [-0.03, 0.12, 0.92]], [[0.09, 0.15, 0.1], [0.12, 0.2, 0.52], [0.04, 0.17, 0.94]]] }, 0x9a8a7c, 8);
-  const cloth = tint(new SphereGeometry(0.24, 12, 8).scale(1, 0.55, 0.9).translate(0, 0.16, 0.12), 0x5c5048), beard = tint(new SphereGeometry(0.1, 8, 6).scale(1, 0.8, 1.3).translate(0.19, 0.15, -0.72), 0x4a443f);
-  const pegs = [[-0.86, -0.52], [0.86, -0.52], [0, 0.95]].flatMap(([x, z]) => [tint(new CylinderGeometry(0.05, 0.03, 0.62, 6).rotateZ(x * 0.18).translate(x, 0.28, z), 0x2a2320), tint(new CylinderGeometry(0.085, 0.07, 0.07, 7).translate(x * 1.05, 0.6, z), 0x2a2320)]);
-  const m = new Mesh(join([body, cloth, beard, ...pegs]), once('gold-lit', () => { const k = new MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.7 }), n = normalWorld; k.emissiveNode = attribute('color', 'vec3').mul(vec3(1, 0.68, 0.26)).mul(n.x.abs().mul(0.7).add(n.y.max(0).mul(0.9)).add(0.2)).mul(0.75); return k; })); m.castShadow = true;
+  const g = new Group(), wood = join([[-0.8, -0.5, 0.2], [0.8, -0.5, -0.16], [0.01, 0.93, 0.1]].flatMap(([x, z, lean], i) => [tint(new CylinderGeometry(0.034, 0.022, 0.4, 7, 3).rotateZ(lean).rotateY(i * 2.1).translate(x, 0.14, z), 0x2a2320), tint(new TorusGeometry(0.036, 0.011, 5, 9).rotateX(Math.PI / 2).rotateZ(lean).rotateY(i * 2.1).translate(x + Math.cos(i * 2.1) * -lean * 0.18, 0.32, z), 0x4a4038)]));
+  const stakes = new Mesh(wood, matte()); stakes.castShadow = true; g.add(stakes);
+  if (ready('shade')) {
+    const rig = makeRig('shade'), r = rig.root, to = new Vector3(), from = new Vector3(), a = new Quaternion(), b = new Quaternion(), turn = new Quaternion(); r.rotation.set(-Math.PI / 2, Math.PI, 0, 'XYZ'); r.updateMatrixWorld(true);
+    { const h = rig.bone('Hips').getWorldPosition(from).y, z = rig.bone('LeftArm').getWorldPosition(to).z; r.position.set(0, 0.12 - h, -0.4 - z); r.updateMatrixWorld(true); }
+    const aim = (bone: string, child: string, x: number, y: number, z: number, roll = 0) => {
+      const o = rig.bone(bone); o.updateWorldMatrix(true, true); o.getWorldPosition(from); rig.bone(child).getWorldPosition(to); to.sub(from).normalize(); const way = new Vector3(x, y, z).normalize(); turn.setFromUnitVectors(to, way).premultiply(new Quaternion().setFromAxisAngle(way, roll)); o.getWorldQuaternion(a); o.parent!.getWorldQuaternion(b); o.quaternion.copy(b.invert().multiply(turn).multiply(a)); o.updateWorldMatrix(false, true);
+    };
+    // He writhes on the ground (23.112): the back lifts off it, and one knee.
+    aim('Spine1', 'Spine2', 0.1, 0.22, -1); aim('Chest', 'Neck1', -0.06, -0.12, -1); aim('Neck1', 'Neck2', 0.12, 0.05, -1); aim('Neck2', 'Head', 0.25, 0.1, -1);
+    { const h = rig.bone('Head'), axis = new Vector3(0, 0, -1); h.getWorldQuaternion(a); h.parent!.getWorldQuaternion(b); h.quaternion.copy(b.invert().multiply(new Quaternion().setFromAxisAngle(axis, 1.05)).multiply(a)); }
+    for (const S of ['Left', 'Right'] as const) {
+      const X = Math.sign(rig.bone(`${S}Arm`).getWorldPosition(from).x) || 1, stake = new Vector3(X * 0.8, 0.1, -0.5), at = (n: string) => rig.bone(n).getWorldPosition(new Vector3()), long = (n: string, m: string) => at(n).distanceTo(at(m));
+      const reach = (up: string, low: string, end: string, goal: Vector3, pole: Vector3) => { const o = at(up), l1 = long(up, low), l2 = long(low, end), d = goal.clone().sub(o), L = Math.min(d.length(), (l1 + l2) * 0.995), along = (l1 * l1 - l2 * l2 + L * L) / (2 * L), out = Math.sqrt(Math.max(0, l1 * l1 - along * along)); d.normalize(); const p = pole.clone().addScaledVector(d, -pole.dot(d)).normalize(), k = d.clone().multiplyScalar(along).addScaledVector(p, out); aim(up, low, k.x, k.y, k.z); const e = goal.clone().sub(at(low)); aim(low, end, e.x, e.y, e.z); };
+      reach(`${S}Arm`, `${S}ForeArm`, `${S}Hand`, stake, new Vector3(0, 0.2, 1)); reach(`${S}Leg`, `${S}Shin`, `${S}Foot`, new Vector3(X * 0.035, X > 0 ? 0.13 : 0.2, 0.86), new Vector3(X * 0.5, 1, 0)); aim(`${S}Foot`, `${S}ToeBase`, -X * 0.25, 0.75, 0.6);
+    }
+    r.updateMatrixWorld(true); r.traverse(o => { if ((o as Mesh).isMesh) { (o as Mesh).material = once('staked-skin', () => { const k = ((o as Mesh).material as MeshStandardNodeMaterial).clone(), n = normalWorld; k.emissiveNode = (k.map ? texture(k.map, uv()).rgb : vec3(0.3)).mul(vec3(1, 0.66, 0.28)).mul(n.y.max(0).mul(0.9).add(n.x.abs().mul(0.5)).add(0.12)); return k; }); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } }); g.add(r);
+  }
   // The light off so much gilding pools where every one of them must step.
-  const g = new Group(), p = pool(0xffa02c, 6.5, 0.42); p.position.y = 0.05; g.add(m, p); return g;
+  const p = pool(0xffa02c, 6.5, 0.27); p.position.y = 0.05; g.add(p); return g;
 }
 
 // --- Ditch 7 ------------------------------------------------------------------

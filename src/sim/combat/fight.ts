@@ -50,7 +50,7 @@ export class Fight {
   token = 0; phrase = 0;
   private trick = 0;
   constructor(s: Sim) { this.s = s; this.sky = new Sky(s); this.close = new Close(s); }
-  reset() { this.token = this.phrase = 0; }
+  reset() { this.token = this.phrase = 0; this.ended = -9; }
 
   // --- the slaughter ----------------------------------------------------------
   /** Something has just died by his hand and the next press may cut in at once. */
@@ -177,7 +177,7 @@ export class Fight {
     const h = m.hits[A.n];
     if (h && (m as ArmsMove).lets && A.t >= h.from && !A.met) s.warrior.let(A.id);
     if (h && A.t >= h.from) {
-      if (A.n === 0) s.grasp.release(); if (h.poise >= T.guard.breaks) { s.rites.smash(P.p, P.yaw); s.breeds.tombs.struck(); } if (!P.attackHit) s.breeds.rolls.struck(h);
+      if (A.n === 0) s.grasp.release(); if (h.poise >= T.guard.breaks) { s.rites.smash(P.p, P.yaw); s.breeds.tombs.struck(); } if (!P.attackHit) { s.breeds.rolls.struck(h); s.breeds.stings.struck(h); s.breeds.sullens.struck(h); }
       if (!P.attackHit && P.streak.tier > 2 && h.poise >= T.guard.breaks) this.quake(P.p); P.attackHit = true; let ire = -1; const far = h.reach + T.streak.reach[P.streak.tier];
       for (const o of this.live()) {
         const K = T.enemy[o.spawn.kind], d = hdist(o.p, P.p); if (A.struck.includes(o.id) || o.state === 'held' || o.state === 'fall' || d > (o.common ? far : h.reach) - this.nearer + K.r || Math.abs(o.p.y - P.p.y) > (o.state === 'launch' ? 2.8 : 1.6)) continue;
@@ -197,7 +197,7 @@ export class Fight {
   /** One hit of the hero's meets one foe. Returns the ire it stirs: little into an opening, much for flailing at a guard. */
   private land(o: Enemy, h: Hit, move: HeroMoveId, f: { x: number; z: number }): number {
     // Two in one ice: it falls upon the ice, or goes in between them.
-    { const w = this.s.breeds.rams.ward(o, h), P = this.s.player; if (w) { P.lastHit = move; P.still = h.stop; const side = sideOf(P.p, o.p, o.yaw), react: React = w === 'ice' ? 'turned' : 'flinch'; /* no flinch: they hold each other up */ this.s.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: atLeast(h.react, 'stagger'), blocked: w === 'ice' || undefined, move, n: P.act?.n ?? 0, dmg: h.dmg, react, side, way: h.way, stop: h.stop }); if (w === 'ice') this.s.jarred = true; return w === 'ice' ? T.ire.blocked : T.ire.clean; } }
+    { const q = this.s.breeds.leads.ward(o, h), w = q ? q === 'ring' ? 'ice' : 'in' : (this.s.breeds.sullens.smitten(o, h) || this.s.breeds.ruleds.smitten(o, h)) ? 'in' : this.s.breeds.rams.ward(o, h), P = this.s.player; if (w) { P.lastHit = move; P.still = h.stop; const side = sideOf(P.p, o.p, o.yaw), react: React = w === 'ice' ? 'turned' : 'flinch'; /* no flinch: they hold each other up */ this.s.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: atLeast(h.react, 'stagger'), blocked: w === 'ice' || undefined, move, n: P.act?.n ?? 0, dmg: h.dmg, react, side, way: h.way, stop: h.stop }); if (w === 'ice') this.s.jarred = true; return w === 'ice' ? T.ire.blocked : T.ire.clean; } }
     if (this.s.breeds.mad.burst(o)) return T.ire.clean; if (this.s.breeds.rolls.shields(o)) return T.ire.whiff; const s = this.s, P = s.player, kind = o.spawn.kind, band = s.level.ire ? s.band : 'calm', am = actOf(o), side = sideOf(P.p, o.p, o.yaw), mighty = h.poise >= T.guard.breaks;
     // It has heard this argument before.
     const twice = !helpless(o) && !mighty && s.rites.refutes(o, move, P.act?.prev ?? null); P.lastHit = move; const lost = s.rivals.blind(o);
@@ -239,7 +239,7 @@ export class Fight {
   }
   /** Something thrown, raised or asked for reaches a foe. The same rules as a blow, without the ire. `opens`: as a parry does. */
   smite(o: Enemy, h: { dmg: number; poise: number; react: React; push: number; opens?: boolean }, f: { x: number; z: number }, move: 'cast' = 'cast') {
-    if (this.s.breeds.mad.burst(o) || this.s.breeds.rams.smitten(o, h)) return;
+    if (this.s.breeds.mad.burst(o) || this.s.breeds.rams.smitten(o, h) || this.s.breeds.leads.smitten(o, h) || (this.s.breeds.sullens.smitten(o, h) || this.s.breeds.ruleds.smitten(o, h))) return;
     const s = this.s, brute = o.spawn.kind === 'brute', dmg = Math.min(o.hp, h.dmg * (brute && !helpless(o) ? T.brute.hide : 1)); o.hp -= dmg; o.poise -= h.poise; o.seen = 1; o.calm = 0; if (o.state === 'idle') { o.state = 'chase'; o.t = 0; }
     // A strong enough one stops a blow already begun; a lesser one does not.
     const low = o.state === 'broken' || o.state === 'kneel'; let react: React = o.poise <= 0 && !low ? 'broken' : h.opens ? 'stagger' : brute ? 'turned' : o.act && !helpless(o) && h.poise < T.guard.breaks ? 'turned' : h.react; if (low) react = 'broken';
@@ -255,7 +255,7 @@ export class Fight {
   private shot = false;
   /** Something greater than a blow takes it off its feet: nothing stands against that. Its speed over the ground is the sender's to keep up. */
   toss(o: Enemy, h: { dmg: number; poise: number; push: number; /** Whether it is torn as it dies. */ tears?: boolean; force?: number }, f: { x: number; z: number }, up: number) {
-    if (this.s.breeds.mad.burst(o)) return; const dmg = Math.min(o.hp, h.dmg); this.cease(o); o.hp -= dmg; o.poise = Math.max(1, o.poise - h.poise); o.seen = 1; o.calm = 0; o.taken = 0; this.pain(o, 'launch', sideOf({ x: o.p.x - f.x, y: 0, z: o.p.z - f.z }, o.p, o.yaw), 'thrust');
+    if (this.s.breeds.mad.burst(o) || this.s.breeds.leads.smitten(o, h) || (this.s.breeds.sullens.smitten(o, h) || this.s.breeds.ruleds.smitten(o, h))) return; const dmg = Math.min(o.hp, h.dmg); this.cease(o); o.hp -= dmg; o.poise = Math.max(1, o.poise - h.poise); o.seen = 1; o.calm = 0; o.taken = 0; this.pain(o, 'launch', sideOf({ x: o.p.x - f.x, y: 0, z: o.p.z - f.z }, o.p, o.yaw), 'thrust');
     if (o.hp <= 0) { if (h.tears) { o.lost = this.tear(); if (!o.lost.length) o.lost = [this.s.rand() < 0.5 ? 'armL' : 'legR']; } o.blow = { x: f.x, z: f.z, force: h.force ?? 2, way: 'left' }; this.slay(o, 'cast', dmg, 'launch', f, h.push); o.vy = up; o.hurled = 2; return; }
     this.s.emit({ t: 'hit', p: { ...o.p }, target: o.id, heavy: true, move: 'cast', dmg, react: 'launch' }); o.state = 'launch'; o.t = 9; o.vy = up; o.lifted = 99; o.mercy = 0; this.drive(o, f, h.push); o.hurled = 1;
   }
@@ -287,7 +287,7 @@ export class Fight {
     const g = fwd(this.s.gaze), dot = f.x * g.x + f.z * g.z, k = dot > 0 && m > 0 ? 0.35 : 0, x = f.x * (1 - k) + g.x * k, z = f.z * (1 - k) + g.z * k, l = Math.hypot(x, z) || 1; o.push.x = x / l * m * T.push.fade; o.push.z = z / l * m * T.push.fade; o.hurled = m >= 3 ? 1 : 0;
   }
   slay(e: Enemy, move: Blow, dmg: number, react: React = 'stagger', f?: { x: number; z: number }, push = 0.6) {
-    const s = this.s, P = s.player, flew = Math.hypot(e.push.x, e.push.z); this.cease(e); e.state = 'dead'; e.t = 0; e.hp = 0; if (f) this.drive(e, f, Math.max(0.6, push)); else e.push.x = e.push.z = 0; if (e.p.y > this.floor(e) + 0.05) e.hurled = 2; /* killed in the air: it still has to come down */
+    const s = this.s, P = s.player, flew = Math.hypot(e.push.x, e.push.z); if (move !== 'finish' && move !== 'ledge' && s.breeds.ruleds.cheats(e)) return; this.cease(e); e.state = 'dead'; e.t = 0; e.hp = 0; if (f) this.drive(e, f, Math.max(0.6, push)); else e.push.x = e.push.z = 0; if (e.p.y > this.floor(e) + 0.05) e.hurled = 2; /* killed in the air: it still has to come down */
     if (!e.blow) e.blow = { x: f?.x ?? 0, z: f?.z ?? 0, force: push, way: 'thrust' }; const his = !this.shot && (move !== 'ledge' || e.thrown || e.last > -9 && e.hp <= 0 && hdist(e.p, P.p) < 14); if (his) this.tally(); e.thrown = false;
     s.rivals.fell(e, move); if (!e.pain || e.pain.t > 0.05) e.pain = { react, side: sideOf(P.p, e.p, e.yaw), way: 'left', t: 0, dur: 0 }; if (P.lock === e.id) P.lock = this.relock(e)?.id ?? null;
     if (!this.shot) s.rites.gain(e.common ? 'common' : move === 'finish' ? 'finish' : 'kill');
@@ -491,7 +491,7 @@ export class Fight {
   }
   /** One tick for every foe. */
   foes() {
-    const s = this.s, P = s.player; s.horde.tick(); this.direct(); s.breeds.direct();
+    const s = this.s, P = s.player; if (P.state === 'finish') this.ended = s.time; s.horde.tick(); this.direct(); s.breeds.direct();
     for (const e of s.enemies) {
       if (e.pain) e.pain.t += DT; if (e.still > 0) { e.still--; continue; } if (s.breeds.tick(e)) continue;
       if (e.state === 'dead') { e.t += DT; this.flung(e); if (e.hurled === 2 && e.t < 4) this.aloft(e); continue; } if (e.state === 'dormant' || e.state === 'held') continue; if (e.rival?.friend) { s.rivals.friend(e); continue; }
@@ -584,9 +584,13 @@ export class Fight {
     }
     for (const o of this.live()) if (o !== e) { const q = hdist(o.p, e.p); if (q < 1.4 && q > 0.01) this.nudge(e, (e.p.x - o.p.x) / q * 2.4 * DT, (e.p.z - o.p.z) / q * 2.4 * DT); }
   }
+  /** The last moment he was still ending somebody. */ private ended = -9;
   /** A blow in progress. State and `t` follow it: windup counts down to each hit, strike to the end of the danger, recover to the end. */
   private act(e: Enemy, d: number, to: number, walk: (yaw: number, sp: number) => string) {
-    const s = this.s, A = e.act!, m = actOf(e)!, K = T.enemy[e.spawn.kind]; A.t += DT;
+    const s = this.s, A = e.act!, m = actOf(e)!, K = T.enemy[e.spawn.kind];
+    // One who was already swinging while he ended another keeps it raised until he can answer it: it never lands as he turns from the dead.
+    const due = m.hits[A.n], left = due ? due.from - A.t : 0; if (left > 0 && s.time - this.ended + left < T.rhythm.answer) { e.yaw = turn(e.yaw, to, 7 * DT); e.state = 'windup'; e.t = left; return; }
+    A.t += DT;
     const shots = e.spawn.kind === 'archer' ? SHOTS[A.id] : undefined; if (shots) {
       if (A.t < m.track) e.yaw = turn(e.yaw, to, 6 * DT); while (shots[A.n] && A.t >= shots[A.n].at) s.loose(e, shots[A.n++].off); const next = shots[A.n], last = shots[shots.length - 1].at; if (next) { e.state = 'windup'; e.t = next.at - A.t; } else { e.state = A.t < last + 0.15 ? 'strike' : 'recover'; e.t = m.dur - A.t; }
     } else {

@@ -14,11 +14,11 @@ describe('avarice', () => {
   it('is no trap: the novice averages at most 3 deaths and always gets out', () => { let d = 0; for (let s = 1; s <= 10; s++) { const r = play(new Sim(avarice, s), NOVICE, s); expect(r.ok, `seed ${s} ${JSON.stringify(r)}`).toBe(true); d += r.deaths; } expect(d / 10).toBeLessThanOrEqual(3); });
   it('lets the hard climb reach the soul on the mast', () => {
     const p = (r: number, a: number, y: number) => polar(r, a, y), a = p(68, 3, 52), b = p(73.5, 3, 59), c = p(73.5, -2, 66);
-    const r = play(new Sim(from(a, [pt('climb', b.x, b.y, b.z), pt('climb', c.x, c.y, c.z), pt('run', -10.6, 67, 71.5), pt('climb', -16, 77, 70), pt('interact', SECRET.x, SECRET.y, 65)], 'secret')), EXPERT, 1, 120);
+    const r = play(new Sim(from(a, [pt('climb', b.x, b.y, b.z), pt('climb', c.x, c.y, c.z), pt('run', -7.8, 67, 71.5), pt('climb', -13.2, 77, 70), pt('interact', SECRET.x, SECRET.y, 65)], 'secret')), EXPERT, 1, 120);
     expect(r.ok, JSON.stringify(r)).toBe(true);
   });
   it('lets the player dive back from the mast to the high road', () => {
-    const d = BACK, l = from({ x: -16, y: 77, z: 65 }, [pt('leap', d.x, d.y, d.z), pt('run', polar(68, 10, 52).x, 52, polar(68, 10, 52).z)], 'secret');
+    const d = BACK, l = from({ x: -13.2, y: 77, z: 65 }, [pt('leap', d.x, d.y, d.z), pt('run', polar(68, 10, 52).x, 52, polar(68, 10, 52).z)], 'secret');
     const s = new Sim(l, 1), r = play(s, EXPERT, 1, 12); expect(r.deaths).toBe(0); expect(s.player.p.y).toBeLessThan(53);
   });
   it('cannot be finished without the clash: the last climb is out of reach from the crowds’ terrace', () => { for (const s of STONE.filter(s => s.climb && Math.hypot(s.c.x, s.c.z) > 70 && Math.hypot(s.c.x, s.c.z) < 100 && s.c.z < 0)) expect(s.c.y - s.h.y).toBeGreaterThan(36 + 3.5); });

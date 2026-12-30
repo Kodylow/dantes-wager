@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, Matrix4, Vector3 } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, Matrix4, Vector3 } from 'three/webgpu';
 export type Rand = () => number;
 export type RGB = readonly [number, number, number];
 export const rgb = (hex: number): RGB => { const c = new Color(hex); return [c.r, c.g, c.b]; };
@@ -10,15 +10,19 @@ export const wander = (x: number, y: number, z: number): number => { const X = M
 
 /** Grows one merged, vertex-coloured, flat-shaded mesh. Everything in this level that does not move is a handful of these. */
 export class Mass {
-  private pos: number[] = []; private nor: number[] = []; private col: number[] = []; private frame = new Matrix4(); private a = new Vector3(); private b = new Vector3();
+  private pos: number[] = []; private nor: number[] = []; private col: number[] = []; private grain: number[] = []; private frame = new Matrix4(); private a = new Vector3(); private b = new Vector3();
+  private wooden: boolean;
+  constructor(wooden = false) { this.wooden = wooden; }
   /** Following shapes are given in the local space of `m`. */
   at(x: number, y: number, z: number, yaw = 0) { this.frame.makeRotationY(yaw).setPosition(x, y, z); return this; }
-  tri(p: number[], q: number[], r: number[], c: RGB) {
+  /** `g`: where the grain of the wood runs at each corner, in metres round and along. Asked of a whole mass or of none of it. */
+  tri(p: number[], q: number[], r: number[], c: RGB, g?: number[][]) {
     const P = this.a.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]), Q = this.b.set(r[0] - p[0], r[1] - p[1], r[2] - p[2]); P.cross(Q); if (P.lengthSq() < 1e-12) return;
     P.normalize().transformDirection(this.frame); const n = [P.x, P.y, P.z];
     for (const v of [p, q, r]) { this.a.set(v[0], v[1], v[2]).applyMatrix4(this.frame); this.pos.push(this.a.x, this.a.y, this.a.z); this.nor.push(...n); this.col.push(c[0], c[1], c[2]); }
+    if (g) for (const v of g) this.grain.push(v[0], v[1]); else if (this.wooden) for (const v of [p, q, r]) this.grain.push(v[0] + v[2] * 0.7, v[1]);
   }
-  quad(a: number[], b: number[], c: number[], d: number[], k: RGB) { this.tri(a, b, c, k); this.tri(a, c, d, k); }
+  quad(a: number[], b: number[], c: number[], d: number[], k: RGB, g?: number[][]) { this.tri(a, b, c, k, g && [g[0], g[1], g[2]]); this.tri(a, c, d, k, g && [g[0], g[2], g[3]]); }
   /**
    * Box by centre and half extents, its edges worn off. `skip` leaves out faces that can never be seen: any of "x X y Y z Z" (lower case = negative side).
    * How much is gone from a corner depends on where it is, so that no two stones are broken alike.
@@ -44,12 +48,41 @@ export class Mass {
   /**
    * A living trunk as square as the block it stands for: bark in ridges that twist as they rise, spreading at the foot by `flare`. `hx` and `hz` are what the player stands on and climbs, so it never leaves them by more than a hand.
    */
-  trunk(y0: number, y1: number, hx: number, hz: number, flare: number, c: RGB, seed = 0) {
-    const N = 72, M = Math.max(4, Math.round((y1 - y0) / 0.28)), P = Array.from({ length: M + 1 }, (_, i) => { const y = y0 + (y1 - y0) * i / M, up = y - y0; return Array.from({ length: N }, (_, j) => {
+  /* `pinch`: how much of its width a trunk that hangs from its limb has lost at the lower end. */
+  trunk(y0: number, y1: number, hx: number, hz: number, flare: number, c: RGB, seed = 0, pinch = 0) {
+    const N = 64, M = Math.max(4, Math.round((y1 - y0) / 0.34)), P = Array.from({ length: M + 1 }, (_, i) => { const y = y0 + (y1 - y0) * i / M, up = y - y0; return Array.from({ length: N }, (_, j) => {
       const a = j / N * Math.PI * 2, cs = Math.cos(a), sn = Math.sin(a), n = 5, r = 1 / (Math.abs(cs) ** n + Math.abs(sn) ** n) ** (1 / n), tw = a + up * 0.06 + wander(up * 0.35, seed, 1) * 0.12, cx = Math.cos(tw), sx = Math.sin(tw);
-      const ridge = Math.abs(wander(cx * 6 + seed, up * 0.3, sx * 6)) * 0.24 + wander(cx * 14, up * 0.9 + seed, sx * 14) * 0.045, big = wander(cx * 1.7, up * 0.4, sx * 1.7 + seed) * 0.05, d = 0.06 + big - ridge * 0.8 + flare * Math.exp(-up * 1.1) * (0.5 + 0.8 * Math.max(0, wander(cx * 2.4 + 9, seed, sx * 2.4))); return { p: [cs * r * hx + cs * d, y, sn * r * hz + sn * d], k: 1.12 - ridge * 3.2 };
+      const ridge = Math.abs(wander(cx * 6 + seed, up * 0.3, sx * 6)) * 0.24 + wander(cx * 14, up * 0.9 + seed, sx * 14) * 0.045, big = wander(cx * 1.7, up * 0.4, sx * 1.7 + seed) * 0.05, d = 0.06 + big - ridge * 0.8 + flare * Math.exp(-up * 1.1) * (0.5 + 0.8 * Math.max(0, wander(cx * 2.4 + 9, seed, sx * 2.4))); const f = 1 - pinch * Math.max(0, 1 - up / 2.2) ** 2; return { p: [(cs * r * hx + cs * d) * f, y, (sn * r * hz + sn * d) * f], k: 1.12 - ridge * 3.2 };
     }); });
-    for (let i = 0; i < M; i++) for (let j = 0; j < N; j++) { const k = (j + 1) % N, a = P[i][j], b = P[i][k], d = P[i + 1][j], e = P[i + 1][k]; this.quad(a.p, d.p, e.p, b.p, shade(c, Math.max(0.25, (a.k + b.k + d.k + e.k) / 4))); }
+    for (let i = 0; i < M; i++) for (let j = 0; j < N; j++) { const k = (j + 1) % N, a = P[i][j], b = P[i][k], d = P[i + 1][j], e = P[i + 1][k]; this.quad(a.p, d.p, e.p, b.p, shade(c, Math.max(0.25, (a.k + b.k + d.k + e.k) / 4)), [[j, i], [j, i + 1], [j + 1, i + 1], [j + 1, i]].map(([u, v]) => [u / N * 8, y0 + (y1 - y0) * v / M + seed])); }
+  }
+  /**
+   * A great limb through `pts`: it swells where it leaves one trunk and enters the next, turns slowly on itself, and its furrows run the whole length of it.
+   * Broken snags stand on it where smaller branches were.
+   */
+  limb(pts: number[][], r0: number, r1: number, c: RGB, seed: number, snags = 0) {
+    const V = pts.map(p => new Vector3(...p)), curve = new CatmullRomCurve3(V, false, 'centripetal'), L = curve.getLength(), M = Math.max(6, Math.round(L / (r0 > 0.25 ? 0.22 : 0.3))), N = r0 > 0.65 ? 52 : r0 > 0.5 ? 30 : r0 > 0.25 ? 16 : 9, up = new Vector3(0, 1, 0), P: { p: number[]; k: number }[][] = [];
+    let s = new Vector3().crossVectors(curve.getTangentAt(0), Math.abs(curve.getTangentAt(0).y) > 0.95 ? new Vector3(1, 0, 0) : up).normalize();
+    const reach = (u: number) => (r0 + (r1 - r0) * u) * (1 + 0.5 * Math.exp(-u * L / 0.55) + 0.35 * Math.exp(-(1 - u) * L / 0.5) * Number(r1 > 0.3) + wander(u * L * 0.55, seed, 4) * 0.13);
+    for (let i = 0; i <= M; i++) {
+      const u = i / M, o = curve.getPointAt(u), t = curve.getTangentAt(u); s = s.clone().addScaledVector(t, -s.dot(t)).normalize(); const w = new Vector3().crossVectors(t, s), r = reach(u), along = u * L;
+      P.push(Array.from({ length: N }, (_, j) => {
+        const q = j / N * Math.PI * 2, tw = q + along * 0.13 + wander(along * 0.3, seed, 2) * 0.35, a = Math.cos(tw), b = Math.sin(tw), f = Math.min(1, r / 0.5);
+        const furrow = Math.abs(wander(a * 4.4 + seed, along * 0.11, b * 4.4)) * 0.24 + Math.abs(wander(a * 9, along * 0.2 + seed, b * 9)) * 0.1, cord = wander(a * 1.3, along * 0.22 + seed, b * 1.3) * 0.2, d = r * (1 + cord * f + 0.1 - furrow * (0.55 + 0.45 * f)), x = Math.cos(q) * d, y = Math.sin(q) * d;
+        return { p: [o.x + s.x * x + w.x * y, o.y + s.y * x + w.y * y, o.z + s.z * x + w.z * y], k: Math.max(0.3, 1.2 - furrow * 3) };
+      }));
+    }
+    const round = Math.max(1, Math.round(6.2832 * r0 / 1.5)) * 1.5; for (let i = 0; i < M; i++) for (let j = 0; j < N; j++) { const k = (j + 1) % N, a = P[i][j], b = P[i][k], d = P[i + 1][j], e = P[i + 1][k]; this.quad(a.p, d.p, e.p, b.p, shade(c, (a.k + b.k + d.k + e.k) / 4), [[j, i], [j, i + 1], [j + 1, i + 1], [j + 1, i]].map(([x, y]) => [x / N * round + seed, y / M * L])); }
+    const end = P[M], tip = curve.getPointAt(1); for (let j = 0; j < N; j++) this.tri([tip.x, tip.y, tip.z], end[(j + 1) % N].p, end[j].p, shade(c, 0.7));
+    for (let i = 0; i < snags; i++) {
+      const u = 0.2 + 0.6 * (i + 0.5 + wander(i * 3.1, seed, 0) * 0.4) / snags, o = curve.getPointAt(u), t = curve.getTangentAt(u), q = (wander(i * 5.7, seed, 7) * 0.5 + 0.5) * 2.4 + 0.35, side = new Vector3().crossVectors(t, up).normalize(), d = side.multiplyScalar(Math.cos(q)).addScaledVector(up, Math.sin(q)).addScaledVector(t, 0.45).normalize(), l = 0.9 + 1.5 * Math.abs(wander(i * 9.3, seed, 3)), r = reach(u), at = (k: number, bend = 0) => [o.x + d.x * k + t.x * bend, o.y + d.y * k + bend * 0.4, o.z + d.z * k + t.z * bend];
+      this.limb([at(r * 0.6), at(r + l * 0.4), at(r + l, l * 0.35)], 0.2, 0.05, c, seed + i * 7.7 + 1);
+    }
+  }
+  /** Sets down everything `q` holds, moved by `m`. */
+  lay(q: Mass, m: Matrix4) {
+    const w = this.frame.clone().multiply(m); for (let i = 0; i < q.pos.length; i += 3) { this.a.set(q.pos[i], q.pos[i + 1], q.pos[i + 2]).applyMatrix4(w); this.pos.push(this.a.x, this.a.y, this.a.z); this.a.set(q.nor[i], q.nor[i + 1], q.nor[i + 2]).transformDirection(w); this.nor.push(this.a.x, this.a.y, this.a.z); this.col.push(q.col[i], q.col[i + 1], q.col[i + 2]); }
+    if (this.wooden) this.grain.push(...q.grain); return this;
   }
   /** Tube through points, radius from `r0` to `r1`. */
   tube(pts: number[][], r0: number, r1: number, sides: number, c: RGB, knot = 0) {
@@ -83,6 +116,14 @@ export class Mass {
       this.nor = out;
     }
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(this.pos), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(this.nor), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(this.col), 3));
-    this.pos = []; this.nor = []; this.col = []; return g;
+    if (this.wooden) g.setAttribute('uv', new BufferAttribute(new Float32Array(this.grain), 2));
+    this.pos = []; this.nor = []; this.col = []; this.grain = []; return g;
   }
+}
+
+/** One loose geometry parted by bearing from the middle of the castle into at most `n`. */
+export function sectors(g: BufferGeometry, n: number): BufferGeometry[] {
+  const p = g.getAttribute('position'), bins: number[][] = Array.from({ length: n }, () => []);
+  for (let i = 0; i < p.count; i += 3) bins[Math.floor((Math.atan2(p.getX(i), p.getZ(i)) / (2 * Math.PI) + 1) * n) % n].push(i);
+  return bins.filter(b => b.length).map(b => { const q = new BufferGeometry(); for (const [name, a] of Object.entries(g.attributes) as [string, BufferAttribute][]) { const w = a.itemSize * 3, to = new Float32Array(b.length * w); b.forEach((i, k) => to.set((a.array as Float32Array).subarray(i * a.itemSize, i * a.itemSize + w), k * w)); q.setAttribute(name, new BufferAttribute(to, a.itemSize)); } return q; });
 }

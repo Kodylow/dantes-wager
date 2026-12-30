@@ -45,16 +45,16 @@ const FIGHT: Record<string, [Sum | Best, number][]> = {
 /** Whom the road brings him to, and whom he has to look for. Answers that shut each other out are left alone. */
 const MET: Record<string, { road: string[]; hidden: string[] }> = {
   wood: { road: ['wood.waking', 'wood.leopard', 'wood.lion', 'wood.wolf', 'wood.ahead', 'wood.virgil', 'wood.road', 'wood.refusal'], hidden: ['wood.star', 'wood.hound'] },
-  gate: { road: ['gate.inscription', 'gate.neutrals', 'gate.charon', 'gate.swoon'], hidden: ['gate.choir', 'gate.refusal'] },
+  gate: { road: ['gate.inscription', 'gate.neutrals', 'gate.charon'], hidden: ['gate.choir', 'gate.refusal'] },
   limbo: { road: ['limbo.wake', 'limbo.sighs', 'limbo.poets', 'limbo.summit', 'limbo.heroes', 'limbo.others', 'limbo.makers', 'limbo.family', 'limbo.lofty', 'limbo.small', 'limbo.leave'], hidden: ['limbo.apart', 'limbo.orpheus'] },
   lust: { road: ['lust-minos', 'lust-storm', 'lust-dido', 'lust-cleopatra', 'lust-helen', 'lust-francesca'], hidden: ['lust-judged', 'lust-semiramis', 'lust-achilles', 'lust-book'] },
-  gluttony: { road: ['gluttony-wake', 'gluttony-rends', 'gluttony-cerberus', 'gluttony-earth', 'gluttony-quiet', 'gluttony-ciacco', 'gluttony-science', 'gluttony-descent'], hidden: ['gluttony-table', 'gluttony-shelter', 'gluttony-wakes-no-more', 'gluttony-like-sin'] },
+  gluttony: { road: ['gluttony-wake', 'gluttony-rends', 'gluttony-cerberus', 'gluttony-ciacco', 'gluttony-science', 'gluttony-descent'], hidden: ['gluttony-table', 'gluttony-shelter', 'gluttony-wakes-no-more', 'gluttony-like-sin'] },
   avarice: { road: ['avarice-plutus', 'avarice-plutus-falls', 'avarice-dance', 'avarice-clash', 'avarice-fortune'], hidden: ['avarice-clerks', 'avarice-secret'] },
   styx: { road: ['styx.fen', 'styx.sullen', 'styx.phlegyas', 'styx.argenti', 'styx.refused', 'styx.furies', 'styx.messenger', 'styx.opened'], hidden: ['styx.kings', 'styx.hymn'] },
   heresy: { road: ['heresy.plain', 'heresy.farinata', 'heresy.cavalcante', 'heresy.finger', 'heresy.frederick', 'heresy.nameless', 'heresy.cardinal', 'heresy.order'], hidden: ['heresy.guido', 'heresy.epicurus'] },
   violence: { road: ['violence.minotaur', 'violence.chiron', 'violence.pier', 'violence.hounds', 'violence.leaves', 'violence.crete', 'violence.brunetto', 'violence.wheel', 'violence.cord', 'violence.usurers', 'violence.mount', 'violence.flight', 'violence.landed'], hidden: ['violence.guy', 'violence.capaneus'] },
   malebolge: { road: ['malebolge-arrival', 'malebolge-nicholas', 'malebolge-malacoda', 'malebolge-grafter', 'malebolge-rim', 'malebolge-friars', 'malebolge-rise', 'malebolge-thieves', 'malebolge-ashes', 'malebolge-fucci', 'malebolge-ulysses', 'malebolge-logician', 'malebolge-bertran', 'malebolge-geri'], hidden: ['malebolge-guido', 'malebolge-capocchio'] },
-  cocytus: { road: ['cocytus-towers', 'cocytus-nimrod', 'cocytus-antaeus', 'cocytus-mast', 'cocytus-ugolino', 'cocytus-alberigo'], hidden: ['cocytus-briareus', 'cocytus-brothers', 'cocytus-bocca', 'cocytus-branca'] },
+  cocytus: { road: ['cocytus-towers', 'cocytus-nimrod', 'cocytus-antaeus', 'cocytus-mast', 'cocytus-brothers', 'cocytus-ugolino', 'cocytus-fangs', 'cocytus-alberigo'], hidden: ['cocytus-briareus', 'cocytus-bocca', 'cocytus-branca'] },
   dis: { road: ['dis-mill', 'dis-behold', 'dis-mouths', 'dis-turn', 'dis-legs', 'dis-stars'], hidden: ['dis-hand', 'dis-straws', 'dis-fall'] },
 };
 /** The nine deeds of each canto, three for each hand. The Teacher hears them all out, answers what each canto asks (src/teach), and lets the beaten go. */

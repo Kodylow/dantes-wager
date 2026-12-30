@@ -1,4 +1,5 @@
-import { BufferAttribute, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector3, DataTexture, DoubleSide, type BufferGeometry, type Material, type Texture, type Vector2 } from 'three/webgpu';
+import { BufferAttribute, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector3, DoubleSide, type BufferGeometry, type Material, type Texture, type Vector2 } from 'three/webgpu';
+import { spare } from '../../spare.ts';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as TSL from 'three/tsl';
@@ -15,7 +16,6 @@ const { attribute, clamp, cos, dot, exp, float, Fn, luminance, min, mix, normalL
 const DIR = 'assets/places/crags/';
 
 // ---- matter ----
-const one = (v: number[]) => { const t = new DataTexture(new Uint8Array(v), 1, 1); t.needsUpdate = true; return t; };
 const SCANS = { fell: 'mountainside', scar: 'namaqualand_cliff_02', shale0: 'rock_face_02', shale1: 'rock_face_01', roots: 'root_cluster_01' } as const;
 /** `faceA`: middle of the box's face (x, z) and which way it looks. `faceB`: half its width, its brink, how far rock may stand out of it, and 1 where hands and feet go. */
 const A = attribute('faceA', 'vec4'), B = attribute('faceB', 'vec4');
@@ -36,7 +36,7 @@ const pics = new Map<string, { c: N; n: N }>();
 /** The same rock in another country: no moss and none of the wood's earth on it. `tint` multiplies its colour, `grey` takes its own hue out. `lit` (0 to 1): what the sun's far shadow leaves of the light at a point, beyond the reach of the live one. */
 export interface Country { tint: [number, number, number]; grey: number; lit: N }
 function matter(scan: string, earth: boolean, land?: Country) {
-  const q = pics.get(scan) ?? { c: texture(one([90, 84, 76, 255])), n: texture(one([128, 128, 217, 255])) }; pics.set(scan, q);
+  const q = pics.get(scan) ?? { c: texture(spare(90, 84, 76)), n: texture(spare(128, 128, 217)) }; pics.set(scan, q);
   const m = new MeshStandardNodeMaterial({ side: DoubleSide }), pw = positionWorld, u = uv(), c0 = q.c.sample(u).rgb, n0 = q.n.sample(u), u2 = u.mul(vec2(5.3, 5.3)).add(vec2(0.31, 0.17)), fine = q.c.sample(u2).rgb, n1 = q.n.sample(u2), ao = attribute('color', 'vec3').r, open = ao.mul(ao);
   const slow = mx_fractal_noise_float(pw.mul(0.17), 3), run = smoothstep(0.05, 0.42, mx_noise_float(pw.mul(vec3(0.8, 0.06, 0.8)))).mul(smoothstep(0.7, 0.3, normalWorldGeometry.y)), near = smoothstep(16, 5, pw.sub(T.cameraPosition).length());
   const s = n0.xy.mul(2).sub(1).mul(1.25).add(n1.xy.mul(2).sub(1).mul(near).mul(0.6)), grain = mix(float(1), luminance(fine).div(0.088).clamp(0.45, 1.7), near.mul(0.55));

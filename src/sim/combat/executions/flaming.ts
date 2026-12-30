@@ -5,7 +5,7 @@ export const flaming = make({
   verdict: { says: ['flaming.1'], blow: 3 },
   beats: [
     { at: 0, kind: 'start', ticks: 0 }, { at: 0.34, kind: 'catch', ticks: 5, slow: [0.5, 0.08], on: 'foe.tip' }, { at: 0.7, kind: 'boot', ticks: 5, slow: [0.5, 0.08], on: 'foe.Chest', way: [0, 0.3, -1] },
-    { at: 1.12, kind: 'kindle', ticks: 0, slow: [0.55, 0.6], on: 'hero.LeftHand' }, { at: 2.4, kind: 'cut', ticks: 7, slow: [0.35, 0.16], lost: ['armR'], on: 'foe.RightArm', way: [0.3, 1, -0.8] },
+    { at: 1.12, kind: 'kindle', ticks: 0, slow: [0.55, 0.6], on: 'hero.LeftHand' }, { at: 2.37, kind: 'cut', ticks: 7, slow: [0.35, 0.16], lost: ['armR'], on: 'foe.RightArm', way: [0.3, 1, -0.8] },
     { at: 3.0, kind: 'cut', ticks: 13, slow: [0.24, 0.36], lost: ['half'], on: 'foe.Spine1', way: [0.8, 0.6, -0.4] }, { at: 3.95, kind: 'fall', ticks: 0, on: 'foe.Hips' },
   ],
   shots: [

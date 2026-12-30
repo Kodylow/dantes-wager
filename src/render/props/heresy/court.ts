@@ -45,15 +45,15 @@ function chest(add: (m: Material, g: BufferGeometry, x: number, y: number, z: nu
 /** One wall of the pit: a columbarium. Rubble to climb by, pilasters, and between them two rows of niches, some sealed, some burnt out, some not. `ry` turns its face from +z. */
 function wall(bag: Bag, x: number, z: number, ry: number, len: number, r: () => number) {
   const c = Math.cos(ry), s = Math.sin(ry), y0 = PIT.floor, H = PIT.rim - y0, add = (m: Material, g: BufferGeometry, a: number, y: number, out: number, cast = true) => bag.add(m, g, x + a * c + out * s, y0 + y, z - a * s + out * c, ry, cast);
-  add(MATTER.climb, block(len, H + 0.2, 0.5, 0.05), 0, H / 2 - 0.3, -0.12); add(MATTER.slab, block(len, 0.42, 0.34, 0.08), 0, 0.2, 0.14); add(MATTER.tomb, block(len, 0.18, 0.2, 0.05), 0, 2.02, 0.2);
+  add(MATTER.iron, block(len, H + 0.2, 0.5, 0.05), 0, H / 2 - 0.3, -0.12); add(MATTER.slab, block(len, 0.42, 0.34, 0.08), 0, 0.2, 0.14); add(MATTER.road, block(len, 0.18, 0.2, 0.05), 0, 2.02, 0.2);
   const n = Math.round(len / 3.2), one = len / n;
-  for (let i = 0; i <= n; i++) { const a = Math.max(0.3, Math.min(len - 0.3, i * one)) - len / 2; add(MATTER.tomb, block(0.56, H - 0.5, 0.36, 0.06), a, H / 2, 0.2); add(MATTER.slab, block(0.78, 0.26, 0.5, 0.06), a, H - 0.52, 0.22); }
+  for (let i = 0; i <= n; i++) { const a = Math.max(0.3, Math.min(len - 0.3, i * one)) - len / 2; add(MATTER.road, block(0.56, H - 0.5, 0.36, 0.06), a, H / 2, 0.2); add(MATTER.slab, block(0.78, 0.26, 0.5, 0.06), a, H - 0.52, 0.22); }
   // The niches are as long as a man lying down is wide at the shoulder and the head: low, dark, three high.
   for (let i = 0; i < n; i++) for (const y of [0.86, 1.52, 2.6]) { const mid = (i + 0.5) * one - len / 2; add(MATTER.slab, block(one - 0.5, 0.13, 0.3, 0.04), mid, y - 0.35, 0.24); add(MATTER.slab, block(0.16, 0.6, 0.24, 0.04), mid, y, 0.2); if (y > 2) add(MATTER.slab, block(one - 0.5, 0.15, 0.26, 0.05), mid, y + 0.36, 0.22);
     for (const k of [-1, 1]) {
       const w = one / 2 - 0.42, a = mid + k * (w / 2 + 0.08), h = 0.58, q = r(), low = h * (0.4 + r() * 0.35);
-      add(q < 0.13 ? EMBER : VOID, block(w, h, 0.03, 0.01), a, y, 0.145, false); // the hole
-      if (q > 0.66) add(MATTER.tomb, block(w - 0.03, h - 0.03, 0.07, 0.03), a, y, 0.18, false); else if (q > 0.42) add(MATTER.tomb, block(w * 0.55, h - 0.05, 0.07, 0.03), a - k * w * 0.2, y, 0.18, false); else if (q < 0.13) add(MATTER.tomb, block(w - 0.02, low, 0.06, 0.03), a, y - (h - low) / 2, 0.185, false);
+      add(q < 0.2 ? EMBER : VOID, block(w, h, 0.03, 0.01), a, y, 0.145, false); // the hole
+      if (q > 0.66) add(MATTER.road, block(w - 0.03, h - 0.03, 0.07, 0.03), a, y, 0.18, false); else if (q > 0.42) add(MATTER.road, block(w * 0.55, h - 0.05, 0.07, 0.03), a - k * w * 0.2, y, 0.18, false); else if (q < 0.2) add(MATTER.road, block(w - 0.02, low, 0.06, 0.03), a, y - (h - low) / 2, 0.185, false);
     } }
   // The coping he runs to, stone by stone, with the line of fire let into it that every edge in this city has.
   const m = Math.round(len / 1.35); for (let i = 0; i < m; i++) { const w = len / m; add(MATTER.slab, block(w - 0.03, 0.34, 0.92, 0.07), (i + 0.5) * w - len / 2, H - 0.165 - r() * 0.012, -0.14 + r() * 0.05); } add(RIM, block(len - 0.4, 0.024, 0.04, 0.004), 0, H + 0.012, -0.36, false);
@@ -68,6 +68,12 @@ export function court(): Object3D {
   // His eight sides, laid in the floor.
   for (const [R, w, m, y] of [[5.6, 0.62, MATTER.slab, -0.05], [2.3, 0.4, MATTER.slab, -0.05]] as const) for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, L = 2 * R * Math.tan(Math.PI / 8) + w * 0.4; bag.add(m, block(L, 0.13, w, 0.03), PIT.x + Math.sin(a) * R, PIT.floor + y, PIT.z + Math.cos(a) * R, a, false); }
   for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * Math.PI * 2; bag.add(MATTER.slab, block(0.42, 0.13, 3.1, 0.03), PIT.x + Math.sin(a) * 4.2, PIT.floor - 0.052, PIT.z + Math.cos(a) * 4.2, a, false); }
+
+  // His crown: a ring of fire behind stone teeth round the head of his tower, to be known by from anywhere in the field.
+  for (const [x, z, n, onX] of [[0, -4.12, 8, true], [0, 4.12, 8, true], [-5.12, 0, 6, false], [5.12, 0, 6, false]] as const) for (let i = 0; i < n; i++) {
+    const o = ((i + 0.5) / n - 0.5) * (onX ? 9.6 : 7.6), put = (m: Material, w: number, h: number, d: number, y: number, a = o, cast = true) => bag.add(m, block(onX ? w : d, h, onX ? d : w, 0.03), -74 + x + (onX ? a : 0), y, -240 + z + (onX ? 0 : a), 0, cast);
+    put(EMBER, 0.42, 1.5 + (i % 2) * 0.5, 0.1, 25.2, o, false); put(MATTER.slab, 0.26, 2.6, 0.42, 25.2, o - 0.6); put(MATTER.slab, 1.2, 0.26, 0.5, 23.9);
+  }
 
   // The chests, each in its place; one drawing for all eight lids.
   const M = new Matrix4(), R = new Matrix4(), hung = CRYPTS.map(c => new Matrix4().makeRotationY(c.yaw).setPosition(c.c.x, c.c.y + CHEST.h - THICK, c.c.z).multiply(new Matrix4().makeTranslation(0, 0, HINGE)));

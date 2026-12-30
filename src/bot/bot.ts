@@ -6,6 +6,7 @@ import { Sim, type Enemy, type HazardState, type MoverState } from '../sim/sim.t
 import { angDiff, clamp, DT, exposed, hdist, inZone, rng, yawOf } from '../sim/math.ts';
 import { T } from '../sim/tuning.ts';
 import { pupil, ward, wrath } from './casts.ts';
+import { goesOn } from './through.ts';
 
 /** skill 1 parries on time; lower skill reacts late or not at all. */
 export interface Profile { skill: number; aggression: number }
@@ -23,6 +24,7 @@ export class Bot {
   }
   /** A new bot that takes over from `other` at route point `i`, remembering its last checkpoint and the guardians already beaten: either one new to it would move it to another point. */
   resume(other: Bot, i: number) { this.i = i; this.cpI = Math.min(other.cpI, i); this.cp = other.cp; this.won = other.won; return this; }
+  /** Put down at point `i`, where he has not come by himself. */ at(i: number) { this.i = this.cpI = i; this.cp = this.sim.checkpoint; this.best = Infinity; this.stuck = this.waited = 0; this.fell = -1; }
   /** The route point on the way to which he last died, and until when he is going round something. */
   private cost = -1; private died = -9; private round = 0;
   /** How long he has pushed at a wall he can neither climb nor jump, and the route point it stands before. Kills near by do not hide it, as they do `stuck`. */
@@ -243,6 +245,9 @@ export class Bot {
       if (w.mode !== 'loose' || w.by !== 'foe') continue; const d = hdist(w.p, P.p), sp = Math.hypot(w.v.x, w.v.z), t = (d - w.r - T.radius) / (sp || 1); if (sp < 3 || t > 0.13 || t < 0 || Math.abs(w.p.y - P.p.y) > 1.5 || (w.v.x * (P.p.x - w.p.x) + w.v.z * (P.p.z - w.p.z)) / (sp * d || 1) < 0.8) continue;
       if (!this.will(`${w.id} ${Math.round((s.time - w.t) * 4)}`)) continue; inp.attack = inp.heavy = false; if (s.can('parry') && P.wrath <= 0) inp.parry = this.n % 2 === 0; else { inp.dodge = this.n % 2 === 0; inp.mx = -w.v.z / sp; inp.mz = w.v.x / sp; }
     }
+    // Out from under the hornets, so that they take somebody else.
+    if (s.breeds.sullens.holds && this.will(`ankle ${s.breeds.sullens.holds} ${Math.floor(s.time / 2)}`)) { inp.attack = inp.heavy = false; inp.dodge = this.n % 6 === 0; }
+    for (const w of s.breeds.stings.all) if (w.at === 'hero' && hdist(w.p, P.p) < 1.5 && this.will(`hornets ${w.id} ${Math.floor(s.time)}`)) { inp.attack = inp.heavy = false; inp.dodge = this.n % 6 === 0; }
     // A purse is met as an arrow is.
     for (const a of s.breeds.purses.air) {
       if (a.back) continue; const d = hdist(a.p, P.p), sp = Math.hypot(a.v.x, a.v.z), t = (d - T.radius - 0.3) / (sp || 1); if (t > 0.13 || (a.v.x * (P.p.x - a.p.x) + a.v.z * (P.p.z - a.p.z)) / (sp * d || 1) < 0.8 || Math.abs(a.p.y - P.p.y - 0.9) > 1.6) continue;
@@ -313,9 +318,10 @@ export class Bot {
     // Those who mend far over his head are not left to it: up after them on the wind.
     const nest = live.find(e => e.wing?.up && e.wing.mode === 'nest'); if (nest && (nest.p.y - P.p.y > 2.2 || P.state === 'air') && !foes.some(e => !flying(e) && away(e) < 5 && helpless(e))) { this.rise(inp, nest.p); return; }
     const open = (e: Enemy) => helpless(e) || e.state === 'recover' && !e.landed && e.t > 0.15 || !!e.act && e.act.t >= actOf(e)!.open;
-    const tgt = foes.find(e => (e.state === 'broken' || e.state === 'kneel') && away(e) < 6) ?? foes.find(e => e.state === 'stagger' && away(e) < 5) ?? (wise ? foes.find(e => open(e) && away(e) < T.lunge) : undefined) ?? foes[0]; if (!tgt) return; const d = away(tgt) || 1;
+    const tgt = foes.find(e => s.breeds.ruleds.limp(e) && away(e) < 7) ?? foes.find(e => (e.state === 'broken' || e.state === 'kneel') && away(e) < 6) ?? foes.find(e => e.state === 'stagger' && away(e) < 5) ?? (wise ? foes.find(e => open(e) && away(e) < T.lunge) : undefined) ?? foes[0]; if (!tgt) return; const d = away(tgt) || 1;
     inp.mx = (tgt.p.x - P.p.x) / d; inp.mz = (tgt.p.z - P.p.z) / d; inp.sprint = d > 6;
     // Out of reach on a ledge above: climb up to it rather than swing at the stone.
+    if (s.breeds.ruleds.high(tgt) && !(inp.dodge || inp.parry)) { inp.attack = inp.heavy = false; return; }
     if (tgt.state !== 'launch' && tgt.p.y > P.p.y + 1.5 && d < 4) { inp.jump = this.n % 24 === 0; return; }
     // Under the ledge he stands on: go on over the edge and drop to it.
     if (tgt.state !== 'launch' && tgt.p.y < P.p.y - 1.5 && d < 2.5) { inp.mx = -Math.sin(P.yaw); inp.mz = -Math.cos(P.yaw); return; }
@@ -323,6 +329,11 @@ export class Bot {
     // Two in one ice: round to the side of them, and a strong blow between.
     const two = s.breeds.rams.of(tgt); if (two?.bound && two.mode !== 'ram' && two.mode !== 'whirl' && !(inp.dodge || inp.parry)) {
       const x = P.p.x - two.c.x, z = P.p.z - two.c.z, l = Math.hypot(x, z) || 1, off = angDiff(yawOf(x, z), two.yaw), side = Math.abs(Math.sin(off)), way = Math.sin(off) * Math.cos(off) > 0 ? 1 : -1, out = clamp((1.7 - l) * 1.5, -1, 1); if (side < 0.85) { inp.attack = inp.heavy = false; inp.mx = z / l * way + x / l * out; inp.mz = -x / l * way + z / l * out; } else { inp.mx = -x / l; inp.mz = -z / l; inp.attack = false; inp.heavy = tap && (wise || this.will(`seam ${Math.floor(s.time)}`)); } return;
+    }
+    // Lead: wait for him to swing it, or get behind him, and then a strong blow; and all he has while the man lies under it.
+    if (tgt.spawn.breed === 'leaden' && !s.breeds.leads.of(tgt).split && !(inp.dodge || inp.parry)) {
+      const L = s.breeds.leads, x = P.p.x - tgt.p.x, z = P.p.z - tgt.p.z, l = Math.hypot(x, z) || 1; inp.attack = inp.heavy = false; if (L.lies(tgt)) { inp.heavy = d < 2.6 && tap; return; }
+      if (L.tips(tgt) && d < 2.8) { inp.heavy = tap && (wise || this.will(`tip ${Math.floor(s.time)}`)); return; } const k = clamp((2.5 - l) * 1.2, -1, 1), way = angDiff(yawOf(x, z), tgt.yaw) > 0 ? 1 : -1; if (d < 4) { inp.mx = z / l * way + x / l * k; inp.mz = -x / l * way + z / l * k; } return;
     }
     // Behind his weight nothing reaches him but the weight itself.
     if (s.breeds.rolls.holds(tgt)) { const w = s.breeds.rolls.of(tgt)!, near = hdist(w.p, P.p); if (near < w.r + 1.7) { inp.mx = (w.p.x - P.p.x) / near; inp.mz = (w.p.z - P.p.z) / near; inp.heavy = tap && (wise || this.will(`weight ${Math.floor(s.time)}`)); } return; }
@@ -340,7 +351,7 @@ export function play(sim: Sim, profile = EXPERT, seed = 7, limit = 1800, onTick?
   const bot = new Bot(sim, profile, seed), states: Record<string, number> = {}; let why = 'time limit', wrath = 0, parries = 0;
   while (sim.time < limit && sim.tick < limit * 90) {
     if (sim.cutscene) { sim.endCutscene(); continue; }
-    if (sim.done) { why = 'finished'; break; } if (bot.stuck > 14) { why = 'stuck'; break; } if (sim.deaths > 25) { why = 'too many deaths'; break; }
+    if (sim.done) { if (goesOn(sim, bot)) continue; why = 'finished'; break; } if (bot.stuck > 14) { why = 'stuck'; break; } if (sim.deaths > 25) { why = 'too many deaths'; break; }
     const inp = bot.think(); onTick?.(inp);
     for (const e of sim.step(inp)) { if (e.t === 'wrath') wrath++; if (e.t === 'parry') parries++; }
     states[sim.player.state] = (states[sim.player.state] ?? 0) + DT;

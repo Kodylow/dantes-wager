@@ -218,10 +218,11 @@ export class Stage {
     this.scene.add(g);
   }
   update(p: { x: number; y: number; z: number }, l: Level, time: number, dt: number, sim: Sim, scene: OnScreen | null = null) {
-    driftGobo(time); shineFrom(this.sun, l.mood.keyDir, p); for (const t of this.ticks) t(time, dt, sim, scene); this.place?.update(time, this.renderer); this.kindle(p);
+    driftGobo(time); shineFrom(this.sun, l.mood.keyDir, p); for (const t of this.ticks) t(time, dt, sim, scene); this.place?.update(time, this.renderer);
   }
   private light(n: number) { for (let i = 0; i < n; i++) { const l = new PointLight(0xffffff, 0, 20, 2); this.lamps.push(l); this.scene.add(l); } }
-  private kindle(p: { x: number; y: number; z: number }) {
+  /** The lights go to the nearest fires. Called once those are known for this frame, or a cut would open on the last picture's. */
+  kindle(p: { x: number; y: number; z: number }) {
     const F = this.fires;
     const d = (f: (typeof F)[number]) => Math.hypot(f.p.x - p.x, f.p.y - p.y, f.p.z - p.z) - f.radius, near = F.length > this.lamps.length ? [...F].sort((a, b) => d(a) - d(b)) : F;
     this.lamps.forEach((l, i) => { const f = near[i]; l.intensity = f ? f.power : 0; if (f) { l.position.set(f.p.x, f.p.y, f.p.z); l.color.set(f.colour); l.distance = f.radius; } });

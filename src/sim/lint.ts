@@ -1,10 +1,11 @@
 import type { Level, V3, Zone } from './types.ts';
 import type { GuardianKind } from './guardians/types.ts';
+import { make } from './guardians/index.ts';
 import { World } from './world.ts';
 import { Track } from './movers.ts';
 
 /** Flags a guardian raises besides `awake` and `won`: see docs/GUARDIANS.md. */
-const GUARDIAN_FLAGS: Record<GuardianKind, string[]> = { cerberus: ['fed1', 'fed2'], minotaur: ['bar1', 'bar2', 'bar3'], malebranche: ['betrayed', 'grappled', 'bank'], geryon: ['mounted'], lucifer: ['turned'], emperor: ['mill', 'gales', 'eyes', 'bone', 'healed', 'lift', 'beast', 'jaws', 'wound', 'disarmed', 'descent', 'turn'], nimrod: ['rise', 'hunt', 'flay', 'flayedL', 'flayedR', 'heaven', 'pierce', 'babel', 'horn', 'strap', 'ruin'], minos: ['wake', 'court', 'seam', 'judge', 'grade3', 'grade6', 'weigh', 'coils', 'duel', 'gorge'], charon: ['wake', 'deck', 'rise', 'hull', 'stave', 'halves', 'over', 'keel', 'vex', 'raise', 'lower', 'word', 'quiet', 'quake', 'sleep'], asterion: ['cow', 'maze', 'horns', 'neck', 'fists', 'bout', 'slide', 'taken'] };
+const GUARDIAN_FLAGS: Record<GuardianKind, string[]> = { cerberus: ['fed1', 'fed2'], minotaur: ['bar1', 'bar2', 'bar3'], malebranche: ['betrayed', 'grappled', 'bank'], geryon: ['mounted'], lucifer: ['turned'], emperor: ['mill', 'gales', 'eyes', 'bone', 'healed', 'lift', 'beast', 'jaws', 'wound', 'disarmed', 'descent', 'sphere', 'rise', 'turn'], nimrod: ['rise', 'hunt', 'flay', 'flayedL', 'flayedR', 'heaven', 'pierce', 'babel', 'horn', 'strap', 'ruin'], minos: ['wake', 'court', 'seam', 'judge', 'grade3', 'grade6', 'weigh', 'coils', 'duel', 'gorge'], charon: ['wake', 'deck', 'rise', 'hull', 'stave', 'halves', 'over', 'keel', 'vex', 'raise', 'lower', 'word', 'quiet', 'quake', 'sleep'], worm: ['wake', 'field', 'gulp', 'throat', 'burst', 'chain', 'back', 'earth', 'scoop', 'first', 'leap', 'whirl', 'miss', 'dive', 'ram', 'sinks', 'quiet'], asterion: ['cow', 'maze', 'horns', 'neck', 'fists', 'bout', 'slide', 'taken'] };
 
 /** Mistakes in level data that would otherwise show up as a stuck bot or a silent nothing. Empty means none found. */
 export function lint(l: Level): string[] {
@@ -14,6 +15,7 @@ export function lint(l: Level): string[] {
   const foes = new Set<string>(); for (const e of l.enemies) { if (foes.has(e.id)) say(`enemy id "${e.id}" is used twice`); foes.add(e.id); }
   const switchable = new Set(things.map(o => o.id)), groups = new Set(l.enemies.map(e => e.group)), acts = l.triggers.flatMap(t => t.actions.map(a => ({ t, a })));
   const ends = new Set([...l.triggers, ...l.sieges, ...l.chases].map(o => o.id)); for (const { a } of acts) if (a.do === 'cutscene' || a.do === 'talk') ends.add(a.id); if (l.sent) ends.add(l.sent.id);
+  for (const d of Object.keys(l.doors ?? {})) { if (ends.has(d)) say(`door "${d}" has the name of something else`); ends.add(d); }
   for (const g of l.guardians ?? []) for (const f of ['awake', 'won', ...GUARDIAN_FLAGS[g.kind], ...(g.kind === 'geryon' ? Array.from({ length: Math.floor(g.turns) }, (_, i) => `circle${i + 1}`) : [])]) ends.add(`${g.id}.${f}`);
   const sieged = new Set(l.sieges.map(s => s.group)), ok = (...n: number[]) => n.every(Number.isFinite), zoneOk = (z: Zone) => ok(z.c.x, z.c.y, z.c.z) && z.h.x > 0 && z.h.y > 0 && z.h.z > 0;
 
@@ -48,10 +50,14 @@ export function lint(l: Level): string[] {
   }
   if (!acts.some(({ a }) => a.do === 'next' || a.do === 'ending')) say('has no way out: no next or ending action');
 
-  for (const e of l.enemies) if ((e.breed === 'clasped') !== !!e.pair || e.pair && l.enemies.filter(o => o.pair === e.pair && o.group === e.group).length !== 2) say(`enemy "${e.id}" is one of the Clasped and needs exactly one other`);
+  { const ids = new Set<string>(); /* A foe is looked up by his name, so a second of the same name can never be struck down. */ for (const e of l.enemies) { if (ids.has(e.id)) say(`two enemies are called "${e.id}"`); ids.add(e.id); } }
+  // The Clasped are two, and Myrrha is three (src/sim/breeds/mad.ts). Nobody else has a `pair`.
+  for (const e of l.enemies) { const all = e.breed === 'clasped' ? 2 : e.breed === 'myrrha' ? 3 : 0, n = e.pair ? l.enemies.filter(o => o.breed === e.breed && o.pair === e.pair && o.group === e.group).length : 0; if (n !== all) say(`enemy "${e.id}" ${all ? `is one of ${all} and has ${n ? n - 1 : 'none'} beside it` : 'has a pair, and only the Clasped and Myrrha do'}`); }
 
-  const w = new World(l.solids.map(s => s.off ? { ...s, off: false } : s)), stands = (p: V3, slack: number) => { const g = w.ground(p.x, p.z, p.y + 0.3); return !!g && p.y - g.y < slack; };
+  // What a guardian brings with it is ground from the first tick: the ferryman's deck, and there is no other in the river.
+  const w = new World([...l.solids.map(s => s.off ? { ...s, off: false } : s), ...(l.guardians ?? []).flatMap(g => make(g).solids)]), stands = (p: V3, slack: number) => { const g = w.ground(p.x, p.z, p.y + 0.3); return !!g && p.y - g.y < slack; };
   if (!stands(l.spawn, 3)) say(`spawn ${at(l.spawn)} is not over ground`);
+  for (const [id, d] of Object.entries(l.doors ?? {})) { if (!stands(d.p, 0.3) || w.blocked(d.p.x, d.p.y + 0.35, d.p.z, 0.3, 1.2)) say(`door "${id}" ${at(d.p)} is not on free ground`); if (!(d.i > 0 && d.i < l.route.length)) say(`door "${id}" stands at no point of the route`); }
   // A sleeping enemy may be placed where a boat or lift will carry its deck.
   const decks = l.movers.map(m => { const s = l.solids.find(o => o.id === m.solid); return s && { s, t: new Track(m, s) }; }).filter(x => !!x);
   const aboard = (p: V3) => decks.some(({ s, t }) => { for (let k = 0; k < 3600; k++) { const c = t.at(k / 4); if (Math.abs(c.x - p.x) < Math.hypot(s.h.x, s.h.z) && Math.abs(c.z - p.z) < Math.hypot(s.h.x, s.h.z) && Math.abs(c.y + s.h.y - p.y) < 0.3) return true; } return false; });

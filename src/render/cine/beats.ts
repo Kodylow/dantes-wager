@@ -27,6 +27,8 @@ export interface Beat {
 export interface Blaze { p: V3; wide?: number; deep?: number; yaw?: number; size: number; n?: number; rise?: number; secs: number; /** Metres a second the tongues climb as they are thrown up. */ lift?: number; power?: number }
 /** `wide` metres across. It falls in `rise` seconds. `sign`: metres of the cross that opens in it, if any. */
 export interface Shaft { p: V3; wide: number; high?: number; rise?: number; secs: number; colour?: number; sign?: number }
+/** A glow this long, in seconds, is no fire but a lamp set for one picture: it burns full from the first frame and goes at the cut. Left standing, the lamps of a long talk would outnumber the lights there are, and the newest face stay dark. */
+export const LAMP = 40;
 export interface Glow { p: V3; colour: number; power: number; radius: number; secs: number }
 /** `size`: metres across, roughly, of what it leaves in the air. `up`: thrown upward instead of outward. */
 export interface Burst { p: V3; what: 'dust' | 'sparks' | 'smoke' | 'flash' | 'spray' | 'embers'; size: number; n?: number; up?: boolean; wide?: number; deep?: number; /** What it is made of, for dust, spray and embers. Left out, the level's own. */ tint?: number }

@@ -1,12 +1,12 @@
 import { make } from './types.ts';
 /** Shouldered into the stone and nailed there with its own sword. He turns his back on it, and then does not go. */
 export const nailed = make({
-  dur: 4.8, kill: 3.55, gap: 1.2, wall: 1.1, end: [0, -0.8, 0], on: ['umbra'], room: 1, when: ['wall'],
+  dur: 4.8, kill: 3.49, gap: 1.2, wall: 1.1, end: [0, -0.8, 0], on: ['umbra'], room: 1, when: ['wall'],
   verdict: { says: ['nailed.1'], blow: 4 },
   beats: [
     { at: 0, kind: 'start', ticks: 0 }, { at: 0.3, kind: 'catch', ticks: 4, on: 'foe.RightHand' }, { at: 0.75, kind: 'slam', ticks: 7, slow: [0.5, 0.1], on: 'foe.Chest', way: [0, 0.3, 1] }, { at: 1.05, kind: 'take', ticks: 0, on: 'foe.RightHand' },
     { at: 1.45, kind: 'pierce', ticks: 9, slow: [0.4, 0.14], on: 'foe.Chest', way: [0.2, 0.3, 1] }, { at: 2.12, kind: 'boot', ticks: 7, slow: [0.5, 0.1], on: 'foe.Chest' },
-    { at: 2.7, kind: 'hold', ticks: 0, slow: [0.7, 0.5] }, { at: 3.55, kind: 'cut', ticks: 8, slow: [0.35, 0.22], lost: ['head'], on: 'foe.Neck2', way: [-0.8, 0.6, 0.4] },
+    { at: 2.7, kind: 'hold', ticks: 0, slow: [0.7, 0.5] }, { at: 3.49, kind: 'cut', ticks: 8, slow: [0.35, 0.22], lost: ['head'], on: 'foe.Neck2', way: [-0.8, 0.6, 0.4] },
   ],
   shots: [
     { from: 0, to: 0.66, on: 'stage', eye: [[-2.6, 1.2, 0.5], [-2.5, 1.2, 0.0]], look: [[0, 1.15, -0.8], [0, 1.15, -1.3]], fov: 46, shake: 0.5 },

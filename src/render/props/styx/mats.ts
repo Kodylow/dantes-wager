@@ -35,26 +35,30 @@ export const cityMat = matter(0.62, 0.35, 1.2, 0.35, 1, 0.4); cityMat.fog = fals
   const p = positionWorld, n = mx_fractal_noise_float(p.mul(0.35).add(vec3(0, time.mul(-0.12), 0)), 2, 2, 0.5, 1).mul(0.5).add(0.6), far = smoothstep(25, 130, p.sub(cameraPosition).length());
   hotMat.colorNode = mix(color(0x4a0802), color(0xff5a1c), n.clamp(0, 1)).mul(n.mul(1.5).add(0.25)).mul(far.mul(-0.88).add(1)).add(shock(p));
   const lick = mx_fractal_noise_float(vec3(p.x.mul(0.11), p.y.mul(0.03).sub(time.mul(0.03)), p.z.mul(0.11)), 4, 2.3, 0.6, 1).mul(0.5).add(0.5);
-  const height = smoothstep(30, 6, p.y).mul(0.5).add(smoothstep(46, 100, p.y).mul(0.85)).add(0.1), heat = lick.mul(height).clamp(0, 1);
+  const height = smoothstep(30, 6, p.y).mul(0.5).add(smoothstep(46, 100, p.y).mul(0.2)).add(0.1), heat = lick.mul(height).clamp(0, 1);
   cityMat.emissiveNode = mix(color(0x140304), color(0xd8380f), heat.pow(1.5)).mul(vertexColor().rgb.x.mul(9).add(0.2)).mul(mix(float(0.12), float(0.85), far)).add(shock(p).mul(vertexColor().rgb.x).mul(0.5));
 }
 
-const lights: [number, number, number, number, number][] = [[10, 37.5, -208, 0xff9a4a, 3.2], [14, 37.5, -208, 0xff9a4a, 3.2], [-84 - WEST, 20, -322 - SEA, 0xff3a12, 5], [-45, 14, -268 - SEA, 0xff3a12, 2.2], [40, 30, -320 - SEA, 0xff3a12, 3], [-110, 34, -320 - SEA, 0xff3a12, 3], [-20, 34, -320 - SEA, 0xff3a12, 2.4]];
+const lights: [number, number, number, number, number][] = [[10, 37.5, -208, 0xff9a4a, 1.5], [14, 37.5, -208, 0xff9a4a, 1.5], [-84 - WEST, 20, -322 - SEA, 0xff3a12, 5], [-45, 14, -268 - SEA, 0xff3a12, 2.2], [40, 30, -320 - SEA, 0xff3a12, 3], [-110, 34, -320 - SEA, 0xff3a12, 3], [-20, 34, -320 - SEA, 0xff3a12, 2.4]];
 /** Black water. The long broken reflections are what sells the distance. */
 export const waterMat = new MeshBasicNodeMaterial({ side: DoubleSide });
 {
-  const p = positionWorld, t = time, q = p.xz, wob = mx_noise_vec3(vec3(q.x.mul(0.55), t.mul(0.22), q.y.mul(0.55))).mul(0.055).add(mx_noise_vec3(vec3(q.x.mul(2.3), t.mul(0.5), q.y.mul(2.3))).mul(0.03));
-  const N = vec3(wob.x, 1, wob.z).normalize(), eye = p.sub(cameraPosition).normalize(), r = reflect(eye, N);
-  const scum = smoothstep(0.12, 0.6, mx_fractal_noise_float(vec3(q.x.mul(0.16), t.mul(0.015), q.y.mul(0.1)), 3, 2.1, 0.55, 1)).mul(smoothstep(-0.25, 0.35, mx_noise_float(vec3(q.x.mul(1.9), 7, q.y.mul(1.9)))));
-  // Darker than perse (7.103), with a skin of scum and a grazing breath of cold sky.
-  const graze = pow(eye.dot(N).abs().oneMinus(), 5), base = mix(color(0x050409), color(0x1b1816), scum.mul(0.8)).add(color(0x23222f).mul(graze).mul(scum.mul(-0.6).add(1)));
+  const p = positionWorld, t = time, q = p.xz, away = p.sub(cameraPosition).length();
+  /* Thick water: slow swells, a cross chop, and close to the eye the small creases that break a light into pieces. */
+  const swell = mx_noise_vec3(vec3(q.x.mul(0.42).add(t.mul(0.05)), t.mul(0.2), q.y.mul(0.55))).mul(0.06), chop = mx_noise_vec3(vec3(q.x.mul(1.7).sub(t.mul(0.1)), t.mul(0.42), q.y.mul(2.6))).mul(smoothstep(110, 12, away).mul(0.07).add(0.035)), crease = mx_noise_vec3(vec3(q.x.mul(5.7), t.mul(0.8), q.y.mul(8.3))).mul(smoothstep(34, 4, away).mul(0.075));
+  const field = mx_fractal_noise_float(vec3(q.x.mul(0.16), t.mul(0.015), q.y.mul(0.1)), 3, 2.1, 0.55, 1), curd = mx_noise_float(vec3(q.x.mul(1.9), 7, q.y.mul(1.9))).add(mx_noise_float(vec3(q.x.mul(6.3), 3, q.y.mul(6.3))).mul(0.45)), scum = smoothstep(0.08, 0.5, field).mul(smoothstep(-0.2, 0.22, curd));
+  const wob = swell.add(chop).add(crease).mul(scum.mul(-0.8).add(1)), N = vec3(wob.x, 1, wob.z).normalize(), eye = p.sub(cameraPosition).normalize(), r = reflect(eye, N) as unknown as Node<'vec3'>;
+  // Darker than perse (7.103). It gives back the reek over it, brightest low down, the dark of the cliffs above that, and one cold light.
+  const graze = pow(eye.dot(N).abs().oneMinus().clamp(0, 1), 4), up = r.y.abs(), sky = mix(color(0x4a4752), color(0x0b0a10), smoothstep(0.02, 0.34, up.add(mx_noise_float(vec3(r.x.mul(5), r.z.mul(5), 1)).mul(0.05)))), moon = pow(r.dot(vec3(-0.55, 0.8, 0.2).normalize()).max(0), 60).mul(0.5);
+  const silt = mix(color(0x100f0d), color(0x211e17), curd.mul(0.5).add(0.5)).mul(field.mul(0.5).add(0.8)), clean = vec3(0.0015, 0.0012, 0.0027).add(sky.mul(graze.mul(0.85).add(0.05))).add(color(0x8a88a8).mul(moon)), base = mix(clean, silt, scum.mul(0.85)).add(silt.mul(smoothstep(0.02, 0.1, scum).mul(smoothstep(0.5, 0.1, scum))).mul(0.35));
   let glow: Node<'vec3'> = vec3(0);
   const add = (at: Node<'vec3'>, c: Node<'vec3'>, tight: number, far: number) => {
     const L = at.sub(p), d = L.length(), l = L.div(d), a = vec2(r.x, r.z).normalize().sub(vec2(l.x, l.z).normalize()), dy = r.y.sub(l.y);
-    glow = glow.add(c.mul(exp(a.dot(a).mul(-tight).sub(dy.mul(dy).mul(22)))).mul(exp(d.mul(-1 / far))));
+    glow = glow.add(c.mul(exp(a.dot(a).mul(-tight).sub(dy.mul(dy).mul(26)))).mul(exp(d.mul(-1 / far))));
   };
-  for (const [x, y, z, c, k] of lights) add(vec3(x, y, z), color(c).mul(k), 260, 170);
-  add(dial.lamp, vec3(1, 0.93, 0.78).mul(dial.lampOn).mul(4), 90, 60);
+  for (const [x, y, z, c, k] of lights) add(vec3(x, y, z), color(c).mul(k * 0.7), 170, 150);
+  add(dial.lamp, vec3(1, 0.93, 0.78).mul(dial.lampOn).mul(4), 60, 40);
+  /* However many fires stand in a line, their path on the water stays below them in brightness. */ glow = glow.div(glow.x.max(glow.y).max(glow.z).mul(0.9).add(1));
   waterMat.colorNode = base.add(glow.mul(scum.mul(-0.75).add(1)).mul(smoothstep(-0.2, 0.2, cameraPosition.y)).mul(0.42));
 }
 
@@ -73,6 +77,10 @@ export const wakeMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite
 /** The mire in the drowned hull: thick, slow, and never quite still. */
 export const reekMat = new MeshStandardNodeMaterial({ roughness: 0.4 });
 { const p = positionWorld, n = mx_fractal_noise_float(vec3(p.x.mul(0.8), time.mul(0.07), p.z.mul(0.8)), 4, 2.2, 0.55, 1); reekMat.colorNode = mix(color(0x0b0c08), color(0x3b3a26), smoothstep(-0.25, 0.6, n)); reekMat.roughnessNode = smoothstep(-0.2, 0.5, n).mul(0.25).add(0.62); reekMat.normalNode = normalView.add(mx_noise_vec3(vec3(p.x.mul(1.3), time.mul(0.15), p.z.mul(1.3))).mul(0.35)).normalize(); }
+/** A bubble in it (7.119): a skin of the same mud, thin and pale at the rim, with one cold light on its shoulder. */
+export const bubbleMat = new MeshBasicNodeMaterial();
+{ const n = normalWorld, eye = positionWorld.sub(cameraPosition).normalize(), rim = pow(n.dot(eye).abs().oneMinus().clamp(0, 1), 2.2), glint = pow(reflect(eye, n).dot(vec3(-0.4, 0.88, 0.25).normalize()).max(0), 40);
+  bubbleMat.colorNode = mix(color(0x17170f), color(0x2c2b1e), n.y.clamp(0, 1)).add(color(0x5d5f50).mul(rim).mul(0.55)).add(color(0xaeb8b0).mul(glint).mul(0.6)); }
 /** Boiling water in the gully. */
 export const spillMat = new MeshStandardNodeMaterial({ roughness: 0.62, side: DoubleSide });
 { const u = uv(), n = mx_fractal_noise_float(vec3(u.x.mul(75).sub(time.mul(2.6)), u.y.mul(16), time.mul(0.4)), 4, 2.3, 0.62, 1); spillMat.colorNode = mix(color(0x08070c), color(0x5c5966), smoothstep(0.12, 0.75, n)); spillMat.normalNode = normalView.add(mx_noise_vec3(vec3(u.x.mul(150).sub(time.mul(5)), u.y.mul(20), time)).mul(0.5)).normalize(); }
@@ -80,7 +88,7 @@ export const spillMat = new MeshStandardNodeMaterial({ roughness: 0.62, side: Do
 export const flameMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, fog: false });
 {
   const y = positionGeometry.y, k = y.mul(y), t = time.mul(3.2).add(positionWorld.x.mul(0.7)); flameMat.positionNode = positionLocal.add(vec3(mx_noise_float(vec3(t, y.mul(1.6).sub(t), 1)).mul(k).mul(0.42), 0, mx_noise_float(vec3(4, y.mul(1.6).sub(t), t)).mul(k).mul(0.42)));
-  flameMat.colorNode = mix(color(0xffa648), color(0xe02a04), smoothstep(0, 0.9, y)).mul(mx_noise_float(vec3(t, y.mul(3).sub(t.mul(1.4)), 5)).mul(0.5).add(0.72)); flameMat.opacityNode = smoothstep(1.55, 0.2, y).mul(0.8);
+  flameMat.colorNode = mix(color(0xffa648), color(0xe02a04), smoothstep(0, 0.9, y)).mul(mx_noise_float(vec3(t, y.mul(3).sub(t.mul(1.4)), 5)).mul(0.5).add(0.72)); flameMat.opacityNode = smoothstep(1.55, 0.2, y).mul(0.8).mul(smoothstep(90, 150, positionWorld.sub(cameraPosition).length()));
 }
 /** The glow of the city on the reek above it. */
 export const hazeMat = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: AdditiveBlending });

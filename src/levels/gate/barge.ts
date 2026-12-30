@@ -82,7 +82,7 @@ export function barge(k: Kit, box: Box) {
     { id: 'crew4', after: 'lantern', zone: zone(H.x, H.castle + 1, -377 + D2, 24, 3, 9), actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'crew3' }, ...sail(true), { do: 'objective', text: 'Beat down his deckhand. He will not hear you while it stands' }] },
     { id: 'midriver', after: 'crew4', delay: t[2], actions: [...sail(false)] },
     { id: 'up', cleared: 'crew3', after: 'midriver', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Answer the ferryman' }, { do: 'hint', text: 'He cannot be beaten. He can be answered' }] },
-    { id: 'answer', after: 'up', zone: zone(H.x, H.castle + 1, -378 + D3, 26, 4, 12), interact: 'Answer him', actions: [{ do: 'cutscene', id: 'gate.swoon' }, { do: 'next', level: 'limbo' }] },
+    { id: 'answer', after: 'up', zone: zone(H.x, H.castle + 1, -378 + D3, 26, 4, 12), interact: 'Answer him', actions: [{ do: 'next', level: 'arena-charon' }] },
   ];
   const strikes: Strikes[] = [{ id: 'oar', every: 5, warn: 1.4, radius: 3.4, damage: 16, zone: zone(H.x, H.deck + 1, -350 + D1, 26, 4, 44) }];
   const winds: Wind[] = [{ zone: zone(-62, -38, -351.9 + D2, 17, 14, 8), dir: at(1, 0, 0), strength: 18, period: 6, on: 2.6, phase: 0 }];

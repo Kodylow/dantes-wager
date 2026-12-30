@@ -22,7 +22,7 @@ export class Moment {
   constructor(g: Game) {
     this.g = g; this.strip.width = STRIP.across * STRIP.w; this.strip.height = STRIP.down * STRIP.h;
     const load = g.load.bind(g), event = g.hud.event.bind(g.hud);
-    g.load = async (id, seed = 1, kept: unknown = null) => { await load(id, seed, kept); this.seed = seed; this.began = performance.now(); this.frames = []; this.trail = []; this.events = []; this.shots = 0; };
+    g.load = async (id, seed = 1, ...how) => { await load(id, seed, ...how); this.seed = seed; this.began = performance.now(); this.frames = []; this.trail = []; this.events = []; this.shots = 0; };
     g.hud.event = e => { if (e.t !== 'step') { this.events.push({ tick: g.sim.tick, ...brief(e) }); if (this.events.length > EVENTS) this.events.shift(); } event(e); };
     const note = (what: unknown) => { this.errors.push({ at: new Date().toISOString(), level: g.id, what: String((what as Error)?.stack ?? what).slice(0, 600) }); if (this.errors.length > ERRORS) this.errors.shift(); };
     addEventListener('error', e => note(e.error ?? e.message)); addEventListener('unhandledrejection', e => note(e.reason)); const say = console.error; console.error = (...a: unknown[]) => { note(a.map(x => (x as Error)?.stack ?? x).join(' ')); say(...a); };

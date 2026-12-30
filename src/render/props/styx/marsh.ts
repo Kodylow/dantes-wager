@@ -1,11 +1,13 @@
+import { hoist, rocky, SHORES, WRECKS, wrecked } from './sculpt.ts';
 import { CylinderGeometry, Group, InstancedMesh, LatheGeometry, Mesh, Object3D, PlaneGeometry, PointLight, SphereGeometry, TubeGeometry, CatmullRomCurve3, Vector2, type BufferGeometry, type Material } from 'three/webgpu';
 import level, { SEA } from '../../../levels/styx.ts';
 import { ID, noise, Soup, V } from './build.ts';
-import { reekMat, flameMat, ironMat, mistMat, murkMat, spillMat, stoneMat, waterMat, woodMat } from './mats.ts';
+import { bubbleMat, reekMat, flameMat, ironMat, mistMat, murkMat, spillMat, stoneMat, waterMat, woodMat } from './mats.ts';
 import { Many } from '../../assets/crowd.ts';
 import { GLOOM, MIRE, RAGE } from './souls.ts';
 import { rock } from './world.ts';
 import type { Cue } from './cue.ts';
+import type { FireMark } from '../../elements/index.ts';
 import type { Sim } from '../../../sim/sim.ts';
 
 type Rand = () => number;
@@ -14,7 +16,8 @@ const clearOf = (x: number, z: number) => { let d = 99; for (const s of level.so
 const still = (g: BufferGeometry, m: Material, shadow = true) => { const o = new Mesh(g, m); o.castShadow = o.receiveShadow = shadow; return o; };
 export function many(g: BufferGeometry, m: Material, at: [number, number, number, number, number][], shadow = false) { const o = new InstancedMesh(g, m, at.length), d = new Object3D(); at.forEach(([x, y, z, yaw, s], i) => { d.position.set(x, y, z); d.rotation.y = yaw; d.scale.setScalar(s); d.updateMatrix(); o.setMatrixAt(i, d.matrix); }); o.castShadow = shadow; o.receiveShadow = true; o.computeBoundingSphere(); if (o.boundingSphere) o.boundingSphere.radius += 3; return o; }
 
-export function flame(h: number): Mesh { const p = []; for (let i = 0; i <= 14; i++) { const t = i / 14; p.push(new Vector2((0.25 + 0.75 * Math.sin(Math.min(1, t * 3.4) * Math.PI * 0.5)) * (1 - t) ** 0.85 * 0.46, t * 1.5)); } const m = new Mesh(new LatheGeometry(p, 12), flameMat); m.scale.set(h * 0.42, h / 1.5, h * 0.42); m.renderOrder = 3; return m; }
+/** Near by it is the film of a real flame that all fires here share; far off, beyond the reach of that, a small bright tongue. `unlit`: the place has a lamp of its own for it. */
+export function flame(h: number, unlit = false): Mesh { const p = []; for (let i = 0; i <= 14; i++) { const t = i / 14; p.push(new Vector2((0.25 + 0.75 * Math.sin(Math.min(1, t * 3.4) * Math.PI * 0.5)) * (1 - t) ** 0.85 * 0.46, t * 1.5)); } const m = new Mesh(new LatheGeometry(p, 12), flameMat); m.scale.set(h * 0.42, h / 1.5, h * 0.42); m.renderOrder = 3; const shown = () => { for (let o: Object3D | null = m; o; o = o.parent) if (!o.visible) return 0; return 1; }; m.userData.fire = { size: h * 0.36, unlit, get power() { return shown(); } } satisfies FireMark; return m; }
 
 export function marsh(r: Rand, cue: Cue): Group {
   const g = new Group();
@@ -23,15 +26,13 @@ export function marsh(r: Rand, cue: Cue): Group {
 
   // The malign gray shores (7.108): the wall of the circle above, and the gully the fount has cut in it.
   const cliff = new Soup();
-  rock(cliff, [-62, -2, 63], [66, 118, 92], 3.4, 9, 0x716b78); rock(cliff, [-60, -2, 6], [-12.5, 96, 66], 3, 4.5, 0x78717e); rock(cliff, [13, -2, 10], [64, 88, 66], 3, 4.5, 0x78717e);
-  rock(cliff, [-150, -2, -4], [-56, 84, 80], 5, 12, 0x645f6e); rock(cliff, [60, -2, -2], [170, 92, 80], 5, 12, 0x645f6e);
-  rock(cliff, [-34, -2, -7], [-11, 62, 9], 2.4, 4, 0x78717e); rock(cliff, [15, -2, -9], [38, 55, 12], 2.4, 4, 0x78717e);
+  for (const [lo, hi, cell, bulge] of SHORES) rock(cliff, rocky() ? [lo[0] + 2, lo[1], lo[2] + 2] : lo, rocky() ? [hi[0] - 2, hi[1] - 3, hi[2]] : hi, cell, rocky() ? 0.5 : bulge, rocky() ? 0x2c2a2e : 0x6e6a70);
   g.add(still(cliff.geometry(), stoneMat));
   // The fount boils and pours itself along a gully (7.101–102).
   const path = new CatmullRomCurve3([V(-7.6, 47, 63), V(-7.8, 42.2, 56), V(-7.4, 41.4, 42), V(-6.6, 33, 35), V(-1, 31, 27), V(1.2, 30, 19), V(-1.6, 24, 13), V(-3.4, 22, 6), V(-4.4, 9, -2), V(-4.8, 0.4, -10), V(-5, 0.1, -20)]);
   const spill = still(new TubeGeometry(path, 90, 1.5, 9), spillMat); spill.scale.y = 1; g.add(spill);
 
-  const gully = new PointLight(0xb8b4d8, 620, 75, 1.5); gully.position.set(6, 58, 26); g.add(gully);
+  const gully = new PointLight(0xb9bac4, 420, 75, 1.5); gully.position.set(6, 58, 26); g.add(gully);
 
   // Reeds, stakes and drowned rigging along the road, so the water has a scale.
   const reeds = new Soup(), junk = new Soup();
@@ -40,11 +41,11 @@ export function marsh(r: Rand, cue: Cue): Group {
   // Wrecks nobody will reach: ribs, masts, rags of sail. Placed clear of every leap.
   const wreck = (x: number, z: number, yaw: number, L: number, lean: number) => {
     const c = Math.cos(yaw), s = Math.sin(yaw), at = (l: number, y: number, w: number) => { const X = w + y * lean, Z = l; return V(x + X * c + Z * s, y - 0.6, z - X * s + Z * c); };
-    for (let i = 0; i < 13; i++) for (const sd of [-1, 1]) { const t = i / 12, l = (t - 0.5) * L, w = Math.sin(Math.PI * (0.12 + t * 0.8)) * L * 0.16, h = (3 + Math.abs(t - 0.5) * 5) * (0.5 + r() * 0.6); let p = at(l, -1, sd * w * 0.6); for (let j = 1; j <= 4; j++) { const u = j / 4, q = at(l, h * u, sd * w * (0.6 + 0.5 * Math.sin(u * 2.2))); junk.bar(p, q, 0.2 - u * 0.09, 0.18 - u * 0.09, 0x6d5a4b, 0.8, 5); p = q; } }
-    junk.bar(at(-L / 2, 0.2, 0), at(L / 2 + 2, 3.4, 0), 0.34, 0.16, 0x5f4d40, 0.8, 6);
-    for (const l of [-L * 0.2, L * 0.16]) { const h = L * (0.5 + r() * 0.35), b = at(l, 0, 0), t = at(l + (r() - 0.5) * 3, h, 0), y1 = b.clone().lerp(t, 0.78), a = at(l, h * 0.78, -L * 0.2), e = at(l, h * 0.72, L * 0.2); junk.bar(b, t, 0.26, 0.1, 0x6d5a4b, 0.8, 6); a.x += y1.x - b.x; junk.bar(a, e, 0.1, 0.1, 0x6d5a4b, 0.8, 5); for (let k = 0; k < 6; k++) { const u = k / 6, v0 = a.clone().lerp(e, u), v1 = a.clone().lerp(e, u + 0.15), dr = V((r() - 0.5) * 1.4, -h * (0.15 + r() * 0.35), (r() - 0.5) * 1.4), p = v0.clone().add(dr); junk.tri(v0, v1, p, 0x8d7f70, 0.5); junk.tri(p, v1, v0, 0x8d7f70, 0.5); } junk.bar(t, at(l + L * 0.3, 0.6, L * 0.13), 0.02, 0.02, 0x8d7f70, 0.6, 3); junk.bar(t, at(l + L * 0.3, 0.6, -L * 0.13), 0.02, 0.02, 0x8d7f70, 0.6, 3); }
+    if (!wrecked()) for (let i = 0; i < 13; i++) for (const sd of [-1, 1]) { const t = i / 12, l = (t - 0.5) * L, w = Math.sin(Math.PI * (0.12 + t * 0.8)) * L * 0.16, h = (3 + Math.abs(t - 0.5) * 5) * (0.5 + r() * 0.6); let p = at(l, -1, sd * w * 0.6); for (let j = 1; j <= 4; j++) { const u = j / 4, q = at(l, h * u, sd * w * (0.6 + 0.5 * Math.sin(u * 2.2))); junk.bar(p, q, 0.2 - u * 0.09, 0.18 - u * 0.09, 0x6d5a4b, 0.8, 5); p = q; } }
+    if (!wrecked()) junk.bar(at(-L / 2, 0.2, 0), at(L / 2 + 2, 3.4, 0), 0.34, 0.16, 0x5f4d40, 0.8, 6);
+    for (const l of [-L * 0.2, L * 0.16]) { const h = L * (0.5 + r() * 0.35), b = at(l, 0, 0), t = at(l + (r() - 0.5) * 3, h, 0), y1 = b.clone().lerp(t, 0.78), a = at(l, h * 0.78, -L * 0.2), e = at(l, h * 0.72, L * 0.2); junk.bar(b, t, 0.26, 0.1, 0x6d5a4b, 0.8, 6); a.x += y1.x - b.x; junk.bar(a, e, 0.1, 0.1, 0x6d5a4b, 0.8, 5); if (wrecked()) hoist(a, e); else for (let k = 0; k < 6; k++) { const u = k / 6, v0 = a.clone().lerp(e, u), v1 = a.clone().lerp(e, u + 0.15), dr = V((r() - 0.5) * 1.4, -h * (0.15 + r() * 0.35), (r() - 0.5) * 1.4), p = v0.clone().add(dr); junk.tri(v0, v1, p, 0x8d7f70, 0.5); junk.tri(p, v1, v0, 0x8d7f70, 0.5); } junk.bar(t, at(l + L * 0.3, 0.6, L * 0.13), 0.02, 0.02, 0x8d7f70, 0.6, 3); junk.bar(t, at(l + L * 0.3, 0.6, -L * 0.13), 0.02, 0.02, 0x8d7f70, 0.6, 3); }
   };
-  for (const [x, z, a, L, q] of [[-24, -74, 0.7, 26, 0.2], [90, -74, -0.5, 30, -0.25], [108, -112, 0.9, 24, 0.3], [-20, -132, 2.2, 34, -0.2], [118, -140, 0.3, 30, 0.2], [70, -212, 1.2, 32, -0.3], [-42, -178, 0.2, 28, 0.25], [-60, -226, 1.4, 30, 0.2], [48, -240, 0.6, 26, -0.2], [104, -205, 2, 28, 0.2], [8, -122, 1.1, 18, 0.35], [-16, -282, 0.5, 26, 0.3], [46, -296, 2.4, 32, -0.25], [-34, -322, 1.7, 28, 0.2], [58, -352, 0.9, 30, 0.25]]) wreck(x, z, a, L, q);
+  for (const [x, z, a, L, q] of WRECKS) wreck(x, z, a, L, q);
   // Masts and a broken stern over the hulls we do walk on.
   for (const [x, y, z, h, dx, dz] of [[27, 1.7, -58, 15, -2, 1], [53, 1.7, -155, 12, 2, 0], [60, 6.6, -187.4, 13, -2, -1]]) { const a = V(x, y - 1, z), t = V(x + dx, y + h, z + dz); junk.bar(a, t, 0.24, 0.09, 0x6d5a4b, 0.85, 7); junk.bar(a.clone().lerp(t, 0.72).add(V(-3, 0.3, 0)), a.clone().lerp(t, 0.72).add(V(3, -0.4, 0)), 0.09, 0.07, 0x6d5a4b, 0.8, 5); junk.bar(t, V(x + 4, y, z + 2.4), 0.02, 0.02, 0x8d7f70, 0.7, 3); }
   g.add(still(junk.geometry(), woodMat));
@@ -70,12 +71,12 @@ export function marsh(r: Rand, cue: Cue): Group {
   const at: [number, number, number, number, number][] = []; for (let i = 0; i < 360; i++) { const x = -20 + r() * 130, z = -30 - r() * 370; if (clearOf(x, z) > 0.6 && clearOf(x, z) < 9) at.push([x, 0, z, 0, 0.05 + r() * 0.13]); }
   for (let i = 0; i < 70; i++) at.push([24.6 + r() * 10.8, -5.07, -109 - r() * 21, 0, 0.05 + r() * 0.12]);
   const reek = new Mesh(new PlaneGeometry(12, 25.4).rotateX(-Math.PI / 2), reekMat); reek.position.set(30, -5.07, -119.8); reek.receiveShadow = true; g.add(reek);   // ankle deep, and it keeps what stops
-  const bub = many(new SphereGeometry(1, 9, 5, 0, 6.3, 0, 1.6), waterMat, at), d = new Object3D(); g.add(bub); let turn = 0;
+  const bub = many(new SphereGeometry(1, 12, 6, 0, 6.3, 0, 1.6), bubbleMat, at), d = new Object3D(); g.add(bub); let turn = 0;
   bub.userData.tick = (t: number) => { for (let i = turn; i < at.length; i += 4) { const q = at[i], u = (t * 0.45 + i * 0.37) % 1.6; d.position.set(q[0], u > 1 ? q[1] - 1 : q[1], q[2]); d.scale.setScalar(q[4] * Math.min(1, u * 1.4) + 0.001); d.updateMatrix(); bub.setMatrixAt(i, d.matrix); } turn = (turn + 1) % 4; bub.instanceMatrix.needsUpdate = true; };
 
   // The two flamelets (8.4) in iron cressets.
   const iron = new Soup();
-  for (const x of [8.2, 15.8]) { for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28; iron.bar(V(x + Math.cos(a) * 0.35, 33.9, -210 + Math.sin(a) * 0.3), V(x + Math.cos(a) * 0.6, 36.1, -210 + Math.sin(a) * 0.6), 0.075, 0.06, 0x6b6670, 1, 4); } iron.box(ID, x, 35.4, -210, 0.5, 0.06, 0.4, 0x6b6670, 1); const f = flame(2.7); f.position.set(x, 35.5, -210); g.add(f); }
+  for (const x of [8.2, 15.8]) { for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28; iron.bar(V(x + Math.cos(a) * 0.35, 33.9, -210 + Math.sin(a) * 0.3), V(x + Math.cos(a) * 0.6, 36.1, -210 + Math.sin(a) * 0.6), 0.075, 0.06, 0x6b6670, 1, 4); } iron.box(ID, x, 35.4, -210, 0.5, 0.06, 0.4, 0x6b6670, 1); const f = flame(3.2, true); f.position.set(x, 35.5, -210); g.add(f); }
   g.add(still(iron.geometry(), ironMat));
   const fire = new PointLight(0xff7a34, 130, 60, 1.5); fire.position.set(12, 38.5, -209); g.add(fire); fire.userData.tick = (t: number) => { fire.intensity = 130 + Math.sin(t * 11) * 12 + Math.sin(t * 23.7) * 9; };
   // The drowned king, off the road: a throne on a spire and what is left on it.

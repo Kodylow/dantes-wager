@@ -11,7 +11,8 @@ export type { MoverState } from './movers.ts';
 import { angDiff, clamp, DT, fwd, hdist, exposed, inZone, lerp, rng, turn, v, yawOf } from './math.ts';
 import { T } from './tuning.ts';
 import { WEAPONS } from './arsenal/weapons.ts';
-import { pack, unpack, type Kept } from './keep.ts';
+import { circle } from '../levels/order.ts';
+import { pack, unpack, type Bears, type Kept } from './keep.ts';
 import { Fight, sideOf, type FoeAct, type HeroAct, type Pain } from './combat/fight.ts';
 import { Ice } from './ice.ts';
 import { Horde } from './horde/horde.ts';
@@ -35,7 +36,7 @@ import type { ArmsMove, PowerId, WeaponId } from './arsenal/types.ts';
 import { Boons } from './book/boons.ts';
 
 export interface Player {
-  p: V3; vel: V3; yaw: number; state: PlayerState; t: number; hp: number; ire: number; wrath: number;
+  p: V3; vel: V3; yaw: number; /** Which way is down for him, of length 1: the one place where it is kept. Whoever turns it over turns him over with it. */ down: V3; state: PlayerState; t: number; hp: number; ire: number; wrath: number;
   move: { kind: MoveKind; from: V3; to: V3; dur: number; arc: number; on: Solid | null; /** In her claws: seconds since he cut at her. */ cut?: number; /** How a fall of faith bends: see `falling`. */ bend?: number; by?: V3 } | null;
   climb: { s: Solid; nx: number; nz: number } | null;
   combo: number; attackHit: boolean; assisted: boolean; dive: V3 | null; /** The stream of air ridden, and how far leaned across it: -1 to 1. */ stream: string | null; lean: number; sinceHurt: number; inWind: boolean;
@@ -111,7 +112,7 @@ const asking = (id: PowerId | 'wrath') => id === 'wrath' ? DOOM : POWERS[id];
 
 export class Sim {
   level: Level; world: World; player: Player; enemies: Enemy[]; strikes: Strike[] = [];
-  tick = 0; time = 0; hitstop = 0; objective = ''; hint = ''; done = false; deaths = 0;
+  tick = 0; time = 0; hitstop = 0; objective = ''; hint = ''; done = false; /** Where he has gone, once he is done here. */ going: { level: string; at?: string } | null = null; deaths = 0;
   /** While set, gameplay is frozen until the front end (or bot) calls endCutscene. */
   cutscene: string | null = null;
   fired = new Set<string>(); seenScenes = new Set<string>();
@@ -129,7 +130,7 @@ export class Sim {
   /** Verbs the story has taken. Ask `can(verb)`, which also knows about cold. */
   taken = new Set<Verb>();
   /** Why the player last died, and the id given to an `ending` action. */
-  cause: DeathCause = ''; ending: string | null = null;
+  cause: DeathCause = ''; /** The words of the hazard that killed him, if it has its own. */ words: [string, string] | null = null; ending: string | null = null;
   /** Answers given in scenes, by scene id. Carried from level to level by the game. */
   choices: Record<string, string>;
   /** Beasts won by the right act. See docs/GUARDIANS.md. */
@@ -208,8 +209,19 @@ export class Sim {
     // The level may have been rebuilt since. If there is nothing under his feet, or something about his ears, the save is worth nothing.
     const under = this.world.ground(snap.p.x, snap.p.z, snap.p.y + 0.5); return !!under && under.y > snap.p.y - 3 && !this.world.blocked(snap.p.x, snap.p.y + T.step + 0.1, snap.p.z, 0.2, 1);
   }
+  /** What goes with him out of here. */
+  bears(): Bears { return { grace: this.arsenal.grace.have, weapon: this.player.weapon, forms: { ...this.warrior.forms }, prayers: [...this.calling.prayers] }; }
+  /** This place as he leaves it, wherever his last checkpoint was. Null in the middle of a fight that cannot be kept. */
+  leave(): Kept | null { const { done } = this; this.done = false; this.cp = { p: { ...this.player.p }, yaw: this.player.yaw }; this.snap = this.save(this.cp.p, this.cp.yaw); const k = this.keep(); this.done = done; return k; }
+  /** Comes into a sim just made by a door, or at its beginning, with what he has on him. False if what was kept of the place does not fit it: throw this sim away. */
+  enter(way: { at?: string; held?: unknown; bears?: Bears }): boolean {
+    const door = way.at ? this.level.doors?.[way.at] : undefined, { p, yaw } = door ?? this.cp, b = way.bears; if (way.at && !door || way.held && !door) return false;
+    const was = (way.held ?? pack(this.level, this.snap, { viewed: [], dead: [], slain: 0, grace: this.arsenal.grace.have, weapon: this.player.weapon, guardians: {} })) as Kept, own = this.warrior.forms, forms = { ...own, ...was.forms };
+    for (const w of Object.keys(own) as (keyof typeof own)[]) forms[w] = Math.max(Number(forms[w]) || 0, Number(b?.forms[w]) || 0);
+    this.done = false; this.going = null; return this.resume({ ...was, p: [p.x, p.y + 0.001, p.z], yaw, fired: [...Array.isArray(was.fired) ? was.fired : [], ...way.at ? [way.at] : [], /* how the place begins is behind him */ ...door && !way.held ? this.level.triggers.filter(t => !t.zone && !t.after && !t.cleared && !t.slain && !t.did && !t.chose && !t.interact).map(t => t.id) : []], forms, prayers: [...Array.isArray(was.prayers) ? was.prayers : [], ...b?.prayers ?? []], ...b ? { grace: b.grace, weapon: b.weapon } : {} });
+  }
   private freshPlayer(): Player {
-    return { p: { ...this.cp.p }, vel: v(), yaw: this.cp.yaw, state: 'air', t: 0, hp: T.hp, ire: 20, wrath: 0, move: null, climb: null, combo: 0, attackHit: false, assisted: false, dive: null, stream: null, lean: 0, sinceHurt: 99, inWind: false, air: { hand: false, from: 0, extra: 0, ready: true, dash: 0, leap: true, wall: null, soar: '' }, last: { spent: false, quiet: 0, kills: 0 }, on: null, surface: null, sink: 0, cold: 0, act: null, fin: null, pain: null, lock: null, guard: T.block.most, still: 0, edge: 0, met: null, hand: null, sinceGuard: 99, sinceDodge: 99, plunge: false, sky: null, streak: { n: 0, t: 0, tier: 0, best: this.player?.streak.best ?? 0 }, weapon: this.player?.weapon ?? 'blade', ask: null, lastHit: null };
+    return { p: { ...this.cp.p }, vel: v(), yaw: this.cp.yaw, down: v(0, -1, 0), state: 'air', t: 0, hp: T.hp, ire: 20, wrath: 0, move: null, climb: null, combo: 0, attackHit: false, assisted: false, dive: null, stream: null, lean: 0, sinceHurt: 99, inWind: false, air: { hand: false, from: 0, extra: 0, ready: true, dash: 0, leap: true, wall: null, soar: '' }, last: { spent: false, quiet: 0, kills: 0 }, on: null, surface: null, sink: 0, cold: 0, act: null, fin: null, pain: null, lock: null, guard: T.block.most, still: 0, edge: 0, met: null, hand: null, sinceGuard: 99, sinceDodge: 99, plunge: false, sky: null, streak: { n: 0, t: 0, tier: 0, best: this.player?.streak.best ?? 0 }, weapon: this.player?.weapon ?? 'blade', ask: null, lastHit: null };
   }
   freshEnemy(s: EnemySpawn): Enemy {
     const common = (s.rank ?? (T.common.hp[s.kind] ? this.level.foes : 'elite') ?? 'elite') === 'common', hp = common ? T.common.hp[s.kind] ?? 40 : T.enemy[s.kind].hp;
@@ -385,7 +397,7 @@ export class Sim {
     const f = this.grounded ? this.surfaceAt(P.p) : null; P.surface = f?.kind ?? null;
     // It takes whoever stands still. A blow keeps it from closing, and nobody goes under in the middle of a finisher.
     const busy = P.state === 'attack' || P.state === 'finish';
-    if (busy && f?.kind === 'mire') { /* as deep as he was */ } else if (f?.kind === 'mire' && f.sink !== 0 && Math.hypot(P.vel.x, P.vel.z) < 0.5) { P.sink += DT / (f.sink ?? T.mire.sink); if (P.sink >= 1) { P.sink = 1; return this.kill('mire'); } } else P.sink = Math.max(0, P.sink - DT / T.mire.free);
+    if ((busy || this.breeds.sullens.holds) && f?.kind === 'mire') { /* as deep as he was */ } else if (f?.kind === 'mire' && f.sink !== 0 && Math.hypot(P.vel.x, P.vel.z) < 0.5) { P.sink += DT / (f.sink ?? T.mire.sink); if (P.sink >= 1) { P.sink = 1; return this.kill('mire'); } } else P.sink = Math.max(0, P.sink - DT / T.mire.free);
     const c = this.level.colds.find(z => this.isOn(z.id) && inZone(P.p, z.zone)), was = [this.can('sprint'), this.can('attack'), this.can('assist')];
     if (!c) P.cold = Math.max(0, P.cold - T.cold.fade * DT);
     else if (c.warm.some(w => inZone(P.p, w))) P.cold = Math.max(0, P.cold - T.cold.thaw * DT);
@@ -399,6 +411,7 @@ export class Sim {
     if (m > 1) { mx /= m; mz /= m; }
     // Ice has him: struggling breaks it sooner. Earth has his feet: he can fight, and a dodge tears him free.
     const A = this.arsenal; if (A.held('hero') && P.state !== 'air' && P.state !== 'climb') { if (this.take('dodge') || this.take('attack') || this.take('jump')) A.of('hero').struggle(); P.act = null; P.ask = null; P.vel.x = P.vel.z = 0; if (P.state !== 'ground' && P.state !== 'hurt') this.set('ground'); return this.integrate(); }
+    if (this.breeds.sullens.holds) { if (this.buf.dodge > 0 || this.buf.jump > 0) { this.buf.dodge = this.buf.jump = 0; this.breeds.sullens.torn(); } else { mx = mz = 0; } }
     if (this.buf.dodge > 0 && A.ails.get('hero')?.has('bound')) { this.buf.dodge = 0; A.of('hero').end('bound'); }
     const mag = Math.min(1, m), dx = m > 0.1 ? mx / mag : 0, dz = m > 0.1 ? mz / mag : 0;
     if (inp.sprint && !this.can('sprint')) inp = { ...inp, sprint: false };
@@ -788,7 +801,7 @@ export class Sim {
     if (from) { const d = hdist(from, P.p) || 1, k = h ? 3 + h.push * 2 : 6; P.vel.x = (P.p.x - from.x) / d * k; P.vel.z = (P.p.z - from.z) / d * k; }
     return true;
   }
-  kill(cause: DeathCause) { const P = this.player; if (P.state === 'dead') return; P.hp = 0; P.stream = null; P.lean = 0; this.flight.reset(); P.climb = null; P.move = null; P.dive = null; P.act = null; P.ask = null; P.fin = null; P.lock = null; P.on = null; P.vel = v(); this.cause = cause; this.set('dead'); this.deaths++; this.struggle++; this.at('death'); }
+  kill(cause: DeathCause) { const P = this.player; if (P.state === 'dead') return; this.words = null; P.hp = 0; P.stream = null; P.lean = 0; this.flight.reset(); P.climb = null; P.move = null; P.dive = null; P.act = null; P.ask = null; P.fin = null; P.lock = null; P.on = null; P.vel = v(); this.cause = cause; this.set('dead'); this.deaths++; this.struggle++; this.at('death'); }
   /** The player asks for his last checkpoint: from a corner with no way out, or a fight begun badly. It is a death that nobody counts. The next tick wakes him there. */
   giveUp() { if (this.cutscene || this.done || this.player.state === 'dead') return; const n = this.events.length, { deaths, struggle } = this; this.kill('fall'); this.events.length = n; this.deaths = deaths; this.struggle = struggle; this.player.t = T.again.wait + 1; this.player.still = this.hitstop = 0; /* not even a blow landing holds him */ }
   /** Death undoes everything since the checkpoint, except enemy groups wiped out and cutscenes watched. */
@@ -803,7 +816,7 @@ export class Sim {
       if (this.groupCleared(e.spawn.group) || this.level.horde?.group === e.spawn.group && e.state === 'dead') return e;
       const n = this.freshEnemy(e.spawn); if (e.spawn.dormant && this.woken.has(e.spawn.group)) { n.state = 'chase'; n.seen = 1; } return n; // a group once called is still coming
     });
-    this.breeds.tombs.reset(); this.breeds.rolls.reset(); this.breeds.purses.reset(); this.breeds.rams.reset(); this.breeds.gorge.reset(); this.breeds.tears.reset(); this.breeds.curs.reset();
+    this.breeds.tombs.reset(); this.breeds.rolls.reset(); this.breeds.purses.reset(); this.breeds.rams.reset(); this.breeds.gorge.reset(); this.breeds.tears.reset(); this.breeds.curs.reset(); this.breeds.leads.reset(); this.breeds.clefts.reset(); this.breeds.stings.reset(); this.breeds.sullens.reset(); this.breeds.ruleds.reset();
     this.sieges.forEach((x, i) => { [x.t, x.wave] = s.sieges[i]; x.on = this.isOn(x.id); x.next = 1.5; });
     for (const c of this.chases) { c.on = this.isOn(c.id); if (c.on) this.hunt(c); }
     this.ground.load(s.ground); this.matter.load(s.matter); this.burn(false); this.at('respawn');
@@ -819,21 +832,21 @@ export class Sim {
   // --- level logic ----------------------------------------------------------
   /** Timed hazards: advance phases and, when `bite`, burn. */
   private burn(bite: boolean) {
-    const P = this.player; let dps = 0, by: DeathCause = 'burn'; this.burnBeat -= DT;
+    const P = this.player; let dps = 0, by: DeathCause = 'burn', words: [string, string] | null = null; this.burnBeat -= DT;
     for (const h of this.hazards) {
       const z = h.hazard, on = this.isOn(h.id), all = z.rest + z.warn + z.on, x = (this.clock + z.phase) % all, was = h.phase;
       h.phase = !on || x < z.rest ? 'rest' : x < z.rest + z.warn ? 'warn' : 'on';
       h.left = !on || all === z.on ? Infinity : h.phase === 'rest' ? z.rest - x : h.phase === 'warn' ? z.rest + z.warn - x : all - x;
       if (bite && h.phase !== was) this.emit({ t: 'hazard', p: { ...z.zone.c }, id: h.id, phase: h.phase });
-      if (h.phase === 'on' && exposed(P.p, z) && (!z.ground || this.grounded) && z.dps > dps && (!z.from || this.world.ray(z.from, { x: P.p.x, y: P.p.y + 1.2, z: P.p.z }) >= 1)) { dps = z.dps; by = z.kind === 'gaze' ? 'gaze' : 'burn'; }
+      if (h.phase === 'on' && exposed(P.p, z) && (!z.ground || this.grounded) && z.dps > dps && (!z.from || this.world.ray(z.from, { x: P.p.x, y: P.p.y + 1.2, z: P.p.z }) >= 1)) { dps = z.dps; by = z.kind === 'gaze' ? 'gaze' : 'burn'; words = z.words ?? null; }
     }
     if (bite && (this.bakeBeat -= DT) <= 0) { // What bites the rest as well as him, and bakes the mud they stand in.
       const hot = this.hazards.filter(h => h.phase === 'on' && h.hazard.foes); if (hot.length) { this.bakeBeat = T.bake.every; for (const e of [...this.fight.live()]) { if (e.state === 'held' || e.state === 'vault' || !hot.some(h => exposed(e.p, h.hazard))) continue; const stuck = !!this.surfaceAt(e.p)?.foes; this.fight.smite(e, { dmg: e.spawn.kind === 'brute' ? T.bake.great : T.bake.dmg, poise: T.bake.poise, react: 'flinch', push: 0 }, fwd(e.yaw), 'cast'); if (e.hp > 0) { this.rites.arsenal.cling(e.id, 'fire', T.bake.charge); if (stuck) this.rites.arsenal.of(e.id).feel('earth', 1); } } }
     }
-    if (bite && this.ground.patches.length) { this.ground.step(DT, p => this.windAt(p)); const hot = this.grounded ? this.ground.heat(P.p) : 0; if (hot > dps) { dps = hot; by = 'burn'; } }
+    if (bite && this.ground.patches.length) { this.ground.step(DT, p => this.windAt(p)); const hot = this.grounded ? this.ground.heat(P.p) : 0; if (hot > dps) { dps = hot; by = 'burn'; words = null; } }
     if (!bite || !dps || P.state === 'dead' || P.state === 'dive' || P.state === 'finish' && !this.fight.freed /* he cannot step out of it, and no blow lands on him either */ || P.state === 'dodge' && P.t > T.iFrom && P.t < this.dodgeTo || this.dashing) return;
     P.hp -= dps * this.aid.hurt * DT; P.sinceHurt = 0; if (this.burnBeat <= 0) { this.burnBeat = 0.4; this.at(by === 'gaze' ? 'hurt' : 'burn'); }
-    if (P.hp <= 0) this.kill(by);
+    if (P.hp <= 0) { this.kill(by); this.words = words; }
   }
   /** Sieges and chases. */
   private encounters() {
@@ -947,7 +960,7 @@ export class Sim {
       case 'hurt': this.hurt(a.damage, null, 'script'); break;
       // The front end already knows 'next' to 'end' as the way out.
       case 'ending': this.done = true; this.ending = a.id; this.emit({ t: 'ending', p: { ...P.p }, id: a.id }); this.emit({ t: 'next', p: { ...P.p }, level: 'end' }); break;
-      case 'next': this.done = true; this.emit({ t: 'next', p: { ...P.p }, level: a.level }); break;
+      case 'next': this.done = true; this.going = { level: a.level, ...a.at ? { at: a.at } : {} }; this.emit({ t: 'next', p: { ...P.p }, level: a.level, ...circle(a.level) === circle(this.level.id) ? { on: true } : {} }); break;
     }
   }
   /** Compact fingerprint for replay determinism tests. */

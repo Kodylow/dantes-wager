@@ -5,7 +5,10 @@ import { Sim } from './sim/sim.ts';
 import { T } from './sim/tuning.ts';
 import { angDiff, clamp, DT, lerp } from './sim/math.ts';
 import type { SimEvent, V3 } from './sim/types.ts';
-import { LEVELS, ORDER } from './levels/index.ts';
+import { LEVELS } from './levels/index.ts';
+import { circle, told, PART } from './levels/order.ts';
+import { goesOn } from './bot/through.ts';
+import { arrive, leave, type Way } from './sim/passage.ts';
 import { SCENES } from './story/index.ts';
 import { ASKS } from './render/fx/asks.ts';
 import { Talk } from './render/cine/talk.ts';
@@ -18,7 +21,7 @@ import { Director } from './render/cine/director.ts';
 import { Entrances, type Known, rememberMet } from './render/cine/entrances/index.ts';
 import { GuardianRigs } from './render/guardians/index.ts';
 import type { Level } from './sim/types.ts';
-import { prepare } from './render/assets/index.ts';
+import { prepare, wear, wearing } from './render/assets/index.ts';
 import { Fx } from './render/fx.ts';
 import { Post } from './render/post.ts';
 import { Arms } from './render/arsenal/index.ts';
@@ -80,6 +83,7 @@ class Slow {
 }
 /** How deep and how long time drops as the wrath of God falls: enough to see it, and not so much that what was thrown seems to hang. */
 const SLOWS: Record<DoomKind, Partial<Record<DoomPhase, [number, number]>>> = { wind: { let: [0.42, 0.24] }, fire: { let: [0.4, 0.22] }, water: { let: [0.4, 0.22], burst: [0.35, 0.25] }, earth: { let: [0.4, 0.2], fall: [0.42, 0.2] }, ice: { fall: [0.35, 0.16], burst: [0.2, 0.42] } };
+/** The page's address says what he wears: for tools and trials. */ const DRESSED = typeof location !== 'undefined' && new URLSearchParams(location.search).has('suit');
 /** The book he writes, as it was left. */
 const BOOK = 'inferno.book', shelved = (): string | null => { try { return localStorage.getItem(BOOK); } catch { return null; } };
 /** Owns the loop and joins the systems. Systems never import each other. */
@@ -93,7 +97,12 @@ export class Game {
   /** Given by the page: shows what the canto came to, and goes on from there. Without it the next level opens at once. */ onWritten: ((level: string, was: Record<string, number>, next: string) => void) | null = null;
   /** Cantos whose question has had its one try since he last came into a level. */ readonly tried = new Set<number>();
   private look: Look = (g => ({ get time() { return g.sim.time; }, common: id => !!g.sim.enemies.find(e => e.id === id)?.common, back: id => !!g.sim.enemies.find(e => e.id === id)?.rival }))(this);
-  /** Puts on what he has chosen to wear. */ dress() { if (!this.sim) return; this.sim.boons.wear(this.book.worn); const A = this.sim.warrior.arts; A.clear(); for (const id of this.book.learned) A.add(id); }
+  /** Puts on what he has chosen to wear. */ dress() { if (!this.sim) return; this.sim.boons.wear(this.book.worn); const A = this.sim.warrior.arts; A.clear(); for (const id of this.book.learned) A.add(id); void this.change(); }
+  /** Another suit of armour, in the middle of a level: he is made anew where he stands, and nothing else moves. */
+  private async change() {
+    const id = this.book.dress, me = this.wanted; if (DRESSED || this.opening || id === wearing()) return; await wear(id); if (me !== this.wanted || id !== this.book.dress) return;
+    const old = this.me.root, now = makePlayer(); now.root.position.copy(old.position); now.root.rotation.copy(old.rotation); old.removeFromParent(); this.me = now; this.stage.scene.add(now.root); now.root.traverse(o => o.layers.enable(BY_FIRE)); this.arms.pass(now.root);
+  }
   /** Lines have been written: say so, at the edge of the picture. */ private wrote(l: Won[]) { for (const w of l) this.hud.ink.won(this.book, w); }
   /** Keeps the book. In a slaughter it changes many times a second, so it is not written down oftener than once in one. */
   shelve(dt = 9) { this.dried += dt; if (!this.blot || this.dried < 1) return; this.blot = false; this.dried = 0; try { localStorage.setItem(BOOK, this.book.text()); } catch { /* private mode */ } }
@@ -105,10 +114,11 @@ export class Game {
   resize() { const q = this.post?.quality ?? readQuality(), drawn = this.pace.ratio(innerWidth, innerHeight, devicePixelRatio, q), shown = Post.steady ? this.pace.screen(innerWidth, innerHeight, devicePixelRatio, q) : drawn; this.r.setPixelRatio(shown); if (this.post) this.post.share = drawn / shown; this.r.setSize(innerWidth, innerHeight, false); this.rail.cam.aspect = innerWidth / innerHeight; this.rail.cam.updateProjectionMatrix(); }
   private wanted = 0;
   /** Fetch what the level needs, then build it. The last one asked for wins. Nothing moves meanwhile. */
-  async load(id: string, seed = 1, kept: unknown = null) {
+  async load(id: string, seed = 1, kept: unknown = null, way: Way | null = null) {
     const l = LEVELS[id] ?? LEVELS.gym, me = ++this.wanted; this.opening = true;
+    if (!DRESSED && this.book.dress !== wearing()) await wear(this.book.dress);
     try { await prepare(l, k => this.hud.progress(k)); } catch (e) { console.error('some of the picture could not be fetched', e); }
-    if (me === this.wanted) { this.build(l, seed, kept); if (this.warms) try { await this.warm(); } catch (e) { console.error('the picture could not be readied ahead', e); } if (me === this.wanted) this.opening = false; }
+    if (me === this.wanted) { this.build(l, seed, kept, way); if (this.warms) try { await this.warm(); } catch (e) { console.error('the picture could not be readied ahead', e); } if (me === this.wanted) this.opening = false; }
   }
   /** A level is being fetched or readied: nothing is drawn. */ opening = false;
   /** Whether to ready every shader behind the loading cover. Off for tools that draw in software, where it takes minutes. */
@@ -173,26 +183,27 @@ export class Game {
     try { LAMPS.all = true; this.steady.during(() => this.post.render(s, 0)); } finally { LAMPS.all = false; for (const f of undo.reverse()) f(); }
     return Math.max(1, Math.ceil(load / BUNCH.most));
   }
-  /** Whether the story is written down as it goes. Off for tools and tests. */ saves = false; /** A checkpoint has been passed and is not written down yet. */ private owed = false; /** The level was taken up from a save. */ resumed = false;
+  /** He goes on within the circle: what he has written in it is not yet reckoned up. */ private goes = false;
+  /** Whether the story is written down as it goes. Off for tools and tests. */ saves = false; /** A checkpoint has been passed and is not written down yet. */ private owed = false; /** The level was taken up from a save. */ resumed = false; /** How he came into this place out of another of the same circle, as long as a save has to tell it. */ private way: Way | null = null; /** The circle he is in. */ get circle() { return circle(this.id); }
   /** Writes down where the story stands, if it can be told now: not in the middle of a scene or of some fights. */
-  save() { if (!this.saves || !this.sim || !ORDER.includes(this.id)) return; const kept = this.sim.keep(); if (kept) { writeSave({ level: this.id, kept }); this.owed = false; } }
+  save() { if (!this.saves || !this.sim || !told(this.id)) return; const kept = this.sim.keep(); if (kept) { if (!(this.id in PART)) this.way = null; writeSave({ level: this.id, kept, ...this.way ? { way: this.way } : {} }); this.owed = false; } }
   /** What he has met and killed goes with him from canto to canto, and is written down as it happens. */
   private know() { const k = this.sim.known = new Toll(this.saves ? readKnown() : null); if (this.saves) k.onChange = () => writeKnown(k.keep()); }
-  private build(l: Level, seed: number, kept: unknown = null) {
+  private build(l: Level, seed: number, kept: unknown = null, way: Way | null = null) {
     if (this.sim) { this.director.dispose(); this.arms.dispose(); this.legion?.dispose(); this.men?.dispose(); this.fx.dispose(); FALLEN.now?.dispose(); FALLEN.now = null; this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
-    this.id = l.id; const sim = () => new Sim(l, seed, recall(), rivals()); this.sim = sim(); this.owed = false; this.resumed = !!kept && this.sim.resume(kept); if (kept && !this.resumed) { console.warn('the save no longer fits this level'); this.sim = sim(); } this.know(); this.help = this.want; this.book.open(l.id); this.book.hold(this.sim.warrior.arms); this.tried.clear(); this.stood = standing(this.book, l.id); this.offered = this.book.ready || this.book.apt; this.dress();
+    const on = !!way && circle(l.id) === this.circle && this.goes; this.goes = false; this.id = l.id; this.way = way; const sim = () => new Sim(l, seed, recall(), rivals()); this.sim = sim(); this.owed = false; this.resumed = !!kept && this.sim.resume(kept); if (!this.resumed) { if (kept) console.warn('the save no longer fits this level'); if (kept || way) this.sim = arrive(l, way, sim); } this.know(); this.help = this.want; if (!on) this.book.open(this.circle); this.book.hold(this.sim.warrior.arms); if (!on) { this.tried.clear(); this.stood = standing(this.book, this.circle); } this.offered = this.book.ready || this.book.apt; this.dress();
     this.stage = new Stage(l); this.stage.renderer = this.r;
     if (!this.sim.level.horde) FALLEN.now = new Dolls(this.sim); this.fx = new Fx(this.stage.scene, this.sim, this.r); if (this.fx.elements) this.fx.elements.eye = this.rail.cam;
     this.post = new Post(this.r, this.stage.scene, this.rail.cam); this.resize();
-    this.audio.level(l.id);
+    this.audio.level(this.circle);
     this.guardians = new GuardianRigs(this.stage.scene, this.sim); this.me = makePlayer(); this.stage.scene.add(this.me.root); this.foes.clear(); this.bot = null; this.acc = 0; this.were.clear(); this.slow.stop(); this.hud.seat = id => this.foes.get(id)?.root.position ?? null;
     this.legion = Legion.fits(this.sim) ? new Legion(this.stage.scene, this.sim, !!(this.r.backend as unknown as { device?: unknown }).device || (navigator.hardwareConcurrency ?? 0) > 4) : null;
     this.men = l.rivals ? new RivalRigs(this.stage.scene, this.sim) : null; for (const e of this.sim.enemies) { const g = this.men?.rig(e) ?? this.legion?.rig(e) ?? makeEnemy(e.spawn.kind, e.id, !!e.spawn.guise, e.spawn.breed, this.sim.enemies.filter(o => o.spawn.group === e.spawn.group).indexOf(e)); this.foes.set(e.id, g); this.stage.scene.add(g.root); }
     for (const g of [this.me, ...this.foes.values()]) g.root.traverse(o => o.layers.enable(BY_FIRE));
     this.arms = new Arms(this.stage.scene, this.sim, this.me.root, this.foes);
-    this.director = new Director(this.rail, this.stage.scene, this.sim, { line: l => { this.hud.subtitle(l); if (l) this.audio.line(l.who, l.text); }, veil: k => { this.r.domElement.style.opacity = k < 1 ? k.toFixed(3) : ''; }, ask: s => this.ask(s), over: () => { const id = this.sim.cutscene; if (id && !this.meets?.of(id)) this.wrote(this.book.heard(id)); this.sim.endCutscene(); this.rail.snap(this.sim.player.p, this.sim.player.yaw); }, blaze: (b, age) => this.fx.stage.blaze(b, age), glow: (b, age) => this.fx.stage.glow(b, age), burst: b => this.fx.burstOn(b), noise: n => this.audio.noise(n), hush: () => this.fx.stage.clear() });
+    this.director = new Director(this.rail, this.stage.scene, this.sim, { line: l => { this.hud.subtitle(l); if (l) this.audio.line(l.who, l.text); }, veil: k => { this.r.domElement.style.opacity = k < 1 ? k.toFixed(3) : ''; }, ask: s => this.ask(s), over: () => { const id = this.sim.cutscene; if (id && !this.meets?.of(id)) this.wrote(this.book.heard(id)); this.sim.endCutscene(); this.rail.snap(this.sim.player.p, this.sim.player.yaw); }, blaze: (b, age) => this.fx.stage.blaze(b, age), glow: (b, age) => this.fx.stage.glow(b, age), dim: () => this.fx.stage.dim(), burst: b => this.fx.burstOn(b), noise: n => this.audio.noise(n), hush: () => this.fx.stage.clear() });
     this.meets = new Entrances(this.sim, this.known); this.meets.on = this.hud.cards;
-    this.steady = new Steady(this.r, this.stage.scene); dozing(this.stage.scene); this.rail.snap(this.sim.player.p, this.sim.player.yaw); this.mark(); if (this.saves && !this.resumed && ORDER.includes(l.id)) writeSave({ level: l.id, kept: null });
+    this.steady = new Steady(this.r, this.stage.scene); dozing(this.stage.scene); this.rail.snap(this.sim.player.p, this.sim.player.yaw); this.mark(); if (this.saves && !this.resumed && told(l.id)) writeSave({ level: l.id, kept: null, ...way ? { way } : {} }); if (way) this.resumed = true;
   }
   /** Remember where everyone stands, before a tick moves them. */
   private mark() { const s = this.sim; this.prev.copy(s.player.p as Vector3); this.prevYaw = s.player.yaw; for (const e of s.enemies) { const w = this.were.get(e.id); if (w) { w.x = e.p.x; w.y = e.p.y; w.z = e.p.z; w.yaw = e.yaw; } else this.were.set(e.id, { ...e.p, yaw: e.yaw }); } }
@@ -211,7 +222,7 @@ export class Game {
     else if (e.t === 'rival') this.man(e.phase, e.p);
     else if (e.t === 'respawn') { this.slow.stop(); this.rail.snap(s.player.p, s.player.yaw); this.mark(); }
     else if (e.t === 'checkpoint') { this.owed = true; if (s.time > 1) this.me.pray?.(); } else if (e.t === 'kill') this.me.slew?.(); else if (e.t === 'set') this.book.win(e.id); else if (e.t === 'won') this.book.hold([e.weapon]);
-    else if (e.t === 'next') { const n = e.level; if (this.saves && ORDER.includes(n)) writeSave({ level: n, kept: null }); this.shelve(); queueMicrotask(() => { if (n === 'end') this.onEnd(); else if (this.onWritten && s.level.id in CANTOS) this.onWritten(s.level.id, this.stood, n); else { this.hud.cover(true, 'Descending'); void this.load(n).then(() => this.hud.cover(false)); } }); }
+    else if (e.t === 'next') { const n = e.level, way = leave(s, this.way), here = this.circle; this.goes = !!way; if (this.saves && told(n)) writeSave({ level: n, kept: null, ...way ? { way } : {} }); this.shelve(); queueMicrotask(() => { if (n === 'end') this.onEnd(); else if (!way && this.onWritten && here in CANTOS) this.onWritten(here, this.stood, n); else { this.hud.cover(true, n in PART ? LEVELS[n]!.title : 'Descending'); void this.load(n, 1, null, way).then(() => this.hud.cover(false)); } }); }
   }
   /** One of the men who come back has done something. */
   private man(what: RivalPhase, p: V3) {
@@ -220,7 +231,6 @@ export class Game {
   }
   /** While the title is up and the game is what is seen behind it: he stands and breathes, the fires burn, and nothing happens. */ private vista: Vista | null = null;
   get viewed() { return !!this.vista; } set viewed(on: boolean) { if (on === !!this.vista) return; this.vista = on ? new Vista() : null; }
-  /** The same, from before him, to see what he has on. */ face(on: boolean) { this.vista = on ? new Vista(true) : null; }
   /** From the title into play, with no cut if he was in the picture. */ enter() { if (!this.vista) return; const c = this.rail.cam; this.rail.glide({ p: c.position.clone(), q: c.quaternion.clone(), fov: c.fov }, 1.3); this.vista = null; }
   /** One display frame. */
   frame(dt: number) {
@@ -241,17 +251,17 @@ export class Game {
     }
     if (!s.cutscene && !this.bot && !this.paused) { const m = this.meets.look(); if (m) s.cutscene = m.id; }
     if (this.owed && !this.paused) this.save();
-    const k = clamp(this.acc / DT, 0, 1), p = new Vector3().copy(this.prev).lerp(s.player.p as Vector3, s.cutscene ? 1 : k);
+    const k = clamp(this.acc / DT, 0, 1), p = new Vector3().copy(this.prev).lerp(s.player.p as Vector3, s.cutscene || this.prev.distanceToSquared(s.player.p as Vector3) > 16 ? 1 /* set down elsewhere, he does not fly there */ : k);
     const fin = s.player.fin; if (fin?.far) p.copy(fin.to as Vector3); /* the recording itself walks him */ this.me.root.position.copy(p); this.me.root.rotation.y = s.cutscene ? s.player.yaw : this.prevYaw + angDiff(s.player.yaw, this.prevYaw) * k;
     // A body held at contact stays in the very pose the blow found it in, or left it in.
     const held = this.paused && !this.vista || !s.cutscene && s.hitstop > 0; NOW.tick = s.tick; NOW.on = s.cutscene ? 0 : this.acc; NOW.held = held; NOW.k = s.cutscene ? 1 : k; const him = heroNow(s.player); SUB.t = him.t - s.player.t; if (!this.paused) trail(s.player, dt); this.me.player?.(him, held || s.player.still > 0 ? 0 : run); this.me.root.visible = !film.rolling && this.rail.fade < 0.9;
     foretell(s.fight.omen); FALLEN.now?.update(this.paused && !this.vista ? 0 : run);
     RAMS.clear(); for (const p of s.breeds.rams.all) { RAMS.set(p.a.id, { p, first: true }); RAMS.set(p.b.id, { p, first: false }); }
     HUNGRY.clear(); for (const e of s.enemies) if (e.state !== 'dormant') { const B = s.breeds; if (e.spawn.breed === 'gorged') { const b = B.gorge.of(e), o = b.meal !== null && (b.mode === 'kneel' || b.mode === 'eat') ? (this.foes.get(b.meal) as { doll?: Doll | null } | undefined)?.doll : null; if (o && !this.paused) FALLEN.now?.drag(o, { x: e.p.x - Math.sin(e.yaw) * 0.5, y: e.p.y, z: e.p.z - Math.cos(e.yaw) * 0.5 }, 1.6); HUNGRY.set(e.id, { at: b.ripe !== null ? 'ripe' : b.mode === 'full' ? 'go' : b.mode === 'hunt' ? 'go' : b.mode, t: b.t, far: b.far }); this.foes.get(e.id)!.root.userData.fed = b.done ? 0 : b.had + (b.mode === 'swell' ? Math.min(1, b.t / 0.8) - 1 : 0) + (b.ripe !== null ? 0.7 * (1 - b.ripe) + 0.12 * Math.sin(s.time * 40) : 0); }
-      else if (e.spawn.breed === 'tearer') { const w = B.tears.with(e); HUNGRY.set(e.id, { at: w?.hold ? 'grip' : 'go', t: (w?.t ?? 0) + (w?.b === e ? 0.75 : 0), far: B.tears.gone(e) }); } else if (e.spawn.breed === 'cur') { const g = B.curs.of(e); HUNGRY.set(e.id, { at: g.mode === 'run' ? 'go' : g.mode, t: g.t, far: g.gait }); } }
+      else if (e.spawn.breed === 'tearer') { const w = B.tears.with(e); HUNGRY.set(e.id, { at: w?.hold ? 'grip' : 'go', t: (w?.t ?? 0) + (w?.b === e ? 0.75 : 0), far: B.tears.gone(e) }); } else if (e.spawn.breed === 'cur') { const g = B.curs.of(e); HUNGRY.set(e.id, { at: g.mode === 'run' ? 'go' : g.mode, t: g.t, far: g.gait }); } else if (e.spawn.breed === 'ruled') { const g = B.ruleds.of(e); HUNGRY.set(e.id, { at: g.mode, t: g.t, far: g.far }); } else if (e.spawn.breed === 'sullen') { const g = B.sullens.of(e); HUNGRY.set(e.id, { at: g.mode, t: g.t, far: 0 }); } else if (e.spawn.breed === 'leaden') { const l = B.leads.of(e); if (!l.split) HUNGRY.set(e.id, { at: l.mode === 'up' ? 'go' : l.mode === 'lie' && l.own && l.t < 0.5 ? 'fell' : l.mode, t: l.t, far: l.far }); } else if (e.spawn.breed === 'cloven') { const c = B.clefts.of(e); HUNGRY.set(e.id, { at: c.mode === 'fight' ? 'go' : c.mode, t: c.t, far: c.far }); } else if (e.spawn.breed === 'stung') { const q = B.stings.of(e); HUNGRY.set(e.id, { at: 'go', t: q.t, far: q.far }); } }
     HEAVES.clear(); for (const w of s.breeds.rolls.all) if (w.mode === 'held') HEAVES.set(w.who, w.spin * w.r);
     for (const e of s.enemies) if (s.breeds.purses.grubs(e)) HEAVES.set(e.id, -1); else if (e.spawn.breed === 'squanderer' && e.state !== 'dormant') HEAVES.set(e.id, e.act?.id === 'fling' && e.act.n ? 0 : s.breeds.purses.left(e));
-    for (const e of s.enemies) { const g = this.foes.get(e.id)!; if (e.spawn.breed) g.root.userData.thin = thinOf(s, e); g.root.visible = !film.rolling && e.state !== 'dormant' && !s.breeds.curs.hidden(e) && !(e.state === 'dead' && (e.p.y < s.level.killY - 40 || e.spared ? e.t > 4 : this.fx.buried(e.id))); 
+    for (const e of s.enemies) { const g = this.foes.get(e.id)!; if (e.spawn.breed) g.root.userData.thin = thinOf(s, e); g.root.visible = !film.rolling && e.state !== 'dormant' && !s.breeds.curs.hidden(e) && !s.breeds.sullens.hidden(e) && !(e.state === 'dead' && (e.p.y < s.level.killY - 40 || e.spared ? e.t > 4 : this.fx.buried(e.id))); 
       // Between ticks, unless it has been put somewhere else outright.
       const w = this.were.get(e.id), u = !w || s.cutscene || Math.hypot(e.p.x - w.x, e.p.y - w.y, e.p.z - w.z) > 2 ? 1 : k, a = u < 1 ? w! : e.p; g.root.position.set(lerp(a.x, e.p.x, u), lerp(a.y, e.p.y, u), lerp(a.z, e.p.z, u)); g.root.rotation.y = u < 1 ? w!.yaw + angDiff(e.yaw, w!.yaw) * u : e.yaw;
       const star = this.meets.double(e, film.onScreen); if (star) { g.root.visible = true; g.root.position.set(star.p.x, star.p.y, star.p.z); g.root.rotation.y = star.yaw; }
@@ -275,7 +285,7 @@ export class Game {
     for (const b of ASKS.bursts.splice(0)) this.fx.burstOn(b); for (const n of ASKS.noises.splice(0)) this.audio.noise(n); for (const j of ASKS.jolts.splice(0)) { const far = Math.hypot(j.p.x - p.x, j.p.y - p.y, j.p.z - p.z), k = j.k * Math.max(0, 1 - far / 26); if (k > 0.02 && !s.cutscene) { this.rail.kick(k * 0.7, { x: 0, y: -1, z: 0 }); this.ctl.rumble(k * 0.6 * this.rail.opts.shake); } }
     this.fx.still = this.rail.opts.reducedMotion;
     this.fx.update(s, run, dt); for (const r of this.fx.rang) this.audio.scrape(r);
-    if (this.fx.elements) { this.stage.fires.splice(0, Infinity, ...this.fx.elements.glow); this.post.warp = this.fx.elements.shimmer(this.rail.cam, s); } this.audio.listen(this.rail.yaw, film.rolling ? this.rail.cam.position : undefined);
+    if (this.fx.elements) { this.stage.fires.splice(0, Infinity, ...this.fx.elements.glow); this.stage.kindle(film.centre ?? s.player.p); this.post.warp = this.fx.elements.shimmer(this.rail.cam, s); } this.audio.listen(this.rail.yaw, film.rolling ? this.rail.cam.position : undefined);
     if (!this.paused) this.speak(dt); this.audio.update(s, dt);
     this.hud.update(s, dt); this.hud.ink.update(this.paused ? 0 : dt, s.inCombat || !!s.guardians.active, !!s.cutscene); this.shelve(dt);
     if (!this.offered && (this.book.ready || this.book.apt) && !s.inCombat && !s.cutscene && !this.paused) { this.offered = true; this.hud.tell('You have written enough for a gift or a technique. Both are in the pause menu.', 6); }
@@ -306,7 +316,12 @@ export class Game {
   }
   // --- test hooks ---
   /** Let the bot play, unrendered, until it reaches route point `n`. */
-  ff(n: number) { const s = this.sim; this.bot ??= new Bot(s); while (this.bot.i < n && s.tick < 60 * 1800) { if (s.cutscene) s.endCutscene(); if (s.done) break; for (const e of s.step(this.bot.think())) this.hud.event(e); } this.mark(); this.rail.snap(s.player.p, s.player.yaw); }
-  showShot(id: string, i: number, u = 0.5) { this.sim.cutscene = id; this.director.show(SCENES[id], i, u); }
+  /** For tools: past a guardian's ground to what lies behind it. */ on(b: Bot) { return goesOn(this.sim, b); }
+  ff(n: number) { const s = this.sim; this.bot ??= new Bot(s); while (this.bot.i < n && s.tick < 60 * 1800) { if (s.cutscene) s.endCutscene(); if (s.done && !this.on(this.bot)) break; for (const e of s.step(this.bot.think())) this.hud.event(e); } this.mark(); this.rail.snap(s.player.p, s.player.yaw); }
+  showShot(id: string, i: number, u = 0.5) {
+    // He is left standing where the scene finds him: much of a level is drawn only near him.
+    const S = this.sim, at = S.level.triggers.find(t => t.zone && t.actions.some(a => a.do === 'cutscene' && a.id === id))?.zone?.c; if (at && S.cutscene !== id) { S.player.p = { ...at }; S.player.vel = { x: 0, y: 0, z: 0 }; }
+    S.cutscene = id; this.director.show(SCENES[id], i, u);
+  }
   info() { const i = this.r.info; return { level: this.id, state: this.sim.player.state, p: this.sim.player.p, hp: this.sim.player.hp, objective: this.sim.objective, calls: i.render.drawCalls, tris: i.render.triangles, tick: this.sim.tick }; }
 }

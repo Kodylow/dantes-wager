@@ -1,5 +1,6 @@
 /** Men who come back for him, each with what was done to him the last time. docs/RIVALS.md says why it works the way it does.
  *  The rule this file keeps: a man's record changes only by what Dante and that same man do to each other. Nothing here reads one man's record to write another's. */
+import { circle } from '../../levels/order.ts';
 import type { Blow, Lost, V3 } from '../types.ts';
 import type { Enemy, Sim } from '../sim.ts';
 import type { CastMove, Element, Nature } from '../arsenal/types.ts';
@@ -28,7 +29,7 @@ export const RIVAL = {
   /** Seconds between one being made and the next. */ gap: [16, 34],
 } as const;
 /** What a level asks for. `first`: seconds before the first comes. `back`: seconds until a man just killed may come again. `most`: how many may be abroad at once. */
-export interface RivalSpec { first: number; back: number; most: number; /** Seconds between one of them going and the next coming, whoever he is. With it, none comes while Dante is being let off lightly after dying, nor beside anyone bigger than a man; and no archer comes while another is awake. For levels with a story to tell. */ apart?: number }
+export interface RivalSpec { first: number; back: number; most: number; /** Seconds between one of them going and the next coming, whoever he is. With it, none comes while Dante is being let off lightly after dying, nor beside anyone bigger than a man; and no archer comes while another is awake. For levels with a story to tell. */ apart?: number; /** Groups of the level who are to be met alone: with `apart`, none comes while one of them is awake. */ alone?: string[] }
 /** What a level of the story asks for: one now and then. */
 export const NOW_AND_THEN: RivalSpec = { first: 45, back: 100, most: 2, apart: 60 };
 export type RivalPhase = /** Killed in a way he will not forget, or he has killed Dante: he has a name now. */ 'marked' | /** On his way in. */ 'enter' | /** His feet are on the ground. */ 'stand' | 'foresee' | 'turned' | 'unforeseen' | 'deny' | 'blind' | 'found' | /** Has thrown his own head. */ 'sent' | /** Has caught the arrow that killed him. */ 'caught' | 'through' | 'fell' | 'final' | 'spared' | 'saves' | 'leaves' | 'slew';
@@ -77,13 +78,13 @@ export class Rivals {
     const cut = cutOf(e.lost), brand = this.brandOf(e, move); if (cut === 'whole' && !brand) return;
     // The first of all is the one in the poem. After that, no two alike.
     if (!this.list.some(r => r.kind === 'umbra') ? (cut !== 'head' || brand) && this.kills < 150 : this.list.some(r => r.kind === 'umbra' && r.state === 'abroad' && r.cut === cut && (r.brand === brand || cut !== 'whole'))) return;
-    const r = this.make(); r.cut = cut; r.brand = brand; r.deaths = 1; r.last = move; if (SEEN.has(move)) r.past[move] = 3; r.deeds.push({ at: s.level.id, what: 'slew', cut, brand, move }); this.due.set(r.id, s.time + (this.list.length > 1 ? o.back : o.first)); this.tell(e, r, 'marked');
+    const r = this.make(); r.cut = cut; r.brand = brand; r.deaths = 1; r.last = move; if (SEEN.has(move)) r.past[move] = 3; r.deeds.push({ at: circle(s.level.id), what: 'slew', cut, brand, move }); this.due.set(r.id, s.time + (this.list.length > 1 ? o.back : o.first)); this.tell(e, r, 'marked');
   }
   /** A giant, a dog or an archer. There are few of them, so each that falls to him is remembered, one of a kind at a time. */
   private other(e: Enemy, move: Blow, o: RivalSpec) {
     const s = this.s, kind = e.spawn.kind as Exclude<Kind, 'umbra'>; if (!this.slot(slotOf(kind)) || this.list.some(r => r.kind === kind && r.state === 'abroad')) return; const brand = this.brandOf(e, move), was = cutOf(e.lost), can = BODIES[kind].cuts, had = this.list.filter(r => r.kind === kind).length;
     const cut = can.includes(was) ? was : was === 'armR' && can.includes('armL') ? 'armR' : brand ? 'whole' : can[had % can.length]!; if (cut !== 'whole' && !e.lost.length) e.lost = [...LOSE[cut]];
-    const next = this.next, r = this.make(kind); this.next = next; r.cut = cut; r.brand = brand; r.deaths = 1; r.last = move; if (SEEN.has(move)) r.past[move] = 3; r.deeds.push({ at: s.level.id, what: 'slew', cut, brand, move }); this.due.set(r.id, s.time + o.back); this.tell(e, r, 'marked');
+    const next = this.next, r = this.make(kind); this.next = next; r.cut = cut; r.brand = brand; r.deaths = 1; r.last = move; if (SEEN.has(move)) r.past[move] = 3; r.deeds.push({ at: circle(s.level.id), what: 'slew', cut, brand, move }); this.due.set(r.id, s.time + o.back); this.tell(e, r, 'marked');
   }
   private make(kind: Kind = 'umbra'): Rival {
     const s = this.s, n = this.list.length, dog = kind === 'hound', of = dog ? DOGS.length : NAMES.length, taken = new Set(this.list.filter(r => r.kind === 'hound' === dog).map(r => r.name)); let name = Math.floor(s.rand() * of); while (taken.has(name) && taken.size < of) name = (name + 5) % of;
@@ -95,16 +96,16 @@ export class Rivals {
     const s = this.s, r = B.r; r.deaths++; r.last = move; r.brand = this.brandOf(e, move); if (SEEN.has(move)) B.now[move] = (B.now[move] ?? 0) + 2; this.close(B); const end = r.deaths >= RIVAL.ends;
     // The body he came in had closed. This time something else is taken.
     let cut = cutOf(e.lost); if (cut === 'whole' && !r.brand || cut === B.cut || r.kind !== 'umbra' && !BODIES[r.kind].cuts.includes(cut === 'armR' ? 'armL' : cut)) { const had = new Set([B.cut, ...r.deeds.map(d => d.cut)]), left = (r.kind === 'umbra' ? ['head', 'half', 'armL', 'leg', 'armR'] as Cut[] : BODIES[r.kind].cuts).filter(c => !had.has(c)); cut = left.length ? left[Math.floor(s.rand() * left.length)]! : 'whole'; e.lost = [...LOSE[cut]]; }
-    r.cut = cut; r.deeds.push({ at: s.level.id, what: end ? 'ended' : 'slew', cut, brand: r.brand, move }); if (end) r.state = 'ended'; else this.due.set(r.id, s.time + s.level.rivals!.back * (0.85 + s.rand() * 0.5)); this.tell(e, r, end ? 'final' : 'fell', end ? 'last' : 'fell');
+    r.cut = cut; r.deeds.push({ at: circle(s.level.id), what: end ? 'ended' : 'slew', cut, brand: r.brand, move }); if (end) r.state = 'ended'; else this.due.set(r.id, s.time + s.level.rivals!.back * (0.85 + s.rand() * 0.5)); this.tell(e, r, end ? 'final' : 'fell', end ? 'last' : 'fell');
   }
   /** What he saw in this meeting is now the past. Old habits fade as new ones come. */
   private close(B: Body) { const p = B.r.past; if (Object.keys(B.now).length) for (const k of Object.keys(p)) if (!(p[k] = Math.floor(p[k]! * 0.6))) delete p[k]; for (const [k, n] of Object.entries(B.now)) p[k] = (p[k] ?? 0) + n; B.now = {}; }
   /** Named, and let go. */
-  spared(e: Enemy) { const B = e.rival; if (!B) return; this.close(B); B.r.state = 'spared'; B.r.deeds.push({ at: this.s.level.id, what: 'spared' }); this.tell(e, B.r, 'spared'); }
+  spared(e: Enemy) { const B = e.rival; if (!B) return; this.close(B); B.r.state = 'spared'; B.r.deeds.push({ at: circle(this.s.level.id), what: 'spared' }); this.tell(e, B.r, 'spared'); }
   /** Dante is dead by this hand. */
   slew(by?: string) {
     const s = this.s, o = s.level.rivals, e = s.enemies.find(q => q.id === by); if (!o || !e) return; let r = e.rival?.r; if (!r) { const kind = e.spawn.kind as Kind; if (!KINDS.includes(kind) || !this.slot(slotOf(kind)) || (kind === 'umbra' ? this.list.filter(q => q.state === 'abroad' && q.kind === 'umbra').length > o.most : this.list.some(q => q.kind === kind && q.state === 'abroad'))) return; r = this.make(kind); }
-    r.wins++; r.deeds.push({ at: s.level.id, what: 'slain' }); this.due.set(r.id, s.time + o.first); this.tell(e, r, 'slew', 'slew');
+    r.wins++; r.deeds.push({ at: circle(s.level.id), what: 'slain' }); this.due.set(r.id, s.time + o.first); this.tell(e, r, 'slew', 'slew');
   }
   /** After a death everything begins again but them. */
   reset() { for (const e of this.places) { const B = e.rival; if (!B || B.friend) continue; this.close(B); if (B.r.state === 'abroad') this.due.set(B.r.id, Math.max(this.due.get(B.r.id) ?? 0, this.s.time + 9)); } this.next = Math.max(this.next, this.s.time + 4); }
@@ -122,7 +123,7 @@ export class Rivals {
   /** Someone bigger than a man is up, and has a claim on Dante already. */
   /** Whether someone else is already shooting at him. Two from two sides, with men at his throat, is not a fight he can read. */
   private shotAt() { return this.s.enemies.some(e => e.spawn.kind === 'archer' && e.state !== 'idle' && e.state !== 'dormant' && e.state !== 'dead'); }
-  private claimed() { const o = this.s.level.horde; return !!o?.closed && this.s.horde.on && !(o.until && this.s.fired.has(o.until)) || this.s.enemies.some(e => !MEN.has(e.spawn.kind) && e.state !== 'idle' && e.state !== 'dormant' && e.state !== 'dead'); }
+  private claimed() { const o = this.s.level.horde; return !!o?.closed && this.s.horde.on && !(o.until && this.s.fired.has(o.until)) || this.s.enemies.some(e => (!MEN.has(e.spawn.kind) || this.s.level.rivals?.alone?.includes(e.spawn.group)) && e.state !== 'idle' && e.state !== 'dormant' && e.state !== 'dead'); }
   private come(r: Rival): boolean {
     const s = this.s, R = RIVAL.enter, off = r.kind === 'umbra' ? null : BODIES[r.kind], to = this.ground(off?.near ?? R.near, off?.far ?? R.far, Math.max(0.45, T.enemy[r.kind].r + 0.1)); if (!to) return false; const e = this.body(r); if (!e) return false; r.met++; const P = s.player.p, back = fwd(yawOf(to.x - P.x, to.z - P.z)), M = s.level.horde?.mouths;
     // Whoever was given to the air comes out of it. The rest come over the wall, or from behind the many.
@@ -217,7 +218,7 @@ export class Rivals {
   // --- the one who owes him ------------------------------------------------------------
   /** Dante would die of this. If someone he let go is still in his debt, he does not. */
   saves(): boolean {
-    const s = this.s, P = s.player, r = s.level.rivals && this.list.find(q => q.state === 'spared' && this.slot(slotOf(q.kind, true)) && this.here?.id !== slotOf(q.kind, true)); if (!r) return false; const e = this.body(r, true); if (!e) return false; r.state = 'quit'; r.deeds.push({ at: s.level.id, what: 'saved' }); P.hp = RIVAL.saves.hp;
+    const s = this.s, P = s.player, r = s.level.rivals && this.list.find(q => q.state === 'spared' && this.slot(slotOf(q.kind, true)) && this.here?.id !== slotOf(q.kind, true)); if (!r) return false; const e = this.body(r, true); if (!e) return false; r.state = 'quit'; r.deeds.push({ at: circle(s.level.id), what: 'saved' }); P.hp = RIVAL.saves.hp;
     const f = fwd(s.gaze + 0.9), to = { x: P.p.x + f.x * 1.7, y: P.p.y, z: P.p.z + f.z * 1.7 }, g = s.world.ground(to.x, to.z, P.p.y + T.step, 0.3); if (!g || Math.abs(g.y - P.p.y) > 0.8 || s.world.blocked(to.x, g.y + 0.05, to.z, 0.35, 1.7)) { to.x = P.p.x; to.z = P.p.z; } else to.y = g.y;
     e.p = { x: to.x + f.x * 3, y: to.y + 7, z: to.z + f.z * 3 }; e.yaw = yawOf(f.x, f.z); e.state = 'vault'; e.t = 0.3; e.vault = { from: { ...e.p }, to, arc: 0.2, secs: 0.3 }; s.hitstop = 10; this.tell(e, r, 'saves', 'saves'); return true;
   }

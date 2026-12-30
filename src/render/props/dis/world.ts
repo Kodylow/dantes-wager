@@ -1,16 +1,21 @@
 /** The visible world of Dis. Everything hangs from one hub at the centre of the earth, and the hub makes the half turn. */
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, FogExp2, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, PlaneGeometry, PointLight, Quaternion, SphereGeometry, Vector3, type DirectionalLight, type Material, type Object3D, type Scene } from 'three/webgpu';
+import { Worn } from './emperor.ts';
+import { broken } from './ice.ts';
+import { DEAD, shades, type Laid } from './shades.ts';
+import { DAWN, heavens, purgatory } from './heaven.ts';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Euler, FogExp2, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, PlaneGeometry, PointLight, Quaternion, SphereGeometry, Vector3, type DirectionalLight, type Material, type Object3D, type Scene } from 'three/webgpu';
 import { cameraPosition, color, float, mix, normalize, normalWorld, positionLocal, positionWorld, sin, smoothstep, time, uniform, uv, vec3 } from 'three/tsl';
-import type { Solid, V3 } from '../../../sim/types.ts';
+import type { Mood, Solid, V3 } from '../../../sim/types.ts';
+import { MOOD } from '../../post/grade.ts';
 import type { Sim } from '../../../sim/sim.ts';
 import type { Tick as StageTick } from '../types.ts';
 import { makeFigure } from '../../characters.ts';
 import DIS, { armU, MILL, POSTS, rents, RIFT, SHORE } from '../../../levels/dis.ts';
 import { armAt, beyond, CENTRE, section, TOMB, tombR, trunk } from '../../../levels/dis/shape.ts';
 import { chisel, facet, fbm, join, noise, plate, ridge, sheet, type Block } from './geo.ts';
-import { locks, lucifer, mesh, setRents, soul, type Tick } from './lucifer.ts';
-import { air, carved, deadStuff, clearStuff, CUTS, lakeStuff, rockStuff, type Carved } from './carved.ts';
-import { BackSide, matter, type Matter } from './matter.ts';
+import { locks, lucifer, mesh, setRents } from './lucifer.ts';
+import { air, carved, clearStuff, CUTS, lakeStuff, rockStuff, type Carved } from './carved.ts';
+import { matter, type Matter } from './matter.ts';
 import { mx_noise_float } from '../../noise.ts';
 
 type Rand = () => number;
@@ -54,37 +59,35 @@ function shard(x: number, y: number, z: number, w: number, h: number, r: Rand) {
 // ---- The lake ------------------------------------------------------------------------------------------------------------
 /** Pale light standing in the fog behind him, so that he is first a shape: "far off a mill the wind is turning" (34.6). */
 function backlight() { const g = matter().glow.clone(), q = uv().sub(0.5).length().mul(2); g.colorNode = color(0x86a8b8).mul(smoothstep(1, 0, q).pow(1.6)).mul(0.34); const o = new Mesh(new PlaneGeometry(520, 400), g); o.position.set(0, 80, -120); o.renderOrder = -1; return o; }
-function lake(r: Rand, m: Matter, art: Carved) {
+function lake(r: Rand, m: Matter) {
   const top = lakeStuff(), g = new Group(), holes = (z: number) => CUTS.some(([a, b]) => z > a - 1.6 && z < b + 1.6);
-  for (const [z0, z1] of [[SHORE, 300], [295.6, 262], [247, 240], [207.4, 37]]) { const a = z0 === SHORE ? 0 : 1.6, b = z1 === 37 ? 0 : 1.6; const pane = new Mesh(new PlaneGeometry(89, z0 - z1 - a - b, 1, 1).rotateX(-Math.PI / 2).translate(0, 0.015, (z0 - a + z1 + b) / 2), top); pane.receiveShadow = true; pane.renderOrder = 2; g.add(pane, mesh(new PlaneGeometry(80, z0 - z1 - 7 < 0 ? 0.01 : z0 - z1 - 7).rotateX(-Math.PI / 2).translate(0, -5.2, (z0 + z1) / 2), m.deep, false)); }
+  for (const [z0, z1] of [[SHORE, 300], [295.6, 262], [247, 240], [207.4, 37]]) { const pane = new Mesh(new PlaneGeometry(89, z0 - z1, 1, 1).rotateX(-Math.PI / 2).translate(0, 0.03, (z0 + z1) / 2), top); pane.receiveShadow = true; pane.renderOrder = 2; g.add(pane, mesh(new PlaneGeometry(80, z0 - z1 - 7 < 0 ? 0.01 : z0 - z1 - 7).rotateX(-Math.PI / 2).translate(0, -5.2, (z0 + z1) / 2), m.deep, false)); }
   g.add(backlight()); g.add(mesh(new PlaneGeometry(84, 100).rotateX(-Math.PI / 2).translate(0, -21.6, 252), m.deep, false));
   // The rest of Cocytus, heaved and drifted, with the pit round him cut out of it.
   const far = sheet(150, 34, (u, v) => { const t = u * Math.PI * 2, { a, b } = trunk(0), s = section(a + 9, b + 9, t), q = s + (430 - s) * v ** 1.9, x = Math.cos(t) * q, z = Math.sin(t) * q; return [x, -0.12 + (v < 0.02 ? 0 : Math.max(0, 1.6 * fbm(x * 0.03, 0, z * 0.03) + 3.2 * Math.max(0, ridge(x * 0.021, 5, z * 0.021) - 0.55) * Math.min(1, v * 3)) * Math.min(1, Math.max(0.04, (Math.abs(x) - 128) / 30))), z]; }, { closed: true, keep: (x, _, z) => !(Math.abs(x) < 47 && z > 37 && z < SHORE + 2) });
   const plain = new Mesh(far, top); plain.receiveShadow = true; plain.renderOrder = 2; g.add(plain, mesh(new PlaneGeometry(900, 900).rotateX(-Math.PI / 2).translate(0, -46, 0), m.deep, false));
   // "Some prone are lying, others stand erect, / This with the head, and that one with the soles; / Another, bow-like, face to feet inverts" (34.13-15)
-  const near2: { o: Object3D; z: number }[] = [], pale = deadStuff(), FOLD: [number, number, number][] = [[0.1, 0, 0.12], [0.75, 0.15, 0.12], [0.3, 1.25, 0.12], [0.05, 0.05, 0.02]], Q = new Quaternion(), M = new Matrix4(), S = new Vector3(), P = new Vector3();
-  void art.ready.then(() => art.dead.slice(0, 4).forEach(geo => { for (let z0 = 42; z0 < SHORE - 4; z0 += 58) { const n = 12, im = new InstancedMesh(geo, pale, n); let c = 0; for (let i = 0; i < n; i++) {
-    const z = z0 + r() * Math.min(58, SHORE - 4 - z0), x = (r() - 0.5) * (r() < 0.6 ? 36 : 80); if (holes(z)) continue; Q.setFromAxisAngle(P.set(0, 1, 0), r() * 6.28); const way = r(); if (way < 0.5) Q.multiply(new Quaternion().setFromAxisAngle(P.set(1, 0, 0), (r() < 0.5 ? 1 : -1) * (1.3 + r() * 0.4))); else if (way < 0.75) Q.multiply(new Quaternion().setFromAxisAngle(P.set(1, 0, 0.2).normalize(), Math.PI - 0.3 + r() * 0.6));
-    const s = 1.05 + r() * 0.3, y = way < 0.5 ? -0.42 - r() ** 1.8 * 1.8 : -1.1 * s - r() ** 2 * 1.4; im.setMatrixAt(c++, M.compose(P.set(x, y, z), Q, S.setScalar(s))); } im.count = c; im.computeBoundingSphere(); near2.push({ o: im, z: z0 + 29 }); g.add(im); } }));
-  g.userData.dead = near2;
-  // Those on the spire, where the secret climb ends: near enough to see how they were folded.
-  const near: BufferGeometry[] = []; [[34, 28.7, 167.7, 2, 1.3], [31.2, 27.7, 168.2, 1, 3.4], [36.9, 27.8, 168.6, 3, 2.6]].forEach(([x, y, z, k, w]) => near.push(soul(...FOLD[k], 0.06).clone().scale(1.5, 1.5, 1.5).rotateY(w).translate(x, y, z)));
-  g.add(mesh(join(near), m.shade)); for (const [x, y, z, h] of [[34, 30, 168, 1.7], [31.2, 29, 168.2, 2.1], [36.9, 29.2, 168.6, 2.1]]) { const pane = new Mesh(sheet(14, 10, (u, v) => { const a = u * 6.283, b = (v - 0.5) * Math.PI, q = 1 + 0.22 * noise(Math.cos(a) * 2 + x, v * 4, Math.sin(a) * 2); return [x + Math.cos(a) * Math.cos(b) * 1.5 * q, y + Math.sin(b) * h * q, z - Math.sin(a) * Math.cos(b) * 1.5 * q]; }, { closed: true, flat: true }), m.glass); pane.renderOrder = 3; g.add(pane); }
-  g.add(rift(r, m, art)); return g;
+  const turned = (yaw: number, tip = 0, about = 1) => new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw).multiply(new Quaternion().setFromAxisAngle(new Vector3(about, 0, Math.sqrt(1 - about * about)), tip)), below: { z: number; laid: Laid[] }[] = [];
+  for (let z0 = 42; z0 < SHORE - 4; z0 += 58) { const laid: Laid[] = []; for (let i = 0; i < 48; i++) {
+    const z = z0 + r() * Math.min(58, SHORE - 4 - z0), x = (r() - 0.5) * (r() < 0.6 ? 36 : 80), pose = DEAD[i % 4], way = r(), s = 1.85 + r() * 0.3; if (holes(z)) continue;
+    // Lying a hand's breadth under the face of it, on their feet, or on their heads.
+    const flat = way < 0.5 && pose !== 'bow', turn = flat ? turned(r() * 6.28, (r() < 0.5 ? 1 : -1) * (1.35 + r() * 0.35)) : way < 0.75 ? turned(r() * 6.28, Math.PI - 0.3 + r() * 0.6, 0.98) : turned(r() * 6.28); laid.push({ pose, at: [x, flat ? -0.45 - r() ** 1.8 * 1.8 : -0.62 * s - r() ** 2 * 1.4, z], turn, s }); }
+    below.push({ z: z0 + 29, laid }); }
+  // Those on the spire, where the secret climb ends, near enough to see how they were folded; those who stand in the walls of the rift; and one who kept a hand free.
+  const near: Laid[] = [{ pose: 'bow', at: [34, 29.5, 167.7], turn: turned(1.3), s: 1.7 }, { pose: 'stand', at: [31.2, 29.2, 168.2], turn: turned(0.4, 0.05), s: 2.1 }, { pose: 'plead', at: [36.9, 29.3, 168.6], turn: turned(2.6, Math.PI - 0.12), s: 2.1 }, { pose: 'reach', at: [-36.75, RIFT - 0.03, 250.55], turn: turned(1.75, 0.08), s: 0.95 }];
+  const panes = clearStuff(); for (const [x, y, z, h] of [[34, 30, 168, 1.7], [31.2, 29, 168.2, 2.1], [36.9, 29.2, 168.6, 2.1]]) { const pane = new Mesh(sheet(44, 30, (u, v) => { const a = u * 6.283, b = (v - 0.5) * Math.PI, q = 1 + 0.2 * noise(Math.cos(a) * 2 + x, v * 4, Math.sin(a) * 2) + 0.13 * ridge(Math.cos(a) * 3 + x, v * 3, Math.sin(a) * 3); return [x + Math.cos(a) * Math.cos(b) * 1.5 * q, y + Math.sin(b) * h * q, z - Math.sin(a) * Math.cos(b) * 1.5 * q]; }, { closed: true }), panes); pane.renderOrder = 3; g.add(pane); }
+  g.add(rift(r, near)); const dead = shades(below, near); g.add(dead.root); g.userData.dead = dead.stretches; g.userData.ready = dead.ready; return g;
 }
 /** The rift: the lake cut open, and those who stand in its walls. "Glimmered through like unto straws in glass" (34.12). */
-function rift(r: Rand, m: Matter, art: Carved) {
-  const g = new Group(), souls: BufferGeometry[] = [], ice: BufferGeometry[] = [];
+function rift(r: Rand, near: Laid[]) {
+  const g = new Group(), ice: BufferGeometry[] = [];
   const row: [number, number, number][] = [[-9.4, 249.2, 2], [1.2, 249.4, 1], [2.6, 257.4, 0], [-5.4, 260.2, 0], [12.2, 249.3, 3], [16.4, 258.6, 1], [23.4, 249.2, 0], [-22.6, 248.6, 0],[-16.4, 260.4, 2], [-8.6, 260.6, 1], [5.4, 248.4, 0], [4.6, 260.4, 3], [13.4, 260.6, 2], [15.4, 248.3, 1], [-26.6, 248.4, 3], [-16.8, 248.3, 1]];
   for (const [x, z, k] of row) {
     const h = 1.3 + r() * 0.35, y = RIFT + 1 + r() * 1.7, flip = k === 3 || r() < 0.3, yaw = z < 254 ? r() * 0.8 - 0.4 : Math.PI + r() * 0.8 - 0.4;
-    void art.ready.then(() => { const o = mesh(art.dead[k], m.shade, false); o.rotation.set(flip ? Math.PI : 0, yaw, 0, 'YXZ'); o.scale.setScalar(h); o.position.set(x, y + 0.4, z); g.add(o); });
+    near.push({ pose: DEAD[k], at: [x, y + 0.4, z], turn: new Quaternion().setFromEuler(new Euler(flip ? Math.PI : 0, yaw, 0, 'YXZ')), s: h * 1.35 });
     ice.push(sheet(40, 26, (u, v) => { const a = u * 6.283, c = Math.cos(a), q = 1 + 0.45 * fbm(c * 1.6 + x, v * 3.4, Math.sin(a) * 1.6 + z) + 0.22 * ridge(c * 3 + x, v * 2.2, Math.sin(a) * 3), w = (1.85 - 0.7 * v + 0.9 * (1 - v) ** 7) * q * Math.sqrt(Math.max(0, 1 - v ** 7)); return [x + c * w, RIFT - 0.3 + v * 8.6, z - Math.sin(a) * w * 0.8]; }, { closed: true }));
   }
-  // The one in the secret place, and the hand it kept free.
-  const kept = soul(1.15, 0.1, 0.1, 0.05).clone().scale(1.35, 1.35, 1.35).rotateZ(-0.35).rotateY(0.4).translate(-37.1, RIFT - 2.2, 250.6); souls.push(kept);
-  for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + r(), q = 0.55 + r() * 0.5; ice.push(plate(-36.4 + Math.cos(a) * q, RIFT - 0.15, 250.7 + Math.sin(a) * q, 0.5 + r() * 0.5, 0.18 + r() * 0.3, 0.12, r)); }
-  g.add(mesh(join(souls), m.shade)); const pane = new Mesh(join(ice), clearStuff()); pane.renderOrder = 3; g.add(pane);
+  const pane = new Mesh(join(ice), clearStuff()); pane.renderOrder = 3; g.add(pane);
   return g;
 }
 
@@ -118,16 +121,12 @@ function tomb(m: Matter) {
 function shore(m: Matter, r: Rand) {
   const g = new Group(), heaven = new Group(), X = TOMB.x, Z = TOMB.z, L = TOMB.lip;
   g.add(mesh(sheet(40, 5, (u, v) => { const t = u * Math.PI * 2, q = v === 0 ? 8.5 : 8.7 + v * 5; return [X + Math.cos(t) * q, v === 0 ? L - 1.6 : L + 0.03 + (v < 0.3 ? -0.05 * noise(t * 3, 1, 1) : 0), Z + Math.sin(t) * q]; }, { closed: true, flat: true }), m.sand));
-  const isle = sheet(90, 14, (u, v) => { const t = u * Math.PI * 2, q0 = section(44, 27, t), q = q0 * (0.93 + v * 0.75) + v * 5 * fbm(Math.cos(t) * 3, 0, Math.sin(t) * 3), y = L - 0.35 - 9.5 * v ** 1.3 + (v > 0.05 ? 1.1 * ridge(Math.cos(t) * q * 0.12, 2, Math.sin(t) * q * 0.12) : 0); return [X + 16 + Math.cos(t) * q, y, Z + Math.sin(t) * q]; }, { closed: true, flat: true }); g.add(mesh(isle, m.rock));
-  const sea = new MeshBasicNodeMaterial({ fog: false }); { const p = positionLocal, w = mx_noise_float(vec3(p.x.mul(0.09), p.z.mul(0.035), time.mul(0.22))).add(mx_noise_float(vec3(p.x.mul(0.4), p.z.mul(0.15), time.mul(0.5))).mul(0.5)), far = smoothstep(40, 420, p.xz.length()), east = smoothstep(-0.2, 1, normalize(p).x); sea.colorNode = mix(color(0x04080f), mix(color(0x101c33), color(0x5a4038), east.pow(6)), far).add(color(0x8fa9d8).mul(smoothstep(0.55, 0.95, w)).mul(mix(float(0.1), float(0.35), east))); }
+  const isle = sheet(220, 30, (u, v) => { const t = u * Math.PI * 2, q0 = section(44, 27, t), q = q0 * (0.93 + v * 0.75) + v * 5 * fbm(Math.cos(t) * 3, 0, Math.sin(t) * 3), y = L - 0.35 - 9.5 * v ** 1.3 + (v > 0.05 ? 1.1 * ridge(Math.cos(t) * q * 0.12, 2, Math.sin(t) * q * 0.12) + 0.5 * fbm(Math.cos(t) * q * 0.5, 7, Math.sin(t) * q * 0.5) : 0); return [X + 16 + Math.cos(t) * q, y, Z + Math.sin(t) * q]; }, { closed: true }); g.add(mesh(isle, m.rock));
+  // The tremor of the sea (Purgatorio 1.117), dark to the south and with the first of the day on it eastward.
+  const sea = new MeshBasicNodeMaterial({ fog: false }); { const p = positionLocal, out = p.xz.length(), w = mx_noise_float(vec3(p.x.mul(0.09), p.z.mul(0.09), time.mul(0.22))).add(mx_noise_float(vec3(p.x.mul(0.4), p.z.mul(0.4), time.mul(0.5))).mul(0.5)).add(mx_noise_float(vec3(p.x.mul(1.3), p.z.mul(1.3), time.mul(0.8))).mul(0.3)), far = smoothstep(30, 440, out), east = smoothstep(-0.2, 1, p.normalize().dot(vec3(...DAWN))); sea.colorNode = mix(color(0x03060c), mix(color(0x0b1424), color(0x5a4a58), east.pow(4)), far.mul(w.mul(0.12).add(0.95))).add(color(0x8fa9d8).mul(smoothstep(0.35, 1.1, w)).mul(mix(float(0.05), float(0.3), east)).mul(smoothstep(300, 30, out))).add(color(0x9fb4d0).mul(smoothstep(0.1, 0.5, w.add(smoothstep(74, 58, out).mul(0.9)).sub(0.55))).mul(smoothstep(80, 60, out)).mul(0.16)); }
   g.add(new Mesh(sheet(64, 16, (u, v) => { const t = u * Math.PI * 2, q = 20 + 470 * v ** 1.6; return [Math.cos(t) * q, 0, Math.sin(t) * q]; }, { closed: true }), sea)); g.children[g.children.length - 1].position.set(X + 16, L - 8, Z);
-  const sky = new MeshBasicNodeMaterial({ side: BackSide, fog: false, depthWrite: false }); { const d = normalize(positionLocal), h = d.y, east = smoothstep(-0.3, 1, d.x.mul(0.94).add(d.z.mul(-0.34))), glow = smoothstep(0.42, -0.02, h).mul(smoothstep(-0.1, 0.0, h)).mul(east.pow(2.4)); const milk = smoothstep(0.0, 0.9, mx_noise_float(d.mul(3.1)).add(1).mul(0.5).mul(smoothstep(0.5, 0.0, d.z.mul(0.8).add(d.y.mul(0.25)).add(d.x.mul(0.2)).abs()))); sky.colorNode = mix(color(0x02040c), color(0x10203f), smoothstep(0.8, 0.0, h)).mul(smoothstep(-0.12, 0.0, h)).add(color(0x243656).mul(milk.mul(0.55))).add(color(0x3f6a94).mul(glow.mul(0.42))).add(color(0xd98a5c).mul(smoothstep(0.17, -0.03, h).mul(smoothstep(-0.06, 0.0, h)).mul(east.pow(5)).mul(0.24))); }
-  const dome = new Mesh(new SphereGeometry(495, 40, 24), sky); dome.position.set(X + 16, L - 8, Z); dome.renderOrder = -3; dome.frustumCulled = false; heaven.add(dome);
-  const star = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, blending: 2 }); { const q = uv().sub(0.5).length().mul(2); star.colorNode = color(0xdfe8ff).mul(smoothstep(1, 0, q).pow(3)); }
-  const quad = new PlaneGeometry(1, 1), S = new Vector3(), M = new Matrix4(), Q = new Quaternion(), n = 2300, stars = new InstancedMesh(quad, star, n), F = new Vector3(0, 0, 1), V = new Vector3(); for (let i = 0; i < n; i++) { const four = i < 4, t = r() * 6.283, y = r() ** 0.8; if (four) V.set(0.25 + [0, 0.05, 0.1, 0.055][i], 0.46 + [0, 0.09, 0.01, -0.09][i], -0.82).normalize(); else V.set(Math.cos(t) * Math.sqrt(1 - y * y), y * 0.99 + 0.01, Math.sin(t) * Math.sqrt(1 - y * y)).normalize(); Q.setFromUnitVectors(F, S.copy(V).negate()); stars.setMatrixAt(i, M.compose(V.clone().multiplyScalar(480), Q, S.setScalar(four ? 12 : 1.6 + r() ** 9 * 9))); } stars.position.copy(dome.position); stars.renderOrder = -2; stars.frustumCulled = false; heaven.add(stars);
-  // Purgatory: "the land ... that whilom here emerged", heaved up by his fall (34.121-126).
-  const mount = new MeshBasicNodeMaterial({ fog: false }); { const d = positionLocal; mount.colorNode = mix(color(0x070b16), color(0x1c2a44), smoothstep(0, 175, d.y)).add(color(0x9a5a44).mul(smoothstep(0.1, 1, normalize(d).x).mul(0.18))); }
-  const hill = new Mesh(facet(sheet(64, 26, (u, v) => { const t = u * Math.PI * 2, k = 1 - v, step = Math.floor(v * 8) / 8, q = 118 * (k * 0.72 + (1 - step) * 0.28) * (1 + 0.12 * fbm(Math.cos(t) * 3, v * 5, Math.sin(t) * 3)) * (0.06 + 0.94 * k ** 0.8); return [Math.cos(t) * q, 178 * v ** 0.93, -Math.sin(t) * q]; }, { closed: true })), mount); hill.position.set(X + 400, L - 9, Z - 200); g.add(hill);
+  const { sky, stars, ready } = heavens(); for (const o of [sky, stars]) { o.position.set(X + 16, L - 8, Z); heaven.add(o); }
+  const hill = purgatory(); hill.position.set(X + 400, L - 8.6, Z - 200); hill.rotation.y = Math.atan2(-384, 200); heaven.add(hill); void ready;
   return { land: g, heaven };
 }
 
@@ -177,7 +176,7 @@ const UP = new Vector3(0, 1, 0);
 
 interface Air { fog: number; dens: number; hemi: number; sun: number; lamp: number; tint: number }
 const AIR: Record<string, Air> = {
-  lake: { fog: 0x22313c, dens: 0.0052, hemi: 1.5, sun: 5.4, lamp: 13, tint: 0x9fc4dc },
+  lake: { fog: 0x22313c, dens: 0.0052, hemi: 1.5, sun: 4.6, lamp: 40, tint: 0x9fc4dc },
   rift: { fog: 0x1b3140, dens: 0.017, hemi: 5.2, sun: 3.8, lamp: 22, tint: 0x9fd0e6 },
   pit: { fog: 0x0c151d, dens: 0.011, hemi: 3.4, sun: 2.4, lamp: 72, tint: 0x9fc4dc },
   hollow: { fog: 0x2c3f4b, dens: 0.0058, hemi: 6.12, sun: 4.16, lamp: 82.8, tint: 0xa9c6d8 },
@@ -190,8 +189,8 @@ const airAt = (p: V3, turned: number) => p.z > 200 && p.y < -3 ? 'rift' : p.x > 
 export function world(rand: Rand): Object3D {
   setRents(rents.map(([a, b]) => [armAt(armU(a - 0.004)), armAt(armU(b + 0.004))].map(q => new Vector3(q.p.x, q.p.y, q.p.z)) as [Vector3, Vector3]));
   const m = matter(), root = new Group(), hub = new Group(); hub.position.y = CENTRE; root.add(hub);
-  const him = lucifer(rand), st = stones(rand), upper = new Group(), cave = new Group(), end = new Group();
-  const surface = new Group(), art = carved(c => { him.heads.add(c.head); for (const j of him.jaws) { const q = mesh(c.dead[4], torn, false); q.scale.setScalar(6.4); q.position.y = 1.2; j.add(q); } }), torn = deadStuff(true); const pt = pit(m, rand, art); void art.ready.then(() => art.hung.forEach((o, id) => st.alive.get(id)?.add(o))); const cocytus = lake(rand, m, art); surface.add(cocytus, art.ice, art.rift); pt.ice.add(art.pit); him.below.add(art.flank, art.legs); st.axle.add(art.axle); root.userData.ready = art.ready; upper.add(surface, him.above, art.him, art.far); cave.add(art.cave); const { land: shr, heaven } = shore(m, rand); end.add(tomb(m), art.shaft, shr, heaven); const brook = end.getObjectByName('stream')!;
+  const him = lucifer(), st = stones(rand), upper = new Group(), cave = new Group(), end = new Group();
+  const surface = new Group(), art = carved(() => {}), worn = new Worn(), plates = broken(DIS.solids.filter(inIce), rand); const pt = pit(m, rand, art); void art.ready.then(() => art.hung.forEach((o, id) => st.alive.get(id)?.add(o))); const cocytus = lake(rand, m); surface.add(cocytus, art.ice, art.rift, plates.ice); pt.ice.add(art.pit); him.below.add(art.flank, art.legs); st.axle.add(art.axle); root.userData.ready = Promise.all([art.ready, worn.ready, plates.ready, cocytus.userData.ready]); upper.add(surface, worn.root, plates.arm, art.far); cave.add(art.cave); const { land: shr, heaven } = shore(m, rand); end.add(tomb(m), art.shaft, shr, heaven); const brook = end.getObjectByName('stream')!;
   const farStone = new Group(); farStone.add(st.b, cave, end);
   root.add(st.axle); hub.add(before(st.a), before(upper), before(pt.ice), before(him.below), after(pt.stone), before(pt.chips), after(farStone)); pt.stone.add(art.hollow);
   // The curtain of matted hair that hangs across the way on, in two halves that draw apart while the world rolls.
@@ -201,9 +200,11 @@ export function world(rand: Rand): Object3D {
   const lit = lantern(); root.add(lit.root, lit.light);
   const lamp = new PointLight(0xffffff, 0, 34, 1.6); root.add(lamp);
   const fill = new PointLight(0xb4cddd, 0, 260, 1); root.add(fill);
-  const eyeAt = new Vector3(), P = new Vector3(), last = new Vector3(1e9, 0, 0), tint = new Color(), fog = new Color(), ticks: Tick[] = him.ticks; let turn = 0, sun: DirectionalLight | null = null, hemi: HemisphereLight | null = null, scene: Scene | null = null;
+  const eyeAt = new Vector3(), P = new Vector3(), last = new Vector3(1e9, 0, 0), tint = new Color(), fog = new Color(); let turn = 0, sun: DirectionalLight | null = null, hemi: HemisphereLight | null = null, scene: Scene | null = null;
   const cur = { ...AIR.lake }; const built = new Map(DIS.solids.map(q => [q.id, q.c])); let banks: Object3D | null = null, hell: Object3D[] = [], snow: Object3D[] = []; let wasShown = false;
   // One tick for the whole set.
+  /** What the lens makes of the air (beams, mist, the pull of a depth) follows the place too: thick across the lake, thinner before his faces and under his feet, and clear on the shore, where there is no light yet but the dawn's. */
+  const clear: Record<string, Mood> = { shore: { ...DIS.mood, sky: 0x0b1224, fog: 0x0b1224, fogDensity: 0.0016, sun: 0.25, mist: 0.12 }, high: { ...DIS.mood, fog: 0x1b2833, fogDensity: 0.0016, sun: 0.9, mist: 0.3 }, hollow: { ...DIS.mood, fog: 0x1a2731, fogDensity: 0.0024, sun: 1, mist: 0.5 } }, own = Object.values(clear);
   const probe = new Group(); const tick: StageTick = (time, dt, sim, shown) => {
     if (!scene) { let o: Object3D = root; while (o.parent) o = o.parent; scene = o as Scene; scene.traverse(q => { const l = q as DirectionalLight & HemisphereLight; if (l.isDirectionalLight && !sun) sun = l; if (l.isHemisphereLight && !hemi) hemi = l; }); }
     const q = shown && STAND[shown.id] || sim.player.p; P.set(q.x, q.y, q.z);
@@ -214,7 +215,7 @@ export function world(rand: Rand): Object3D {
     turn = jump || rolling ? want : turn + (want - turn) * (1 - Math.exp(-dt * 5)); if (Math.abs(want - turn) < 0.0005) turn = want;
     hub.rotation.z = Math.PI * turn; for (const { g } of veil) { g.visible = turn < 0.95 && P.y < -60 && P.x < 60; g.scale.z = Math.max(0.03, 1 - turn * 1.05); }
     const c = time % 9.4, spread = (shown?.id === 'dis-behold' ? [0.12 + 0.8 * smooth(0.1, 1, shown.u), 0.95, 0.9, 0.5][shown.shot] : shown ? undefined : rule?.spread) ?? (c < 5.2 ? 0 : c < 7.2 ? (c - 5.2) / 2 : (9.4 - c) / 2.2 * (0.55 + 0.45 * Math.cos((c - 7.2) * 8.5)));
-    for (const t of ticks) t(time, dt, spread); him.gape.forEach((v, i) => { art.mien.jaws[i].value = v; });
+    worn.step(sim, time, dt, spread, shown ? 0 : rule?.wind ?? 0, scene!);
     // Hell's own cliffs, smoke and snow belong to the lake. Under the ice there is nothing to see them by, and past the centre there is no Hell.
     if (!hell.length || !hell[0].parent) { const own = (...at: number[]) => scene!.children.filter(q => !q.frustumCulled && at.includes(q.renderOrder)); hell = own(-10, -8, -6, 50); snow = own(12, 13, 14); const drift = scene!.getObjectByName('el:spindrift'); if (drift) snow.push(drift); if (!hell.some(q => (q as Mesh).material && !((q as Mesh).material as Material).transparent)) console.error('dis: the common cliffs of Hell were not found, so they will stand behind Lucifer; see renderOrder in src/render/sky.ts'); }
     for (const q of hell) q.visible = false; if (banks ??= scene!.getObjectByName('ground') ?? null) banks.visible = P.x > 60 && P.y > TOMB.lip - 8;   // laid for square blocks; what is carved has its own snow and dust
@@ -222,7 +223,7 @@ export function world(rand: Rand): Object3D {
     for (const q of sim.movers) st.alive.get(q.solid)?.position.set(q.c.x - built.get(q.solid)!.x, q.c.y - built.get(q.solid)!.y, q.c.z - built.get(q.solid)!.z);
     pt.chips.rotation.y = time * 0.006; for (const d of cocytus.userData.dead as { o: Object3D; z: number }[]) d.o.visible = Math.abs(d.z - P.z) < 56;
     // Draw only the half of the world that can be seen.
-    const low = P.y < -3 && P.z < 200 || P.x > 60; const inCave = P.x > 60 || turn > 0.5 && P.y > TOMB.foot - 4; upper.visible = turn < 0.5 && P.x < 60 && P.y > -48; surface.visible = P.y > -8 || P.z > 200; const afar = P.z > 200 && (!shown || shown.id === 'dis-mill') || P.z < 200 && P.y < -14; /* from across the lake, or from far down beside him */ for (const q of [...art.head.children, ...art.him.children]) q.visible = q.name === 'hand' || q.name.endsWith('far') === afar; art.rift.visible = P.z < 325 && P.z > 185; pt.ice.visible = !inCave && (P.z < 60 || low); farStone.visible = turn > 0.001 || P.y < -50; end.visible = P.x > 40; brook.visible = P.x > 90; st.b.visible = turn > 0.001; cave.visible = P.x < 100 || P.y < TOMB.foot + 20; him.below.visible = low && P.x < 100; shr.visible = P.x > 60 && P.y > 8; st.axle.visible = low && P.x < 60; pt.stone.visible = low && P.x < 60 && P.y < -40; pt.chips.visible = P.y < -40 && P.x < 60; st.a.visible = P.x < 60;
+    const low = P.y < -3 && P.z < 200 || P.x > 60; const inCave = P.x > 60 || turn > 0.5 && P.y > TOMB.foot - 4; upper.visible = turn < 0.5 && P.x < 60 && P.y > -48; surface.visible = P.y > -8 || P.z > 200; art.rift.visible = P.z < 325 && P.z > 185; pt.ice.visible = !inCave && (P.z < 60 || low); farStone.visible = turn > 0.001 || P.y < -50; end.visible = P.x > 40; brook.visible = P.x > 90; st.b.visible = turn > 0.001; cave.visible = P.x < 100 || P.y < TOMB.foot + 20; him.below.visible = low && P.x < 100; shr.visible = P.x > 60 && P.y > 8; st.axle.visible = low && P.x < 60; pt.stone.visible = low && P.x < 60 && P.y < -40; pt.chips.visible = P.y < -40 && P.x < 60; st.a.visible = P.x < 60;
     const wind = shown ? 0 : rule?.wind ?? 0; air.gale.value = wind; air.run.value = (air.run.value + dt * 24 * wind) % 4000; air.scour.value += ((wind > 0.3 ? 1 : 0) - air.scour.value) * (1 - Math.exp(-dt * (wind > 0.3 ? 1.6 : 0.16))); him2.step(sim, time, dt, wind, jump, !!shown || P.z < 292 || P.y < -4); blown.step(P, dt, wind, turn < 0.5 && P.x < 60 && P.y > -4 && !shown, sim);
     let met = false, hung = false; for (const g of guides) {
       if (shown) { g.visible = false; continue; } const near = g.position.distanceTo(P); if (near < 3.4) g.visible = false;
@@ -231,13 +232,14 @@ export function world(rand: Rand): Object3D {
     }
     const guide1 = him2.root.visible ? him2.root : guides.filter(g => g.visible && (g.position.z > 40 || g.position.y > 20)).sort((a, b) => a.position.distanceTo(P) - b.position.distanceTo(P))[0] ?? null; lit.step(turn < 0.5 && !shown ? guide1 : null, shown?.id === 'dis-behold' && shown.shot === 0 ? { x: -2.2, y: 12.02, z: 187.7 } : null, time, eyeAt);
     wasShown = !!shown;
+    { const here = airAt(P, turn), want = clear[here === 'lake' && P.y > 34 ? 'high' : here] ?? null; if (want !== MOOD.now) { MOOD.now = want; MOOD.moved = true; } }
     const A = AIR[airAt(P, turn)], k = jump ? 1 : 1 - Math.exp(-dt * 1.4); cur.dens += (A.dens - cur.dens) * k; cur.hemi += (A.hemi - cur.hemi) * k; cur.sun += (A.sun - cur.sun) * k; cur.lamp += (A.lamp - cur.lamp) * k; fog.lerp(tint.setHex(A.fog), jump ? 1 : k); lamp.color.lerp(tint.setHex(A.tint), k);
     const f = scene!.fog as FogExp2 | null; if (f && 'density' in f) { f.density = cur.dens; f.color.copy(fog); } if (scene!.background instanceof Color) scene!.background.copy(fog);
     if (sun) sun.intensity = cur.sun; if (hemi) hemi.intensity = cur.hemi; lamp.intensity = cur.lamp; // A second, far light to model him by: high before his faces on the lake, out in the void at the centre.
     const caved = inCave && P.x < 76, low2 = P.y < -45 && P.x < 60; fill.intensity = caved ? 260 : P.x > 98 && P.y < TOMB.lip - 6 ? 60 : P.x > 60 ? 0 : low2 ? 340 : P.y > -4 ? 420 : 0; if (P.x > 98) fill.position.set(TOMB.x + 5, P.y + 9, TOMB.z + 3); else if (caved) fill.position.set(48, TOMB.foot + 46, 62); else if (low2) fill.position.set(26, P.y + 34, 88); else fill.position.set(-52, 96, 92); if (rolling) { const k = Math.sin(Math.PI * turn); fill.intensity *= 1 + 3.2 * k; if (hemi) hemi.intensity *= 1 + 0.5 * k; lamp.intensity *= 1 + 5 * k; }   // lit from far out, brightest when he lies level, so that the whole body reads as it wheels
     lamp.position.set(P.x - 0.8, P.y + 4.2, P.z + 2.6);
   };
-  probe.userData.tick = tick; root.add(probe); return root;
+  probe.userData.tick = tick; lit.root.traverse(o => { const g = (o as Mesh).geometry; if (g) g.addEventListener('dispose', () => { if (own.includes(MOOD.now!)) { MOOD.now = null; MOOD.moved = true; } }); }); root.add(probe); return root;
 }
 /** Slow to start, as a great wheel is, with one catch halfway where he labours. */
 const heave = (u: number) => { const e = u * u * u * (u * (u * 6 - 15) + 10); return Math.max(0, Math.min(1, e + 0.022 * Math.sin(u * Math.PI * 4) * u * (1 - u) * 4)); };

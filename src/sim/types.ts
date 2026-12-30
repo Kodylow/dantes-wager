@@ -74,6 +74,7 @@ export interface Hazard {
   /** Shelters inside `zone`: whoever stands in one is outside the hazard. */
   lee?: Zone[];
   /** It burns whoever else stands in it, not only him. */ foes?: boolean;
+  /** What is told him when it kills him, if the words for its kind do not fit: what happened, and what would have saved him. */ words?: [string, string];
   off?: boolean;
 }
 /** What the floor does to you inside `zone`, while your feet are on it. */
@@ -130,7 +131,7 @@ export type Lost = 'head' | 'armL' | 'armR' | 'legL' | 'legR' | 'half';
 export type Action =
   | { do: 'cutscene'; id: string } /** A scene that is only heard, while he goes on walking. */ | { do: 'talk'; id: string } | { do: 'checkpoint' } | { do: 'objective'; text: string }
   | { do: 'hint'; text: string } | { do: 'spawn'; group: string } | { do: 'strikes'; id: string; on: boolean }
-  | { do: 'next'; level: string } | { do: 'heal' }
+  | { do: 'next'; level: string; /** The door he comes in by: see `Level.doors`. */ at?: string } | { do: 'heal' }
   /** Takes the player off their feet in a long fall to `to`, as a leap of faith does. */
   | { do: 'dive'; to: V3 }
   /** Turns anything with an `id` on or off: solid, mover, hazard, surface, cold, siege or chase. */
@@ -166,6 +167,7 @@ export interface Level {
   /** Here a jump in the air does something: a second leap, a run along or up a wall, and a longer spring up a climb (sim/soar.ts). Only where nothing breaks if he gets 5 m up. */ soar?: boolean;
   solids: Solid[]; props: Prop[]; winds: Wind[]; leaps: Leap[]; strikes: Strikes[]; perils?: Peril[];
   enemies: EnemySpawn[]; triggers: Trigger[]; route: RoutePoint[];
+  /** Where he can come in besides the beginning, out of the ground of a guardian that lies within this circle (levels/order.ts, sim/passage.ts). The door's name is then as a trigger that has fired, for others to come `after`. `i`: the point of the route it stands before. `was`: what a save from before there was this door had in its place. */ doors?: Record<string, { p: V3; yaw: number; i: number; was?: string }>;
   /** Where Dante's hand can take fire, water, ice and stone from. */ springs?: Spring[];
   /** Water that runs, and can be dammed with stones or ice. */ water?: Brook[];
   /** Ice that a fight can break: see sim/ice.ts. */ lake?: LakeSpec;
@@ -212,6 +214,11 @@ export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent
   /** A squanderer's purse: he throws it, it bursts, Dante sends it back, it comes home to him; a hoarder has seen the gold. */ | { t: 'purse'; id: string; as: 'throw' | 'burst' | 'back' | 'home' | 'greed' }
   /** The Gorged: a bite, he swells, he can hold no more, he groans before it, he bursts. `had`: how many are in him. */ | { t: 'gorge'; id: string; as: 'bite' | 'swell' | 'full' | 'groan' | 'burst'; had: number; /** Whom he has just finished. */ meal?: string }
   /** The Tearers: two have each other, one bites, they come apart, a hand meant for Dante has found one of them. */ | { t: 'tear'; id: string; as: 'grip' | 'bite' | 'apart' | 'clawed' }
+  /** The Leaden: a blade rings off him, he goes over, he comes down, the cloak cracks, it is in pieces. */ | { t: 'lead'; id: string; as: 'ring' | 'topple' | 'land' | 'crack' | 'split'; yaw: number }
+  /** The Cloven: he goes his round, is cut on it, is whole. */ | { t: 'cleft'; id: string; as: 'walk' | 'torn' | 'shut' }
+  /** Hornets: they leave him, sting, turn to another, are driven apart. */ | { t: 'swarm'; id: string; as: 'loose' | 'sting' | 'turn' | 'scatter' }
+  /** The Sullen: the mire bubbles, a hand comes up, shuts on his ankle or on nothing, pulls, and is hauled out with its man, who goes down again. */ | { t: 'sullen'; id: string; as: 'stir' | 'reach' | 'seize' | 'miss' | 'pull' | 'haul' | 'sink' }
+  /** The Ruled: up the wall, off it, down on the floor, knocked off it, let go of, pulled up again, and rid of what wore him. */ | { t: 'ruled'; id: string; as: 'climb' | 'loose' | 'land' | 'shaken' | 'limp' | 'jerk' | 'free' }
   /** The Curs: the mire stirs over one, he comes up, goes down, howls. */ | { t: 'cur'; id: string; as: 'stir' | 'rise' | 'dive' | 'howl' }
   /** Two in one piece of ice: a blow falls on the ice, goes in between and cracks it, they part, the ice melts; they go at him; they butt each other. */ | { t: 'ram'; id: string; as: 'ice' | 'crack' | 'part' | 'ram' | 'butt' | 'melt' }
   /** A tomb (`id`: whose, or which Far-seer): he burns away, stirs in his fire, climbs, is beaten back; the lid is pushed, falls shut, or on him; the fire throws Dante up, or is fed with somebody. foreseen: a Far-seer is no longer where the thing was sent. grope: he strikes about him, blind. */ | { t: 'tomb'; id: string; as: 'ash' | 'stir' | 'climb' | 'beaten' | 'push' | 'shut' | 'crush' | 'blast' | 'fed' | 'foreseen' }
@@ -249,7 +256,7 @@ export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent
   | { t: 'streak'; n: number; tier: number; was: number } | { t: 'roar' } /* The many: a side of them rushes in; one leaps; some lose heart. */ | { t: 'surge'; n: number } | { t: 'pounce'; by: string; to: V3; secs: number } | { t: 'rout'; by: string }
   | { t: 'warn'; r: number; dur: number; beast?: true } | { t: 'strike'; r: number; what?: 'fire' | 'weight' | 'shaft' }
   | { t: 'matter'; m: MatterEvent }
-  | { t: 'cutscene' | 'talk'; id: string } | { t: 'objective' | 'hint'; text: string } | { t: 'next'; level: string }
+  | { t: 'cutscene' | 'talk'; id: string } | { t: 'objective' | 'hint'; text: string } | { t: 'next'; level: string; /** The canto goes on there. */ on?: boolean }
   | { t: 'ending'; id: string } | { t: 'verb'; verb: Verb; on: boolean } | { t: 'switch'; id: string; on: boolean }
   | { t: 'hazard'; id: string; phase: HazardPhase } | { t: 'crumble'; id: string; gone: boolean } | { t: 'peril'; id: string; kind: Peril['kind']; phase: 'start' | 'clear' | 'hit' }
   | { t: 'siege'; id: string; phase: 'start' | 'wave' | 'over' } | { t: 'chase'; id: string; phase: 'start' | 'caught' | 'escaped' });

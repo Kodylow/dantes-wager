@@ -35,6 +35,8 @@ Merge the integration branch, then read `docs/MECHANICS.md` (what a level can us
 4. Death now undoes everything since the checkpoint except groups wiped out, scenes watched and what was won from a guardian.
 5. The podcast notes are in `docs/research/ascend-inferno-episodes.md`, in detail through Canto 17.
 
+**A guardian with ground of his own.** Name his level in `PART` (`src/levels/order.ts`) with the circle it lies in, not in `ORDER`. The circle ends one trigger with `{ do: 'next', level: 'arena-worm' }`. The arena ends with `next` to the circle that follows, or back into its own by a door: `{ do: 'next', level: 'gluttony', at: 'beyond' }`, where the level says `k.door('beyond', x, y, z, yaw)` at that point of its route. The door's name then counts as a trigger that has fired, so what lies behind may come `after` it. `src/sim/passage.ts` carries him across. Prove it with `tools/resume.ts` and, in the page, `tools/journey.mjs`.
+
 ## Shared changes that are in
 - **Animated props get the sim and the shot.** `userData.tick` is a `Tick` (`src/render/props/types.ts`): `(time, dt, sim, scene)`. Use `sim.time` for any rhythm the player must read. It stops in pauses and cutscenes, so use `time` for idle motion and for motion inside a scene. `scene` is `{ id, shot, u }` while a cutscene plays, else null. Read the sim, never write to it.
 - **Hidden solids.** `hidden: true` keeps collision and `skin` (for footsteps) and draws nothing, for levels that draw their own merged stone.
@@ -67,9 +69,11 @@ No bot can say it is fun. Do not claim it.
 
 ## The preview
 One version of the preview page may hold 256 MiB and 512 files. Beside it the page has a store of its own for uploaded pictures and films (WebP, JPEG, PNG, MP4, WebM): 1 GiB, 5,000 files, 32 MiB a file. So **pictures need not be shrunk to make room**; models (without their pictures), sound and code are what counts. To build:
-1. Save what the store holds: `list_assets` of the preview, its whole answer in a file (`next` gives further pages; put them all in).
-2. `tools/preview.sh OUT that-file`. It says what the page weighs. Pictures that are not in the store yet stay in the page and are copied to `OUT-to-store/`, a folder for each `upload_asset` call.
-3. Upload those, list again, and run step 2 again, until it says nothing is missing. Then publish.
+1. Take the list of what the store holds. It is kept in the project's files, `graphics-cards/store/held.json`; add the answer of each upload to it (any text with their `opaque_id` and `sha256` does, one after the other). `list_assets` of the preview gives the same, but is long. Never put in what another page's store answered: the ids are that page's own.
+2. `tools/preview.sh OUT that-file`. It says what the page weighs. Only pictures of 128 KB and more go to the store. Those that are not in it yet stay in the page and are copied to `OUT-to-store/`, a folder for each `upload_asset` call.
+3. Upload those, add the answers to the list, and run step 2 again, until it says nothing is missing. Then publish.
+
+To publish, or to go back to an older build: `node tools/publish-steps.mjs LIVE NEXT CALLS` takes the folder of the build that is live and the one to put there, and lays out what each call of `publish_files` sends and removes (`CALLS/calls.json`), index.html last. So keep the folder of every build you publish, as a tar: loose pictures do not always come back unchanged from the project's files.
 
 Uploading changes nothing for a page somebody has open. **Never delete anything from the store**: an older page may still ask for it. If a picture does not arrive the page asks three times more, then shows a small copy it carries itself, and names it in the console and in `__lost`. `STORE=folder LOSE=0.3 node tools/journey.mjs OUT` plays such a build and loses a third of what it asks for. Replit (`npm run play`) and development do not use the store. How it works: `tools/store.mjs`.
 
