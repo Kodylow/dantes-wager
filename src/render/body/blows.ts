@@ -1,4 +1,5 @@
 import type { Act, Take } from './takes.ts';
+import { PIERCE_ACTS } from './pierces.ts';
 
 /** Seconds of `hero/combo` at which each cut passes through what it cuts, and between them the moments at which the follow-through of one has become the wind-up of the next. */
 const L1 = 1.0, L2 = 1.51, L5 = 3.29, B1 = 1.27, B2 = 1.85;
@@ -58,6 +59,7 @@ export const BLOW_ACTS: Record<string, Act> = {
   'hero/airring3': { takes: [{ ...chain([[0, 0.89], [0.18, 1.08], [0.34, 1.29], [0.42, 1.42], [0.62, 1.54]], 0.08), loose: true, legs: [[0, -0.12, -0.6, -0.1, 0.12, -0.8, 0.24], [0.18, -0.24, -0.56, -0.14, 0.24, -0.6, 0.2], [0.34, -0.28, -0.62, 0.22, 0.26, -0.52, -0.2], [0.62, -0.12, -0.8, 0.22, 0.12, -0.62, -0.1]] }] },
   'hero/aircrash': { takes: [{ ...chain([[0, 3.2], [0.13, 3.42], [0.25, 3.6], [0.36, 3.68], [0.62, 3.95]], 0.09), loose: true, legs: [[0, -0.12, -0.6, -0.1, 0.12, -0.7, 0.1], [0.13, -0.16, -0.48, 0.5, 0.16, -0.4, 0.54], [0.25, -0.16, -0.52, -0.32, 0.16, -0.6, -0.1], [0.62, -0.14, -0.6, -0.22, 0.14, -0.72, 0]] }],
     /* The leap of the recording is taken out again: up there it is the game that carries him. */ go: [[0, 0, 0, -0.46], [0.03, 0, 0, -0.78], [0.06, 0, 0, -1.01], [0.09, 0, 0, -1.07], [0.12, 0, 0, -1.04], [0.15, 0, 0, -0.87], [0.18, 0, 0, -0.55], [0.21, 0, 0, -0.27], [0.24, 0, 0, 0.12], [0.27, 0, 0, 0.21], [0.4, 0, 0, 0.23], [0.62, 0, 0, 0.17]] },
+  ...PIERCE_ACTS,
   'hero/peel': { takes: [chain([[0, 0], [0.46, 0.46], [0.74, 0.74], [1.1, 1.1]], 0.13, '/peel')] },
   'hero/noose': { takes: [chain([[0, 0], [0.39, 0.39], [0.68, 0.68], [1.05, 1.05]], 0.13, '/noose')] },
   'hero/hook': { takes: [chain([[0, 0], [0.25, 0.25], [0.6, 0.6], [0.95, 0.95]], 0.12, '/hook')] },

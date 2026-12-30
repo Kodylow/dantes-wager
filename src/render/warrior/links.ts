@@ -23,9 +23,9 @@ export function collar() {
   for (let i = -3; i <= 3; i++) { spike(i * 0.56, R - H, 0.06, -1); if (i % 3 === 0) spike(i * 0.56, R + H, 0.11, 1); }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(v), 3)); g.computeVertexNormals(); return ring = g;
 }
-/** The rest of it, wound three times round his left forearm. */
-export function bracer() {
+/** The rest of it, wound three times round his left forearm, from below the elbow towards `hand`, which is where the wrist is as the forearm sees it. */
+export function bracer(hand: Vector3) {
   const g = new Group(), turns = 3, n = 34, m = new InstancedMesh(link(), IRON(), n), A = new Matrix4(), T = new Vector3(), U = new Vector3(), W = new Vector3(), q = new Quaternion(), s = new Vector3(0.82, 0.82, 0.82), p = new Vector3(), B = new Matrix4();
   for (let i = 0; i < n; i++) { const a = i / n * turns * 2 * Math.PI, r = 0.062 - i / n * 0.012; p.set(Math.cos(a) * r, Math.sin(a) * r, 0); T.set(-Math.sin(a), Math.cos(a), 0.18).normalize(); U.set(Math.cos(a), Math.sin(a), 0); W.crossVectors(T, U).normalize(); if (i % 2) B.makeBasis(U, W, T); else B.makeBasis(W, U.clone().negate(), T); q.setFromRotationMatrix(B); p.z = i / n * 0.15; A.compose(p, q, s); m.setMatrixAt(i, A); }
-  m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); g.name = 'bracer'; return g;
+  m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); g.name = 'bracer'; const l = hand.length(); g.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), hand.clone().divideScalar(l || 1)); g.position.copy(hand).multiplyScalar(Math.max(0, (l - 0.15) * 0.55) / (l || 1)); return g;
 }

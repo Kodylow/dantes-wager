@@ -24,14 +24,14 @@ export const ARMS = {
   hook: { dur: 0.95, hits: [hit(0.24, 0.27, 'thrust', 0, 0, 'flinch', 0, 0, -1, 0)], go: { from: 0, to: 0.1, m: 0 }, warp: 0, light: 0.56, heavy: 0.6, guard: 0.46, lets: true, then: { light: 'ring3', heavy: 'mill' } },
 
   /** Thrusts: narrow, far, and each keeps its distance. */
-  pierce1: { dur: 0.7, hits: [hit(0.2, 0.27, 'thrust', 14, 12, 'flinch', 0.7, 5, 3.4, 0.32)], go: { from: 0.05, to: 0.2, m: 0.7 }, warp: 1.6, light: 0.38, heavy: 0.38, guard: 0.28, then: { light: 'pierce2', heavy: 'haft' } },
-  pierce2: { dur: 0.82, hits: [hit(0.18, 0.24, 'thrust', 11, 10, 'flinch', 0.3, 4, 3.4, 0.32), hit(0.38, 0.45, 'thrust', 15, 14, 'flinch', 1, 6, 3.6, 0.32)], go: { from: 0.05, to: 0.38, m: 1.1 }, warp: 1.6, light: 0.58, heavy: 0.58, guard: 0.48, then: { heavy: 'vault' } },
-  /** The butt comes up under his chin with the whole shaft behind it. Held, the shaft is set in the ground and Dante goes up after him. */
-  vault: { dur: 0.95, hits: [hit(0.26, 0.34, 'up', 18, 30, 'launch', 0.3, 8, 2.9, 0.6)], go: { from: 0.05, to: 0.26, m: 0.7 }, warp: 2, light: 0.48, heavy: 0.5, guard: 0.44, then: { light: 'pierce1', heavy: 'pelian' } },
+  pierce1: { dur: 0.7, hits: [hit(0.2, 0.27, 'thrust', 14, 12, 'flinch', 0.7, 5, 3.4, 0.32)], go: { from: 0.05, to: 0.2, m: 0.7 }, warp: 1.6, keep: 1.15, light: 0.38, heavy: 0.38, guard: 0.28, then: { light: 'pierce2', heavy: 'haft' } },
+  pierce2: { dur: 0.82, hits: [hit(0.18, 0.24, 'thrust', 11, 10, 'flinch', 0.3, 4, 3.4, 0.32), hit(0.38, 0.45, 'thrust', 15, 14, 'flinch', 1, 6, 3.6, 0.32)], go: { from: 0.05, to: 0.38, m: 1.1 }, warp: 1.6, keep: 1.15, light: 0.58, heavy: 0.58, guard: 0.48, then: { heavy: 'vault' } },
+  /** From the floor up through him with both hands, and he goes up on it. Held, Dante goes up after him. */
+  vault: { dur: 0.95, hits: [hit(0.26, 0.34, 'up', 18, 30, 'launch', 0.3, 8, 2.9, 0.6)], go: { from: 0.05, to: 0.26, m: 0.7 }, warp: 2, keep: 0.7, light: 0.48, heavy: 0.5, guard: 0.44, then: { light: 'pierce1', heavy: 'pelian' } },
   /** The whole weight behind the point. This is the blow that wounds, and the blow that heals. */
-  pelian: { dur: 1.15, hits: [hit(0.46, 0.56, 'thrust', 36, 40, 'stagger', 1.8, 11, 4.2, 0.3)], go: { from: 0.28, to: 0.5, m: 1.8 }, warp: 2.4, light: 0.78, heavy: 0.8, guard: 0.68, wound: 28 },
-  /** Thrust, heavy: the butt, for those who have got inside the point. */
-  haft: { dur: 0.86, hits: [hit(0.24, 0.34, 'round', 12, 36, 'stagger', 2.4, 7, 2.4, 1.7)], go: { from: 0.1, to: 0.26, m: 0.2 }, warp: 0.6, light: 0.54, heavy: 0.5, guard: 0.44, then: { light: 'pierce1', heavy: 'pelian' } },
+  pelian: { dur: 1.15, hits: [hit(0.46, 0.56, 'thrust', 36, 40, 'stagger', 1.8, 11, 4.2, 0.3)], go: { from: 0.28, to: 0.5, m: 1.8 }, warp: 2.4, keep: 1.6, light: 0.78, heavy: 0.8, guard: 0.68, wound: 28 },
+  /** Thrust, heavy: once round with the whole length of it, for those who have come in past the point. */
+  haft: { dur: 0.86, hits: [hit(0.24, 0.34, 'round', 12, 36, 'stagger', 2.4, 7, 2.4, 1.7)], go: { from: 0.1, to: 0.26, m: 0.2 }, warp: 0.6, keep: 0.85, light: 0.54, heavy: 0.5, guard: 0.44, then: { light: 'pierce1', heavy: 'pelian' } },
   /** Thrown, along the line that meets the most of them. */
   hurl: { dur: 0.8, hits: [hit(0.28, 0.31, 'thrust', 0, 0, 'flinch', 0, 0, -1, 0)], go: { from: 0.1, to: 0.3, m: 0.5 }, warp: 0, light: 0.46, heavy: 0.46, guard: 0.4, lets: true, wound: 28 },
   /** Called home: an open hand. What it wounded on the way out it can heal on the way back. */
