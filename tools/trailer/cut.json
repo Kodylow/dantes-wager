@@ -1,0 +1,1151 @@
+{
+ "about": "\"One fall\", the trailer of Dante's Wager, as a list of shots. Times are in beats of 0.6 s (100 a minute, four to the bar). A shot is replaced by changing its file and `from`; nothing else moves. `weak` says what is still wrong with it. `sound` lays the film's own sound under it, in dB, from <film>.wav, made without music.",
+ "beat": 0.6,
+ "size": [
+  1920,
+  1080
+ ],
+ "picture": [
+  1920,
+  804
+ ],
+ "fps": 30,
+ "levels": {
+  "music": 0,
+  "effects": -7,
+  "voice": -2,
+  "duck": -5,
+  "duck_effects": -9,
+  "master": 2,
+  "fight": 2.5
+ },
+ "fight": [
+  "charon",
+  "hush",
+  "hand",
+  "nothing"
+ ],
+ "shots": [
+  {
+   "id": "ink",
+   "beats": 3
+  },
+  {
+   "id": "feet",
+   "beats": 3,
+   "film": "w-steps",
+   "from": 1.8,
+   "fade": 0.6
+  },
+  {
+   "id": "drop",
+   "beats": 3,
+   "film": "m-leap-of-faith",
+   "from": 0.35
+  },
+  {
+   "id": "wood",
+   "beats": 5,
+   "film": "w-steps",
+   "from": 3.65
+  },
+  {
+   "id": "fight",
+   "beats": 8,
+   "film": "g-five",
+   "from": 4.9
+  },
+  {
+   "id": "chase",
+   "beats": 5,
+   "film": "w-chase",
+   "from": 11.7
+  },
+  {
+   "id": "wolf",
+   "beats": 3,
+   "film": "w-chase",
+   "from": 19.0
+  },
+  {
+   "id": "roar",
+   "beats": 5,
+   "film": "w-chase",
+   "from": 25.2
+  },
+  {
+   "id": "gate",
+   "beats": 10,
+   "film": "gate-run",
+   "from": 1.0,
+   "y": 0.0
+  },
+  {
+   "id": "shaft",
+   "beats": 2,
+   "film": "gate-run",
+   "from": 7.0,
+   "y": 0.0
+  },
+  {
+   "id": "fall",
+   "beats": 4,
+   "film": "m-glide",
+   "from": 2.4
+  },
+  {
+   "id": "charon",
+   "beats": 3,
+   "film": "b-charon-rises",
+   "from": 0.45,
+   "y": 0.0
+  },
+  {
+   "id": "ship",
+   "beats": 4,
+   "film": "b-charon-hand",
+   "from": 4.25
+  },
+  {
+   "id": "cherub",
+   "beats": 5,
+   "film": "cherub",
+   "from": 0.1
+  },
+  {
+   "id": "minos",
+   "beats": 9,
+   "film": "b-minos-hall",
+   "from": 1.05
+  },
+  {
+   "id": "gorge",
+   "beats": 4,
+   "film": "b-minos-gorge",
+   "from": 3.0
+  },
+  {
+   "id": "giant",
+   "beats": 5,
+   "film": "giant",
+   "from": 0.9
+  },
+  {
+   "id": "cerberus",
+   "beats": 4,
+   "film": "b-cerberus-rises",
+   "from": 1.7,
+   "y": 0.15,
+   "light": 1.25
+  },
+  {
+   "id": "storm",
+   "beats": 4,
+   "film": "b-cerberus-storm",
+   "from": 0.3
+  },
+  {
+   "id": "throat",
+   "beats": 2,
+   "film": "b-cerberus-swallow",
+   "from": 4.2
+  },
+  {
+   "id": "hound",
+   "beats": 5,
+   "film": "jaws",
+   "from": 2.6
+  },
+  {
+   "id": "farinata",
+   "beats": 4,
+   "film": "h-farinata-rises",
+   "from": 1.05
+  },
+  {
+   "id": "helm",
+   "beats": 3,
+   "film": "h-farinata-rises",
+   "from": 8.0,
+   "y": 0.1
+  },
+  {
+   "id": "tower",
+   "beats": 3,
+   "film": "h-leap-from-the-emperors-tower",
+   "from": 0.2
+  },
+  {
+   "id": "lantern",
+   "beats": 5,
+   "film": "k-torn",
+   "from": 0.9
+  },
+  {
+   "id": "minotaur",
+   "beats": 4,
+   "film": "b-minotaur-out-of-the-cow",
+   "from": 2.9
+  },
+  {
+   "id": "horn",
+   "beats": 3,
+   "film": "b-minotaur-burning-slide",
+   "from": 11.3
+  },
+  {
+   "id": "dive",
+   "beats": 3,
+   "film": "m-lust-storm",
+   "from": 0.4
+  },
+  {
+   "id": "hail",
+   "beats": 4,
+   "film": "m-fall-from-dis",
+   "from": 0.1
+  },
+  {
+   "id": "nimrod",
+   "beats": 4,
+   "film": "b-nimrod-slide-and-leap",
+   "from": 1.5
+  },
+  {
+   "id": "burst",
+   "beats": 4,
+   "film": "n-turn",
+   "from": 3.6,
+   "out": 0.2
+  },
+  {
+   "id": "hush",
+   "beats": 1,
+   "silent": true
+  },
+  {
+   "id": "emperor",
+   "beats": 5,
+   "film": "m-skating-on-cocytus",
+   "from": 0.0,
+   "fade": 0.5
+  },
+  {
+   "id": "face",
+   "beats": 6,
+   "film": "n-eye",
+   "from": 10.3
+  },
+  {
+   "id": "hand",
+   "beats": 4,
+   "film": "b-lucifer-into-his-mouth",
+   "from": 0.1
+  },
+  {
+   "id": "palm",
+   "beats": 4,
+   "film": "b-lucifer-hand-lifts",
+   "from": 3.45
+  },
+  {
+   "id": "lake",
+   "beats": 5,
+   "film": "b-lucifer-ball",
+   "from": 7.0
+  },
+  {
+   "id": "leap",
+   "beats": 7,
+   "film": "b-lucifer-the-eye",
+   "from": 2.4
+  },
+  {
+   "id": "nothing",
+   "beats": 2,
+   "silent": true
+  },
+  {
+   "id": "turn",
+   "beats": 8,
+   "film": "b-lucifer-world-turns",
+   "from": 1.4,
+   "fade": 0.6
+  },
+  {
+   "id": "rise",
+   "beats": 4,
+   "film": "b-lucifer-rise",
+   "from": 0.4
+  },
+  {
+   "id": "up",
+   "beats": 3,
+   "film": "b-lucifer-rise",
+   "from": 8.8
+  },
+  {
+   "id": "stars",
+   "beats": 4,
+   "film": "n-rise",
+   "from": 10.68
+  },
+  {
+   "id": "legs",
+   "beats": 8,
+   "film": "n-rise",
+   "from": 13.15,
+   "speed": 0.9
+  },
+  {
+   "id": "title",
+   "beats": 9,
+   "still": "title.png"
+  },
+  {
+   "id": "eyes",
+   "beats": 5,
+   "film": "b-cerberus-heads",
+   "from": 0.0
+  }
+ ],
+ "voice": [
+  {
+   "ref": "1.1",
+   "who": "elder",
+   "at": 0.7,
+   "en": "Halfway along the road of our life,",
+   "pitch": 0.94
+  },
+  {
+   "ref": "1.2-3",
+   "who": "elder",
+   "at": 4.0,
+   "en": "I came to myself in a dark wood, for the straight way was lost.",
+   "pitch": 0.94
+  },
+  {
+   "ref": "1.54",
+   "who": "elder",
+   "at": 13.5,
+   "en": "And I lost the hope of the height.",
+   "pitch": 0.94
+  },
+  {
+   "ref": "3.9",
+   "who": "gate",
+   "at": 21.7,
+   "en": "Leave behind all hope, you who enter."
+  },
+  {
+   "ref": "4.13",
+   "who": "virgil",
+   "at": 26.2,
+   "en": "Now let us go down, into the blind world."
+  },
+  {
+   "ref": "8.42",
+   "who": "virgil",
+   "at": 50.4,
+   "en": "Get away, down there with the other dogs!"
+  },
+  {
+   "ref": "32.7-8",
+   "who": "elder",
+   "at": 80.9,
+   "en": "It is no work to take up in jest, to tell of the bottom of all the universe.",
+   "take": "-take1"
+  },
+  {
+   "ref": "34.25",
+   "who": "elder",
+   "at": 101.1,
+   "en": "I did not die, and I did not stay alive.",
+   "take": "-take0"
+  },
+  {
+   "ref": "34.139",
+   "who": "elder",
+   "at": 111.1,
+   "en": "And from there we came out, to see again the stars.",
+   "take": "-take3"
+  }
+ ],
+ "effects": [
+  [
+   "cherub",
+   0.3,
+   "t_steel",
+   2
+  ],
+  [
+   "cherub",
+   1.1,
+   "gust",
+   4,
+   1.1
+  ],
+  [
+   "cherub",
+   1.2,
+   "t_wet",
+   5
+  ],
+  [
+   "cherub",
+   1.3,
+   "burn",
+   4
+  ],
+  [
+   "cherub",
+   3.4,
+   "gust",
+   5,
+   0.8
+  ],
+  [
+   "cherub",
+   4.5,
+   "t_fall",
+   5
+  ],
+  [
+   "giant",
+   0.5,
+   "t_wet",
+   5
+  ],
+  [
+   "giant",
+   0.6,
+   "m_bellow",
+   5,
+   0.9
+  ],
+  [
+   "giant",
+   2,
+   "t_meat",
+   5
+  ],
+  [
+   "giant",
+   3.4,
+   "t_bone",
+   7,
+   0.8
+  ],
+  [
+   "giant",
+   3.7,
+   "t_wet",
+   7
+  ],
+  [
+   "giant",
+   4.2,
+   "gust",
+   0,
+   1.4
+  ],
+  [
+   "hound",
+   0.2,
+   "g_snarl",
+   2,
+   1.1
+  ],
+  [
+   "hound",
+   2.2,
+   "t_bone",
+   7
+  ],
+  [
+   "hound",
+   2.4,
+   "t_wet",
+   7
+  ],
+  [
+   "hound",
+   3,
+   "g_howl",
+   2,
+   1.2
+  ],
+  [
+   "hound",
+   3.4,
+   "t_meat",
+   5
+  ],
+  [
+   "hound",
+   4.6,
+   "t_fall",
+   5
+  ],
+  [
+   "lantern",
+   1.1,
+   "t_wet",
+   7
+  ],
+  [
+   "lantern",
+   1.15,
+   "t_bone",
+   5
+  ],
+  [
+   "lantern",
+   2.3,
+   "t_great",
+   3
+  ],
+  [
+   "lantern",
+   2.35,
+   "t_wet",
+   7
+  ],
+  [
+   "lantern",
+   4.4,
+   "t_fall",
+   5
+  ],
+  [
+   "lake",
+   0.6,
+   "gust",
+   8,
+   0.5
+  ],
+  [
+   "lake",
+   1.9,
+   "g_slam",
+   8,
+   0.6
+  ],
+  [
+   "lake",
+   1.9,
+   "b_vast",
+   4
+  ],
+  [
+   "lake",
+   2,
+   "g_shatter",
+   5,
+   0.7
+  ],
+  [
+   "leap",
+   0.2,
+   "n_breath",
+   6,
+   0.7
+  ],
+  [
+   "leap",
+   5.8,
+   "t_wet",
+   7,
+   0.7
+  ],
+  [
+   "leap",
+   5.85,
+   "t_meat",
+   6,
+   0.7
+  ],
+  [
+   "leap",
+   5.9,
+   "g_roar",
+   8,
+   0.55
+  ],
+  [
+   "title",
+   0,
+   "b_vast",
+   5,
+   0.8
+  ],
+  [
+   "title",
+   0,
+   "g_slam",
+   6,
+   0.6
+  ],
+  [
+   "fight",
+   0.2,
+   "t_steel",
+   2
+  ],
+  [
+   "fight",
+   1.2,
+   "t_scrape",
+   2
+  ],
+  [
+   "fight",
+   2.6,
+   "t_wet",
+   6
+  ],
+  [
+   "fight",
+   2.65,
+   "t_bone",
+   3
+  ],
+  [
+   "fight",
+   4.1,
+   "t_great",
+   3
+  ],
+  [
+   "fight",
+   4.2,
+   "t_wet",
+   7
+  ],
+  [
+   "fight",
+   4.25,
+   "t_bone",
+   5
+  ],
+  [
+   "fight",
+   7,
+   "t_steel",
+   3
+  ],
+  [
+   "feet",
+   0.4,
+   "t_leather",
+   -6
+  ],
+  [
+   "feet",
+   1.8,
+   "t_leather",
+   -6
+  ],
+  [
+   "drop",
+   0.4,
+   "gust",
+   4,
+   1
+  ],
+  [
+   "drop",
+   1.4,
+   "t_fall",
+   2
+  ],
+  [
+   "chase",
+   1.5,
+   "g_growl",
+   4,
+   0.7
+  ],
+  [
+   "chase",
+   3.5,
+   "g_snarl",
+   5,
+   0.7
+  ],
+  [
+   "wolf",
+   0.3,
+   "g_growl",
+   4,
+   0.6
+  ],
+  [
+   "wolf",
+   1.6,
+   "g_slam",
+   4,
+   0.7
+  ],
+  [
+   "roar",
+   0.6,
+   "g_roar",
+   9,
+   0.6
+  ],
+  [
+   "roar",
+   0.7,
+   "b_vast",
+   2
+  ],
+  [
+   "gate",
+   0,
+   "b_low",
+   -2
+  ],
+  [
+   "gate",
+   4,
+   "wail",
+   -6,
+   0.7
+  ],
+  [
+   "fall",
+   0,
+   "gust",
+   7,
+   0.6
+  ],
+  [
+   "fall",
+   2,
+   "gust",
+   5,
+   0.9
+  ],
+  [
+   "charon",
+   0.1,
+   "g_slam",
+   8,
+   0.7
+  ],
+  [
+   "charon",
+   0.2,
+   "n_brick",
+   4
+  ],
+  [
+   "charon",
+   0.7,
+   "crumble",
+   5
+  ],
+  [
+   "ship",
+   0.1,
+   "g_growl",
+   5,
+   0.5
+  ],
+  [
+   "ship",
+   0.8,
+   "t_wet",
+   7
+  ],
+  [
+   "ship",
+   0.85,
+   "t_meat",
+   5
+  ],
+  [
+   "ship",
+   1.2,
+   "g_roar",
+   8,
+   0.6
+  ],
+  [
+   "ship",
+   1.2,
+   "burn",
+   6
+  ],
+  [
+   "minos",
+   0.3,
+   "g_shatter",
+   8,
+   0.6
+  ],
+  [
+   "minos",
+   0.4,
+   "collapse",
+   8,
+   0.7
+  ],
+  [
+   "minos",
+   0.4,
+   "b_vast",
+   4
+  ],
+  [
+   "minos",
+   2.6,
+   "g_roar",
+   9,
+   0.5
+  ],
+  [
+   "minos",
+   4.2,
+   "t_wet",
+   5
+  ],
+  [
+   "gorge",
+   0.1,
+   "gust",
+   7,
+   0.6
+  ],
+  [
+   "gorge",
+   2,
+   "g_slam",
+   4,
+   0.9
+  ],
+  [
+   "cerberus",
+   0,
+   "crumble",
+   7
+  ],
+  [
+   "cerberus",
+   0.1,
+   "b_vast",
+   6
+  ],
+  [
+   "cerberus",
+   0.2,
+   "g_growl",
+   6,
+   0.6
+  ],
+  [
+   "cerberus",
+   0.3,
+   "collapse",
+   4,
+   0.7
+  ],
+  [
+   "storm",
+   0.2,
+   "g_roar",
+   8,
+   0.7
+  ],
+  [
+   "storm",
+   0.6,
+   "gust",
+   6,
+   0.8
+  ],
+  [
+   "throat",
+   0.1,
+   "g_growl",
+   6,
+   0.5
+  ],
+  [
+   "throat",
+   0.3,
+   "t_wet",
+   5,
+   0.7
+  ],
+  [
+   "throat",
+   0.4,
+   "gust",
+   5,
+   1.2
+  ],
+  [
+   "farinata",
+   0.4,
+   "g_shatter",
+   8,
+   0.7
+  ],
+  [
+   "farinata",
+   0.4,
+   "g_slam",
+   7,
+   0.6
+  ],
+  [
+   "farinata",
+   0.6,
+   "burn",
+   9,
+   0.8
+  ],
+  [
+   "helm",
+   0,
+   "burn",
+   8,
+   0.7
+  ],
+  [
+   "helm",
+   0.1,
+   "b_vast",
+   3
+  ],
+  [
+   "tower",
+   0.1,
+   "gust",
+   7,
+   1
+  ],
+  [
+   "tower",
+   1.6,
+   "t_fall",
+   5
+  ],
+  [
+   "minotaur",
+   0.6,
+   "m_bellow",
+   7
+  ],
+  [
+   "minotaur",
+   1.4,
+   "g_slam",
+   8,
+   0.7
+  ],
+  [
+   "minotaur",
+   1.5,
+   "collapse",
+   6
+  ],
+  [
+   "minotaur",
+   3,
+   "g_slam",
+   5,
+   0.8
+  ],
+  [
+   "horn",
+   0.3,
+   "m_bellow",
+   8,
+   1.1
+  ],
+  [
+   "horn",
+   0.2,
+   "burn",
+   7
+  ],
+  [
+   "dive",
+   0.3,
+   "gust",
+   9,
+   0.7
+  ],
+  [
+   "dive",
+   1.6,
+   "t_wet",
+   5
+  ],
+  [
+   "hail",
+   0,
+   "gust",
+   6,
+   0.9
+  ],
+  [
+   "hail",
+   1.85,
+   "g_slam",
+   9,
+   0.7
+  ],
+  [
+   "hail",
+   1.85,
+   "g_shatter",
+   6,
+   0.8
+  ],
+  [
+   "nimrod",
+   0,
+   "n_brick",
+   6
+  ],
+  [
+   "nimrod",
+   0.3,
+   "gust",
+   6,
+   0.7
+  ],
+  [
+   "nimrod",
+   2.2,
+   "n_groan",
+   8
+  ],
+  [
+   "nimrod",
+   3.2,
+   "t_wet",
+   6
+  ],
+  [
+   "burst",
+   0,
+   "n_groan",
+   6,
+   0.8
+  ],
+  [
+   "burst",
+   1.4,
+   "g_shatter",
+   9,
+   0.6
+  ],
+  [
+   "burst",
+   1.4,
+   "b_vast",
+   6
+  ],
+  [
+   "burst",
+   1.5,
+   "collapse",
+   8,
+   0.7
+  ],
+  [
+   "burst",
+   1.6,
+   "burn",
+   8
+  ],
+  [
+   "emperor",
+   1,
+   "gust",
+   -6,
+   0.4
+  ],
+  [
+   "face",
+   2,
+   "n_breath",
+   4,
+   0.6
+  ],
+  [
+   "hand",
+   0.2,
+   "gust",
+   7,
+   0.6
+  ],
+  [
+   "hand",
+   0.4,
+   "n_breath",
+   8,
+   0.6
+  ],
+  [
+   "palm",
+   1,
+   "crumble",
+   4
+  ],
+  [
+   "palm",
+   0.3,
+   "gust",
+   6,
+   0.5
+  ],
+  [
+   "turn",
+   2,
+   "gust",
+   -2,
+   0.4
+  ],
+  [
+   "rise",
+   0.3,
+   "g_shatter",
+   0,
+   0.8
+  ],
+  [
+   "rise",
+   0.3,
+   "gust",
+   4,
+   0.7
+  ],
+  [
+   "rise",
+   2.4,
+   "gust",
+   4,
+   0.5
+  ],
+  [
+   "eyes",
+   0.4,
+   "g_growl",
+   6,
+   0.5
+  ],
+  [
+   "eyes",
+   2.4,
+   "g_roar",
+   8,
+   0.6
+  ]
+ ]
+}
