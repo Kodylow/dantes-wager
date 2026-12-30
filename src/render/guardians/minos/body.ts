@@ -1,10 +1,11 @@
-import { Group, Matrix4, Mesh, Quaternion, Vector3, type BufferGeometry } from 'three/webgpu';
+import { Group, Matrix4, Mesh, Quaternion, Vector3} from 'three/webgpu';
 import type { Sim } from '../../../sim/sim.ts';
 import { K, type Minos } from '../../../sim/guardians/minos.ts';
 import { HANDS, M, side, type Hand } from '../../../sim/guardians/minos/plan.ts';
 import type { GuardianEvent } from '../../../sim/guardians/types.ts';
 import type { MinosPart } from '../minos.ts';
-import { basis, Bones, fetchKing, Spring, Spring3, type King } from '../nimrod/body-rig.ts';
+import { basis, Bones, Spring, Spring3 } from '../nimrod/body-rig.ts';
+import { fetchMinos, type Figure } from './body-bind.ts';
 import { flesh, tellings, type Tellings } from './body-skin.ts';
 
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), cl = (x: number, a = 0, b = 1) => x < a ? a : x > b ? b : x, sm = (u: number) => { u = cl(u); return u * u * (3 - 2 * u); }, mix = (a: number, b: number, k: number) => a + (b - a) * k, UP = V(0, 1, 0), S = M.size, WRIST = S.hand * 0.62;
@@ -13,10 +14,10 @@ interface Arm { h: Hand; s: number; a: Vector3; e: Vector3; w: Vector3; q: Quate
 
 /** A king to the waist, and he cannot see: the crown is down over his eyes, so his head turns to what he hears and his hands feel before they strike. The rules say where his wrists, breast, ear and jaw are (`g.frame`); this is what it costs him to get there. */
 class Body {
-  readonly group = new Group(); private g: Minos; private b: Bones; private T: Tellings = tellings(); private meshes: Mesh[] = []; private time = 40; private last = -1; private fresh = true; private roar = 0; private pain = 0; private exact = 0;
+  readonly group = new Group(); private g: Minos; private b: Bones<Figure>; private T: Tellings = tellings(); private meshes: Mesh[] = []; private time = 40; private last = -1; private fresh = true; private roar = 0; private pain = 0; private exact = 0;
   private lean = new Spring3(0.9, 0.5); private twist = new Spring(0.8, 0.5); private bow = new Spring(0.9, 0.5); private look = { yaw: new Spring(0.9, 0.55), pitch: new Spring(0.95, 0.5), roll: new Spring(0.7, 0.4) }; private jaw = new Spring(2.6, 0.5); private beard = [new Spring3(0.85, 0.3), new Spring3(0.7, 0.26), new Spring3(0.58, 0.22)]; private arms: Record<Hand, Arm>; private wasHead = V(); private headV = V();
-  constructor(g: Minos, k: King) {
-    this.g = g; const b = this.b = new Bones(k); for (const [n, geo] of k.mesh) { const m = new Mesh(geo, flesh(n, b.skin, this.T, k)); m.name = `minos-${n}`; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; this.meshes.push(m); this.group.add(m); }
+  constructor(g: Minos, k: Figure) {
+    this.g = g; const b = this.b = new Bones(k); for (const [n, piece] of Object.entries(k.pieces)) { const m = new Mesh(piece.geometry, flesh(n, piece, b.skin, this.T)); m.name = `minos-${n}`; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; this.meshes.push(m); this.group.add(m); }
     const arm = (h: Hand): Arm => { const q = h === 'L' ? 'Left' : 'Right'; return { h, s: side(h), a: V(), e: V(), w: V(), q: new Quaternion(), shrug: new Spring3(1.2, 0.55), curl: [0.3, 0.3, 0.3, 0.3, 0.3], wide: 0, flinch: 0, ids: { sh: b.id(`${q}Shoulder`), up: b.id(`${q}Arm`), fo: b.id(`${q}ForeArm`), ha: b.id(`${q}Hand`), f: FINGERS.map(([n]) => [1, 2, 3].map(i => b.id(`${q}${n}${i}`))) } }; }; this.arms = { L: arm('L'), R: arm('R') };
   }
   dispose() { for (const m of this.meshes) (m.material as { dispose(): void }).dispose(); }
@@ -93,12 +94,8 @@ class Body {
   }
 }
 
-/** Until his own figure has come, he is cut from the same king as Nimrod, at his own measure. */
-const STAND = S.shoulder / 17;
-async function stand(): Promise<King> { const k = await fetchKing(), mesh = new Map<string, BufferGeometry>(); for (const n of ['skin', 'hand']) { const g = k.mesh.get(n)!.clone(); g.scale(STAND, STAND, STAND); mesh.set(n, g); } return { ...k, rest: k.rest.map(r => r.clone().multiplyScalar(STAND)), mesh }; }
-
 export function minosBody(g: Minos): MinosPart {
   const root = new Group(); let body: Body | null = null, over = false; root.name = 'minos-body';
-  stand().then(k => { if (over) return; body = new Body(g, k); root.add(body.group); }, e => console.error('Minos’ body could not be fetched', e));
+  fetchMinos().then(k => { if (over) return; body = new Body(g, k); root.add(body.group); }, e => console.error('Minos’ body could not be fetched', e));
   return { root, update(sim) { body?.update(sim); }, event(e) { body?.event(e); }, dispose() { over = true; body?.dispose(); } };
 }

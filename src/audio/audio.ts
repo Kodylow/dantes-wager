@@ -6,6 +6,7 @@ import { beatOf, clipsOf } from './sfx/beasts.ts';
 import { WEIGHTS } from './sfx/blows.ts';
 import { ASTERION, asterion, Stalker, type Prey } from './sfx/asterion.ts';
 import { RIVALS } from './sfx/rivals.ts';
+import { MINOS, minos } from './sfx/minos.ts';
 import { NIMROD, nimrod } from './sfx/nimrod.ts';
 import { Fight } from './sfx/fight.ts';
 import type { EnemyKind, SimEvent, V3 } from '../sim/types.ts';
@@ -80,7 +81,7 @@ export class Audio {
     if (!this.told && s.guardians.events !== this.heardAt) this.beasts.push(...s.guardians.events); this.heardAt = s.guardians.events; for (const e of this.beasts) this.beast(e, k); this.beasts.length = 0;
     // He is listened for between his cues as well, but not while the world is stopped.
     for (const g of s.guardians.all) if (g.spec.kind === 'asterion' && this.bank?.recorded && !s.cutscene && !mix.paused && P.hp > 0) for (const x of this.stalker.update(g as unknown as Prey, mix.ear, dt, Math.random)) mix.blow(x.ls, { p: x.p, ref: 11 });
-    if (this.warmed !== this.id) { this.warmed = this.id; const kinds = (s.level.guardians ?? []).map(g => g.kind); this.bank?.warm(kinds.flatMap(k => k === 'nimrod' ? [...clipsOf(k), ...Object.keys(NIMROD), 'gust'] : k === 'asterion' ? [...clipsOf(k), ...Object.keys(ASTERION), 'gust'] : clipsOf(k))); music.warm(scoresOf(this.id, kinds), Object.values(SCENES).filter(x => x.id.startsWith(this.id + '-') || x.id.startsWith(this.id + '.')), scoreOf(this.id).tonic); }
+    if (this.warmed !== this.id) { this.warmed = this.id; const kinds = (s.level.guardians ?? []).map(g => g.kind); this.bank?.warm(kinds.flatMap(k => k === 'nimrod' ? [...clipsOf(k), ...Object.keys(NIMROD), 'gust'] : k === 'minos' ? [...Object.keys(MINOS), 'gust', 'n_breath'] : k === 'asterion' ? [...clipsOf(k), ...Object.keys(ASTERION), 'gust'] : clipsOf(k))); music.warm(scoresOf(this.id, kinds), Object.values(SCENES).filter(x => x.id.startsWith(this.id + '-') || x.id.startsWith(this.id + '.')), scoreOf(this.id).tonic); }
     // What its cutscenes break and burn is heard on the beat, so it is drawn before they begin.
     if (!this.cued) { this.cued = true; const l = this.id; this.bank?.warm([...new Set(Object.values(SCENES).filter(x => x.id.startsWith(l + '-') || x.id.startsWith(l + '.')).flatMap(x => x.shots.flatMap(q => (q.film?.beats ?? []).flatMap(b => b.sound ? [b.sound].flat().map(n => n.name) : []))))]); }
     // One of those who come back is here: his voice is drawn while he is still walking in.
@@ -171,8 +172,8 @@ export class Audio {
   /** Once the world has turned, Lucifer's mill is a thing heard through rock. */
   private beast(e: GuardianEvent, { mix, music }: Rack) {
     if (e.what === 'won') { if (e.kind !== 'lucifer') music.sting('guardian'); return; }
-    const own = this.bank?.recorded && (e.kind === 'nimrod' ? nimrod : e.kind === 'asterion' ? asterion : null);
-    if (own) { const x = own(e.what, e.k, Math.random); if (!x) return; if (x.hush) mix.clear(...x.hush); mix.blow(x.ls, { p: x.near ? undefined : e.p, ref: e.kind === 'nimrod' ? 16 : 11 }); return; }
+    const own = this.bank?.recorded && (e.kind === 'nimrod' ? nimrod : e.kind === 'asterion' ? asterion : e.kind === 'minos' ? minos : null);
+    if (own) { const x = own(e.what, e.k, Math.random); if (!x) return; if (x.hush) mix.clear(...x.hush); mix.blow(x.ls, { p: x.near ? undefined : e.p, ref: e.kind === 'nimrod' || e.kind === 'minos' ? 16 : 11 }); return; }
     for (let b = beatOf(e); b; b = b.also) { const gap = CROWD[b.n]; if (gap) { const now = mix.ctx.currentTime; if (now - (this.crowd.get(b.n) ?? -9) < gap) continue; this.crowd.set(b.n, now); }
       mix.play(b.n, { p: b.near ? undefined : e.p, ref: 11, db: (b.db ?? 0) + (b.near ? 0 : 2) - (e.kind === 'lucifer' && mix.air < 1 ? 14 : 0), rate: (b.rate ?? 1) * (0.95 + Math.random() * 0.1), wet: b.wet ?? 1.1 }); if (b.stun) mix.stun(b.stun); }
   }
