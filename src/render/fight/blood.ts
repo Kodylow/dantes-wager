@@ -54,6 +54,10 @@ export class Blood {
       this.jet(at, x, y, z, x * q + sx * w, y * q - 0.2, z * q + sz * w, 0.05 + R() * 0.07, 0.8 + R() * 0.4, wide, floor, null, R() * 0.03); if (R() < 0.45) this.land(at, x * 0.8, y * 0.8, z * 0.8, 0.12 + R() * 0.2 * thick, 0);
     }
   }
+  /** Only what a splash leaves where it lands: the splash itself was solved, and is drawn elsewhere. */
+  marks(p: V3, d: V3, n: number, speed: number, spread: number, thick = 1) {
+    const R = this.rand, l = Math.hypot(d.x, d.z) || 1, sx = -d.z / l, sz = d.x / l; for (let i = 0; i < n; i++) { const u = (i + R()) / n * 2 - 1, v = speed * (0.3 + R() * 0.7) * (1 - 0.3 * u * u); this.land({ x: p.x + sx * u * 0.1, y: p.y, z: p.z + sz * u * 0.1 }, (d.x + sx * u * spread) * v, (d.y + (R() - 0.35) * spread) * v + 0.4, (d.z + sz * u * spread) * v, 0.07 + R() * R() * 0.24 * thick, 0.02); }
+  }
   /** One drop that lets go by itself, from an edge or a hand. */
   drip(p: V3, floor: number, size = 1) { const R = this.rand; this.jet(p, (R() - 0.5) * 0.1, -0.1, (R() - 0.5) * 0.1, 0, -0.05, 0, 0.02 + R() * 0.03, 1, (0.0035 + R() * 0.0035) * size, floor, null); this.land(p, 0, -0.1, 0, (0.045 + R() * 0.05) * size, 0); }
   /** A sheet thrown off the blade: one skin of blood from the wound out along the whole sweep of the edge, which stretches as it flies, tears into strings, and falls. `d`: the way the edge was going. `out`: from the one who struck to the one struck. */
