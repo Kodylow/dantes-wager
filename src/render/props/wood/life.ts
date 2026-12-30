@@ -103,7 +103,7 @@ export class Life {
     for (const c of WOOD.crowns) { const o = this.land.gates.get(c[0])!; o.visible = o.scale.y > 0.01 && near(o.position.x, o.position.z, 75); }
     for (const m of sim.movers) { const o = this.land.boughs.get(m.solid); if (o) { o.position.set(m.c.x, m.c.y, m.c.z); o.visible = near(m.c.x, m.c.z, 90); } }
     for (const [id, o] of this.land.boughs) if (id.startsWith('step')) { const gone = sim.hidden.has(id), k = sim.crumbling.get(id) ?? 0; o.visible = !gone && near(o.position.x, o.position.z, 60); o.rotation.z = k ? Math.sin(k * 40) * 0.04 : 0; }
-    for (const [id, o] of this.boulders) { const m = sim.movers.find(q => q.mover.id === id)!; o.visible = near(m.c.x, m.c.z, 110); o.position.set(m.c.x, m.c.y, m.c.z); o.rotation.x = m.travel / 1.3; }
+    for (const [id, o] of this.boulders) { const m = sim.movers.find(q => q.mover.id === id)!; o.visible = near(m.c.x, m.c.z, 110) && Math.hypot(m.c.x - this.cam.x, m.c.y - this.cam.y, m.c.z - this.cam.z) > 3.1; /* it goes by the lens, not into it */ o.position.set(m.c.x, m.c.y, m.c.z); o.rotation.x = m.travel / 1.3; }
     for (const c of this.land.crowns) { const open = sim.hidden.has(c.id), a = c.dead.rotation; a.z = open ? Math.min(1.9, a.z + (0.15 + a.z * 2.4) * dt) : 0; c.dead.visible = a.z < 1.85 && near(c.dead.position.x, c.dead.position.z, 110); c.beam.visible = open && near(86, -260, 110); c.leak.visible = !open && near(86, -250, 80) && this.cam.y < 45; }
   }
   private air(f: { x: number; y: number; z: number }, s: { fled: boolean; met: boolean; foes: number }, dt: number) {
@@ -168,7 +168,7 @@ export class Life {
     if (s.met) { r.position.set(-44, 13, 23.2); r.rotation.y = -1.37; r.visible = !s.seen('refusal'); W.update('stand', dt, t, 0, -0.3); return; }
     // Cut off, she stands across the gap; then she is ahead, coming on by degrees (1.59).
     const c = sim.chases.find(q => q.on);
-    if (this.brink(t, dt, sim)) return;
+    if (this.brink(t, dt, sim) || this.rim(t, dt, sim)) return;
     // She stands on the lip and looks on while the dead of the wood do her work; and when the last is down she comes herself.
     if (!c && sim.fired.has('home')) { this.come = sim.fired.has('alone') ? this.come + dt : 0; const w = Math.min(1, this.come / 5), x = -36 + 9 * w, y = 5 * (1 - ease((w - 0.35) / 0.3)); r.scale.setScalar(4); r.position.set(x, y, 12.5 + w); r.rotation.y = Math.atan2(-(f.x - x), -(f.z - 12.5 - w)); W.update(w > 0 && w < 1 ? w > 0.35 && w < 0.65 ? 'crouch' : 'prowl' : 'stand', dt, t, w > 0 ? 0.5 : 0, -0.2); return; }
     if (!c && sim.fired.has('wolf')) { r.scale.setScalar(4.6); r.position.set(-62, 29.1, -318); r.rotation.y = Math.atan2(-(f.x + 62), -(f.z + 318)); W.update('crouch', dt, t, 0); return; }
@@ -212,6 +212,13 @@ export class Life {
     const u = Math.min(1, (B.t - B.go) / 0.42); at.lerpVectors(B.from, B.to, 0.42 + 0.58 * u); at.y += Math.sin(u * Math.PI) * 0.9; if (u < 1) { r.rotation.x = -0.6 * Math.sin(u * Math.PI) ** 0.7; this.she.update('spring', dt, t, u); return true; }
     if (!B.hit) { B.hit = true; const p = { x: B.to.x, y: B.to.y, z: B.to.z }; ASKS.bursts.push({ p, what: 'dust', size: 3.8, n: 16, wide: 3.4 }); ASKS.jolts.push({ k: 1, p }); ASKS.noises.push({ name: 'collapse', p, db: 6 }, { name: 'g_roar', p, db: 9, rate: 0.9 }); this.ruin.brow(p, B.yaw); }
     const w = B.t - B.go - 0.42; this.she.update(w < 0.3 ? 'crouch' : w < 2.8 ? 'roar' : 'stand', dt, t, 0, 0); return true;
+  }
+  /** Before he knows of her: a black shape on the shelf above that puts its weight to a tree or a stone, looks after it, and is gone. */
+  private above: { at: Vector3; yaw: number; t: number; go: number; of: object } | null = null;
+  private rim(t: number, dt: number, sim: Sim): boolean {
+    const n = sim.perils.now, r = this.she.root; if (n && !n.peril.chase && this.above?.of !== n) { const p = sim.perils.rim(n), yaw = n.yaw + Math.PI / 2 * n.peril.side; if (p) { this.above = { at: new Vector3(p.x + Math.sin(yaw) * 2 + Math.sin(n.yaw) * 3.6, p.y, p.z + Math.cos(yaw) * 2 + Math.cos(n.yaw) * 3.6), yaw, t: 0, go: n.peril.secs, of: n }; ASKS.noises.push({ name: 'g_snarl', p: { ...p }, db: 3, rate: 0.7 }); } }
+    const A = this.above; if (!A) return false; if (dt < 1) A.t += dt; const back = Math.max(0, A.t - A.go - 0.7); if (back > 2.6 || sim.cutscene) { this.above = null; return false; }
+    r.visible = true; r.scale.setScalar(5.4); r.rotation.order = 'YXZ'; r.rotation.set(0, A.yaw + 2.4 * ease(back / 0.9), 0); r.position.set(A.at.x + Math.sin(A.yaw) * back * 2.6, A.at.y, A.at.z + Math.cos(A.yaw) * back * 2.6); this.she.update(back > 0 ? 'prowl' : 'crouch', dt, t, back > 0 ? 0.8 : 0, -0.3); return true;
   }
   private after: object | null = null; private off = new Vector3(); private leapt = new Vector3(); private landed = false;
   private harry(t: number, dt: number, sim: Sim, c: Sim['chases'][number]) {

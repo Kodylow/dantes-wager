@@ -190,7 +190,7 @@ umbra('f1', 'f', 15, 41, -462, -1.57);
 k.go('fight', 14, 41, -462);
 k.put('rock', 4, 52, -474, 46, 14.2, 40); k.tree(20, 41, 52.3, -465.2, 3.4); k.go('climb', 20, 52.3, -465.2); k.go('run', 18, 52, -471);
 // The hill sheds. Stones come down the shelves by the same two channels, one after another: cross while they are past.
-for (const [i, x] of [10, 1].entries()) for (const n of [0, 1]) k.mover(k.put('hidden', x, 67.2, -492, 2.6, 2.6, 2.6, { id: `stone-${i}${n}` }), [at(0, 0, 0), at(0, 0, 10.5), at(0, -12, 13), at(0, -12, 24), at(0, -23, 27), at(0, -23, 36), at(0, -34, 39), at(0, -34, 45), at(0, -48, 50), at(0, -62, 78)], { id: `shed-${i}${n}`, mode: 'reset', speed: 10, phase: i * 3.3 + n * 7.2, hit: { damage: 18, knock: 7 } });
+for (const [i, x] of [10, 1].entries()) for (const n of [0, 1]) k.mover(k.put('hidden', x, 67.2, -492, 2.6, 2.6, 2.6, { id: `stone-${i}${n}` }), [at(0, 0, 0), at(0, 0, 10.5), at(0, -12, 13), at(0, -12, 24), at(0, -23, 27), at(0, -23, 36), at(0, -34, 39), at(0, -34, 45), at(0, -48, 50), at(0, -62, 78)], { id: `shed-${i}${n}`, mode: 'reset', speed: 10, phase: i * 3.3 + n * 7.2, passes: true, hit: { damage: 18, knock: 7 } });
 k.go('run', 6, 52, -477);
 k.put('cliff', 4, 64, -506, 48, 50, 50, { climb: true }); k.go('climb', 6, 64, -484); // the shoulder, z -481 .. -531
 k.put('bank', -18.6, 70, -506, 4, 50, 12);                               // shuts the shoulder off from the way down
@@ -349,11 +349,13 @@ export default level(k, {
     { foes: 'a', only: ['strike', 'dodge'] }, { foes: 'z', only: ['strike', 'parry'] }, { foes: 'b', only: ['parry', 'riposte', 'finish'] }, { foes: 'c', only: ['wheel', 'lock', 'dodge'] }, { foes: 'k', only: ['break', 'finish'] },
     { foes: 'd', only: ['arrow'] }, { foes: 'r', only: ['arrow'] }, { foes: 'dd', only: ['riposte', 'finish', 'drive'] }, { foes: 'e', only: ['dodge'] }, { foes: 'f', only: ['rise'] }, { foes: 'g', only: ['drive', 'special'] },
   ],
-  // Down the flight, one after another, each once: she leaps at his back, or a tree comes down across him.
+  // Going up, the hill itself is thrown at him: a dead tree and a great stone, pushed off the shelf above by something he sees only as a shape. Going down, she leaps at his back, or a tree comes down across him.
   perils: ([['wolf', 0, 0.5, 'trunk', 1], ['wolf', 1, 0.42, 'spring', -1], ['wolf', 2, 0.45, 'spring', 1], ['wolf', 4, 0.4, 'trunk', -1], ['wolf', 5, 0.25, 'spring', 1], ['wolf-again', 7, 0.62, 'spring', -1], ['wolf-again', 8, 0.16, 'trunk', 1], ['wolf-again', 10, 0.35, 'spring', 1], ['wolf-again', 11, 0.58, 'trunk', -1], ['wolf-again', 12, 0.42, 'spring', -1]] as const).map(([chase, i, u, kind, side], n): Peril => {
     const { a, b } = k.runs[i], at = [0, 1, 2].map(j => a[j] + (b[j] - a[j]) * u); return { id: `peril-${n + 1}`, chase, kind, side, ask: kind === 'spring' ? 'dodge' as const : 'jump' as const, secs: 1.05, damage: 34, zone: zone(at[0], at[1] + 1.5, at[2], 13, 5, 3) }; }).concat(
     // And the last: the hill ends, five metres over the place he woke in, and her jaws close on the air behind him.
-    [{ id: 'peril-brink', chase: 'wolf-again', kind: 'brink', side: 1, ask: 'jump', yaw: -Math.PI / 2, secs: 1.05, damage: 34, zone: zone(-39.6, 6.6, 12, 2.4, 5, 18) }]),
+    [{ id: 'peril-hill1', kind: 'trunk', side: 1, ask: 'jump', secs: 1.05, damage: 26, zone: zone(12.6, 31.5, -450, 1.4, 4, 9) },
+    { id: 'peril-hill2', kind: 'boulder', side: 1, ask: 'dodge', secs: 1.05, damage: 26, zone: zone(17, 53.5, -473, 1.4, 4, 12) },
+    { id: 'peril-brink', chase: 'wolf-again', kind: 'brink', side: 1, ask: 'jump', yaw: -Math.PI / 2, secs: 1.05, damage: 34, zone: zone(-39.6, 6.6, 12, 2.4, 5, 18) }]),
   strikes: [
     { id: 'eye1', what: 'weight', beast: true, lead: 0.95, every: 1.6, warn: 0.95, radius: 1.8, damage: 14, zone: zone(10.5, 14.5, -201, 11, 4, 9) },
     { id: 'eye2', what: 'weight', beast: true, every: 1.1, warn: 0.95, radius: 1.8, damage: 14, zone: zone(21.6, 14.5, -196, 9.6, 4, 12) },

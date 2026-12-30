@@ -90,10 +90,10 @@ class Probe {
     // A guardian may ask for a boom far longer than the usual one; reach grows in steps so it is not gathered every frame.
     const w = sim.world, far = Math.max(0, Math.ceil((boom - 9) / 12) * 12), R = 14 + far;
     if (w !== this.src || far !== this.far || Math.hypot(p.x - this.ox, p.y - this.oy, p.z - this.oz) > 2) {
-      const bodies = sim.guardians.all.flatMap(g => g.solids), moving = new Set([...sim.level.movers?.map(m => m.solid) ?? [], ...bodies.map(b => b.id)]);
+      const bodies = sim.guardians.all.flatMap(g => g.solids), moving = new Set([...sim.level.movers?.map(m => m.solid) ?? [], ...bodies.map(b => b.id)]), past = new Set(sim.level.movers?.filter(m => m.passes).map(m => m.solid));
       // What was already seen moving is still moving: forget that and its forecast is lost for some frames.
       const known = new Map(w === this.src ? this.reachable.filter(o => o.was).map(o => [o.s.id, o]) : []); this.src = w; this.far = far; this.ox = p.x; this.oy = p.y; this.oz = p.z;
-      this.reachable = [...sim.level.solids, ...bodies, ...sim.horde.piers, ...flames(sim)].filter(s => moving.has(s.id) || Math.hypot(p.x - s.c.x, p.z - s.c.z) < R + Math.hypot(s.h.x, s.h.z) && Math.abs(p.y - s.c.y) < R + s.h.y)
+      this.reachable = [...sim.level.solids, ...bodies, ...sim.horde.piers, ...flames(sim)].filter(s => !past.has(s.id) && (moving.has(s.id) || Math.hypot(p.x - s.c.x, p.z - s.c.z) < R + Math.hypot(s.h.x, s.h.z) && Math.abs(p.y - s.c.y) < R + s.h.y))
         .map(s => ({ s: moving.has(s.id) ? w.solid(s.id) ?? s : s, cos: Math.cos(s.yaw), sin: Math.sin(s.yaw), was: moving.has(s.id) ? { ...(known.get(s.id)?.was ?? (w.solid(s.id) ?? s).c) } : null, v: known.get(s.id)?.v ?? { x: 0, y: 0, z: 0 } }));
     }
     // The boom, its lead and the moment it looks ahead stay within this of the player.
@@ -409,6 +409,8 @@ export class Rail {
   /** While a peril of the flight waits for his answer the lens stands in front of him, low, and looks back: there he is, and there she is over him. */
   private perilous(sim: Sim): CameraHint | null {
     const n = sim.perils.now; if (!n || this.opts.reducedMotion || sim.perils.left > 0.78 || sim.perils.left < (n.peril.kind === 'brink' ? -1 : -0.24)) return null; const P = sim.player.p, fx = -Math.sin(n.yaw), fz = -Math.cos(n.yaw), side = n.peril.side, tree = n.peril.kind === 'trunk', on = tree ? 9 : 5.6, off = tree ? 1.8 : 2.2;
+    // Off the height at his side: from before him and below, up past him to the edge it comes from.
+    if (!n.peril.chase) { const ux = -fz * side, uz = fx * side, y = P.y + 0.7, d = 5; return { shot: { eye: { x: P.x + fx * d - ux * 2, y, z: P.z + fz * d - uz * 2 }, at: { x: P.x + ux * 1.7, y: P.y + 3.1, z: P.z + uz * 1.7 }, fov: 70, cut: 500 + n.peril.id.charCodeAt(n.peril.id.length - 1), glance: true } }; }
     // At the brink: from out over the drop, level with the lip. He comes off it into the picture, and behind him so does she.
     if (n.peril.kind === 'brink') { const A = this.lip; if (A.of !== n) { const L = sim.perils.lip(n); A.of = n; A.x = L.x + fx * 5.6 + fz * side * 2.3; A.y = L.y + 0.6; A.z = L.z + fz * 5.6 - fx * side * 2.3; A.lx = L.x - fx; A.lz = L.z - fz; }
       return { shot: { eye: { x: A.x, y: A.y, z: A.z }, at: { x: P.x * 0.45 + A.lx * 0.55, y: P.y * 0.12 + n.from.y * 0.88 + 1.9, z: P.z * 0.45 + A.lz * 0.55 }, fov: 62, cut: 999, glance: true } }; }

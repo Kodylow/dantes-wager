@@ -350,7 +350,7 @@ export class Sim {
     if (P.state === 'climb') this.letGo();
     // One pass is one wound: until it has been off him for a second it only pushes him, and off its nearer side, not the whole length of its lane before it.
     const again = this.swept.id === m.solid && this.time - this.swept.t < 1; if (again) { this.swept.t = this.time; if (sp > 1) { const nx = -m.vel.z / sp, nz = m.vel.x / sp, k = Math.sign(ox * nx + oz * nz || 1) * T.shoulder * DT; P.p.x += nx * k; P.p.z += nz * k; } }
-    if (hit && toward && !again && this.bruised <= 0 && Math.hypot(sp, m.vel.y) > 0.4 && this.hurt(hit.damage, null, 'crush')) {
+    if (hit && toward && !again && !this.perils.busy && this.bruised <= 0 && Math.hypot(sp, m.vel.y) > 0.4 && this.hurt(hit.damage, null, 'crush')) {
       this.bruised = 0.8; this.swept = { id: m.solid, t: this.time }; this.at('knock'); if ((P.state as PlayerState) === 'dead') return;
       const x = ox / ol + (sp ? m.vel.x / sp : 0), z = oz / ol + (sp ? m.vel.z / sp : 0), l = Math.hypot(x, z) || 1;
       P.vel = v(x / l * hit.knock, hit.knock * 0.45, z / l * hit.knock); P.assisted = false; this.set('air');

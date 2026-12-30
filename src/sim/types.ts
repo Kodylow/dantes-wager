@@ -51,6 +51,7 @@ export interface Mover {
   /** pingpong: there and back. loop: closes the circuit. reset: jumps back to the start (a stream of boulders). once: stops at the end (doors, scripted lifts). */
   mode: 'pingpong' | 'loop' | 'reset' | 'once';
   /** Average metres per second along the path. */
+  /** A stone that rolls by: the lens stands still and lets it pass, instead of being driven onto his neck. */ passes?: true;
   speed: number;
   /** Rest at each path point, seconds. */
   pause?: number;
@@ -113,8 +114,8 @@ export interface Strikes {
   /** What comes down: fire out of the sky unless it says `weight`, a body or a stone, which raises dust and no light; `shaft`, arrows. */
   what?: 'fire' | 'weight' | 'shaft'; id: string; every: number; warn: number; radius: number; damage: number; zone: Zone; /** It strikes the many under its mark as well as him. */ all?: boolean; /** It is aimed at one of the many, not at him. */ hunts?: boolean;
   /** How many seconds ahead of him it is aimed, as he runs now. Default 0.5, which misses whoever keeps running; as long as `warn`, it meets him, and he must turn or go through it. */ lead?: number; /** It is the spring of a beast, which snarls as it leaves the ground, and not of a stone. */ beast?: true }
-/** Something that comes at him once while the chase `chase` is on and he runs into `zone`: `spring`, she leaps at his back; `trunk`, she brings a tree down across him. `secs` after that it lands on him, unless in the last breath of it he does what is asked. See src/sim/perils.ts. */
-export interface Peril { id: string; chase: string; zone: Zone; kind: 'spring' | 'trunk' | /** The edge itself: he leaps off it as she lunges. */ 'brink'; ask: 'dodge' | 'jump'; secs: number; damage: number; /** From which side of him, -1 or 1. */ side: number; /** Of a `brink`: the way over it. */ yaw?: number }
+/** Something that comes at him once, when he runs into `zone` (with `chase`: only while that chase is on): `spring`, she leaps at his back; `trunk`, a tree comes down across him; `boulder`, a great stone off the height at his side. `secs` after that it lands on him, unless in the last breath of it he does what is asked. See src/sim/perils.ts. */
+export interface Peril { id: string; chase?: string; zone: Zone; kind: 'spring' | 'trunk' | 'boulder' | /** The edge itself: he leaps off it as she lunges. */ 'brink'; ask: 'dodge' | 'jump'; secs: number; damage: number; /** From which side of him, -1 or 1. */ side: number; /** Of a `brink`: the way over it. */ yaw?: number }
 /** What a place teaches of fighting, and on whom: while one of the group `foes` is awake only these lessons are given, as often as it takes. See src/teach/lessons.ts. */
 export interface Teaching { foes: string; only: string[] }
 

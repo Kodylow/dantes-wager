@@ -24,7 +24,7 @@ export class Rings {
   blast(sim: Sim, p: V3, r: number) { const i = this.next; this.next = (i + 1) % BLAST; this.born[i] = this.env.clock.value; this.put(WARN + i, p.x, this.ground(sim, p), p.z, r); }
   grace(p: V3) { this.born[BLAST] = this.env.clock.value; this.put(GRACE, p.x, p.y, p.z, 1.5); }
   update(sim: Sim) {
-    let any = false, high = false; const now = this.env.clock.value;
+    let any = false, high = false; const now = this.env.clock.value; if (sim.perils.now && now - this.born[BLAST] < 4) this.born[BLAST] = now - 4; // its light goes out when something comes at him
     for (let i = 0; i < WARN; i++) {
       const s = sim.strikes[i]; if (!s) { this.who[i] = null; this.state.setXYZW(i, 0, 0, 0, 0); continue; }
       if (this.who[i] !== s) { this.who[i] = s; this.put(i, s.p.x, this.ground(sim, s.p), s.p.z, s.r); }
