@@ -27,6 +27,8 @@ pip install -U huggingface_hub; export HF_TOKEN=hf_dummy      # the key is added
 CARD=rtx-pro-6000 LIMIT=15m bash tools/card/run.sh wood1 node tools/duel.mjs --level wood --seed 2 --out shots/wood1
 CARD=rtx-pro-6000 LIMIT=15m bash tools/card/run.sh crowd1 node tools/strip.mjs slaughter --out shots/crowd1 --from "s.time>12" --secs 12 --film
 ```
+Before a build goes to anyone: `LIMIT=20m bash tools/card/run.sh look node tools/card/look.mjs shots/look` photographs three fights and two scenes in all twelve levels and prints what the card refused; with `scenes` before the levels, three moments of every scene.
+
 `tools/duel.mjs` plays the same fight tick for tick each time, so two films, one with `INFERNO_ADDRESS='&without=past'` before `node` (inside `bash -c "..."`), can be laid side by side. Always give a `LIMIT`, use your own `NAME`, and write the cost down. **Trust it for pictures, films and errors. For time, trust it only to compare our own work (the processor's part):** the card is so fast that most shader costs vanish. What a shader costs is timed on GitHub's Mac.
 
 **What do past frames, triangles and draws cost?** `node tools/gpu/past.mjs shots/past wood:2` draws one moment many ways and waits for each picture.
@@ -42,6 +44,9 @@ The clearing of the Dark Wood, 1992 wide, 30 December 2026, milliseconds added t
 | 300 more things, each its own draw and shadow | 6.9 to 12.8 | 3.2 |
 
 So triangles are cheap and separate things are not: a million triangles cost those small Macs about what 50 more draws do. Give a hero or a rock more triangles; do not cut a place into more pieces. (The bodies were not skinned; a man costs a little more.)
+
+## Memory on the card
+Every picture of 512 points a side or more that comes as a file is pressed on the card itself while a level loads (BC7, `src/render/press.ts`): a quarter of the memory, the same downloads. `?without=press` keeps them whole. `node tools/gpu/press.mjs shots/press malebolge:malebolge-mosca:2` draws a shot both ways, says how far they differ and what each holds. Malebolge, RTX PRO 6000, 30 December 2026: 1,550 MB whole, 618 pressed, loading time the same, no difference to be seen. Drawing in software keeps them whole.
 
 ## Shaders built during play
 `node tools/gpu/variants.mjs <level>` plays the route in software and lists every shader built after loading, with the lights that came or went. There should be none. `Game.warm` draws everything once behind the loading cover, and `src/render/steady.ts` keeps hidden lights in the count. What can still break it: a material, mesh or light made after the level has loaded. Make it at load and hide it.

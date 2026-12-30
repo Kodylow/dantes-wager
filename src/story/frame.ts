@@ -11,6 +11,8 @@ export function face(head: V3, az: number, o: Face = {}): View {
   const at = (p: V3, a: number, d: number) => { a *= Math.PI / 180; const s = Math.sin(a), c = Math.cos(a), eye = v(p.x + s * d, p.y + up, p.z + c * d), side = x * t * d * 16 / 9; return { eye, look: v(p.x - c * side, p.y - y * t * d, p.z + s * side) }; };
   const a = at(head, az, far), b = at(to, az + swing, far * (1 - push)); return { from: a.eye, to: b.eye, look: a.look, lookTo: b.look, fov };
 }
+/** Which way `b` lies from `a`, in the degrees that `face` counts by: a lens 25 to 40 off it sees whoever at `a` looks at `b`, and the same side of the two must be kept for both. */
+export const toward = (a: V3, b: V3) => Math.atan2(b.x - a.x, b.z - a.z) * 180 / Math.PI;
 /** One line said over several pictures: the first begins it, and the rest run on under it. */
 export const over = (line: Line, ...shots: Shot[]): Shot[] => shots.map((s, i) => i ? { ...s, on: true } : { ...s, line });
 /** The same act seen in several pictures. `then` is written once, in the act's own time from 0 to 1, and cut to the part each picture shows. */

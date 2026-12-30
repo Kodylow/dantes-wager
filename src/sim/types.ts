@@ -1,6 +1,7 @@
 import type { SetId } from './warrior/sets.ts';
 import type { Voice } from './warrior/canto.ts';
 import type { HordeSpec } from './horde/horde.ts';
+import type { LakeSpec } from './ice.ts';
 import type { RivalEvent, RivalSpec } from './rivals/rivals.ts';
 /** Shared contracts. Everything in src/sim is pure and deterministic: no DOM, three.js, Date or Math.random. */
 import type { Element } from './combat/elements.ts';
@@ -52,6 +53,7 @@ export interface Mover {
   /** pingpong: there and back. loop: closes the circuit. reset: jumps back to the start (a stream of boulders). once: stops at the end (doors, scripted lifts). */
   mode: 'pingpong' | 'loop' | 'reset' | 'once';
   /** Average metres per second along the path. */
+  /** A stone that rolls by: the lens stands still and lets it pass, instead of being driven onto his neck. */ passes?: true;
   speed: number;
   /** Rest at each path point, seconds. */
   pause?: number;
@@ -108,14 +110,14 @@ export interface Gravity { id: string; zone: Zone; g: number; off?: boolean }
 /** Wind blows for `on` seconds out of every `period`, inside `zone`. */
 export interface Wind { /** With a name it can be switched, and may begin `off`. */ id?: string; off?: boolean; zone: Zone; dir: V3; strength: number; period: number; on: number; phase: number }
 /** Leap of faith: jump while inside `zone` to dive to `to`. */
-export interface Leap { zone: Zone; to: V3; /** Where something hangs over the landing: he goes out by here, falls clear of it, and is carried back in under it. Only x and z count. */ by?: V3 }
+export interface Leap { zone: Zone; to: V3; /** Where something hangs over the landing: he goes out by here, falls clear of it, and is carried back in under it. Only x and z count. */ by?: V3; /** What he comes down in. Leaves, unless it says otherwise. */ into?: 'leaves' | 'snow' | 'water' | 'straw' | 'dust' | 'ash' }
 /** Repeating ground strikes aimed at the player while enabled. */
 export interface Strikes {
   /** What comes down: fire out of the sky unless it says `weight`, a body or a stone, which raises dust and no light; `shaft`, arrows. */
   what?: 'fire' | 'weight' | 'shaft'; id: string; every: number; warn: number; radius: number; damage: number; zone: Zone; /** It strikes the many under its mark as well as him. */ all?: boolean; /** It is aimed at one of the many, not at him. */ hunts?: boolean;
   /** How many seconds ahead of him it is aimed, as he runs now. Default 0.5, which misses whoever keeps running; as long as `warn`, it meets him, and he must turn or go through it. */ lead?: number; /** It is the spring of a beast, which snarls as it leaves the ground, and not of a stone. */ beast?: true }
-/** Something that comes at him once while the chase `chase` is on and he runs into `zone`: `spring`, she leaps at his back; `trunk`, she brings a tree down across him. `secs` after that it lands on him, unless in the last breath of it he does what is asked. See src/sim/perils.ts. */
-export interface Peril { id: string; chase: string; zone: Zone; kind: 'spring' | 'trunk' | /** The edge itself: he leaps off it as she lunges. */ 'brink'; ask: 'dodge' | 'jump'; secs: number; damage: number; /** From which side of him, -1 or 1. */ side: number; /** Of a `brink`: the way over it. */ yaw?: number }
+/** Something that comes at him once, when he runs into `zone` (with `chase`: only while that chase is on): `spring`, she leaps at his back; `trunk`, a tree comes down across him; `boulder`, a great stone off the height at his side. `secs` after that it lands on him, unless in the last breath of it he does what is asked. See src/sim/perils.ts. */
+export interface Peril { id: string; chase?: string; zone: Zone; kind: 'spring' | 'trunk' | 'boulder' | /** The edge itself: he leaps off it as she lunges. */ 'brink'; ask: 'dodge' | 'jump'; secs: number; damage: number; /** From which side of him, -1 or 1. */ side: number; /** Of a `brink`: the way over it. */ yaw?: number }
 /** What a place teaches of fighting, and on whom: while one of the group `foes` is awake only these lessons are given, as often as it takes. See src/teach/lessons.ts. */
 export interface Teaching { foes: string; only: string[] }
 
@@ -166,6 +168,7 @@ export interface Level {
   enemies: EnemySpawn[]; triggers: Trigger[]; route: RoutePoint[];
   /** Where Dante's hand can take fire, water, ice and stone from. */ springs?: Spring[];
   /** Water that runs, and can be dammed with stones or ice. */ water?: Brook[];
+  /** Ice that a fight can break: see sim/ice.ts. */ lake?: LakeSpec;
   /** Ground that burns. A `switch` action on its id sets the spark. */ tinder?: Tinder[];
   movers: Mover[]; hazards: Hazard[]; surfaces: Surface[]; colds: Cold[]; sieges: Siege[]; chases: Chase[]; gravities?: Gravity[]; views?: View[]; streams?: Stream[];
   /** One lesson to each foe, in this order. */ teaches?: Teaching[];
@@ -236,6 +239,7 @@ export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent
   | { t: 'cease'; by: string; move: string } | { t: 'finish'; target: string; id: FinishId; /** Times faster than for an elite, and a second foe caught by the same blade. */ rate?: number; also?: string } | { t: 'land'; speed: number }
   /** `blocked`: turned by a guard, so it wants steel and sparks. `move` and `dmg`: what did it, and the health it took. */
   | { t: 'hit'; target: string; heavy: boolean; blocked?: boolean; move?: Blow; n?: number; stop?: number; dmg?: number; react?: React; side?: Side; way?: Way } | { t: 'kill'; target: string; move?: Blow; dmg?: number; react?: React; /** What came off, which way the blade went, and how many he has now killed in one breath. */ lost?: Lost[]; way?: Way; streak?: number }
+  /** The lake. `crack`: `n` plates are cracked within `r`. `open`: so many went. `shut`: one has frozen over. `in`, `out`: somebody goes into the water, or climbs out. */ | { t: 'ice'; phase: 'crack' | 'open' | 'shut' | 'in' | 'out'; n: number; r: number; by?: string }
   /** One of the many goes under water. */ | { t: 'plunge'; by: string }
   /** One of them comes apart altogether. `n`: how many bursts lie between this one and the blow that began it. */ | { t: 'burst'; target: string; n: number }
   /** Thrown on to a stake, and he stays there. `i`: which of the horde's things. */ | { t: 'spit'; target: string; i: number } | /** He went into a brazier, and its fire flies on along `f`. */ { t: 'spill'; target: string; f: { x: number; z: number } }

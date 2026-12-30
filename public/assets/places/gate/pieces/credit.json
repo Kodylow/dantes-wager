@@ -1,0 +1,11 @@
+{
+ "sources": [
+  {
+   "title": "The carvings of the Gate of Hell: reliefs, friezes, bearers, three shades and the mourners of the road",
+   "author": "Inferno",
+   "url": "tools/places/figure.py",
+   "licence": "ours"
+  }
+ ],
+ "changes": "Drawn from our own words with Z-Image-Turbo (Apache-2.0), made into figures with TRELLIS.2 (MIT), then thinned by figure.py, which keeps their detail as colour and relief, and packed with gltf-transform."
+}

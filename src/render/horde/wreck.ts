@@ -2,19 +2,28 @@ import RAPIER, { type Collider, type ImpulseJoint, type RigidBody, type World } 
 import type { Way } from '../../sim/combat/moves.ts';
 import type { Lost, Solid, V3 } from '../../sim/types.ts';
 
-import { add, BODY_LONG, Bones, clamp, cross, KNOCK_LONG, len, N, PARTS, PIECE_LONG, sub, tmpQ, tmpV, TOP, within, type Fall, type Frame, type Knock, type Laid, type M, type Piece, type Tumbler, spin } from './limp.ts';
+import { add, BODY_LONG, Bones, clamp, cross, KNOCK_LONG, len, N, PARTS, PIECE_LONG, sub, tmpQ, tmpV, TOP, within, type Fall, type Frame, type Knock, type Laid, type M, type Piece, plateAt, type Sheet, type Tumbler, spin } from './limp.ts';
 export { isLower, limbOf, type Blow, type Fall, type Frame, type Knock, type Piece } from './limp.ts';
 const H = 1 / 60, G = 16;
 /** Groups: who touches whom. High half: what it is. Low half: what it meets. Arms and shins of two bodies pass each other by: nobody sees it in a heap, and it halves the work. */
-const WORLD = 1, TRUNK = 2, BIT = 4, LIMB = 8, BODY = TRUNK | LIMB, meets = (is: number, who: number) => (is << 16 | who) >>> 0;
+const WORLD = 1, TRUNK = 2, BIT = 4, LIMB = 8, /** Ice that may open. */ SHEET = 16, BODY = TRUNK | LIMB, meets = (is: number, who: number) => (is << 16 | who) >>> 0;
 /** How hard a body straightens as it lets go. */
 const UNFOLD = 60;
 /** Anything that tumbles: a body of eleven parts, or one piece of rubble. */
 interface Heap {
-  handle: number; bodies: RigidBody[]; cols: Collider[]; /** Seven numbers a part: place and turn, now and one tick ago. */ now: M; was: M; held: boolean; age: number; quiet: number; calm: number; c: V3; r: number; doll?: Doll; bump: number; fresh: boolean; /** In the water. */ wet: boolean; /** Metres a second upward at the last tick. */ vy: number; dense: number; /** What he hangs from. */ post?: RigidBody; /** Seconds his boots have been in it without a break: he kicks a body aside once and then steps over it. */ shoved?: number;
+  handle: number; bodies: RigidBody[]; cols: Collider[]; /** Seven numbers a part: place and turn, now and one tick ago. */ now: M; was: M; held: boolean; age: number; quiet: number; calm: number; c: V3; r: number; doll?: Doll; bump: number; fresh: boolean; /** In the water. */ wet: boolean; /** Metres a second upward at the last tick. */ vy: number; dense: number; /** What he hangs from. */ post?: RigidBody; /** Seconds his boots have been in it without a break: he kicks a body aside once and then steps over it. */ shoved?: number; /** One bit for each part that is in a hole of the ice, or under it: the ice is nothing to it. */ thru?: number;
 }
 interface Doll extends Laid {
   joints: (ImpulseJoint | null)[]; /** Turn at each joint when he died, as angles. */ turn: number[][]; /** How he sprawls once he lets go: the same angles. */ sprawl: number[][]; tone: number; loose: boolean; topple: number;
+}
+/** How fast each part goes that was at `was` and is at `now`: along, and round. No part of a man falls faster than `most`, and a turn of the take's own making is held to `spun`. */
+export function goingOn(was: ArrayLike<number>, now: ArrayLike<number>, dt: number, most = 6, spun = 9): { v: V3; w: V3 }[] {
+  return PARTS.map((_, k) => {
+    const i = k * 7, v = { x: (now[i]! - was[i]!) / dt, y: (now[i + 1]! - was[i + 1]!) / dt, z: (now[i + 2]! - was[i + 2]!) / dt }, a = [-was[i + 3]!, -was[i + 4]!, -was[i + 5]!, was[i + 6]!] as const, b = [now[i + 3]!, now[i + 4]!, now[i + 5]!, now[i + 6]!] as const;
+    let x = b[3] * a[0] + b[0] * a[3] + b[1] * a[2] - b[2] * a[1], y = b[3] * a[1] - b[0] * a[2] + b[1] * a[3] + b[2] * a[0], z = b[3] * a[2] + b[0] * a[1] - b[1] * a[0] + b[2] * a[3], r = b[3] * a[3] - b[0] * a[0] - b[1] * a[1] - b[2] * a[2]; if (r < 0) { x = -x; y = -y; z = -z; r = -r; }
+    const s = Math.hypot(x, y, z), t = s < 1e-6 ? 0 : 2 * Math.atan2(s, r) / dt, g = s < 1e-6 ? 0 : Math.min(t, spun) / s, l = Math.hypot(v.x, v.y, v.z), h = l > most ? most / l : 1;
+    return { v: { x: v.x * h, y: v.y * h, z: v.z * h }, w: { x: x * g, y: y * g, z: z * g } };
+  });
 }
 export class Wreck implements Tumbler {
   /** Once for the page: a second start while the first is on its way would swap the memory under whatever was made in it. */ private static ready: Promise<void> | null = null;
@@ -44,12 +53,29 @@ export class Wreck implements Tumbler {
     } if (!deep) h.wet = false;
   }
 
+  private ice: Sheet | null = null; private open = new Uint8Array(0);
+  /** The floor that is ice: which solids, where its plates are. Whole until `holes` says otherwise. */
+  frozen(s: Sheet): void { this.ice = s; this.open = new Uint8Array(s.w * s.d); for (const id of s.ids) { const b = this.solids.get(id); if (b) for (let i = 0; i < b.numColliders(); i++) b.collider(i).setCollisionGroups(meets(SHEET, BODY | BIT)); } this.every(h => this.pass(h)); }
+  /** Which plates are open now. Whoever lay on one goes in. */
+  holes(open: number[]): void {
+    const was = this.open; if (!this.ice) return; this.open = new Uint8Array(was.length); for (const k of open) this.open[k] = 1; if (!open.some(k => !was[k])) return;
+    this.every(h => { if (h.held && Math.abs(h.c.y - this.ice!.y) < h.r + 0.6) for (let i = 0; i < h.now.length; i += 7) { const k = plateAt(this.ice!, h.now[i]!, h.now[i + 2]!); if (k >= 0 && this.open[k] && !was[k] && h.now[i + 1]! > this.ice!.y - 0.15) { this.wake(h); break; } } });
+  }
+  /** Which of his parts the ice still bears. */
+  private pass(h: Heap): void {
+    const I = this.ice; if (!I) return; if (Math.abs(h.now[1]! - I.y) > 6 && h.thru === undefined) { h.thru = 0; this.regroup(h, -1); } let bits = 0;
+    for (let k = 0; k < h.bodies.length; k++) { const i = k * 7, y = h.now[i + 1]!, q = plateAt(I, h.now[i]!, h.now[i + 2]!), over = q >= 0 && this.open[q] === 1; if (y < I.y - 0.06 || over && y < I.y + 1.2) bits |= 1 << k; /* The ice over him holds him down. */ if (!over && y < I.y - 0.06 && y > I.y - 0.5) { const b = h.bodies[k]!, v = b.linvel(tmpV); if (v.y > -0.3) b.setLinvel({ x: v.x * 0.9, y: -0.3, z: v.z * 0.9 }, true); } }
+    if (bits !== h.thru) { const was = h.thru; h.thru = bits; this.regroup(h, was === undefined ? -1 : bits ^ was); }
+  }
+  /** Tells the colliders of the parts in `which` whether they meet the ice. */
+  private regroup(h: Heap, which: number): void { h.bodies.forEach((b, k) => { if (!(which >> k & 1)) return; const to = (h.thru ?? 0) >> k & 1 ? 0 : SHEET; for (let i = 0; i < b.numColliders(); i++) { const c = b.collider(i), g = c.collisionGroups(); c.setCollisionGroups(((g >>> 16) << 16 | (g & 0xffff & ~SHEET) | to) >>> 0); } }); }
+
   /** One more dead. His row is `handle % most`: no two bodies share it, and one that is given up hands it on. */
   fall(f: Fall, as = -1): number {
     let slot = as < 0 ? this.dolls.indexOf(null) : as % this.most; if (as >= 0 && this.dolls[slot]) this.drop(this.dolls[slot]!.handle);
     if (slot < 0) { slot = 0; this.dolls.forEach((d, i) => { const o = this.dolls[slot]!; if (Number(d!.held) > Number(o.held) || d!.held === o.held && d!.handle < o.handle) slot = i; }); this.drop(this.dolls[slot]!.handle); }
     const F = f.bones, lost = new Set(f.lost), laid = this.body.lay(F, lost), { now, scale: s } = laid, handle = as < 0 ? ++this.gen * this.most + slot : as, org = (i: number): V3 => ({ x: F[i * 16 + 12]!, y: F[i * 16 + 13]!, z: F[i * 16 + 14]! });
-    const vels = this.throwOf(f, now, lost), bodies: RigidBody[] = [], cols: Collider[] = [], d: Doll = { ...laid, joints: [], turn: [], sprawl: this.sprawl(), tone: 1, loose: false, topple: f.topple ?? 0 };
+    const vels = f.before && f.before.dt > 0 ? goingOn(this.body.lay(f.before.bones, lost).now, now, f.before.dt) : this.throwOf(f, now, lost), bodies: RigidBody[] = [], cols: Collider[] = [], d: Doll = { ...laid, joints: [], turn: [], sprawl: this.sprawl(), tone: 1, loose: false, topple: f.topple ?? 0 };
     const h: Heap = { handle, bodies, cols, now, was: now.slice(), held: false, age: 0, quiet: 0, calm: 0, c: org(this.body.at[0]!), r: 1, doll: d, bump: 0, fresh: true, wet: false, vy: 0, dense: 0 };
     PARTS.forEach((p, k) => {
       const i = k * 7, b = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(now[i]!, now[i + 1]!, now[i + 2]!).setRotation({ x: now[i + 3]!, y: now[i + 4]!, z: now[i + 5]!, w: now[i + 6]! }).setLinvel(vels[k]!.v.x, vels[k]!.v.y, vels[k]!.v.z).setAngvel(vels[k]!.w).setAngularDamping(k === 2 && lost.has('head') ? 6 /* its horns and its jaw catch: it does not bowl away */ : 1.2).setLinearDamping(0.05).setCanSleep(false).setSoftCcdPrediction(0.25)); bodies.push(b);
@@ -207,7 +233,7 @@ export class Wreck implements Tumbler {
   private tick(): void {
     this.kick(); let live = 0; for (const h of this.dolls) if (h && !h.held) { live++; const t = Math.round(h.age * 60), was = Math.round((h.age - this.h) * 60); if (t <= 100 && (t === 0 || t >> 2 !== was >> 2)) this.muscle(h, h.age); } this.world.numSolverIterations = this.h > H ? 4 : live > 4 ? 6 : 10;
     if (!live && !this.bits.some(b => b && !b.held)) { this.world.step(); return; }
-    if (this.water > -1e6) this.every(h => { if (!h.held) this.soak(h); }); this.world.step(this.events, this.hooks as never);
+    if (this.water > -1e6) this.every(h => { if (!h.held) { this.soak(h); this.pass(h); } }); this.world.step(this.events, this.hooks as never);
     this.events.drainCollisionEvents((a, b, on) => { if (on) this.meet(a, b); });
     this.every(h => { if (h.held) return; h.age += this.h; h.bump -= this.h; this.read(h); });
   }
@@ -215,13 +241,13 @@ export class Wreck implements Tumbler {
     let top = 0; const n = h.now, w = h.was; w.set(n);
     for (let k = 0; k < h.bodies.length; k++) { const b = h.bodies[k]!, i = k * 7, t = b.translation(tmpV), q = b.rotation(tmpQ); n[i] = t.x; n[i + 1] = t.y; n[i + 2] = t.z; n[i + 3] = q.x; n[i + 4] = q.y; n[i + 5] = q.z; n[i + 6] = q.w; const v = Math.hypot(t.x - w[i]!, t.y - w[i + 1]!, t.z - w[i + 2]!) / this.h, dot = Math.abs(q.x * w[i + 3]! + q.y * w[i + 4]! + q.z * w[i + 5]! + q.w * w[i + 6]!), r = 2 * Math.acos(Math.min(1, dot)) / this.h; top = Math.max(top, v, r * 0.12); }
     if (!Number.isFinite(n[0]!)) { n.set(w); this.hold(h); return; }
-    if (!h.doll && h.age > 0.22 && h.age < 0.22 + this.h * 1.5) for (const c of h.cols) c.setCollisionGroups(meets(BIT, WORLD | TRUNK | BIT));
+    if (!h.doll && h.age > 0.22 && h.age < 0.22 + this.h * 1.5) for (const c of h.cols) c.setCollisionGroups(meets(BIT, WORLD | TRUNK | BIT | (h.thru ? 0 : SHEET)));
     // At the top of his flight he is slow as well, and nothing bears him: that is not rest.
     const vy = (n[1]! - w[1]!) / this.h, flies = (vy - h.vy) / this.h < -G * 0.6; h.vy = vy; if (flies) { h.quiet = 0; h.calm = 0; return; } if (n[1]! < this.water - 3) { this.hold(h); return; }
     // The longer he has lain almost still, the thicker the air: heaps settle instead of simmering.
-    h.quiet = top < 0.3 ? h.quiet + this.h : 0; const was = h.calm; if (top < 1.6 && h.age > (h.doll ? 1.1 : 0.5)) h.calm += this.h; else if (top > 3) h.calm = 0; const step = (x: number) => x > 1.4 ? 3 : x > 0.7 ? 2 : x > 0.25 ? 1 : 0;
+    const sinks = !!this.ice && !!h.thru && n[1]! < this.water; /* he goes on down, slowly, until the dark has him */ h.quiet = top < 0.3 && !sinks ? h.quiet + this.h : 0; const was = h.calm; if (sinks) h.calm = 0; else if (top < 1.6 && h.age > (h.doll ? 1.1 : 0.5)) h.calm += this.h; else if (top > 3) h.calm = 0; const step = (x: number) => x > 1.4 ? 3 : x > 0.7 ? 2 : x > 0.25 ? 1 : 0;
     if (step(was) !== step(h.calm)) for (const b of h.bodies) { const s = step(h.calm); b.setLinearDamping([0.05, 1.2, 4, 9][s]!); b.setAngularDamping([1.2, 4, 9, 16][s]!); }
-    if (h.age > (h.doll ? 1.5 : 0.7) && (h.quiet > 0.22 || h.calm > 1.7 || h.age > 3.2 && top < 2) || n[1]! < this.low - 40) this.hold(h);
+    if (h.age > (h.doll ? 1.5 : 0.7) && (h.quiet > 0.22 || h.calm > 1.7 || h.age > 3.2 && top < 2 && !sinks) || n[1]! < this.low - 40) this.hold(h);
   }
   private meet(a: number, b: number): void {
     const A = this.owner.get(a), B = this.owner.get(b); if (A === B) return; const h = A?.doll ? A : B?.doll ? B : A ?? B!, o = h === A ? B : A, ch = h === A ? a : b, k = h.bodies.findIndex(x => x.handle === this.world.getCollider(ch)?.parent()?.handle); if (k < 0) return;

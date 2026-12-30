@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import styx, { MID, PLACE, SEA } from '../../src/levels/styx.ts';
+import styx, { COURSE, MID, PLACE, SEA } from '../../src/levels/styx.ts';
 import scenes from '../../src/story/styx.ts';
 import { at } from '../../src/levels/kit.ts';
 import { Bot, EXPERT, play } from '../../src/bot/bot.ts';
@@ -51,7 +51,11 @@ describe('styx', () => {
       // Whoever is thrown over the side is no longer carried. Phlegyas's stand ends 13.05 m behind her middle.
       for (const e of s.enemies) if (['e', 'e2'].includes(e.spawn.group) && !['dormant', 'dead', 'fall', 'launch'].includes(e.state)) { woken++; expect(Math.abs(e.p.z - hull[0].c.z), e.id).toBeLessThan(13); expect(Math.abs(e.p.x - hull[0].c.x)).toBeLessThan(6); }
     }
-    expect(stops.get('styx.argenti')).toBe(MID); expect(moved()).toBe(SEA); expect(woken).toBeGreaterThan(60);
+    expect(stops.get('styx.argenti')).toBe(MID); /* She lies 3.5 m nearer than the shore was moved, so that a plain jump reaches it and no leap of faith is asked for. */ expect(moved()).toBe(Math.round(-COURSE[4]!.z)); expect(moved()).toBeGreaterThan(SEA); expect(woken).toBeGreaterThan(60);
+  });
+
+  it('marks every leap of faith: each falls a long way, and there is one for each place where he must let go', () => {
+    expect(styx.leaps).toHaveLength(3); for (const l of styx.leaps) expect(l.zone.c.y - l.zone.h.y, JSON.stringify(l.to)).toBeGreaterThan(l.to.y + 20);
   });
 
   it('runs on without him once the chain is let go, lies off for him, and never leaves him stranded', () => {

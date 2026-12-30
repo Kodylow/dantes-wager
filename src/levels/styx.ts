@@ -35,8 +35,8 @@ const k = new Kit(); let n = 0, down = 0, west = 0;
 const put = (kind: Kind, x: number, top: number, z: number, w: number, d: number, h: number, climb = false) => k.slab(x - west, top, z - down, w, d, h, { id: `${kind}:${n++}`, skin: SKIN[kind], hidden: true, climb });
 const go = (mode: RouteMode, x: number, y: number, z: number, r?: number) => k.go(mode, x - west, y, z - down, r), far = (x: number, y: number, z: number, w: number, h: number, d: number) => zone(x, y, z - SEA, w, h, d), gate = (x: number, y: number, z: number, w: number, h: number, d: number) => far(x - WEST, y, z, w, h, d);
 const enemies: EnemySpawn[] = [];
-const foe = (group: string, x: number, y: number, z: number, o: { kind?: EnemyKind; yaw?: number; dormant?: boolean; patrol?: [number, number][] } = {}) =>
-  enemies.push({ id: `${group}${enemies.length}`, kind: o.kind ?? 'umbra', p: v(x - west, y, z - down), yaw: o.yaw ?? Math.PI, group, dormant: o.dormant, patrol: o.patrol?.map(([a, b]) => v(a - west, y, b - down)) });
+const foe = (group: string, x: number, y: number, z: number, o: { kind?: EnemyKind; yaw?: number; dormant?: boolean; patrol?: [number, number][]; /** One of the many: falls to one, two or three blows. They come in packs; whoever is met alone stands and guards. */ many?: boolean } = {}) =>
+  enemies.push({ id: `${group}${enemies.length}`, kind: o.kind ?? 'umbra', p: v(x - west, y, z - down), yaw: o.yaw ?? Math.PI, group, dormant: o.dormant, rank: o.many ? 'common' : undefined, patrol: o.patrol?.map(([a, b]) => v(a - west, y, b - down)) });
 
 /** Places the story and the dressing need to agree on. */
 export const PLACE = {
@@ -104,8 +104,8 @@ const DEEP = -0.8; put('wood', 77, DEEP, -170, 22, 14, 3); for (const [x, z] of 
 for (const z of [-163.2, -176.8]) put('wood', 77, 0.25, z, 22, 0.4, 2); for (const x of [66.2, 87.8]) put('wood', x, 0.25, -170, 0.4, 13.2, 2);   // her bulwarks stand out of the water, so the edge can be seen
 put('wood', 68.5, 3.4, -174, 5, 6, 7, true); put('wood', 86.8, 3.8, -169, 2.4, 2.4, 7, true);                                // her forecastle, with the first chain, and the stump of a mast to leap from
 foe('ua', 68, 3.4, -174, { yaw: -Math.PI / 2, kind: 'archer' });
-for (const [x, z] of [[79, -169], [77, -173]]) foe('u', x, DEEP, z, { yaw: Math.PI / 2, dormant: true });
-foe('u2', 84.5, DEEP, -165.5, { yaw: Math.PI / 2, dormant: true, kind: 'brute' });
+for (const [x, z] of [[79, -169], [77, -173], [83.5, -171]]) foe('u', x, DEEP, z, { yaw: Math.PI / 2, dormant: true, many: true });
+for (const [x, z] of [[84.5, -165.5], [70, -168], [72, -175.4], [85.4, -174.6]]) foe('u2', x, DEEP, z, { yaw: Math.PI / 2, dormant: true, many: true });   // then out of the mud on every side
 k.mire(zone(86, -1.7, -172.5, 46, 2.9, 25), { id: 'marsh' });
 go('run', 69, DEEP, -166); go('fight', 78, DEEP, -170.5); go('climb', 69.5, 3.4, -174); go('interact', 68, 3.4, -174); go('run', 76, DEEP, -171); go('climb', 86.8, 3.8, -169);
 // II. The ship that goes down. Her deck is cut into strakes, each sinking its own distance in the same time, so she lists as she settles.
@@ -116,14 +116,15 @@ const strakes = Array.from({ length: 9 }, (_, i) => { const z = -161 - (i + 0.5)
 strakes.push(list(put('hulk', 104, 6.9, -171, 3, 4, 2.4), -171), list(put('hulk', 97.4, 12, -167, 0.5, 0.5, 7.4), -167));    // the block the archer stands on, and her mast
 put('wood', 98, 8, -179, 12, 8, 13, true);                                 // her sterncastle has already found the bottom
 foe('g', 100, 4.5, -167, { yaw: Math.PI / 2 }); foe('g0', 104, 6.9, -171, { yaw: Math.PI / 2, kind: 'archer' });
-foe('g2', 102.2, 4.5, -164, { dormant: true }); foe('g2', 99.8, 4.5, -173, { dormant: true });
-const LATE = 15; for (const x of [94.5, 101.5]) foe('g3', x, 8, -181.6, { dormant: true, yaw: 0 });   // over her taffrail, on the one part of her that will not move again
+for (const [x, z] of [[102.2, -164], [99.8, -173], [105, -166.6]]) foe('g2', x, 4.5, z, { dormant: true, many: true });
+const LATE = 15; for (const x of [94.5, 98, 101.5]) foe('g3', x, 8, -181.6, { dormant: true, many: true, yaw: 0 });   // over her taffrail, on the one part of her that will not move again
 k.ride(strakes[6], 1); go('climb', 98, 8, -176.5); k.wait(98, 8, -177.2, 'list2'); go('fight', 98, 8, -179); go('interact', 98, 8, -179);
 // III. The mast: three metres of footing over open water. No side to step to, so the parry is all there is.
-put('wood', 81, 7.6, -180, 18.4, 3, 0.9); for (const z of [-178.6, -181.4]) put('wood', 81, 8.2, z, 18.4, 0.25, 0.9); put('wood', 64, 6.6, -184, 12, 9, 11, true);
-foe('m', 80, 7.6, -180, { yaw: -Math.PI / 2 });
-for (const x of [73.2, 88.8]) foe('m2', x, 7.6, -180, { dormant: true, yaw: x > 80 ? Math.PI / 2 : -Math.PI / 2 });         // then from both ends
-go('run', 93, 8, -180); go('fight', 81, 7.6, -180); go('climb', 69, 6.6, -181); go('interact', 62, 6.6, -185);
+/* Low enough under her stern that none of them steps up there and stands out of the fight. */ put('wood', 81.9, 7.1, -180, 20.2, 3, 0.9); for (const z of [-178.6, -181.4]) put('wood', 81, 7.7, z, 18.4, 0.25, 0.9); put('wood', 92.3, 9.2, -179, 0.5, 8, 1.2);   // her taffrail: whoever is thrown at it falls back into the fight or into the marsh
+put('wood', 64, 6.6, -184, 12, 9, 11, true);
+foe('m', 80, 7.1, -180, { yaw: -Math.PI / 2 });
+for (const x of [73.2, 74.8, 87.6, 89.2]) foe(x < 80 ? 'm2' : 'm3', x, 7.1, -180, { dormant: true, many: true, yaw: x > 80 ? Math.PI / 2 : -Math.PI / 2 });         // then from both ends; the chain asks only for the two who stand between him and it
+go('run', 93, 8, -180); go('fight', 81, 7.1, -180); go('climb', 69, 6.6, -181); go('interact', 62, 6.6, -185);
 /** Where each chain is made fast, and the stone of the road it holds down. */
 export const CHAINS = [{ id: 'chain1', post: v(67.4, 3.4, -174), stone: v(45, 1.9, -181) }, { id: 'chain2', post: v(98, 8, -181), stone: v(37, 1.6, -182) }, { id: 'chain3', post: v(60.6, 6.6, -186), stone: v(53, 2.8, -183) }] as const;
 // Another secret: out along the broken stumps to the east, the bow of a ship that is only a bow, and one who sings in it.
@@ -135,13 +136,14 @@ put('stone', 30.5, 1.4, -181, 4, 4, 6); for (const [x, y, z] of [[53, 2.8, -183]
 // --- 5. The tower of the two flames (8.1–6) ------------------------------------------------------------------------
 put('mud', 12, 1.2, -181.5, 26, 7, 5); go('run', 12, 1.2, -181);
 put('stone', 12, 10.2, -193, 20, 18, 15, true); go('climb', 12, 10.2, -186);
-foe('d', 6, 10.2, -187, { yaw: -Math.PI / 2 }); foe('d', 18, 10.2, -188, { yaw: Math.PI / 2 });
+for (const z of [-187, -189]) foe('d', 6, 10.2, z, { many: true, yaw: -Math.PI / 2 }); foe('d', 18, 10.2, -188, { yaw: Math.PI / 2 });
 go('fight', 12, 10.2, -188);
 put('stone', 12, 21, -196, 8, 8, 11, true); go('climb', 12, 21, -195);
 put('stone', 22.5, 20.5, -196, 4, 4, 26, true); go('run', 22.5, 20.5, -196);
 put('stone', 22.25, 27, -205.5, 6.5, 11, 32, true); go('climb', 22.5, 27, -205);
 put('stone', 12, 34, -205.5, 14, 11, 39, true); go('climb', 15, 34, -206);
-foe('d2', 8, 34, -204, { yaw: -Math.PI / 2 }); foe('d2', 10, 34, -208, { kind: 'brute', yaw: -Math.PI / 2 });
+for (const [x, z] of [[8, -204], [6.6, -206], [9.4, -202.4]]) foe('d2', x, 34, z, { yaw: -Math.PI / 2, many: true });
+foe('d2', 10, 34, -208, { kind: 'brute', yaw: -Math.PI / 2 });
 for (const x of [7.75, 16.25]) put('stone', x, 34.9, -211, 5.5, 0.9, 40); put('stone', 12, 34, -213, 3, 4, 38);   // parapet, and the spur you leap from
 go('fight', 12, 34, -206); go('run', 12, 34, -211.5);
 go('leap', 12, 1.2, -233);                                              // onto Phlegyas's boat
@@ -153,8 +155,8 @@ put('boat', 7.3, 1.95, -236, 0.5, 18, 2); put('boat', 16.7, 1.95, -236, 0.5, 18,
 put('boat', 12, 1.9, -224.8, 9.8, 3.7, 3); put('boat', 12, 1.9, -246.4, 7.2, 2.8, 3); put('boat', 12, 1.55, -244.7, 7.2, 0.7, 2);   // Phlegyas's stand, the foredeck and its step
 for (const x of [7.9, 16.1]) put('boat', x, 1.95, -246, 1, 2, 2);                                     // the bows close in
 /** Her course, as offsets from the tower: she stops for Argenti, swings east round a wreck to a chain that shuts the channel, runs on
- *  without Dante once it is let go, lies off for him to leap back in, and swings home to the quay. */
-export const COURSE = [at(0, 0, 0), at(0, 0, -MID), at(8, 0, -88), at(8, 0, -122), at(0, 0, -SEA)];
+ *  without Dante once it is let go, lies off for him to leap back in, and swings home to the quay. Then Phlegyas shoves off: he waits for nobody. */
+export const COURSE = [at(0, 0, 0), at(0, 0, -MID), at(8, 0, -88), at(8, 0, -122), at(0, 0, -SEA - 3.5), at(0, 0, -SEA + 22)];
 const PULL = 5.5, REST = 1.2;
 const hull = k.solids.slice(aboard).map(s => k.mover(s, COURSE, { id: `run:${s.id}`, mode: 'once', speed: PULL, pause: REST, off: true })), run = (on: boolean) => hull.map(m => ({ do: 'switch' as const, id: m.id, on }));
 /** Seconds from the middle of one rest to the middle of the next, so that she can be switched off lying still. */
@@ -170,9 +172,9 @@ foe('e3a', 5, 4.7, -338, { kind: 'archer', yaw: -Math.PI / 2, dormant: true }); 
 put('wood', 8, 2.3, -345.5, 2.2, 9, 0.9); put('wood', 7.3, 2.9, -355, 7.8, 10, 6); put('wood', 7, 3.8, -352, 3.4, 0.7, 1);   // a fallen yard, and the last of the wreck, level with where she lies off
 for (const x of [5.4, 9.6]) foe('e4', x, 2.3, -327, { dormant: true, kind: 'hound' });
 go('fight', 9, 2.3, -333); go('interact', 10, 2.3, -339.4); go('run', 8, 2.3, -347); go('run', 9, 2.9, -356);
-down = 122; for (const [x, z] of [[17.5, -229.5], [22.5, -230]]) foe('e2', x, 1.2, z, { dormant: true });      // over the stern, and they ride with you
+down = 122; for (const [x, z] of [[17.5, -229.5], [22.5, -230], [20, -229.5]]) foe('e2', x, 1.2, z, { dormant: true, many: true });      // over the stern, and they ride with you
 k.ride(hull[0], 4);
-down = SEA; go('leap', 12, 1, -260);              // thrown ashore as she strikes
+down = SEA; go('run', 12, 1, -259.5);              // an ordinary jump from her prow: a leap of faith is always a fall, and marked
 
 // --- 7. The outworks (8.76–81): "not without making first a circuit wide" ------------------------------------------
 put('iron', 12, 1, -262, 20, 12, 6); go('run', 4, 1, -264);
@@ -210,8 +212,8 @@ west = WEST;
 put('iron', -85, 3, -268, 18, 18, 9);                                     // the outer yard
 put('iron', -93.8, 3.8, -268, 0.4, 18, 1); put('iron', -85, 3.8, -259.2, 18, 0.4, 1); put('iron', -92, 3.8, -276.8, 4, 0.4, 1); put('iron', -76.2, 3.8, -262, 0.4, 6, 1);   // a kerb round the yard
 put('iron', -89, 4, -271, 5, 0.8, 1); put('iron', -82, 6.4, -274.5, 3, 3, 4, true);
-foe('f', -86, 3, -270, { yaw: -Math.PI / 2 }); foe('f', -90, 3, -266, { yaw: -Math.PI / 2 }); foe('fa', -82, 6.4, -274.5, { yaw: -Math.PI / 2, kind: 'archer' });
-foe('f2', -91, 3, -268, { dormant: true, yaw: -Math.PI / 2 }); foe('f2', -88, 3, -274, { dormant: true, kind: 'brute', yaw: -Math.PI / 2 });
+foe('f', -86, 3, -270, { yaw: -Math.PI / 2 }); for (const z of [-265, -267.4]) foe('f', -90, 3, z, { many: true, yaw: -Math.PI / 2 }); foe('fa', -82, 6.4, -274.5, { yaw: -Math.PI / 2, kind: 'archer' });
+for (const [x, z] of [[-91, -266.4], [-90, -271.8], [-91.4, -269]]) foe('f2', x, 3, z, { dormant: true, many: true, yaw: -Math.PI / 2 }); foe('f3', -88, 3, -266, { dormant: true, kind: 'brute', yaw: -Math.PI / 2 });
 go('run', -80, 3, -268); go('fight', -86, 3, -268);
 put('iron', -86, 3, -282.5, 8, 11, 9); go('run', -86, 3, -282);
 
@@ -230,8 +232,8 @@ foe('great1', -84, 3, -316, { kind: 'brute', dormant: true }); foe('great2', -96
 // The horned ones with great scourges, who drive the rest before them (18.35-36).
 foe('drivers', -92, 3, -317, { kind: 'scourger', dormant: true }); foe('drivers', -76, 3, -317, { kind: 'scourger', dormant: true });
 // Then it stops being a fight. After the Furies they never stop at all.
-for (const [x, z] of [[-96, -319], [-91, -320], [-86, -320], [-82, -320], [-77, -320], [-72, -319]]) foe('w4', x, 3, z, { dormant: true });
-k.siege('unending', 'w4', 3600, { every: 3.5, size: 2, max: 4 });
+for (const [x, z] of [[-96, -319], [-91, -320], [-86, -320], [-82, -320], [-77, -320], [-72, -319]]) foe('w4', x, 3, z, { dormant: true, many: true });
+k.siege('unending', 'w4', 3600, { every: 3.5, size: 2, max: 2 });
 k.wait(-84 - WEST, 3, -302 - SEA, 'furies', 4);
 go('run', -86, 3, -290.5); go('run', -86, 3, -282); go('run', -84.5, 3, -274); go('interact', -91, 3, -263.4);   // back to Virgil, under the fire
 k.wait(-91 - WEST, 3, -263.4 - SEA, 'sent', 4);   // the one who is sent goes by, and Dante bows
@@ -264,7 +266,6 @@ export default level(k, {
   leaps: [
     { zone: zone(4, 39, -11.4, 9, 4, 1.8), to: at(4, 0.6, -30) },
     { zone: zone(12, 35, -214.4, 3, 4, 1.4), to: at(12, 1.2, -233) },
-    { zone: far(12, 3, -245.2, 9, 5, 5.4), to: at(12, 1, -260 - SEA) },
     { zone: zone(-3.6, 28, -98, 3, 4, 7), to: at(27, 0.8, -87) },
   ],
   strikes: [
@@ -293,12 +294,12 @@ export default level(k, {
     { id: 'wade2', cleared: 'u', actions: [save, { do: 'heal' }, { do: 'spawn', group: 'u2' }] },
     { id: 'wade3', cleared: 'u2', actions: [save, { do: 'heal' }] },
     { id: 'hulk', zone: zone(99, 6, -168, 16, 4, 14), actions: [save] },
-    { id: 'list', cleared: 'g', actions: [save, { do: 'spawn', group: 'g2' }, ...strakes.map(m => ({ do: 'switch' as const, id: m.id, on: true })), say('She is going down. Get up on her stern.')] },
+    { id: 'list', cleared: 'g', actions: [save, { do: 'heal' }, { do: 'spawn', group: 'g2' }, ...strakes.map(m => ({ do: 'switch' as const, id: m.id, on: true })), say('She is going down. Get up on her stern.')] },
     { id: 'list2', after: 'list', delay: LATE, actions: [{ do: 'spawn', group: 'g3' }, say('They have come over her stern.')] },
     { id: 'castle', zone: zone(98, 9, -179, 12, 3, 8), after: 'list', actions: [save, { do: 'heal' }] },
     { id: 'list3', cleared: 'g3', actions: [{ do: 'heal' }] },
-    { id: 'mast', zone: zone(81, 9, -180, 25, 4, 3.4), actions: [save, say('No room to step aside. Turn the blow or take it.')] },
-    { id: 'mast2', cleared: 'm', actions: [save, { do: 'heal' }, { do: 'spawn', group: 'm2' }] },
+    { id: 'mast', zone: zone(81, 8.6, -180, 25, 4, 3.4), actions: [save, say('No room to step aside. Turn the blow or take it.')] },
+    { id: 'mast2', cleared: 'm', actions: [save, { do: 'heal' }, { do: 'spawn', group: 'm2' }, { do: 'spawn', group: 'm3' }] },
     { id: 'mast3', cleared: 'm2', actions: [save, { do: 'heal' }] },
     { id: 'hymn', zone: zone(121.5, 5.4, -157.5, 5, 3, 6), actions: [save, { do: 'cutscene', id: 'styx.hymn' }, { do: 'heal' }] },
     { id: 'chain1', zone: zone(68.5, 4.4, -174, 5, 3, 6), cleared: 'u2', interact: 'Cut the chain', actions: [save, { do: 'switch', id: raised[0].id, on: true }] },
@@ -306,8 +307,8 @@ export default level(k, {
     { id: 'chain3', zone: zone(63, 7.6, -185, 9, 3, 7), cleared: 'm2', interact: 'Cut the chain', actions: [save, { do: 'switch', id: raised[2].id, on: true }] },
     { id: 'risen', after: ['chain1', 'chain2', 'chain3'], actions: [goal('The road is up. Cross it to the tower'), say('West: three stones, and the shore.')] },
     { id: 'tower', zone: zone(12, 3, -181.5, 26, 4, 7), actions: [save, goal('Climb to the two flames')] },
-    { id: 'terrace', cleared: 'd', actions: [save] },
-    { id: 'pier', zone: zone(22.5, 28, -205, 6, 4, 6), actions: [save] },
+    { id: 'terrace', cleared: 'd', actions: [save, { do: 'heal' }] },
+    { id: 'pier', zone: zone(22.5, 28, -205, 6, 4, 6), actions: [save, say('The great one does not look where his hammer falls. Let it fall on the rest.')] },
     { id: 'crownwon', cleared: 'd2', actions: [save, { do: 'heal' }, goal('Look out from the spur')] },
     { id: 'crown', zone: zone(12, 35, -212.4, 3, 4, 2.6), actions: [save, { do: 'cutscene', id: 'styx.phlegyas' }] },
     { id: 'crown2', after: 'styx.phlegyas', actions: [goal('Leap down to the boat')] },
@@ -324,7 +325,11 @@ export default level(k, {
     { id: 'away', after: 'aboard2', zone: zone(16, 1.3, -374, 18, 0.5, 16), actions: [save] },   // saved only once she is clear of the wreck, and only down on her deck, never on the rail
     { id: 'gone', after: 'aboard2', delay: 6, actions: [] },
     { id: 'left', after: 'gone', zone: zone(19, 6, -342, 36, 14, 40), actions: [say('He does not turn back.'), { do: 'hurt', damage: 999 }] },   // whoever hops off again would be stranded for ever
-    { id: 'stern2', after: 'aboard2', delay: 0.5, actions: [{ do: 'spawn', group: 'e2' }, goal('Ride her in, then leap ashore from the prow')] },
+    { id: 'stern2', after: 'aboard2', delay: 0.5, actions: [{ do: 'spawn', group: 'e2' }, goal('Ride her in, then jump ashore from the prow')] },
+    { id: 'home', after: 'aboard2', delay: pull(4), actions: [...run(false)] },
+    { id: 'shoved', after: ['quay', 'home'], delay: 0.6, actions: [...run(true)] },
+    { id: 'astern', after: 'shoved', delay: 5, actions: [] },
+    { id: 'left2', after: 'astern', zone: far(12, 4, -222, 14, 12, 40), actions: [say('He does not turn back.'), { do: 'hurt', damage: 999 }] },
     { id: 'quay', zone: far(12, 2, -262, 20, 4, 12), actions: [save, goal('Go round the moat to the gate of Dis'), say('The towers burn from within, and breathe. Climb between breaths.')] },
     { id: 'red', zone: far(-45, 20, -272, 7, 4, 7), actions: [save] },
     { id: 'grate', zone: far(-67.5, 13, -270, 8, 4, 12), actions: [save, say('Half the floor breathes, then the other half. Fight them where it has just gone out.')] },
@@ -334,8 +339,9 @@ export default level(k, {
     { id: 'kindle', zone: far(-88, 3, -291, 13, 4, 14), after: 'foot', actions: [{ do: 'switch', id: 'burn', on: true }, goal('The wall is opening. Outrun the fire'), say('Straight over the piers, or round by the lake.')] },
     { id: 'cooled', after: 'burn', actions: [save, { do: 'heal' }, goal('Go round the moat to the gate of Dis')] },
     { id: 'barred', zone: gate(-85, 5, -268, 18, 5, 18), actions: [say('Iron bars the way to the gate. They will not raise it while they stand.')] },
-    { id: 'yard', cleared: 'f', actions: [save, { do: 'heal' }, { do: 'spawn', group: 'f2' }, say('The great one does not look where his hammer falls. Stand so that it falls on the other.')] },
-    { id: 'yard2', cleared: 'f2', actions: [save, { do: 'heal' }, { do: 'switch', id: 'bars:way', on: false }, say('The iron is up. Go on to the gate.')] },
+    { id: 'yard', cleared: 'f', actions: [save, { do: 'heal' }, { do: 'spawn', group: 'f2' }] },
+    { id: 'yard1', cleared: 'f2', actions: [save, { do: 'heal' }, { do: 'spawn', group: 'f3' }] },
+    { id: 'yard2', cleared: 'f3', actions: [save, { do: 'heal' }, { do: 'switch', id: 'bars:way', on: false }, say('The iron is up. Go on to the gate.')] },
     { id: 'gate', zone: gate(-84, 5, -300, 36, 6, 22), actions: [save, { do: 'heal' }, { do: 'cutscene', id: 'styx.refused' }] },
     { id: 'siege1', after: 'styx.refused', actions: [{ do: 'strikes', id: 'spite', on: true }, { do: 'switch', id: 'bars:way', on: true }, goal('Wade in'), say('Press {judge} to call down the wrath of God. Killing earns the next.')] },
     { id: 'siege2', slain: 30, after: 'siege1', actions: [save, say('Fire stands at the four corners. Hold {hand} beside it to take it up, or beside one of them to take him by the throat.')] },
