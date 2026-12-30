@@ -29,7 +29,7 @@ def thinned():
         me = o.data; n = len(me.polygons); m = next((m for m in o.modifiers if m.type == 'DECIMATE'), None)
         if m and n > 6e5:
             p = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', p); f = np.empty(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', f); p, f = fast_simplification.simplify(p.reshape(-1, 3), f.reshape(-1, 3), target_count=500000); print('first down to', len(f), flush=True)
-            q = bpy.data.meshes.new('thin'); q.from_pydata(p, [], f); q.validate(); want = m.ratio * n; o.data = q; m.ratio = min(1, want / len(q.polygons))
+            q = bpy.data.meshes.new('thin'); q.from_pydata(p, [], f); q.validate(); q.shade_smooth(); want = m.ratio * n; o.data = q; m.ratio = min(1, want / len(q.polygons))
         settle(o)
     body.settle = first
 def cropped(path, bad):
@@ -44,12 +44,14 @@ def ends(p):
     on = lambda q: (np.array(q) + (-MID, .33, .12)) * KING; bad = (p[:, 1] < -.95) | (p[:, 1] > 16.6) | ((p[:, 1] > 15.1) & (p[:, 2] > -2.5))
     for e, w in ARMS: e, w = on(e), on(w); d = (w - e) / np.linalg.norm(w - e); bad |= (np.sign(p[:, 0]) == np.sign(w[0])) & (np.abs(p[:, 0]) > 9.5) & ((p - w) @ d > .1) & (np.linalg.norm(p - w, axis=1) < 12)
     return bad
-CROP = {'king': ends, 'hand': lambda p: p[:, 0] < -1.55}
+CROP = {'king': ends, 'head': lambda p: np.zeros(len(p), bool), 'hand': lambda p: p[:, 0] < -1.55}
 giant.WHO |= {
     'king': dict(tall=KING, at=(-MID * KING, .33 * KING, .12 * KING), tris=85000, grain=900, cell=.0028, inside=[(0, 8, 3), (0, 2, 3), (0, 12, 1)], lid=lambda p: (p[:, 1] < -1.5) | ((p[:, 1] > 16.6) & (np.abs(p[:, 0]) < 5)),
         # below the belt is the serpent; past the wrists are the other hands; over the neck the other head
         keep=lambda p: (p[:, 1] > -3) & ~((p[:, 1] > 15.6) & (p[:, 2] > -1.5)) & (p[:, 1] < 17.4) & ~((np.abs(p[:, 0]) > 10) & (p[:, 2] > 6.6))),
-    'head': dict(tall=HEAD, at=(0, 21.5, 2), tris=90000, grain=650, cell=.003),
+    'head': dict(tall=HEAD, at=(0, 21.5, 2), tris=90000, grain=900, cell=.0032, inside=[(0, 23.5, 0), (0, 26.5, 0), (0, 20, -1), (0, 25, 3)],
+        # open below, between the hair and the beard, where the neck comes in; and the mouth is a mouth
+        lid=lambda p: (lambda x, y, z: (np.abs(x) < .1) & (y > -.21) & (y < -.012) & (z > .11) | (z < .16) & (y < np.where(np.abs(x) > .2, -.17, -.27) - .26 * (z + .2)))(p[:, 0] / HEAD, (p[:, 1] - 21.5) / HEAD, (p[:, 2] - 2) / HEAD)),
     'hand': dict(turn=((0, 1, 0), (0, 0, -1), (-1, 0, 0)), tall=HAND, at=(.2 * HAND, 0, 0), tris=30000, grain=700),
 }
 if __name__ == '__main__':

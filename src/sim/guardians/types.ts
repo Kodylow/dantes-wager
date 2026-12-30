@@ -65,7 +65,13 @@ export interface MinosSpec extends Base {
   /** Under his seat, on the floor of the hall, and the way he faces: at yaw 0 he looks to +Z, and Dante comes in at z 88. */
   p: V3; yaw: number;
 }
-export type GuardianSpec = MinosSpec | EmperorSpec | AsterionSpec | NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
+/** The ferryman, who breaks his own ship in two with Dante aboard, and is stopped by a word (3.82-136). Rules and measures: `charon/plan.ts`. */
+export interface CharonSpec extends Base {
+  kind: 'charon';
+  /** The middle of his ship at the height of her deck. At yaw 0 she lies along Z, he has the bow at -Z, and Dante comes aboard over the stern at z 24. The river is 3.2 m below and its bed 15. */
+  p: V3; yaw: number;
+}
+export type GuardianSpec = CharonSpec | MinosSpec | EmperorSpec | AsterionSpec | NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
 export type GuardianKind = GuardianSpec['kind'];
 
 declare module '../types.ts' { interface Level { guardians?: GuardianSpec[] } }

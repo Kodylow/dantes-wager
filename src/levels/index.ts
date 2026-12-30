@@ -21,5 +21,6 @@ import nimrod from '../sim/guardians/arenas/nimrod.ts';
 import asterion from '../sim/guardians/arenas/asterion.ts';
 import emperor from '../sim/guardians/arenas/emperor.ts';
 import minos from '../sim/guardians/arenas/minos.ts';
+import charon from '../sim/guardians/arenas/charon.ts';
 export { ORDER } from './order.ts';
-export const LEVELS: Record<string, Level> = { gym, elements, wood, gate, limbo, lust, gluttony, avarice, styx, heresy, violence, malebolge, cocytus, dis, arena, slaughter, proving, yard, 'arena-nimrod': nimrod, 'arena-asterion': asterion, 'arena-emperor': emperor, 'arena-minos': minos };
+export const LEVELS: Record<string, Level> = { gym, elements, wood, gate, limbo, lust, gluttony, avarice, styx, heresy, violence, malebolge, cocytus, dis, arena, slaughter, proving, yard, 'arena-nimrod': nimrod, 'arena-asterion': asterion, 'arena-emperor': emperor, 'arena-minos': minos, 'arena-charon': charon };
