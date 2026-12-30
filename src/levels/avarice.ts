@@ -268,6 +268,8 @@ triggers.push({ id: 'clerks', zone: zone(CLERKS.x, CLERKS.y + 1, CLERKS.z, 3.8, 
 k.ride(cars[0], 5, 1.6);
 for (const x of [-20.5, 20.5]) k.slab(x, 100, -202, 3, 192, 100, { skin: 'none' });
 const SHORE = at(0, 20, -190); k.slab(0, 20, -213, 40, 57.4, 6, { skin: 'earth' }); k.go('run', SHORE.x, SHORE.y, SHORE.z);
+// Whoever missed the seat, or would go up again, can climb here and step onto the next as it comes down.
+for (const s of [-1, 1]) k.slab(s * 4.6, 24.7, -185.2, 2.4, 2.4, 9, { climb: true, skin: 'masonry' });
 // What went over the edge of the bowl ended here, and dammed the spring. Three weights, freed in any order, clear it.
 export const DAM = -236.6;
 for (const s of [-1, 1]) { k.slab(s * 12.2, 38, DAM - 2, 15.4, 6, 20, { skin: 'masonry' }); k.slab(s * 12.2, 38, DAM - 23, 15.4, 36, 40); }
@@ -296,7 +298,7 @@ triggers.push({ id: 'locked', zone: zone(0, 21.5, -202.5, 10, 3, 10.5), actions:
 strike('ram-struck', 'struck', second, 'dam1');
 /** The three ways to go, so that the tests can take them in every order. */
 export const YARD: RoutePoint[][] = [
-  [{ mode: 'run', p: at(9, 20, -198) }, { mode: 'fight', p: at(12, 20, -205) }, { mode: 'interact', p: at(14, 20, -210.4) }, { mode: 'wait', p: at(14, 20, -210.4), until: 'burst-ram-east' }],
+  [{ mode: 'run', p: at(9, 20, -198) }, { mode: 'fight', p: at(12, 20, -205) }, { mode: 'interact', p: at(14, 20, -210.4) }, { mode: 'wait', p: at(14, 20, -210.4), until: 'burst-ram-east' }, { mode: 'run', p: at(8.5, 20, -207) }, { mode: 'run', p: at(8, 20, -195) }], // back round the vault
   [{ mode: 'run', p: at(-3.6, 20, -194) }, { mode: 'climb', p: at(-3.6, 24.5, -196.9) }, { mode: 'fight', p: at(-3.6, 20, -200) }, { mode: 'interact', p: at(0, 20, -201.5) }, { mode: 'wait', p: at(0, 20, -200), until: 'burst-ram-struck' }, { mode: 'run', p: at(0, 20, -211) }, { mode: 'run', p: at(-8, 20, -211.5) }, { mode: 'run', p: at(-8, 20, -195) }], // out by the end that burst, and round the vault
   [{ mode: 'run', p: at(-10, 20, -196.5) }, { mode: 'climb', p: at(-13, 25, -202) }, { mode: 'climb', p: at(-13, 31, -206) }, { mode: 'fight', p: at(-13, 31, -206) }, { mode: 'interact', p: at(-13, 31, -206.6) }, { mode: 'wait', p: at(-13, 31, -206.6), until: 'burst-ram-high' }, { mode: 'run', p: at(-13, 25, -202) }, { mode: 'run', p: at(-13, 20, -196.5) }, { mode: 'run', p: at(-9, 20, -199) }, { mode: 'run', p: at(-9, 20, -216) }],
 ];
