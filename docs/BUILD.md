@@ -35,6 +35,8 @@ Merge the integration branch, then read `docs/MECHANICS.md` (what a level can us
 4. Death now undoes everything since the checkpoint except groups wiped out, scenes watched and what was won from a guardian.
 5. The podcast notes are in `docs/research/ascend-inferno-episodes.md`, in detail through Canto 17.
 
+**A guardian with ground of his own.** Name his level in `PART` (`src/levels/order.ts`) with the circle it lies in, not in `ORDER`. The circle ends one trigger with `{ do: 'next', level: 'arena-worm' }`. The arena ends with `next` to the circle that follows, or back into its own by a door: `{ do: 'next', level: 'gluttony', at: 'beyond' }`, where the level says `k.door('beyond', x, y, z, yaw)` at that point of its route. The door's name then counts as a trigger that has fired, so what lies behind may come `after` it. `src/sim/passage.ts` carries him across. Prove it with `tools/resume.ts` and, in the page, `tools/journey.mjs`.
+
 ## Shared changes that are in
 - **Animated props get the sim and the shot.** `userData.tick` is a `Tick` (`src/render/props/types.ts`): `(time, dt, sim, scene)`. Use `sim.time` for any rhythm the player must read. It stops in pauses and cutscenes, so use `time` for idle motion and for motion inside a scene. `scene` is `{ id, shot, u }` while a cutscene plays, else null. Read the sim, never write to it.
 - **Hidden solids.** `hidden: true` keeps collision and `skin` (for footsteps) and draws nothing, for levels that draw their own merged stone.

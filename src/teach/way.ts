@@ -33,11 +33,13 @@ export class Way {
     route.forEach((w, i) => { if (w.mode === 'wait' && w.until) this.gates.push({ i, id: w.until }); else if (w.mode === 'interact') { const t = pressed(level, w); if (t && !this.gates.some(g => g.id === t.id)) this.gates.push({ i, id: t.id, t }); } });
     for (const t of triggers) if (t.zone && !t.interact && !t.lie) { const i = route.findIndex((w, i) => crosses(route[Math.max(0, i - 1)]!.p, w.p, t.zone!)); if (i >= 0) this.marks.set(t.id, i); }
     for (const g of this.gates) this.marks.set(g.id, g.i);
+    for (const [id, d] of Object.entries(level.doors ?? {})) this.marks.set(id, d.i);
   }
   /** What has been done says that he has come at least to `lo` and cannot have passed `hi`. */
   private bounds(s: Sim): [number, number] {
     let lo = 0; for (const [id, i] of this.marks) if (i > lo && s.fired.has(id)) lo = i;
-    const g = this.gates.find(g => !s.fired.has(g.id) && !(g.t?.chose && (s.choices[g.t.chose.scene] ?? null) !== g.t.chose.option)), hi = g ? g.i : this.level.route.length - 1; return [Math.min(lo, hi), hi];
+    let door = 0; for (const [id, d] of Object.entries(this.level.doors ?? {})) if (d.i > door && s.fired.has(id)) door = d.i; // what lay before a door he has come in by is behind him, done or not
+    const g = this.gates.find(g => g.i >= door && !s.fired.has(g.id) && !(g.t?.chose && (s.choices[g.t.chose.scene] ?? null) !== g.t.chose.option)), hi = g ? g.i : this.level.route.length - 1; return [Math.min(lo, hi), hi];
   }
   private closest(p: V3, lo: number, hi: number) { let b = Infinity, k = lo; for (let j = lo; j <= hi; j++) { const d = far(this.level.route[j]!.p, p); if (d < b) { b = d; k = j; } } return { k, d: b }; }
   update(s: Sim, dt: number) {

@@ -8,7 +8,7 @@ export const SETS: readonly ArmourSet[] = [
   { id: 'strider', name: 'Strider', says: 'An exile’s leather, made for walking and for walls.', ref: '1.2' },
   { id: 'ember', name: 'Ember', says: 'What was left when the fires had finished with it.', ref: '26.48' },
   { id: 'florentine', name: 'The Florentine', says: 'Black and gold, from the city that put him out.', ref: '10.92' },
-  { id: 'hound', name: 'The Hound', says: 'Three gullets, and he looks out of one of them.', ref: '6.14', from: 'Cerberus', at: { level: 'gluttony', after: ['cerberus.won'] } },
+  { id: 'hound', name: 'The Hound', says: 'Three gullets, and he looks out of one of them.', ref: '6.14', from: 'Cerberus', at: { level: 'gluttony', after: ['beyond'] } },
   { id: 'messenger', name: 'The Messenger', says: 'Steel feathers, for one who passes over the marsh with his feet dry.', ref: '9.85', from: 'The gate of Dis', at: { level: 'styx', after: ['styx.opened'] } },
   { id: 'labyrinth', name: 'The Labyrinth', says: 'Roman bronze, nine rings of a maze, and a horn that was not given.', ref: '12.12', from: 'The Minotaur', at: { level: 'violence', after: ['minotaur.won'] } },
   { id: 'weaver', name: 'The Weaver', says: 'Knots and little shields, and under them the scales.', ref: '17.15', from: 'Geryon', at: { level: 'violence', after: ['geryon.won'] } },
