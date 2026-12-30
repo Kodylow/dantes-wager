@@ -3,7 +3,7 @@
  *  `--time`, on a graphics card (INFERNO_CARD=1), says what drawing that moment costs each way, in turns, four times over. Wear is built into the surfaces and cannot be timed so; that takes a second page without it, and the level's first point, where nothing has moved yet. */
 import { mkdirSync, writeFileSync } from 'node:fs'; import { openGame, photograph, playTo } from './lab/page.mjs'; import { LEVELS } from '../src/levels/index.ts';
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }, out = opt('out', 'shots/worth'), time = a.includes('--time'), turn = +opt('turn', 0), said = []; mkdirSync(out, { recursive: true });
-const PARTS = ['wear', 'contact', 'blur', 'depth'], ways = [['all', []], ['none', PARTS], ...PARTS.map(p => [`no-${p}`, [p]])], { page: p, load, close, errors } = await openGame({ port: +opt('port', 5830), width: +opt('w', 1280) }); p.setDefaultTimeout(900000); await p.addInitScript(() => localStorage.setItem('inferno.quality', 'high'));
+const PARTS = ['wear', 'contact', 'blur', 'depth', 'past'], ways = [['all', []], ['none', PARTS], ...PARTS.map(p => [`no-${p}`, [p]])], { page: p, load, close, errors } = await openGame({ port: +opt('port', 5830), width: +opt('w', 1280) }); p.setDefaultTimeout(900000); await p.addInitScript(() => localStorage.setItem('inferno.quality', 'high'));
 const open = async (level, less = '') => { process.env.INFERNO_ADDRESS = less && `&without=${less}`; await load(level); await p.waitForFunction(() => { const g = window.__g; g.paused = true; g.frame(1 / 60); g.paused = false; return !g.stage.loading; }, null, { timeout: 300000, polling: 500 }); };
 /** Milliseconds from handing the picture over to its being finished: the middle of `n`. */
 const cost = n => p.evaluate(async n => { const g = window.__g, gpu = g.r.backend.device, all = []; for (let k = 0; k < n + 20; k++) { const t = performance.now(); g.post.render(g.sim, 0); if (gpu) await gpu.queue.onSubmittedWorkDone(); if (k > 19) all.push(performance.now() - t); if (k % 8 === 0) await new Promise(requestAnimationFrame); } return all.sort((x, y) => x - y)[all.length >> 1]; }, n);
@@ -16,8 +16,8 @@ for (const [level, n] of opt('at', 'slaughter:12').split(',').map(q => q.split('
   // Standing still, and once more turning, where only the blur differs.
   for (const [name, less, swing] of [...ways.filter(([w]) => w !== 'no-blur').map(w => [...w, 0]), ...(turn ? [['turning', [], turn], ['turning-no-blur', ['blur'], turn]] : [])]) {
     await leave(less);
-    // Nothing moves but the camera, which is turned by hand and back again, so that the last frame of each stands in the same place.
-    await p.evaluate(async turn => { const g = window.__g, c = g.rail.cam, was = c.quaternion.clone(); for (let i = 3; i >= 0; i--) { c.quaternion.copy(was); c.rotateY(turn * i); c.updateMatrixWorld(true); g.post.render(g.sim, 0); await new Promise(requestAnimationFrame); } }, swing);
+    // A picture is gathered from up to thirty (post/past.ts); drawn in software, four must do. Nothing moves but the camera, which is turned by hand and back again, so that the last frame of each stands in the same place.
+    await p.evaluate(async ([turn, looks]) => { const g = window.__g, c = g.rail.cam, was = c.quaternion.clone(); for (let i = looks; i >= 0; i--) { c.quaternion.copy(was); c.rotateY(turn * i); c.updateMatrixWorld(true); g.post.render(g.sim, 0); await new Promise(requestAnimationFrame); } }, [swing, process.env.INFERNO_CARD ? (swing ? 12 : 32) : 3]);
     writeFileSync(`${out}/${level}-${n}-${name}.png`, await photograph(p, 'png')); console.log(level, n, name, [...new Set(errors)].slice(0, 3).join('\n').slice(0, 1500)); errors.length = 0;
   }
   if (!time) continue;

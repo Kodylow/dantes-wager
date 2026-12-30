@@ -1,4 +1,4 @@
-import type { EnemySpawn, Trigger } from '../sim/types.ts';
+import type { EnemySpawn, Trigger, Peril } from '../sim/types.ts';
 import { at, level, zone } from './kit.ts';
 import { WoodKit } from './wood/build.ts';
 
@@ -244,7 +244,7 @@ k.chase('wolf-again', LANE.slice(TURN + 1), { speed: 5.1, lead: 26, slack: 26, r
 // All that the wood taught him, asked for at once, where he woke. They are what she has left of men: "many a one she forces to live wretched" (1.51), and they stand between him and the only way he knows.
 const FIVE: [string, number, number, string][] = [['x1', 0.4, 5, 'x'], ['x2', -3.6, 3, 'x'], ['x3', 3.4, 2, 'x'], ['x4', -7.5, 9, 'x'], ['x5', 0.6, -1.5, 'xl']];
 for (const [id, x, z, group] of FIVE) umbra(id, group, x, 0, z, 1.57, { dormant: true });
-k.go('run', -12, 0, 12); k.go('fight', -4, 0, 6); k.go('fight', -3, 0, 5); k.go('run', -8, 0, 13); k.wait(-8, 0, 13, 'virgil');
+k.go('run', -18, 0, 11, 2.3); k.go('fight', -4, 0, 6); k.go('fight', -3, 0, 5); k.go('run', -8, 0, 13); k.wait(-8, 0, 13, 'virgil');
 k.thicket(0, 0, 41, 14, 2, 9, 'gate-mouth'); k.put('ground', 0, 0, 35, 14, 15, 5); k.slope(0, 0, 42.4, 0, -5.4, 77.4, 12, 5, 'ground');
 // Where he walks, the way holds. Boughs lie across a drop, three abreast, and only one in each row will bear a man.
 k.put('cliff', 0, -5.4, 78.4, 13, 2.4, 9, { climb: true }); k.put('floor', 0, -12.6, 88, 13, 20, 3);
@@ -307,7 +307,7 @@ triggers.push({ id: 'ahead-after', after: 'wood.ahead', actions: [{ do: 'checkpo
 triggers.push({ id: 'hang-back', after: 'wolf-ahead', actions: [{ do: 'switch', id: 'wolf-up', on: true }] });
 triggers.push({ id: 'again', after: 'ahead-after', zone: zone(-77, 27, -259, 9, 5, 12), actions: [{ do: 'switch', id: 'wolf-ahead', on: false }, { do: 'switch', id: 'wolf-up', on: false }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'switch', id: 'wolf-again', on: true }, { do: 'strikes', id: 'fall', on: true }, { do: 'objective', text: 'Run' }] }); cp('cp-f5', -58, 6, -58, 12, 6, 'wood.wolf');
 // He comes out on the lip, and the clearing below him is not empty. The wolf stops there: she has driven him where she wanted him.
-triggers.push({ id: 'home', zone: zone(-39, 6.6, 12, 13, 5, 15), after: 'wood.wolf', actions: [{ do: 'switch', id: 'wolf-again', on: false }, { do: 'strikes', id: 'fall', on: false }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'spawn', group: 'x' }, { do: 'objective', text: 'They stand in the only way back' }] });
+triggers.push({ id: 'home', zone: zone(-22, 2, 12, 17, 5, 30), after: 'wood.wolf', actions: [{ do: 'switch', id: 'wolf-again', on: false }, { do: 'strikes', id: 'fall', on: false }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'spawn', group: 'x' }, { do: 'objective', text: 'They stand in the only way back' }] });
 triggers.push({ id: 'one-left', cleared: 'x', after: 'home', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'spawn', group: 'xl' }] });
 triggers.push({ id: 'alone', cleared: 'xl', after: 'one-left', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'She has come down' }] });
 triggers.push({ id: 'virgil', after: 'alone', delay: 5, actions: [{ do: 'cutscene', id: 'wood.virgil' }] });
@@ -350,8 +350,10 @@ export default level(k, {
     { foes: 'd', only: ['arrow'] }, { foes: 'r', only: ['arrow'] }, { foes: 'dd', only: ['riposte', 'finish', 'drive'] }, { foes: 'e', only: ['dodge'] }, { foes: 'f', only: ['rise'] }, { foes: 'g', only: ['drive', 'special'] },
   ],
   // Down the flight, one after another, each once: she leaps at his back, or a tree comes down across him.
-  perils: ([['wolf', 0, 0.5, 'trunk', 1], ['wolf', 1, 0.42, 'spring', -1], ['wolf', 2, 0.45, 'spring', 1], ['wolf', 4, 0.4, 'trunk', -1], ['wolf', 5, 0.25, 'spring', 1], ['wolf-again', 7, 0.62, 'spring', -1], ['wolf-again', 8, 0.16, 'trunk', 1], ['wolf-again', 10, 0.35, 'spring', 1], ['wolf-again', 11, 0.58, 'trunk', -1], ['wolf-again', 12, 0.42, 'spring', -1]] as const).map(([chase, i, u, kind, side], n) => {
-    const { a, b } = k.runs[i], at = [0, 1, 2].map(j => a[j] + (b[j] - a[j]) * u); return { id: `peril-${n + 1}`, chase, kind, side, ask: kind === 'spring' ? 'dodge' as const : 'jump' as const, secs: 1.05, damage: 34, zone: zone(at[0], at[1] + 1.5, at[2], 13, 5, 3) }; }),
+  perils: ([['wolf', 0, 0.5, 'trunk', 1], ['wolf', 1, 0.42, 'spring', -1], ['wolf', 2, 0.45, 'spring', 1], ['wolf', 4, 0.4, 'trunk', -1], ['wolf', 5, 0.25, 'spring', 1], ['wolf-again', 7, 0.62, 'spring', -1], ['wolf-again', 8, 0.16, 'trunk', 1], ['wolf-again', 10, 0.35, 'spring', 1], ['wolf-again', 11, 0.58, 'trunk', -1], ['wolf-again', 12, 0.42, 'spring', -1]] as const).map(([chase, i, u, kind, side], n): Peril => {
+    const { a, b } = k.runs[i], at = [0, 1, 2].map(j => a[j] + (b[j] - a[j]) * u); return { id: `peril-${n + 1}`, chase, kind, side, ask: kind === 'spring' ? 'dodge' as const : 'jump' as const, secs: 1.05, damage: 34, zone: zone(at[0], at[1] + 1.5, at[2], 13, 5, 3) }; }).concat(
+    // And the last: the hill ends, five metres over the place he woke in, and her jaws close on the air behind him.
+    [{ id: 'peril-brink', chase: 'wolf-again', kind: 'brink', side: 1, ask: 'jump', yaw: -Math.PI / 2, secs: 1.05, damage: 34, zone: zone(-39.6, 6.6, 12, 2.4, 5, 18) }]),
   strikes: [
     { id: 'eye1', what: 'weight', beast: true, lead: 0.95, every: 1.6, warn: 0.95, radius: 1.8, damage: 14, zone: zone(10.5, 14.5, -201, 11, 4, 9) },
     { id: 'eye2', what: 'weight', beast: true, every: 1.1, warn: 0.95, radius: 1.8, damage: 14, zone: zone(21.6, 14.5, -196, 9.6, 4, 12) },

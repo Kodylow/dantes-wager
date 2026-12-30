@@ -10,7 +10,7 @@ class Glb:
         r = np.lib.stride_tricks.as_strided(np.frombuffer(s.b, np.uint8, offset=o), (a['count'], dt.itemsize * k), (st, 1)).copy().view(dt).reshape(a['count'], k)
         return r
     def image(s, tex):
-        v = s.g['bufferViews'][s.g['images'][s.g['textures'][tex]['source']]['bufferView']]; o = v.get('byteOffset', 0); return Image.open(io.BytesIO(s.b[o:o + v['byteLength']]))
+        v = s.g['bufferViews'][s.g['images'][s.g['textures'][tex].get('source', s.g['textures'][tex].get('extensions', {}).get('EXT_texture_webp', {}).get('source'))]['bufferView']]; o = v.get('byteOffset', 0); return Image.open(io.BytesIO(s.b[o:o + v['byteLength']]))
     def maps(s, mat, size=1024):
         """Base colour with alpha, roughness, metalness and normal, as float arrays, whatever way the source stored them."""
         m = s.g['materials'][mat]; r = lambda i, mode: np.asarray(s.image(i['index']).convert(mode).resize((size, size), Image.LANCZOS), np.float32) / 255 if i else None
