@@ -729,11 +729,19 @@
   },
   {
     "file": "anim/learnt.glb",
-    "title": "The four sword cuts (motion)",
+    "title": "The four light sword cuts, the heavy blow and the parries (motion)",
     "author": "Dante's Wager, made by machine",
     "source": "https://github.com/NVlabs/GEM-X",
     "licence": "ours",
     "changed": "A swordsman filmed by a video generator (grok-imagine-video), read into motion with NVIDIA GEM-X (code Apache-2.0, weights NVIDIA Open Model License), then fitted to our own jointed figure by tools/swordsman"
+  },
+  {
+    "file": "anim/man.glb",
+    "title": "Men struck, parried and cut down (motion)",
+    "author": "Dante's Wager, made by machine",
+    "source": "https://github.com/NVlabs/GEM-X",
+    "licence": "ours",
+    "changed": "A man struck with a padded pole, filmed by a video generator (grok-imagine-video), read into motion with NVIDIA GEM-X (code Apache-2.0, weights NVIDIA Open Model License), then fitted to our own jointed figure by tools/swordsman"
   },
   {
     "file": "places/crags/*",
