@@ -155,7 +155,7 @@ export class Hud {
     this.on(this.obj, !!s.objective && (t.obj > 0 && t.card <= 0 || s.sensing || this.always || !!s.level.yard) && !dead); this.on(this.hint, t.hint > 0 && t.card <= 0 && !dead && !this.saying); this.on(this.saved, t.saved > 0);
 
     // Where he is, where the way goes, and what he has not found out for himself. Looking for it brings back the last thing he was told.
-    const way = this.way!, run = this.curtain.classList.contains('on') ? 0 : dt; if (!scene && !dead) way.update(s, run); this.chart.update(s, way, this.eye, scene || dead || fray && (this.boss || !s.sensing) /* in a fight only for as long as he looks for it, and never against a guardian */, run); this.looked = s.sensing ? this.looked + dt : 0; if (this.looked > 0.25 && this.recall && t.hint <= 0.3) { this.tell(this.recall, 1.2); }
+    const way = this.way!, run = this.curtain.classList.contains('on') ? 0 : dt; if (!scene && !dead) way.update(s, run); this.chart.update(s, way, this.eye, scene || dead || fray, run); this.looked = s.sensing ? this.looked + dt : 0; if (this.looked > 0.25 && this.recall && t.hint <= 0.3) { this.tell(this.recall, 1.2); }
     if (run && this.cards) { const say = this.coach.update(s, way, t.hint <= 0 && t.card <= 0 && !this.lesson.classList.contains('on') && !this.guide.now && !this.wantCard, run); if (say && ![...say.matchAll(/\{(\w+)\}/g)].some(m => !this.label(m[1] as ControlAction))) this.tell(say, 6.5); /* nothing is bound to it on this device */ }
 
     // What you may do here. A lie seen through is struck out.
