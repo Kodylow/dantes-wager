@@ -82,6 +82,7 @@ const HOME = v(0, 0, -11), COW = v(0, 0, -7), /** Where he lies, along the edge 
 export class Asterion extends Being<AsterionSpec> {
   phase: Phase = 'sleep'; /** Seconds in the phase. */ pt = 0;
   /** In the fight's frame. */ p: V3 = { ...LAIR }; yaw = LIES; speed = 0; /** Stretched on the ground, 1, to on his feet, 0; and 0 to 1 how far he has gone into her who bore him. */ lies = 1; into = 0; /** On all fours, or on two legs. */ stance: 'four' | 'two' = 'four';
+  /** With fists: 0 on his feet, 1 on one knee. First it gives when he is hurt; at the last he fights from it. */ low = 0;
   act: Act | null = null; ride: { id: RideId; step: number; t: number; go: boolean; wait: number; from: V3; /** The side with more room to see from: 1 his right, -1 his left. */ side: number; /** Seconds since it began, waiting and all; where he was then, and which way he stood. */ age: number; at: V3; yaw: number } | null = null;
   /** The clip to play, the second of it, and how fast it runs. Its strike is the sim's strike. */ clip: { id: ClipId; t: number; rate: number } = { id: 'quad-idle', t: 0, rate: 1 };
   wounds: Record<Wound, number> = Object.fromEntries(WOUNDS.map(w => [w, 0])) as Record<Wound, number>;
@@ -106,7 +107,7 @@ export class Asterion extends Being<AsterionSpec> {
   /** Is he open? A blow now goes in. */
   get tender() { const a = this.act; return !!a && !a.mark && (a.kind === 'open' || a.kind === 'stuck' || a.kind === 'unhorn' || a.kind === 'fury' || a.kind === 'feed' || a.kind === 'skid' && a.t > 0.35 && a.got !== 'hit' || isBlow(a.kind) && a.hit && a.got !== 'hit' && a.got !== 'blocked' && !a.more.length); }
   /** Where his head is, and the horns. */
-  get head() { return this.stance === 'four' ? ahead(this.p, this.yaw, A.size.head, 0, 3.4) : ahead(this.p, this.yaw, 1.1, 0, 6.6); }
+  get head() { return this.stance === 'four' ? ahead(this.p, this.yaw, A.size.head, 0, 3.4) : ahead(this.p, this.yaw, 1.1, 0, 6.6 - 1.5 * this.low); }
 
   /** Shut in the wooden cow. */
   get within() { const k = this.act?.kind; return this.phase === 'cow' && this.cow.burst <= 0 && (k === 'roll' || k === 'birth'); }
@@ -149,6 +150,7 @@ export class Asterion extends Being<AsterionSpec> {
     else if (this.phase === 'slide') this.sliding(h, P);
     else { this.feel(h); if (!this.ride) { if (this.act) this.doing(h, P, this.act); else if ((this.lull -= DT) <= 0) this.choose(h, P); else this.stand(P); } }
     if (this.phase === 'maze' || this.phase === 'horns') this.labyrinth(h);
+    { const to = this.phase !== 'fists' || this.ride ? 0 : this.stage > 1 ? this.speed > 1 ? 0.3 : 1 : this.stage ? this.act?.kind === 'open' ? 1 : 0.14 : 0; this.low += clamp(to - this.low, -2.2 * DT, 3.4 * DT); }
     this.listen(h, P); this.place(h); this.camera = lens(this, h.player.p); void inp;
   }
   private go(h: Host, p: Phase) {
@@ -207,7 +209,7 @@ export class Asterion extends Being<AsterionSpec> {
     this.balked = this.spared = 0; h.cue(this.bare ? 'fist' : 'cut', b.p, n / 2); h.addIre(3); if (this.cow.worn > 0 && this.phase === 'cow') { this.cow.worn = Math.max(0, 1 - this.wear / K.need.cow * 1.2); if (this.cow.worn === 0) h.cue('shell-falls', this.world(this.p)); }
     if (a!.kind === 'stuck') { this.horn += n; h.cue('horn-cut', this.world(this.head), this.horn / K.need.horn); if (this.horn >= K.need.horn) { this.begin('unhorn', { dur: CLIPS.unhorn.dur }, 'unhorn'); h.cue('horn-cracks', this.world(this.head)); } return; }
     this.wear += n; if (this.duel) this.duel.hits += n; if (this.phase === 'cow') this.wounds.ribs = Math.max(this.wounds.ribs, Math.min(0.3, this.wear / K.need.cow * 0.3)); else if (this.phase === 'maze') this.wounds.ribs = Math.max(this.wounds.ribs, 0.3 + Math.min(0.2, this.wear / K.need.maze * 0.2));
-    if (this.phase === 'fists' && a!.kind !== 'fury') { const to = K.bout.filter(k => this.wear >= k).length; if (to > this.stage) { this.stage = to; if (to === 1) this.wounds.cheek = 0.5; if (to === 2) this.wounds.ribs = Math.max(this.wounds.ribs, 0.75); h.cue(`stagger${to}`, this.world(this.head), to); if (to === 3) { this.start(h, 'bout'); return; } this.open(to === 1 ? 'stagger1' : 'stagger2', to === 1 ? 1 : 1.7); } }
+    if (this.phase === 'fists' && a!.kind !== 'fury') { const to = K.bout.filter(k => this.wear >= k).length; if (to > this.stage) { this.stage = to; if (to === 1) this.wounds.cheek = 0.5; if (to === 2) this.wounds.ribs = Math.max(this.wounds.ribs, 0.75); h.cue(`stagger${to}`, this.world(this.head), to); if (to === 3) { this.start(h, 'bout'); return; } h.cue('knee', this.world(this.p)); this.open(to === 1 ? 'stagger1' : 'stagger2', to === 1 ? 1.4 : 1.7); } }
   }
 
   // --- what he does next ----

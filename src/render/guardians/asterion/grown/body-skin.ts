@@ -9,14 +9,15 @@ type N = any; const mx_noise_float = noise as unknown as (p: N) => N; const { ab
 
 /** His lips were grown shut, and his arms to his ribs. Where the jaw drops or the arm goes up, the skin between would be drawn out like dough: it is let go wherever it is pulled to far more than its length. `P`: the place on the sculpture. */
 const pulled = (P: N, size: N): N => { const V = TSL.positionView as N; return max(V.dFdx().length().div(P.dFdx().length().max(1e-7)), V.dFdy().length().div(P.dFdy().length().max(1e-7))).div(size); };
+const mired = (P: N, k: N): N => smoothstep(0.84, 0.5, P.y).mul(smoothstep(0.46, 0.38, abs(P.x))).mul(k);
 const drawn = (P: N, size: N): N => { const pull = pulled(P, size), maw = smoothstep(-0.18, -0.24, P.z).mul(smoothstep(1.14, 1.18, P.y)).mul(smoothstep(1.46, 1.42, P.y)).mul(smoothstep(0.19, 0.15, abs(P.x))); return pull.greaterThan(mix(float(3.1), float(1.8), step(0.5, maw))); };
 /** What the shaders are told each frame. */
 export interface Told {
   time: { value: number }; /** Breath, -1 out to 1 in, times how hard. */ breath: { value: number }; /** 0 to 1: blood of others, and his own, that has dried on him. */ gore: { value: number }; /** Wet from the cow, then from sweat. */ wet: { value: number }; /** Light in each eye. */ eyeL: { value: number }; eyeR: { value: number };
   /** What hangs on him trails behind: metres on the sculpture, in his own frame. */ lag: { value: Vector3 }; foam: { value: number }; /** How many times the sculpture he stands. */ size: { value: number }; /** Metres before the lens in which he is let through. */ veil: { value: number };
-  /** For each wound (1 to 5): how far open, seconds since. */ open: Vector4[]; /** 1 on two legs: blood runs down his back and not to his breast. */ up: { value: number };
+  /** For each wound (1 to 5): how far open, seconds since. */ open: Vector4[]; /** 1 on two legs: blood runs down his back and not to his breast. */ up: { value: number }; /** 0 to 1: how black his legs are with the floor he has fought on. */ mire: { value: number };
 }
-export const told = (): Told => ({ time: uniform(0), breath: uniform(0), gore: uniform(0), wet: uniform(1), eyeL: uniform(1), eyeR: uniform(1), lag: uniform(new Vector3()), foam: uniform(0), size: uniform(A.size.scale), veil: uniform(3.4), open: Array.from({ length: 6 }, () => new Vector4()), up: uniform(0) } as unknown as Told);
+export const told = (): Told => ({ time: uniform(0), breath: uniform(0), gore: uniform(0), wet: uniform(1), eyeL: uniform(1), eyeR: uniform(1), lag: uniform(new Vector3()), foam: uniform(0), size: uniform(A.size.scale), veil: uniform(3.4), open: Array.from({ length: 6 }, () => new Vector4()), up: uniform(0), mire: uniform(0) } as unknown as Told);
 /** Where each wound is on the sculpture, its half sizes, and which way it bleeds: along the arm, or to the breast on four legs. */
 export const WOUND = [null, { c: [-0.559, 0.794, 0.026], r: [0.1, 0.1, 0.085], f: [-0.15, -0.95, -0.29] }, { c: [0, 1.395, 0.4], r: [0.085, 0.1, 0.08], f: [0, -0.35, -0.94] }, { c: [0.431, 1.333, -0.062], r: [0.085, 0.062, 0.062], f: [0.35, -0.93, -0.1] }, { c: [-0.093, 1.463, -0.328], r: [0.055, 0.05, 0.075], f: [-0.05, -0.85, -0.5] }, { c: [0.259, 1.027, -0.061], r: [0.065, 0.06, 0.09], f: [-0.2, -0.5, -0.84] }] as const;
 
@@ -81,6 +82,7 @@ function made(part: Part, src: MeshStandardMaterial, Q: Matrix4, T: Told): MeshS
   const e = vec3(abs(P.x), P.y, P.z).sub(vec3(FIG.eye.x, FIG.eye.y, FIG.eye.z)), left = step(P.x, 0), glow = mix(u.eyeR, u.eyeL, left), el = e.mul(vec3(1, 1.5, 1)).length(), ball = smooth(0.021, 0.013, el), rim = smooth(0.06, 0.018, el).mul(float(1).sub(ball));
   // Where it is drawn taut, from rib to arm, it is dry, dark and dull, and takes no light, or it would shine like a sheet.
   const taut = smooth(1.45, 2.1, pulled(P, u.size)).mul(smooth(1.2, 1.1, P.y)).toVar(); c = mix(c, vec3(0.034, 0.017, 0.012).mul(n1.mul(0.8).add(0.6)), taut.mul(0.92));
+  c = c.mul(mix(float(1), float(0.3), mired(P, u.mire)));
   m.colorNode = mix(mix(c, vec3(0.05, 0.006, 0.006).mul(n2.add(0.4)), inner), vec3(0.02, 0.003, 0.002), ball); m.metalnessNode = float(0);
   // Sweat on what is bare, wet from the cow on all of him: streaks of it, that take the light.
   const streak = smooth(0.5, 0.68, (mx_noise_float(P.mul(vec3(17, 3.2, 17))) as N).mul(0.5).add(0.5)).mul(u.wet), damp = u.wet.mul(mix(float(0.12), float(0.34), bare)).add(streak.mul(0.22)), snot = smooth(0.05, 0.025, vec3(abs(P.x), P.y, P.z).sub(vec3(FIG.nose.x, FIG.nose.y, FIG.nose.z)).length()).mul(0.6); m.roughnessNode = clamp(mix(mix(mix(orm.g.sub(damp).add(fine.sub(0.5).mul(0.14)).max(mix(float(0.56), float(0.34), bare)), float(0.45), old), float(0.13), wetRed), float(0.14), max(ball, snot)).max(taut.mul(0.95)).max(inner.mul(0.8)), 0.1, 1);
@@ -99,6 +101,6 @@ export function coat(k: number, src: MeshStandardMaterial, Q: Matrix4, T: Told):
   const lock = cell(64, 1).toVar(), hairs = cell(210, 5).toVar(), ratio = base.r.div(base.g.max(0.004)), hairy = smooth(1.75, 1.42, ratio).mul(smooth(0.11, 0.2, P.y)).mul(smooth(0.30, 0.17, dot(base.rgb, vec3(0.3, 0.59, 0.11)))).toVar();
   const torn = [1, 2, 3, 4, 5].map(i => { const w = WOUND[i]!, o = open.element(i).x; return P.sub(vec3(...w.c)).div(vec3(...w.r)).length().lessThan(o.mul(1.05)).and(o.greaterThan(0.01)); }).reduce((a, b) => a.or(b)), S2 = S.screenCoordinate.xy, grain = S.fract(S.fract(S2.x.mul(0.06711056).add(S2.y.mul(0.00583715))).mul(52.9829189)), seen = S.positionView.z.negate().greaterThan(u.veil.mul(grain.mul(0.45).add(0.55)));
   m.maskNode = lock.mul(0.72).add(hairs.mul(0.34)).mul(hairy).greaterThan(0.16 + 0.5 * k).and(torn.not()).and(seen).and(through()).and(drawn(P, u.size).not());
-  const n1 = (mx_noise_float(P.mul(9)) as N).mul(0.5).add(0.5), clot = smooth(0.62, 0.8, n1.add(u.gore.mul(0.18))).mul(u.gore.min(1)); m.colorNode = mix(base.rgb.mul(hairs.mul(0.6).add(0.35 + 0.85 * k)).mul(vec3(1.08, 1, 0.92)), vec3(0.045, 0.007, 0.006), clot.mul(0.7)); m.roughnessNode = float(0.72).sub(u.wet.mul(0.2)).sub(clot.mul(0.2)); m.metalnessNode = float(0);
+  const n1 = (mx_noise_float(P.mul(9)) as N).mul(0.5).add(0.5), clot = smooth(0.62, 0.8, n1.add(u.gore.mul(0.18))).mul(u.gore.min(1)); m.colorNode = mix(base.rgb.mul(hairs.mul(0.6).add(0.35 + 0.85 * k)).mul(vec3(1.08, 1, 0.92)), vec3(0.045, 0.007, 0.006), clot.mul(0.7)).mul(mix(float(1), float(0.34), mired(P, u.mire))); m.roughnessNode = float(0.72).sub(u.wet.mul(0.2)).sub(clot.mul(0.2)); m.metalnessNode = float(0);
   const f = float(1).sub(abs(dot(TSL.normalView as N, TSL.positionViewDirection as N))); m.emissiveNode = vec3(0.115, 0.07, 0.052).mul(f.mul(f).mul(f)).mul((TSL.normalWorld as N).y.mul(0.5).add(0.62).clamp(0, 1)).mul(0.9 * k); return m;
 }
