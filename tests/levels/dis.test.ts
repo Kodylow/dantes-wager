@@ -69,4 +69,9 @@ describe('dis', () => {
       for (let t = 0; t < ix.count; t += 3) { let s = 0, skin = true; for (let k = 0; k < 3; k++) { const i = ix.getX(t + k); s += ((p.getX(i) - r.a.x) * r.t.x + (p.getZ(i) - r.a.z) * r.t.z) / 3; skin &&= c.getW(i) > 0; } if (skin) expect(s < 0.6 || s > r.long - 0.6).toBe(true); }
     }
   });
+  it('shuts the bay under his shoulder, so that the way down is only for who has climbed him', () => {
+    const w = new GuardedSim(dis, 1).world, seen = new Set<string>(), left: [number, number][] = [[-71, 6]]; let far = 0;
+    for (let q = left.pop(); q; q = left.pop()) { const [x, z] = q, k = `${x},${z}`; if (seen.has(k)) continue; seen.add(k); const g = w.ground(x, z, 1.2)?.y; if (g === undefined || g < -1 || w.blocked(x, g + 0.05, z, 0.35, 1.6)) continue; far = Math.max(far, Math.hypot(x + 68, z - 10)); if (far > 60) break; left.push([x + 0.5, z], [x - 0.5, z], [x, z + 0.5], [x, z - 0.5]); }
+    expect(seen.size).toBeGreaterThan(500); expect(far).toBeLessThan(26);
+  });
 });

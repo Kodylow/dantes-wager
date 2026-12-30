@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Solid } from '../../../sim/types.ts';
-import DIS, { BROKEN } from '../../../levels/dis.ts';
+import DIS, { BAY_WALLS, BROKEN } from '../../../levels/dis.ts';
 import { fog, pic, ramp, relief, sides, tri, tsl, type N } from '../../guardians/emperor/body-kit.ts';
 import { calm } from './carved.ts';
 
@@ -36,8 +36,12 @@ const NAMES = ['ridge1', 'ridge2', 'ridge3', 'berg2', 'berg3'] as const;
 export function broken(standing: Solid[], rand: () => number): { ice: Group; arm: Group; ready: Promise<void> } {
   const ice = new Group(), arm = new Group(), lots: Set[][] = NAMES.map(() => []), up: Set[][] = NAMES.map(() => []), pick = () => Math.floor(rand() * 3), S = (a: number, b: number) => a + rand() * (b - a);
   for (const id of BROKEN) { const s = DIS.solids.find(q => q.id === id)!, n = 2, w = s.h.x * 2 / n, c = Math.cos(s.yaw), q = Math.sin(s.yaw); for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * w; up[(i + up.flat().length) % 3].push({ at: [s.c.x + c * x, s.c.y - s.h.y + 0.1, s.c.z - q * x], yaw: s.yaw + (rand() < 0.5 ? Math.PI : 0) + S(-0.08, 0.08), size: [w * 1.12, s.h.y * 2 - 0.1, s.h.z * 2.5] }); } }
+  for (const id of BAY_WALLS) {
+    const s = DIS.solids.find(q => q.id === id)!, long = s.h.x > s.h.z, half = long ? s.h.x : s.h.z, deep = (long ? s.h.z : s.h.x) * 2, tall = s.c.y + s.h.y + 0.4, n = Math.max(2, Math.round(half * 2 / (tall * 0.55))), w = half * 2 / n, turn = s.yaw + (long ? 0 : Math.PI / 2), c = Math.cos(turn), q = Math.sin(turn);
+    for (let i = 0; i <= n; i++) { const u = i * w - half; lots[pick()].push({ at: [s.c.x + c * u, -0.4, s.c.z - q * u], yaw: turn + (rand() < 0.5 ? Math.PI : 0) + S(-0.12, 0.12), size: [w * S(1.9, 2.3), tall * S(0.92, 1.3), deep * S(1, 1.2)] }); }
+  }
   for (const s of standing) {
-    const top = s.c.y + s.h.y, foot = Math.max(-0.35, top - s.h.y * 2), tall = top - foot; if (tall < 1.2 || BROKEN.includes(s.id)) continue;
+    const top = s.c.y + s.h.y, foot = Math.max(-0.35, top - s.h.y * 2), tall = top - foot; if (tall < 1.2 || BROKEN.includes(s.id) || BAY_WALLS.includes(s.id)) continue;
     const c = Math.cos(s.yaw), q = Math.sin(s.yaw), shore = s.h.z > 100; for (const [half, deep, turn] of shore ? [[s.h.z, s.h.x, Math.PI / 2]] : [[s.h.x, s.h.z, 0], [s.h.z, s.h.x, Math.PI / 2]]) for (const e of [-1, 1]) {
       if (shore && e === Math.sign(s.c.x)) continue; const step = shore ? 8.5 : Math.min(half * 2, Math.max(2.4, tall * 2)), n = Math.max(1, Math.round(half * 2 / step)); for (let i = 0; i < n; i++) {
         const u = ((i + 0.5) / n * 2 - 1) * half + (n > 1 ? S(-1, 1) : 0) * (shore ? 1 : 0.3), v = e * (deep - (shore ? 0.7 : 0.35)), lx = turn ? v : u, lz = turn ? u : v, x = s.c.x + c * lx + q * lz, z = s.c.z - q * lx + c * lz; if (shore && x < 0 && z < 182) continue;
