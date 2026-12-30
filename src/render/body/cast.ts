@@ -20,7 +20,7 @@ const D = (id: string, d: Omit<Def, 'id' | 'cloth'> & { cloth?: Maker }): (() =>
 
 // --- Dante --------------------------------------------------------------------------------
 const dante = (id: string, cut: boolean) => D(id, {
-  skin: 'hero', scale: 1.02, tip: [0.83, 0.0], build: { shoulder: 1.06, sheath: { p: [-0.175, 1.0, -0.07], d: [-0.04, -0.66, 0.75] } },
+  skin: 'hero', scale: 1.02, tip: [0.83, 0.0], build: { shoulder: 1.06, sheath: { p: [-0.175, 1.0, -0.07], d: [-0.02, -0.78, 0.62] } },
   sculpt: g => {
     const f: Flesh = { col: 0x2a0c0b, trap: WINE, girth: 1.02, muscle: 0.3, rough: 0.85 }; torso(g, f); both(i => { arm(g, i, { ...f, limb: 1.02 }, { col: 0x2b1810 }); sleeve(g, i, WINE, { to: 0.4, r0: 0.069, r1: 0.055 }); bracer(g, i, 0x26150e, 0x8a6a30); leg(g, i, { col: 0x17100f, limb: 1.02, rough: 0.9 }, { col: 0x140c09 }); boot(g, i, 0x24150e, 0x070505); });
     belt(g, 0x1d110b, 0xa07a34, 1.06); mantle(g, WINE, { len: 0.17, trim: 0xa88238, wide: 1.04 }); wreath(g, 0xb8903f); hood(g, WINE, { peak: 0.06, tail: 0.24 });
