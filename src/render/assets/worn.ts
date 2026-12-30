@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, DataTexture, FloatType, Matrix3, Matrix4, Mesh, MeshStandardNodeMaterial, NearestFilter, NoColorSpace, RepeatWrapping, RGBAFormat, Sphere, SRGBColorSpace, TextureLoader, Vector3, type Object3D, type Texture } from 'three/webgpu';
-import { attribute, cross, Fn, faceDirection, float, int, ivec2, normalLocal, smoothstep, texture, textureLoad, transformNormalToView, uv, varyingProperty, vec2, vec3, vec4 } from 'three/tsl';
+import { attribute, cross, Fn, faceDirection, int, ivec2, normalLocal, smoothstep, texture, textureLoad, transformNormalToView, uv, varyingProperty, vec2, vec3, vec4 } from 'three/tsl';
 import { Drape, type Cut, type Rod } from './drape.ts';
 
 /** Clothes that are pieces of their own: Dante's hood and cloak. tools/cloth cuts, hangs and paints them; drape.ts moves a coarse grid of each; here a fine skin is laid over the grids on the card, with its creases, its rolled hems and its weave. All of it is one mesh. */
@@ -11,6 +11,7 @@ export async function fetchCloth(url: string): Promise<Cloth> {
   const L = new TextureLoader(), pic = async (n: string, s = false) => { const t = await L.loadAsync(`${url}-${n}.webp`); t.flipY = false; t.colorSpace = s ? SRGBColorSpace : NoColorSpace; t.anisotropy = 8; return t; };
   const [plan, bin, colour, normal, feel, wool] = await Promise.all([fetch(url + '.json').then(r => r.json() as Promise<Plan>), fetch(url + '.bin').then(r => r.arrayBuffer()), pic('colour', true), pic('normal'), pic('feel'), pic('wool')]);
   wool.wrapS = wool.wrapT = RepeatWrapping; const data = new Float32Array(bin, 0, plan.floats), v = data.subarray(plan.verts, plan.verts + plan.count * WIDE), g = new BufferGeometry(), pick = (from: number, n: number) => { const o = new Float32Array(plan.count * n); for (let i = 0; i < plan.count; i++) for (let k = 0; k < n; k++) o[i * n + k] = v[i * WIDE + from + k]!; return new BufferAttribute(o, n); };
+  { const lot = new Float32Array(plan.count * 4); let row = 0; const from = plan.garments.map(p => { const o = row; row += p.rows + 2; return [o, p.cols - 2, p.rows - 2, p.flip]; }); for (let i = 0; i < plan.count; i++) lot.set(from[v[i * WIDE + 2]!]!, i * 4); g.setAttribute('lot', new BufferAttribute(lot, 4)); /* Which garment, and so which part of the picture of points, each corner belongs to: its first row, its last whole square both ways, which side is out. */ }
   g.setAttribute('at', pick(0, 3)); g.setAttribute('off', pick(3, 3)); g.setAttribute('normal', pick(6, 3)); g.setAttribute('uv', pick(9, 2)); g.setAttribute('position', pick(11, 3)); g.setAttribute('grain', pick(11, 3)); g.setIndex(new BufferAttribute(new Uint16Array(bin, plan.floats * 4, plan.tris * 3), 1)); g.boundingSphere = new Sphere(new Vector3(0, 1, 0), 2.6);
   return { plan, tuck: new Int8Array(bin, plan.floats * 4 + plan.tris * 6), data, geometry: g, maps: { colour, normal, feel, wool } };
 }
@@ -40,7 +41,7 @@ export class Worn {
     }
     for (const r of plan.rods) this.rods.push({ a: bone(r.a), pa: new Vector3(...r.pa), b: bone(r.b), pb: new Vector3(...r.pb), rod: { ax: 0, ay: 0, az: 0, bx: 0, by: 0, bz: 0, r: r.r } });
     this.map = new Float32Array(this.wide * row * 4); this.tex = new DataTexture(this.map, this.wide, row, RGBAFormat, FloatType); this.tex.minFilter = this.tex.magFilter = NearestFilter; this.tex.generateMipmaps = false;
-    this.mesh = new Mesh(c.geometry); this.mesh.name = 'worn'; this.mesh.userData.cloth = { tex: this.tex, rows: this.hung.map(h => h.row), flip: this.hung.map(h => h.p.flip), cols: this.hung.map(h => h.p.cols), lines: this.hung.map(h => h.p.rows) }; this.mesh.castShadow = this.mesh.receiveShadow = true; root.add(this.mesh);
+    this.mesh = new Mesh(c.geometry); this.mesh.name = 'worn'; this.mesh.userData.cloth = { tex: this.tex }; this.mesh.castShadow = this.mesh.receiveShadow = true; root.add(this.mesh);
   }
   reset() { for (const h of this.hung) h.drape.reset(); }
   /** The bones must stand where they are to be seen. */
@@ -70,9 +71,9 @@ export class Worn {
 }
 /** What the skin's own shader needs of the cloth: where each corner is, and how each spot of it leans, shines and is shaded. `m` gets its place in the world from the grids. */
 export function weave(m: MeshStandardNodeMaterial, mesh: Mesh, maps: Cloth['maps']) {
-  const { tex, rows, flip, cols, lines } = mesh.userData.cloth as { tex: DataTexture; rows: number[]; flip: number[]; cols: number[]; lines: number[] }, edge = (k: number): [number, number] => [cols[k]! - 2, lines[k]! - 2], T = varyingProperty('vec3', 'clothT'), B = varyingProperty('vec3', 'clothB'), N = varyingProperty('vec3', 'clothN'), deep = varyingProperty('float', 'clothDeep');
+  const { tex } = mesh.userData.cloth as { tex: DataTexture }, T = varyingProperty('vec3', 'clothT'), B = varyingProperty('vec3', 'clothB'), N = varyingProperty('vec3', 'clothN'), deep = varyingProperty('float', 'clothDeep');
   m.positionNode = Fn(() => {
-    const at = attribute<'vec3'>('at', 'vec3'), off = attribute<'vec3'>('off', 'vec3'), nor = attribute<'vec3'>('normal', 'vec3'), second = at.z.greaterThan(0.5), base = second.select(int(rows[1]!), int(rows[0]!)).toVar(), f = second.select(float(flip[1]!), float(flip[0]!)), max = second.select(vec2(...edge(1)), vec2(...edge(0))), i = at.xy.floor().clamp(vec2(0), max).toVar(), t = at.xy.sub(i).toVar(), t2 = t.mul(t), t3 = t2.mul(t);
+    const at = attribute<'vec3'>('at', 'vec3'), off = attribute<'vec3'>('off', 'vec3'), nor = attribute<'vec3'>('normal', 'vec3'), lot = attribute<'vec4'>('lot', 'vec4'), base = int(lot.x.add(0.5)).toVar(), f = lot.w, max = lot.yz, i = at.xy.floor().clamp(vec2(0), max).toVar(), t = at.xy.sub(i).toVar(), t2 = t.mul(t), t3 = t2.mul(t);
     const w = [t.mul(-0.5).add(t2).sub(t3.mul(0.5)), t2.mul(-2.5).add(t3.mul(1.5)).add(1), t.mul(0.5).add(t2.mul(2)).sub(t3.mul(1.5)), t2.mul(-0.5).add(t3.mul(0.5))].map(q => q.toVar()), d = [t.mul(2).sub(t2.mul(1.5)).sub(0.5), t.mul(-5).add(t2.mul(4.5)), t.mul(4).sub(t2.mul(4.5)).add(0.5), t.negate().add(t2.mul(1.5))].map(q => q.toVar()), P = vec4(0).toVar(), U = vec3(0).toVar(), D = vec3(0).toVar(), c = ivec2(i).toVar();
     for (let r = 0; r < 4; r++) for (let q = 0; q < 4; q++) { const s = textureLoad(tex, ivec2(c.x.add(q), c.y.add(r).add(base))).toVar(); P.addAssign(s.mul(w[q]!.x).mul(w[r]!.y)); U.addAssign(s.xyz.mul(d[q]!.x).mul(w[r]!.y)); D.addAssign(s.xyz.mul(w[q]!.x).mul(d[r]!.y)); }
     const u = U.normalize().toVar(), n = cross(u, D).normalize().mul(f).toVar(), b = cross(n, u).toVar(), lie = u.mul(nor.x).add(b.mul(nor.y)).add(n.mul(nor.z)).normalize().toVar(), along = u.sub(lie.mul(u.dot(lie))).normalize().toVar(); normalLocal.assign(lie); T.assign(transformNormalToView(along)); N.assign(transformNormalToView(lie)); B.assign(cross(N, T)); deep.assign(P.w);
