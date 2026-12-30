@@ -197,7 +197,11 @@ def armed(low, J, feel, sleeve, mend):
         for v in soft: v[is_] = 1 if kind else 2
         for _ in range(12): B.ops.smooth_vert(b, verts=soft, factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
         print('arm' if kind else 'arm, wool', was, 'open edges, now', len(open_()), 'new points', len(soft))
-    B.ops.triangulate(b, faces=[f for f in b.faces if len(f.verts) > 3]); f, kn = np.array(J['LeftFoot']), np.array(J['LeftShin']); q = np.array([v.co for v in b.verts]); q = q[foot(q)]
+    B.ops.triangulate(b, faces=[f for f in b.faces if len(f.verts) > 3]); 
+    for _ in range(14):   # the edge of the wool round his neck was cut in teeth
+        rim = {v: [e.other_vert(v) for e in v.link_edges if len(e.link_faces) == 1] for v in b.verts if v.co.z > J['LeftArm'][2] - .12 and any(len(e.link_faces) == 1 for e in v.link_edges)}; to = {v: sum((n.co for n in q), v.co * 0) / len(q) for v, q in rim.items() if len(q) == 2}
+        for v, q in to.items(): v.co = v.co * .5 + q * .5
+    f, kn = np.array(J['LeftFoot']), np.array(J['LeftShin']); q = np.array([v.co for v in b.verts]); q = q[foot(q)]
     for side in (1, -1):   # the ankle ends at the hem: a shin goes on from it inside the robe, or a lifted heel would be a foot by itself
         o = q[(q[:, 0] * side > 0) & (q[:, 2] > f[2] + .07) & (q[:, 2] < f[2] + .11)]; c = (o.min(0) + o.max(0)) / 2; wide = np.median(np.linalg.norm(o[:, :2] - c[:2], axis=1)); top = c + (kn * [side, 1, 1] - c) * .75; print('arm, shin', side, c.round(3), round(float(wide), 3)); rings = []
         for i in range(9): t = i / 8; g = c + (top - c) * t; R = wide * (.93 + .22 * np.sin(np.pi * min(1, t * .9))); rings.append([b.verts.new(g + [np.cos(u) * R, np.sin(u) * R, 0]) for u in np.arange(14) / 14 * 2 * np.pi]); [v.__setitem__(is_, 4) for v in rings[-1]]
