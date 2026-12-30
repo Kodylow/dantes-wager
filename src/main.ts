@@ -147,9 +147,13 @@ else {
   // Escape when the mouse was never taken, and the pause key during a scene, when the game is not reading controls.
   addEventListener('keydown', e => { if (!menus.page && !hud.choosing && !e.repeat && (e.code === 'Escape' || g.sim?.cutscene && g.ctl.bindings.pause.includes(e.code))) pause(); });
   try {
+    const gaps: number[] = []; for (let i = 0, was = 0; i < 24; i++) { const t = await new Promise<number>(requestAnimationFrame); if (was) gaps.push(t - was); was = t; } g.beat.tune(gaps); // before there is anything to draw
     await g.init(); let start = q.get('level') ?? ''; if (!start) { start = readSave()?.level ?? 'wood'; g.saves = true; addEventListener('pagehide', () => g.save()); }
     // Saves from before there was a list of cantos.
     if (reaching && prefs.reached < 0) prefs.reached = ORDER.indexOf(start); await upon(start in LEVELS ? start : 'wood'); menus.title(); hud.cover(false); let last = performance.now(), start9 = false;
-    g.r.setAnimationLoop(t => { const p9 = !!navigator.getGamepads?.().some(p => p?.buttons[9]?.pressed); if (p9 && !start9 && g.sim.cutscene) pause(); start9 = p9; if (gauge) gauge.frame(t - last); else { if (!g.paused && !g.stage?.loading && g.pace.frame(t - last)) g.resize(); g.frame((t - last) / 1000); taker?.frame(t - last); } last = t; });
+    g.r.setAnimationLoop(t => { const p9 = !!navigator.getGamepads?.().some(p => p?.buttons[9]?.pressed); if (p9 && !start9 && g.sim.cutscene) pause(); start9 = p9; if (gauge) gauge.frame(t - last); else {
+        // Every picture stands equally long (pace.ts). A press is read as the picture that answers it is begun, never earlier.
+        const film = !!g.sim?.cutscene, live = !g.paused && !g.stage?.loading; if (!g.beat.due(t, last, film)) return; g.pace.aim = Math.max(1000 / 60, g.beat.most(film) * g.beat.refresh);
+        if (live) { g.beat.shown(t - last, g.busy, film); if (g.pace.frame(t - last)) g.resize(); } g.frame((t - last) / 1000); g.clock(); taker?.frame(t - last); } last = t; });
   } catch (e) { console.error(e); hud.cover(true, 'This browser could not open the way down. Try a current version of Chrome, Edge, Firefox or Safari with graphics acceleration turned on.'); }
 }

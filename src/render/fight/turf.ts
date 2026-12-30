@@ -24,6 +24,7 @@ export class Turf {
     ['lAt', 'lVel', 'lForm', 'lRest'].forEach((n, i) => g.setAttribute(n, new InterleavedBufferAttribute(this.buf, 4, i * 4))); this.mesh = drawn(g, this.matter(), 0); this.mesh.receiveShadow = true; this.mesh.visible = false;
   }
   /** Standing water, struck. */ splash: (p: V3, d: V3, k: number) => void = () => {};
+  /** Dust and damp thrown up with it, where they were solved. */ air: (kind: 'fall' | 'kick', p: V3, d: V3, k: number, size: number) => void = () => {};
   update() { this.spent = 0; if (field.litter && this.pic.value !== field.litter.value) this.pic.value = field.litter.value; this.mesh.visible = this.env.clock.value < this.until; }
   /** One leaf or clod. `size`: half its length in metres. */
   private put(leaf: boolean, p: V3, vx: number, vy: number, vz: number, size: number) {
@@ -71,15 +72,15 @@ export class Tread {
       const g = this.floor({ x, y, z }); if (!g) { s.down = false; continue; } const h = y - Math.max(g.y, g.flat), low = h < LOW * size;
       if (!low) { s.down = false; s.from = null; s.fell = Math.max(s.fell * 0.8, -dy / dt); s.ran = s.ran * 0.6 + v * 0.4; continue; }
       const p = { x, y: g.y, z }, d = l > 1e-4 ? { x: dx / l, y: 0, z: dz / l } : { x: 0, y: 0, z: 0 };
-      if (!s.down) { s.down = true; const k = Math.min(1, Math.max(0, s.fell - 0.5) * 0.13 + Math.max(0, s.ran - 2) * 0.045) * size; if (k > 0.07) { this.turf.burst(p, { x: d.x * 0.7, y: 0.1, z: d.z * 0.7 }, 1.1 + 2.2 * k, k * 0.55); this.tear(p, { x: p.x + d.x * 0.1, y: p.y, z: p.z + d.z * 0.1 }, 0.13 * size, 0.35 + k); } s.fell = 0; s.from = p; s.slid = 0; }
-      else if (v > SLIDES) { s.from ??= { x: x - dx, y: g.y, z: z - dz }; s.slid += l; if (s.slid > 0.16) { const k = Math.min(1, (v - SLIDES) / 7 + 0.12); this.turf.burst(p, { x: d.x * 0.9, y: 0.12, z: d.z * 0.9 }, 0.8 + v * 0.45, k * 0.55, 0.4); this.tear(s.from, p, 0.12 * size, 0.55 + k * 0.5); s.from = p; s.slid = 0; } }
+      if (!s.down) { s.down = true; const k = Math.min(1, Math.max(0, s.fell - 0.5) * 0.13 + Math.max(0, s.ran - 2) * 0.045) * size; if (k > 0.07) { if (k > 0.16) this.turf.air('kick', p, d, Math.min(0.5, k), 0.75 + 0.6 * k); this.turf.burst(p, { x: d.x * 0.7, y: 0.1, z: d.z * 0.7 }, 1.1 + 2.2 * k, k * 0.55); this.tear(p, { x: p.x + d.x * 0.1, y: p.y, z: p.z + d.z * 0.1 }, 0.13 * size, 0.35 + k); } s.fell = 0; s.from = p; s.slid = 0; }
+      else if (v > SLIDES) { s.from ??= { x: x - dx, y: g.y, z: z - dz }; s.slid += l; if (s.slid > 0.16) { const k = Math.min(1, (v - SLIDES) / 7 + 0.12); if (k > 0.3) this.turf.air('kick', p, d, k * 0.5, 0.8 + 0.5 * k); this.turf.burst(p, { x: d.x * 0.9, y: 0.12, z: d.z * 0.9 }, 0.8 + v * 0.45, k * 0.55, 0.4); this.tear(s.from, p, 0.12 * size, 0.55 + k * 0.5); s.from = p; s.slid = 0; } }
       else { s.from = null; s.slid = 0; } s.ran = v;
     }
   }
   /** One who is going down: the ground answers when his chest strikes it. */
   fall(id: string, root: Object3D, dt: number, size = 1) {
     if (dt < 1e-4) return; const b = this.of(root); if (b.length < 3) return; b[2].updateWorldMatrix(true, false); const e = b[2].matrixWorld.elements, p = { x: e[12], y: e[13], z: e[14] }; let s = this.down.get(id); if (!s) { this.down.set(id, s = { y: p.y, done: false }); return; } const v = (s.y - p.y) / dt; s.y = p.y; if (s.done) return; const g = this.floor(p); if (!g || p.y - g.y > 0.42 * size) return; s.done = true; const k = Math.min(1, 0.25 + Math.max(0, v) * 0.13);
-    for (let i = 0; i < 5; i++) { const a = i * 1.257 + p.x * 7; this.turf.burst({ x: p.x + Math.cos(a) * 0.28, y: g.y, z: p.z + Math.sin(a) * 0.28 }, { x: Math.cos(a), y: 0.15, z: Math.sin(a) }, 1.2 + 1.6 * k, 0.3 * k, 0.4); }
+    this.turf.air('fall', { x: p.x, y: g.y, z: p.z }, { x: 1, y: 0, z: 0 }, 0.35 + 0.65 * k, (0.62 + 0.38 * k) * size); for (let i = 0; i < 5; i++) { const a = i * 1.257 + p.x * 7; this.turf.burst({ x: p.x + Math.cos(a) * 0.28, y: g.y, z: p.z + Math.sin(a) * 0.28 }, { x: Math.cos(a), y: 0.15, z: Math.sin(a) }, 1.2 + 1.6 * k, 0.3 * k, 0.4); }
   }
   risen() { this.down.clear(); this.feet.clear(); }
 }
