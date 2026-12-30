@@ -53,7 +53,7 @@ export class Walls {
       for (let i = from; i < M.p.length / 3; i++) { iA.push(p.x, p.y - s.h.y, p.z, s.yaw - g.spec.yaw + (side ? Math.PI / 2 : 0)); iB.push(((n * 5 + 1) % 16) / 16); } n++;
     }
     if (!n) return; const geo = M.geometry(); geo.setAttribute('iA', new BufferAttribute(new Float32Array(iA), 4)); geo.setAttribute('iB', new BufferAttribute(new Float32Array(iB), 1));
-    const mat = burnt(() => { const A = attribute('iA', 'vec4'), pos = attribute('position', 'vec3'), up = vec3(0, 1, 0), f = (v: Q) => turn(v, up, A.w); return { pos: f(pos).add(A.xyz), X: f(vec3(1, 0, 0)), Y: up, P: pos, seed: attribute('iB', 'float'), edge: attribute('aMt', 'vec3').z.mul(0.4) }; }, { name: 'walls', snow: true });
+    const mat = burnt(() => { const A = attribute('iA', 'vec4'), pos = attribute('position', 'vec3'), up = vec3(0, 1, 0), f = (v: Q) => turn(v, up, A.w); return { pos: f(pos).add(A.xyz), X: f(vec3(1, 0, 0)), Y: up, P: pos, seed: attribute('iB', 'float'), edge: attribute('aMt', 'vec3').z.mul(0.4) }; }, { name: 'walls', snow: true, thin: true });
     this.root.add(put(geo, mat, false));
   }
 }
