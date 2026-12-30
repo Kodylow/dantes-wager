@@ -8,6 +8,7 @@ import { fetchKing } from '../guardians/nimrod/body-rig.ts';
 import { fetchPieces } from '../props/pieces.ts';
 import { loadScans } from '../skins/scans.ts';
 import { loadMud } from '../elements/mud.ts';
+import { Flesh } from './flesh.ts';
 import { Springs } from './springs.ts';
 import { fetchCloth, Worn, type Cloth } from './worn.ts';
 import { setChain } from '../arsenal/led.ts';
@@ -102,12 +103,12 @@ export function part(id: CreatureId): Group { const src = got.get(fileOf(id)); i
 export function makeRig(id: BodyId | CreatureId): Rig {
   const src = got.get(fileOf(id)); if (!src) throw new Error(`body ${id} is not loaded: await prepare() first`);
   const root = new Group(); root.name = `body-${id}`; root.add(clone(src.scene)); const bones = new Map<string, Object3D>(); root.traverse(o => { if (o.name) bones.set(o.name, o); });
-  const bone = (n: string) => bones.get(n) ?? (() => { throw new Error(`no bone ${n}`); })(), hip = bone('Hips').position.y, held: Partial<Record<string, Object3D>> = {}, worn = id === 'hero' && clad ? new Worn(clad, root) : null, springs = new Springs(root, worn ? /^(Skirt)(.*)_0$/ : undefined);
+  const bone = (n: string) => bones.get(n) ?? (() => { throw new Error(`no bone ${n}`); })(), hip = bone('Hips').position.y, held: Partial<Record<string, Object3D>> = {}, worn = id === 'hero' && clad ? new Worn(clad, root) : null, springs = new Springs(root, worn ? /^(Skirt)(.*)_0$/ : undefined), flesh = new Flesh(root);
   return {
     root, bone, worn: worn && clad ? { mesh: worn.mesh, cloth: clad } : null,
     hold(side, w) { held[side]?.removeFromParent(); delete held[side]; if (!w) return null; const s = got.get(`weapon/${w}.glb`); if (!s) throw new Error(`weapon ${w} is not loaded`); const o = s.scene.clone(); if (w === 'cleaver' && side === 'Left') o.rotation.z = Math.PI; bone(`${side}Grip`).add(o); return held[side] = o; },
     clip(c) { const key = `${id}|${c}`, had = fitted.get(key); if (had) return had; const raw = clips.get(c); if (!raw) throw new Error(`no clip ${c}`); const f = raw.clone(); f.tracks = f.tracks.map(t => t.name === 'Hips.position' ? new VectorKeyframeTrack(t.name, t.times as never, Array.from(t.values, v => v * hip) as never) : t); fitted.set(key, f); return f; },
-    update: (dt, wind, floor) => { springs.update(dt, wind, floor); worn?.update(dt, wind, floor); }, reset: () => { springs.reset(); worn?.reset(); },
+    update: (dt, wind, floor) => { flesh.update(); springs.update(dt, wind, floor); worn?.update(dt, wind, floor); }, reset: () => { springs.reset(); worn?.reset(); },
   };
 }
 CAST['arena-asterion'] = ['minotaur', 'shade-far'];

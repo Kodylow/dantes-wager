@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, DataTexture, FloatType, Matrix4, Mesh, MeshStandardNodeMaterial, NearestFilter, NoColorSpace, RepeatWrapping, RGBAFormat, Sphere, SRGBColorSpace, TextureLoader, Vector3, type Object3D, type Texture } from 'three/webgpu';
-import { attribute, cross, Fn, faceDirection, float, int, ivec2, normalLocal, positionViewDirection, smoothstep, texture, textureLoad, transformNormalToView, uv, varyingProperty, vec2, vec3, vec4 } from 'three/tsl';
+import { attribute, cross, Fn, faceDirection, float, int, ivec2, normalLocal, smoothstep, texture, textureLoad, transformNormalToView, uv, varyingProperty, vec2, vec3, vec4 } from 'three/tsl';
 import { Drape, type Cut, type Rod } from './drape.ts';
 
 /** Clothes that are pieces of their own: Dante's hood and cloak. tools/cloth cuts, hangs and paints them; drape.ts moves a coarse grid of each; here a fine skin is laid over the grids on the card, with its creases, its rolled hems and its weave. All of it is one mesh. */
@@ -65,7 +65,6 @@ export function weave(m: MeshStandardNodeMaterial, mesh: Mesh, maps: Cloth['maps
     return P.xyz.add(u.mul(off.x)).add(b.mul(off.y)).add(n.mul(off.z));
   })();
   const p = uv(), n = texture(maps.normal, p).xyz.mul(2).sub(1), hood = p.y.lessThan(0.5), metres = p.mul(hood.select(vec2(1.6, 1.4), vec2(1.7, 2.2))), k = texture(maps.wool, metres.div(0.06)), gold = texture(maps.feel, p).b, lean = k.xy.mul(2).sub(1).mul(0.85).mul(gold.oneMinus()), q = vec3(n.xy.add(lean), n.z).normalize(), side = faceDirection;
-  // Down stands up from wool and catches the light where the cloth turns away.
-  const face = T.mul(q.x).add(B.mul(q.y)).add(N.mul(q.z)).normalize().mul(side), down = face.dot(positionViewDirection).clamp(0, 1).oneMinus().pow(3).mul(1.4).mul(gold.oneMinus()).add(1);
-  return { normal: face, rough: texture(maps.feel, p).g.add(k.z.sub(0.5).mul(0.3)).clamp(0.3, 1), shade: smoothstep(0.034, -0.004, deep.mul(side)).mul(0.62).add(0.38).mul(k.w.mul(0.5).add(0.5)).mul(down) };
+  const face = T.mul(q.x).add(B.mul(q.y)).add(N.mul(q.z)).normalize().mul(side);
+  return { normal: face, rough: texture(maps.feel, p).g.add(k.z.sub(0.5).mul(0.3)).clamp(0.3, 1), wool: gold.oneMinus(), deep: smoothstep(0.034, -0.004, deep.mul(side)).mul(0.62).add(0.38).mul(k.w.mul(0.5).add(0.5)) };
 }
