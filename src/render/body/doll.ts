@@ -28,11 +28,16 @@ export class Dolls {
     const inverses = new Float32Array(names.length * 16); for (let i = 0; i < names.length; i++) m.identity().toArray(inverses, i * 16);
     this.frame = { names, parents, inverses }; names.forEach((x, i) => { this.index.set(x, i); this.groups.push(limbOf(x)); this.lower.push(isLower(x)); }); this.wreck = this.make!(this.frame); return true;
   }
-  /** He dies as he is drawn now. `bones`: sixteen numbers each, in the world. `only`: nothing strikes him, he is only let go. */
-  fall(e: Enemy, names: string[], parents: number[], bones: Float32Array, only = false): Doll | null {
-    if (!this.ready || !this.fits(names, parents)) return null; const b = only ? null : e.blow, k = e.lost.length ? FALL.torn : FALL.force, was = bones.slice(), sp = Math.hypot(e.push.x, e.push.z) || 1, go = e.hurled === 2 ? 0.75 : only ? 0 : Math.min(FALL.push, FALL.swift / sp);
-    const handle = this.wreck!.fall({ bones: was, vel: { x: e.push.x * go, y: Math.max(-14, Math.min(9, e.vy)), z: e.push.z * go }, blow: b ? { ...b, force: Math.min(k[2], k[0] + b.force * k[1]) * (b.way === 'down' ? 0.6 : 1) /* straight down he has the ground against him, and folds up on it */ } : null, lost: e.lost, size: 1, fling: FALL.fling, topple: FALL.topple });
+  /** He dies as he is drawn now. `bones`: sixteen numbers each, in the world. `only`: nothing strikes him, he is only let go. `before`: where his bones were a moment ago, for one who is falling already. */
+  fall(e: Enemy, names: string[], parents: number[], bones: Float32Array, only = false, before: { bones: Float32Array; dt: number } | null = null): Doll | null {
+    if (!this.ready || !this.fits(names, parents)) return null; const b = only || before ? null : e.blow, k = e.lost.length ? FALL.torn : FALL.force, was = bones.slice(), sp = Math.hypot(e.push.x, e.push.z) || 1, go = e.hurled === 2 ? 0.75 : only ? 0 : Math.min(FALL.push, FALL.swift / sp);
+    const handle = this.wreck!.fall({ bones: was, vel: { x: e.push.x * go, y: Math.max(-14, Math.min(9, e.vy)), z: e.push.z * go }, blow: b ? { ...b, force: Math.min(k[2], k[0] + b.force * k[1]) * (b.way === 'down' ? 0.6 : 1) /* straight down he has the ground against him, and folds up on it */ } : null, lost: e.lost, size: 1, fling: FALL.fling, topple: before ? FALL.topple * 0.4 : FALL.topple, before });
     const d: Doll = { handle, was, now: new Float32Array(names.length * 12), lost: [...e.lost], age: 0, at: -1 }; this.all.push(d); this.pose(d); return d;
+  }
+  /** Whether his breast or his head has come up against something that stands. */
+  meets(names: string[], bones: Float32Array): boolean {
+    for (const n of ['Chest', 'Head']) { const i = names.indexOf(n) * 16; if (i < 0) continue; const x = bones[i + 12]!, y = bones[i + 13]!, z = bones[i + 14]!; for (const s of this.sim.level.solids) { if (s.off || y > s.c.y + s.h.y - 0.05 || y < s.c.y - s.h.y) continue; const c = Math.cos(s.yaw), k = Math.sin(s.yaw), dx = x - s.c.x, dz = z - s.c.z; if (Math.abs(dx * c - dz * k) < s.h.x + 0.14 && Math.abs(dx * k + dz * c) < s.h.z + 0.14) return true; } }
+    return false;
   }
   private pose(d: Doll) { if (d.at === this.tick) return; d.at = this.tick; if (this.wreck!.has(d.handle)) this.wreck!.pose(d.handle, d.now, 0); }
   asleep(d: Doll) { return this.wreck?.asleep(d.handle) ?? true; }
