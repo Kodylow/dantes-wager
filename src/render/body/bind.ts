@@ -19,6 +19,8 @@ export type Bind = Span & (
   | { do: 'reach'; limb: Limb; leg?: boolean; frame: string; keys: Track; pole?: P3; flat?: boolean }
   /** An elbow or knee is forced to point a way, the hand staying where it is. */
   | { do: 'bend'; limb: Limb; leg?: boolean; pole: P3; frame?: string }
+  /** A hand goes so much aside of where its own movement takes it, metres on the stage, turned as it was, and the sword in it goes too: what puts a cut that passes beside a neck through it. `node tools/steel.mjs <id> --way` says how much. */
+  | { do: 'shift'; hand: Limb; by: P3 }
   /** The hips are carried: put at a place in a frame and turned with it. Keys: place, then turns about up, across and ahead, in degrees. */
   | { do: 'ride'; who: Who; frame: string; keys: Track }
   /** The whole body is moved so that a point of it comes to a point of the other: a neck to a fist. */
@@ -105,6 +107,7 @@ export class Binder {
           // The foot's own sole is down; the palm of either hand looks down at rest.
           if (b.flat) { const down = new Vector3(0, -1, 0).applyQuaternion(end); q1.setFromUnitVectors(down, way.normalize()); d.turn(N[2], end.clone().slerp(q1.multiply(end), w)); } else d.turn(N[2], b.leg ? end : d.rot(N[2], end)); break; }
         case 'bend': { const [who, side] = b.limb.split('.') as [Who, 'L' | 'R'], d = this.doll(who), S = SIDE[side], N = b.leg ? [`${S}Leg`, `${S}Shin`, `${S}Foot`] : [`${S}Arm`, `${S}ForeArm`, `${S}Hand`], pole = new Vector3(...b.pole as [number, number, number]); if (b.frame && b.frame !== 'stage') { this.frame(b.frame, p, q); pole.applyQuaternion(q); } else this.dir(b.pole, pole); this.limb(d, N[0], N[1], N[2], d.pos(N[2], new Vector3()), pole, w); break; }
+        case 'shift': { const [who, side] = b.hand.split('.') as [Who, 'L' | 'R'], d = this.doll(who), S = SIDE[side], was = d.rot(`${S}Hand`, new Quaternion()), to = d.pos(`${S}Hand`, new Vector3()).add(this.dir(b.by, a).multiplyScalar(w)); this.miss[i] = this.limb(d, `${S}Arm`, `${S}ForeArm`, `${S}Hand`, to, null, 1); d.turn(`${S}Hand`, was); if (side === 'R' && !this.steel[who].led) this.natural(who); break; }
         case 'ride': { const d = this.doll(b.who), h = d.bone('Hips')!, hp = d.pos('Hips', new Vector3()), hq = d.rot('Hips', new Quaternion()); along(b.keys, t, n); this.frame(b.frame, p, q); const R = Math.PI / 180, e = q1.setFromAxisAngle(v1.set(0, 1, 0), n[3] * R).clone().multiply(q1.setFromAxisAngle(v1.set(1, 0, 0), n[4] * R)).multiply(q1.setFromAxisAngle(v1.set(0, 0, 1), n[5] * R)); hp.lerp(a.set(n[0], n[1], n[2]).applyQuaternion(q).add(p), w); hq.slerp(e.premultiply(q), w); d.put(h, hp, hq); if (!this.steel[b.who].led) this.natural(b.who); break; }
         case 'hang': { const d = this.doll(b.who), h = d.bone('Hips')!, hp = d.pos('Hips', new Vector3()), hq = d.rot('Hips', new Quaternion()); this.frame(b.on, p, q); const me = new Vector3(...(b.at ?? [0, 0, 0]) as [number, number, number]).applyQuaternion(q).add(p); this.frame(b.by, p, q); const it = new Vector3(...(b.off ?? [0, 0, 0]) as [number, number, number]).applyQuaternion(q).add(p); hp.addScaledVector(it.sub(me), w); d.put(h, hp, hq); if (!this.steel[b.who].led) this.natural(b.who); break; }
         case 'close': { const [who, side] = b.hand.split('.') as [Who, 'L' | 'R']; this.curl(this.doll(who), SIDE[side], b.k ?? 0.8, w); break; }
