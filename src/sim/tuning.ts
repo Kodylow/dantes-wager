@@ -19,6 +19,8 @@ export const T = {
   /** A killing blow leaves him at 1, once in a fight, if he had `least` before it; for `safe` seconds nothing else lands. It comes back after `quiet` seconds of peace, at a checkpoint, or after `kills` more dead in a fight that has no end. */
   last: { least: 25, safe: 1.5, quiet: 2, kills: 30 },
   /** After a death: seconds until any press brings him back, until he comes back by himself, and for which no foe can hurt him then. */
+  /** A peril of the flight: for how long before it lands he can answer, how long it is seen after, how much she gains by a hit, and how near that can bring her. */
+  peril: { ask: 0.42, after: 0.9, gain: 5, near: 4 },
   again: { press: 0.6, wait: 1.6, safe: 1.2 },
 /** Before a leap of faith he runs up to the brink, for `most` seconds at the most. The press may come so many metres outside the place (`near`), so many seconds before he is there (`soon`) or after he has walked off (`late`). From `see` metres off he knows of it. An edge over `deep` metres is a deadly one. */ faith: { most: 1.6, near: 0.7, soon: 0.22, late: 0.35, see: 4, deep: 5, /** The last `turn` seconds of the fall he goes over. Still steering, he comes out of the heap at `out` metres a second, rolling for `tumble` seconds; otherwise he lies in it for `still` seconds at least and `lie` at most, and is up in `rise`, a step of so many metres away. */ turn: 0.55, out: 6.4, tumble: 0.5, still: 0.2, lie: 2.5, rise: 0.62, step: 0.95 },
   leapMin: 1.8, leapMax: 7.4, leapCone: 0.6, leapUp: 1.1, leapDown: 8,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEVELS } from '../src/levels/index.ts'; import { Sim } from '../src/sim/sim.ts'; import { NO_INPUT, type Input, type Level } from '../src/sim/types.ts'; import { brink } from '../src/sim/offer.ts'; import { T } from '../src/sim/tuning.ts'; import { yawOf } from '../src/sim/math.ts';
+import { ASHEN, Kit, level } from '../src/levels/kit.ts'; import { LEVELS } from '../src/levels/index.ts'; import { Sim } from '../src/sim/sim.ts'; import { NO_INPUT, type Input, type Level } from '../src/sim/types.ts'; import { brink } from '../src/sim/offer.ts'; import { T } from '../src/sim/tuning.ts'; import { v, yawOf } from '../src/sim/math.ts';
 /** The leap of faith: the sign he is given and the key he presses must be one and the same thing. */
 const bare = (l: Level) => new Sim({ ...l, enemies: [], triggers: [], strikes: [], winds: [], hazards: [] }, 1), go = (s: Sim, i: Partial<Input>) => s.step({ ...NO_INPUT, ...i });
 const put = (s: Sim, x: number, y: number, z: number, yaw: number) => { Object.assign(s.player, { p: { x, y, z }, state: 'ground', yaw }); s.player.vel = { x: 0, y: 0, z: 0 }; go(s, {}); go(s, {}); };
@@ -27,9 +27,11 @@ describe('a leap of faith', () => {
     for (let k = 0; k < 300 && s.player.state === 'dive'; k++) go(s, {}); expect(s.deaths).toBe(0); expect(Math.hypot(s.player.p.x - leap.to.x, s.player.p.z - leap.to.z)).toBeLessThan(4);
   });
   it('forgives a step too few, but not a wall between, and never takes a step down beside the place for a leap', () => {
-    const { s, b, yaw } = lip(), { c, h } = leap.zone, out = Math.abs(b.dir.z) > Math.abs(b.dir.x) ? { x: b.p.x, z: c.z - Math.sign(b.dir.z) * (h.z + 0.4) } : { x: c.x - Math.sign(b.dir.x) * (h.x + 0.4), z: b.p.z }, at = () => put(s, out.x, b.p.y + 0.02, out.z, yaw);
-    at(); expect(s.player.state).toBe('ground'); expect(s.brink?.ready).toBe(true); at(); s.player.yaw = yaw + Math.PI / 2; go(s, {}); expect(s.brink?.ready ?? false).toBe(false);
-    s.world.add({ id: 'shut', c: { x: out.x + b.dir.x * 0.2, y: b.p.y + 1.5, z: out.z + b.dir.z * 0.2 }, h: { x: 3, y: 1.5, z: 0.05 }, yaw: Math.atan2(b.dir.x, b.dir.z), skin: 'rock' } as never); Object.assign(s.player, { p: { x: out.x - b.dir.x * 0.1, y: b.p.y + 0.02, z: out.z - b.dir.z * 0.1 }, yaw }); go(s, {}); expect(s.brink?.ready ?? false).toBe(false);
+    // A ledge that ends at z -6, and the place to leap from is its last two metres.
+    const ledge = (wall: boolean) => { const k = new Kit(); k.slab(0, 0, -2, 12, 8, 4); k.slab(0, -20, -14, 12, 8, 1); if (wall) k.wall(0, 0, -3.8, 12, 0.2, 3); return new Sim(level(k, { id: 't', title: '', canto: '', mood: ASHEN, spawn: v(0, 0, 0), yaw: 0, killY: -60, triggers: [], leaps: [{ zone: { c: v(0, 1, -5), h: v(3, 3, 1) }, to: v(0, -20, -13) }] })); };
+    const s = ledge(false); put(s, 0, 0.02, -3.5, 0); expect(s.brink?.ready).toBe(true); expect(press(s)).toBe(true);
+    const a = ledge(false); put(a, 3.4, 0.02, -5, -Math.PI / 2); expect(a.brink?.ready ?? false).toBe(false); expect(go(a, { mx: 1, jump: true }).some(e => e.t === 'jump')).toBe(true);
+    const w = ledge(true); put(w, 0, 0.02, -3.4, 0); expect(w.brink?.ready ?? false).toBe(false); expect(press(w)).toBe(false);
   });
   it('ends in a roll if he is still steering, on his back in the heap if not, and he gets up when he is asked to', () => {
     const fall = (mx: number, mz: number) => { const { s, b, yaw } = lip(); put(s, b.p.x, b.p.y + 0.02, b.p.z, yaw); expect(press(s)).toBe(true); const i = { mx, mz }; for (let k = 0; k < 300 && s.player.move; k++) go(s, i); return s; }, { b } = lip();

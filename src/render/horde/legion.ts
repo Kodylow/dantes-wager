@@ -83,7 +83,7 @@ export class Legion {
     if (this.over) { w.dispose(); return; } this.wreck = w;
     const things = this.sim.level.horde?.things; if (!things?.length || this.over) return; const q = await import('./scenery.ts'); await q.Scenery.load(); if (!this.over) { this.scenery = new q.Scenery(this.scene, this.wreck!, things); this.scenery.fallen = i => this.sim.horde.fallen(i); if (this.lit) for (const m of this.scenery.meshes.values()) { const k = m.material as MeshStandardNodeMaterial; k.lightsNode = this.lit; k.needsUpdate = true; } } }
   /** Null for a foe that is not one of the many. The game moves `root` and calls `enemy`, as for any figure. */
-  rig(e: Enemy): Rig | null { if (!e.common || e.spawn.kind !== 'umbra') return null; let o = new One(e); this.all.set(e.id, o); return { root: o.root, enemy: (q, dt) => {
+  rig(e: Enemy): Rig | null { /* who has a body of his own keeps it */ if (!e.common || e.spawn.kind !== 'umbra' || e.spawn.breed && e.spawn.breed !== 'claw') return null; let o = new One(e); this.all.set(e.id, o); return { root: o.root, enemy: (q, dt) => {
     // Another has taken the name of one who fell (Horde.raise). The fallen keeps his own body, and lies on.
     if (q !== o.e && o.e.state === 'dead' && q.state !== 'dead') { const root = o.root; o = new One(q); o.root = root; this.all.set(q.id, o); } o.e = q; o.dt = dt; o.live = true; }, pose: () => {} }; }
 

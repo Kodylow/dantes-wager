@@ -94,7 +94,8 @@ class Wanderer implements Player {
     const s = this.sim, P = s.player; this.t += DT;
     if (this.bot.i > this.far) { this.far = this.bot.i; this.retries = 0; }
     const wp = s.level.route[this.bot.i], aboard = wp?.mode === 'ride' && P.on?.id === wp.on; // nobody wanders off a boat under way
-    if (s.inCombat || aboard || P.state === 'dead') { if (this.mode !== 'route') this.back(); return this.bot.think(); }
+    if (P.state === 'dead') { if (this.mode !== 'route') { this.mode = 'route'; this.t = 0; this.until = 4 + this.r() * 6; } return this.bot.think(); } // he goes on from where he wakes, not from where the fall ended
+    if (s.inCombat || aboard) { if (this.mode !== 'route') this.back(); return this.bot.think(); }
     if (this.mode === 'route') {
       if (this.bot.stuck > 5 && P.state === 'ground' && this.retries < 6) { this.retries++; this.back(this.retries); }
       if (this.t > this.until && P.state === 'ground' && this.retries < 6) {
@@ -115,7 +116,7 @@ class Wanderer implements Player {
   /** Rejoin at a route point already passed, as a person retraces their steps; each retry goes further back. */
   private back(skip = 0) {
     const s = this.sim, P = s.player.p, i = this.bot.i;
-    const near = s.level.route.map((w, k) => ({ k, d: hdist(w.p, P) + Math.abs(w.p.y - P.y) * 4 })).filter(o => o.k <= i).sort((a, b) => a.d - b.d);
+    const near = s.level.route.map((w, k) => ({ k, d: hdist(w.p, P) + Math.abs(w.p.y - P.y) * 4 + (i - k) * 0.2 /* a way that comes home to where it began is not begun again */ })).filter(o => o.k <= i).sort((a, b) => a.d - b.d);
     this.bot = new Bot(s, EXPERT, ++this.seed).resume(this.bot, near.length ? near[skip % near.length].k : i);
     this.mode = 'route'; this.t = 0; this.until = 4 + this.r() * 6;
   }
