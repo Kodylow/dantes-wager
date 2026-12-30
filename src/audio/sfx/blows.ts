@@ -29,7 +29,7 @@ export const WEIGHTS: Record<string, Recipe> = {
   b_vast: { dur: 0.9, db: -17, takes: 2, make: c => { drop(c.r(36, 40), 0.85, 1.5)(c); c.noise({ at: 0.01, dur: 0.7, kind: 'lp', f: [240, 70], tau: 0.16, amp: 0.6, rough: 22 }); } },
 };
 /** The recordings, for warming and tests. */
-export const TAKES = ['t_flesh', 't_meat', 't_fall', 't_punch', 't_bone', 't_wet', 't_steel', 't_ring', 't_iron', 't_great', 't_scrape', 't_rattle', 't_leather', 't_swish', 't_stone', 't_block', 't_rip', 't_snap', 't_fire', 't_blaze', 't_water', 't_drip', 't_ice', 't_freeze', 't_rocks', 't_rubble', 't_steam', 'v_strain', 'v_ache', 'v_die', 'v_troll', 'v_trolldie', 'v_beast', 'v_yelp'] as const;
+export const TAKES = ['t_flesh', 't_meat', 't_fall', 't_punch', 't_bone', 't_wet', 't_steel', 't_ring', 't_iron', 't_great', 't_scrape', 't_rattle', 't_leather', 't_swish', 't_stone', 't_block', 't_rip', 't_snap', 't_fire', 't_blaze', 't_water', 't_drip', 't_ice', 't_freeze', 't_rocks', 't_rubble', 't_steam', 'v_strain', 'v_ache', 'v_die', 'v_troll', 'v_trolldie', 'v_beast', 'v_yelp', 'v_shriek', 'v_moan', 'v_gull', 'v_gullcut'] as const;
 
 /** 0 for a flick, 1 for the heaviest thing in the game. */
 export const force = (dmg: number) => Math.min(1, Math.max(0, (dmg - 8) / 42)) ** 0.8;

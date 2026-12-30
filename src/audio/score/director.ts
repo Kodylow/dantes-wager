@@ -21,7 +21,17 @@ const STORY: Record<string, Passage[]> = {
   cocytus: [{ from: 'cocytus-nimrod', until: 'cocytus-antaeus', score: 'giants', floor: 0.4 }, { from: 'cocytus-ugolino', air: 0.5 }],
 };
 /** A guardian brings his music wherever he is put. Least intensity, awake. */
-const GUARD: Partial<Record<GuardianKind, [string, number]>> = { cerberus: ['cerberus', 0.7], minotaur: ['minotaur', 0.75], malebranche: ['escort', 0.3], geryon: ['geryon', 0.35], nimrod: ['nimrod', 0.75], asterion: ['minotaur', 0.75] };
+const GUARD: Partial<Record<GuardianKind, [string, number]>> = { cerberus: ['cerberus', 0.7], minotaur: ['minotaur', 0.75], malebranche: ['escort', 0.3], geryon: ['geryon', 0.35], nimrod: ['nimrod', 0.75], asterion: ['minotaur', 0.75], minos: ['minos', 0.75], charon: ['charon', 0.75] };
+/** Minos' fight. In his first sentence the light goes, and the music with it, so that the tail can be heard. While he smells what Dante has done, nothing sounds at all. */
+export function judge(g: { phase: string; sin: string | null; hall: number; ride: { id: string; step: number } | null }): [score: string, floor: number] {
+  const R = g.ride; if (R?.id === 'gorge') return R.step < 5 ? ['minos', 1] : R.step < 9 ? ['verdict', 1] : ['level', 0]; if (R?.id === 'weigh') return R.step === 2 ? ['minos', 0] : ['verdict', 0.9]; if (R?.id === 'seam') return ['minos', 1];
+  switch (g.phase) { case 'sleep': case 'wake': return ['minos', 0.2]; case 'court': return ['minos', 0.8]; case 'judge': return g.sin === 'dark' ? ['level', 0] : ['verdict', g.sin ? 0.95 : 0.7]; case 'coils': return ['verdict', 1]; case 'duel': return ['minos', 1]; default: return ['level', 0]; }
+}
+/** Charon's fight. The oar beats the time, and he is on every beat of it; when he breaks his ship the reckoning is another. From the moment Dante puts up his sword there is no music, only Virgil. */
+export function ferry(g: { phase: string; ride: { id: string; step: number } | null }): [score: string, floor: number] {
+  const R = g.ride; if (R?.id === 'vex') return ['level', 0]; if (R?.id === 'stave') return ['charon', 1]; if (R?.id === 'over') return ['verdict', 1];
+  switch (g.phase) { case 'sleep': case 'wake': return ['charon', 0.25]; case 'deck': return ['charon', 0.75]; case 'rise': return ['charon', 0.3]; case 'hull': return ['charon', 0.95]; case 'halves': case 'keel': return ['verdict', 1]; default: return ['level', 0]; }
+}
 /** Nimrod's fight in five parts. He rises to almost nothing; he hunts; he makes war on heaven; the tower climbs and the tune climbs with it; and on the crown the music holds its breath whenever he draws his. */
 interface Part { phase: string; hornState: string; ride: { id: string; step: number } | null }
 function hunter(g: Part): [string, number] {
@@ -40,7 +50,7 @@ export function bull(g: Bull): [score: string, floor: number, air: number] {
   }
 }
 /** Scores a level may turn to, so their instruments can be built while it is still quiet. */
-export const scoresOf = (id: string, kinds: GuardianKind[] = []) => [...new Set([...(STORY[id] ?? []).flatMap(p => p.score ?? []), ...kinds.flatMap(k => k === 'malebranche' ? ['escort', 'malebranche'] : k === 'nimrod' ? ['nimrod', 'babel'] : k === 'asterion' ? ['minotaur', 'labyrinth', 'fists', 'downfall'] : GUARD[k]?.[0] ?? []), ...(id === 'dis' ? ['ascend'] : [])])];
+export const scoresOf = (id: string, kinds: GuardianKind[] = []) => [...new Set([...(STORY[id] ?? []).flatMap(p => p.score ?? []), ...kinds.flatMap(k => k === 'malebranche' ? ['escort', 'malebranche'] : k === 'nimrod' ? ['nimrod', 'babel'] : k === 'minos' ? ['minos', 'verdict'] : k === 'charon' ? ['charon', 'verdict'] : k === 'asterion' ? ['minotaur', 'labyrinth', 'fists', 'downfall'] : GUARD[k]?.[0] ?? []), ...(id === 'dis' ? ['ascend'] : [])])];
 /** Every id the music listens for, for checking against the levels. */
 export const heard = (id: string) => [...new Set((STORY[id] ?? []).flatMap(p => p.until ? [p.from, p.until] : [p.from]))];
 /** Each passage that has an end: what starts it, and what stops it. */
@@ -49,7 +59,7 @@ export const ends = (id: string) => (STORY[id] ?? []).flatMap(p => p.until ? [[p
 export function direct(s: Sim): Want {
   const id = s.level.id, has = (x: string) => s.fired.has(x) || s.seenScenes.has(x), w: Want = { score: id, floor: 0, air: 1, quiet: 0 };
   for (const p of STORY[id] ?? []) if (has(p.from) && !(p.until && has(p.until))) { w.score = p.score ?? w.score; w.floor = p.floor ?? w.floor; w.air = p.air ?? w.air; }
-  const g = s.guardians.active, k = g && GUARD[g.spec.kind]; if (g && k) { [w.score, w.floor] = k; if (g.spec.kind === 'malebranche' && has(`${g.spec.id}.betrayed`)) { w.score = 'malebranche'; w.floor = 0.92; } if (g.spec.kind === 'cerberus' && has(`${g.spec.id}.fed2`)) w.floor = 0.92; if (g.spec.kind === 'asterion') { const [n, f, a] = bull(g as unknown as Bull); w.score = n === 'level' ? id : n; w.floor = f; w.air = a; if (f < 0.1) w.quiet = 13; } if (g.spec.kind === 'nimrod') { const [n, f] = hunter(g as unknown as Part); w.score = n === 'level' ? id : n; w.floor = f; } }
+  const g = s.guardians.active, k = g && GUARD[g.spec.kind]; if (g && k) { [w.score, w.floor] = k; if (g.spec.kind === 'malebranche' && has(`${g.spec.id}.betrayed`)) { w.score = 'malebranche'; w.floor = 0.92; } if (g.spec.kind === 'cerberus' && has(`${g.spec.id}.fed2`)) w.floor = 0.92; if (g.spec.kind === 'asterion') { const [n, f, a] = bull(g as unknown as Bull); w.score = n === 'level' ? id : n; w.floor = f; w.air = a; if (f < 0.1) w.quiet = 13; } if (g.spec.kind === 'minos') { const [n, f] = judge(g as unknown as Parameters<typeof judge>[0]); w.score = n === 'level' ? id : n; w.floor = f; if (f < 0.1) w.quiet = 4; } if (g.spec.kind === 'charon') { const [n, f] = ferry(g as unknown as Parameters<typeof ferry>[0]); w.score = n === 'level' ? id : n; w.floor = f; if (f < 0.1) w.quiet = 20; } if (g.spec.kind === 'nimrod') { const [n, f] = hunter(g as unknown as Part); w.score = n === 'level' ? id : n; w.floor = f; } }
   // "Turned round his head where he had had his legs" (34.79): from that moment the tune is upside down too, and it gathers as you climb.
   for (const l of s.guardians.all) if (l.spec.kind === 'lucifer' && (l as unknown as { turned: boolean }).turned) { const top = s.level.route.at(-1)?.p.y ?? 0, y0 = l.spec.turn.world ? l.spec.turn.zone.c.y : l.spec.turn.to.y, u = top > y0 + 1 ? (s.player.p.y - y0) / (top - y0) : 0; w.score = 'ascend'; w.floor = 0.92 * Math.min(1, Math.max(0, u)) ** 1.2; w.air = 0.6; }
   return w;

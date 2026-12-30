@@ -22,6 +22,7 @@ import { executionOf } from '../../sim/combat/executions.ts';
 import type { Pain } from '../../sim/combat/fight.ts';
 import { T } from '../../sim/tuning.ts';
 import { dieOf } from './deaths.ts';
+import { fallOf, reelOf } from './struck.ts';
 import { prayer } from './prayers.ts';
 import { QUICK } from './quickcuts.ts';
 
@@ -50,13 +51,15 @@ const begins = (m: { hits: readonly { from: number }[] }) => m.hits.map(h => h.f
 /** Those who flinch together do not flinch alike. */ let shied = 0;
 export type Clash = { way: Way; n: number };
 
+/** The three ways he answers a blow he has turned: through the chest, drawn out over the collar, low and under the arm. The clock is one; in turn, so that no two men running die alike. */ const ANSWERS = ['', '-b', '-c'];
 /** The hero's cue, or null when he is only moving about. */
 export class HeroReader {
+  private nth = -1; private answered = 9;
   private id = ''; private t = 0; private beat = 0; private turned = 9; private side: 'L' | 'R' = 'R'; private was = '';
   read(p: Player, dt: number, clash: Clash): Cue | null {
     const st = p.state, still = p.still > 0; let c: Omit<Cue, 'fresh' | 'still' | 'struck'> | null = null; const landed = this.was === 'parry' && st === 'ground' && p.edge > T.edge - 0.1;
     if (landed) { this.turned = 0; this.beat = clash.n; } this.turned = st === 'ground' ? this.turned + dt : 9; if (this.turned < 0.05 && (p.met || clash.n !== this.beat)) this.side = (p.met ?? clash.way) === 'right' || (p.met ?? clash.way) === 'up' ? 'L' : 'R'; this.was = st;
-    if ((st === 'attack' || st === 'air' && p.sky) && p.act) { const m = heroMove(p.act.id); c = { id: 'hero/' + (HERO_LIKE[p.act.id] ?? p.act.id), t: p.act.t, dur: m.dur, hits: begins(m), gather: p.act.id === 'heavy' ? Math.max(0, Math.min(1, p.act.gather / T.gather2.full)) : 0 }; }
+    if ((st === 'attack' || st === 'air' && p.sky) && p.act) { const m = heroMove(p.act.id); if (p.act.id === 'riposte' && (p.act.t < this.answered || !this.id.startsWith('hero/riposte'))) this.nth++; this.answered = p.act.id === 'riposte' ? p.act.t : 9; c = { id: 'hero/' + (HERO_LIKE[p.act.id] ?? p.act.id) + (p.act.id === 'riposte' ? ANSWERS[this.nth % ANSWERS.length] : ''), t: p.act.t, dur: m.dur, hits: begins(m), gather: p.act.id === 'heavy' ? Math.max(0, Math.min(1, p.act.gather / T.gather2.full)) : 0 }; }
     else if (st === 'finish' && p.fin) { const F = FINISH[p.fin.id]; c = { id: `${cutOf(p.fin.id)}/hero`, t: p.t + SUB.fin, dur: F.dur, hits: F.stops.map(s => s.at) }; }
     else if (st === 'hurt') { const w = p.pain, r: React = w?.react ?? 'flinch'; c = { id: `hero/${r === 'flinch' || r === 'turned' ? 'flinch' : r === 'stagger' ? 'stagger' : 'down'}/${w?.side ?? 'front'}`, t: p.t, dur: w?.dur ?? T.hurtDur, hits: NONE }; }
     // The sword goes up while he calls, and what he called comes down with it.
@@ -75,14 +78,18 @@ export class HeroReader {
 export interface Bout { id: FinishId; foe: string; t: number; /** Another who dies with it. */ also?: string | null }
 /** A foe's cue. Wounds run on a clock of their own that stops while the body is held at contact. */
 export class FoeReader {
-  private pain: Pain | null = null; private st = ''; private id = ''; private from = ''; /** Seconds in this state, and since the latest wound. */ in = 0; since = 9; private span = 1; private last = 0; private fin: FinishId | null = null; private ran: { t: number; e: number } | null = null; private act = ''; private how = ''; private shy = 0; private tossed = false; private tip: Side = 'front'; /** It lies on its face. */ private face = false; /** Its body adds a light wound to what it is doing, and needs no other motion for it. */ adds = false;
+  private pain: Pain | null = null; private st = ''; private id = ''; private from = ''; /** Seconds in this state, and since the latest wound. */ in = 0; since = 9; private span = 1; private last = 0; private fin: FinishId | null = null; private ran: { t: number; e: number } | null = null; private act = ''; private how = ''; private shy = 0; private tossed = false; private tip: Side = 'front'; /** It lies on its face. */ private face = false; /** Its body adds a light wound to what it is doing, and needs no other motion for it. */ adds = false; /** The takes of the filmed man are there for it, and it stands where each is looked at. */ filmed = false; private reel: string | null | undefined; private was: Cue | null = null; /** What he shows of a wound is a take of the filmed man. */ get taken() { return this.st === 'dead' ? this.how.startsWith('struck/') : (this.st === 'stagger' || this.st === 'recover') && !!this.reel; } private hp = 0;
   /** Dead by a long kill that is not being acted any more. */ get loose() { return this.st === 'dead' && !!this.fin && !!executionOf(this.fin) && !!this.ran; }
   /** Whether a wound came this very frame. */ hit = false; /** Changes hand with every wound, for bodies struck from the front. */ flip = false;
   private two = false; /** Seconds on the wind. */ private air = 0;
+  /** While the steel holds him he stays as it found him; the take has him from the moment it lets go. */
   read(e: Enemy, dt: number, bout: Bout | null): Cue | null {
-    const who = bodyOf(e), st = e.state, still = e.still > 0; if (!still) { this.in += dt; this.since += dt; } this.hit = false;
+    const c = this.next(e, dt, bout); if (c && e.still > 0 && c.id.startsWith('struck/')) { this.id = ''; return this.was && { ...this.was, fresh: false, still: true, struck: c.struck }; } return this.was = c;
+  }
+  private next(e: Enemy, dt: number, bout: Bout | null): Cue | null {
+    const who = bodyOf(e), st = e.state, still = e.still > 0, whole = e.hp >= this.hp; this.hp = e.hp; if (!still) { this.in += dt; this.since += dt; } this.hit = false;
     if (e.pain && e.pain !== this.pain) { this.hit = true; this.since = 0; this.flip = !this.flip; } this.pain = e.pain;
-    const rock = this.hit && st === 'stagger' && this.st === 'stagger' && e.pain!.react === 'stagger', again = rock || e.t > this.last + 0.05 && (st === 'recover' || st === 'stagger' || st === 'broken' || st === 'down'); if (st !== this.st || again) { if (st !== this.st) this.from = this.st; this.st = st; this.in = 0; this.tip = e.pain?.side ?? 'front'; this.span = Math.max(0.05, e.t); } this.last = e.t;
+    const rock = this.hit && st === 'stagger' && this.st === 'stagger' && e.pain!.react === 'stagger', again = rock || e.t > this.last + 0.05 && (st === 'recover' || st === 'stagger' || st === 'broken' || st === 'down'); if (st !== this.st || again) { if (st !== this.st) this.from = this.st; this.st = st; this.in = 0; this.reel = undefined; this.tip = e.pain?.side ?? 'front'; this.span = Math.max(0.05, e.t); } this.last = e.t;
     const side: Side = e.pain?.side ?? 'front', cue = (id: string, t: number, dur: number, hits: readonly number[] = NONE): Cue => { const key = id + (e.act?.id ?? '') + (this.hit && !e.act ? '!' : ''), fresh = key !== this.id || again || this.act !== '' && !!e.act && e.act.t < 0.02; this.id = id + (e.act?.id ?? ''); this.act = e.act?.id ?? ''; return { id, t, dur, hits, fresh, still, struck: still && this.since < 0.03 }; };
     if (st === 'held' && bout && bout.also === e.id && executionOf(bout.id)?.second) { this.fin = bout.id; this.ran = null; this.two = true; return cue(`${cutOf(bout.id)}/foe2`, bout.t + SUB.fin, FINISH[bout.id].dur, FINISH[bout.id].stops.map(s => s.at)); }
     if (st === 'held' && bout && bout.foe === e.id) { this.fin = bout.id; this.ran = null; this.two = false; const F = FINISH[bout.id]; return cue(`${cutOf(bout.id)}/foe`, bout.t + SUB.fin, F.dur, F.stops.map(s => s.at)); }
@@ -94,8 +101,8 @@ export class FoeReader {
     if (st === 'dead' && e.spared) return cue(`${who}/spared`, e.t, 3);
     if (st === 'dead') {
       if (this.fin) { const F = FINISH[this.fin], run = bout && bout.id === this.fin && (bout.foe === e.id || this.two) && executionOf(this.fin) ? bout.t + SUB.fin : null, on = run ?? (this.ran ? this.ran.t + e.t - this.ran.e : null); /* one clock for all of them while it lasts, and it runs on from there: the dead do not go back to an earlier moment when he lets go */ if (run !== null) this.ran = { t: run, e: e.t }; if (this.two) return cue(`${cutOf(this.fin)}/foe2`, on ?? executionOf(this.fin)!.second!.dies + e.t, F.dur + 1, F.stops.map(s => s.at)); return cue(`${cutOf(this.fin)}/foe`, on ?? F.kill + e.t, F.dur + 1, F.stops.map(s => s.at)); }
-      if (!this.how) { /* Once: a body held on the blade has no time of its own, and would choose again every frame. */ const r = e.pain?.react, far = Math.hypot(e.push?.x ?? 0, e.push?.z ?? 0); this.how = this.from === 'launch' || this.from === 'fall' ? 'air' : this.from === 'down' ? 'lying' : this.from === '' || this.from === 'idle' || this.from === 'dormant' ? 'asleep' : (r === 'down' || r === 'launch') && far > 12 ? 'thrown/' + side : side; if (e.common && this.adds && who === 'umbra' && e.blow && (this.how === side || this.how.startsWith('thrown'))) this.how = dieOf(e, side); if (this.tossed) this.how = `die/slam/${e.id.charCodeAt(e.id.length - 1) & 1}`; }
-      if (this.how.startsWith('die/')) return cue(this.how, e.t, 3);
+      if (!this.how) { /* Once: a body held on the blade has no time of its own, and would choose again every frame. */ const r = e.pain?.react, far = Math.hypot(e.push?.x ?? 0, e.push?.z ?? 0); this.how = this.from === 'launch' || this.from === 'fall' ? 'air' : this.from === 'down' ? 'lying' : this.from === '' || this.from === 'idle' || this.from === 'dormant' ? 'asleep' : (r === 'down' || r === 'launch') && far > 12 ? 'thrown/' + side : side; const shot = this.filmed && who === 'umbra' && this.how === side ? fallOf(e, side) : null; if (shot) this.how = shot; else if (e.common && this.adds && who === 'umbra' && e.blow && (this.how === side || this.how.startsWith('thrown'))) this.how = dieOf(e, side); if (this.tossed) this.how = `die/slam/${e.id.charCodeAt(e.id.length - 1) & 1}`; }
+      if (this.how.startsWith('die/') || this.how.startsWith('struck/')) return cue(this.how, e.t, 3);
       return cue(`${who}/death/${this.how}`, e.t, 3);
     }
     this.fin = null; this.how = '';
@@ -111,8 +118,8 @@ export class FoeReader {
       case 'down': if (this.in === 0) this.face = this.from !== 'launch' && this.from !== 'fall' && side === 'back'; return cue(this.from === 'launch' || this.from === 'fall' ? `${who}/land` : `${who}/down/${side}`, this.in, this.span);
       case 'broken': return cue(`${who}/broken`, this.in, this.in + e.t);
       // A light cut into a reeling body jars it, and then it goes on reeling the way it was sent.
-      case 'stagger': if (!this.adds && this.in > 0.15 && this.since < 0.3 && e.pain?.react === 'flinch') return cue(`${who}/flinch/${side}`, this.since, 0.3); return cue(`${who}/stagger/${this.tip}`, this.in, this.in + e.t);
-      case 'recover': if (e.common && this.adds && who === 'umbra' && !e.landed && this.since > this.in + 0.02) { if (this.in === 0) this.shy = shied++ * 3 % 5; return cue(`awe/${this.shy}`, this.in, this.span); } return e.landed && !e.pain ? cue(`${who}/getup${this.face ? '/face' : ''}`, T.rise - e.t, T.rise) : cue(`${who}/flinch/${side}`, this.in, this.span);
+      case 'stagger': if (!this.adds && this.in > 0.15 && this.since < 0.3 && e.pain?.react === 'flinch') return cue(`${who}/flinch/${side}`, this.since, 0.3); if (this.reel === undefined) this.reel = this.filmed && who === 'umbra' && e.pain ? reelOf(e.pain, whole) : null; return cue(this.reel ?? `${who}/stagger/${this.tip}`, this.in, this.in + e.t);
+      case 'recover': if (e.common && this.adds && who === 'umbra' && !e.landed && this.since > this.in + 0.02) { if (this.in === 0) this.shy = shied++ * 3 % 5; return cue(`awe/${this.shy}`, this.in, this.span); } if (this.reel === undefined) this.reel = this.filmed && who === 'umbra' && this.hit && e.pain ? reelOf(e.pain, false) : null; if (this.reel) return cue(this.reel, this.in, this.span); return e.landed && !e.pain ? cue(`${who}/getup${this.face ? '/face' : ''}`, T.rise - e.t, T.rise) : cue(`${who}/flinch/${side}`, this.in, this.span);
     }
     if (this.since < 0.3 && who !== 'brute' && e.pain?.react === 'turned') return cue(`${who}/block`, this.since, 0.3);
     this.id = this.act = ''; return null;

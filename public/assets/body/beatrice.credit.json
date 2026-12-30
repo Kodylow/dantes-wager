@@ -1,0 +1,6 @@
+{
+ "sources": [
+  { "title": "Beatrice: gown, mantle, veil, olive wreath and hair", "author": "Inferno", "url": "src/render/props/wood/beatrice.ts", "licence": "ours" }
+ ],
+ "changes": "Dressed as Purgatorio 30.31-33 has her. The gown and mantle were grown from our own pictures with TRELLIS.2 (MIT) and unwrapped and painted by our own code; hair, veil, wreath and the tears are grown by it too."
+}

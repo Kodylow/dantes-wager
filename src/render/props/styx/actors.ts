@@ -1,7 +1,7 @@
-import { Group, Mesh, PlaneGeometry, PointLight, type Vector3 } from 'three/webgpu';
+import { Group, LOD, Mesh, PlaneGeometry, PointLight, type Vector3 } from 'three/webgpu';
 import { boat, bank, meshes } from './world.ts';
 import { ID, noise, Soup, V } from './build.ts';
-import { bodyMat, dial, wakeMat } from './mats.ts';
+import { bodyMat, dial, wakeMat, woodMat } from './mats.ts';
 import { draped } from './bodies.ts';
 import { Many } from '../../assets/crowd.ts';
 import { MIRE } from './souls.ts';
@@ -25,7 +25,7 @@ export function actors(r: () => number, cue: Cue): Group {
   const guide = ready('virgil') ? makeFigure('virgil') : null; if (guide) { guide.root.visible = false; g.add(guide.root); }
 
   // Phlegyas and his boat (8.15–24).
-  const hull = bank(); boat(hull, r); const ship = new Group(); ship.add(...meshes(hull)); const pole = new Soup(); draped(pole, 2.15, 0x3d3634, [V(-0.2, 1.05, -0.5), V(0.18, 1.5, -0.52)], { flare: 1.2, seed: 5, stoop: 0.5 }); pole.bar(V(-0.45, -2.4, 0.2), V(0.62, 4.1, -1.35), 0.05, 0.035, 0x5b4a3b, 1, 6);
+  const hull = bank(); const stem = new Soup(), prow = new LOD(); boat(hull, r, stem); const ship = new Group(); ship.add(...meshes(hull)); { const m = new Mesh(stem.geometry().translate(0, -2.4, 16), woodMat); m.castShadow = m.receiveShadow = true; prow.position.set(0, 2.4, -16); prow.addLevel(new Group(), 0); prow.addLevel(m, 4.6); ship.add(prow); } const pole = new Soup(); draped(pole, 2.15, 0x3d3634, [V(-0.2, 1.05, -0.5), V(0.18, 1.5, -0.52)], { flare: 1.2, seed: 5, stoop: 0.5 }); pole.bar(V(-0.45, -2.4, 0.2), V(0.62, 4.1, -1.35), 0.05, 0.035, 0x5b4a3b, 1, 6);
   const him = new Mesh(pole.geometry(true), bodyMat); him.position.set(0, 0.7, 11); him.castShadow = true; ship.add(him); const king = phlegyas(ship, V(0, 0.7, 11)); if (king) { him.visible = false; g.add(king.root); } const red = new PointLight(0xff6a3c, 60, 26, 1.4); red.position.set(-2.5, 5, 3); ship.add(red); g.add(ship);
   const rider = new Mesh(vg, bodyMat); rider.position.set(3.2, 0, 5); rider.rotation.y = 0.4; rider.castShadow = true; ship.add(rider); virgils.push(rider);
   const wake = new Mesh(new PlaneGeometry(40, 74).rotateX(-Math.PI / 2), wakeMat); wake.position.set(12, 0.06, -236); wake.renderOrder = 1; g.add(wake);
