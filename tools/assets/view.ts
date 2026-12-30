@@ -9,7 +9,7 @@ const L = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), step = +s('step', 
 const clips = q.get('clips') ? (await L.loadAsync(q.get('clips')!)).animations : []; const clip = clips.find(c => c.name === q.get('clip')) ?? clips[0];
 const weapon = q.get('weapon') ? (await L.loadAsync(q.get('weapon')!)).scene : null;
 for (let i = 0; i < n; i++) {
-  const g = await L.loadAsync(s('body', '/assets/body/hero.glb')), o = g.scene; o.traverse(c => { c.castShadow = c.receiveShadow = true; c.frustumCulled = false; }); const turn = new T.Group(); turn.position.x = (n / 2 - i - .5) * step; turn.rotation.y = yaw + (q.get('spin') ? i / n * Math.PI * 2 : 0); turn.add(o); scene.add(turn);
+  const g = await L.loadAsync(s('body', '/assets/body/hero.glb')), o = g.scene; o.traverse(c => { c.castShadow = c.receiveShadow = true; c.frustumCulled = false; }); const turn = new T.Group(); turn.position.x = (n / 2 - i - .5) * step; turn.rotation.y = yaw + (q.get('spin') ? i / n * Math.PI * 2 : 0); o.scale.multiplyScalar(+s('scale', '1')); turn.add(o); scene.add(turn);
   if (weapon) o.getObjectByName('RightGrip')?.add(weapon.clone());
   if (q.get('foe')) {   // the other body, face to face at `gap` metres, on the same clock: foe=body&fclip=id&gap=1.2&fweapon=
     const f = (await L.loadAsync(q.get('foe')!)).scene, c = clips.find(x => x.name === q.get('fclip')); f.traverse(x => { x.castShadow = x.receiveShadow = true; x.frustumCulled = false; }); const at = new T.Group(); at.position.z = -+s('gap', '1.2'); at.rotation.y = Math.PI; at.add(f); turn.add(at);

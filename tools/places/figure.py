@@ -1,8 +1,8 @@
 """Brings one of the rented card's dense figures (TRELLIS.2, about 11 million faces) down to something the game can draw: a light mesh,
 its detail baked into a colour and a relief picture, and a lighter one still for far off.
-Run: python3 -I tools/places/figure.py <figure.npz> <out dir> <name> <faces> <far faces> <pixels> <scale x,y,z> [foot|log|stone|open|plain] [turn, degrees]
+Run: python3 -I tools/places/figure.py <figure.npz> <out dir> <name> <faces> <far faces> <pixels> <scale x,y,z> [foot|log|stone|open|wreck|plain] [turn, degrees]
 Then: gltf-transform meshopt. `foot`: the foot of a standing tree; its cut top is drawn in, to vanish inside the trunk that stands on it, and
-its skin of earth is let into the ground. `open`: a chest without its lid stays hollow. `log`: lies along y; its round back is made a little square, since a man walks along it.
+its skin of earth is let into the ground. `open`: a chest without its lid stays hollow. `wreck`: hollow too, and every gap between its timbers stays a gap. `log`: lies along y; its round back is made a little square, since a man walks along it.
 Pictures: <name>-c.webp colour, <name>-n.webp two slopes and roughness in blue. Vertex colour is hollow and contact shadow. Blender axes, z up."""
 import sys, math, os
 import numpy as np, bpy
@@ -25,18 +25,20 @@ if KIND == 'log':
     # From a circle towards a box: the same way round, further out at the corners. Then level the back.
     w, h = np.percentile(np.abs(V[:, 0]), 97), H / 2; x, z = V[:, 0] / w, (V[:, 2] - h) / h; g = np.arctan2(z, x); q = .8; sx, sz = np.sign(np.cos(g)) * np.abs(np.cos(g)) ** q, np.sign(np.sin(g)) * np.abs(np.sin(g)) ** q; l = np.hypot(sx, sz); V[:, 0] *= l; V[:, 2] = h + (V[:, 2] - h) * l; up = V[:, 2] > H * .93; V[up, 2] = H * .93 + (V[up, 2] - H * .93) * .35
 # The figure is a skin of many leaves, some inside others, with gaps: it will not thin. So the light mesh starts from the space it fills.
-def solid(V, n=260):
+def solid(V, n=340 if KIND == 'wreck' else 260):
     from scipy import ndimage as nd
     from skimage.measure import marching_cubes
     lo, hi = V.min(0), V.max(0); c = float((hi - lo).max()) / n; o = lo - 4 * c; g = np.zeros(np.ceil((hi - lo) / c).astype(int) + 9, bool); k = ((V - o) / c).astype(int); g[k[:, 0], k[:, 1], k[:, 2]] = True
-    P = 12 if KIND == 'open' else 4; g = nd.binary_closing(np.pad(g, P), iterations=9 if KIND == 'open' else 3)[P:-P, P:-P, P:-P] | g
+    P = 12 if KIND == 'open' else 4; g = nd.binary_closing(np.pad(g, P), iterations=9 if KIND == 'open' else 2 if KIND == 'wreck' else 3)[P:-P, P:-P, P:-P] | g
     # A figure is hollow. Cut level, what a ring of bark shuts in is wood; cut upright, only what is small, for the arch between two roots stays open.
-    for ax in range(3):
+    for ax in range(0 if KIND == 'wreck' else 3):
         for q in np.moveaxis(g, ax, 0):
             h = nd.binary_fill_holes(q) & ~q; l, m = nd.label(h)
             if m: q |= (np.bincount(l.ravel()) < (900 if KIND == 'log' else 1100))[l] & h if KIND == 'open' or KIND != 'stone' and ax != 2 else h
-    g = g if KIND == 'open' else nd.binary_fill_holes(g); q, m = nd.label(g); g = q == 1 + np.argmax(np.bincount(q.ravel())[1:]); v, f, _, _ = marching_cubes(nd.gaussian_filter(g.astype('f'), .8), .4 if KIND == 'open' else .55); return (v + .5) * c + o, f[:, ::-1]
+    g = g if KIND == 'open' else nd.binary_fill_holes(g); q, m = nd.label(g); g = q == 1 + np.argmax(np.bincount(q.ravel())[1:]); v, f, _, _ = marching_cubes(nd.gaussian_filter(g.astype('f'), .8), .4 if KIND in ('open', 'wreck') else .55); return (v + .5) * c + o, f[:, ::-1]
 lv, lf = solid(V)
+if KIND == 'wreck':  # a thousand gaps between timbers: Blender will close none of them and stops half way (pip install fast-simplification)
+    import fast_simplification; lv, lf = fast_simplification.simplify(lv.astype('f'), lf.astype('i4'), target_count=TRIS, agg=5)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; vl = bpy.context.view_layer
 def mesh(name, v, f):
     me = bpy.data.meshes.new(name); me.vertices.add(len(v)); me.vertices.foreach_set('co', v.astype('f').ravel()); me.loops.add(len(f) * 3); me.loops.foreach_set('vertex_index', f.astype('i').ravel()); me.polygons.add(len(f)); me.polygons.foreach_set('loop_start', np.arange(0, len(f) * 3, 3, 'i')); me.update(calc_edges=True); me.validate(); me.shade_smooth(); o = bpy.data.objects.new(name, me); sc.collection.objects.link(o); return o

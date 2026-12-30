@@ -1,0 +1,11 @@
+{
+ "sources": [
+  {
+   "title": "The wooden cow of Daedalus",
+   "author": "Inferno",
+   "url": "tools/assets/cow.py",
+   "licence": "ours"
+  }
+ ],
+ "changes": "Drawn from our own words with Z-Image-Turbo (Apache-2.0), made into a figure with TRELLIS.2 (MIT), then closed, thinned, worn and sawn into boards by our own code."
+}

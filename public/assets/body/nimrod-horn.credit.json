@@ -1,0 +1,11 @@
+{
+  "sources": [
+    {
+      "title": "Nimrod’s horn",
+      "author": "Inferno",
+      "url": "tools/assets/nimrod-grown.py",
+      "licence": "ours"
+    }
+  ],
+  "changes": "Drawn from our own words with Z-Image-Turbo (Apache-2.0), made into a figure with TRELLIS.2 (MIT), then closed, fitted to the fight, thinned and painted by our own code."
+}

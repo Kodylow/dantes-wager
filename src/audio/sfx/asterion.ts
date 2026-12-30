@@ -29,7 +29,7 @@ const every = (a: number, b: number, s: number) => Array.from({ length: Math.cei
 export interface Said { ls: Layer[]; /** Heard as if beside him, wherever it is. */ near?: boolean; /** Everything else steps back: dB, seconds. */ hush?: [number, number] }
 
 /** What happens once is as loud as he gets. The rest stays under it, and his feet and voice a little less so, for they are what Dante steers by. */
-const ONCE = /^(burst|gored|horn-breaks|fury|bite|tear|neck-(drive|home|sword)|bout-(rib|jaw|mortal|hurl)|gate|phase-.*|taken-.*)$/, GUIDE = /^(hoof|snort|burst-tell|charge.*|creak|lunge-tell|bound-tell)$/;
+const ONCE = /^(burst|gored|mortal|horn-breaks|fury|bite|tear|neck-(drive|home|sword)|bout-(rib|jaw|mortal|hurl)|gate|phase-.*|taken-.*)$/, GUIDE = /^(hoof|snort|burst-tell|charge.*|creak|lunge-tell|bound-tell|rift-tell|groans)$/;
 /** What one of his cues sounds like. `k` is the cue's own number. Undefined: nothing to hear. */
 export function asterion(what: string, k: number | undefined, rnd: () => number): Said | undefined { const x = said(what, k, rnd); return x && !ONCE.test(what) ? { ...x, ls: x.ls.map(l => ({ ...l, db: l.db - (GUIDE.test(what) ? 2 : 5) })) } : x; }
 function said(what: string, k: number | undefined, rnd: () => number): Said | undefined {
@@ -119,7 +119,20 @@ function said(what: string, k: number | undefined, rnd: () => number): Said | un
     case 'bout-mortal': return near(add => { const at = 0.24; add('t_swish', 0, { rate: 0.4 }); add('b_sub', 4, { at }); add('b_vast', 4, { at, rate: 0.8 }); add('t_punch', 4, { at, rate: 0.42 }); add('t_bone', 6, { at, rate: 0.42 }); add('t_snap', 3, { at: at + 0.01, rate: 0.38 }); add('t_wet', 1, { at: at + 0.12, rate: 0.5 }); add('t_great', -5, { at, rate: 0.3, wet: 2.8 }); add('m_out', 5, { at: 1.1, rate: 0.55 }); }, [22, 1.2], cry('hero', 'strike', 1, rnd));
     case 'bout-entry': return near(add => { add('t_wet', -2, { rate: 0.42 }); add('t_rip', -4, { rate: 0.45 }); });
     case 'bout-hurl': return near(add => { add('m_bellow', 6, { rate: 0.9, wet: 2.2 }); add('t_swish', 2, { at: 0.5, rate: 0.35 }); add('b_sub', 0, { at: 0.5 }); }, [16, 0.8]);
+    // "Who cannot walk, but staggers here and there" (12.24): hooves that find no beat, and a chest with a hole in it.
+    case 'mortal': return near(add => { add('m_pain', 4, { rate: 0.62, wet: 2 }); run(add, 'm_hoof', 1, [0.5, 0.74, 1.35, 1.48, 2.1], { rate: 0.85 }); run(add, 't_scrape', -5, [0.6, 1.4, 2.15], { rate: 0.5 }); add('m_out', 5, { at: 1.6, rate: 0.55 }); }, [14, 1.2]);
+    case 'knee': return there(add => { add('b_vast', 1); add('t_stone', 0, { rate: 0.55 }); add('t_rubble', -4, { at: 0.06, rate: 0.8 }); add('m_out', 5, { at: 0.2, rate: 0.6 }); });
+    case 'driven': return near(add => { add('m_grunt', 4, { rate: 0.7 }); add('m_hoof', 2, { at: 0.12 }); add('b_deep', 1, { at: 0.12 }); });
     // V. The mountain lets go.
+    // Before that, and before all: he lies along the edge, and something in him wakes.
+    case 'stirs': return there(add => { add('m_in', 4, { rate: 0.7, wet: 1.6 }); add('m_grunt', 1, { at: 0.7, rate: 0.6, wet: 1.6 }); add('t_scrape', -5, { at: 0.9, rate: 0.4 }); add('t_rocks', -9, { at: 1.1, rate: 1.2 }); }, [10, 1.2]);
+    // The islands. Rock that carries weight on one side says so; a seam that is about to open hisses first.
+    case 'groans': return there(add => { add('t_scrape', 1, { rate: 0.28, wet: 1.6 }); add('b_low', 0, { rate: 0.7 }); add('t_rocks', -9, { at: 0.3, rate: 1.1 }); });
+    case 'teeters': return near(add => { add('m_in', 5, { rate: 1.5 }); run(add, 't_scrape', 0, [0, 0.2, 0.45], { rate: 0.6 }); run(add, 't_rocks', -5, [0.1, 0.35, 0.6], { rate: 1.4 }); add('m_out', 4, { at: 0.55, rate: 1.3 }); });
+    case 'rift-tell': return there(add => { add('t_snap', 1, { rate: 0.5 }); run(add, 't_snap', -4, [0.2, 0.42, 0.6], { rate: 0.7 }, 1); add('gust', 2, { at: 0.1, rate: 1.9 }); });
+    case 'rift': return there(add => { add('gust', 6, { rate: 0.6 }); add('b_vast', 1, { rate: 0.8 }); add('t_rocks', -5, { at: 0.05, rate: 0.8 }); });
+    case 'seared': return there(add => { add('gust', 1, { rate: 1.2 }); add('m_pain', 2, { at: 0.05, rate: 1 }); });
+    case 'burnt': return near(add => { add('gust', 3, { rate: 1.3 }); add('t_leather', -3, { rate: 0.7 }); }, undefined, cry('hero', 'pain', 0.8, rnd, 0.05));
     case 'gate': return near(add => { add('t_stone', 4, { rate: 0.4 }); add('t_rocks', 3, { rate: 0.55 }); add('b_sub', 2); add('t_rubble', 1, { at: 0.08, rate: 0.6 }); add('t_leather', -4); }, [14, 0.4], cry('hero', 'pain', 1, rnd, 0.05));
     case 'phase-slide': return near(add => { add('b_sub', 3, { rate: 0.7 }); run(add, 'b_vast', 0, every(0, 2.8, 0.45), { rate: 0.7 }, 0.4); run(add, 't_rubble', 0, [0.1, 0.8, 1.6, 2.3], { rate: 0.42, wet: 1.8 }); add('t_stone', 1, { at: 0.3, rate: 0.36 }); add('m_bellow', 0, { at: 0.9, rate: 0.85, wet: 2.4 }); }, [12, 0.8]);
     case 'phase-horns': return near(add => { run(add, 't_rubble', 1, [0, 0.4, 0.95], { rate: 0.5, wet: 1.6 }); add('b_vast', 2); add('t_stone', 1, { at: 0.1, rate: 0.5 }); add('t_stone', -1, { at: 0.6, rate: 0.6 }); });

@@ -18,3 +18,6 @@ What was learnt
 - Cloth is hung in the order it is put on: the cloak first, then the mantle over it, or they run through each other.
 - Steel comes through cloth at every bend unless it has room: `tucked()` in `sew.py` says how far each part of the armour draws in under cloth that lies on it, and `tuckIn()` does it once at load.
 - Leather folds like wool when its pattern has too much width: 1.34 times at the hem is a coat, 1.6 a pleated kilt.
+- Lay the arrays of the body he wears now beside the old ones (`node arrays.mjs hawk-bare2.glb <dir>/bare`): `sew.py` draws in the plates of both. Do it again when that body changes. The mantle also lies on two rods, one in each upper arm (`sleeves` in `worn.ts`).
+- Cloth that is moved on the processor must say where it was a picture ago (`STIRRED` in `src/render/post/stir.ts`), or past frames smear it.
+- Judge it close, under the light of a scene, from the front, the side and the nape: the fight's camera hides black hems and holes.
