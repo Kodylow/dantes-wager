@@ -4,8 +4,8 @@
  *  A cue is shown by the clip of its own name or by the one `NAMED` gives for it. Walking and running are not cues: gait.ts says which recorded steps to lay together, and `stride` below does it.
  *  Everything is worked out in the body's own space, so the world is only asked for where feet are planted. */
 import { SADDLE } from './ridecuts.ts';
-import { BufferGeometry, Color, DataArrayTexture, ImageLoader, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, DoubleSide, Euler, Float32BufferAttribute, Group, Matrix4, Mesh, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, Quaternion, SkinnedMesh, Sphere, Vector3, type AnimationClip, type MeshStandardMaterial, type Object3D } from 'three/webgpu';
-import { attribute, float, normalMap, vec2, frontFacing, luminance, materialMetalness, materialNormal, normalGeometry, materialRoughness, mix, normalView, output, positionView, positionViewDirection, smoothstep, texture, time, uniform, uv, vec3, vec4 } from 'three/tsl';
+import { BufferGeometry, Color, DataArrayTexture, ImageLoader, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, DoubleSide, Euler, Float32BufferAttribute, Group, Matrix4, Mesh, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, PhysicalLightingModel, Quaternion, SkinnedMesh, Sphere, Vector3, type AnimationClip, type MeshStandardMaterial, type Object3D } from 'three/webgpu';
+import { attribute, diffuseColor, float, normalMap, vec2, frontFacing, luminance, materialMetalness, materialNormal, normalGeometry, materialRoughness, mix, normalView, output, positionView, positionViewDirection, smoothstep, texture, time, uniform, uv, vec3, vec4 } from 'three/tsl';
 import { onlyIf, speck } from './speck.ts';
 import { afar, plain, standIn, standIns, stood } from './shade.ts';
 import { BIG, bloodied, FIEND, FIGURE, bloodyWeapon, gore, HUNCH, TEE } from './sever.ts';
@@ -134,6 +134,14 @@ function close(src: MeshStandardMaterial) {
   return { normal: normalMap(vec3(n.xy.add(lean.mul(0.5)), n.z)), deep: mix(float(1), t.w, kind(float(0.75), float(0.8), float(0.35), float(0.3))), wool: wool.select(float(1), float(0)).mul(metal.oneMinus()),
     rough: kind(float(0.9).add(rub.mul(0.3)), orm.g.mul(0.8).add(rub.mul(0.7)).clamp(0.34, 0.82), orm.g.mul(0.92).add(rub.mul(0.55)), materialRoughness.add(rub.mul(0.2))).clamp(0.16, 1) };
 }
+/** Light creeps round a fold of coarse wool: its shadow side begins softly and is never cut with a knife. */
+class Felted extends PhysicalLightingModel {
+  direct(...given: Parameters<PhysicalLightingModel['direct']>) {
+    super.direct(...given); type V = ReturnType<typeof vec3>; const i = given[0] as unknown as { lightDirection: V; lightColor: V; reflectedLight: { directDiffuse: { addAssign(n: unknown): void } } }, d = normalView.dot(i.lightDirection), round = d.add(0.45).div(1.45).clamp(0, 1).pow(1.6).sub(d.clamp(0, 1)).max(0);
+    i.reflectedLight.directDiffuse.addAssign(i.lightColor.mul(diffuseColor.rgb).mul(round).mul(0.3183 * 0.6));
+  }
+}
+class Wool extends MeshStandardNodeMaterial { setupLightingModel(): never { return new Felted() as never; } }
 /** Virgil's toga: the weave of coarse wool close by. What is smoother than wool on him is skin. */
 function woollen(src: MeshStandardMaterial) {
   const p = uv(), n = texture(src.normalMap!, p), g = attribute<'vec3'>('grain', 'vec3'), wool = smoothstep(0.66, 0.8, texture(src.roughnessMap!, p).g), t = texture(closeUp(), vec2(g.x.add(g.z), g.y).mul(11)).depth(float(0).toInt() as never), lean = t.xy.sub(0.5).mul(2.6).mul(wool), rub = t.z.sub(0.5).mul(2);
@@ -146,7 +154,7 @@ function lining(g: ReturnType<typeof vec3>, c: ReturnType<typeof vec3>) {
 }
 /** The sculptor's own surface, with what the game needs of it: it burns away, its eyes and edges light, and it flares when struck. */
 function skinMaterial(id: BodyId, src: MeshStandardMaterial, whole = false): MeshStandardNodeMaterial {
-  const dress = id === 'hero' ? wearing() : id, old = dress === 'pilgrim', key = whole ? `${dress}/whole` : dress, had = mats.get(key); if (had) return had; const m: MeshStandardNodeMaterial = id === 'hero' && !old ? new MeshPhysicalNodeMaterial({ side: DoubleSide }) : new MeshStandardNodeMaterial({ side: DoubleSide }); m.map = src.map; m.normalMap = src.normalMap; m.normalScale.copy(src.normalScale); m.roughnessMap = src.roughnessMap; m.metalnessMap = src.metalnessMap; m.roughness = src.roughness; m.metalness = src.metalness; m.color.copy(src.color); m.alphaTest = whole ? 0 : src.alphaTest;
+  const dress = id === 'hero' ? wearing() : id, old = dress === 'pilgrim', key = whole ? `${dress}/whole` : dress, had = mats.get(key); if (had) return had; const m: MeshStandardNodeMaterial = id === 'hero' && !old ? new MeshPhysicalNodeMaterial({ side: DoubleSide }) : new ((id as string) === 'virgil' ? Wool : MeshStandardNodeMaterial)({ side: DoubleSide }); m.map = src.map; m.normalMap = src.normalMap; m.normalScale.copy(src.normalScale); m.roughnessMap = src.roughnessMap; m.metalnessMap = src.metalnessMap; m.roughness = src.roughness; m.metalness = src.metalness; m.color.copy(src.color); m.alphaTest = whole ? 0 : src.alphaTest;
   const of = (o: Object3D | null | undefined) => o?.userData.look as SkinLook | undefined, grain = attribute<'vec3'>('grain', 'vec3'), glow = uniform(new Color()).onObjectUpdate(({ object }, self) => { const l = of(object); if (l) self.value.copy(l.glow); });
   const dis = uniform(0).onObjectUpdate(({ object }) => of(object)?.dissolve ?? 0), heat = uniform(0).onObjectUpdate(({ object }) => of(object)?.heat ?? 0), edge = uniform(0).onObjectUpdate(({ object }) => of(object)?.edge ?? 0);
   const rise = uniform(0).onObjectUpdate(({ object }) => of(object)?.rise ?? 0), gone = dis.mul(1.05).mul(float(1).sub(rise)).add(dis.mul(2.6).sub(grain.y.mul(0.85)).clamp(0, 1.05).mul(rise)), /* Nothing is worked out for a body that is all there. */ left = onlyIf(dis.greaterThan(0), float(1), () => speck(grain.mul(vec3(9, 5, 9)).add(vec3(0, time.mul(-0.5), 0))).x.mul(0.62).add(speck(grain.mul(27)).y.mul(0.3)).add(0.5).clamp(0.02, 0.98).sub(gone)), cut = bloodied(grain, id === 'hero'), plain = src.map ? texture(src.map, uv()) : vec4(1), /* His tunic was painted pure red, with nothing else in it, and glowed beside a dyed cloak. */ vivid = plain.r.sub(plain.g.max(plain.b)), raw = old ? vec4(plain.rgb.mul(smoothstep(0.05, 0.16, vivid).mul(-0.68).add(1)).add(vec3(0, 0.004, 0.0035).mul(smoothstep(0.05, 0.16, vivid))), plain.a) : plain, skin = raw, lined = old ? lining(grain as never, plain.rgb as never) : id === 'hero' ? frontFacing.or(uv().x.max(uv().y).lessThan(0.5)).select(float(1), float(0.2)) : float(1) /* The first quarter of his picture is coat and legs: thin layers that push through each other when he walks, and must not show as black holes. */, here = left.greaterThan(0).and(cut.here); if (id !== 'hero') { m.maskShadowNode = here; m.maskNode = here.and(veiled()); }

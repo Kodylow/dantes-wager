@@ -12,7 +12,8 @@ type N = ReturnType<typeof vec3>; type F = ReturnType<typeof float>;
 class Living extends PhysicalLightingModel {
   direct(...given: Parameters<PhysicalLightingModel['direct']>) {
     super.direct(...given); const input = given[0] as unknown as { lightDirection: N; lightColor: N; reflectedLight: { directDiffuse: N } }; const d = (normalViewGeometry as unknown as N).dot(input.lightDirection) as unknown as F, round = d.add(0.32).div(1.32).clamp(0, 1).pow(2).sub(d.clamp(0, 1).mul(0.9)).max(0);
-    (input.reflectedLight.directDiffuse as unknown as { addAssign(n: unknown): void }).addAssign(input.lightColor.mul((diffuseColor as unknown as { rgb: N }).rgb).mul(vec3(1, 0.24, 0.12)).mul(round).mul(0.3183 * 0.55));
+    (input.reflectedLight.directDiffuse as unknown as { addAssign(n: unknown): void }).addAssign(input.lightColor.mul((diffuseColor as unknown as { rgb: N }).rgb).mul(vec3(1, 0.24, 0.12)).mul(round).mul(0.3183 * 0.55)); /* Ears are thin: a lamp behind them shines through. */ const thin = smoothstep(0.074, 0.088, (attribute<'vec3'>('grain', 'vec3') as unknown as N).x.abs()) as unknown as F;
+    (input.reflectedLight.directDiffuse as unknown as { addAssign(n: unknown): void }).addAssign(input.lightColor.mul((diffuseColor as unknown as { rgb: N }).rgb).mul(vec3(1, 0.13, 0.05)).mul(d.negate().clamp(0, 1)).mul(thin).mul(0.16));
   }
 }
 /** His picture was taken in good light: bare skin in our low sun must not outshine the steel beside it. */
