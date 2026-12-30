@@ -23,6 +23,11 @@ export function tuckIn(g: BufferGeometry, rest: BufferAttribute, bind: Matrix4, 
     if (d.lengthSq() < 1e-8) continue; a.copy(d).applyMatrix3(back); p.setXYZ(i, p.getX(i) + a.x, p.getY(i) + a.y, p.getZ(i) + a.z);
   } p.needsUpdate = true;
 }
+/** The back of his neck is always under the hood, and would come through it when he looks up: it is left out. */
+export function nape(g: BufferGeometry) {
+  if (g.userData.nape || !g.index) return; g.userData.nape = true; const at = g.getAttribute('grain'), ix = g.index, keep: number[] = [], back = (i: number) => at.getZ(i) > 0.05 && at.getY(i) < 1.6;
+  for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i), b = ix.getX(i + 1), c = ix.getX(i + 2); if (!(back(a) && back(b) && back(c))) keep.push(a, b, c); } g.setIndex(keep);
+}
 const M = new Matrix4(), I = new Matrix4(), S = new Matrix4(), V = new Vector3();
 interface Hung { p: Piece; bones: Object3D[]; inv: Matrix4[]; now: Matrix4[]; w: Float32Array; at: Float32Array; drape: Drape; row: number }
 export class Worn {
