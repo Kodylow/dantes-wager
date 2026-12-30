@@ -67,7 +67,7 @@ What the most admired finishers of other games have in common, and ours are held
 
 ## Drawn in Blender
 - Two bodies in one room: `tools/blender/pair.py` shows key poses, or takes, of Dante and the foe together, with the sword in his hand (it needs `stage.py`, `pose.py` and `act.py` of the Blender studio beside it). `felled_hero.py` and `felled_foe.py` are such key poses. The motion model acts between them, and `finishers.py` locks hands, steel and boots.
-- `node tools/steel.mjs <id|all> --log`: is the edge in the body at each cut, and where does it pass? Run it on every finisher that is touched.
+- `node tools/steel.mjs <id|all> --log`: is the edge in the body at each cut, and where does it pass? Run it on every finisher that is touched. With `--way folder` it also writes where hilt, steel and limb are, moment by moment. The nearest way from the steel to the middle of the limb is what a `shift` bind wants: `{ do: 'shift', hand: 'hero.R', by: [right, up, back], from, to, in, out }` moves the hand and the sword in it aside for as long as the cut lasts, and leaves the rest of the movement as it was. If the steel is there a moment early or late, move the beat, not the hand. For a swing at the wrong height altogether, lead the sword (`do: 'sword'`) and let the hand `grip` it.
 - `wield`: a severed arm whose hand still holds its sword, used by Dante (`torn`). The sword is always the weapon in a finisher, whatever he holds otherwise.
 
 ## A beast's death, drawn whole

@@ -136,6 +136,8 @@ S.stones.forEach(([x, z], i) => {
 });
 { const a = { x0: S.stones[S.stones.length - 1][0], x1: S.x1 - 9, z0: S.z0, z1: S.z1 }; open.push(a); exposed.push(a); }
 
+/** The hall over the pit. A foe thrown off it may live, and must not bring the next one out when he falls to Dante somewhere else. */
+const HALL = zone(1, -42, -145, 30, 6, 34);
 k.river(zone(32, R + 1, -112, 144, 3, 18), at(0.4, 0, 0), { slow: 1 }); k.river(zone(-30, R + 1, -182, 240, 3, 18), at(-0.4, 0, 0), { slow: 1 });
 
 export default level(k, {
@@ -179,8 +181,8 @@ export default level(k, {
     { id: 'west', cleared: 'pair', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Go west along the ridge, above the running' }] },
     { id: 'west-after', after: 'west', delay: 2, actions: [{ do: 'talk', id: 'gate.envy' }] },
     { id: 'perch', zone: zone(12, -37, -146, 5, 3, 5), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Take the hall below' }, { do: 'hint', text: 'Attack from above, before you are seen' }] },
-    { id: 'hall', cleared: 'watch', actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'hall' }, { do: 'objective', text: 'Hold the floor' }] },
-    { id: 'hall2', cleared: 'hall', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'hall2' }, { do: 'hint', text: 'You cannot parry the great ones. Dodge, then strike' }] },
+    /* Whether he took the watcher from above or walked past him. */ { id: 'hall', zone: zone(1, -43, -145, 30, 3, 34), delay: 1, actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'hall' }, { do: 'objective', text: 'Hold the floor' }] },
+    { id: 'hall2', cleared: 'hall', zone: HALL, actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'hall2' }, { do: 'hint', text: 'You cannot parry the great ones. Dodge, then strike' }] },
     { id: 'hall3', cleared: 'hall2', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Climb the tower in the pit' }] },
     { id: 'east', zone: zone(29, -42, -158.5, 17, 4, 8), actions: [{ do: 'objective', text: 'Climb the tower in the pit' }] },
     { id: 'tower', cleared: 'tower', actions: [{ do: 'checkpoint' }, { do: 'heal' }] },

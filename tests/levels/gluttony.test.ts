@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import gluttony from '../../src/levels/gluttony.ts';
 import { G } from '../../src/levels/gluttony/plan.ts';
-import { EXPERT, NOVICE, play } from '../../src/bot/bot.ts';
+import { Bot, EXPERT, NOVICE, play } from '../../src/bot/bot.ts';
+import { arrive } from '../../src/sim/passage.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { NO_INPUT } from '../../src/sim/types.ts';
 import { World } from '../../src/sim/world.ts';
@@ -103,17 +104,13 @@ describe('gluttony', () => {
     const s = new Sim({ ...gluttony, spawn: { x: 1.5, y: -5.5, z: G.rafts.a.z }, enemies: [], strikes: [], triggers: gluttony.triggers.filter(t => /^raft/.test(t.id)) }); for (let i = 0; i < 1200 && s.player.state !== 'dead'; i++) s.step(NO_INPUT); expect(s.player.state).toBe('dead');
     const q = new Sim({ ...gluttony, spawn: { ...G.clinging }, enemies: [], strikes: [], triggers: gluttony.triggers.filter(t => ['clinging', 'let-go'].includes(t.id)) }); for (let i = 0; i < 900; i++) { if (q.cutscene) q.endCutscene(); q.step(NO_INPUT); } expect(q.player.p.z).toBeLessThan(G.lip.z + 25); expect(q.player.state).toBe('ground');
   });
-  it('gives Cerberus the ground docs/GUARDIANS.md asks for', () => {
-    G.stubs.forEach(([x, z], i) => G.stubs.forEach(([a, b], j) => { if (i !== j) expect(Math.hypot(x - a, z - b)).toBeGreaterThanOrEqual(8); }));
-    expect(G.stubs.length).toBeGreaterThanOrEqual(4); expect(G.earth.length).toBeGreaterThanOrEqual(4);
-    for (const [x, z] of G.earth) expect(Math.hypot(x, z - G.beast)).toBeGreaterThanOrEqual(10);
-    const a = gluttony.guardians![0]; if (a.kind !== 'cerberus') throw new Error('no dog');
-    for (const s of gluttony.solids) if (Math.abs(s.c.x - a.arena.c.x) < a.arena.h.x && Math.abs(s.c.z - a.arena.c.z) < a.arena.h.z) expect(s.c.y - s.h.y, s.id).toBeLessThan(a.p.y);
-    for (const e of gluttony.enemies) expect(Math.hypot(e.p.x - a.p.x, e.p.z - a.p.z), e.id).toBeGreaterThan(30);
+  it('leads under the arch into Cerberus’s own field, and takes him up again on the far side of the wall', () => {
+    const at = (z: number, x: number = G.kennel.x) => new Sim({ ...gluttony, spawn: { x, y: G.nave.y, z }, enemies: [], strikes: [] }), walks = (s: Sim, mx = 0) => { for (let i = 0; i < 400 && !s.done; i++) { if (s.cutscene) s.endCutscene(); s.step({ ...NO_INPUT, mx, mz: -1, sprint: true, jump: i % 40 < 3 }); } return s; };
+    expect(walks(at(G.nave.z - 10)).going).toEqual({ level: 'arena-worm' }); for (const x of [-12, -8, 3, 8]) { const s = walks(at(G.nave.z - 10, x)); if (!s.done) expect(s.player.p.z, `${x}`).toBeGreaterThan(G.nave.z - 28); }
+    const s = arrive(gluttony, { at: 'beyond' }); expect(s.player.p.z).toBeLessThan(G.shades.near); for (let i = 0; i < 90; i++) s.step(NO_INPUT); expect(s.warrior.forms.spear).toBe(2); expect(s.fired.has('quiet')).toBe(true); for (let i = 0; i < 300; i++) s.step({ ...NO_INPUT, mz: 1, sprint: true, jump: i % 40 < 3 }); expect(s.player.p.z).toBeLessThan(G.shades.near);
   });
-  it('keeps the grate down until all three throats are quiet', () => {
-    const past = (won: boolean) => { const s = new Sim({ ...gluttony, spawn: { x: -3, y: -6, z: G.nave.z - 21 }, enemies: [], guardians: [], strikes: [], triggers: gluttony.triggers.filter(t => t.id === 'quiet') }); if (won) s.fired.add('cerberus.won');
-      for (let i = 0; i < 300; i++) s.step(NO_INPUT); for (let i = 0; i < 400; i++) s.step({ ...NO_INPUT, mz: -1, sprint: true, jump: i % 40 < 3 }); return s.player.p; };
-    expect(past(false).z).toBeGreaterThan(G.nave.z - 23.3); expect(past(true).z).toBeLessThan(G.nave.z - 25);
-  });
+  it('opens a save from when he was fought in the hall itself, before and after', () => {
+    const old = (p: number[], fired: string[]) => { const s = new Sim(gluttony, 1), k = { ...s.leave()!, p, fired, guardians: fired.includes('cerberus.won') ? { cerberus: { won: true } } : {} }; expect(s.resume(JSON.parse(JSON.stringify(k)))).toBe(true); return s; };
+    const a = old([0, -6, G.nave.z + 10], ['wake', 'nave']); expect(a.fired.has('beyond')).toBe(false); const b = old([0, 1, G.shades.near - 20], ['wake', 'nave', 'quiet', 'shades', 'cerberus.won']); expect(b.fired.has('beyond')).toBe(true); const m = new Bot(b); m.at(gluttony.doors!.beyond!.i); while (!b.done && b.time < 400) { if (b.cutscene) b.endCutscene(); b.step(m.think()); } expect(b.going).toEqual({ level: 'avarice' });
+  }, 60000);
 });

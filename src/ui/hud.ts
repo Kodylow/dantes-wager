@@ -1,3 +1,4 @@
+import { circle } from '../levels/order.ts';
 import { SINS } from '../sim/arsenal/sins.ts';
 import { offered } from '../sim/offer.ts';
 import type { Sim } from '../sim/sim.ts';
@@ -101,7 +102,7 @@ export class Hud {
       case 'kill': if (e.streak && this.sim && this.sim.player.streak.n > 0) this.strike(this.sim.player.streak.n); break;
       case 'streak': if (e.n > e.was && e.tier) { this.word.textContent = STEP[e.tier] ?? ''; this.t.word = HOLD.word; this.again(this.toll, 'step'); this.say.textContent = `${STEP[e.tier]}: ${e.n}`; } else if (e.n < e.was) { this.t.word = 0; if (e.n) this.strike(e.n); else this.again(this.toll, 'lost'); } break;
       case 'grasp': if (e.element === 'foe') this.taught.seize++; break;
-      case 'spare': { const o = this.sim?.enemies.find(x => x.id === e.target), at = (o?.spawn.guise && guiseOf(o.spawn.guise)?.level) || this.sim?.level.id || ''; this.sin.replaceChildren(h('p', { class: 'big' }, SIN[at] ?? 'Fear'), art('rule', rule()), h('p', {}, 'Named, and let go')); this.t.sin = HOLD.sin; break; }
+      case 'spare': { const o = this.sim?.enemies.find(x => x.id === e.target), at = (o?.spawn.guise && guiseOf(o.spawn.guise)?.level) || circle(this.sim?.level.id ?? ''); this.sin.replaceChildren(h('p', { class: 'big' }, SIN[at] ?? 'Fear'), art('rule', rule()), h('p', {}, 'Named, and let go')); this.t.sin = HOLD.sin; break; }
       // Its sin, and what has just opened it. Said once for each sin: the fight is behind the words.
       case 'answered': if (e.left <= 0 && !this.named.has(e.sin)) { this.named.add(e.sin); const S = SINS[e.sin]; this.sin.replaceChildren(h('p', { class: 'big' }, S.name), art('rule', rule()), h('p', {}, `Answered with ${S.virtue.toLowerCase()}`)); this.t.sin = HOLD.sin; } break;
       case 'special': if (e.phase === 'refused') this.t.idle = HOLD.idle; break;
@@ -148,7 +149,7 @@ export class Hud {
   progress(share: number) { this.onProgress(share); this.curtain.style.setProperty('--got', share.toFixed(3)); }
 
   update(s: Sim, dt: number) {
-    if (s !== this.sim) { this.sim = s; this.way = new Way(s.level); this.coach.begin(); this.lessons.begin(); this.recall = ''; this.wantCard = this.cards; this.t.card = this.t.hint = this.t.saved = this.t.sin = 0; this.t.obj = HOLD.objective; this.objective = ''; this.cold = 0; this.rivals.clear(); this.closePick(); if (this.cards && !this.curtain.classList.contains('on')) { /* a cover already there belongs to whoever put it up: the level behind it is still being readied, and hears nobody */ this.curtain.classList.add('cut', 'on'); this.curtain.replaceChildren(); void this.curtain.offsetWidth; this.curtain.classList.remove('cut', 'on'); } }
+    if (s !== this.sim) { this.sim = s; this.way = new Way(s.level); this.coach.begin(); this.lessons.begin(); this.recall = ''; this.wantCard = this.cards && !Object.keys(s.level.doors ?? {}).some(d => s.fired.has(d)); /* out of the guardian's ground he is still in the same canto */ this.t.card = this.t.hint = this.t.saved = this.t.sin = 0; this.t.obj = HOLD.objective; this.objective = ''; this.cold = 0; this.rivals.clear(); this.closePick(); if (this.cards && !this.curtain.classList.contains('on')) { /* a cover already there belongs to whoever put it up: the level behind it is still being readied, and hears nobody */ this.curtain.classList.add('cut', 'on'); this.curtain.replaceChildren(); void this.curtain.offsetWidth; this.curtain.classList.remove('cut', 'on'); } }
     if (this.halted) return; const P = s.player, t = this.t, scene = !!s.cutscene, dead = P.state === 'dead', ire = s.level.ire, fight = s.inCombat; for (const k of Object.keys(t) as (keyof typeof t)[]) if (k !== 'hint' || t.card <= 0 && !this.saying) t[k] -= dt; // a hint waits for the title to clear, and for a lesson of the fight, which takes its place
     this.boss = !!s.guardians.active && !dead; this.heat = scene || dead ? 0 : fight || this.boss || P.streak.n > 1 /* the count stands where the map does */ ? CALM : this.heat - dt; const fray = this.heat > 0; if (fray !== this.fray || this.root.classList.contains('boss') !== (fray && this.boss)) { this.fray = fray; this.root.classList.toggle('fray', fray); this.root.classList.toggle('boss', fray && this.boss); }
     if (scene !== this.scene) { this.scene = scene; this.root.classList.toggle('scene', scene); if (scene) { t.card = 0; } }

@@ -11,6 +11,8 @@ export interface Kept {
   movers: Record<string, [number, number]>; sieges: Record<string, [number, number]>; wells: [number, boolean][]; /** Burning ground: seconds, then for each patch the cells that had caught and when. */ burnt: { now: number; patches: { lit: [number, number][]; front: number[] }[] };
   viewed: string[]; dead: string[]; slain: number; grace: number; weapon: string; /** How far he has come with each weapon. */ forms: Record<string, number>; /** Prayers he has been given. */ prayers: string[]; guardians: Record<string, object>;
 }
+/** What he has on him wherever he goes. His armour, his gifts and his choices are in the player's book and need no carrying. */
+export interface Bears { grace: number; weapon: string; forms: Record<string, number>; prayers: string[] }
 export interface Rest { viewed: string[]; dead: string[]; slain: number; grace: number; weapon: Weapon; guardians: Record<string, unknown> }
 type Weapon = Player['weapon'];
 const cm = (n: number) => Math.round(n * 1000) / 1000;
@@ -26,6 +28,8 @@ const strings = (x: unknown): string[] => Array.isArray(x) ? x.filter((q): q is 
 const num = (x: unknown, d: number) => typeof x === 'number' && Number.isFinite(x) ? x : d;
 const pairs = (x: unknown): [string, number][] => Array.isArray(x) ? x.filter((q): q is [string, number] => Array.isArray(q) && typeof q[0] === 'string' && Number.isFinite(q[1])) : [];
 const two = (x: unknown): [number, number] | null => Array.isArray(x) && Number.isFinite(x[0]) && Number.isFinite(x[1]) ? [x[0], x[1]] : null;
+/** A save from before a door was made has done what now lies behind it. */
+const came = (level: Level, fired: string[]) => { const f = new Set(fired); for (const [id, d] of Object.entries(level.doors ?? {})) if (d.was && f.has(d.was)) f.add(id); return f; };
 /** Reads a save against the level as it is now. `base` is the untouched checkpoint the level opens with: whatever the save does not say is taken from there. Null if it is no save of this level. */
 export function unpack(x: unknown, level: Level, base: Snap): { snap: Snap; rest: Rest } | null {
   if (!x || typeof x !== 'object') return null; const k = x as Partial<Record<keyof Kept, unknown>>, p = k.p as number[]; if (k.v !== KEEP || k.level !== level.id || !Array.isArray(p) || p.length !== 3 || !p.every(Number.isFinite)) return null;
@@ -34,7 +38,7 @@ export function unpack(x: unknown, level: Level, base: Snap): { snap: Snap; rest
   const known = [...level.solids, ...level.movers, ...level.hazards, ...level.surfaces, ...level.colds, ...level.gravities ?? [], ...level.streams ?? [], ...level.winds.flatMap(w => w.id ? [{ id: w.id }] : []), ...level.sieges, ...level.chases, ...level.tinder ?? []], names = new Set(known.map(o => o.id));
   const forms = by(k.forms), form = (w: keyof Snap['forms']) => Math.max(base.forms[w], Math.min(3, Math.floor(num(forms[w], 0))));
   const snap: Snap = {
-    ...base, forms: { blade: form('blade'), spear: form('spear'), chain: form('chain') }, prayers: [...new Set([...base.prayers, ...strings(k.prayers).filter((p): p is PowerId => p in POWERS)])], p: { x: p[0]!, y: p[1]!, z: p[2]! }, yaw: num(k.yaw, base.yaw), clock: num(k.clock, 0), fired: new Set(strings(k.fired)), seen: new Set(strings(k.seen)), armed: new Map(pairs(k.armed).filter(q => has.has(q[0]))), off: new Set(strings(k.off).filter(q => names.has(q))),
+    ...base, forms: { blade: form('blade'), spear: form('spear'), chain: form('chain') }, prayers: [...new Set([...base.prayers, ...strings(k.prayers).filter((p): p is PowerId => p in POWERS)])], p: { x: p[0]!, y: p[1]!, z: p[2]! }, yaw: num(k.yaw, base.yaw), clock: num(k.clock, 0), fired: came(level, strings(k.fired)), seen: new Set(strings(k.seen)), armed: new Map(pairs(k.armed).filter(q => has.has(q[0]))), off: new Set(strings(k.off).filter(q => names.has(q))),
     strikes: new Map(pairs(k.strikes)), woken: new Set(strings(k.woken)), taken: new Set(strings(k.taken) as Verb[]), objective: typeof k.objective === 'string' ? k.objective : '',
     movers: level.movers.map((m, i) => two(movers[m.id]) ?? base.movers[i]!), sieges: level.sieges.map((m, i) => two(sieges[m.id]) ?? base.sieges[i]!),
     matter: { ...base.matter, wells: base.matter.wells.map((w, i) => { const q = wells.length === base.matter.wells.length ? wells[i] as unknown[] : null; return Array.isArray(q) ? { m: num(q[0], w.m), lit: q[1] === true } : w; }) },
