@@ -1,7 +1,7 @@
 /** What a blade takes off a body, and the blood on what is left. A body is never rebuilt: its surface is thrown away beyond a plane laid through it at rest, and the part beyond that plane is drawn again as a thing of its own,
  *  from the same vertices, held in the pose the blow found it in. */
 import { BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardNodeMaterial, Quaternion, Skeleton, SkinnedMesh, Sphere, Vector3, Vector4, Bone, type MeshStandardMaterial, type Node, type Object3D, type Scene } from 'three/webgpu';
-import { attribute, bool, float, frontFacing, max, min, mix, positionLocal, texture, uniform, uv, vec3, vec4 } from 'three/tsl';
+import { attribute, bool, float, frontFacing, max, min, mix, positionLocal, reflectVector, texture, uniform, uv, vec3, vec4 } from 'three/tsl';
 import type { Lost, V3 } from '../../sim/types.ts';
 import { B } from './skel.ts';
 import { onlyIf, speck } from './speck.ts';
@@ -66,12 +66,18 @@ export function bloodied(g: V, hero = false, from?: Bled) {
     /** Light at the wound and nowhere else. */ flash: vec3(1, 0.42, 0.24).mul(H.x).mul(ramp(0.1, 0.015, g.sub(W.xyz).length())).mul(0.9),
   };
 }
+/** A blade is a mirror, and in a dark wood it mirrors nothing and turns into a black bar. As a photographer hangs a white cloth over a knife, a pale sky is always there for it to catch: soft on the flat, which flashes as it turns, and hard on the honed edge. */
+function whetted(tone: V, rough: F): V {
+  const x = positionLocal.x.abs().mul(0.482), along = positionLocal.z.mul(-0.482).add(0.35), on = ramp(0.13, 0.17, along as unknown as F), wide = mix(float(0.0235), float(0.0135), along.sub(0.13).div(0.62).clamp(0, 1)), edge = ramp(0.72, 0.97, x.div(wide) as unknown as F).max(ramp(0.76, 0.83, along as unknown as F));
+  const sky = ramp(-0.15, 0.95, reflectVector.y as unknown as F).pow(2);
+  return tone.mul(vec3(0.62, 0.72, 0.86)).mul(sky.mul(0.27).mul(rough.oneMinus()).add(edge.mul(0.24))).mul(on) as unknown as V;
+}
 const steels = new Map<MeshStandardMaterial, MeshStandardNodeMaterial>();
 /** Lets a weapon carry blood. Its `userData.gore` says how much. */
 export function bloodyWeapon(o: Object3D) {
   o.traverse(q => { const w = q as Mesh; if (!w.isMesh) return; const src = w.material as MeshStandardMaterial; if ((src as unknown as { isNodeMaterial?: boolean }).isNodeMaterial) return; let m = steels.get(src);
     if (!m) { m = new MeshStandardNodeMaterial(); m.side = src.side; m.normalMap = src.normalMap; m.normalScale.copy(src.normalScale); m.envMapIntensity = src.envMapIntensity; const H = uniform(new Vector3()).onObjectUpdate(({ object }, self) => { const x = of(object); self.value.set(x.hot, x.soak, x.wet); }), p = positionLocal, k = onlyIf(H.y.greaterThan(0.001) as unknown as Node<'bool'>, float(0) as unknown as F, () => { const n = speck(p.mul(vec3(30, 30, 9)) as unknown as V).x.mul(0.6).add(speck(p.mul(70) as unknown as V).y.mul(0.4)).mul(0.5).add(0.5); return ramp(0, 0.14, H.y.mul(1.05).sub(n) as unknown as F) as unknown as F; }).toVar(), tone = src.map ? texture(src.map, uv()).rgb : vec3(1);
-      m.colorNode = mix(tone.mul(uniform(src.color)), mix(DRY, FRESH, H.z), k.mul(0.95)); m.roughnessNode = mix(src.roughnessMap ? texture(src.roughnessMap, uv()).g.mul(src.roughness) : float(src.roughness), mix(float(0.55), float(0.16), H.z), k); m.metalnessNode = (src.metalnessMap ? texture(src.metalnessMap, uv()).b.mul(src.metalness) : float(src.metalness)).mul(k.mul(0.9).oneMinus()); steels.set(src, m); }
+      m.colorNode = mix(tone.mul(uniform(src.color)), mix(DRY, FRESH, H.z), k.mul(0.95)); m.roughnessNode = mix(src.roughnessMap ? texture(src.roughnessMap, uv()).g.mul(src.roughness) : float(src.roughness), mix(float(0.55), float(0.16), H.z), k); m.metalnessNode = (src.metalnessMap ? texture(src.metalnessMap, uv()).b.mul(src.metalness) : float(src.metalness)).mul(k.mul(0.9).oneMinus()); if (src.name === 'sword') m.emissiveNode = whetted(tone as unknown as V, (src.roughnessMap ? texture(src.roughnessMap, uv()).g : float(0.5)) as unknown as F).mul(k.oneMinus()); steels.set(src, m); }
     w.material = m; });
 }
 
