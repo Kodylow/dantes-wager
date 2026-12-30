@@ -7,6 +7,7 @@ import type { World } from '../../sim/world.ts';
 import { ramp } from '../fx/env.ts';
 // TSL's published types do not follow long chains; see post/nodes.ts.
 import { grain } from './grain.ts';
+import { fleeting } from '../post/past.ts';
 type N = any; const lump = (p: N): N => (grain(p) as N).mul(2).sub(1); const { attribute, cameraPosition, cross, float, mix, normalize, positionGeometry, select, step, transformNormalToView, uniform, uv, varying, vec2, vec3 } = TSL as unknown as Record<keyof typeof TSL, N>;
 
 /** Blood is dark, and mirrors little: at the usual strength every drop is a spark of the nearest fire. */ const DULL = float(0.12);
@@ -26,7 +27,7 @@ export class Gore {
   }
   /** gAt: where and when it left. gGo: how fast, and how long until it lands. gForm: thickness, a seed. */
   private wet() {
-    const m = new MeshPhysicalNodeMaterial({ side: DoubleSide }), at = attribute('gAt', 'vec4'), go = attribute('gGo', 'vec4'), form = attribute('gForm', 'vec4'), t = (this.now as N).sub(at.w), out = varying(step(0, t).mul(step(t, go.w))), q = positionGeometry;
+    const m = fleeting(new MeshPhysicalNodeMaterial({ side: DoubleSide })), at = attribute('gAt', 'vec4'), go = attribute('gGo', 'vec4'), form = attribute('gForm', 'vec4'), t = (this.now as N).sub(at.w), out = varying(step(0, t).mul(step(t, go.w))), q = positionGeometry;
     const v = go.xyz.sub(vec3(0, t.mul(G), 0)), p = at.xyz.add(go.xyz.mul(t)).sub(vec3(0, t.mul(t).mul(G / 2), 0)), look = normalize(cameraPosition.sub(p)), side = normalize(cross(v, look).add(vec3(0.0001))), long = v.length().mul(0.014).add(form.x).min(form.x.mul(9)), far = cameraPosition.distance(p), /* One that comes at the lens would be a red plate over the picture. */ near = ramp(1.25, 2.4, far), wide = form.x.max(far.mul(0.0011)).mul(near);
     m.positionNode = p.add(normalize(v.add(vec3(0.0001))).mul(q.x.mul(long).mul(near))).add(side.mul(q.y.mul(wide))).mul(out).add(vec3(0, -999, 0).mul(float(1).sub(out)));
     // Heavy in front and drawn out to a thread behind, with a ragged edge: beads are what water does on glass.

@@ -6,6 +6,7 @@ import type { V3 } from '../../sim/types.ts';
 import { field } from '../elements/field.ts';
 import { drawn, type Env, noise, ramp } from '../fx/env.ts';
 import { MARK, type Scuffs } from './scuffs.ts';
+import { fleeting } from '../post/past.ts';
 
 const CAP = 640, STRIDE = 16, G = 9.8;
 /** Seconds that what was thrown up lies about before it sinks into the rest. */
@@ -39,7 +40,7 @@ export class Turf {
     for (let i = 0; i < leaves; i++) this.put(true, from(0.12 + 0.2 * k), ...go(speed * (0.5 + R() * 1.1), 0.35 + R() * 0.6), 0.052 + R() * R() * 0.056); for (let i = 0; i < clods; i++) this.put(false, from(0.08 + 0.1 * k), ...go(speed * (0.3 + R() * 0.7), 0.35 + R() * 0.45), 0.008 + R() * R() * R() * 0.026 * (0.6 + 0.5 * k)); for (let i = 0; i < crumbs; i++) this.put(false, from(0.1), ...go(speed * (0.35 + R() * 0.9), 0.3 + R() * 0.7), 0.0035 + R() * R() * 0.005); this.spent += leaves + clods + crumbs;
   }
   private matter() {
-    const m = new MeshStandardNodeMaterial({ side: DoubleSide }), at = attribute<'vec4'>('lAt', 'vec4'), vel = attribute<'vec4'>('lVel', 'vec4'), form = attribute<'vec4'>('lForm', 'vec4'), rest = attribute<'vec4'>('lRest', 'vec4'), leaf = step(1, form.y), age = this.env.clock.sub(at.w), nrm = varying(vec3(0, 1, 0)), own = varying(vec3(rest.z, leaf, form.y.fract())), along = varying(positionGeometry.xz);
+    const m = fleeting(new MeshStandardNodeMaterial({ side: DoubleSide })), at = attribute<'vec4'>('lAt', 'vec4'), vel = attribute<'vec4'>('lVel', 'vec4'), form = attribute<'vec4'>('lForm', 'vec4'), rest = attribute<'vec4'>('lRest', 'vec4'), leaf = step(1, form.y), age = this.env.clock.sub(at.w), nrm = varying(vec3(0, 1, 0)), own = varying(vec3(rest.z, leaf, form.y.fract())), along = varying(positionGeometry.xz);
     m.positionNode = Fn(() => {
       const t = age.clamp(0, vel.w).toVar(), k = mix(AIR.clod, AIR.leaf, leaf), e = exp(k.mul(t).negate()).oneMinus().div(k), u = t.div(vel.w.max(0.01)).toVar(), c = form.z.cos(), s = form.z.sin();
       const sway = leaf.mul(t.mul(u.oneMinus())).mul(0.22), here = vec3(at.x.add(vel.x.mul(e)).add(t.mul(7).add(form.z.mul(3)).sin().mul(sway)), mix(at.y.add(vel.y.add(k.reciprocal().mul(G)).mul(e)).sub(k.reciprocal().mul(G).mul(t)), rest.x, step(1, u)), at.z.add(vel.z.mul(e)).add(t.mul(6).add(form.z.mul(5)).cos().mul(sway))).toVar();
