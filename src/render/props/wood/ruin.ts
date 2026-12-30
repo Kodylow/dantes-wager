@@ -34,6 +34,11 @@ export class Ruin {
     const o = this.stones[this.i = (this.i + 1) % R.n]; o.size = 0.16 + big * 0.85; o.p.set(q.x + x * off, q.y + 4.5 + r() * 5, q.z + z * off); o.v.set(-x * (2.5 + r() * 5), r() * 3, -z * (2.5 + r() * 5)); o.spin.set(r() - 0.5, r() - 0.5, r() - 0.5).normalize(); o.a = 3 + r() * 9; o.t = 0; o.floor = (g ? g.y : q.y) + o.size * 0.5; o.down = false;
     if (big > 0.12) ASKS.bursts.push({ p: { x: o.p.x, y: o.p.y, z: o.p.z }, what: 'dust', size: 1 + big * 2, n: 4, wide: 0.8 });
   }
+  /** The lip of the hill goes from under her: a whole row of stones at once, over the edge. */
+  brow(p: { x: number; y: number; z: number }, yaw: number) {
+    const r = this.rand, fx = -Math.sin(yaw), fz = -Math.cos(yaw); for (let i = 0; i < 34; i++) { const w = (r() - 0.5) * 11, d = 1 + r() * 2, o = this.stones[this.i = (this.i + 1) % R.n]; o.size = 0.2 + r() ** 2 * 0.9; o.p.set(p.x + fx * d - fz * w, p.y - r() * 1.2, p.z + fz * d + fx * w); o.v.set(fx * (1.5 + r() * 4), r() * 3.5, fz * (1.5 + r() * 4)); o.spin.set(r() - 0.5, r() - 0.5, r() - 0.5).normalize(); o.a = 3 + r() * 8; o.t = -r() * 0.4; o.floor = p.y - 5 + o.size * 0.4; o.down = false; }
+    this.mesh.visible = true;
+  }
   private fly(o: Stone, dt: number) {
     o.t += dt; if (o.down) return; o.v.y -= R.g * dt; o.p.addScaledVector(o.v, dt); o.q.premultiply(this.dq.setFromAxisAngle(o.spin, o.a * dt));
     if (o.p.y > o.floor || o.v.y > 0) return; const hard = -o.v.y; o.p.y = o.floor;

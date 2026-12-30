@@ -2,7 +2,8 @@ import { falling } from '../../sim/offer.ts';
 import { Color, Group, SkinnedMesh, Sphere, Vector3, type BufferGeometry, type Object3D } from 'three/webgpu';
 import type { Enemy, Player, Sim } from '../../sim/sim.ts';
 import type { Carry } from '../../sim/guardians/types.ts';
-import type { Pose as PoseName } from '../../story/types.ts';
+import type { Mood, Pose as PoseName } from '../../story/types.ts';
+import { moodOf } from '../face/controls.ts';
 import { T } from '../../sim/tuning.ts';
 import { angDiff } from '../../sim/math.ts';
 import { Aloft } from './aloft.ts';
@@ -93,6 +94,8 @@ const FROM: Record<Side, [number, number]> = { front: [0, 1], back: [0, -1], lef
 const HALF = (id: string) => /flinch|stagger|Hit|down|launch|land/.test(id) ? 0.011 : /parry/.test(id) ? 0.02 : /finish|quick|guard|hang/.test(id) ? 0.05 : 0.03;
 /** How quickly he makes up what a rush left behind: most behind after a twentieth of a second, there in a sixth. */
 const HEAVE = 22;
+/** What a scene asks of him beside his pose: whom he looks at, where his left hand goes, what is on his mind and which line he is saying, `t` seconds in (below 0: about to). */
+export interface Heed { eyes?: V3 | null; hand?: V3 | null; mood?: Mood; say?: { key: string; t: number } | null }
 export class Actor {
   root: Object3D = new Group(); k: Skel; def: Def; look: Look; caps: Caps; cloth: Cloth[]; body: SkinnedMesh; time = 0;
   private inner = new Group(); private w: Frame = { x: 0, y: 0, z: 0, sin: 0, cos: 1, s: 1 }; private o = new Float32Array(P.N); private o2 = new Float32Array(P.N); private inert = new Inertia(); private feet = new Stepper();
@@ -565,8 +568,8 @@ export class Actor {
   }
 
   /** What he looks at, and where he puts his left hand. */
-  private heed(how: { eyes?: V3 | null; hand?: V3 | null } | undefined, dt: number, now: boolean) {
-    const S = this.skin; if (!S) return; const f = this.tmp, e = how?.eyes, h = how?.hand, A = this.arm; if (e) { this.toLocal(e.x, e.y, e.z, f, 0); S.look2 = [f[0], f[1], f[2]]; } else S.look2 = null; if (now) S.heed = 0;
+  private heed(how: Heed | undefined, dt: number, now: boolean, p: PoseName) {
+    const S = this.skin; if (!S) return; S.mood = how?.mood ?? moodOf(p); S.say = how?.say ?? null; const f = this.tmp, e = how?.eyes, h = how?.hand, A = this.arm; if (e) { this.toLocal(e.x, e.y, e.z, f, 0); S.look2 = [f[0], f[1], f[2]]; } else S.look2 = null; if (now) S.heed = 0;
     if (h) { this.toLocal(h.x, h.y, h.z, f, 0); A.x = f[0]; A.y = f[1]; A.z = f[2]; const low = f[1] < 1; A.palm = low ? 'ahead' : 'down'; A.curl = low ? 0.75 : 0.12; A.twist = -0.1; A.lean = -0.05; A.want = 1; A.id = ''; } else A.want = 0; A.w = now ? A.want : A.w + (A.want - A.w) * (1 - Math.exp(-dt * 5)); if (A.w < 0.002) A.w = 0;
   }
   /** On hands and knees he goes by them: a hand and the knee across from it bear him and stay where they were put, while the other two are lifted and set down ahead. `far`: metres since the last picture. */
@@ -581,7 +584,7 @@ export class Actor {
   }
   // --- cutscenes ----------------------------------------------------------------------
   private since = 0;
-  pose(p: PoseName, time: number, how?: { eyes?: V3 | null; hand?: V3 | null }) {
+  pose(p: PoseName, time: number, how?: Heed) {
     const L = this.last, d = this.def; let dt = time - L.time; if (dt < 0 || dt > 0.5) { dt = 0; this.fresh = this.fresh || dt < 0; } L.time = time; this.live = dt; this.buzz = 0; this.shiver = false; this.cue = this.idle = this.gait = null; const { dx, dz } = this.begin(dt, 'ground'), now = this.fresh, o = this.o, ch = L.st !== p;
     if (dt > 0) this.vel(dx / dt, dz / dt, dt); if (ch) this.inert.cut(0.18); const key = d.poses?.[p] ?? (p === 'stand' ? d.stand : undefined) ?? SCENE[p], still = p === 'offer' || p === 'level' || p === 'sink' || p === 'stand' || p === 'point' || p === 'reach' || p === 'embrace';
     if (now || ch && still) { if (now) { const f = key; this.feet.place(this.w, { l: f.FL ? [f.FL[0], f.FL[2], f.fy?.[0] ?? 0.1] : [-0.1, 0.03, 0.14], r: f.FR ? [f.FR[0], f.FR[2], f.fy?.[1] ?? -0.1] : [0.11, -0.05, -0.18] }); } else this.feet.grab(this.o2, this.w, this.w.y); }
@@ -590,7 +593,7 @@ export class Actor {
     else if (still && d.feet !== false) { const st: Stance = { l: [-0.1, 0.03, 0.14], r: [0.11, -0.05, -0.18] }; const g = this.stride(o, dt, st, 0, d.hunch ?? 0); if (g.go) { if (d.stand?.drawn) o.set(d.stand.R ?? REST.R, 15); this.weight(o); } }
     if (p !== 'frozen' && p !== 'fallen' && p !== 'wake') this.breathe(o, d.breath ?? 1); if (p === 'weep') { const s = Math.max(0, Math.sin(time * 2.1)) * Math.sin(time * 13); o[6] += s * 0.03; o[9] += s * 0.04; } if (p === 'fallen') o[6] += Math.sin(time * 1.1) * 0.012;
     if (key.drawn || d.stand?.drawn) o[P.drawn] = p === 'fallen' ? 0.999 : 1; if (d.build?.sheath) this.drawn = key.drawn ?? 0; attach(this.k, o); if (p === 'crawl') this.crawl(o, Math.hypot(dx, dz) / this.w.s); const c = TAKEN[p], m = c && marksOf(c[0]); if (c && m && d.skin === 'hero' && this.skin?.has(c[0])) { if (ch || now) this.since = time; this.cue = { id: c[0], t: c[1](time - this.since) % m.dur, dur: m.dur, hits: [], still: false, struck: false, fresh: ch }; ground = false; }
-    this.heed(how, dt, now); if (this.skin && still && !(d.lift && d.lift > 0) && this.skin.has('hero/walk0')) { this.idle = this.roam('hero', 'ground', dt, 0, false, true); this.hand(); }
+    this.heed(how, dt, now, p); if (this.skin && still && !(d.lift && d.lift > 0) && this.skin.has('hero/walk0')) { this.idle = this.roam('hero', 'ground', dt, 0, false, true); this.hand(); }
     this.finish(dt, this.w.y, ground); L.st = p;
   }
 }
