@@ -1,5 +1,5 @@
 /** node tools/places/gluttony-look.mjs --out shots/x ITEM...: photographs Gluttony, best on a rented card (tools/card/run.sh NAME node ...).
- *  An item is a route point (`12`), or a free camera `name:x,y,z:lookx,y,z`, or `name:x,y,z:lookx,y,z:after=<trigger>` once the bot has fired that. Give points in ascending order. */
+ *  An item is a route point (`12`), or a free camera `name:x,y,z:lookx,y,z`. Give the points first, in ascending order: a free camera sets him down where it stands, and the bot is lost after that. */
 import { mkdirSync, writeFileSync } from 'node:fs'; import { openGame, playTo } from '../lab/page.mjs';
 const a = process.argv.slice(2), i = a.indexOf('--out'), out = i < 0 ? 'shots/gluttony' : a.splice(i, 2)[1]; mkdirSync(out, { recursive: true });
 const { page, errors, load, close } = await openGame({ port: 5391, width: 1600 });

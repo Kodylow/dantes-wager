@@ -180,7 +180,8 @@ put('wall', 0, 5, c.z + D + 1.4, W * 2 + 24, 2, 13); put('wall', 0, 6, c.z - D -
 for (const [x, z] of G.stubs) put('wall', c.x + x, c.y + 4, c.z + z, 2.4, 2.4, 5);          // to hide from his eye and his howl
 for (const x of [-6.2, 0.2]) put('wall', x, 6, c.z - 25.3, 1, 5, 12);
 put('wall', -3, 6, c.z - 24.1, 5.4, 0.7, 7.2);
-pier(-3, c.y, c.z - D + 0.5, 3.4, 1.6, 12); run(-3, c.y, c.z - 21.4); run(-3, c.y, c.z - 25.8, 0.6); k.go('climb', -3, 6, c.z - D - 1);
+pier(-3, c.y, c.z - D + 0.5, 3.4, 1.6, 12); run(-3, c.y, c.z - 19.4); run(-3, c.y, c.z - 25.8, 0.6); k.go('climb', -3, 6, c.z - D - 1);
+for (const s of [-1, 1]) k.slab(G.kennel.x + s * (G.kennel.wide - G.kennel.foot) / 2, -1.4, G.kennel.z, G.kennel.foot, G.kennel.deep, 5, { id: `kennel${s}`, hidden: true });
 const grate = k.slab(-3, -1, c.z - 23.3, 5.4, 0.4, 5, { id: 'grate', skin: 'iron', hidden: true });
 k.mover(grate, [at(0, 0, 0), at(0, 4.6, 0)], { id: 'grate-lift', mode: 'once', speed: 1.6, off: true });
 
