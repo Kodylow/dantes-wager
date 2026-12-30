@@ -7,7 +7,7 @@
 import { at, Kit } from '../kit.ts';
 import type { RouteMode, Solid, V3, Zone } from '../../sim/types.ts';
 
-export type Style = 'ground' | 'verge' | 'wall' | 'terrace' | 'letter' | 'panel' | 'plinth' | 'low' | 'tree' | 'dead' | 'prow' | 'rostral' | 'number' | 'prism' | 'ray' | 'pipe' | 'planet' | 'stone' | 'apart' | 'balcony' | 'dais' | 'heaven' | 'pan' | 'raised' | 'cap' | 'bench' | 'voice' | 'lid' | 'under' | 'dark' | 'last' | 'stair' | 'relic' | 'spur' | 'line' | 'true' | 'false' | 'stump' | 'bead' | 'solid' | 'step' | 'unseen';
+export type Style = 'ground' | 'verge' | 'wall' | 'terrace' | 'letter' | 'panel' | 'plinth' | 'low' | 'tree' | 'dead' | 'prow' | 'rostral' | 'number' | 'prism' | 'ray' | 'pipe' | 'planet' | 'stone' | 'apart' | 'balcony' | 'dais' | 'heaven' | 'pan' | 'raised' | 'cap' | 'bench' | 'voice' | 'lid' | 'under' | 'dark' | 'last' | 'stair' | 'relic' | 'spur' | 'line' | 'true' | 'false' | 'stump' | 'bead' | 'solid' | 'step' | 'altar' | 'unseen';
 export interface Look { s: Solid; style: Style; ring: number }
 
 /** Outer radius of each wall, and the height of the court inside it. Index 0 is the ground outside. */
@@ -24,6 +24,8 @@ export const wallTop = (i: number) => H[i] + LIP;
 export const k = new Kit();
 export const looks: Look[] = [];
 let ring = 0;
+/** What stands on the summit, inside the seventh wall and over it: drawn from scans (tools/places/limbo.py), not by code. */
+export const inMeadow = (l: Look) => l.ring === 7 && Math.hypot(l.s.c.x, l.s.c.z) < 34 && l.s.c.y + l.s.h.y > 69 && !['planet', 'stone', 'cap'].includes(l.style);
 type Opt = { climb?: boolean; id?: string; yaw?: number; off?: boolean };
 /** What it sounds like underfoot. The level draws its own stone, so every solid is hidden. */
 const SKIN: Partial<Record<Style, string>> = { ground: 'earth', verge: 'rock', apart: 'rock', tree: 'bark', dead: 'bark', prow: 'bark', letter: 'marble', panel: 'marble', prism: 'marble', ray: 'iron', number: 'marble', planet: 'iron', stone: 'iron', pipe: 'iron' };
@@ -330,6 +332,8 @@ export const LEGS: Record<string, [number, number]> = {};
   COMPANIES.forEach((c, i) => { const q = 28.2 - i * 6.5, h = wallTop(7) + 2.4 * (i + 1); block('raised', q, mid, 0, h, 3, 3, 2.4 * (i + 1), { id: `stone-${c}`, off: true }); go('climb', q, mid, 0, h); });
   block('step', 0, mid, 0, BALCONY.y - 1.2, 5, 3, 8.4); block('balcony', 0, BALCONY.r, 0, BALCONY.y, 5, 12, 1.2, { id: 'balcony' });
   go('run', 0, 27, 0, BALCONY.y); LEGS.end[1] = k.route.length;
+  // The fire stands on three broad steps, under a bowl.
+  for (const [up, w, h] of [[0.35, 9.2, 0.35], [0.7, 7.8, 0.7], [1.05, 6.4, 1.05], [3.8, 2.4, 3.8]]) block('altar', 0, 0, 0, f + up, w, w, h);
 }
 // ---------------------------------------------------------------- the secret: one soul "alone, apart" (4.129), off the critical path
 ring = 3;

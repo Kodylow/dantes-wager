@@ -2,13 +2,14 @@ import { CREDITS } from './credits.ts';
 import { ACTION_NAMES, ACTIONS, codeName, type ControlAction } from './input.ts';
 import { art, h } from './dom.ts';
 import type { Nav } from './nav.ts';
-import { corner, LOZENGE, pit, rule, wordmark } from './ornament.ts';
+import { corner, LOZENGE, pit, rule } from './ornament.ts';
+import { Home } from './home/home.ts';
 import { stars } from './stars.ts';
 import { cite, EPIGRAPH, LAST } from './verses.ts';
-import { SETS } from '../sim/warrior/sets.ts';
 import { question } from './teach.ts';
 import { canto } from '../teach/cantos.ts';
 import { asked, bookPage, ladiesPage, artsPage, setsPage, writtenPage, type Shelf } from './book.ts';
+import { savesPage, type Travels } from './saves.ts';
 import { movesPage, specialsPage, type Quiver } from './specials.ts';
 import { pool } from '../sim/book/deeds.ts';
 
@@ -25,12 +26,21 @@ export interface Noting { key: string; open(): void; /** Kept in the browser, an
 export interface Host {
   cantos(): Canto[]; here(): string; objective(): string; started(): boolean; finished(): boolean; still(): boolean; settings(): Group[]; /** The men who remember him, written out, or null where there are none. */ rivals(): HTMLElement | null; binder: Binder | null;
   /** The book he writes, and what it buys. */ shelf: Shelf; /** What he can call on, and the four keys he keeps it on. */ quiver: Quiver; /** The yard, where every move is taught. */ yard(): void;
+  /** All the journeys there are. */ journeys: Travels;
   resume(): void; /** Wakes him at the last checkpoint. */ giveUp(): void; begin(id: string): void; /** Plays by itself for a while and tells how fast. */ gauge(): void; /** Back to the title, and the canto that was open there. */ home(): void; /** Write down what is wrong. What could not be sent waits in the browser, to be saved to a file. */ note?: Noting | null;
   /** The ground covered so far, drawn `lift` metres above or below where he stands, to fit. Null before there is any. */ map(lift: number, w: number, h: number): HTMLElement | null; /** The key that opens it. */ mapKey(): string;
   /** The canto the story stands in, if another one is open now, and the way back to it. */ story(): string | null; follow(): void;
+  /** The title: show the game itself behind it or not, let sound begin, and be silent while the trailer plays. */ front: { live(on: boolean): void; /** Dante himself, from before him. */ face(on: boolean): void; woke(): void; hush(on: boolean): void };
 }
 const THANKS = ['After Dante Alighieri, in the translation of Henry Wadsworth Longfellow, and in the manner of Gustave Doré.', 'Its reading of the sins is indebted to the essays of Dcn. Harrison Garlick at theascent.io, who had no part in making it.'];
-type Page = 'title' | 'pause' | 'settings' | 'controls' | 'cantos' | 'credits' | 'end' | 'rivals' | 'speed' | 'written' | 'book' | 'ladies' | 'asks' | 'sets' | 'arts' | 'specials' | 'moves' | 'map';
+type Page = 'title' | 'pause' | 'saves' | 'settings' | 'controls' | 'cantos' | 'credits' | 'end' | 'rivals' | 'speed' | 'written' | 'book' | 'ladies' | 'asks' | 'sets' | 'arts' | 'specials' | 'moves' | 'map';
+
+/** Pages with nothing behind them. */
+const ROOTS: readonly Page[] = ['title', 'end', 'written', 'speed'];
+/** The pages that lie side by side, in the order they are turned. */
+const TABS: readonly [Page, string][] = [['pause', 'Paused'], ['map', 'Map'], ['specials', 'Specials'], ['arts', 'Techniques'], ['sets', 'Armour'], ['ladies', 'Gifts'], ['book', 'The book'], ['saves', 'Journeys'], ['settings', 'Settings']];
+/** Pages that belong to one of those. */
+const UNDER: Partial<Record<Page, Page>> = { moves: 'specials', controls: 'settings', credits: 'settings', cantos: 'pause', rivals: 'pause' };
 
 /** Every full-screen page: title, pause, settings, controls, choice of canto, and the end. */
 export class Menus {
@@ -40,6 +50,9 @@ export class Menus {
   constructor(ui: HTMLElement, host: Host, nav: Nav) { this.ui = ui; this.host = host; this.nav = nav; }
 
   title() { this.trail = []; this.show('title'); }
+  /** The home screen while it is up. */ home: Home | null = null; private shut = false;
+  /** The first thing a player sees: the name alone, while the way is being opened. `home.arrived()` lets them in. */
+  splash() { this.shut = true; this.title(); }
   /** What the speed test found: a line for each way of drawing, and all of it in words to be copied. */
   speed(machine: string, rows: [string, string, string][], words: string) { this.trail = []; this.told = { machine, rows, words }; this.show('speed'); }
   private told = { machine: '', rows: [] as [string, string, string][], words: '' };
@@ -50,20 +63,27 @@ export class Menus {
   written(level: string, was: Record<string, number>, next: string) { this.trail = []; this.canto = { level, was, next }; this.show('written'); }
   private canto = { level: '', was: {} as Record<string, number>, next: '' };
   end() { this.trail = []; this.ended = false; this.show('end'); }
-  open(p: 'settings' | 'controls' | 'cantos' | 'credits' | 'rivals' | 'book' | 'ladies' | 'sets' | 'arts' | 'specials' | 'moves' | 'map') { if (this.page) this.trail.push({ page: this.page, focus: (document.activeElement as HTMLElement | null)?.dataset.key ?? '' }); this.show(p); }
+  open(p: 'saves' | 'settings' | 'controls' | 'cantos' | 'credits' | 'rivals' | 'book' | 'ladies' | 'sets' | 'arts' | 'specials' | 'moves' | 'map') { if (this.page) this.trail.push({ page: this.page, focus: (document.activeElement as HTMLElement | null)?.dataset.key ?? '' }); this.show(p); }
   close() { this.clear(); this.page = null; this.trail = []; this.ui.classList.remove('covered'); this.onCover(false); }
-  back() { const t = this.trail.pop(); if (t) this.show(t.page, t.focus); else if (this.page === 'pause' || this.page === 'map') this.host.resume(); }
-  private build: Record<Page, (n: HTMLElement) => void> = { title: n => this.titlePage(n), pause: n => this.pausePage(n), settings: n => this.settingsPage(n), controls: n => this.controlsPage(n), cantos: n => this.cantosPage(n), credits: n => this.creditsPage(n), end: n => this.endPage(n), speed: n => this.speedPage(n), written: n => this.writtenPage(n), asks: n => this.asksPage(n), map: n => this.mapPage(n), arts: n => { n.append(this.sheet('Techniques', ...artsPage(this.host.shelf, h('nav', { class: 'foot' }, this.item('Back', () => this.back()))))); }, sets: n => { n.append(this.sheet('What he wears', ...setsPage(this.host.shelf, h('nav', { class: 'foot' }, this.item('Back', () => this.back()))))); },
+  back() { const t = this.trail.pop(); if (t) this.show(t.page, t.focus); else if (this.page && !ROOTS.includes(this.page)) this.host.resume(); }
+  /** The tabs over this page, or none where it stands alone. From the title there is no pause and no map. */
+  private tabs(p: Page): Page[] { const from = this.trail[0]?.page ?? p, title = from === 'title'; return p === 'title' || ROOTS.includes(from) && !title ? [] : TABS.map(t => t[0]).filter(t => !title || t !== 'pause' && t !== 'map'); }
+  /** To a page that lies beside this one. Back still goes to where the first of them was opened. */
+  private turnTo(p: Page) { const root = this.trail[0]?.page ?? this.page; this.trail = (root === 'title' || root === 'pause') && root !== p ? [{ page: root, focus: '' }] : []; if (p === 'map') this.lift = 0; this.show(p); }
+  private strip(p: Page) {
+    const T = this.tabs(p); if (!T.length) return null; const at = UNDER[p] ?? p, key = (k: string, b: string) => [h('kbd', { class: 'k' }, k), h('kbd', { class: 'b' }, b)];
+    return h('div', { class: 'tabs' }, ...key('Q', 'LB'), ...T.map(t => h('button', { type: 'button', class: `tab${t === at ? ' at' : ''}`, 'data-key': `tab-${t}`, 'aria-current': t === at ? 'page' : null, click: () => this.turnTo(t) }, TABS.find(x => x[0] === t)![1])), ...key('E', 'RB'));
+  }
+  private build: Record<Page, (n: HTMLElement) => void> = { title: n => this.titlePage(n), pause: n => this.pausePage(n), settings: n => this.settingsPage(n), controls: n => this.controlsPage(n), cantos: n => this.cantosPage(n), credits: n => this.creditsPage(n), end: n => this.endPage(n), speed: n => this.speedPage(n), written: n => this.writtenPage(n), asks: n => this.asksPage(n), map: n => this.mapPage(n), arts: n => { n.append(this.sheet('Techniques', ...artsPage(this.host.shelf, h('nav', { class: 'foot' }, this.item('Back', () => this.back()))))); }, saves: n => { n.append(this.sheet('Your journeys', ...savesPage(this.host.journeys, () => this.host.story() ? this.host.follow() : this.host.resume(), (l, a) => this.item(l, a), this.item('Back', () => this.back())))); }, sets: n => { this.stop = () => this.host.front.face(false); n.append(this.sheet('What he wears', ...setsPage(this.host.shelf, h('nav', { class: 'foot' }, this.item('Back', () => this.back())), on => this.host.front.face(on)))); },
     book: n => { n.append(this.sheet('The book', ...bookPage(this.host.shelf, this.page === 'book' && this.canto.level && this.trail.at(-1)?.page === 'written' ? this.canto.level : this.host.here(), (l, a) => this.item(l, a), l => this.asks(l), h('nav', { class: 'foot' }, this.item('Back', () => this.back()))))); },
     specials: n => { n.append(this.sheet('Specials', ...specialsPage(this.host.quiver, h('nav', { class: 'foot' }, this.item('Every move', () => this.open('moves')), this.item('Back', () => this.back()))))); },
     moves: n => { n.append(this.sheet('Every move', ...movesPage(this.host.quiver, h('nav', { class: 'foot' }, this.item('Learn them in the yard', () => this.host.yard()), this.item('Back', () => this.back(), '', true))))); },
     ladies: n => { n.append(this.sheet('The three Ladies', ...ladiesPage(this.host.shelf, h('nav', { class: 'foot' }, this.item('Back', () => this.back()))))); n.querySelector('.boon.next:not([aria-disabled])')?.setAttribute('data-first', ''); }, rivals: n => { n.append(this.sheet('Those who remember you', this.host.rivals(), h('nav', { class: 'foot' }, this.item('Back', () => this.back(), '', true)))); } };
-  private fightItems() { return [this.item('Specials', () => this.open('specials'), this.host.quiver.slots().filter(x => x).length > 1 ? 'Choose your four' : ''), this.item('Every move', () => this.open('moves'))]; }
   private clear() { this.stop?.(); this.stop = null; this.leave?.(); this.leave = null; this.node?.remove(); this.node = null; }
 
   private show(p: Page, focus = '') {
-    this.clear(); this.page = p; const n = this.node = h('div', { class: `menu ${p}`, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'menu-name' }); this.build[p](n); this.ui.append(n); this.ui.classList.add('covered'); this.onCover(true);
-    const at = focus ? n.querySelector<HTMLElement>(`[data-key="${CSS.escape(focus)}"]`) : n.querySelector<HTMLElement>('[data-first]'); this.leave = this.nav.enter(n, { back: p === 'title' || p === 'end' || p === 'written' ? undefined : () => this.back(), guard: p === 'pause' ? 350 : 150, focus: at }); at?.scrollIntoView({ block: 'nearest' });
+    this.clear(); this.page = p; const n = this.node = h('div', { class: `menu ${p}`, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'menu-name' }); this.build[p](n); const T = this.tabs(p), strip = this.strip(p); if (p !== 'title' && p !== 'end') n.classList.add('framed'); if (strip) n.prepend(strip); this.ui.append(n); this.ui.classList.add('covered'); this.onCover(true);
+    const at = focus ? n.querySelector<HTMLElement>(`[data-key="${CSS.escape(focus)}"]`) : n.querySelector<HTMLElement>('[data-first]') ?? n.querySelector<HTMLElement>('.sheet button, .sheet input'); strip?.querySelector('.at')?.scrollIntoView({ block: 'nearest', inline: 'center' }); this.leave = this.nav.enter(n, { back: p === 'title' || p === 'end' || p === 'written' ? undefined : () => this.back(), turn: T.length ? d => { const i = T.indexOf(UNDER[p] ?? p); this.turnTo(T[(i + d + T.length) % T.length]!); } : undefined, guard: p === 'pause' ? 350 : 150, focus: at }); at?.scrollIntoView({ block: 'nearest' });
   }
   private item(label: string, act: () => void, note = '', first = false) { return h('button', { type: 'button', class: 'item', 'data-key': label, 'data-first': first, click: act }, art('mark', LOZENGE), h('span', { class: 'word' }, label), note ? h('span', { class: 'aside' }, note) : null); }
   private noting() {
@@ -75,11 +95,17 @@ export class Menus {
   private sheet(name: string, ...kids: (HTMLElement | null)[]) { return h('section', { class: 'sheet' }, ...[0, 1, 2, 3].map(i => art(`corner c${i}`, corner())), h('h1', { id: 'menu-name' }, name), art('rule', rule()), ...kids); }
 
   private titlePage(n: HTMLElement) {
-    const H = this.host, here = H.cantos().find(c => c.id === H.here()), going = H.started() && !!here, tale = H.cantos().find(c => c.id === H.story());
-    n.append(art('pit', pit()), h('div', { class: 'front' }, h('h1', { id: 'menu-name', class: 'wordmark', 'aria-label': 'Inferno' }, art('', wordmark())), h('p', { class: 'after' }, 'after the poem of Dante Alighieri'), h('nav', {},
-      going ? this.item('Continue', () => H.resume(), `${here!.canto}. ${here!.title}`, true) : this.item('Descend', () => H.begin('wood'), '', true),
-      tale ? this.item('Go on with the story', () => H.follow(), `${tale.canto}. ${tale.title}`) : null, H.cantos().filter(c => c.open).length > 1 ? this.item('Choose a canto', () => this.open('cantos')) : null, going ? this.sure('Begin again', 'Begin from the dark wood?', () => H.begin('wood')) : null, this.item('The training yard', () => H.yard(), 'Learn to fight'), ...this.bookItems(), this.setsItem(), this.item('Settings', () => this.open('settings')), this.item('Test the speed', () => H.gauge(), 'Fifty seconds'), ...this.noting(), this.item('Credits', () => this.open('credits')))));
-    this.light(n, H.cantos().find(c => c.id === H.here())?.tier ?? -1);
+    const H = this.host, shut = this.shut; this.shut = false; const home = this.home = new Home({
+      still: H.still(), nav: this.nav, live: H.front.live, woke: H.front.woke, hush: H.front.hush, watch: act => this.item('Watch the trailer', act), told: level => { const c = H.cantos().find(c => c.id === (level || H.here())); return { title: c?.title ?? '', canto: c?.canto ?? '' }; },
+      opened: () => { const first = n.querySelector<HTMLElement>('[data-first]'); if (shut) { this.leave?.(); this.leave = this.nav.enter(n, { guard: 300, focus: first }); } }, items: watch => this.titleItems(watch),
+    }, !shut); n.append(home.root); this.stop = () => { this.home = null; home.stop(); };
+  }
+  private titleItems(watch: HTMLElement) {
+    const H = this.host, here = H.cantos().find(c => c.id === H.here()), going = H.started() && !!here, tale = H.cantos().find(c => c.id === H.story()); watch.classList.add('watch');
+    const b = H.shelf.book, gift = (b.ready && b.offers.length) || b.apt;
+    return [going ? this.item('Continue', () => H.resume(), `${here!.canto}. ${here!.title}`, true) : this.item('Descend', () => H.begin('wood'), '', true),
+      tale ? this.item('Go on with the story', () => H.follow(), `${tale.canto}. ${tale.title}`) : null, this.item('Journeys', () => this.open('saves'), H.journeys.list().length > 1 ? String(H.journeys.list().length) : ''), H.cantos().filter(c => c.open).length > 1 ? this.item('Choose a canto', () => this.open('cantos')) : null, watch,
+      this.item('The warrior', () => this.open('sets'), gift ? 'Something to learn is waiting' : ''), this.item('The training yard', () => H.yard()), this.item('Settings', () => this.open('settings'))];
   }
   /** What the cantos of a level ask, one after another. He can leave whenever he likes, and what is left stays in the book. */
   asks(level: string) { this.asking = asked(this.host.shelf, level); if (this.asking.length) { if (this.page) this.trail.push({ page: this.page, focus: '' }); this.show('asks'); } }
@@ -87,8 +113,6 @@ export class Menus {
   private asksPage(n: HTMLElement) {
     const S = this.host.shelf, c = this.asking[0]!; n.append(this.sheet('What it asks', question(canto(c)!, right => { S.tried.add(c); if (right) S.learned(c); }, () => { this.asking.shift(); if (this.asking.length) this.show('asks'); else this.back(); }, this.asking.length < 2), h('nav', { class: 'foot' }, this.item('Leave it for now', () => this.back()))));
   }
-  private bookItems() { const b = this.host.shelf.book; return b.written || b.bought.length ? [this.item('The book', () => this.open('book'), `${b.written.toLocaleString('en')} lines`), this.item('The three Ladies', () => this.open('ladies'), b.ready && b.offers.length ? 'A gift is waiting' : ''), this.item('Techniques', () => this.open('arts'), `${b.learned.length} of 9`)] : []; }
-  private setsItem() { const n = this.host.shelf.book.sets.length; return this.item('Armour', () => this.open('sets'), `${n} of ${SETS.length}`); }
   private writtenPage(n: HTMLElement) {
     const { level, was, next } = this.canto, S = this.host.shelf;
     n.append(this.sheet('The canto is written', ...writtenPage(S, level, was, h('nav', { class: 'foot' }, this.item('Descend', () => this.host.begin(next), S.title(next), true), asked(S, level).length ? this.item('What it asks', () => this.asks(level), 'Answers are worth lines') : null, this.item('The three Ladies', () => this.open('ladies'), S.book.ready && S.book.offers.length ? 'A gift is waiting' : ''), this.item('Techniques', () => this.open('arts'), `${S.book.learned.length} of 9`), this.item('Read it', () => this.open('book')), S.book.whole(level) ? null : this.item('Go through it again', () => this.host.begin(level))))));
@@ -100,7 +124,7 @@ export class Menus {
   private pausePage(n: HTMLElement) {
     const H = this.host, c = H.cantos().find(x => x.id === H.here()), o = H.objective();
     const fire = this.sure('Back to the last checkpoint', 'Lose what you did since?', () => H.giveUp()), again = this.sure('Restart this canto', 'Lose this canto’s progress?', () => H.begin(H.here()));
-    n.append(this.sheet('Paused', h('p', { class: 'where' }, c ? [c.canto, c.title].filter(Boolean).join('. ') : ''), o ? h('p', { class: 'now' }, h('span', {}, 'Now'), o) : null, h('nav', {}, this.item('Return', () => H.resume(), '', true), this.item('The map', () => { this.lift = 0; this.open('map'); }, H.mapKey() ? `Or press ${H.mapKey()}` : ''), ...this.fightItems(), ...this.bookItems(), this.setsItem(), H.rivals() ? this.item('Those who remember you', () => this.open('rivals')) : null, ...this.noting(), this.item('Settings', () => this.open('settings')), this.item('Choose a canto', () => this.open('cantos')), fire, again, this.item('Leave to the title', () => this.title()))));
+    n.append(this.sheet('Paused', h('p', { class: 'where' }, c ? [c.canto, c.title].filter(Boolean).join('. ') : ''), o ? h('p', { class: 'now' }, h('span', {}, 'Now'), o) : null, h('nav', {}, this.item('Return', () => H.resume(), '', true), H.rivals() ? this.item('Those who remember you', () => this.open('rivals')) : null, ...this.noting(), this.item('Choose a canto', () => this.open('cantos')), fire, again, this.item('Leave to the title', () => this.title()))));
   }
   /** What he has walked, floor by floor. */
   private mapPage(n: HTMLElement) {
@@ -111,7 +135,7 @@ export class Menus {
   private settingsPage(n: HTMLElement) {
     const wrap = h('div', { class: 'groups' }); let k = 0;
     for (const g of this.host.settings()) if (g.rows.length) wrap.append(h('fieldset', {}, h('legend', {}, g.name), ...g.rows.map(r => this.row(r, `set${k++}`))));
-    n.append(this.sheet('Settings', wrap, h('nav', { class: 'foot' }, this.host.binder ? this.item('Keys and buttons', () => this.open('controls')) : null, this.item('Back', () => this.back())))); n.querySelector('input')?.setAttribute('data-first', '');
+    n.append(this.sheet('Settings', wrap, h('nav', { class: 'foot' }, this.host.binder ? this.item('Keys and buttons', () => this.open('controls')) : null, ...this.trail[0]?.page === 'title' ? [...this.noting(), this.item('Test the speed', () => this.host.gauge()), this.item('Credits', () => this.open('credits'))] : [], this.item('Back', () => this.back())))); n.querySelector('input')?.setAttribute('data-first', '');
   }
   private row(r: Row, id: string): HTMLElement {
     const note = r.note ? h('small', { id: `${id}n` }, r.note) : null, by = note ? `${id}n` : null;

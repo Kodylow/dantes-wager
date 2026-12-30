@@ -1,11 +1,11 @@
 import { type Mesh, Quaternion, Vector3 } from 'three/webgpu';
-import type { Cacus } from '../../../sim/guardians/cacus.ts';
+import { DEAF, type Cacus } from '../../../sim/guardians/cacus.ts';
 import type { GuardianEvent } from '../../../sim/guardians/types.ts';
 import type { Sim } from '../../../sim/sim.ts';
 import type { V3 } from '../../../sim/types.ts';
 import { SADDLE } from '../../body/ridecuts.ts';
 import type { CacusBody } from './body.ts';
-import { HOLE, OUT, TAKEN } from './body.ts';
+import { HOLE, OUT, RENT, TAKEN } from './body.ts';
 import { MID, sm, V } from './bones.ts';
 import { cacusCuts, HOME, TURN } from './cuts.ts';
 
@@ -59,7 +59,7 @@ export class Hands {
   /** How far forward on the horse he stands. */ private mineZ(sim: Sim) { const g = this.g, m = g.mine(sim.player.p), y = g.yaw + Math.PI, dx = m.x - g.p.x, dz = m.z - g.p.z; return dx * Math.sin(y) + dz * Math.cos(y); }
   /** From the fight's frame to his own. */ private inward(w: Vector3) { const g = this.g, y = g.yaw + Math.PI, c = Math.cos(y), s = Math.sin(y), dx = w.x - g.p.x, dz = w.z - g.p.z; return w.set(dx * c - dz * s, w.y - g.p.y, dx * s + dz * c); }
   /** On the hilt where he holds it, or on the wrist behind it. */ private wrist(along: number, out: Vector3) { const m = this.body.marks; return this.inward(out.copy(m.grip).addScaledVector(m.way, along)); }
-  /** On his own sword where it will stand in the neck, so far along it. */ private hole(along: number, out: Vector3) { return this.body.F.on('Yoke', this.c.copy(HOLE.hilt).addScaledVector(this.b.copy(HOLE.way).normalize(), along - OUT(this.g)), out).add(this.lead); }
+  /** On his own sword where it will stand in the neck, so far along it. */ private hole(along: number, out: Vector3) { return this.body.F.on('Yoke', this.c.copy(HOLE.hilt).addScaledVector(RENT, this.g.tore).addScaledVector(this.b.copy(HOLE.way).normalize(), along - OUT(this.g)), out).add(this.lead); }
   /** Dante is posed before the beast is, in every frame: so that the hilt is in his hands and not where it was, he reaches for where it will be. */ private fast = false; private lead = V(); private lastHole = V();
   private ahead(dt: number) { const n = this.lead.set(0, 0, 0) && this.hole(0, V()), v = n.clone().sub(this.lastHole); this.lastHole.copy(n); if (dt > 0 && v.length() < 0.6) this.lead.copy(v).clampLength(0, 0.28); }
 
@@ -71,7 +71,7 @@ export class Hands {
     if (!c) { this.fell = null; this.held = false; return; }
     if (c.held) {
       this.fell = null; m.visible = true; const f = this.a.copy(this.body.reach), d = this.dir(this.b), id = g.carry?.id, t = g.carry && !g.carry.waits ? g.carry.t : 0; // It is wood from end to end, and it is the end of it that meets his head.
-      const near = id === 'end-blow' ? Math.exp(-(((t - HOME['end-blow']) / 0.07) ** 2)) * +(t > 0) : 0; if (near > 0.05) { this.c.copy(this.body.marks.head).sub(f).normalize(); d.lerp(this.c, near * 0.85).normalize(); } m.quaternion.setFromUnitVectors(UP, d); m.position.copy(f).addScaledVector(d, -0.3); if (!this.held) { this.held = true; }
+      /* It comes down on him, stays there as long as a heavy thing does, and is taken back. */ const on = (h: number) => t < h ? Math.exp(-(((t - h) / 0.07) ** 2)) : Math.exp(-((Math.max(0, t - h - 0.15) / 0.09) ** 2)), near = t <= 0 ? 0 : id === 'end-blow' ? on(HOME['end-blow']) : id === 'end-on' ? Math.max(...DEAF.map(on)) : 0; if (near > 0.05) { this.c.copy(this.body.marks.head).sub(f).normalize(); d.lerp(this.c, near * 0.85).normalize(); } m.quaternion.setFromUnitVectors(UP, d); m.position.copy(f).addScaledVector(d, -0.3); if (!this.held) { this.held = true; }
     } else if (this.fell) {
       const F = this.fell, y = g.floor(F.p.z) + 0.12; m.visible = true; if (!F.done && dt > 0) { F.v.y -= 9.8 * dt; F.p.addScaledVector(F.v, dt); const tilt = this.q.setFromUnitVectors(this.b.copy(UP).applyQuaternion(F.q), this.c.copy(UP).applyQuaternion(F.q).setY(0).normalize()); const flat = F.p.y < y + 1.2 ? 1 - Math.exp(-dt * 9) : 0; F.q.premultiply(new Quaternion().slerp(tilt, flat)); if (F.p.y < y) { F.p.y = y; F.v.y *= -0.25; if (Math.abs(F.v.y) < 0.4) { F.v.y = 0; F.w -= dt; if (F.w < 0) F.done = true; } } } m.position.copy(F.p); m.quaternion.copy(F.q);
     } else this.held = false;

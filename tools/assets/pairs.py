@@ -146,5 +146,5 @@ if __name__ == '__main__':
     except ImportError: pass
     D = sys.argv[1]
     for i in sys.argv[2:] or PAIRS:
-        fn, gap, kh, kf = PAIRS[i]; seed = os.environ.get('SEED', '00'); off = rest(f'{D}/hero-light1_0.npz'); a, b = f'finish/{i}/hero', f'finish/{i}/foe'; h = Man(f"{D}/{a.replace('/', '-')}_{seed[0]}.npz", S[a], k=kh); f = Man(f"{D}/{b.replace('/', '-')}_{seed[1]}.npz", S[b], 1, gap, kf); f.off = h.off = off; t = np.arange(h.n) / 30; fn(h, f, t)
-        for m, q in ((h, a), (f, b)): m.save(f"{D}/{q.replace('/', '-')}_7.npz", S[q]['hit'])
+        fn, gap, kh, kf = PAIRS[i]; seed = os.environ.get('SEED', '00'); off = rest(f'{D}/hero-light1_0.npz'); a, b = f'finish/{i}/hero', f'finish/{i}/foe'; h = Man(f"{D}/{a.replace('/', '-')}_{seed[0]}.npz", S[a], k=kh); f = __import__('prey').Held(i) if kf is None else Man(f"{D}/{b.replace('/', '-')}_{seed[1]}.npz", S[b], 1, gap, kf); f.off = h.off = off; t = np.arange(h.n) / 30; fn(h, f, t)
+        for m, q in ((h, a), (f, b))[:1 if kf is None else 2]: m.save(f"{D}/{q.replace('/', '-')}_7.npz", S[q]['hit'])

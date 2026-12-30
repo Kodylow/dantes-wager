@@ -40,6 +40,7 @@ export const RIDES: Record<RideId, Beat[]> = {
 };
 /** Seconds each of the ten takes: he leans longer into every one. */
 export const BLOW = (n: number) => 0.52 + 0.035 * n;
+/** When, with the steel in him, Dante throws himself aside on it: once, and again. */ export const HAUL = [0.42, 1.35] as const;
 /** When, in `on`, the blows go on that he does not feel. */ export const DEAF = [0.45, 1.05, 1.62, 2.2, 2.8, 3.45];
 /** What Dante's hands are on at each step: metres forward, to his right, and up, on him as he stands. */
 const SEAT = { back: [[-2.5, 0.1, 4.55], [-2.05, 0.2, 4.95], [-1.35, 0.15, 4.95], [-0.45, 0, 4.92], [-0.2, 0, 4.9], [0.1, 0, 4.92], [0.1, 0, 4.92], [0.1, 0, 4.92], [0.12, 0, 4.92]], end: [[0.2, 0.42, 4.95], [0.3, 0.5, 4.97], [0.4, 0.12, 5.05], [0.35, 0.2, 5]] } as const;
@@ -100,6 +101,7 @@ export class Cacus extends Being<CacusSpec> {
     if (this.down > 0) { const q = this.down * 1.5, cq = Math.cos(q), sq = Math.sin(q), y0 = lerp(3.75, 1.2, smooth(this.down)); const x = r * cq - (Y - 3.75) * sq; Y = y0 + r * sq + (Y - 3.75) * cq; r = x; }
     return ahead(this.p, this.yaw, F, r, Y);
   }
+  /** How far his neck has been laid open with the blade that is in it: two hauls, and it stays so. */ get tore() { const R = this.ride; if (!R || R.id !== 'end' && R.id !== 'after') return 0; if (R.id === 'after') return R.step < 3 ? 1 : 0; return R.step < 3 ? 0 : R.step > 3 ? 1 : 0.5 * smooth((R.t - HAUL[0]) / 0.3) + 0.5 * smooth((R.t - HAUL[1]) / 0.36); }
   /** Where his head is. */ get head() { return this.on(1.95, 0, 6.6); } /** And the dragon's, over it. */ get maw() { return this.on(2.3, 0, 8); }
   /** Where a place is from him: `z` metres ahead, `x` to his right. */
   private rel(q: V3) { const f = fwd(this.yaw), x = q.x - this.p.x, z = q.z - this.p.z; return { z: x * f.x + z * f.z, x: x * -f.z + z * f.x }; }
@@ -373,7 +375,8 @@ export class Cacus extends Being<CacusSpec> {
       const up = this.runs(h), i = Math.min(R.step, 3), u = R.go ? smooth(R.t / 0.5) : 0, a = i ? S[i - 1] : SEAT.back[8], b = S[i], j = k === 'falter' ? 0.12 * Math.sin(R.age * 7) : 0.05 * Math.sin(R.age * 5); this.seat(h, this.on(lerp(a[0], b[0], u), lerp(a[1], b[1], u) + j, lerp(a[2], b[2], u)), this.yaw);
       if (k === 'sword' && R.go && R.t > 0.62 && this.armed) { this.armed = false; this.bare = false; h.cue('retaken', h.player.p); }
       if (k === 'drive' && R.go && R.t > 0.42 && !this.lodged) { this.lodged = true; this.wounds.shoulder = 1; h.cue('home', this.world(this.on(1.25, 0.25, 6))); }
-      if (k === 'falter' && R.t > 0.7) { const H = this.heading, room = H < 0 ? this.p.z + 58 : -4 - this.p.z; if (this.wheeling <= 0 && room > K.slide.long + 5 && this.p.z < -2 && Math.abs(angDiff(this.yaw, H < 0 ? 0 : Math.PI)) < 0.2) { this.gone = 1; R.t = 99; R.at = { ...this.p }; this.yaw0 = this.yaw; const e = this.lies(H), c = Math.cos(this.yaw0); void c; this.club = { p: ahead(e, H < 0 ? 0 : Math.PI, 4.6, -6.3), yaw: H < 0 ? 0 : Math.PI, held: false }; } } return up;
+      if (k === 'falter') for (const t of HAUL) if (R.t >= t && R.t - DT < t) h.cue('rent', this.world(this.on(1, 0.7, 6.3)), t === HAUL[0] ? 1 : 2);
+      if (k === 'falter' && R.t > 2.3) { const H = this.heading, room = H < 0 ? this.p.z + 58 : -4 - this.p.z; if (this.wheeling <= 0 && room > K.slide.long + 5 && this.p.z < -2 && Math.abs(angDiff(this.yaw, H < 0 ? 0 : Math.PI)) < 0.2) { this.gone = 1; R.t = 99; R.at = { ...this.p }; this.yaw0 = this.yaw; const e = this.lies(H), c = Math.cos(this.yaw0); void c; this.club = { p: ahead(e, H < 0 ? 0 : Math.PI, 4.6, -6.3), yaw: H < 0 ? 0 : Math.PI, held: false }; } } return up;
     }
     const H = this.heading, yaw = H < 0 ? 0 : Math.PI, L = K.slide;
     if (k === 'fall') { const u = clamp(R.t / L.secs, 0, 1), go = L.long * (1 - (1 - u) ** 2), to = this.lies(H); this.p.z = R.at.z + H * go; this.p.x = lerp(R.at.x, to.x, smooth(u * 1.4)); this.speed = 0; this.down = Math.min(1, (R.t / 0.62) ** 2); this.yaw = turn(this.yaw, yaw + 0.16 * Math.sin(u * 5) * (1 - u), 2 * DT); if (this.down >= 1 && R.n === 0) { R.n = 1; h.cue('crash', this.world(this.p)); } const q = this.on(0.7, lerp(0.2, 1.25, this.down), lerp(5, 4.3, this.down)); q.y += 0.06 * Math.sin(R.t * 31) * (1 - u); this.seat(h, q, this.yaw); if (u >= 1) this.down = 1; return 0; }

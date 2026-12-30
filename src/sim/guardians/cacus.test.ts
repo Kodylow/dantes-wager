@@ -10,7 +10,7 @@ import { ARENAS } from './arenas.ts';
 import { GuardedSim } from './index.ts';
 import type { Cacus, Phase } from './cacus.ts';
 import { K, RIDES } from './cacus.ts';
-import { A, COUNT, fall, floorAt, LEGS, SAID, stride, WOUNDS } from './cacus/plan.ts';
+import { A, COUNT, fall, floorAt, LEGS, PILLARS, SAID, stride, WOUNDS } from './cacus/plan.ts';
 import { GuardianBot, trial } from './trial.ts';
 
 const L = ARENAS.cacus, of = (s: GuardedSim) => s.guardians.all[0] as Cacus, FIGHT = ['road', 'blade', 'cave', 'roof'] as const, novice = { skill: 0.45, aggression: 0.6 };
@@ -81,6 +81,15 @@ describe('Cacus', () => {
       while (!s.done && s.time < 420) { for (const e of s.step(b.think())) { r.feel(e, s); if (e.t === 'respawn') r.snap(s.player.p, s.player.yaw); } const P = s.player.p; r.follow(s, new Vector3(P.x, P.y, P.z), 1 / 60); r.cam.updateMatrixWorld(true); if (g.phase === 'sleep' || g.won || s.player.state === 'dead') continue; n++; const on = see(P, 0.3, 0.98) && see(P, 1.6, 0.98), dim = g.phase === 'cave' && g.act?.kind === 'lurk'; if (dim) hid++; if (on) { dante++; if (dim) seen++; } if (g.phase === 'cave' && (!g.act || g.act.kind === 'lurk')) continue; m++; if (see(g.world(g.head))) head++; } }
     expect(dante / n).toBeGreaterThan(0.98); expect(seen / hid, 'and in the dark, among the pillars').toBeGreaterThan(0.98); expect(head / m).toBeGreaterThan(0.85);
   }, 120000);
+  it('keeps the lens over the blood in the cave, and no pillar between it and Dante', () => {
+    let n = 0, wet = 0, shut = 0; for (const seed of [1, 2, 3]) until((g, s) => {
+      const c = g.phase === 'cave' ? s.guardians.camera?.shot : null; if (!c) return g.phase === 'roof'; n++; const e = g.mine(c.eye), d = g.mine(s.player.p); if (e.y < g.floor(e.z) + 0.9) wet++;
+      if (PILLARS.some((p, i) => { if (g.pillars[i] >= 0) return false; const x = e.x - d.x, z = e.z - d.z, u = ((p.p.x - d.x) * x + (p.p.z - d.z) * z) / (x * x + z * z); return u > 0.05 && Math.hypot(d.x + x * Math.min(1, u) - p.p.x, d.z + z * Math.min(1, u) - p.p.z) < A.pillar.r; })) shut++; return false;
+    }, seed); expect(n).toBeGreaterThan(1000); expect(wet).toBe(0); expect(shut / n).toBeLessThan(0.01);
+  }, 120000);
+  it('tears the shoulder in two hauls, and only then does he fall', () => {
+    const said: string[] = [], { s, g, b } = until(g => g.ride?.id === 'end'); for (let k = 0; k < 3600 && !(g.ride?.id === 'end' && g.ride.step === 5); k++) { s.step(b.think()); for (const e of s.guardians.events) if (e.what === 'rent' || e.what === 'end-drive') said.push(e.what); } expect(said.filter(x => x === 'rent').length).toBe(2); expect(said.indexOf('rent')).toBeGreaterThan(said.indexOf('end-drive')); expect(g.tore).toBe(1);
+  });
   it('is still under the road, and the road broken the same way, for a player who comes back', () => { const s = new GuardedSim(L, 2), b = new GuardianBot(s, undefined, 2), g = of(s); let save = '', owed = false; while (!save && s.time < 300) { if (s.step(b.think()).some(e => e.t === 'checkpoint')) owed = true; const k = owed && !g.ride ? s.keep() : null; if (k) { owed = false; if (g.phase === 'cave') save = JSON.stringify(k); } } const n = new GuardedSim(L, 5); expect(save).not.toBe(''); expect(n.resume(JSON.parse(save))).toBe(true); expect(of(n).phase).toBe('cave'); expect(of(n).turned).toBe(g.turned); expect(of(n).tip).toBe(1); }, 60000);
   it('says of him what the poem says, word for word', () => {
     const poem = JSON.parse(readFileSync('content/poem/longfellow.json', 'utf8')) as Record<string, string[]>, flat = (x: string) => x.toLowerCase().replace(/[^a-z' ]+/g, ' ').replace(/ +/g, ' ').trim(); for (const { text, ref: [c, a, b] } of Object.values(SAID)) { const P = poem as unknown as Record<string, unknown>, C = P[c] as string[]; expect(C, `canto ${c}`).toBeDefined(); expect(flat(C.slice(a - 1, b).join(' ')), text).toContain(flat(text)); }

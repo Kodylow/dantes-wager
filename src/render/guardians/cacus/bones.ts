@@ -1,4 +1,4 @@
-import { Bone, BufferAttribute, BufferGeometry, Float32BufferAttribute, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3, type Material } from 'three/webgpu';
+import { Bone, BufferAttribute, BufferGeometry, Float32BufferAttribute, Matrix4, Mesh, MeshStandardMaterial, Quaternion, RepeatWrapping, Skeleton, SkinnedMesh, Texture, TextureLoader, Uint16BufferAttribute, Vector3, type Material } from 'three/webgpu';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
@@ -19,6 +19,7 @@ export const BODY: Tree = {
   ...chain('Tail', 'Croup', [B(-0.01, 0.11, -0.365), B(-0.01, 0.0, -0.41), B(-0.01, -0.13, -0.415), B(-0.01, -0.27, -0.415), B(-0.01, -0.44, -0.425)], [0.25, 0.4, 0.45, 0.45]),
   ArmL: ['Yoke', B(0.158, 0.395, 0.115), 0.42], ElbowL: ['ArmL', B(0.213, 0.2, 0.12), 0.33], HandL: ['ElbowL', B(0.25, 0.005, 0.195), 0.24], GripL: ['HandL', B(0.25, -0.058, 0.215), 0.24, B(0.235, -0.115, 0.215)],
   ArmR: ['Yoke', B(-0.178, 0.395, 0.115), 0.42], ElbowR: ['ArmR', B(-0.233, 0.2, 0.12), 0.33], HandR: ['ElbowR', B(-0.26, 0.005, 0.18), 0.24], GripR: ['HandR', B(-0.255, -0.058, 0.2), 0.24, B(-0.24, -0.115, 0.2)],
+  /* The point of the elbow: it turns half as far as the forearm does, so the arm keeps its thickness there. */ KnobL: ['ArmL', B(0.213, 0.2, 0.12), 0.1], KnobR: ['ArmR', B(-0.233, 0.2, 0.12), 0.1],
   ...leg('HL', 'Croup', [B(0.07, 0.03, -0.265), B(0.09, -0.09, -0.235), B(0.076, -0.235, -0.345), B(0.07, -0.41, -0.345), B(0.082, -0.49, -0.3)], [0.72, 0.48, 0.22, 0.3]), ...leg('HR', 'Croup', [B(-0.09, 0.03, -0.265), B(-0.105, -0.09, -0.24), B(-0.092, -0.235, -0.342), B(-0.093, -0.41, -0.335), B(-0.102, -0.49, -0.29)], [0.72, 0.48, 0.22, 0.3]),
   ...leg('FL', 'Withers', [B(0.085, 0.045, 0.2), B(0.083, -0.08, 0.175), B(0.08, -0.255, 0.203), B(0.087, -0.41, 0.21), B(0.096, -0.49, 0.265)], [0.6, 0.36, 0.22, 0.32]), ...leg('FR', 'Withers', [B(-0.105, 0.045, 0.19), B(-0.1, -0.08, 0.155), B(-0.096, -0.255, 0.178), B(-0.105, -0.41, 0.188), B(-0.112, -0.49, 0.24)], [0.6, 0.36, 0.22, 0.32]),
 };
@@ -61,6 +62,13 @@ export function weigh(g: BufferGeometry, F: Frame, own?: (p: Vector3, n: string)
   for (let q = 0; q < m; q++) { let t = 0; for (let c = 0; c < 4; c++) { let b = -1, w = 1e-4; for (let i = 0; i < k; i++) if (W[q * k + i] > w) { w = W[q * k + i]; b = i; } if (b < 0) break; top[q * 4 + c] = b; wt[q * 4 + c] = w; t += w; W[q * k + b] = 0; } for (let c = 0; c < 4; c++) wt[q * 4 + c] /= t || 1; }
   for (let i = 0; i < n; i++) for (let c = 0; c < 4; c++) { J[i * 4 + c] = top[id[i] * 4 + c]; X[i * 4 + c] = wt[id[i] * 4 + c]; } g.setAttribute('skinIndex', new Uint16BufferAttribute(J, 4)); g.setAttribute('skinWeight', new Float32BufferAttribute(X, 4));
 }
+/** An elbow is a joint and no bend in a hose: above it all is the upper arm's, below it the forearm's, and the hand's breadth between goes with the point. */
+function jointed(g: BufferGeometry, F: Frame) {
+  const P = g.getAttribute('position'), J = g.getAttribute('skinIndex'), X = g.getAttribute('skinWeight'), p = V(); for (const s of ['L', 'R']) {
+    const a = F.at(`Arm${s}`), e = F.at(`Elbow${s}`), k = F.at(`Knob${s}`), o = F.rest[e], d = V().subVectors(F.rest[F.at(`Hand${s}`)], F.rest[a]).normalize();
+    for (let i = 0; i < P.count; i++) { let t = 0, w = 0, other = 0; for (let c = 0; c < 4; c++) { const j = J.getComponent(i, c), x = X.getComponent(i, c); if (j === a || j === e || j === k) t += x; else if (x > other) { other = x; w = j; } } if (t < 0.02) continue; const u = p.fromBufferAttribute(P, i).sub(o).dot(d), n = 1 - sm(Math.abs(u) / 0.3), r = 1 - t; J.setXYZW(i, u < 0 ? a : e, k, w, 0); X.setXYZW(i, t * (1 - n), t * n, r, 0); }
+  }
+}
 /** A man's arm lies along a horse's shoulder and is none of it; a tail hangs between two legs; hair before a breast. */
 const mine = (p: Vector3, n: string) => {
   const x = (p.x - MID) / S, y = p.y / S - 0.5, z = (p.z - 0.24) / S, ax = Math.abs(x), arm = /^(Arm|Elbow|Hand|Grip)/.test(n), left = x > 0;
@@ -79,10 +87,13 @@ function plain(m: Mesh): Grown {
   m.updateWorldMatrix(true, false); const G = m.geometry, g = new BufferGeometry(), p = G.getAttribute('position'), n = G.getAttribute('normal'), u = G.getAttribute('uv'), N = p.count, P = new Float32Array(N * 3), O = new Float32Array(N * 3), U = new Float32Array(N * 2), v = V(), R = m.matrixWorld, q = new Quaternion().setFromRotationMatrix(R);
   for (let i = 0; i < N; i++) { v.fromBufferAttribute(p, i).applyMatrix4(R).toArray(P, i * 3); v.fromBufferAttribute(n, i).normalize().applyQuaternion(q).toArray(O, i * 3); U[i * 2] = u.getX(i); U[i * 2 + 1] = u.getY(i); } g.setAttribute('position', new Float32BufferAttribute(P, 3)); g.setAttribute('normal', new Float32BufferAttribute(O, 3)); g.setAttribute('uv', new Float32BufferAttribute(U, 2)); g.setIndex(new BufferAttribute(new Uint32Array(G.index!.array), 1)); g.computeBoundingSphere(); return { geometry: g, map: m.material as MeshStandardMaterial };
 }
+/** Two pictures of hide, seen near: red and green which way it leans there, blue how deep it lies. */
+export const HIDES = { pelt: new Texture(), hide: new Texture() }; for (const t of Object.values(HIDES)) { t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; }
 /** Fetched once, behind the level's loading screen. */
 export const fetchCacus = (): Promise<void> => asked ??= (async () => {
+  for (const [t, f] of [[HIDES.pelt, 'lucifer/pelt.webp'], [HIDES.hide, '../places/dis/hide.webp']] as const) { t.image = (await new TextureLoader().loadAsync(at(f))).image; t.needsUpdate = true; }
   const l = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), [b, d] = await Promise.all(['cacus.glb', 'cacus-dragon.glb'].map(f => l.loadAsync(at(f)))), one = (s: typeof b.scene) => { let m: Mesh | null = null; s.traverse(o => { if ((o as Mesh).isMesh) m = o as Mesh; }); return plain(m!); }; got.body = one(b.scene); got.dragon = one(d.scene); got.dragon.geometry.scale(GREAT, GREAT, GREAT);
-  weigh(got.body.geometry, new Frame(BODY), mine, 6); weigh(got.dragon.geometry, new Frame(DRAGON), lizard, 4);
+  { const F = new Frame(BODY); weigh(got.body.geometry, F, mine, 6); jointed(got.body.geometry, F); } weigh(got.dragon.geometry, new Frame(DRAGON), lizard, 4);
 })();
 export const grown = (n: 'body' | 'dragon') => got[n];
 export function skinned(g: Grown, F: Frame, m: Material) { const s = new SkinnedMesh(g.geometry, m); s.bind(F.skeleton, new Matrix4()); s.bindMode = 'detached'; s.bindMatrixInverse.identity(); s.frustumCulled = false; s.castShadow = s.receiveShadow = true; return s; }

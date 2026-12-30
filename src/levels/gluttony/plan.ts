@@ -24,6 +24,8 @@ export const G = {
   crown: v(0, 25, -271),
   /** Cerberus's basilica: centre of the floor. */
   nave: v(0, -6, -309),
+  /** His kennel, built out from the apse over the way down: its middle, its size, and how wide each foot of it stands. */
+  kennel: { x: -3, z: -330.9, wide: 11, high: 7.6, deep: 3, foot: 3.2 },
   /** Where Cerberus lies asleep, along the nave from its centre. */
   beast: -7,
   /** Mounds of earth, and pillar stubs at least 8 m apart, as offsets from the nave's centre. */

@@ -1,6 +1,7 @@
 import { Group, Mesh, PointLight, type Vector3 } from 'three/webgpu';
 import level, { CHAINS, LIST, PLACE } from '../../../levels/styx.ts';
 import { ID, Soup, V } from './build.ts';
+import { prow } from './hulls.ts';
 import { ironMat, woodMat } from './mats.ts';
 import { Many } from '../../assets/crowd.ts';
 import { MIRE } from './souls.ts';
@@ -27,6 +28,7 @@ export function fleet(r: () => number, cue: Cue): Group {
   const ship = new Group(), b = bank(), F = V(LIST.x, LIST.top, LIST.z), hx = LIST.w / 2, hz = LIST.d / 2;
   wood(b, { id: 'hull', c: { x: LIST.x, y: LIST.top - 3.4, z: LIST.z }, h: { x: hx, y: 3.4, z: hz }, yaw: 0 }, r); wood(b, extra, r);
   for (const sd of [-1, 1]) for (let z = -hz + 0.4; z < hz; z += 1.7) { const h = 0.35 + r() * 0.75; b.wood.box(ID, LIST.x + sd * (hx - 0.1), LIST.top + h / 2, LIST.z + z, 0.09, h / 2, 0.12, PALE, 0.8); if (r() < 0.6) b.wood.bar(V(LIST.x + sd * (hx - 0.1), LIST.top + h * 0.8, LIST.z + z), V(LIST.x + sd * (hx - 0.1), LIST.top + 0.4 + r() * 0.4, LIST.z + z + 1.7), 0.06, 0.05, DARK, 0.8, 4); }
+  prow(b.wood, LIST.x, LIST.z + hz - 0.1, 0, LIST.w + 0.3, LIST.top, 9.5, 3.4, r);
   const m0 = V(pole.c.x, LIST.top - 1, pole.c.z), m1 = V(pole.c.x - 1.6, LIST.top + 18, pole.c.z + 0.8); b.wood.bar(m0, m1, 0.3, 0.1, PALE, 0.9, 8);
   const y = m0.clone().lerp(m1, 0.66), y0 = y.clone().add(V(-5, 0.7, 0.3)), y1 = y.clone().add(V(5, -0.9, -0.3)); b.wood.bar(y0, y1, 0.13, 0.09, PALE, 0.8, 5);
   for (let k = 0; k < 7; k++) { const p = y0.clone().lerp(y1, k / 7), q = y0.clone().lerp(y1, k / 7 + 0.13), l = p.clone().add(V(r() - 0.5, -2 - r() * 4, r() * 1.5)); b.wood.tri(p, q, l, 0x8d7f70, 0.5); b.wood.tri(l, q, p, 0x8d7f70, 0.5); }
@@ -43,9 +45,10 @@ export function fleet(r: () => number, cue: Cue): Group {
   });
 
   // The great mast that lies from ship to ship, and what still hangs from it.
-  const t = new Soup(); t.bar(V(94, 6.5, -180), V(68.5, 6.6, -180), 0.95, 0.7, PALE, 0.75, 10); for (let x = 73; x < 91; x += 3.1) { t.box(ID, x, 7.62, -180, 0.16, 0.05, 1.54, DARK, 0.9); const l = 1.5 + r() * 3.4, z = -180 + (r() < 0.5 ? -1.5 : 1.5); t.bar(V(x, 7.4, z), V(x + 0.3, 7.4 - l, z + 0.2), 0.03, 0.02, 0x8d7f70, 0.8, 3); if (r() < 0.6) { const p = V(x, 7.3, z), q = V(x + 1.9, 7.3, z), e = V(x + 0.7, 7 - l, z + 0.3); t.tri(p, q, e, 0x8d7f70, 0.45); t.tri(e, q, p, 0x8d7f70, 0.45); } }
+  const t = new Soup(); t.bar(V(94, 6, -180), V(68.5, 6.1, -180), 0.95, 0.7, PALE, 0.75, 10); for (let x = 73; x < 91; x += 3.1) { t.box(ID, x, 7.12, -180, 0.16, 0.05, 1.54, DARK, 0.9); const l = 1.5 + r() * 3.4, z = -180 + (r() < 0.5 ? -1.5 : 1.5); t.bar(V(x, 6.9, z), V(x + 0.3, 6.9 - l, z + 0.2), 0.03, 0.02, 0x8d7f70, 0.8, 3); if (r() < 0.6) { const p = V(x, 6.8, z), q = V(x + 1.9, 6.8, z), e = V(x + 0.7, 6.5 - l, z + 0.3); t.tri(p, q, e, 0x8d7f70, 0.45); t.tri(e, q, p, 0x8d7f70, 0.45); } }
   // Ribs of the drowned ship, standing out of the water round the fight.
   for (const z of [-162.4, -177.6]) for (let x = 67; x < 88; x += 2.6) { const h = 1 + r() * 2.2, s = z > -170 ? 1 : -1; let p = V(x, -1, z); for (let j = 1; j <= 3; j++) { const q = V(x + (r() - 0.5) * 0.2, -1 + (h + 1) * j / 3, z + s * 0.5 * Math.sin(j)); t.bar(p, q, 0.2 - j * 0.035, 0.17 - j * 0.035, PALE, 0.8, 5); p = q; } }
+  prow(t, 66.2, -170, -Math.PI / 2, 14, 0.3, 8.5, 5.2, r, 0.24); prow(t, 64, -188.4, Math.PI, 12, 6.4, 7.5, 2.6, r); prow(t, 8, -325.2, 0, 10, 2.2, 7.5, 3.4, r);
   const lying = new Mesh(t.geometry(), woodMat); lying.castShadow = lying.receiveShadow = true; g.add(lying);
   const glow = new PointLight(0x9fb0cc, 240, 46, 1.5); glow.position.set(80, 13, -171); g.add(glow);
 

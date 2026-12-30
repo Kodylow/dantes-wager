@@ -105,6 +105,7 @@ function said(what: string, k: number | undefined, rnd: () => number): Said | un
     case 'over-him': return near(add => { add('c_jet', 5); add('t_blaze', 3); }, [12, 0.6]);
     case 'road-burns': return there(add => { add('t_blaze', 4, { rate: 0.7 }); add('c_jet', 2); });
     case 'retaken': return near(add => { add('t_steel', 4, { rate: 0.8 }); add('t_leather', 0); add('c_pain', -1, { at: 0.08 }); }, [12, 0.6]);
+    case 'rent': return near(add => { add('t_rip', 3, { rate: (k ?? 1) > 1 ? 0.45 : 0.55 }); add('t_bone', 0, { rate: 0.6, at: 0.1 }); add('c_pain', 3, { at: 0.08, rate: 0.9 }); }, [15, 0.6], hide(46));
     case 'home': return near(add => { add('t_rip', 5, { rate: 0.5 }); add('t_bone', 3, { rate: 0.7 }); add('t_steel', 2, { rate: 0.5 }); add('c_pain', 6, { at: 0.06, rate: 0.85, wet: 2 }); add('b_sub', 3); }, [18, 0.9], hide(60));
     case 'crash': return near(add => { add('b_sub', 5); add('b_vast', 4); add('t_stone', 3, { rate: 0.4 }); add('c_pain', 1, { at: 0.1, rate: 0.7 }); run(add, 't_scrape', 3, [0.15, 0.7, 1.3, 1.9], { rate: 0.35 }, -1.5); add('t_rubble', 1, { at: 0.2, rate: 0.6 }); }, [16, 1]);
     case 'wrested': return near(add => { add('t_stone', 2, { rate: 0.7 }); add('t_rocks', 0); add('m_creak', 1, { rate: 1.2 }); }, [9, 0.4]);

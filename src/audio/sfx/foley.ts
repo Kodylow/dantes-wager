@@ -22,6 +22,10 @@ const flap = (c: Clip, at: number, dur: number, amp: number, f = 900) => c.noise
 
 export const FOLEY: Record<string, Recipe> = {
   ...Object.fromEntries(Object.entries(STEPS).map(([k, r]) => [`step_${k}`, r])),
+  /** The pages of the menus: a point of iron set down on stone, a leaf turned, and a blade laid flat. */
+  page_move: { dur: 0.12, db: -37, takes: 3, make: c => { c.modes(0.001, 0.03, [[c.r(1500, 1700), 1, 0.02], [c.r(3400, 3700), 0.5, 0.012]]); c.noise({ dur: 0.02, f: [2600, 1400], q: 0.8, amp: 0.4, env: u => 1 - u }); } },
+  page_turn: { dur: 0.32, db: -34, takes: 3, make: c => { flap(c, 0, 0.26, 1, c.r(1900, 2500)); flap(c, 0.07, 0.18, 0.6, 1200); } },
+  page_take: { dur: 1.1, db: -24, takes: 2, make: c => { c.tone({ dur: 0.4, f: [92, 46], tau: 0.09, amp: 1 }); c.modes(0.002, 0.18, [[c.r(605, 625), 0.5, 0.5], [c.r(1480, 1520), 0.32, 0.34], [c.r(2710, 2790), 0.16, 0.2]]); } },
   cloth: { dur: 0.22, db: -42, takes: 5, make: c => { flap(c, 0, 0.2, 1, c.r(800, 1200)); } },
   cloak: { dur: 0.45, db: -33, takes: 3, make: c => { flap(c, 0, 0.4, 1, 700); flap(c, 0.12, 0.25, 0.8, 1300); c.tone({ at: 0.03, dur: 0.2, f: 75, amp: 0.25, env: u => Math.sin(Math.PI * u) }); } },
   /** Palm on stone, fingers finding the hold. */

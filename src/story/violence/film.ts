@@ -23,6 +23,7 @@ const bush = P.bush, dWood = v(-8.4, K, -349), vWood = v(-7.2, K, -347.9);
 const dDike = v(-19.6, Y.dike, -497.2), vDike = v(-18.6, Y.dike, -499.6), bru = v(-21.7, Y.sand, -498);
 const dVerge = v(26, V, -570.2), vVerge = v(27.6, V, -570.8), SHORE = v(27, V - 0.7, -574.2);
 const dPurse = v(7.8, V, -567.2), cap = P.capaneus, dCap = v(46.6, cap.y, -453.6), vCap = v(47.8, cap.y, -454.2);
+const dMarg = v(-12.7, Y.dike, -408.6), vMarg = v(-11.5, Y.dike, -406.3);
 const wheelers = [cast('dante', off(P.wheel, 0.4, 0, 0.2), 2.4), cast('virgil', off(P.wheel, -1, 0, -0.6), -1)];
 /** A place on the way down: angle about the pit, metres below the brink, and distance from the axis. */
 const well = (a: number, down: number, r = 28) => v(P.well.x + Math.sin(a) * r, V - down, P.well.z - Math.cos(a) * r);
@@ -31,6 +32,20 @@ const G2 = glide(1.9, 2.5, 26, 31);
 const moor = off(P.mooring, 0, 0.4, 0);
 
 export const SCENES: Record<string, FilmShot[]> = {
+  // "Who is that mighty one who seems to heed not the fire?" From the margin of the stream he is only a shape on a black rock, with the whole fire behind him, and he has heard.
+  'violence.capaneus': [
+    { dur: 9.5, from: v(-18.6, V + 0.45, -401.5), to: v(-17.8, V + 0.55, -402.2), look: off(cap, 0, -2.4, -2), lookTo: off(cap, 0, -1.2, -2), fov: 16, film: { focus: off(cap, 0, 1, -2) }, line: say('dante', 'Who is that mighty one who seems to heed not The fire, and lieth lowering and disdainful, So that the rain seems not to ripen him?', 14, 46, 48), cast: [cast('dante', dMarg, face(dMarg, cap)), cast('virgil', vMarg, face(vMarg, cap))] },
+    { dur: 5, from: off(cap, -15, -4, 15), to: off(cap, -11, 2.6, 11), look: off(cap, -1, 1.4, -2), fov: 42 },
+    { dur: 6.5, from: off(cap, -1.8, 1.4, 6.6), to: off(cap, -2.6, 1.9, 5.2), look: off(cap, -3.6, 3, -2.6), fov: 46, line: say('capaneus', 'Such as I was living, am I, dead.', 14, 51) },
+    { dur: 7.5, from: off(cap, -9.4, 3.1, 0.6), to: off(cap, -8.2, 2.5, 0.2), look: off(cap, 1.4, 3.4, -2.6), fov: 60, line: say('capaneus', 'And shot his bolts at me with all his might, He would not have thereby a joyous vengeance.', 14, 59, 60) },
+    { dur: 6.5, from: off(vMarg, 2.9, 0.8, 3.1), to: off(vMarg, 2.3, 0.95, 2.7), look: off(vMarg, 0.3, 1.75, 0), fov: 42, line: say('virgil', 'O Capaneus, in that is not extinguished Thine arrogance, thou punished art the more;', 14, 63, 64), cast: [cast('virgil', vMarg, face(vMarg, cap), 'point'), cast('dante', off(dMarg, 0.8, 0, -2.4), face(dMarg, cap))] },
+    { dur: 7.5, from: off(cap, 9.6, 6.6, -9.6), to: off(cap, 11.4, 9, -12.4), look: off(cap, -8, -1, 8), lookTo: off(cap, -10, -2.2, 10), fov: 44, line: say('virgil', 'Not any torment, saving thine own rage, Would be unto thy fury pain complete.', 14, 65, 66), cast: [cast('virgil', vMarg, face(vMarg, cap), 'point'), cast('dante', dMarg, face(dMarg, cap))] },
+  ],
+  // For whoever climbs to him.
+  'violence.thebes': [
+    { dur: 9, from: off(cap, 1.9, 0.8, 7.4), to: off(cap, 1.6, 1.1, 6.5), look: off(cap, 0.2, 2.7, -2.6), fov: 54, line: say('virgil', 'One of the Seven Kings was he Who Thebes besieged, and held, and seems to hold God in disdain, and little seems to prize him;', 14, 68, 70), cast: [cast('dante', dCap, face(dCap, off(cap, -1, 0, -3))), cast('virgil', vCap, face(vCap, off(cap, -1, 0, -3)), 'point')] },
+    { dur: 7, from: off(cap, 7, 7.5, 11), to: off(cap, 9, 10, 15), look: off(cap, 0, 0.8, -1.6), fov: 44, line: say('virgil', 'But, as I said to him, his own despites Are for his breast the fittest ornaments.', 14, 71, 72), cast: [cast('virgil', vCap, face(vCap, off(cap, -1, 0, -3))), cast('dante', dCap, face(dCap, vCap))] },
+  ],
   'violence.crete': crete,
   'violence.minotaur': [
     { dur: 7, from: v(-6, B + 4.4, -40), to: v(-3.2, B + 3.2, -43), look: v(5, B + 1.4, -61), fov: 40, line: say('dante', 'On the border of the broken chasm The infamy of Crete was stretched along,', 12, 11, 12), cast: [cast('dante', dBrow, face(dBrow, mino)), cast('virgil', vBrow, face(vBrow, mino))] },
@@ -90,12 +105,6 @@ export const SCENES: Record<string, FilmShot[]> = {
     { dur: 7, from: off(P.wheel, -3, 7.5, 17), to: off(P.wheel, 2, 6.5, 16), look: off(P.wheel, 0, 0.8, 0), fov: 44, line: say('dante', 'Formed of themselves a wheel, all three of them.', 16, 21), cast: wheelers },
     { dur: 8, from: off(P.wheel, 1.5, 0.9, 2.2), to: off(P.wheel, 1.8, 0.95, 2.4), look: off(P.wheel, -8, 1, 1), lookTo: off(P.wheel, -6, 1, -6), fov: 46, line: say('one of the three', 'Let the renown of us thy mind incline To tell us who thou art, who thus securely Thy living feet dost move along through Hell.', 16, 31, 33) },
     { dur: 8, from: off(P.wheel, 3.6, 1.3, 3.4), to: off(P.wheel, 3.1, 1.4, 3.7), look: off(P.wheel, -0.2, 1.3, 0), fov: 40, line: say('dante', 'I of your city am; and evermore Your labours and your honourable names I with affection have retraced and heard.', 16, 58, 60), cast: wheelers },
-  ],
-  'violence.capaneus': [
-    { dur: 6, from: off(cap, 1.9, 0.8, 7.4), to: off(cap, 1.6, 1.1, 6.5), look: off(cap, 0.2, 2.7, -2.6), fov: 54, line: say('capaneus', 'Such as I was living, am I, dead.', 14, 51), cast: [cast('dante', dCap, face(dCap, off(cap, -1, 0, -3))), cast('virgil', vCap, face(vCap, off(cap, -1, 0, -3)))] },
-    { dur: 6.5, from: off(cap, -6.4, 3.9, 0.4), to: off(cap, -5.9, 3.4, 0.7), look: off(cap, 3, 1, -2.4), fov: 54, line: say('capaneus', 'And shot his bolts at me with all his might, He would not have thereby a joyous vengeance.', 14, 59, 60) },
-    { dur: 5.5, from: off(vCap, 1.6, 2, 2.4), to: off(vCap, 1.1, 1.9, 2.1), look: off(cap, -1.4, 0.9, -2.4), fov: 40, line: say('virgil', 'O Capaneus, in that is not extinguished Thine arrogance, thou punished art the more;', 14, 63, 64), cast: [cast('virgil', vCap, face(vCap, off(cap, -1, 0, -3)), 'point'), cast('dante', dCap, face(dCap, off(cap, -1, 0, -3)))] },
-    { dur: 6, from: off(cap, 7, 7.5, 11), to: off(cap, 9, 10, 15), look: off(cap, 0, 0.8, -1.6), fov: 44, line: say('virgil', 'Not any torment, saving thine own rage, Would be unto thy fury pain complete.', 14, 65, 66), cast: [cast('virgil', vCap, face(vCap, off(cap, -1, 0, -3)), 'point'), cast('dante', dCap, face(dCap, off(cap, -1, 0, -3)))] },
   ],
   'violence.cord': [
     { dur: 7, from: v(14, V + 7, -588), to: v(16, V + 5, -585.5), look: v(26.5, V + 0.6, -570), fov: 44, line: say('dante', 'Now was I where was heard the reverberation Of water falling into the next round,', 16, 1, 2), cast: [cast('dante', dVerge, 0), cast('virgil', vVerge, 0)] },

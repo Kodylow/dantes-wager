@@ -13,6 +13,8 @@ import { luciferRig } from './lucifer.ts';
 import { nimrodRig } from './nimrod.ts';
 import { cacusRig } from './cacus.ts';
 import { asterionRig } from './asterion.ts';
+import { charonRig } from './charon.ts';
+import { minosRig } from './minos.ts';
 import { emperorRig } from './emperor.ts';
 
 /** The picture of one guardian. Reads the sim, never writes to it. `root` stays at the world origin; the rig places its own parts. */
@@ -22,7 +24,7 @@ export interface GuardianRig { root: Object3D; update(sim: Sim, dt: number): voi
 /** Metres from the middle of his arena at which a guardian is still drawn. */
 const SEEN = 110;
 export type Joined = Sim & { guardians: Guardians };
-const RIGS: Record<GuardianKind, (g: never, sim: Sim) => GuardianRig> = { cerberus: cerberusRig, minotaur: minotaurRig, malebranche: malebrancheRig, geryon: geryonRig, lucifer: luciferRig, nimrod: nimrodRig, cacus: cacusRig, asterion: asterionRig, emperor: emperorRig };
+const RIGS: Record<GuardianKind, (g: never, sim: Sim) => GuardianRig> = { cerberus: cerberusRig, minotaur: minotaurRig, malebranche: malebrancheRig, geryon: geryonRig, lucifer: luciferRig, nimrod: nimrodRig, asterion: asterionRig, emperor: emperorRig, minos: minosRig, charon: charonRig, cacus: cacusRig };
 
 /** Create on level load, update every frame, dispose with the level. */
 export class GuardianRigs {

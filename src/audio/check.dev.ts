@@ -12,6 +12,7 @@ import { FINISH, type FinishId } from '../sim/combat/moves.ts';
 import { air, contact, crash, cry, finisher, guardbreak, opened, parried, quake, roar, severed, spring, step, stir, told, twofold, type Contact, type Layer, type Who } from './sfx/blows.ts';
 import { answered, beset, doom, meet, shatter, touch } from './sfx/hand.ts';
 import { ASTERION, asterion } from './sfx/asterion.ts';
+import { HARPY } from './sfx/harpy.ts';
 import { NIMROD, nimrod } from './sfx/nimrod.ts';
 import { CACUS, cacus } from './sfx/cacus.ts';
 import { Mixer, type PlayOpt } from './sfx/mixer.ts';
@@ -63,6 +64,7 @@ export const ODD: Record<string, () => Layer[]> = {
   ...Object.fromEntries(['rise', 'roar', 'slam', 'sweep', 'cut', 'crack', 'inhale', 'horn', 'flay-tear', 'severed', 'loose', 'shaft', 'pierced', 'spout', 'phase-babel', 'stone-falls', 'punch', 'strap-part', 'ruin-turn', 'ruin-breath', 'ruin-burst', 'ruin-fall'].map(w => [`N ${w}`, () => nimrod(w, 0, R)!.ls])), ...Object.fromEntries(Object.keys({ ...NIMROD, ...ASTERION, ...CACUS }).map(n => [n, () => [{ n, db: 0 }]])),
   ...Object.fromEntries(['creak', 'burst', 'charge-tell', 'hoof', 'wall', 'gored', 'pier', 'horn-cut', 'horn-breaks', 'fist', 'fury', 'bite', 'tear', 'slain', 'neck-home', 'bout-jaw', 'bout-mortal', 'phase-slide', 'taken-lip', 'taken-gone'].map(w => [`A ${w}`, () => asterion(w, 1, R)!.ls])),
   ...Object.fromEntries(['scream', 'hoof', 'charge-tell', 'gout', 'hamstring', 'pillar', 'hill', 'home', 'crash', 'mace', 'unfelt', 'transfixed', 'after-burns', 'after-again'].map(w => [`C ${w}`, () => cacus(w, 1, R)!.ls])),
+  ...Object.fromEntries(Object.keys(HARPY).map(k => [`harpy ${k}`, () => HARPY[k](R)])),
   'wing beats': () => flail(2.2, R), 'wing torn': () => plucked(R), half: () => severed(['half'], R), head: () => severed(['head'], R), roar: () => roar(R), twofold: () => twofold(R), 'step 1': () => step(1, R), 'step 3': () => step(3, R),
   'scourger cry': () => cry('scourger', 'strike', 1, R), 'cherub cry': () => cry('cherub', 'strike', 1, R),
   parry: () => parried(false, R), 'parry brute': () => parried(true, R), opened: () => opened('umbra', R), 'opened brute': () => opened('brute', R), guardbreak: () => guardbreak(R), quake: () => quake(0.85, R), 'into a wall': () => crash('umbra', 'wall', 8, R), floor: () => crash('umbra', 'ground', 7, R), 'floor brute': () => crash('brute', 'ground', 9, R), ...Object.fromEntries((['hero', 'umbra', 'brute', 'hound'] as Who[]).flatMap(w => (['strike', 'pain', 'die', 'fall'] as const).map(x => [`${w} ${x}`, () => cry(w, x, 1, R)]))) };
