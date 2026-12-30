@@ -8,7 +8,7 @@ let iron: MeshStandardNodeMaterial | null = null, one: BufferGeometry | null = n
 /** Wrought iron that has hung in the wet for thirteen hundred years: worn bright where link rubs on link, rust in between. */
 export function IRON() {
   if (iron) return iron; const m = new MeshStandardNodeMaterial(), p = positionLocal, n = mx_noise_float(p.mul(130)).mul(0.5).add(0.5), rust = smoothstep(0.42, 0.8, mx_noise_float(p.mul(46).add(positionWorld.y.mul(0))).mul(0.5).add(0.5)), worn = smoothstep(0.036, 0.056, p.z.abs());
-  m.colorNode = mix(mix(vec3(0.16, 0.155, 0.15), vec3(0.19, 0.07, 0.03), rust.mul(0.7)), vec3(0.52, 0.5, 0.47), worn.mul(0.75)).mul(n.mul(0.5).add(0.7)); m.metalnessNode = mix(rust.mul(-0.65).add(0.95), rust.mul(0).add(1), worn); m.roughnessNode = mix(n.mul(0.25).add(0.45).add(rust.mul(0.25)), n.mul(0.1).add(0.24), worn); return iron = m;
+  m.colorNode = mix(mix(vec3(0.16, 0.155, 0.15), vec3(0.19, 0.07, 0.03), rust.mul(0.7)), vec3(0.34, 0.32, 0.3), worn.mul(0.75)).mul(n.mul(0.5).add(0.7)); m.metalnessNode = mix(rust.mul(-0.65).add(0.95), rust.mul(0).add(1), worn); m.roughnessNode = mix(n.mul(0.25).add(0.45).add(rust.mul(0.25)), n.mul(0.12).add(0.3), worn); return iron = m;
 }
 /** One link, long along Z: a long ring of round bar, a little uneven. */
 export function link() {
@@ -23,9 +23,9 @@ export function collar() {
   for (let i = -3; i <= 3; i++) { spike(i * 0.56, R - H, 0.06, -1); if (i % 3 === 0) spike(i * 0.56, R + H, 0.11, 1); }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(v), 3)); g.computeVertexNormals(); return ring = g;
 }
-/** The rest of it, wound three times round his left forearm. */
-export function bracer() {
+/** The rest of it, wound three times round his left forearm, from below the elbow towards `hand`, which is where the wrist is as the forearm sees it. */
+export function bracer(hand: Vector3) {
   const g = new Group(), turns = 3, n = 34, m = new InstancedMesh(link(), IRON(), n), A = new Matrix4(), T = new Vector3(), U = new Vector3(), W = new Vector3(), q = new Quaternion(), s = new Vector3(0.82, 0.82, 0.82), p = new Vector3(), B = new Matrix4();
   for (let i = 0; i < n; i++) { const a = i / n * turns * 2 * Math.PI, r = 0.062 - i / n * 0.012; p.set(Math.cos(a) * r, Math.sin(a) * r, 0); T.set(-Math.sin(a), Math.cos(a), 0.18).normalize(); U.set(Math.cos(a), Math.sin(a), 0); W.crossVectors(T, U).normalize(); if (i % 2) B.makeBasis(U, W, T); else B.makeBasis(W, U.clone().negate(), T); q.setFromRotationMatrix(B); p.z = i / n * 0.15; A.compose(p, q, s); m.setMatrixAt(i, A); }
-  m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); g.name = 'bracer'; return g;
+  m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); g.name = 'bracer'; const l = hand.length(); g.quaternion.setFromUnitVectors(new Vector3(0, 0, 1), hand.clone().divideScalar(l || 1)); g.position.copy(hand).multiplyScalar(Math.max(0, (l - 0.15) * 0.55) / (l || 1)); return g;
 }
