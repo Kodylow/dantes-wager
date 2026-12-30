@@ -40,7 +40,7 @@ export const T = {
   /** A jump pressed this long before a following gust waits for it. */
   gather: 0.4,
   /** Metres kept between bodies when a blow carries the hero in; seconds after a chain could go on until walking may break it off; when a dodge may turn into a cut. */
-  stand: 0.7, /** He goes this much further in than the reaches in moves.ts were set for, so each blow ends where it did and does not go deeper into the crowd. */ nearer: 0.3, leave: 0.1, dodgeCut: 0.24,
+  stand: 0.85 /* 1.25 m from middle to middle: a sword is fought at its length; at 1.1 he lay on his man */, /** He goes this much further in than the reaches in moves.ts were set for, so each blow ends where it did and does not go deeper into the crowd. */ nearer: 0.1, leave: 0.1, dodgeCut: 0.24,
   /** A held heavy waits at `at`, is gathered after `full` more seconds, and goes of itself after `max`. */
   gather2: { at: 0.24, full: 0.5, max: 1.3 },
   /** Holding the parry blocks. `chip`: share of a blow that comes through. `most`: guard, worn by each blow's poise. */
