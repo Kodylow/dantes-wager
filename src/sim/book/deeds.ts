@@ -54,7 +54,7 @@ const MET: Record<string, { road: string[]; hidden: string[] }> = {
   heresy: { road: ['heresy.plain', 'heresy.farinata', 'heresy.cavalcante', 'heresy.finger', 'heresy.frederick', 'heresy.nameless', 'heresy.cardinal', 'heresy.order'], hidden: ['heresy.guido', 'heresy.epicurus'] },
   violence: { road: ['violence.minotaur', 'violence.chiron', 'violence.pier', 'violence.hounds', 'violence.leaves', 'violence.crete', 'violence.brunetto', 'violence.wheel', 'violence.cord', 'violence.usurers', 'violence.mount', 'violence.flight', 'violence.landed'], hidden: ['violence.guy', 'violence.capaneus'] },
   malebolge: { road: ['malebolge-arrival', 'malebolge-nicholas', 'malebolge-malacoda', 'malebolge-grafter', 'malebolge-rim', 'malebolge-friars', 'malebolge-rise', 'malebolge-thieves', 'malebolge-ashes', 'malebolge-fucci', 'malebolge-ulysses', 'malebolge-logician', 'malebolge-bertran', 'malebolge-geri'], hidden: ['malebolge-guido', 'malebolge-capocchio'] },
-  cocytus: { road: ['cocytus-towers', 'cocytus-nimrod', 'cocytus-antaeus', 'cocytus-mast', 'cocytus-ugolino', 'cocytus-alberigo'], hidden: ['cocytus-briareus', 'cocytus-brothers', 'cocytus-bocca', 'cocytus-branca'] },
+  cocytus: { road: ['cocytus-towers', 'cocytus-nimrod', 'cocytus-antaeus', 'cocytus-mast', 'cocytus-brothers', 'cocytus-ugolino', 'cocytus-fangs', 'cocytus-alberigo'], hidden: ['cocytus-briareus', 'cocytus-bocca', 'cocytus-branca'] },
   dis: { road: ['dis-mill', 'dis-behold', 'dis-mouths', 'dis-turn', 'dis-legs', 'dis-stars'], hidden: ['dis-hand', 'dis-straws', 'dis-fall'] },
 };
 /** The nine deeds of each canto, three for each hand. The Teacher hears them all out, answers what each canto asks (src/teach), and lets the beaten go. */

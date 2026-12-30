@@ -29,7 +29,7 @@ export const RIVAL = {
   /** Seconds between one being made and the next. */ gap: [16, 34],
 } as const;
 /** What a level asks for. `first`: seconds before the first comes. `back`: seconds until a man just killed may come again. `most`: how many may be abroad at once. */
-export interface RivalSpec { first: number; back: number; most: number; /** Seconds between one of them going and the next coming, whoever he is. With it, none comes while Dante is being let off lightly after dying, nor beside anyone bigger than a man; and no archer comes while another is awake. For levels with a story to tell. */ apart?: number }
+export interface RivalSpec { first: number; back: number; most: number; /** Seconds between one of them going and the next coming, whoever he is. With it, none comes while Dante is being let off lightly after dying, nor beside anyone bigger than a man; and no archer comes while another is awake. For levels with a story to tell. */ apart?: number; /** Groups of the level who are to be met alone: with `apart`, none comes while one of them is awake. */ alone?: string[] }
 /** What a level of the story asks for: one now and then. */
 export const NOW_AND_THEN: RivalSpec = { first: 45, back: 100, most: 2, apart: 60 };
 export type RivalPhase = /** Killed in a way he will not forget, or he has killed Dante: he has a name now. */ 'marked' | /** On his way in. */ 'enter' | /** His feet are on the ground. */ 'stand' | 'foresee' | 'turned' | 'unforeseen' | 'deny' | 'blind' | 'found' | /** Has thrown his own head. */ 'sent' | /** Has caught the arrow that killed him. */ 'caught' | 'through' | 'fell' | 'final' | 'spared' | 'saves' | 'leaves' | 'slew';
@@ -123,7 +123,7 @@ export class Rivals {
   /** Someone bigger than a man is up, and has a claim on Dante already. */
   /** Whether someone else is already shooting at him. Two from two sides, with men at his throat, is not a fight he can read. */
   private shotAt() { return this.s.enemies.some(e => e.spawn.kind === 'archer' && e.state !== 'idle' && e.state !== 'dormant' && e.state !== 'dead'); }
-  private claimed() { const o = this.s.level.horde; return !!o?.closed && this.s.horde.on && !(o.until && this.s.fired.has(o.until)) || this.s.enemies.some(e => !MEN.has(e.spawn.kind) && e.state !== 'idle' && e.state !== 'dormant' && e.state !== 'dead'); }
+  private claimed() { const o = this.s.level.horde; return !!o?.closed && this.s.horde.on && !(o.until && this.s.fired.has(o.until)) || this.s.enemies.some(e => (!MEN.has(e.spawn.kind) || this.s.level.rivals?.alone?.includes(e.spawn.group)) && e.state !== 'idle' && e.state !== 'dormant' && e.state !== 'dead'); }
   private come(r: Rival): boolean {
     const s = this.s, R = RIVAL.enter, off = r.kind === 'umbra' ? null : BODIES[r.kind], to = this.ground(off?.near ?? R.near, off?.far ?? R.far, Math.max(0.45, T.enemy[r.kind].r + 0.1)); if (!to) return false; const e = this.body(r); if (!e) return false; r.met++; const P = s.player.p, back = fwd(yawOf(to.x - P.x, to.z - P.z)), M = s.level.horde?.mouths;
     // Whoever was given to the air comes out of it. The rest come over the wall, or from behind the many.

@@ -6,7 +6,7 @@ import { FORM_LIST, MARKS, movesFor } from '../src/sim/rivals/forms.ts';
 import { born, recall, type Cut, type Kind, type Rival } from '../src/sim/rivals/record.ts';
 import { RIVAL, SLOT_IDS, type RivalEvent } from '../src/sim/rivals/rivals.ts';
 import { NAMES, say } from '../src/sim/rivals/words.ts';
-import { Sim } from '../src/sim/sim.ts';
+import { type Enemy, Sim } from '../src/sim/sim.ts';
 import { hdist } from '../src/sim/math.ts';
 import { NO_INPUT, type Input, type SimEvent } from '../src/sim/types.ts';
 import { DONE } from '../src/ui/rivals.ts';
@@ -32,6 +32,11 @@ describe('men who come back', () => {
   });
   it('come again, and never quite the same', () => { for (const [who, seed] of [[EXPERT, 1], [NOVICE, 3]] as const) { const { s, log } = wade(seed, 125, who); expect(log.filter(e => ['fell', 'final', 'slew'].includes(e.phase)).length).toBeGreaterThanOrEqual(2); expect(log.filter(e => e.phase === 'enter').length).toBeGreaterThanOrEqual(2); for (const r of s.rivals.list) { const cuts = r.deeds.filter(d => d.what === 'slew').map(d => d.cut); for (let i = 1; i < cuts.length; i++) expect(cuts[i] + '').not.toBe(cuts[i - 1]); } } });
   it('do nothing in a level that has not asked for them', () => { const s = new Sim(LEVELS.arena, 1, {}, [man('head')]); expect(s.enemies.length).toBe(LEVELS.arena!.enemies.length); });
+  it('wait while anyone the level has set apart is on his feet, and come once he is down', () => {
+    const here = (alone: string[]) => { const at = (x: number) => ({ x, y: 0, z: 6 }), s = new Sim({ ...LEVELS.slaughter!, horde: undefined, triggers: [], enemies: [{ id: 'keeper', kind: 'umbra', p: at(9), yaw: 0, group: 'set-apart' }, { id: 'other', kind: 'umbra', p: at(-9), yaw: 0, group: 'rest' }], rivals: { first: 0, back: 5, most: 4, apart: 1, alone } }, 1, {}, [man('head')]); while (s.cutscene) s.endCutscene();
+      const [e, o] = ['keeper', 'other'].map(id => s.enemies.find(q => q.id === id)!) as [Enemy, Enemy], up = (q: Enemy, x: number) => { q.state = 'chase'; q.hp = 84; q.p = at(x); }, wait = (secs: number) => { for (let t = 0; t < secs * 60; t++) { s.player.hp = 100; if (e.state !== 'dead') up(e, 9); up(o, -9); s.step(NO_INPUT); } return !!s.rivals.here; }; const first = wait(12); e.hp = 0; e.state = 'dead'; return [first, first || wait(12)]; };
+    expect(here(['set-apart'])).toEqual([false, true]); expect(here([])[0]).toBe(true);
+  });
   it('are the same each time', () => { const run = () => { const { s } = wade(3, 32); return JSON.stringify(s.rivals.list) + s.hash(); }; expect(run()).toBe(run()); });
 });
 

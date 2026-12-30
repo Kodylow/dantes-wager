@@ -17,7 +17,7 @@ export class Ruin {
     const mat = burnt(() => { // iA: where it ends, number of its own. iB: where it starts, hour it lands. iC: how it lies (three small turns), size.
       const A = attribute('iA', 'vec4'), B = attribute('iB', 'vec4'), C = attribute('iC', 'vec4'), pos = attribute('position', 'vec3').mul(C.w), s = A.w, len = s.mul(0.8).add(1.3), u = clamp(this.t.sub(B.w.sub(len)).div(len), 0, 1).toVar(), left = u.oneMinus(), w = left.mul(len), fly = w.mul(u).mul(len).mul(8), ax = normalize(vec3(sin(s.mul(91)), 0.3, cos(s.mul(57))));
       const R = (v: Q) => turn(turn(turn(turn(v, vec3(0, 1, 0), C.y), vec3(1, 0, 0), C.x), vec3(0, 0, 1), C.z), ax, w.mul(s.mul(5).add(1.5))), seen = select(u.lessThanEqual(0), float(0), float(1)); return { pos: mix(B.xyz, A.xyz, u).add(vec3(0, fly, 0)).add(R(pos).mul(seen)), X: R(vec3(1, 0, 0)), Y: R(vec3(0, 1, 0)), P: pos, seed: s, heat: smoothstep(0.7, 0, u).mul(0.9).max(smoothstep(4, 0, this.t.sub(B.w)).mul(0.35)).max(smoothstep(0.8, 1, s).mul(0.22)) };
-    }, { name: 'ruin', deep: -30 });
+    }, { name: 'ruin', deep: -30, thin: true });
     const r = rng(616), a: number[][] = [[], [], []], b: number[][] = [[], [], []], c: number[][] = [[], [], []];
     const lay = (k: number, n: number, lo: number, hi: number, sink: number, tilt: number, zmax: number) => { for (let i = 0, guard = 0; i < n && guard < n * 20; guard++) {
       const q = r() * Math.PI * 2, d = 8.4 + Math.sqrt(r()) * 32, x = Math.sin(q) * d, z = Math.cos(q) * d; if (z > zmax || z > 11 && Math.abs(x) > 29 || Math.abs(x) > 34 || Math.hypot(x - 3, z - 36) < 4.5) continue; i++;

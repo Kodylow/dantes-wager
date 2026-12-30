@@ -10,10 +10,11 @@ import { readScan } from '../skins/scans.ts';
 /** Stones, trees and ironwork grown as whole figures from pictures of our own (tools/places/figure.py), one glb and two pictures each, in public/assets/places/<circle>/pieces.
  *  Each comes twice, near and far. A level names what it uses here, and its loading screen waits for them. */
 const SETS: Record<string, string[]> = { lust: ['float-a', 'float-b', 'menhir-a', 'menhir-b', 'menhir-c', 'menhir-d', 'brazier', 'arch', 'buttress', 'corner', 'wall', 'tooth-a', 'tooth-b'], violence: ['cliff-a', 'cliff-b', 'foot', 'nest'], avarice: ['weight'], heresy: ['tomb', 'lid', 'lid-cracked'],
-  /* A name with a stroke in it is another circle's stone, fetched from where that circle keeps it. */ styx: ['boat', 'mooring', 'mud', 'block', 'spikes', 'malebolge/pier1', 'malebolge/pier2', 'malebolge/masonry1', 'malebolge/masonry2', 'malebolge/galley'],
+  /* A name with a stroke in it is another circle's stone, fetched from where that circle keeps it. */ styx: ['boat', 'mooring', 'mud', 'block', 'spikes', 'bow', 'stern', 'hull1', 'hull2', 'ribs1', 'ribs2', 'sail', 'merlon', 'violence/pieces/cliff-a', 'violence/pieces/cliff-b', 'malebolge/pier1', 'malebolge/pier2', 'malebolge/masonry1', 'malebolge/masonry2', 'malebolge/galley'],
   gate: ['relief-a', 'relief-b', 'relief-c', 'frieze-a', 'frieze-b', 'atlas-a', 'atlas-b', 'shade-a', 'shade-b', 'mourner-a', 'mourner-b', 'lust/pieces/tooth-a', 'lust/pieces/tooth-b'],
   /* The ferryman's ship in mid-river is the one that lay at the Gate. */ 'arena-charon': ['gate/pieces/frieze-a', 'gate/pieces/frieze-b', 'gate/pieces/atlas-a', 'gate/pieces/atlas-b'],
   gluttony: ['kennel', 'heap-a', 'heap-b', 'bones', 'dead-a', 'dead-b', 'dead-c', 'dead-d', 'dead-e'],
+  'arena-asterion': ['violence/pieces/cliff-a', 'violence/pieces/cliff-b', 'wood/boulder0', 'wood/boulder1', 'wood/boulder2'],
   /* His field begins at the other mouth of his kennel. */ 'arena-worm': ['kennel', 'bones', 'dead-a', 'dead-b', 'dead-c', 'dead-d', 'dead-e'].map(n => `gluttony/pieces/${n}`) };
 let thinner = false; const thin = MeshoptSimplifier.ready.then(() => { thinner = true; });
 interface Piece { near: BufferGeometry; far: BufferGeometry; colour: Texture; relief: Texture }

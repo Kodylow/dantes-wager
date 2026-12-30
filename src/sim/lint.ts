@@ -5,7 +5,7 @@ import { World } from './world.ts';
 import { Track } from './movers.ts';
 
 /** Flags a guardian raises besides `awake` and `won`: see docs/GUARDIANS.md. */
-const GUARDIAN_FLAGS: Record<GuardianKind, string[]> = { cerberus: ['fed1', 'fed2'], minotaur: ['bar1', 'bar2', 'bar3'], malebranche: ['betrayed', 'grappled', 'bank'], geryon: ['mounted'], lucifer: ['turned'], emperor: ['mill', 'gales', 'eyes', 'bone', 'healed', 'lift', 'beast', 'jaws', 'wound', 'disarmed', 'descent', 'turn'], nimrod: ['rise', 'hunt', 'flay', 'flayedL', 'flayedR', 'heaven', 'pierce', 'babel', 'horn', 'strap', 'ruin'], minos: ['wake', 'court', 'seam', 'judge', 'grade3', 'grade6', 'weigh', 'coils', 'duel', 'gorge'], charon: ['wake', 'deck', 'rise', 'hull', 'stave', 'halves', 'over', 'keel', 'vex', 'raise', 'lower', 'word', 'quiet', 'quake', 'sleep'], worm: ['wake', 'field', 'gulp', 'throat', 'burst', 'chain', 'back', 'earth', 'scoop', 'first', 'leap', 'whirl', 'miss', 'dive', 'ram', 'sinks', 'quiet'], asterion: ['cow', 'maze', 'horns', 'neck', 'fists', 'bout', 'slide', 'taken'] };
+const GUARDIAN_FLAGS: Record<GuardianKind, string[]> = { cerberus: ['fed1', 'fed2'], minotaur: ['bar1', 'bar2', 'bar3'], malebranche: ['betrayed', 'grappled', 'bank'], geryon: ['mounted'], lucifer: ['turned'], emperor: ['mill', 'gales', 'eyes', 'bone', 'healed', 'lift', 'beast', 'jaws', 'wound', 'disarmed', 'descent', 'sphere', 'rise', 'turn'], nimrod: ['rise', 'hunt', 'flay', 'flayedL', 'flayedR', 'heaven', 'pierce', 'babel', 'horn', 'strap', 'ruin'], minos: ['wake', 'court', 'seam', 'judge', 'grade3', 'grade6', 'weigh', 'coils', 'duel', 'gorge'], charon: ['wake', 'deck', 'rise', 'hull', 'stave', 'halves', 'over', 'keel', 'vex', 'raise', 'lower', 'word', 'quiet', 'quake', 'sleep'], worm: ['wake', 'field', 'gulp', 'throat', 'burst', 'chain', 'back', 'earth', 'scoop', 'first', 'leap', 'whirl', 'miss', 'dive', 'ram', 'sinks', 'quiet'], asterion: ['cow', 'maze', 'horns', 'neck', 'fists', 'bout', 'slide', 'taken'] };
 
 /** Mistakes in level data that would otherwise show up as a stuck bot or a silent nothing. Empty means none found. */
 export function lint(l: Level): string[] {
@@ -50,6 +50,7 @@ export function lint(l: Level): string[] {
   }
   if (!acts.some(({ a }) => a.do === 'next' || a.do === 'ending')) say('has no way out: no next or ending action');
 
+  { const ids = new Set<string>(); /* A foe is looked up by his name, so a second of the same name can never be struck down. */ for (const e of l.enemies) { if (ids.has(e.id)) say(`two enemies are called "${e.id}"`); ids.add(e.id); } }
   for (const e of l.enemies) if ((e.breed === 'clasped') !== !!e.pair || e.pair && l.enemies.filter(o => o.pair === e.pair && o.group === e.group).length !== 2) say(`enemy "${e.id}" is one of the Clasped and needs exactly one other`);
 
   // What a guardian brings with it is ground from the first tick: the ferryman's deck, and there is no other in the river.

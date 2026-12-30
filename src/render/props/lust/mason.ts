@@ -69,7 +69,7 @@ export function headers(s: Solid, tint: number, seed: number): BufferGeometry {
   const m = new Mould(), r = rng(seed), cos = Math.cos(s.yaw), sin = Math.sin(s.yaw), top = s.h.y, bot = Math.max(-s.h.y, top - 17), Y = new Vector3(0, 1, 0), base = C.setHex(tint).toArray() as V;
   for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     const half = nx ? s.h.z : s.h.x, dep = nx ? s.h.x : s.h.z, n = new Vector3(nx * cos + nz * sin, 0, -nx * sin + nz * cos), f: Face = { o: new Vector3(s.c.x, s.c.y, s.c.z).addScaledVector(n, dep + 0.17), u: new Vector3().crossVectors(Y, n), v: Y, n };
-    for (let y = bot + 0.55; y < top - 0.35; y += 0.66) for (let a = -half + 0.3 + r() * 0.5; a < half - 0.35; a += 0.95 + r() * 0.8) { const w = 0.17 + r() * 0.17, h = 0.09 + r() * 0.06, k = 0.9 + r() * 0.3, up = y + r() * 0.2; block(m, f, a - w, a + w, up - h, up + h, { back: r() * 0.05, deep: 0.3, worn: 0.045, id: r() * 60, tint: [base[0] * k, base[1] * k, base[2] * k], r }); }
+    for (let y = bot + 0.55; y < top - 0.35; y += 0.66) for (let a = -half + 0.3 + r() * 0.5; a < half - 0.35; a += 0.95 + r() * 0.8) { const w = 0.16 + r() * r() * 0.5, h = 0.06 + r() * 0.07, k = 0.9 + r() * 0.3, up = y + r() * 0.45, less = r() < 0.4; if (less) continue; block(m, f, a - w, a + w, up - h, up + h, { back: r() * 0.11, deep: 0.3, worn: 0.06, id: r() * 60, tint: [base[0] * k, base[1] * k, base[2] * k], r }); }
   }
   return m.geometry();
 }
