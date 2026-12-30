@@ -75,12 +75,12 @@ export class Life {
   tick(time: number, dt: number, sim: Sim, scene: OnScreen | null) {
     this.lawn.tick(time, dt, scene, this.cam);
     this.reflect(); this.shot = scene; const P = !sim.cutscene ? sim.player.p : null, f = P ?? this.cam, jump = this.first || Math.hypot(f.x - this.last.x, f.z - this.last.z) > 12; this.first = false; this.last.set(f.x, f.y, f.z);
-    const seen = (s: string) => !!sim.seenScenes.has(`wood.${s}`), on = (s: string) => sim.cutscene === `wood.${s}`, fled = seen('wolf') || on('virgil') || on('road'), met = seen('virgil') || on('refusal') || on('errand') || on('ladies') || !!sim.cutscene?.startsWith('wood.answer');
+    const seen = (s: string) => !!sim.seenScenes.has(`wood.${s}`), on = (s: string) => sim.cutscene === `wood.${s}`, fled = seen('wolf') || on('virgil') || on('road'), met = seen('virgil') || on('places') || on('refusal') || on('errand') || on('ladies') || !!sim.cutscene?.startsWith('wood.answer');
     this.dome.position.copy(this.cam); const near = Math.max(0, Math.min(1, -f.z / 570)), big = 0.95 + near * 0.45; this.mount.scale.set(big * 0.9, big * 0.62, big * 0.9); this.mount.position.set(this.cam.x + 14, this.cam.y - 42 * big, this.cam.z - 470); this.mount.visible = !met;
     // One star, seen only from above the wood, and again when Virgil says who sent him (2.55).
     const dusk = on('answer') || on('answer-sent') || on('refusal') || (on('errand') || on('ladies')) && this.cam.y > -100; this.star.visible = dusk || !fled && f.x > 50 && f.z < -195 && f.z > -345; this.star.position.set(dusk ? 0 : 99.5, dusk ? 46 : 100, dusk ? 140 : -328); this.star.lookAt(this.cam); this.star.scale.setScalar((dusk ? 0.45 : 0.8) * (1 + 0.07 * Math.sin(time * 1.9)));
     this.grey.root.visible = this.cam.x > 88 && this.cam.y > 18 && Math.hypot(this.cam.x - 111, this.cam.z + 401) < 60;
-    this.close(sim, jump ? 99 : dt); this.glade(sim, dt); this.air(f, { fled, met, foes: sim.enemies.filter(e => Math.hypot(e.p.x - f.x, e.p.z - f.z) < 40).length }, jump ? 99 : dt); this.beasts(time, dt, f, { fled, met, on, seen }, sim); this.fall(f, dt, fled, jump); this.lead(time, dt, f, met, seen('answer'), sim, jump);
+    this.close(sim, jump ? 99 : dt); this.glade(sim, dt); this.air(f, { fled, met, foes: sim.enemies.filter(e => Math.hypot(e.p.x - f.x, e.p.z - f.z) < 40).length }, jump ? 99 : dt); this.beasts(time, dt, f, { fled, met, on, seen }, sim); this.fall(f, dt, fled, jump); this.lead(time, dt, f, met, seen('answer') ? 111.5 : seen('errand') ? 102.2 : seen('places') ? 70 : 35.5, sim, jump);
   }
   /** What still water mirrors: one picture of the wood from where Dante wakes, taken as soon as the trees stand. */
   private reflect() { if (this.shown || !this.renderer || !this.scene || this.land.beds.empty) return; this.shown = true; this.cube.position.set(0, 1.1, 2); this.land.beds.update(0, 2, 0, -1, 130); this.cube.update(this.renderer as never, this.scene); /* Skin, steel and wool stand in the same light as the trees. */ this.scene.environment = mirror.texture; this.scene.environmentIntensity = 2.6; }
@@ -104,7 +104,7 @@ export class Life {
     if (!this.sun) this.scene.traverse(o => { if (o instanceof DirectionalLight) { if (!this.sun) this.sun = o; else this.front ??= o; } if (o instanceof HemisphereLight) this.fill ??= o; }); if (this.sun) { this.sun.intensity = damp(this.sun.intensity, a.sun * 2.5, k, dt); this.sun.color.lerp(this.col.setHex(a.key ?? 0xcfdde8), e); this.from.lerp(this.look.fromArray(a.from ?? HIGH), e).normalize(); shineFrom(this.sun, this.from, f); aimGobo(this.from, 0.35); if (this.front) { const q = this.front; q.intensity = damp(q.intensity, a.front ?? 0.55, k, dt); q.color.lerp(this.col.setHex(a.front ? 0x9db8d2 : 0x63503c), e); q.position.set(-this.from.x, 0.22, -this.from.z); } KEY.value.copy(this.sun.position).sub(this.sun.target.position).normalize(); LIT.value.set(this.sun.color.r, this.sun.color.g, this.sun.color.b).multiplyScalar(this.sun.intensity * 0.3); } if (this.fill) this.fill.intensity = damp(this.fill.intensity, a.fill * 1.55, k, dt);
   }
   private beasts(t: number, dt: number, f: { x: number; y: number; z: number }, s: { fled: boolean; met: boolean; on(q: string): boolean; seen(q: string): boolean }, sim: Sim) {
-    this.snag(s.on('waking') ? this.shot : null, s.seen('waking') && !s.on('waking'));
+    this.snag(s.on('waking') ? this.shot : null, s.seen('waking') && !s.on('waking')); if (s.on('virgil') || s.on('road')) this.stub.visible = this.bar.visible = false; // out of the way of the lens
     // The leopard: "never moved she from before my face" (1.34). On the ledges she keeps level with you, springs, and then walks the last log herself.
     const L = this.leo, at0 = L.root.position, walk = sim.movers.find(m => m.id === 'leopard-walk')!, hunting = s.seen('leopard') && !s.on('leopard') && f.x > 9 && f.z < -176 && f.y > 8; L.root.visible = f.z > -262 && f.x < 60 && !s.fled;
     if (hunting) {
@@ -185,8 +185,8 @@ export class Life {
       const u = Math.min(1, q.t / q.dur), e = u ** 2.6, b = q.t > q.dur ? Math.sin((q.t - q.dur) * 26) * Math.exp(-(q.t - q.dur) * 9) * 0.03 : 0; q.pivot.rotation.x = q.from * (1 - e) + Math.max(0, b); }
   }
   /** Virgil goes ahead, and waits. "Then he moved on, and I behind him followed." (1.136) */
-  private lead(t: number, dt: number, f: { x: number; y: number; z: number }, met: boolean, sworn: boolean, sim: Sim, jump: boolean) {
-    const g = this.guide; g.visible = met && !sim.cutscene; if (!g.visible) return; if (this.scene && g.parent !== this.scene) this.scene.add(g); const max = sworn ? 111.5 : 70, to = Math.min(max, Math.max(this.guideP.z, f.z + 7)), sp = Math.min(6.5, Math.max(0, to - this.guideP.z) * 2); if (jump) this.guideP.z = Math.max(this.guideP.z, Math.min(max, to)); this.guideP.z += sp * dt; const z = this.guideP.z;
+  private lead(t: number, dt: number, f: { x: number; y: number; z: number }, met: boolean, max: number, sim: Sim, jump: boolean) {
+    const g = this.guide; g.visible = met && !sim.cutscene; if (!g.visible) return; if (this.scene && g.parent !== this.scene) this.scene.add(g); const to = Math.min(max, Math.max(this.guideP.z, f.z + 7)), sp = Math.min(6.5, Math.max(0, to - this.guideP.z) * 2); if (jump) this.guideP.z = Math.max(this.guideP.z, Math.min(max, to)); this.guideP.z += sp * dt; const z = this.guideP.z;
     const [gx, gy] = tread(z); g.position.set(gx, gy, z); g.rotation.y = damp(g.rotation.y, sp > 0.5 ? Math.PI : 0.25, 4, dt); this.virgil.pose('stand', this.clock += Math.min(dt, 0.1));
   }
 }

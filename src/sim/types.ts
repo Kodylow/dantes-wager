@@ -152,7 +152,7 @@ export interface RoutePoint { p: V3; mode: RouteMode; /** Out through the midst 
 export interface Prop { kind: string; p: V3; yaw?: number; s?: number }
 export interface Mood { sky: number; fog: number; fogDensity: number; key: number; keyDir: V3; ambient: number; accent: number; weather: 'none' | 'storm' | 'ash' | 'snow'; /** Key light strength. Default 3.4. */ sun?: number; /** How much of the shared mist lies on its ground, 1 as usual. Less where a level brings its own air. */ mist?: number }
 /** Standing here with the view at rest, the camera turns to look at `at`, once the player stops steering it. Only in front: it never whips round. `after`: nothing to see before then. The first that fits wins. */
-export interface View { id: string; zone: Zone; at: V3; after?: string }
+export interface View { id: string; zone: Zone; /** What there is to see. */ at?: V3; after?: string; /** The lens stands this far off, opened to `fov` degrees, so that the wall he is on and the drop below it are in the picture. */ dist?: number; fov?: number }
 export interface Level {
   id: string; title: string; canto: string; mood: Mood; /** A place to learn in: grace comes back by itself, and nobody dies of it. */ yard?: boolean; /** What its umbrae, hounds and archers are unless they say otherwise. Default 'elite'. */ foes?: Rank; /** Fought by a crowd that keeps coming. */ horde?: HordeSpec; /** Men he has killed here may come back for him. See docs/RIVALS.md. */ rivals?: RivalSpec; /** Its umbrae take up the fire, water, ice and stone that lie about, as Dante does, and throw them at him. */ turners?: boolean; /** Someone sent from Heaven walks through this fight, once. See arsenal/sent.ts. */ sent?: Passage;
   spawn: V3; yaw: number; killY: number; ire: boolean;
