@@ -1,12 +1,15 @@
-import { AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector2, Vector3, Euler, type BufferGeometry, Object3D } from 'three/webgpu';
+import { AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, IcosahedronGeometry, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion, Shape, SphereGeometry, Sprite, SpriteNodeMaterial, TorusGeometry, Vector2, Vector3, Euler, BufferGeometry, Object3D } from 'three/webgpu';
 import * as TSL from 'three/tsl';
-import { A, box, clock, crowd, flameLook, geo, join, lick, limb, matte, num, once, pool, shade, spin, teardrop, tint, vapour, type N, type V } from './west-kit.ts';
+import { A, B, box, clock, crowd, flameLook, geo, join, lick, limb, matte, num, once, pool, spin, teardrop, tint, vapour, type N, type V } from './west-kit.ts';
+import { ready } from '../../assets/index.ts';
+import { filmed, paceOf } from '../../assets/crowd.ts';
+import { Posed } from './figures.ts';
 import type { Tick } from '../types.ts';
-import { BEACONS, FILTH_Y, REEK } from '../../../levels/malebolge/layout.ts';
+import { BEACONS, ditch, FILTH_Y, REEK } from '../../../levels/malebolge/layout.ts';
 import { mx_noise_float } from '../../noise.ts';
 import { overlay } from '../../skins/scans.ts';
 import { noise as worn3 } from './stone-geo.ts';
-const { atan, attribute, cameraPosition, float, floor, fract, mix, normalView, positionLocal, positionWorld, select, sin, smoothstep, uniform, uv, vec2, vec3 } = TSL as N;
+const { atan, attribute, cameraPosition, float, floor, fract, mix, positionLocal, positionWorld, select, sin, smoothstep, uniform, uv, vec2, vec3 } = TSL as N;
 const solid = (g: BufferGeometry, mat: N = matte()) => { const m = new Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m; };
 
 // --- Ditch 9: rust, and everything in two -----------------------------------
@@ -39,12 +42,19 @@ export function banner(rand: () => number): Object3D {
 }
 /** The herd of the divided, as black shapes against the red (28.118-120). Shadow only: nothing is shown but the gap. A = [start, lane, speed, gait]. */
 export function divided(rand: () => number): Object3D {
-  const g = new Group(), arms = (s: number): Parameters<typeof shade>[0]['arms'][0] => [[s * 0.2, 1.36, 0], [s * 0.28, 1.08, 0.02], [s * 0.25, 0.86, -0.06]], leg = (s: number): Parameters<typeof shade>[0]['legs'][0] => [[s * 0.1, 0.9, 0], [s * 0.12, 0.48, -0.04], [s * 0.12, 0.05, 0]];
-  const base = { hip: [0, 0.92, 0] as V, chest: [0, 1.28, 0] as V, neck: [0, 1.46, 0] as V, arms: [arms(-1), arms(1)], legs: [leg(-1), leg(1)] };
-  const none = shade(base, 0), whole = shade({ ...base, head: [0.02, 1.62, -0.04] }, 0), p = whole.attributes.position;
-  for (let i = 0; i < p.count; i += 3) { const s = Math.sign(p.getX(i) + p.getX(i + 1) + p.getX(i + 2)); for (let j = i; j < i + 3; j++) if (p.getY(j) > 1) p.setX(j, p.getX(j) + s * 0.13 * (p.getY(j) - 1)); }
-  const m = once('divided', () => { const k = new MeshBasicNodeMaterial({ color: 0x030101 }), x = clock.mul(A.z).add(A.x).mod(110).sub(55), s = sin(clock.mul(2.2).add(A.w)), low = smoothstep(0.95, 0.1, geo.y); k.positionNode = spin(vec3(geo.x.add(s.mul(geo.y).mul(0.05)), geo.y, geo.z.add(select(geo.x.greaterThan(0), s, s.negate()).mul(low).mul(0.26))), A.z.sign().mul(-Math.PI / 2)).add(vec3(x, 0, A.y)); return k; });
-  for (const [body, n] of [[none, 26], [whole, 30]] as const) { const a: number[][] = []; for (let i = 0; i < n; i++) a.push([rand() * 110, (rand() - 0.5) * 27, 0.5 + rand() * 0.25, rand() * 6.28]); g.add(crowd(body, m, a, null, [0, 1, 0], 62)); }
+  const g = new Group();
+  if (ready('shade-far')) {
+    // Slow gaits only, "going round the doleful road"; each at the pace his own feet keep.
+    const clips = ['shade/plod', 'shade/drag', 'shade/old', 'shade/walk'], film = filmed('shade-far', clips), src = film.geometry, P = src.getAttribute('position'), all = src.index!.array, him = new Posed('shade-far'), rest = (bone: string) => { const sk = him.skin.skeleton; return new Vector3().setFromMatrixPosition(sk.boneInverses[sk.bones.indexOf(him.rig.bone(bone) as never)]!.clone().invert()); }, neck = rest('Neck2').y + 0.02, waist = rest('Hips').y + 0.1;
+    const split = new BufferAttribute(new Float32Array(P.count * 3), 3); for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i); split.setXYZ(i, x + (x < 0 ? -1 : 1) * 0.17 * Math.max(0, y - waist), y, P.getZ(i)); }
+    const keep = (ok: (a: number, b: number, c: number) => boolean) => { const ix: number[] = []; for (let i = 0; i < all.length; i += 3) if (ok(all[i]!, all[i + 1]!, all[i + 2]!)) ix.push(all[i]!, all[i + 1]!, all[i + 2]!); return ix; }, low = (i: number) => P.getY(i) < neck, left = (i: number) => P.getX(i) < 0;
+    const none = keep((a, b, c) => low(a) || low(b) || low(c)), open = keep((a, b, c) => left(a) === left(b) && left(b) === left(c) || Math.min(P.getY(a), P.getY(b), P.getY(c)) < waist);
+    const m = once('divided', () => { const k = new MeshBasicNodeMaterial({ color: 0x030101, side: DoubleSide }), x = clock.mul(A.z.abs()).add(A.x).mod(110).sub(55).mul(A.z.sign()); k.positionNode = spin(film.stand(B.x, B.y, clock.div(B.z).add(A.w)).p, A.z.sign().mul(-Math.PI / 2)).add(vec3(x, 0, A.y)); return k; });
+    for (const [ix, at, n] of [[none, P, 26], [open, split, 30]] as const) {
+      const body = new BufferGeometry(); body.setIndex(ix); body.setAttribute('position', at); for (const k of ['normal', 'skinIndex', 'skinWeight']) body.setAttribute(k, src.getAttribute(k)); const a: number[][] = [], b: number[][] = [];
+      for (let i = 0; i < n; i++) { const c = i % clips.length, [row, count] = film.rows[c]!; a.push([rand() * 110, (rand() - 0.5) * 27, paceOf(clips[c]!) * (rand() < 0.25 ? -1 : 1), rand()]); b.push([row, count, film.seconds[c]!, 0]); } g.add(crowd(body, m, a, b, [0, 1, 0], 62));
+    }
+  }
   const glow = vapour('redfloor', 0x8a1a08, 112, 30, 0.85, { glow: true, scale: 0.1 }); glow.position.y = 0.1; g.add(glow); const hi = vapour('redhaze', 0x3a0a05, 112, 30, 0.6, { glow: true, scale: 0.07 }); hi.position.y = 4; g.add(hi); return g;
 }
 /** A great cask that lost its middle stave (28.22). */
@@ -93,24 +103,42 @@ export function sick(rand: () => number): Object3D {
   for (let i = 0; i < 30; i++) lone[i % 2].push([rand() < 0.5 ? -32 - rand() * 14 : 20 + rand() * 16, 0, (rand() < 0.5 ? -1 : 1) * (10.5 + rand() * 3), 0.95 + rand() * 0.2]);
   lay('lone0', () => one(bent, 0), lone[0]); lay('lone1', () => one(flat, 2), lone[1]); return g;
 }
-const coinLit = () => once('coin-lit', () => { const k = new MeshStandardNodeMaterial({ side: DoubleSide, vertexColors: true, roughness: 0.6 }); k.emissiveNode = attribute('color', 'vec3').mul(vec3(1, 0.72, 0.34)).mul(smoothstep(1.5, 0, geo.y)).mul(0.3); return k; });
-/** Sinon of Troy, propped on one arm, who "from acute fever" smokes "like unto a wet hand in winter" (30.92-99). */
+/** Skin of the fevered, lit from below by the false gold they lie among. */
+const fevered = (him: Posed, key: string, tint: N, rough: number) => once(key, () => him.look(vec3(1, 0.72, 0.34).mul(smoothstep(1.4, 0, positionWorld.y.sub(ditch(10).floor))).mul(0.34).add(0.05), tint, rough));
+/** Sinon of Troy, propped on one arm, who "from acute fever" smokes "like unto a wet hand in winter" (30.92-99). His feet point to -Z. */
 export function sinon(): Object3D {
-  const l: Lump[] = [...along([0, 0.2, 0.1], [0.08, 0.6, 0.34], 0.17, 0.2), [0.12, 0.98, 0.3, 0.14], ...along([-0.1, 0.18, 0], [-0.24, 0.42, -0.4], 0.1, 0.08), ...along([-0.24, 0.42, -0.4], [-0.22, 0.08, -0.74], 0.08, 0.07), ...along([0.1, 0.15, 0], [0.22, 0.07, -0.94], 0.1, 0.07)];
-  const g = new Group(); g.add(solid(join([shroud(l, 2.6, 54, 0x6f6c58, 3.4, 2), hand(-0.6, 0.05, 0.25, 0.9, 1.2)]), coinLit()));
-  const reek = new Mesh(new LatheGeometry([[0.34, 0], [0.42, 0.4], [0.5, 1], [0.66, 1.8], [0.9, 2.8]].map(([r, y]) => new Vector2(r, y)), 20, 0), once('reek', () => { const k = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide }), h = geo.y.div(2.8), n = mx_noise_float(vec3(geo.x.mul(2.4), geo.y.mul(1.3).sub(clock.mul(0.55)), geo.z.mul(2.4))); k.positionNode = lick(geo, h, num(4), num(0.3)); k.colorNode = vec3(0.34, 0.35, 0.31); k.opacityNode = n.mul(0.6).add(0.35).clamp(0, 1).mul(smoothstep(1, 0.25, h)).mul(smoothstep(0, 0.15, h)).mul(normalView.z.abs().pow(2)).mul(0.6); return k; })); reek.position.set(0.05, 0.35, 0.15); reek.renderOrder = 3; g.add(reek); return g;
+  const g = new Group();
+  if (ready('shade')) {
+    const him = new Posed(); him.aim('Hips', 'Spine1', 0.12, 0.62, 0.78).put('Hips', 0, 0.13, 0).aim('Spine2', 'Chest', 0.16, 0.7, 0.7).aim('Chest', 'Neck1', 0.1, 0.8, 0.55).aim('Neck1', 'Neck2', -0.1, 0.9, -0.1).aim('Neck2', 'Head', -0.2, 0.9, -0.35).spin('Head', 0, 1, 0, 0.5);
+    for (const S of ['Left', 'Right'] as const) { const X = Math.sign(him.at(`${S}Arm`).x) || 1, near = X > 0;
+      if (near) him.reach(`${S}Arm`, `${S}ForeArm`, `${S}Hand`, new Vector3(0.36, 0.07, 0.72), new Vector3(0.6, 0, 1)); else him.reach(`${S}Arm`, `${S}ForeArm`, `${S}Hand`, new Vector3(-0.24, 0.52, -0.36), new Vector3(-1, 0.1, 0));
+      him.reach(`${S}Leg`, `${S}Shin`, `${S}Foot`, near ? new Vector3(0.24, 0.1, -0.84) : new Vector3(-0.2, 0.1, -0.52), new Vector3(X * 0.35, 1, -0.2)).aim(`${S}Foot`, `${S}ToeBase`, X * 0.3, near ? 0.5 : 0.05, -0.8); }
+    g.add(solid(him.bake(), fevered(him, 'sinon-skin', vec3(1.15, 0.95, 0.85), 0.34)));
+  }
+  // The steam of him: soft, torn, and gone before it is above a man's head.
+  const reek = new Sprite(once('reek', () => { const k = new SpriteNodeMaterial({ transparent: true, depthWrite: false }) as N, u = uv(), y = u.y, x = u.x.sub(0.5).add(sin(y.mul(5).sub(clock.mul(0.8))).mul(0.07).mul(y)).div(y.mul(0.24).add(0.13)), n = mx_noise_float(vec3(u.x.mul(5), y.mul(4).sub(clock.mul(0.5)), clock.mul(0.13))).mul(0.6).add(mx_noise_float(vec3(u.x.mul(12), y.mul(9).sub(clock.mul(0.9)), 3)).mul(0.35)).add(0.42).clamp(0, 1); k.colorNode = vec3(0.36, 0.37, 0.33); k.opacityNode = n.mul(n).mul(x.mul(x).mul(-1.6).exp()).mul(smoothstep(1, 0.3, y)).mul(smoothstep(0, 0.22, y)).mul(0.62); return k; }));
+  reek.scale.set(2, 2.6, 1); reek.position.set(0.04, 1.6, 0.2); reek.renderOrder = 2; g.add(reek); return g;
 }
-/** Master Adam, "made in fashion of a lute" (30.49-54): seated, unable to stir, all under cloth. */
+/** Master Adam, "made in fashion of a lute, if he had only had the groin cut off" (30.49-51): set down against a rock, unable to stir, the dropsy in his belly "so hard" that it sounds like a drum (30.102-103). His feet point to -Z. */
 export function adam(): Object3D {
-  // Narrow above, vast below: the outline of a lute stood on its end, all under one sheet.
-  const l: Lump[] = [[0.02, 1.36, 0.34, 0.15], ...along([0, 1.1, 0.3], [0, 0.9, 0.24], 0.12, 0.24), [0, 0.6, -0.1, 0.6], [-0.2, 0.42, -0.1, 0.52], [0.2, 0.42, -0.1, 0.52], ...along([-0.35, 0.16, -0.5], [-0.46, 0.08, -1], 0.12, 0.08), ...along([0.35, 0.16, -0.5], [0.4, 0.08, -1.04], 0.12, 0.08)];
-  const rock = join([box(1.7, 1.1, 0.7, 0.1, 0.42, 1, 0x3a3732, [0.22, 0.2, 0.08]), box(0.9, 0.7, 0.8, -0.8, 0.22, 0.85, 0x322f2b, [0.1, -0.5, 0.2])]);
-  return solid(join([shroud(l, 3.2, 64, 0x857a58, 3.2, 1), hand(0.98, 0.06, -0.5, 0.5, 1.35), rock]), coinLit());
+  const g = new Group(), crag = (r: number, x: number, y: number, z: number, sx: number, sy: number, sz: number, hex: number, k: number) => { const o = tint(new IcosahedronGeometry(r, 9), hex), p = o.attributes.position, c = o.attributes.color, v = new Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const a = worn3(v.x * 1.9 + k, v.y * 1.9, v.z * 1.9), b = worn3(v.x * 6 + k, v.y * 6, v.z * 6), f = Math.round((a + b * 0.2) * 7) / 7; v.multiplyScalar(0.72 + f * 0.3 + a * 0.16 + b * 0.08); p.setXYZ(i, v.x * sx, v.y * sy, v.z * sz); const d = 0.55 + a * 0.5 + b * 0.35; c.setXYZ(i, c.getX(i) * d, c.getY(i) * d, c.getZ(i) * d); } o.computeVertexNormals(); return o.translate(x, y, z); };
+  g.add(solid(join([crag(1, 0.1, 0.3, 1.42, 1.15, 0.95, 0.72, 0x4a4640, 1), crag(0.7, -1.05, 0.1, 1.15, 0.9, 0.85, 0.9, 0x403c37, 7)]), once('adam-rock', () => { const k = overlay(new MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.95 }), 'rock', { size: 2.2 }); k.emissiveNode = attribute('color', 'vec3').mul(vec3(1, 0.7, 0.3)).mul(smoothstep(1.1, 0, geo.y)).mul(smoothstep(1.4, 0.5, geo.z)).mul(0.22); return k; })));
+  if (ready('shade')) {
+    const him = new Posed(); him.aim('Hips', 'Spine1', 0, 0.8, 0.6).put('Hips', 0, 0.15, 0.2).aim('Spine2', 'Chest', 0, 0.85, 0.5).aim('Chest', 'Neck1', 0, 0.95, 0.3).aim('Neck1', 'Neck2', 0.22, 0.8, -0.3).aim('Neck2', 'Head', 0.4, 0.75, -0.4).spin('Head', 1, 0, 0, -0.45).spin('Head', 0, 1, 0, -0.35);
+    for (const S of ['Left', 'Right'] as const) { const X = Math.sign(him.at(`${S}Arm`).x) || 1;
+      if (X > 0) him.reach(`${S}Arm`, `${S}ForeArm`, `${S}Hand`, new Vector3(0.66, 0.07, 0.12), new Vector3(1, 0, 0.8)); else him.reach(`${S}Arm`, `${S}ForeArm`, `${S}Hand`, new Vector3(-0.33, 0.6, -0.12), new Vector3(-1, 0.1, 0.3)).aim(`${S}Hand`, `${S}Middle1`, 0.75, 0.05, -0.65);
+      him.reach(`${S}Leg`, `${S}Shin`, `${S}Foot`, new Vector3(X * 0.6, 0.1, -0.62), new Vector3(X * 0.8, 1, 0)).aim(`${S}Foot`, `${S}ToeBase`, X * 0.5, 0.6, -0.6); }
+    // The water in him: all of it before the spine, between the ribs and the groin, and the skin drawn round over it as over a drum.
+    const low = him.at('Hips'), top = him.at('Chest'), up = top.clone().sub(low).normalize(), tall = top.distanceTo(low), out = new Vector3(0, up.z, -up.y).normalize(); if (out.z > 0) out.negate();
+    const heart = low.clone().addScaledVector(up, tall * 0.4).addScaledVector(out, 0.13), R = 0.33, d = new Vector3();
+    g.add(solid(him.bake(p => { d.copy(p).sub(low); const h = d.dot(up) / tall, f = d.dot(out), x = d.x; if (h < -0.22 || h > 1.25 || Math.abs(x) > 0.3) return; const s = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, k = s(-0.22, 0.2, h) * s(1.25, 0.4, h) * s(-0.09, 0.05, f) * s(0.3, 0.12, Math.abs(x)); d.copy(p).sub(heart).addScaledVector(out, 0.1); const n = d.length() || 1; d.divideScalar(n); p.lerp(d.multiplyScalar(R).add(heart), k * 0.95); }), fevered(him, 'adam-skin', vec3(1.35, 1.2, 0.85), 0.42)));
+  }
+  return g;
 }
 /** Florins with "three carats of impurity" (30.90). Bright, and worth nothing. */
 export function coins(rand: () => number): Object3D {
-  const g = once('coin', () => new CylinderGeometry(0.075, 0.075, 0.014, 10)), m = new InstancedMesh(g, once('florin', () => { const k = new MeshStandardNodeMaterial({ color: 0xc79a35, roughness: 0.3, metalness: 0.4 }), id = positionWorld.xz.mul(6), f = floor(id); k.emissiveNode = vec3(1, 0.7, 0.24).mul(sin(clock.mul(1.3).add(f.x.mul(12.9)).add(f.y.mul(78.2))).max(0).pow(14).mul(1.8).add(0.1)); return k; }), 240), q = new Quaternion(), e = new Euler(), M = new Matrix4(), one = new Vector3(1, 1, 1);
-  for (let i = 0; i < 240; i++) { const r = Math.pow(rand(), 1.6) * 2.4, a = rand() * 6.283; q.setFromEuler(e.set((rand() - 0.5) * 0.9, 0, (rand() - 0.5) * 0.9)); m.setMatrixAt(i, M.compose(new Vector3(Math.cos(a) * r, 0.03 + Math.max(0, 0.34 - r * 0.3) * rand(), Math.sin(a) * r), q, one)); } m.computeBoundingSphere(); return m;
+  const g = once('coin', () => new CylinderGeometry(0.042, 0.042, 0.007, 14)), m = new InstancedMesh(g, once('florin', () => { const k = new MeshStandardNodeMaterial({ color: 0xc79a35, roughness: 0.3, metalness: 0.4 }), id = positionWorld.xz.mul(6), f = floor(id); k.emissiveNode = vec3(1, 0.7, 0.24).mul(sin(clock.mul(1.3).add(f.x.mul(12.9)).add(f.y.mul(78.2))).max(0).pow(14).mul(1.8).add(0.1)); return k; }), 560), q = new Quaternion(), e = new Euler(), M = new Matrix4(), one = new Vector3(1, 1, 1);
+  for (let i = 0; i < 560; i++) { const r = Math.pow(rand(), 1.6) * 2.4, a = rand() * 6.283; q.setFromEuler(e.set((rand() - 0.5) * 0.9, 0, (rand() - 0.5) * 0.9)); m.setMatrixAt(i, M.compose(new Vector3(Math.cos(a) * r, 0.03 + Math.max(0, 0.34 - r * 0.3) * rand(), Math.sin(a) * r), q, one)); } m.computeBoundingSphere(); return m;
 }
 /** A way out that is only a picture of one: gilt arch, warm light, painted stair. Faces +Z, set against the bank. */
 export function gate(): Object3D {

@@ -93,15 +93,15 @@ const guido: Shot[] = cutIn([
 
 const ax = -286 + SHIFT[10], ay = ditch(10).floor, az = -414;
 const shame: Shot[] = cutIn([
-  { dur: 7, from: v(ax + 4.9, ay + 1.5, az + 2.7), to: v(ax + 4.4, ay + 1.4, az + 2.1), look: v(ax + 0.2, ay + 0.8, az - 0.4), fov: 38, film: { focus: v(ax + 0.2, ay + 0.8, az - 0.4) }, line: q('adam', 30, 60, 63, 'Behold, and be attentive unto the misery of Master Adam; I had while living much of what I wished, and now, alas! a drop of water crave.'), cast: [{ who: D, p: v(ax + 2.4, ay, az + 1.6), yaw: 0.95 }] },
+  { dur: 7, from: v(ax + 4.9, ay + 1.5, az + 2.7), to: v(ax + 4.4, ay + 1.4, az + 2.1), look: v(ax + 0.2, ay + 0.8, az - 0.4), fov: 38, film: { focus: v(ax + 0.2, ay + 0.8, az - 0.4) }, line: q('adam', 30, 60, 63, 'Behold, and be attentive unto the misery of Master Adam; I had while living much of what I wished, and now, alas! a drop of water crave.'), cast: [{ who: D, p: v(ax + 1.9, ay, az + 2.3), yaw: 0.6 }] },
   { dur: 7, from: v(ax + 2.2, ay + 1, az - 3), to: v(ax + 1.7, ay + 1.3, az - 2.4), look: v(ax, ay + 1, az - 0.3), fov: 36, film: { focus: v(ax, ay + 1, az - 0.3) }, line: q('adam', 30, 64, 67, 'The rivulets, that from the verdant hills of Cassentin descend down into Arno, making their channels to be cold and moist, ever before me stand') },
-  { dur: 5, from: v(ax + 4.7, ay + 1.85, az + 1.7), to: v(ax + 4.4, ay + 1.8, az + 1.5), look: v(ax + 0.2, ay + 0.75, az - 0.5), fov: 38, line: q('adam', 30, 118, 118, 'Remember, perjurer, about the horse'), cast: [{ who: D, p: v(ax + 2.4, ay, az + 1.6), yaw: 0.95 }] },
-  { dur: 5, from: v(ax + 5, ay + 1.3, az - 2), look: v(ax + 0.4, ay + 1, az - 0.4), fov: 36, line: q('sinon', 30, 121, 122, 'Rueful to thee the thirst be wherewith cracks thy tongue'), cast: [{ who: D, p: v(ax + 2.4, ay, az + 1.6), yaw: 0.95 }] },
+  { dur: 5, from: v(ax + 4.7, ay + 1.85, az + 1.7), to: v(ax + 4.4, ay + 1.8, az + 1.5), look: v(ax + 0.2, ay + 0.75, az - 0.5), fov: 38, line: q('adam', 30, 118, 118, 'Remember, perjurer, about the horse'), cast: [{ who: D, p: v(ax + 1.9, ay, az + 2.3), yaw: 0.6 }] },
+  { dur: 5, from: v(ax + 5, ay + 1.3, az - 2), look: v(ax + 0.4, ay + 1, az - 0.4), fov: 36, line: q('sinon', 30, 121, 122, 'Rueful to thee the thirst be wherewith cracks thy tongue'), cast: [{ who: D, p: v(ax + 1.9, ay, az + 2.3), yaw: 0.6 }] },
   { dur: 5, from: v(ax + 0.8, ay + 1.5, az + 1), look: v(ax + 5, ay + 1.7, az + 3.4), fov: 36, line: q(V, 30, 131, 132, 'Now just look, for little wants it that I quarrel with thee.'), cast: [{ who: D, p: v(ax + 2.8, ay, az + 2.6), yaw: S + 0.9, pose: 'weep' }, { who: V, p: v(ax + 5, ay, az + 3.6), yaw: 0.9 }] },
   { dur: 6, from: v(ax + 2.2, ay + 1.9, az + 9), to: v(ax + 2.4, ay + 2.4, az + 11), look: v(ax + 2.4, ay + 1.2, az + 1.5), fov: 38, line: q(V, 30, 148, 148, 'For a base wish it is to wish to hear it.'), cast: [{ who: D, p: v(ax + 2.8, ay, az + 2.6), yaw: S + 0.9, pose: 'weep' }, { who: V, p: v(ax + 5, ay, az + 3.6), yaw: 0.9 }] },
 ], {
-    0: { own: { dur: 6 }, then: [at('dante', v(ax + 2.4, ay, az + 1.6), v(ax, ay + 1.35, az - 0.4), -28, 3.6), { dur: 5, from: v(ax + 2.9, ay + 0.8, az - 2.4), to: v(ax + 2.4, ay + 0.9, az - 2), look: v(ax, ay + 0.9, az - 0.3), fov: 34 }] },
-    1: { own: { dur: 7 }, then: [at('dante', v(ax + 2.4, ay, az + 1.6), v(ax, ay + 1.35, az - 0.4), 28, 3.6, { h: 0.36 })] },
+    0: { own: { dur: 6 }, then: [at('dante', v(ax + 1.9, ay, az + 2.3), v(ax, ay + 1.35, az - 0.4), -28, 3.6), { dur: 5, from: v(ax + 2.9, ay + 0.8, az - 2.4), to: v(ax + 2.4, ay + 0.9, az - 2), look: v(ax, ay + 0.9, az - 0.3), fov: 34 }] },
+    1: { own: { dur: 7 }, then: [at('dante', v(ax + 1.9, ay, az + 2.3), v(ax, ay + 1.35, az - 0.4), 28, 3.6, { h: 0.36 })] },
     4: { first: [at('virgil', v(ax + 5, ay, az + 3.6), brow(v(ax + 2.8, ay, az + 2.6)), 30, 3)], own: { dur: 2.6 } },
     5: { first: [at('virgil', v(ax + 5, ay, az + 3.6), brow(v(ax + 2.8, ay, az + 2.6)), -28, 3, { h: 0.36, push: 0.14 })], own: { dur: 3 } },
   });

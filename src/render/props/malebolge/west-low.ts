@@ -1,10 +1,11 @@
-import { CatmullRomCurve3, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion, SphereGeometry, TorusGeometry, TubeGeometry, Vector3, type Object3D } from 'three/webgpu';
+import { CatmullRomCurve3, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, SphereGeometry, TorusGeometry, TubeGeometry, Vector3, type Object3D } from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
 import { A, B, clock, cloak, crowd, flameLook, geo, join, lick, matte, num, once, pool, poolLook, shade, spin, spunNormal, teardrop, tint, vapour, type N } from './west-kit.ts';
 import type { Tick } from '../types.ts';
+import { boundRun, Posed } from './figures.ts';
 import { mourner } from '../../assets/throng.ts';
-import { makeRig, ready } from '../../assets/index.ts';
+import { ready } from '../../assets/index.ts';
 import { mx_noise_float } from '../../noise.ts';
 const { Fn, normalGeometry, normalLocal, texture, uniform, uv, atan, attribute, cameraPosition, cos, float, floor, fract, mix, normalWorld, positionWorld, select, sin, smoothstep, vec3 } = TSL as N;
 
@@ -37,20 +38,14 @@ export function staked(): Object3D {
   const g = new Group(), wood = join([[-0.8, -0.5, 0.2], [0.8, -0.5, -0.16], [0.01, 0.93, 0.1]].flatMap(([x, z, lean], i) => [tint(new CylinderGeometry(0.034, 0.022, 0.4, 7, 3).rotateZ(lean).rotateY(i * 2.1).translate(x, 0.14, z), 0x2a2320), tint(new TorusGeometry(0.036, 0.011, 5, 9).rotateX(Math.PI / 2).rotateZ(lean).rotateY(i * 2.1).translate(x + Math.cos(i * 2.1) * -lean * 0.18, 0.32, z), 0x4a4038)]));
   const stakes = new Mesh(wood, matte()); stakes.castShadow = true; g.add(stakes);
   if (ready('shade')) {
-    const rig = makeRig('shade'), r = rig.root, to = new Vector3(), from = new Vector3(), a = new Quaternion(), b = new Quaternion(), turn = new Quaternion(); r.rotation.set(-Math.PI / 2, Math.PI, 0, 'XYZ'); r.updateMatrixWorld(true);
-    { const h = rig.bone('Hips').getWorldPosition(from).y, z = rig.bone('LeftArm').getWorldPosition(to).z; r.position.set(0, 0.12 - h, -0.4 - z); r.updateMatrixWorld(true); }
-    const aim = (bone: string, child: string, x: number, y: number, z: number, roll = 0) => {
-      const o = rig.bone(bone); o.updateWorldMatrix(true, true); o.getWorldPosition(from); rig.bone(child).getWorldPosition(to); to.sub(from).normalize(); const way = new Vector3(x, y, z).normalize(); turn.setFromUnitVectors(to, way).premultiply(new Quaternion().setFromAxisAngle(way, roll)); o.getWorldQuaternion(a); o.parent!.getWorldQuaternion(b); o.quaternion.copy(b.invert().multiply(turn).multiply(a)); o.updateWorldMatrix(false, true);
-    };
+    const him = new Posed(), r = him.rig.root; r.rotation.set(-Math.PI / 2, Math.PI, 0, 'XYZ'); r.updateMatrixWorld(true); him.put('Hips', 0, 0.12, him.at('Hips').z - 0.4 - him.at('LeftArm').z);
     // He writhes on the ground (23.112): the back lifts off it, and one knee.
-    aim('Spine1', 'Spine2', 0.1, 0.22, -1); aim('Chest', 'Neck1', -0.06, -0.12, -1); aim('Neck1', 'Neck2', 0.12, 0.05, -1); aim('Neck2', 'Head', 0.25, 0.1, -1);
-    { const h = rig.bone('Head'), axis = new Vector3(0, 0, -1); h.getWorldQuaternion(a); h.parent!.getWorldQuaternion(b); h.quaternion.copy(b.invert().multiply(new Quaternion().setFromAxisAngle(axis, 1.05)).multiply(a)); }
+    him.aim('Spine1', 'Spine2', 0.1, 0.22, -1).aim('Chest', 'Neck1', -0.06, -0.12, -1).aim('Neck1', 'Neck2', 0.12, 0.05, -1).aim('Neck2', 'Head', 0.25, 0.1, -1).spin('Head', 0, 0, -1, 1.05);
     for (const S of ['Left', 'Right'] as const) {
-      const X = Math.sign(rig.bone(`${S}Arm`).getWorldPosition(from).x) || 1, stake = new Vector3(X * 0.8, 0.1, -0.5), at = (n: string) => rig.bone(n).getWorldPosition(new Vector3()), long = (n: string, m: string) => at(n).distanceTo(at(m));
-      const reach = (up: string, low: string, end: string, goal: Vector3, pole: Vector3) => { const o = at(up), l1 = long(up, low), l2 = long(low, end), d = goal.clone().sub(o), L = Math.min(d.length(), (l1 + l2) * 0.995), along = (l1 * l1 - l2 * l2 + L * L) / (2 * L), out = Math.sqrt(Math.max(0, l1 * l1 - along * along)); d.normalize(); const p = pole.clone().addScaledVector(d, -pole.dot(d)).normalize(), k = d.clone().multiplyScalar(along).addScaledVector(p, out); aim(up, low, k.x, k.y, k.z); const e = goal.clone().sub(at(low)); aim(low, end, e.x, e.y, e.z); };
-      reach(`${S}Arm`, `${S}ForeArm`, `${S}Hand`, stake, new Vector3(0, 0.2, 1)); reach(`${S}Leg`, `${S}Shin`, `${S}Foot`, new Vector3(X * 0.035, X > 0 ? 0.13 : 0.2, 0.86), new Vector3(X * 0.5, 1, 0)); aim(`${S}Foot`, `${S}ToeBase`, -X * 0.25, 0.75, 0.6);
+      const X = Math.sign(him.at(`${S}Arm`).x) || 1;
+      him.reach(`${S}Arm`, `${S}ForeArm`, `${S}Hand`, new Vector3(X * 0.8, 0.1, -0.5), new Vector3(0, 0.2, 1)).reach(`${S}Leg`, `${S}Shin`, `${S}Foot`, new Vector3(X * 0.035, X > 0 ? 0.13 : 0.2, 0.86), new Vector3(X * 0.5, 1, 0)).aim(`${S}Foot`, `${S}ToeBase`, -X * 0.25, 0.75, 0.6);
     }
-    r.updateMatrixWorld(true); r.traverse(o => { if ((o as Mesh).isMesh) { (o as Mesh).material = once('staked-skin', () => { const k = ((o as Mesh).material as MeshStandardNodeMaterial).clone(), n = normalWorld; k.emissiveNode = (k.map ? texture(k.map, uv()).rgb : vec3(0.3)).mul(vec3(1, 0.66, 0.28)).mul(n.y.max(0).mul(0.9).add(n.x.abs().mul(0.5)).add(0.12)); return k; }); o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } }); g.add(r);
+    const n = normalWorld, body = new Mesh(him.bake(), him.look(vec3(1, 0.66, 0.28).mul(n.y.max(0).mul(0.9).add(n.x.abs().mul(0.5)).add(0.12)))); body.castShadow = body.receiveShadow = true; g.add(body);
   }
   // The light off so much gilding pools where every one of them must step.
   const p = pool(0xffa02c, 6.5, 0.27); p.position.y = 0.05; g.add(p); return g;
@@ -84,23 +79,31 @@ export function coil(): Object3D {
   };
   const m = new Mesh(once('coil', () => join([mk(0.75, 2.4, 0.8, 0.1, 1), mk(0.55, 1.7, 0.45, 0.075, 4).translate(0.35, 0.05, 0.3)])), matte()); m.castShadow = true; return m;
 }
+/** A man standing with his arms flung up, one knee giving. */
+const wrung = () => once('wrung', () => { const h = new Posed('shade-far'); h.aim('Spine2', 'Chest', 0, 1, 0.22).aim('Neck1', 'Neck2', 0, 0.8, 0.45).aim('Neck2', 'Head', 0.1, 0.8, 0.5); for (const S of ['Left', 'Right'] as const) { const o = h.at(`${S}Arm`), l = h.at(`${S}Leg`), X = Math.sign(o.x) || 1; h.reach(`${S}Arm`, `${S}ForeArm`, `${S}Hand`, new Vector3(X * 0.26, o.y + 0.42, X > 0 ? -0.12 : 0.05), new Vector3(X, 0, 0.3)).reach(`${S}Leg`, `${S}Shin`, `${S}Foot`, new Vector3(X * 0.16, h.at(`${S}Foot`).y, X > 0 ? 0.2 : -0.12), new Vector3(l.x * 0.5, 0, -1)); } return h.bake(); });
 /** The one who burns to ash and draws together again (24.97-105). A ten second round, or wherever `when` says he is in it: whole to 0.42, ash from 0.6 to 0.72, whole again at 0.9. */
 export function phoenix(rand: () => number, when: N = fract(clock.div(10)), key = ''): Object3D {
-  const g = new Group(), src = shade({ hip: [0, 0.95, 0], chest: [0, 1.32, 0.03], neck: [0, 1.52, 0], head: [0.02, 1.7, 0.03], arms: [[[-0.2, 1.42, 0], [-0.34, 1.62, -0.05], [-0.2, 1.88, -0.08]], [[0.2, 1.42, 0], [0.4, 1.55, 0], [0.3, 1.84, -0.1]]], legs: [[[-0.1, 0.92, 0], [-0.14, 0.5, -0.08], [-0.16, 0.03, 0.05]], [[0.1, 0.92, 0], [0.18, 0.5, 0.02], [0.22, 0.03, 0.16]]] });
+  const g = new Group(), src = ready('shade-far') ? wrung() : shade({ hip: [0, 0.95, 0], chest: [0, 1.32, 0.03], neck: [0, 1.52, 0], head: [0.02, 1.7, 0.03], arms: [[[-0.2, 1.42, 0], [-0.34, 1.62, -0.05], [-0.2, 1.88, -0.08]], [[0.2, 1.42, 0], [0.4, 1.55, 0], [0.3, 1.84, -0.1]]], legs: [[[-0.1, 0.92, 0], [-0.14, 0.5, -0.08], [-0.16, 0.03, 0.05]], [[0.1, 0.92, 0], [0.18, 0.5, 0.02], [0.22, 0.03, 0.16]]] });
   const sm = new MeshSurfaceSampler(new Mesh(src)) as N; sm.setRandomGenerator?.(rand); sm.build(); const p = new Vector3(), a: number[][] = [], b: number[][] = [];
-  for (let i = 0; i < 1100; i++) { sm.sample(p); const r = 0.75 * Math.sqrt(rand()), t = rand() * 6.283; a.push([p.x, p.y, p.z, rand()]); b.push([Math.cos(t) * r, 0.02 + (0.75 - r) * 0.42 * rand(), Math.sin(t) * r, rand() * 6.28]); }
+  for (let i = 0; i < 3600; i++) { sm.sample(p); const r = 0.75 * Math.sqrt(rand()), t = rand() * 6.283; a.push([p.x, p.y, p.z, rand()]); b.push([Math.cos(t) * r, 0.02 + (0.75 - r) * 0.42 * rand(), Math.sin(t) * r, rand() * 6.28]); }
+  // The man himself, eaten from the head down by a glowing edge, and closing again the same way. The grains are what he turns into.
+  if (ready('shade-far')) {
+    const skin = once('ash-man' + key, () => { const c = when, k = new Posed('shade-far').look(0.05), grit = mx_noise_float(geo.mul(9)).mul(0.5).add(mx_noise_float(geo.mul(34)).mul(0.25)).add(0.5).clamp(0, 1), gone = c.sub(0.42).div(0.12).mul(1.5).sub(float(1.9).sub(geo.y).mul(0.4)), back = c.sub(0.76).div(0.13).mul(1.5).sub(geo.y.mul(0.4)), eaten = select(c.lessThan(0.7), gone, back.oneMinus()).toVarying(), edge = smoothstep(0.22, 0, grit.sub(eaten)), heat = smoothstep(0.24, 0.42, c).mul(smoothstep(0.66, 0.6, c)); k.maskNode = grit.greaterThan(eaten); k.side = DoubleSide; k.emissiveNode = vec3(1, 0.34, 0.06).mul(edge.mul(3).add(heat.mul(smoothstep(0.5, 0.8, grit)).mul(1.6))).add(vec3(0.02)); return k; });
+    const man = new Mesh(src, skin); man.castShadow = true; g.add(man);
+  }
   const m = once('ash' + key, () => {
     const k = new MeshStandardNodeMaterial({ roughness: 1 }), c = when;
     const fall = smoothstep(0.42, 0.52, c.sub(A.y.mul(0.05)).sub(A.w.mul(0.05)).add(0.05)), rise = smoothstep(0.72, 0.9, c.sub(A.w.mul(0.06))), down = fall.mul(rise.oneMinus()), air = down.mul(down.oneMinus()).mul(4);
     const drift = vec3(sin(B.w.add(clock)).mul(0.35), A.w.mul(0.5), cos(B.w.mul(2).add(clock)).mul(0.35)).mul(air), burn = smoothstep(0.26, 0.42, c.add(A.w.mul(0.04))).mul(smoothstep(0.66, 0.5, c)).add(air.mul(0.8));
-    k.positionNode = spin(geo.mul(down.mul(0.3).add(0.85).mul(key ? 0.6 : 1)), B.w).add(mix(A.xyz, B.xyz, down)).add(drift);
+    k.positionNode = spin(geo.mul(smoothstep(0, 0.12, down).mul(A.w.mul(0.8).add(0.5))), B.w).add(mix(A.xyz, B.xyz, down)).add(drift);
     k.colorNode = mix(vec3(0.3, 0.25, 0.22), vec3(0.1, 0.095, 0.1), down); k.emissiveNode = vec3(1, 0.34, 0.06).mul(burn.mul(A.w.mul(1.6).add(0.5))); return k;
   });
-  g.add(crowd(new IcosahedronGeometry(0.036, 0), m, a, b, [0, 1, 0], 2.5));
+  g.add(crowd(new IcosahedronGeometry(0.017, 0), m, a, b, [0, 1, 0], 2.5));
   g.add(new Mesh(once('ash-tear', () => teardrop(0.6, 2.4, 14)), once('ash-fire' + key, () => { const k = new MeshBasicNodeMaterial(), h = geo.y.div(2.4), c = when; flameLook(k, h, num(0), 0.45); k.positionNode = lick(geo.mul(smoothstep(0.28, 0.4, c).mul(smoothstep(0.58, 0.5, c))), h, num(0), num(0.16)); return k; }))); return g;
 }
 /** Those who run with hands bound behind them (24.92-96). A = [start, lane, direction, gait]. */
 export function runners(rand: () => number): Object3D {
+  if (ready('shade-far') && ready('shade')) return boundRun(Array.from({ length: 16 }, () => [rand() * 84, (rand() - 0.5) * 24, rand() < 0.5 ? 1 : -1, rand()]), 84, 2.6);
   const body = shade({ hip: [0, 0.92, 0], chest: [0, 1.28, -0.16], neck: [0, 1.46, -0.24], head: [0, 1.6, -0.3], arms: [[[-0.19, 1.36, -0.16], [-0.27, 1.12, 0.12], [-0.05, 0.98, 0.2]], [[0.19, 1.36, -0.16], [0.27, 1.12, 0.12], [0.05, 0.98, 0.2]]], legs: [[[-0.1, 0.9, 0], [-0.12, 0.52, -0.1], [-0.12, 0.06, 0]], [[0.1, 0.9, 0], [0.12, 0.52, -0.1], [0.12, 0.06, 0]]] }, 0x6d625a);
   const bind = tint(new TorusGeometry(0.21, 0.045, 6, 16).rotateX(1.3).translate(0, 1.02, 0.02), 0x2c3a24), a: number[][] = []; for (let i = 0; i < 16; i++) a.push([rand() * 84, (rand() - 0.5) * 24, rand() < 0.5 ? 1 : -1, rand() * 6.28]);
   return crowd(join([body, bind]), once('runner', () => { const k = new MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.9 }), x = clock.mul(2.6).add(A.x).mod(84).sub(42), s = sin(clock.mul(7).add(A.w)), low = smoothstep(0.95, 0.1, geo.y), q = vec3(geo.x, geo.y.add(s.abs().mul(0.07)), geo.z.add(select(geo.x.greaterThan(0), s, s.negate()).mul(low).mul(0.5))), yaw = A.z.mul(-Math.PI / 2); k.positionNode = spin(q, yaw).add(vec3(x.mul(A.z), 0, A.y)); k.normalNode = spunNormal(yaw); return k; }), a, null, [0, 0, 0], 48);
