@@ -11,7 +11,8 @@ import { readScan } from '../skins/scans.ts';
 const SETS: Record<string, string[]> = { lust: ['float-a', 'float-b', 'menhir-a', 'menhir-b', 'menhir-c', 'menhir-d', 'brazier', 'arch', 'buttress', 'corner', 'wall', 'tooth-a', 'tooth-b'], violence: ['cliff-a', 'cliff-b', 'foot', 'nest'], avarice: ['weight'], heresy: ['tomb', 'lid', 'lid-cracked'],
   /* A name with a stroke in it is another circle's stone, fetched from where that circle keeps it. */ styx: ['boat', 'mooring', 'mud', 'block', 'spikes', 'malebolge/pier1', 'malebolge/pier2', 'malebolge/masonry1', 'malebolge/masonry2', 'malebolge/galley'],
   gate: ['relief-a', 'relief-b', 'relief-c', 'frieze-a', 'frieze-b', 'atlas-a', 'atlas-b', 'shade-a', 'shade-b', 'mourner-a', 'mourner-b', 'lust/pieces/tooth-a', 'lust/pieces/tooth-b'],
-  gluttony: ['kennel', 'heap-a', 'heap-b', 'bones', 'dead-a', 'dead-b', 'dead-c', 'dead-d', 'dead-e'] };
+  gluttony: ['kennel', 'heap-a', 'heap-b', 'bones', 'dead-a', 'dead-b', 'dead-c', 'dead-d', 'dead-e'],
+  'arena-asterion': ['violence/pieces/cliff-a', 'violence/pieces/cliff-b', 'wood/boulder0', 'wood/boulder1', 'wood/boulder2'] };
 interface Piece { near: BufferGeometry; far: BufferGeometry; colour: Texture; relief: Texture }
 const got = new Map<string, Piece>(), asked = new Map<string, Promise<void>>();
 type A = any; const T = TSL as unknown as Record<keyof typeof TSL, A>;

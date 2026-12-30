@@ -46,6 +46,7 @@ function said(what: string, k: number | undefined, rnd: () => number): Said | un
     case 'crack': return there(add => { add('t_stone', 1, { rate: 0.55 }); add('t_snap', -2, { rate: 0.42 }); add('t_rocks', -6, { at: 0.05, rate: 0.8 }); });
     case 'give': return there(add => { run(add, 't_snap', -3, [0, 0.16, 0.38, 0.55], { rate: 0.4 }, 0.8); add('t_rubble', -5, { rate: 0.8 }); add('b_deep', -4, { rate: 0.8 }); });
     // It drops out from under, and the dark takes a long time to say so.
+    case 'flag-closes': return there(add => { add('t_rocks', -3, { rate: 0.45 }); add('t_stone', 0, { at: 0.9, rate: 0.55 }); add('b_low', -6, { at: 0.9 }); });
     case 'flag-falls': return there(add => { add('t_rubble', 0, { rate: 0.6 }); add('t_rocks', -1, { rate: 0.55 }); add('t_stone', -9, { at: 1.25, rate: 0.5, dull: 900, wet: 3 }); add('b_vast', -8, { at: 1.25, dull: 400, wet: 3 }); });
     case 'inhale': case 'ruin-breath': return near(add => { add('n_breath', what === 'inhale' ? 2 : 5, { rate: what === 'inhale' ? 1.08 : 1 }); }, [what === 'inhale' ? 8 : 16, 1.4]);
     case 'horn': return near(add => { add('n_horn', 5, { rate: k ? 1.12 : 1, wet: 2 }); add('gust', 5, { at: 0.12, rate: 0.7 }); add('gust', 3, { at: 1.1, rate: 0.8 }); add('b_sub', 2); run(add, 't_rocks', -9, [0.3, 0.7, 1.2, 1.7], { rate: 0.9 }); }, [22, k ? 2 : 2.5]);
@@ -91,6 +92,16 @@ function said(what: string, k: number | undefined, rnd: () => number): Said | un
     case 'ruin-turn': return near(add => { add('t_block', 4, { rate: 0.34 }); add('t_bone', 3, { rate: 0.42 }); add('t_stone', 1, { rate: 0.5 }); add('b_vast', 3); add('n_groan', 0, { at: 0.12, rate: 1.4, dull: 1200 }); }, [14, 0.6]);
     // The blast goes in. For an instant it is his horn, stopped; then it is every wound he has.
     case 'ruin-burst': return near(add => { add('n_horn', 4, { rate: 0.8, dull: 1500, wet: 2.4 }); add('b_sub', 4, { at: 0.32, rate: 0.8 }); add('t_blaze', 5, { at: 0.32, rate: 0.55 }); add('n_course', 5, { at: 0.34, rate: 0.6 }); run(add, 't_blaze', 2, [0.55, 0.8, 1.1, 1.45], { rate: 0.75 }); run(add, 'n_course', 1, [0.6, 0.95, 1.3], { rate: 0.8 }); add('n_groan', 4, { at: 0.36, rate: 0.9, wet: 2.4 }); add('t_snap', 4, { at: 0.32, rate: 0.3 }); }, [30, 1.9]);
+    case 'slipped': return near(add => { add('t_leather', 1, { rate: 0.8 }); add('t_swish', -1, { rate: 0.6 }); add('t_stone', -3, { at: 0.1, rate: 0.8 }); });
+    case 'pierce-fling': return near(add => { add('t_swish', 4, { rate: 0.32 }); add('gust', 0, { rate: 1.1 }); add('n_groan', -2, { rate: 1.3 }); add('t_leather', -1, { rate: 0.6 }); }, [10, 0.4]);
+    case 'pierce-lift': return near(add => { add('t_block', 3, { rate: 0.36 }); add('b_vast', 1, { rate: 0.8 }); run(add, 'n_course', -1, [0.1, 0.35, 0.6], { rate: 0.7 }); add('t_leather', -2, { rate: 0.8 }); }, [12, 0.6]);
+    // The Pendent Rock: it breaks across, stands a moment, and goes.
+    case 'pendent-mount': case 'pendent-break': return near(add => { add('t_snap', 4, { rate: 0.26 }); add('b_sub', 3, { rate: 0.8 }); add('t_block', 4, { at: 0.12, rate: 0.3 }); run(add, 'n_course', 1, [0.15, 0.4, 0.62, 0.8], { rate: 0.6 }); add('n_groan', 0, { at: 0.2, rate: 0.8, wet: 2 }); }, [16, 1]);
+    case 'pendent-slide': return near(add => { run(add, 't_rocks', 0, every(0, 1.5, 0.14), { rate: 0.7 }); run(add, 'n_course', 1, every(0.1, 1.5, 0.3), { rate: 0.68 }); add('t_stone', 2, { rate: 0.34 }); run(add, 't_swish', -2, [0.3, 0.7, 1.1], { rate: 0.5 }); add('b_vast', 1, { at: 0.3, rate: 0.7 }); }, [14, 1.4]);
+    case 'pendent-leap': return near(add => { add('t_leather', 1, { rate: 0.7 }); add('t_swish', 2, { rate: 0.45 }); add('gust', 0, { rate: 0.9 }); add('n_course', 2, { at: 0.1, rate: 0.55 }); add('b_sub', 1, { at: 0.5, rate: 0.8 }); }, [10, 0.8]);
+    // The strap goes with a crack like a whip, and the bronze rings once, small and clear, over all the rest.
+    case 'ring': return near(add => { add('t_ring', 2, { rate: 0.6, wet: 2.6 }); add('t_leather', 1, { rate: 0.6 }); add('t_swish', 0, { at: 0.05, rate: 0.7 }); });
+    case 'raft': return near(add => { add('t_stone', 4, { rate: 0.4 }); add('t_leather', 1, { rate: 0.7 }); add('b_vast', 2, { rate: 0.8 }); run(add, 't_rubble', 0, [0.1, 0.6, 1.1], { rate: 0.6 }); }, [14, 0.6]);
     case 'ruin-fall': return near(add => { run(add, 'n_course', 2, every(0, 2.6, 0.32), { rate: 0.62 }); run(add, 't_rubble', 2, every(0.1, 2.8, 0.45), { rate: 0.5 }); run(add, 'b_vast', 0, every(0, 2.4, 0.4), { rate: 0.8 }, 0.7); add('n_horn', -10, { at: 0.2, rate: 0.6, dull: 900, wet: 3 }); add('b_sub', 4, { at: 2.6, rate: 0.7 }); add('t_rubble', 3, { at: 2.6, rate: 0.42 }); add('t_stone', 3, { at: 2.6, rate: 0.4 }); }, [18, 3]);
     // A hand as long as a cart, snatched back off the blade.
     case 'recoil': return there(add => { add('n_groan', -3, { rate: 1.6 }); add('t_rubble', -3, { rate: 0.85 }); add('t_swish', -1, { at: 0.08, rate: 0.26 }); add('t_blaze', -8, { rate: 1.1 }); });
@@ -104,6 +115,9 @@ function said(what: string, k: number | undefined, rnd: () => number): Said | un
     case 'swat': return near(add => { add('b_vast', 3, { rate: 0.85 }); add('t_punch', 4, { rate: 0.42 }); add('t_stone', 2, { rate: 0.45 }); add('n_course', 0, { rate: 0.9 }); add('t_bone', -2, { rate: 0.8 }); }, [14, 0.45]);
     case 'swat-miss': return near(add => { add('t_swish', 5, { rate: 0.2 }); add('gust', 3, { at: 0.04, rate: 0.9 }); add('t_stone', -3, { at: 0.3, rate: 0.5 }); add('t_rubble', -5, { at: 0.34 }); });
     case 'fist-bursts': return near(add => { add('t_stone', 4, { rate: 0.4 }); add('n_course', 5, { rate: 0.7 }); add('b_sub', 3, { rate: 0.9 }); add('b_vast', 4, { at: 0.02, rate: 0.8 }); add('t_blaze', 4, { at: 0.04, rate: 0.5 }); run(add, 't_blaze', 0, [0.35, 0.7, 1.1, 1.6], { rate: 0.75 }, -2); run(add, 'n_course', 1, [0.3, 0.75, 1.3], { rate: 0.85 }, -2.5); add('n_groan', 2, { at: 0.18, rate: 1.3, wet: 2 }); add('b_vast', -2, { at: 0.8, dull: 500 }); }, [18, 0.9]);
+    // Ephialtes against his chains, far off and vast; and what falls from the rim.
+    case 'shake': return near(add => { run(add, 't_ring', 2, [0, 0.35, 0.7, 1.05, 1.4], { rate: 0.4, wet: 2 }, -1); add('n_groan', 2, { rate: 0.62, wet: 2.6 }); add('b_sub', 2); add('b_vast', 1, { at: 0.5, rate: 0.7 }); run(add, 't_rocks', -7, [0.5, 0.9, 1.3], { rate: 0.8 }); }, [9, 2]);
+    case 'rubble': return there(add => { add('t_stone', 3, { rate: 0.5 }); add('t_rocks', 0, { rate: 0.7 }); add('t_rubble', -4, { at: 0.06, rate: 0.8 }); add('b_vast', -5); });
     case 'merlon': return near(add => { add('t_stone', 4, { rate: 0.42 }); add('t_rocks', 3, { rate: 0.6 }); add('t_rubble', 0, { at: 0.05, rate: 0.7 }); run(add, 't_rocks', -5, [0.4, 0.75, 1.2], { rate: 0.8 }, -2); add('b_vast', 1); }, [8, 0.3]);
   }
   return undefined;

@@ -1,6 +1,7 @@
 import type { Carry } from '../../sim/guardians/types.ts';
 import type { Beat, Opts } from './motion.ts';
 import { Motion } from './motion.ts';
+import type { Take } from './ridetakes.ts';
 import { GUARD } from './herocuts.ts';
 import { BULL_CUTS } from './bullcuts.ts';
 import { EMPEROR_CUTS } from './emperorcuts.ts';
@@ -8,13 +9,20 @@ import { CHARON_CUTS } from './charoncuts.ts';
 import { MINOS_CUTS } from './minoscuts.ts';
 
 /** What Dante does on the body of a giant. Seconds are the sim's own beats, see RIDES in `sim/guardians/nimrod.ts`. The first key of a beat that asks for a button is the wind-up, and is held until it comes. */
+/** Wind on Dante's cloak from what a guardian's place is like, metres a second; whoever sets it sets it back. */ export const GALE = { x: 0, z: 0 };
 export const SADDLE: { /** Set every frame by the picture of the guardian that carries him; null when nothing does. */ now: Carry | null; /** Rise per metre of what he stands on, ahead of him. */ slope: number; /** Which step of the ride it is, and how many of the presses it takes have been given. */ step: number; n: number; of: number; /** Seconds since he threw himself out of the way of the other hand, or under 0. */ duck: number;
+  /** 0 to 1: he has the hilt the other way up in his fist, to drive the point down. */ flip: number;
+  /** Where the point of his sword is held, in the world, and how surely (`k`, 0 to 1): it is in something, and hands and blade work about it. */ steel: { k: number; x: number; y: number; z: number };
+  /** Asked by his body before it takes a pose, with where he is about to be drawn: whoever carries him says where he sits, this tick and not the last. */ before: ((at: { x: number; y: number; z: number }, yaw: number, dt: number) => void) | null;
+  /** He stands on his own feet and could walk off, and yet something has him, or he it: shown while he stays. */ free: boolean; /** He has opened his hand: the sword stays where it is. */ let: boolean; /** Cold light along his edges, 0 to 1, where all about him is as red as he. */ rim: number;
+  /** How high what he stands on is under a place in the world, near the height given. */ ground: ((x: number, z: number, y: number) => number) | null;
   /** His sword is gone. */ bare: boolean; /** He holds a horn in both fists instead of it. */ horn: boolean;
   /** Places in the world that his hands are on, how surely (`l`, `r`: 0 to 1), and how many metres he may be drawn from his seat to reach them. */ grab: { l: number; lx: number; ly: number; lz: number; r: number; rx: number; ry: number; rz: number; reach: number };
   /** Written by his body: where his right fist is from his feet, and which way what it holds points. Unturned by his yaw. */ fist: { x: number; y: number; z: number; bx: number; by: number; bz: number };
-  /** How far from his seat he is drawn, metres across and back, unturned by his yaw; and, written by his body, how far his hips truly are from where they would be if he stood on it, in the world. A staged lens that rides with him goes by that. */ aside: { x: number; z: number; /** And up. */ y?: number }; at: { x: number; y: number; z: number } } = { now: null, slope: 0, step: 0, n: 0, of: 1, duck: -1, bare: false, horn: false, grab: { l: 0, lx: 0, ly: 0, lz: 0, r: 0, rx: 0, ry: 0, rz: 0, reach: 0 }, fist: { x: 0, y: 1, z: 0, bx: 0, by: -1, bz: 0 }, aside: { x: 0, z: 0 }, at: { x: 0, y: 0, z: 0 } };
+  /** How far from his seat he is drawn, metres across and back, unturned by his yaw; and, written by his body, how far his hips truly are from where they would be if he stood on it, in the world. A staged lens that rides with him goes by that. */ aside: { x: number; z: number; /** And up. */ y?: number }; at: { x: number; y: number; z: number } } = { now: null, slope: 0, step: 0, n: 0, of: 1, duck: -1, flip: 0, before: null, free: false, let: false, rim: 0, ground: null, steel: { k: 0, x: 0, y: 0, z: 0 }, bare: false, horn: false, grab: { l: 0, lx: 0, ly: 0, lz: 0, r: 0, rx: 0, ry: 0, rz: 0, reach: 0 }, fist: { x: 0, y: 1, z: 0, bx: 0, by: -1, bz: 0 }, aside: { x: 0, z: 0 }, at: { x: 0, y: 0, z: 0 } };
 export interface Act {
-  m: Motion; /** He stands on something, and his feet follow its slope. */ foot?: boolean; /** Metres per second he runs. */ run?: number;
+  /** The moment his steel arrives: what it goes into drags at it, and him, for a tenth of a second. */ stick?: number;
+  m: Motion | Take; /** He stands on something, and his feet follow its slope. */ foot?: boolean; /** Metres per second he runs. */ run?: number;
   /** How hard he is thrown about while he holds on: whole body, radians. */ sway?: number; /** Trembling with effort: from, to, how much. */ strain?: [number, number, number]; /** Repeats every so many seconds. */ loop?: number;
   /** How far into the cut each press before the last wrenches him, in seconds of it. `slash`: every press is a whole blow. */ heave?: number; slash?: boolean; /** Metres he stands above his seat, at the first of the beat and at the last: the depth of what grows there. */ rise?: [number, number];
 }

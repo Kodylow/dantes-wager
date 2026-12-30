@@ -9,7 +9,7 @@ export function ofTurn(v: Vector3, out: Quaternion) { const a = v.length(); if (
  *  an arm that was swinging goes on swinging into the next blow and a trunk that was turning goes on round. */
 export class Blend {
   private x: Vector3[] = []; private v: Vector3[] = []; private was: Quaternion[] = []; private aim: Quaternion[] = []; private hx = new Vector3(); private hv = new Vector3(); private hw = new Vector3(); private ha = new Vector3(); private dt = 0; private y = 50; on = false;
-  private then: Quaternion[] = []; private step1: number[] = []; private seen = false;
+  /** Hands and feet are nailed to a giant: no limb may be eased off its hold. */ nailed = false; private then: Quaternion[] = []; private step1: number[] = []; private seen = false;
   /** `limb`: which limb each bone belongs to, or -1. */
   private limb: readonly number[];
   constructor(n: number, limb: readonly number[] = []) { this.limb = limb; for (let i = 0; i < n; i++) { this.x.push(new Vector3()); this.v.push(new Vector3()); this.was.push(new Quaternion()); this.aim.push(new Quaternion()); this.then.push(new Quaternion()); this.step1.push(0); } }
@@ -28,9 +28,11 @@ export class Blend {
   /** Where a knee or an elbow is all but straight, the motion may turn the whole limb over from one picture to the next, though the hand or foot it leads to has hardly moved. What it turned by is taken up here, and the limb comes round in its own time. */
   private flipped(to: Quaternion[], live: number) {
     if (live <= 0) return; let hit = 0;
-    if (this.seen && live < 0.04) for (let i = 0; i < to.length; i++) { const g = this.limb[i] ?? -1; if (g < 0) continue; const d = this.then[i].angleTo(to[i]); if (d > 1.1 && d > this.step1[i] * 5) hit |= 1 << g; }
+    if (this.seen && live < 0.04 && !this.nailed) for (let i = 0; i < to.length; i++) { const g = this.limb[i] ?? -1; if (g < 0) continue; const d = this.then[i].angleTo(to[i]); if (d > 1.1 && d > this.step1[i] * 5) hit |= 1 << g; }
     to.forEach((r, i) => { const g = this.limb[i] ?? -1; if (g < 0) return; if (hit & 1 << g) { if (!this.on) { this.x.forEach(x => x.set(0, 0, 0)); this.v.forEach(v => v.set(0, 0, 0)); this.hx.set(0, 0, 0); this.hv.set(0, 0, 0); this.y = 28; this.on = true; } turnOf(ofTurn(this.x[i], q).multiply(this.then[i]).multiply(QI.copy(r).invert()), this.x[i]); this.step1[i] = 0; } else this.step1[i] = this.seen ? this.then[i].angleTo(r) : 0; this.then[i].copy(r); }); this.seen = true;
   }
+  /** All that it stands in has been turned about in one tick, and it has not: what is left of the old motion is told anew. `i`: the bone the rest hang from. */
+  about(i: number, d: number, shown: Quaternion[], hipsShown: Vector3) { q.setFromAxisAngle(T.set(0, 1, 0), -d); for (const r of [shown[i], this.was[i], this.aim[i]]) r.premultiply(q); for (const p of [this.x[i], this.v[i], this.hx, this.hv, this.hw, this.ha, hipsShown]) p.applyQuaternion(q); }
   /** Writes what is seen, and remembers it. */
   step(to: Quaternion[], hips: Vector3, shown: Quaternion[], hipsShown: Vector3, live: number) {
     if (live > 0) { shown.forEach((s, i) => this.was[i].copy(s)); this.hw.copy(hipsShown); this.dt = live; }
