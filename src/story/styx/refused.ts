@@ -1,5 +1,6 @@
 import { SEA, WEST } from '../../levels/styx.ts';
 import type { V3 } from '../../sim/types.ts';
+import { brow, cutIn, looks } from '../frame.ts';
 import type { Act, Cast, Line, Shot } from '../types.ts';
 
 /** Laid out as the gate was first drawn, then moved to where it stands. */
@@ -16,7 +17,7 @@ const SLEEVE = p(-83.86, 4.16, -299.36), WALL = p(-84, 26, -321), EAST = -1.35, 
 
 /** What the gate and those on it do in these shots is moved by src/render/props/styx/host.ts and dis.ts. `COME`: they stand in the gate. `PARLEY`: he speaks with them. `FROM`: the shots taken from up among them. `SHUT`: the shot in which it is slammed, and how many seconds into it. */
 export const COME = 2, PARLEY = 9, FROM = [1, 14], SHUT = { shot: 10, at: 0.9 };
-export const refused: Shot[] = [
+const whole: Shot[] = [
   { dur: 8, from: p(-81.6, 4.2, -285.4), to: p(-82.2, 4.4, -288.4), look: p(-84, 8.4, -322), fov: 58, cast: [son([-85.3, -291], N, { eyes: WALL, then: [go(0, 0.85, D0, N)] }), sage([-83.5, -291.8], N, { eyes: WALL, then: [go(0, 0.82, V0, N), { at: 0.5, eyes: 'dante' }, { at: 0.86, eyes: WALL }] })], line: say(V, 67, 68, 'Even now, my Son,\nThe city draweth near whose name is Dis,', 'Now, my son, we are close to the city whose name is Dis.'), film: { hand: 1.2 } },
   // More than a thousand, rained down out of Heaven. From up there the two of them are nothing.
   { dur: 7, from: p(-62, 27, -317.4), to: p(-63.4, 26.6, -317.2), look: p(-84, 10, -309), fov: 47, cast: [son(D0, N, { eyes: WALL }), sage(V0, N, { eyes: WALL })], line: say(F, 84, 85, 'Who is this that without death\nGoes through the kingdom of the people dead?', 'Who is this? Who walks through the kingdom of the dead without dying?'), film: { focus: p(-73, 23.6, -320.4), soft: 0.3, exact: true, beats: [{ at: 0.05, sound: { name: 'g_growl', p: p(-80, 33, -321), db: 0, rate: 0.7 } }] } },
@@ -44,3 +45,23 @@ export const refused: Shot[] = [
   // He hopes that this is so.
   { dur: 6.5, from: p(-83.1, 4.5, -299.7), to: p(-83.2, 4.48, -299.9), look: p(-84.2, 4.5, -301.9), fov: 27, cast: [son([-84.9, -300.3], -0.5, { eyes: 'virgil' }), sage(BACK, S - 0.4, { eyes: p(-104, 9, -240), then: [{ at: 0.62, eyes: p(-84.6, 3, -300.8) }] })], line: say(V, 130, 130, 'One by whose means the city shall be opened.', 'who will open this city to us.'), film: { focus: 'virgil', hand: 0.4, beats: [glow(-83.5, 5.3, -300.6)] } },
 ];
+
+/** Where they stand, their yaw, and the city's red on them. Before the gate the lens stays north of the two; when he has come back it stays east. */
+const at = (q: At) => p(q[0], 3, q[1]), RED = { colour: 0xffc49a, power: 6 }, HIGH = p(-84, 13, -321), LOST: At = [-84.9, -300.3];
+export const refused = cutIn(whole, {
+  0: { own: { dur: 4.6 }, then: [looks('dante', at(D0), N, HIGH, 28, 2.6, { ...RED, h: 0.35 })] },
+  1: { own: { dur: 3.6 }, then: [looks('virgil', at(V0), N, HIGH, -28, 2.6, RED)] },
+  2: { own: { dur: 4.2 }, then: [looks('dante', at(D0), N, THEM, 26, 2.6, { ...RED, h: 0.38, push: 0.14 })] },
+  3: { own: { dur: 3.8 }, then: [looks('virgil', at(V0), N, THEM, -30, 2.4, RED)] },
+  4: { own: { dur: 4 }, then: [looks('virgil', at(V1), 0.9, brow(at(HELD)), -30, 2.4, RED)] },
+  5: { own: { dur: 4.4 }, then: [looks('dante', at(HELD), EAST, brow(at(V1)), 30, 4, { ...RED, h: 0.38, push: 0.14 })] },
+  6: { own: { dur: 5 }, then: [looks('dante', at(HELD), EAST, brow(at(V1)), 30, 2.6, RED)] },
+  7: { first: [looks('virgil', at(V1), 0.9, brow(at(HELD)), -30, 4.2, { ...RED, h: 0.36 })], own: { dur: 5.2 } },
+  8: { own: { dur: 5, cast: [son(HELD, N, { eyes: 'virgil' }), sage([-83.3, -302.4], N, { eyes: THEM, then: [go(0, 1, [-83.7, -309.6], N)] })] }, then: [looks('dante', at(HELD), N, p(-83.8, 4.6, -312), 28, 3, { ...RED, h: 0.36 })] },
+  9: { own: { dur: 4.4 }, then: [looks('dante', at(HELD), N, THEM, 26, 2.2, { ...RED, h: 0.4 })] },
+  11: { own: { dur: 5, cast: [sage([-84, -311.4], S, { eyes: p(-84, 3, -309.4), then: [go(0, 1, [-84.1, -307.4], S), { at: 0.01, eyes: p(-84.1, 3, -303) }] })] }, then: [looks('dante', at(HELD), N, p(-84, 4.4, -306), 28, 2.6, RED)] },
+  12: { own: { dur: 4 } },
+  13: { own: { ...looks('virgil', at(BACK), S, brow(at(LOST)), 30, 3.4, { ...RED, h: 0.36 }) }, then: [looks('dante', at(LOST), -0.5, brow(at(BACK)), -30, 2.8, RED)] },
+  14: { own: { dur: 4.2 }, then: [looks('dante', at(LOST), -0.5, brow(at(BACK)), -28, 2.4, { ...RED, h: 0.38 })] },
+  15: { own: { dur: 5 } },
+});
