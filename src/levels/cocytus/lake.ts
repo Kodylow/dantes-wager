@@ -60,12 +60,13 @@ export function bridges(k: Ring): Trigger[] {
 /** Under the hanging ice. They come up out of the floor, more than one sword wants; but every step he takes brings the roof down where he is going, and it does not care who stands there. While he fights the cold gets no further with him. */
 export function fangs(k: Ring, foe: Foe): { triggers: Trigger[]; strikes: Strikes[] } {
   const { gate, mid } = FANGS, p = polar(mid.a, mid.r, L); k.spoke(gate, 51, 62.4); k.spoke(gate, 68.6, 80); pane(k, 'gate0', gate, 65.5, 1.4, 6.6, 12); k.solids.find(q => q.id === 'gate0')!.hidden = true; // drawn as a curtain of icicles in props/cocytus/fangs.ts
-  k.arc(334, 73, L + 13, 4.4, 4.4, { m: 'ice', h: 14 }); // a column up into the roof: cover, and nowhere to stand out of their reach
+  // Columns up into the roof: cover, and nowhere for him to stand out of their reach. The Ruled go up their flat sides.
+  FANGS.posts.forEach(([a, r, w], i) => k.arc(a, r, L + 13, w, w, { m: 'ice', h: 14, id: `post${i}` }));
   // They come up all round him, more each time.
   const rise = (id: string, group: string, n: number) => { for (let i = 0; i < n; i++) { const a = 315.5 + (i * 7.7) % 23, r = 58.5 + (i * 5.3) % 14.5; foe(`${id}${i}`, 'umbra', polar(a, r, L), yawAt(a) + 1.57, group, { dormant: true, rank: 'common' }); } };
   rise('hang-a', 'fangs', 12); rise('hang-b', 'fangs2', 16); rise('hang-c', 'fangs3', 18);
-  // And with the many, one each time who can fight.
-  foe('hung1', 'umbra', polar(337, 63, L), yawAt(337) + 1.57, 'fangs2', { dormant: true }); foe('hung2', 'umbra', polar(338, 68, L), yawAt(338) + 1.57, 'fangs3', { dormant: true });
+  // And with the many, bodies that "a demon ... thereafter rules" (33.130-132): up the ice, and down on him.
+  for (const [id, a, r, group] of [['hung1', 336, 63, 'fangs2'], ['hung2', 337, 68, 'fangs3'], ['hung3', 317, 62, 'fangs3']] as const) foe(id, 'umbra', polar(a, r, L), yawAt(a) + 1.57, group, { dormant: true, breed: 'ruled' });
   k.to('run', 314, 65.5, L); k.to('fight', 324, 65.5, L); { const w = polar(326, 65.5, L); k.wait(w.x, w.y, w.z, 'fanged', 6); } k.to('run', 334, 65.5, L); k.to('run', 340, 65.5, L); k.to('run', 347, 65.5, L);
   const over = zone(p.x, L + 5, p.z, 42, 14, 44);
   return {
