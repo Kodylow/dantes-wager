@@ -12,6 +12,11 @@ for s in C['shots']:
     if 'sound' in s:
         x = read(f'{films}/{s["film"]}.wav', s['from'], sec + 0.25) * db(s['sound']); f = round(.015 * SR); x[:f] *= np.linspace(0, 1, f)[:, None]; g = round(.25 * SR); x[-g:] *= np.linspace(1, 0, g)[:, None]; lay(low, x, at)
     at += sec
+# A silent shot is silent: whatever still rings from before is cut in 30 ms.
+at = 0
+for s in C['shots']:
+    if s.get('silent'): i, j, r = round(at * SR), round((at + s['beats'] * beat) * SR), round(.03 * SR); g = np.zeros(j - i); g[:r] = np.linspace(1, 0, r); bed[i:j] *= g[:, None]; low[i:j] *= g[:, None]
+    at += s['beats'] * beat
 # The fights stand above the quiet parts: from the first shot named to the second, and from the third to the fourth.
 start = {}; at = 0
 for s in C['shots']: start[s['id']] = at; at += s['beats'] * beat
