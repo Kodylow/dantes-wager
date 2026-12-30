@@ -53,7 +53,7 @@ export class Worn {
     for (const h of this.hung) {
       const B = h.bones.length, { goal, out, p } = h.drape, X = h.p.cols, A = h.at; h.bones.forEach((b, i) => h.now[i]!.multiplyMatrices(M.multiplyMatrices(S, b.matrixWorld), h.inv[i]!)); const E = h.now.map(m => m.elements);
       for (let i = 0; i < h.drape.n; i++) { const q = i * 3, ax = A[q]!, ay = A[q + 1]!, az = A[q + 2]!; let x = 0, y = 0, z = 0; for (let b = 0; b < B; b++) { const w = h.w[i * B + b]!; if (w < 1e-4) continue; const e = E[b]!; x += w * (e[0]! * ax + e[4]! * ay + e[8]! * az + e[12]!); y += w * (e[1]! * ax + e[5]! * ay + e[9]! * az + e[13]!); z += w * (e[2]! * ax + e[6]! * ay + e[10]! * az + e[14]!); } goal[q] = x; goal[q + 1] = y; goal[q + 2] = z; }
-      const free = h.p.behind >= 1; this.outward(goal, out, h.bound, X, h.p.flip, free ? 4 : 1); h.drape.update(dt, this.wind, free ? this.rods.map(r => r.rod) : [], floor * s, free ? 4 : 1); this.lay(h, p, I.elements);
+      const free = /* not sewn to him all over, as the hood is */ h.p.behind >= 0.1; this.outward(goal, out, h.bound, X, h.p.flip, free ? 4 : 1); h.drape.update(dt, this.wind, free ? this.rods.map(r => r.rod) : [], floor * s, free ? 4 : 1); this.lay(h, p, I.elements);
     }
     this.tex.needsUpdate = true;
   }
@@ -82,5 +82,5 @@ export function weave(m: MeshStandardNodeMaterial, mesh: Mesh, { maps, plan }: C
   })();
   const p = uv(), n = texture(maps.normal, p).xyz.mul(2).sub(1), k = texture(maps.wool, attribute<'vec2'>('metres', 'vec2').div(plan.fine)), gold = texture(maps.feel, p).b, lean = k.xy.mul(2).sub(1).mul(0.85).mul(gold.oneMinus()), q = vec3(n.xy.add(lean), n.z).normalize(), side = faceDirection;
   const face = T.mul(q.x).add(B.mul(q.y)).add(N.mul(q.z)).normalize().mul(side);
-  return { normal: face, /** Fibres swallow most of what a smooth skin would throw back. */ dull: mix(float(0.38), float(1), gold), rough: texture(maps.feel, p).g.add(k.z.sub(0.5).mul(0.3)).clamp(0.3, 1), wool: gold.oneMinus().mul(plan.wool), deep: smoothstep(0.034, -0.004, deep.mul(side)).mul(0.62).add(0.38).mul(k.w.mul(0.5).add(0.5)) };
+  return { normal: face, /** Fibres swallow nearly all of what a smooth skin would throw back: with more, a low sun draws a bright line down every fold. */ dull: mix(float(plan.wool ? 0.08 : 0.4), float(1), gold), rough: texture(maps.feel, p).g.add(k.z.sub(0.5).mul(0.3)).clamp(0.3, 1), wool: gold.oneMinus().mul(plan.wool), deep: smoothstep(0.034, -0.004, deep.mul(side)).mul(0.62).add(0.38).mul(k.w.mul(0.5).add(0.5)) };
 }

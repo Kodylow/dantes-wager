@@ -1,4 +1,11 @@
 {
- "sources": [{ "title": "Dante's hood and cloak", "author": "Inferno", "url": "tools/cloth", "licence": "ours" }],
- "changes": "Cut from flat patterns, hung on his body by our own cloth simulation on a rented graphics card, and painted by our own code. The weave is drawn thread by thread in code."
+ "sources": [
+  {
+   "title": "Dante's hood, cloak and the leather skirts of his coat",
+   "author": "Inferno",
+   "url": "tools/cloth",
+   "licence": "ours"
+  }
+ ],
+ "changes": "Cut from flat patterns, hung on his body by our own cloth simulation on a rented graphics card, and painted by our own code. The weave is drawn thread by thread in code; the grain of the leather is that of assets/skins/close.webp."
 }
