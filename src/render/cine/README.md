@@ -51,6 +51,7 @@ A scene lives on who looks at whom, and when. All of it is in the shot's `cast` 
 - `film.black: [from, to]`: the picture comes up out of the dark between those moments, and until then there is only sound.
 - `plain`: our own plain English, which the screen shows; `text` stays Longfellow, word for word.
 - A shot without a line is worth as much as one with. Give a look two seconds, a hand three.
+- `mood` on a cast member or on one of his acts: what is on his mind, for a figure whose face lives (`src/render/face/README.md`). Left out, it follows from the pose.
 
 ## Looking
 - `node src/render/cine/play.mjs heresy.farinata --from 2.1 --secs 10` films a scene as the player sees it. Use this for anything that moves. Photographs restart the scene every time, which makes cloth look as if it shivers.
