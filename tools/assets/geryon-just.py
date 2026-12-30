@@ -1,8 +1,9 @@
 """python3 tools/assets/geryon-just.py raw.glb [look.png], then tools/assets/pack.sh: the face of a just man (Inf. 17.10) for the time when it is as large as a church front. Carved by rule as an old mason would have done it: long straight nose, lids half shut, a mouth that is kind, hair parted in the middle, and a beard, all of it in locks that end in curls.
-Face at z 0 looking down -Z, y up, neck at z 4.4, in the measures of head.glb. Its uv are no picture's: how deep in a hollow a point is, and whether it is hair. Needs numpy scikit-image fast-simplification pillow."""
+Face at z 0 looking down -Z, y up, neck at z 4.4, in the measures of head.glb. Its uv are no picture's: how deep in a hollow a point is, and whether it is hair. Needs numpy scipy scikit-image fast-simplification pillow."""
 import sys, numpy as np
 from skimage.measure import marching_cubes
 import fast_simplification
+from scipy import ndimage
 from glb import Out
 C = .025; O = np.array((-2.7, -4.6, -.75)); ax = [np.arange(o, h, C, 'f4') for o, h in zip(O, (2.7, 3.15, 4.4))]; X, Y, Z = np.meshgrid(*ax, indexing='ij'); A = np.abs(X)
 def join(a, b, k): h = np.clip(.5 + .5 * (b - a) / k, 0, 1); return b * (1 - h) + a * h - k * h * (1 - h)
@@ -38,7 +39,7 @@ def lock(P, r, side, turns=1.35, curl=.2, hand=1):
     if x.size == 0: return
     best = np.full(x.shape, 9, 'f4'); near = np.zeros(x.shape, 'f4')
     for a, b, ra, rb, k in zip(Q, Q[1:], rr, rr[1:], range(99)):
-        w0 = b - a; t0 = np.clip(((x - a[0]) * w0[0] + (y - a[1]) * w0[1] + (z - a[2]) * w0[2]) / (w0 @ w0), 0, 1); v = [x - a[0] - w0[0] * t0, y - a[1] - w0[1] * t0, z - a[2] - w0[2] * t0]; l = np.sqrt(sum(q * q for q in v)); e = w0 / np.linalg.norm(w0); f1 = np.cross(e, out); f1 /= np.linalg.norm(f1) + 1e-6; f = np.arcsin(np.clip(sum(q * g for q, g in zip(v, f1)) / (l + 1e-4), -1, 1)); q = l - (ra + (rb - ra) * t0) * (1 + .13 * np.cos(f * 7)); near = np.where(q < best, 1, near); best = np.minimum(best, q)
+        w0 = b - a; t0 = np.clip(((x - a[0]) * w0[0] + (y - a[1]) * w0[1] + (z - a[2]) * w0[2]) / (w0 @ w0), 0, 1); v = [x - a[0] - w0[0] * t0, y - a[1] - w0[1] * t0, z - a[2] - w0[2] * t0]; l = np.sqrt(sum(q * q for q in v)); e = w0 / np.linalg.norm(w0); f1 = np.cross(e, out); f1 /= np.linalg.norm(f1) + 1e-6; f = np.arcsin(np.clip(sum(q * g for q, g in zip(v, f1)) / (l + 1e-4), -1, 1)); q = l - (ra + (rb - ra) * t0) * (1 + .2 * np.cos(f * 7)); near = np.where(q < best, 1, near); best = np.minimum(best, q)
     hair[i] = join(hair[i], best.astype('f4'), .022)
 # Hair: from the parting, over the crown, down past the brow to the ears, in two depths.
 on = lambda a, h, k=1.03: ((1.5 * k) * np.sin(a) * np.cos(h), .75 + 1.95 * k * np.sin(h), 2.15 - 2.05 * k * np.cos(a) * np.cos(h))
@@ -63,8 +64,8 @@ if len(sys.argv) > 2:   # From before, from the side and from under, as light fa
     for axis, flip in ((2, 0), (0, 1)):
         q = np.flip(s, 0) if flip else s; G = [np.flip(k, 0) if flip else k for k in g]; h = (q < 0); i = h.argmax(axis); hit = h.any(axis); N = [np.take_along_axis(k, np.expand_dims(i, axis), axis).squeeze(axis) for k in G]; l = np.sqrt(sum(k * k for k in N)) + 1e-6; u = [(.35, -.75, -.55), (.6, .5, -.6)]; c = sum(np.clip(sum(a * b for a, b in zip(N, w)) / l, 0, 1)[..., None] * np.array(k) for w, k in zip(u, ((1, .62, .35), (.45, .55, .75)))); c = np.where(hit[..., None], c * .85 + .06, .02); im.append((np.flip(c.swapaxes(0, 1), 0) if not flip else np.flip(c, 0)))
     a, b = im; b = np.flip(b, 1); H = min(a.shape[0], b.shape[0]); Image.fromarray((np.clip(np.concatenate([a[:H], b[:H]], 1), 0, 1) ** .6 * 255).astype('u1')).resize((1400, int(1400 * H / (a.shape[1] + b.shape[1])))).save(sys.argv[2])
-p, f, _, _ = marching_cubes(s, 0); p = p * C + O; c = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]]); f = f if (c * (p[f[:, 0]] - (0, 0, 2.2))).sum() > 0 else f[:, ::-1]; p, f = fast_simplification.simplify(p.astype('f4'), f.astype('i4'), target_count=int(float(sys.argv[3]) if len(sys.argv) > 3 else 120000)); n = np.zeros_like(p); c = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]])
+p, f, _, _ = marching_cubes(s, 0); p = p * C + O; c = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]]); f = f if (c * (p[f[:, 0]] - (0, 0, 2.2))).sum() > 0 else f[:, ::-1]; p, f = fast_simplification.simplify(p.astype('f4'), f.astype('i4'), target_count=int(float(sys.argv[3]) if len(sys.argv) > 3 else 280000)); n = np.zeros_like(p); c = np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]])
 for k in range(3): np.add.at(n, f[:, k], c)
-n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9; pick = lambda V, q: V[tuple(np.clip(((q - O) / C).round().astype(int), 0, np.array(V.shape) - 1).T)]; hollow = np.clip(1 - sum(pick(s, p + n * r) / r for r in (.08, .18, .36)) / 3, 0, 1); isair = np.clip((pick(flesh, p) - pick(hair, p)) / .06, -1, 1) * .5 + .5; uv = np.stack([hollow, isair], 1).astype('f4')
+n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9; G = np.stack([ndimage.map_coordinates(k, ((p + n * .01 - O) / C).T, order=1, mode='nearest') for k in np.gradient(s, C)], 1); G /= np.linalg.norm(G, axis=1, keepdims=True) + 1e-9; n = np.where((G * n).sum(1, keepdims=True) > .2, G, n); pick = lambda V, q: V[tuple(np.clip(((q - O) / C).round().astype(int), 0, np.array(V.shape) - 1).T)]; hollow = np.clip(1 - sum(pick(s, p + n * r) / r for r in (.08, .18, .36)) / 3, 0, 1); isair = np.clip((pick(flesh, p) - pick(hair, p)) / .06, -1, 1) * .5 + .5; uv = np.stack([hollow, isair], 1).astype('f4')
 print(len(p), len(f), p.min(0), p.max(0)); o = Out(); at = {'POSITION': o.acc(p.astype('f4'), 'VEC3', 34962, True), 'NORMAL': o.acc(n.astype('f4'), 'VEC3', 34962), 'TEXCOORD_0': o.acc(uv, 'VEC2', 34962)}; o.g['materials'] = [{'name': 'just'}]
 o.g['meshes'] = [{'name': 'just', 'primitives': [{'attributes': at, 'indices': o.acc(f.reshape(-1).astype('u4'), 'SCALAR', 34963), 'material': 0}]}]; o.g['nodes'] = [{'name': 'just', 'mesh': 0}]; o.g['scenes'][0]['nodes'] = [0]; o.save(sys.argv[1])

@@ -19,6 +19,6 @@ describe('Dante in the picture, falling', () => {
     }
     expect([...parts.keys()]).toEqual(expect.arrayContaining(['hang', 'fall', 'blind', 'walls', 'neck', 'end']));
     // He is no speck: only when the rock wakes may the lens go off to look at that.
-    for (const [k, q] of parts) { expect(q.out / q.n, `${k}: out of the picture`).toBeLessThanOrEqual(0.02); expect(q.hid / q.n, `${k}: hidden`).toBeLessThanOrEqual(0.1); if (k !== 'lie') expect(q.size / q.n, `${k}: how much of the height of the picture he is`).toBeGreaterThan(0.1); }
+    for (const [k, q] of parts) { expect(q.out / q.n, `${k}: out of the picture`).toBeLessThanOrEqual(0.02); expect(q.hid / q.n, `${k}: hidden`).toBeLessThanOrEqual(0.1); if (k !== 'lie') expect(q.size / q.n, `${k}: how much of the height of the picture he is`).toBeGreaterThan(0.18); }
   }, 60000);
 });

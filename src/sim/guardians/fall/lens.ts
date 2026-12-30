@@ -24,7 +24,7 @@ function ask(g: GeryonFall, d: V3): Mark | null {
   const R = g.ride, t = g.pt, M = (az: number, el: number, far: number, look: V3, fov: number, time: number, o: Partial<Mark> = {}): Mark => ({ az, el, far, look, fov, time, ...o });
   const f = g.ahead, by = (s: number, u: number, a: number, k = 0): V3 => v(-f.z * s + f.x * a, u + k, f.x * s + f.z * a);
   if (R?.id === 'seat') {
-    const c = RIDES.seat[R.step].cue, w = g.a.way(F.seat), u = g.a.upAt(F.seat), r = cross(u, w), at = (s: number, h: number, b: number) => add(add(add(d, r, s), v(0, 1, 0), h), w, b);
+    const c = RIDES.seat[R.step].cue, w = g.a.way(F.seat), u = g.a.upAt(F.seat), r = cross(u, w), at = (s: number, h: number, b: number) => add(add(add(d, r, s * 0.84), v(0, 1, 0), h * 0.84), w, b * 0.84);
     if (c === 'up') return mark(d, at(-7, 3.4, 6), at(0, 1.2, -4), 58, 1.2); if (c === 'back') return mark(d, at(-9.5, 5.5, 5), at(0, 0.2, -5), 62, 1.5);
     if (c === 'circle') { const k = S((R.t - 1) / 5); return mark(d, at(lerp(-11, 10, k), lerp(7, 5.5, k), lerp(4, -6, k)), at(0, -1, lerp(-5, 3, k)), 60, 1.4); }
     if (c === 'smile') return mark(d, at(2.6, 2.6, 3.6), at(-0.2, 1.6, -7), 50, 0.7); return mark(d, at(5.5, -0.5, 6), at(0, 0.2, -3), 66, 0.7);
@@ -34,8 +34,8 @@ function ask(g: GeryonFall, d: V3): Mark | null {
   if (R?.id === 'pale') { const c = RIDES.pale[R.step].cue, w = g.b.way(6), r = cross(g.b.upAt(6), w), s = c === 'slit' || c === 'neck' ? 1 : 0; const e = add(add(add(d, w, lerp(4.6, 3.8, s)), r, lerp(1.5, 3.2, s)), v(0, lerp(2.6, 2.4, s), 0)); return mark(d, e, add(add(d, w, lerp(-6, -0.8, s)), v(0, 0.8, 0)), c === 'arch' || c === 'wall' ? 78 : 66, 0.45); }
   if (R?.id === 'end') {
     const c = RIDES.end[R.step].cue, e = v(-f.z, 0, f.x), T = R.t; const at = (s: number, h: number, a: number): V3 => add(add(add(d, e, s), v(0, 1, 0), h), f, a);
-    if (c === 'turn') return mark(d, at(-0.8, 1.7, -4.4), at(0, 1.2, 0), 62, 0.6); if (c === 'throat') return mark(d, at(-2.4, 2.3, -6.8), at(lerp(0, 4, S(T / 1.2)), 1.4, 0), 66, 0.5);
-    if (c === 'three') return mark(d, at(lerp(1, 5, S(T / 2)), 3.4, -11.5), at(5.5, 1, 0), 66, 0.8, { turn: 0.6 }); if (c === 'groan') return mark(d, at(-1, -1.6, -7.5), at(3, 4.6, 2), 72, 1.0); if (c === 'fold') return mark(d, at(-5, 5, -8.5), at(1.5, -1, 0), 64, 1.1);
+    if (c === 'turn') return mark(d, at(-2.7, 1.5, -3.3), at(0, 1.2, 0), 62, 0.6); if (c === 'throat') return mark(d, at(-3.8, 2, -4.6), at(lerp(0, 4, S(T / 1.2)), 1.4, 0), 66, 0.5);
+    if (c === 'three') return mark(d, at(lerp(1, 5, S(T / 2)), 3, -9), at(5.5, 1, 0), 66, 0.8, { turn: 0.6 }); if (c === 'groan') return mark(d, at(-1.6, -0.6, -6), at(3, 4.2, 2), 74, 1.0); if (c === 'fold') return mark(d, at(-5, 5, -8.5), at(1.5, -1, 0), 64, 1.1);
     if (c === 'bear' || c === 'set') { const w = g.a.way(F.seat), r = cross(v(0, 1, 0), w), k = c === 'set' ? 1 : S((T - 1) / 5), q = (s: number, h: number, b: number) => add(add(add(d, r, s), v(0, 1, 0), h), w, b); if (c === 'set' && T > 1.4) return mark(d, v(d.x + 5.5, d.y + 1.7, d.z + 7.5), v(2, d.y + 1.6, 0), 60, 0.8); return mark(d, q(lerp(-6, -8, k), lerp(4.6, 3.2, k), lerp(5.4, -3, k)), q(0, 0.2, -2), 58, 1.0); }
     return mark(d, v(d.x + 3.6, d.y + 1.3, d.z + 6.2), c === 'away' ? v(-2, lerp(2, 8.2, S((T - 0.5) / 0.8)), -6) : v(d.x - 1.6, d.y + 1.9, d.z - 3), c === 'away' ? 66 : 60, c === 'away' ? 0.5 : 1.4);
   }
