@@ -1,10 +1,11 @@
 import { TOUCH } from '../../../story/styx.ts';
-import { Group, type InstancedMesh, Mesh, PlaneGeometry, PointLight } from 'three/webgpu';
+import { Group, type InstancedMesh, type Matrix4, Mesh, PlaneGeometry, PointLight } from 'three/webgpu';
 import { bank, meshes, type Bank } from './world.ts';
 import { ID, V } from './build.ts';
 import { beyondMat, cityMat, dial, furyMat, gore, hazeMat, hostMat } from './mats.ts';
 import { erinys, fallen, fury } from './bodies.ts';
 import { flame, many } from './marsh.ts';
+import { Copies, has, stood } from '../pieces.ts';
 import { ease, type Cue } from './cue.ts';
 import { shatter } from './shatter.ts';
 import { host } from './host.ts';
@@ -22,7 +23,8 @@ export function dis(r: () => number, cue: Cue): Group {
   face(b, -202, X - 5, -2, 48, FACE, 3.6, 0.05); face(b, X + 5, 215, -2, 48, FACE, 3.6, 0.05); face(b, X - 5, X + 5, 19, 48, FACE, 3, 0.05);
   face(far, -520, -202, -2, 46, FACE - 4, 9, 0.1); face(far, 215, 530, -2, 46, FACE - 4, 9, 0.1);
   for (let x = -196; x < 212; x += 17.5) { if (Math.abs(x - X) < 9) continue; b.iron.box(ID, x, 22, FACE + 0.05, 1.5, 24.5, 0.28, 0x3c3940, 0.8); b.iron.box(ID, x, 47, FACE + 0.9, 2.2, 1.5, 1.4, 0x47444b, 0.9); for (let y = 2; y < 46; y += 3.4) b.iron.box(ID, x, y, FACE + 0.36, 1.6, 0.18, 0.08, 0x5a565e, 0.9); }
-  for (let x = -201; x < 214; x += 3.2) { b.iron.box(ID, x, 49.2, FACE - 0.6, 1, 1.4, 0.5, 0x3c3940, 0.7 + r() * 0.3); if (r() < 0.6) b.iron.bar(V(x, 50, FACE - 0.6), V(x + (r() - 0.5) * 0.5, 53 + r() * 1.5, FACE - 0.3), 0.12, 0.01, 0x3c3940, 0.9, 4); }
+  if (has('merlon')) { const at: Matrix4[] = []; for (let x = -200; x < 214; x += 5.2) at.push(stood('merlon', [x, 47.8, FACE - 0.5], [5.3, 3.4, 2.2], r() < 0.5 ? 0 : Math.PI)); const c = new Copies('merlon', at, { grey: 0.3, tint: [1.2, 1.1, 1.1] }, 12, false); c.name = 'styx:merlon'; g.add(c); }
+  else for (let x = -201; x < 214; x += 3.2) { b.iron.box(ID, x, 49.2, FACE - 0.6, 1, 1.4, 0.5, 0x3c3940, 0.7 + r() * 0.3); if (r() < 0.6) b.iron.bar(V(x, 50, FACE - 0.6), V(x + (r() - 0.5) * 0.5, 53 + r() * 1.5, FACE - 0.3), 0.12, 0.01, 0x3c3940, 0.9, 4); }
   // Galleries over the gate, where the thousand stand.
   for (const [y, a, d] of [[21.6, 30, 2.2], [32, 44, 1.8]]) { if (y > 22) b.iron.box(ID, X, y, FACE + d / 2, a, 0.28, d / 2, 0x4c484f, 0.9); else for (const q of [-1, 1]) b.iron.box(ID, X + q * (a + 5.6) / 2, y, FACE + d / 2, (a - 5.6) / 2, 0.28, d / 2, 0x4c484f, 0.9); for (let x = -a; x <= a; x += 2.5) { if (y > 22 || Math.abs(x) > 5.5) b.iron.bar(V(X + x, y - 2.4, FACE), V(X + x, y - 0.2, FACE + d - 0.2), 0.13, 0.13, 0x3c3940, 0.8, 4); if (y > 22 || Math.abs(x) > 5.5) b.iron.bar(V(X + x, y, FACE + d - 0.1), V(X + x, y + 1.3, FACE + d - 0.02), 0.06, 0.015, 0x3c3940, 1, 4); } }
   // Gate towers: warm at the joints, hotter towards the top.
@@ -57,7 +59,7 @@ export function dis(r: () => number, cue: Cue): Group {
   const [few, rest] = [0, 1].map(q => { const o = new Group(), one = fallen(), some = crowd.filter((_, i) => (i % 3 === 0) === (q === 0)).sort((a, b) => a[0] - b[0]), n = Math.ceil(some.length / 4); for (let i = 0; i < 4; i++) o.add(many(one, hostMat, some.slice(i * n, i * n + n).map((p, j) => [j * 0.618 % 1, p] as const).sort((a, b) => a[0] - b[0]).map(p => p[1]))); g.add(o); return o; });
   // The three (9.46–48): Megaera, Tisiphone, Alecto, over the lintel with the fire behind them.
   const three = [0, 1, 2].map(i => { const own = erinys(i), f = new Mesh(own?.snakes ?? fury(i), furyMat); if (own) { const robe = new Mesh(own.cloth, gore(own.paint)); robe.castShadow = true; f.add(robe); } f.position.set(X + (i - 1) * 3.4, 20.4, FACE + 0.75); f.rotation.y = Math.PI + (1 - i) * 0.16; f.scale.setScalar(3.1); f.castShadow = true; g.add(f); return f; });
-  const fires = [-1, 0, 1].map(i => { const f = flame(7.5); f.position.set(X + i * 3.6 + 1.7, 20.2, FACE + 0.1); g.add(f); return f; });
+  const fires = [-1, 0, 1].map(i => { const f = flame(7.5, true); f.position.set(X + i * 3.6 + 1.7, 20.2, FACE + 0.1); g.add(f); return f; });
   const haze = new Mesh(new PlaneGeometry(1100, 190), hazeMat); haze.position.set(-60, 92, -430); g.add(haze);
   const near = host(cue); g.add(near);
   g.userData.tick = (t: number) => {

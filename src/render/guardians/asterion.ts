@@ -2,7 +2,7 @@ import { Group, type Object3D } from 'three/webgpu';
 import type { Asterion } from '../../sim/guardians/asterion.ts';
 import type { GuardianEvent } from '../../sim/guardians/types.ts';
 import type { Sim } from '../../sim/sim.ts';
-import { asterionBody } from './asterion/body.ts';
+import { asterionBody } from './asterion/grown/body.ts';
 import { asterionPlace } from './asterion/place.ts';
 import { asterionStorm } from './asterion/storm.ts';
 import type { GuardianRig } from './index.ts';

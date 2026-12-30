@@ -7,17 +7,17 @@ import { finish, merge, tube } from './shape.ts';
 /* What makes the sim's boxes a ship (3.82, 3.109-111): bowed oarsmen carved under the after castle, a procession of the dead along its brink, ribs, shrouds and lashings. None of it can be stood on or walked into: it hangs above a man's head, lies flat, or keeps outside the rail. */
 const H = PLAN.boat, FACE = -371.95;
 /** A rope from here to there, hanging a little. */
-function rope(a: Vector3, b: Vector3, r: number, slack = 0.03, n = 9): BufferGeometry {
+export function rope(a: Vector3, b: Vector3, r: number, slack = 0.03, n = 9): BufferGeometry {
   const l = a.distanceTo(b); return tube(Array.from({ length: n }, (_, i) => { const u = i / (n - 1); return [a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u - Math.sin(u * Math.PI) * l * slack, a.z + (b.z - a.z) * u, r] as [number, number, number, number]; }), 5);
 }
 /** Shrouds: from the masthead, spread along the rail, with the rungs tied across them. */
-function shrouds(head: Vector3, x: number, y: number, z0: number, z1: number, n: number, out: BufferGeometry[]) {
+export function shrouds(head: Vector3, x: number, y: number, z0: number, z1: number, n: number, out: BufferGeometry[]) {
   const foot = Array.from({ length: n }, (_, i) => new Vector3(x, y, z0 + (z1 - z0) * i / (n - 1))), at = (i: number, u: number) => head.clone().lerp(foot[i]!, u).add(new Vector3(0, -Math.sin(u * Math.PI) * 0.14, 0));
   for (const f of foot) out.push(rope(head, f, 0.04, 0.012));
   for (let u = 0.3, k = 0; u < 0.95; u += 0.045, k++) for (let i = 0; i < n - 1; i++) if ((k * 7 + i * 5) % 11) out.push(rope(at(i, u), at(i + 1, u), 0.022, 0.05, 4));
 }
 /** A turn of rope about a squared mast, from one height to another. */
-function lashing(x0: number, x1: number, z0: number, z1: number, y: number, turns: number, rand: () => number, out: BufferGeometry[]) {
+export function lashing(x0: number, x1: number, z0: number, z1: number, y: number, turns: number, rand: () => number, out: BufferGeometry[]) {
   const e = 0.17, c: [number, number][] = [[x0 - e, z0 - e], [x1 + e, z0 - e], [x1 + e, z1 + e], [x0 - e, z1 + e]], p: [number, number, number, number][] = [];
   for (let i = 0; i <= turns * 4; i++) { const [x, z] = c[i % 4]!; p.push([x, y + i * 0.028 + (rand() - 0.5) * 0.02, z, 0.058]); } out.push(tube(p, 5));
 }

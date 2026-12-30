@@ -16,7 +16,7 @@ const x1 = { x: 1, z: 0 }, z1 = { x: 0, z: 1 };
 /** Out of the water: they break the ice where they come up. */
 const hole = (x: number, z: number, dx: number, dz: number, along = x1) => ({ from: at(x, L - 1.7, z), to: at(x + dx, L, z + dz), wide: 1.6, along });
 export const SHOAL: HordeSpec = {
-  group: 'mirror', start: 16, most: 40, grow: 1.6, climb: true, endless: true, closed: true, after: 'mirror', until: 'numb', ebb: 'mirrored', within: { x: YARD.w, z: YARD.d, c: { x: YARD.x, z: YARD.z } },
+  group: 'mirror', start: 16, most: 36, grow: 1.6, climb: true, endless: true, closed: true, after: 'mirror', until: 'numb', ebb: 'mirrored', within: { x: YARD.w, z: YARD.d, c: { x: YARD.x, z: YARD.z } },
   beats: [{ at: 45, group: 'mirror-great' }, { at: 110, group: 'mirror-last', after: 'mirror-great' }],
   mouths: [hole(-31, -98, 2.2, 1.2), hole(-12, -101, -1.6, 2.2), hole(-5, -92, -2.4, 0.6, z1), hole(-22, -104, 0.6, 2.4),
     { from: at(-24, L + 9, -112), to: at(-22, L, -105.5), wide: 3.5, along: x1 }, { from: at(3.5, L + 9, -97), to: at(-3, L, -97), wide: 3, along: z1 }],

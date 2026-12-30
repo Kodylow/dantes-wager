@@ -16,7 +16,7 @@ The rule for bosses holds here: the fight is ours, the ending is the poem's.
 | How he got across is never shown; the next crowd is on the shore already | 3.119-120 |
 
 ## The fight
-1. **deck**. She lies at the jetty with her stern let down. The oar comes along the deck or down on it, his hand takes the dead by the dozen and throws them. When the blade is stuck it can be cut, and in the end it breaks off.
+1. **deck**. It begins in mid-river, where the Gate leaves off (`PART` in `src/levels/order.ts`): he is on the deck of the ship he crossed in, with her carvings and rigging and the same water (`acheron()` in `src/render/props/gate/acheron.ts`). Without `aboard` in the level's guardian she lies at a jetty with her stern let down. The oar comes along the deck or down on it, his hand takes the dead by the dozen and throws them. When the blade is stuck it can be cut, and in the end it breaks off.
 2. **rise, hull**. He gets up, higher than the mast, and drives the stave through the hull. The deck goes plank by plank; he pikes, swats, and leans on her side till she stands on it.
 3. **stave** (`ride`). Up the oar as it stands in the hull, over his fist, into the beard; Dante puts out one wheel of fire. Charon throws him the length of the ship, and pulls her in two.
 4. **halves**. Both ends stand up out of the water with their thwarts sticking out. Dante goes up between them by second leaps while the river comes after him.

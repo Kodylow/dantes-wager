@@ -3,41 +3,42 @@ import { AdditiveBlending, BackSide, CanvasTexture, PointLight, BufferAttribute,
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { atan, color, cos, exp, float, fract, mix, positionWorld, sin, smoothstep, step, texture, uniform, uv, vec3 } from 'three/tsl';
 import { AXIS, SUMMIT } from '../../../levels/lust/plan.ts';
-import { masonry, rock } from './matter.ts';
+import { rock } from './matter.ts';
 import { small } from './stone.ts';
-import { column, crag, weather } from './mason.ts';
+import { crag } from './mason.ts';
 import { fbm, tint } from './sculpt.ts';
 import { flow } from './shades.ts';
 import { mx_noise_float } from '../../noise.ts';
+import { needles, walls as cliffs, type Spire, type Wall } from './cliffs.ts';
+import { dress, has, joined, stood } from '../pieces.ts';
+import { LOOK } from './pieces.ts';
+import type { Tick } from '../types.ts';
 type R = () => number; type F = Node<'float'>;
-const wall = (c: [number, number, number], h: [number, number, number], rough: number, yaw = 0) => crag(small('w', c, h, yaw), { cell: 2.7, rough, taper: -0.08, down: 0, tint: 0xaab0bd, round: 0.15 });
 /** The hall of Minos: two walls that leave the frame, engaged columns, a floor worn by the queue, and the face it shows the storm. */
 export function hall(r: R): Group {
-  const g = new Group(), inner = new Group(), face: BufferGeometry[] = [], walls: BufferGeometry[] = [], cols: BufferGeometry[] = [];
-  for (const [x, w] of [[-56, 10], [62, 10]]) for (let i = 0; i < 4; i++) walls.push(wall([x + r() * 3, -26, -92 - i * 30], [w, 60, 16.5], 5, (r() - 0.5) * 0.12));
-  walls.push(wall([72, -20, -30], [9, 70, 50], 7, 0.15)); face.push(wall([4, 62, -195], [130, 38, 6], 6), wall([-88, -20, -195], [46, 66, 6], 6), wall([90, -20, -195], [50, 66, 6], 6), wall([-4, -74, -195], [46, 28, 5], 4));
-  for (const x of [-43, 49]) for (let i = 0; i < 4; i++) cols.push(column(x, -98 - i * 27, -62, 34 + r() * 20, 4.2, x < 0 ? Math.PI / 2 : -Math.PI / 2, 0xb9bcc6, i * 71 + x + 90));
+  const g = new Group(), inner = new Group(), face: Wall[] = [], great: Wall[] = [], walls: BufferGeometry[] = [];
+  for (const [x, w] of [[-56, 10], [62, 10]] as const) for (let i = 0; i < 4; i++) great.push([[x + r() * 5, -26 + r() * 9, -88 - i * 30], [w + r() * 4, 60, 16.5], (r() - 0.5) * 0.3]);
+  great.push([[72, -20, -30], [9, 70, 50], 0.15], [[-28, 14, -36], [19, 90, 50], 0.03]);
+  // The face shown to the storm, with the one way through.
+  face.push([[4, 62, -195], [130, 27, 7]], [[-88, -20, -196], [46, 66, 7], 0.05], [[90, -20, -196], [50, 66, 7], -0.05], [[-4, -78, -195], [46, 34, 5]], [[-29, 14, -194.4], [17.6, 60, 4]], [[21, 14, -194.4], [17.6, 60, 4]]);
+  // The pillars are lengths of his own tail that have stood so long that they are stone.
+  const pillars: Spire[] = []; for (const x of [-42, 48]) for (let i = 0; i < 4; i++) pillars.push({ x: x + (r() - 0.5) * 5, z: -98 - i * 27, base: -64, top: -20 + r() * 34, r: 3.3 + r() * 0.8, bend: (r() - 0.5) * 3, toward: [1, 0], even: true });
+  // Over the way through, a gate that was old before the storm, and the rock that sits on it.
+  const over = new Mesh(crag(small('lintel', [-4, 40, -195], [10, 27.5, 3.6], 0), { cell: 1.2, rough: 1.4, taper: 0, down: 0, tint: 0x8e939e, round: 0.12 }), rock()); over.receiveShadow = true; g.add(over); if (has('arch')) { const m = new Mesh(joined('arch', [stood('arch', [-4, -23.6, -194.6], [17, 37.5, 7.5])]), dress('arch', LOOK)); m.receiveShadow = true; g.add(m); }
   const f = new PlaneGeometry(130, 130, 56, 56).rotateX(-Math.PI / 2), p = f.getAttribute('position'); for (let k = 0; k < p.count; k++) p.setY(k, fbm(p.getX(k) * 0.08, 0, p.getZ(k) * 0.08) * 1.6 + fbm(p.getX(k) * 0.4, 3, p.getZ(k) * 0.4) * 0.35 - 0.5); f.computeVertexNormals(); f.translate(0, -60, -135); f.setAttribute('uv', new BufferAttribute(new Float32Array(p.count * 2).fill(1), 2)); walls.push(tint(f, 0x8f949f, 0.2));
-  const a = new Mesh(mergeGeometries(walls), rock()), b = new Mesh(mergeGeometries(cols), masonry()); a.receiveShadow = b.receiveShadow = true; inner.add(a, b); inner.name = 'inner'; const c = new Mesh(mergeGeometries(face), rock()); c.receiveShadow = true; g.add(inner, c); return g;
+  const a = new Mesh(mergeGeometries(walls), rock()); a.receiveShadow = true; inner.add(a); inner.name = 'inner'; const c = cliffs(face), d = cliffs(great); inner.add(d, needles(pillars)); g.add(inner, c); g.userData.ready = Promise.all([c.userData.ready, d.userData.ready]); g.userData.tick = ((...q) => { c.userData.tick(...q); if (inner.visible) d.userData.tick(...q); }) satisfies Tick; return g;
 }
-/** A spire bent by the wind, root to tip. Everything that stands here long enough leans the way the storm turns. */
-function fang(x: number, z: number, base: number, top: number, r: number, bend: number, k: number, toward?: [number, number]): BufferGeometry {
-  const rings = Math.min(28, Math.round((top - base) / 3)), seg = r > 2 ? 15 : 13, pos: number[] = [], uvs: number[] = [], idx: number[] = [], dx = x - AXIS.x, dz = z - AXIS.z, l = Math.hypot(dx, dz) || 1, wx = toward ? toward[0] : dz / l, wz = toward ? toward[1] : -dx / l;
-  for (let i = 0; i <= rings; i++) { const t = i / rings, b = bend * t ** 2.4, rad = r * ((1 - t) ** 0.8 * (1 + 0.8 * (1 - t) ** 3) + 0.03), y = base + (top - base) * (t - 0.1 * t ** 5); for (let j = 0; j <= seg; j++) { const a = j / seg * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), n = 1 + fbm(c * 1.3 + k, y * 0.16, s * 1.3 + k, 3) * 0.6, h = weather(x + c * rad, y + b * 0.8, z + s * rad, r < 2), o = rad * n + h * Math.min(1.1, rad * 0.42); pos.push(x + wx * b + c * o, y, z + wz * b + s * o); uvs.push(0, 0.3 + 0.7 * Math.min(1, Math.max(0, h + 0.7))); } }
-  for (let i = 0; i < rings; i++) for (let j = 0; j < seg; j++) { const o = i * (seg + 1) + j; idx.push(o, o + seg + 1, o + 1, o + 1, o + seg + 1, o + seg + 2); }
-  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2)); g.setIndex(idx); g.computeVertexNormals(); return tint(g, 0xc2c8d4, 0.25);
-}
+const bent = (x: number, z: number, base: number, top: number, r: number, bend: number, toward?: [number, number]): Spire => ({ x, z, base, top, r, bend, toward });
 export function spires(r: R): Group {
-  const g = new Group(), out: BufferGeometry[] = [], crown: BufferGeometry[] = [], S = SUMMIT, X = AXIS.x, Z = AXIS.z, polar = (a: number, d: number): [number, number] => [X + Math.sin(a) * d, Z + Math.cos(a) * d];
-  for (let i = 0; i < 44; i++) { const a = i / 44 * Math.PI * 2 + r() * 0.1, d = 74 + r() * 26, [x, z] = polar(a, d); if (z > -204 && Math.abs(x - X) < 30 || Math.hypot(x - 41, z + 201) < 14 || x < -62 && Math.abs(z + 296) < 16) continue; out.push(fang(x, z, -90, -44 + r() * 52, 3 + r() * 4, 7 + r() * 12, i)); }
-  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + 0.2, [x, z] = polar(a, 29 + r() * 3); if (x < X - 14 && z > Z - 24 && z < Z + 20 || x > X + 14 && Math.abs(z - Z) < 16) continue; out.push(fang(x, z, -90, -24 + r() * 14, 3 + r() * 2, 5, i + 60)); }
-  for (const [sx, sz, h] of [[1, 1, 9], [-1, -1, 21], [1, -1, 15]]) out.push(fang(X + sx * 20.2, Z + sz * 20.2, -88, h, 4.2, 6, sx * 3 + sz + 90));
+  const g = new Group(), list: Spire[] = [], S = SUMMIT, X = AXIS.x, Z = AXIS.z, polar = (a: number, d: number): [number, number] => [X + Math.sin(a) * d, Z + Math.cos(a) * d];
+  for (let i = 0; i < 44; i++) { const a = i / 44 * Math.PI * 2 + r() * 0.1, d = 74 + r() * 26, [x, z] = polar(a, d); if (z > -204 && Math.abs(x - X) < 30 || Math.hypot(x - 41, z + 201) < 14 || x < -55 && Math.abs(z + 265) < 28) continue; list.push(bent(x, z, -90, -44 + r() * 52, 3 + r() * 4, 7 + r() * 12)); }
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 + 0.2, [x, z] = polar(a, 29 + r() * 3); if (x < X - 14 && z > Z - 24 && z < Z + 20 || x > X + 14 && Math.abs(z - Z) < 16) continue; list.push(bent(x, z, -90, -24 + r() * 14, 3 + r() * 2, 5)); }
+  for (const [sx, sz, h] of [[1, 1, 9], [-1, -1, 21], [1, -1, 15]]) list.push(bent(X + sx * 20.2, Z + sz * 20.2, -88, h, 4.2, 6));
   // The last ledges: a throat of leaning stone, down toward the rain.
-  for (const [x, z, t, d, b] of [[-70, -286, -30, 2.4, 6], [-88, -286, -36, 2, 5], [-72, -307, -34, 2.6, 5], [-92, -309, -28, 3, 9], [-99, -291, -31, 2.4, 8], [-104, -311, -34, 2.2, 6], [-116, -293, -26, 3, 11], [-114, -312, -30, 3, 10]] as const) { const s = z > -298 ? -1 : 1; out.push(fang(x, z, -90, t, d, b, x, [0.25, s * 0.97])); }
+  for (const [x, z, t, d, b] of [[-68, -248, -30, 1.8, 2], [-89, -248, -36, 1.6, 2], [-67, -277, -34, 1.6, 2], [-92, -279, -28, 2.4, 5], [-99, -257, -31, 2.4, 8], [-104, -277, -34, 2.2, 6], [-116, -259, -26, 3, 11], [-114, -278, -30, 3, 10]] as const) { const s = z > -264 ? -1 : 1; list.push(bent(x, z, -90, t, d, b, [0.25, s * 0.97])); }
   // A broken crown about the summit: ribs that lean in over the one still place.
-  for (const [x, z, h, b, tx, tz] of [[-8.4, -10.4, 12, 5, 0.6, 0.8], [-4.6, -11, 14.5, 6.5, 0.2, 1], [0.6, -10.8, 11, 5, -0.1, 1], [4.3, -10.2, 13, 6, -0.6, 0.8], [-8.4, 10.2, 7, 3, 0.7, -0.7], [-4, 10.6, 4.4, 1.6, 0.2, -1], [1.6, 10.4, 8, 3.4, -0.2, -1]]) crown.push(fang(S.x + x, S.z + z * 0.8, S.y - 1.4, S.y + h, 0.95, b, x + z, [tx, tz]));
-  crown.push(crag(small('root', [S.x - 2.5, S.y - 7.6, S.z], [6.3, 6, 8.6], 0), { cell: 0.8, rough: 1, taper: 0.62, down: 0, tint: 0xc6ccd8 }));
-  const a = new Mesh(mergeGeometries(out), rock()), b = new Mesh(mergeGeometries(crown), rock()); b.castShadow = true; a.receiveShadow = b.receiveShadow = true; g.add(a, b); return g;
+  for (const [x, z, h, b, tx, tz] of [[-8.4, -10.4, 12, 5, 0.6, 0.8], [-4.6, -11, 14.5, 6.5, 0.2, 1], [0.6, -10.8, 11, 5, -0.1, 1], [4.3, -10.2, 13, 6, -0.6, 0.8], [-8.4, 10.2, 7, 3, 0.7, -0.7], [-4, 10.6, 4.4, 1.6, 0.2, -1], [1.6, 10.4, 8, 3.4, -0.2, -1]]) list.push(bent(S.x + x, S.z + z * 0.8, S.y - 1.4, S.y + h, 0.95, b, [tx, tz]));
+  const crown = tint(crag(small('root', [S.x - 2.5, S.y - 7.6, S.z], [6.3, 6, 8.6], 0), { cell: 0.8, rough: 1, taper: 0.62, down: 0, tint: 0xc6ccd8 }), 0xc6ccd8), b = new Mesh(crown, rock()); b.castShadow = b.receiveShadow = true; g.add(needles(list), b); return g;
 }
 /** Where the lightning is, as an angle about the axis and a height, and how bright. */
 const bolt = { a: uniform(0), y: uniform(40), k: uniform(0) };

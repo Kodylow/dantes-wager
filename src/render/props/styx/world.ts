@@ -3,7 +3,7 @@ import level from '../../../levels/styx.ts';
 import type { Solid } from '../../../sim/types.ts';
 import { fbm, ID, noise, Soup, V } from './build.ts';
 import { flank, mast } from './hulls.ts';
-import { clad, plated } from './sculpt.ts';
+import { clad, plated, rocky } from './sculpt.ts';
 import { hotMat, ironMat, stoneMat, woodMat } from './mats.ts';
 
 /** Draws every solid of the level from the kind in its id, merged by material and by stretch of road. */
@@ -108,7 +108,7 @@ export function solids(r: () => number): Group {
     const kind = s.id.split(':')[0]; if (['wall', 'door', 'boat', 'ghost', 'bars', 'hulk', 'rise'].includes(kind)) continue;
     const key = `${Math.floor(s.c.z / 65)},${s.c.x < -30 ? 0 : s.c.x > 45 ? 2 : 1}`, b = chunks.get(key) ?? bank(); chunks.set(key, b);
     if (kind === 'mud') mud(b.stone, s);
-    else if (kind === 'rock') rock(b.stone, [s.c.x - s.h.x, Math.max(FLOOR, s.c.y - s.h.y), s.c.z - s.h.z], [s.c.x + s.h.x, s.c.y + s.h.y, s.c.z + s.h.z], 0.8, 1.3, 0x8b838c, s.climb);
+    else if (kind === 'rock') rock(b.stone, [s.c.x - s.h.x, Math.max(FLOOR, s.c.y - s.h.y), s.c.z - s.h.z], [s.c.x + s.h.x, s.c.y + s.h.y, s.c.z + s.h.z], 0.8, rocky() && !s.climb ? 0.2 : 1.3, 0x85807f, s.climb);
     else if (kind === 'wood') wood(b, s, r); else if (kind === 'iron') iron(b, s, r); else stone(b, s, r);
   }
   for (const b of chunks.values()) g.add(...meshes(b));

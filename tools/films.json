@@ -4,5 +4,6 @@
   { "name": "bank-of-blood", "level": "violence", "args": "--from 104 --secs 100 --w 1280 --fps 30 --seed 1" },
   { "name": "slaughter", "level": "slaughter", "args": "--from 1 --secs 70 --w 1280 --fps 30 --seed 2" },
   { "name": "minos", "level": "arena-minos", "args": "--from 1 --secs 215 --w 1280 --fps 30 --seed 1" },
-  { "name": "charon", "level": "arena-charon", "args": "--from 1 --secs 126 --w 1280 --fps 30 --seed 1" }
+  { "name": "charon", "level": "arena-charon", "args": "--from 1 --secs 126 --w 1280 --fps 30 --seed 1" },
+  { "name": "worm", "level": "arena-worm", "args": "--from 1 --secs 170 --w 1280 --fps 30 --seed 1" }
 ]
