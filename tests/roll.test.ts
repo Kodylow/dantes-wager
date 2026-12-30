@@ -35,6 +35,10 @@ describe('the hoarders and their weights', () => {
   it('bowls down whoever else is in its way', () => {
     const s = pit([he(), { id: 'u', kind: 'umbra', p: at(0, 0, -5), yaw: Math.PI, group: 'g', dormant: true }]); run(s, 0.1); const w = s.breeds.rolls.all[0]; w.p = at(0, 0, -2); w.mode = 'loose'; w.v = { x: 0, z: -13 }; w.by = 'hero'; run(s, 0.6); expect(s.enemies[1].hp).toBeLessThan(194);
   });
+  it('rolls down a slope and over its end, and comes back from one it was sent up', () => {
+    const steps = Array.from({ length: 10 }, (_, i) => box(`s${i}`, 0, -1 - 0.28 * i, 8 - 2.8 * i, 13, 2, 2.8)), go = (z: number, y: number, v: number) => { const q = new Sim({ ...lust, id: 'slope', spawn: at(-5, 0, 8), solids: steps, movers: [], winds: [], streams: [], guardians: [], enemies: [he('r', 5, 8)], strikes: [], triggers: [], hazards: [], springs: [], route: [] } as typeof lust, 3); q.summon('g'); run(q, 0.1); const w = q.breeds.rolls.all[0]; w.p = at(0, y, z); w.mode = 'loose'; w.v = { x: 0, z: v }; w.by = 'hero'; w.t = 0; let top = z; for (let i = 0; i < 60 * 12 && (w.mode as string) !== 'lost'; i++) { q.step(NO_INPUT); q.player.hp = 100; top = Math.max(top, w.p.z); } return { w, top }; };
+    expect(go(5, -0.28, -4).w.mode).toBe('lost'); const up = go(-12, -2.24 + 0.28, 7); expect(up.top).toBeGreaterThan(-9); expect(up.w.mode).toBe('lost');
+  });
   it('has it again when Dante wakes', () => { const s = pit([he()]); run(s, 4); s.kill('fall'); run(s, 6); s.summon('g'); run(s, 0.3); expect(s.breeds.rolls.all.length).toBe(1); expect(s.breeds.rolls.all[0].mode).toBe('held'); });
   it('two can be beaten by a good player and by a beginner', () => {
     for (const [who, seed] of [[EXPERT, 1], [EXPERT, 2], [NOVICE, 2], [NOVICE, 3]] as const) { const s = pit([he('a', -4), he('b', 5)], [], seed), bot = new Bot(s, who, seed); for (let i = 0; i < 60 * 150 && !s.groupCleared('g'); i++) { if (s.player.state === 'ground' && s.enemies.every(e => e.state === 'dormant')) s.summon('g'); s.step(bot.think()); } expect(s.groupCleared('g'), `${who === EXPERT ? 'expert' : 'novice'} ${seed}: ${s.time.toFixed(0)} s, ${s.deaths} deaths`).toBe(true); }
