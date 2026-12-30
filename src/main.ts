@@ -54,7 +54,7 @@ const loadedSlots = () => { prefs.slots = loadPrefs().slots; }; // through the s
 const putAway = () => { g.save(); g.shelve(); mark(); };
 function toFile(name: string, text: string) { const a = document.createElement('a'), url = a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
 function fromFile(done: (words: string) => void) {
-  const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.addEventListener('change', async () => { const f = i.files?.[0]; if (!f) return; const c = f.size < 8e6 ? J.unpack(await f.text()) : null; done(c ? `${LEVELS[c.level]?.title ?? 'The journey'} is here, beside the others.` : J.full ? 'There is only room for nine. Erase one first.' : 'That file is not a journey of this game.'); }); i.click();
+  document.querySelector('input.from')?.remove(); const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.className = 'from'; i.hidden = true; document.body.append(i); /* on the page, or the browser may forget it while the player is choosing */ i.addEventListener('change', async () => { i.remove(); const f = i.files?.[0]; if (!f) return; const c = f.size < 8e6 ? J.unpack(await f.text()) : null; done(c ? `${LEVELS[c.level]?.title ?? 'The journey'} is here, beside the others.` : J.full ? 'There is only room for nine. Erase one first.' : 'That file is not a journey of this game.'); }); i.click();
 }
 
 const percent = (v: number) => `${Math.round(v * 100)}%`, times = (v: number) => `${v.toFixed(1)}×`;

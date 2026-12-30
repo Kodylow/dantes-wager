@@ -1,5 +1,5 @@
 {
- "secs": 37.2,
+ "secs": 36.3,
  "cuts": [
   {
    "at": 0,
@@ -27,31 +27,31 @@
   },
   {
    "at": 18.8,
-   "live": 7
-  },
-  {
-   "at": 18.8,
-   "level": "styx"
-  },
-  {
-   "at": 22.2,
    "level": "dis"
   },
   {
-   "at": 24.4,
+   "at": 21.1,
+   "live": 7
+  },
+  {
+   "at": 21.1,
+   "level": "styx"
+  },
+  {
+   "at": 24.5,
+   "level": "wood"
+  },
+  {
+   "at": 27.5,
    "level": "gluttony"
   },
   {
-   "at": 27.4,
+   "at": 30.5,
    "level": "violence"
   },
   {
-   "at": 30,
+   "at": 33.1,
    "level": "lust"
-  },
-  {
-   "at": 33.2,
-   "level": "cocytus"
   }
  ]
 }
