@@ -48,7 +48,8 @@ export function lint(l: Level): string[] {
   }
   if (!acts.some(({ a }) => a.do === 'next' || a.do === 'ending')) say('has no way out: no next or ending action');
 
-  for (const e of l.enemies) if ((e.breed === 'clasped') !== !!e.pair || e.pair && l.enemies.filter(o => o.pair === e.pair && o.group === e.group).length !== 2) say(`enemy "${e.id}" is one of the Clasped and needs exactly one other`);
+  // The Clasped are two, and Myrrha is three (src/sim/breeds/mad.ts). Nobody else has a `pair`.
+  for (const e of l.enemies) { const all = e.breed === 'clasped' ? 2 : e.breed === 'myrrha' ? 3 : 0, n = e.pair ? l.enemies.filter(o => o.breed === e.breed && o.pair === e.pair && o.group === e.group).length : 0; if (n !== all) say(`enemy "${e.id}" ${all ? `is one of ${all} and has ${n ? n - 1 : 'none'} beside it` : 'has a pair, and only the Clasped and Myrrha do'}`); }
 
   const w = new World(l.solids.map(s => s.off ? { ...s, off: false } : s)), stands = (p: V3, slack: number) => { const g = w.ground(p.x, p.z, p.y + 0.3); return !!g && p.y - g.y < slack; };
   if (!stands(l.spawn, 3)) say(`spawn ${at(l.spawn)} is not over ground`);
