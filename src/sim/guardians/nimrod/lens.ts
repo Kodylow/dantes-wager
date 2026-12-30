@@ -11,15 +11,25 @@ const S = (u: number) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, mi
 /** A place on his breast or face, as the trunk carries it. */
 const on = (g: Nimrod, p: V3) => { const c = g.frame.chest, C = Math.cos(c.yaw), Q = Math.sin(c.yaw); return v(p.x * C + p.z * Q + c.x, p.y + c.y, -p.x * Q + p.z * C + c.z); };
 const FACE = v(0, 24, 5);
+/** What stands on the margin of his court and can come between the lens and Dante: middle, half its width and depth, height, all in his own frame. */
+const STONES = [[-13, 33.5, 1.5, 1, 4.2], [12, 31.5, 1.5, 1, 4.2], [-7.5, 48.5, 2, 1.2, 5], [7.5, 48.5, 2, 1.2, 5]] as const;
+const hidden = (g: Nimrod, e: V3, d: V3) => {
+  const arms = HANDS.map(h => { /* to the ends of the fingers */ const a = elbowOf(g.frame, h), p = g.frame[h].p, l = Math.hypot(p.x - a.x, p.y - a.y, p.z - a.z) || 1; return [a, v(p.x + (p.x - a.x) / l * 4, p.y + (p.y - a.y) / l * 4, p.z + (p.z - a.z) / l * 4)] as const; }), to = Math.hypot(e.x - d.x, e.y - d.y - 1, e.z - d.z);
+  for (let i = 1; i <= 12; i++) {
+    const u = i / 12, x = lerp(d.x, e.x, u), y = lerp(d.y + 1.3, e.y, u), z = lerp(d.z, e.z, u); if (u * to > 1.3) for (const [sx, sz, w, t, h] of STONES) if (Math.abs(x - sx) < w + 1.4 && Math.abs(z - sz) < t + 1.4 && y < h + 2) return true; /* the ruin on them stands out from the block */
+    if (u * to < 1.6) continue; for (const s of g.shafts) if (s.down && y < 12 && Math.hypot(x - s.p.x, z - s.p.z) < 1.9) return true;
+    if (u * to > 2.6) for (const [a, b] of arms) { const X = b.x - a.x, Y = b.y - a.y, Z = b.z - a.z, t = clamp(((x - a.x) * X + (y - a.y) * Y + (z - a.z) * Z) / (X * X + Y * Y + Z * Z || 1), 0, 1); if (Math.hypot(x - a.x - X * t, y - a.y - Y * t, z - a.z - Z * t) < 3) return true; }
+  } return false;
+};
 /** Seconds of play in which the lens still comes back to Dante's shoulder from having shown the tower rise. */
 const VISTA = 1.1;
-interface Rig { op: Operator; roll: number; /** Which side of the arm he cuts the lens is on. */ hand: 1 | -1; /** How long nothing has been staged. */ idle: number }
+interface Rig { op: Operator; roll: number; /** Which side of the arm he cuts the lens is on. */ hand: 1 | -1; /** Where round Dante, and how high, he has been found to be in plain sight beside the fist. */ clear: [number, number] | null; /** How long nothing has been staged. */ idle: number }
 const rigs = new WeakMap<Nimrod, Rig>();
 
 /** `at`: where Dante is, in the world. Called once in every tick. */
 export function lens(g: Nimrod, at: V3): CameraHint | null {
-  let r = rigs.get(g); if (!r) rigs.set(g, r = { op: new Operator(), roll: 0, hand: 1, idle: 9 }); if (g.won || g.phase === 'sleep' || g.phase === 'won') { r.op.drop(); return null; }
-  const d = g.mine(at), O = r.op, m = staged(g, d, r), h = m && g.ride ? null : hint(g, d); O.rest += DT; if (m) O.rest = 0; r.idle = m ? 0 : r.idle + DT; if (!m) r.roll *= 0.94;
+  let r = rigs.get(g); if (!r) rigs.set(g, r = { op: new Operator(), roll: 0, hand: 1, clear: null, idle: 9 }); if (g.won || g.phase === 'sleep' || g.phase === 'won') { r.op.drop(); return null; }
+  const d = g.mine(at), O = r.op, m = staged(g, d, r), h = m && g.ride ? null : hint(g, d); O.rest += DT; if (m) O.rest = 0; r.idle = m ? 0 : r.idle + DT; if (r.idle > 0.5) r.clear = null; if (!m) r.roll *= 0.94;
   const now = h?.look ? play(d, { look: g.mine(h.look), dist: h.dist ?? 6.4, height: h.height, fov: h.fov }, 0.42) : null, R = g.ride, high = g.phase === 'babel' || g.phase === 'horn' || R?.id === 'pierce' && R.step >= 5, end = R?.id === 'ruin' && R.step > 2, low = end ? 0.45 : high && !(R?.id === 'pierce') ? -40 : 0.6;
   // What it has led somewhere it gives back only when it has come to where play begins.
   if (m || now && O.live && O.rest < 0.8) { const c = O.carry(d, m ?? now!, now, low); keepOut(g, c.eye, d); return { shot: { eye: g.world(c.eye), at: g.world(c.at), fov: c.fov, cut: 0, roll: r.roll, rider: !!g.ride } }; }
@@ -46,7 +56,9 @@ function staged(g: Nimrod, d: V3, r: Rig): Mark | null {
   if (a && (a.mark === 'stuck' || a.mark === 'pinned')) {
     // Beside a fist as tall as he is there is no room for a boom at his back. The lens stands off from the arm on Dante's side of it, and above it when he is in line with it.
     const p = F[a.hand].p, e = elbowOf(F, a.hand), f = flat(p.x - e.x, p.z - e.z), n = { x: f.z, z: -f.x }, x = d.x - p.x, z = d.z - p.z, w = Math.hypot(x, z); if (w < (r.idle < 0.1 ? 11.5 : 9.5)) {
-      const k = x * n.x + z * n.z; if (r.idle > 0.1) r.hand = n.x * p.x > 0 ? k > 1 ? 1 : -1 : k < -1 ? -1 : 1; else if (k * r.hand < -1.6) r.hand = r.hand > 0 ? -1 : 1; const q = 6 * r.hand; return mark(d, v(clamp(d.x + n.x * q + f.x * 3, -28, 28), d.y + 3.4, Math.max(13, d.z + n.z * q + f.z * 3)), mix(v(d.x, d.y + 1.4, d.z), mix(face, p, 0.5), 0.1), 66, 0.5);
+      const k = x * n.x + z * n.z; if (r.idle > 0.1) r.hand = n.x * p.x > 0 ? k > 1 ? 1 : -1 : k < -1 ? -1 : 1; else if (k * r.hand < -1.6) r.hand = r.hand > 0 ? -1 : 1; const q = 6 * r.hand; const eye = v(clamp(d.x + n.x * q + f.x * 3, -28, 28), d.y + 3.4, Math.max(13, d.z + n.z * q + f.z * 3)); /* A stone, a shaft or an arm between them: round to the nearest place from which he is seen, and it stays with that while it serves. */
+      const from = (az: number, up: number) => v(d.x + Math.sin(az) * 6.4, d.y + up, d.z + Math.cos(az) * 6.4); if (r.clear && !hidden(g, from(...r.clear), d)) Object.assign(eye, from(...r.clear)); else if (hidden(g, eye, d)) { const a0 = Math.atan2(eye.x - d.x, eye.z - d.z); r.clear = null; for (let i = 1; i < 51 && !r.clear; i++) { const c: [number, number] = [a0 + (i % 2 ? 1 : -1) * Math.ceil((i % 17) / 2) * 0.36, i < 17 ? 3.4 : i < 34 ? 5.6 : 8]; if (!hidden(g, from(...c), d)) r.clear = c; } if (r.clear) Object.assign(eye, from(...r.clear)); else eye.y += 5; }
+      return mark(d, eye, mix(v(d.x, d.y + 1.4, d.z), mix(face, p, 0.5), 0.1), 66, 0.5);
     }
   }
   if (g.phase === 'rise') {
@@ -81,15 +93,15 @@ function hint(g: Nimrod, d: V3): CameraHint | null {
         else if (a.kind === 'gale') { const b = S((a.t - K.gale.breathe) / 0.35); x = 0; y = 22; dist = lerp(6.6, 8.4, b); height = -0.5; fov = lerp(68, 84, b); }
         else if (a.kind === 'grab') { x = h.x * 0.6; y = 15; dist = 8.4; }
         else if (a.kind === 'cast') { x = 4; y = lerp(18, 33, S(a.t / K.cast.wind)); dist = 8.6; height = 0.3; fov = 76; }
-        else if (a.kind === 'spout') { x = -6; y = 13; dist = 8.6; height = 0.9; fov = 76; }
+        else if (a.kind === 'spout') { x = -6; y = 13; dist = 8.6; height = 0.3; fov = 76; }
       }
       // The lens gives ground before a fist that is coming down where it stands.
       if (a?.kind === 'slam' && !a.mark) { const u = S((a.t - 0.35) / 0.6); dist = lerp(7.6, 11.5, u); height = lerp(-0.35, 1.7, u); }
       // Ephialtes in the corner of the eye, and then the stones.
       if (g.shake && !a && g.shake.t < 2.6) { const u = S(g.shake.t / 0.5) * (1 - S((g.shake.t - 1.3) / 0.8)); x = lerp(x, -30, u); y = lerp(y, 15, u); dist = 9; height = 0.5; fov = 80; }
       // What is falling from heaven is first looked for there, and then on the ground.
-      let up = 9; for (const s of g.shafts) if (!s.down) up = Math.min(up, s.land - s.t); if (up < 9 && !a) { y = up > 1.25 ? 38 : 12; dist = 9.6; height = up > 1.25 ? 0 : 1.6; fov = 78; }
-      return { dist, height, fov, look: g.world(v(x, y, 4)) };
+      let up = 9; for (const s of g.shafts) if (!s.down) up = Math.min(up, s.land - s.t); if (up < 9 && !a) { y = up > 1.25 ? 38 : 12; dist = 9.6; height = up > 1.25 ? 0 : 0.3; /* no higher: between the shafts the lens is often close, and from above it would see only the floor */ fov = 78; }
+      /* With his back against a pier or a shaft the lens goes up and round to an open side, but never beyond the king. */ return { dist, height, fov, look: g.world(v(x, y, 4)), keep: { p: [g.world(v(0, 0, 0))], r: 6, h: 40 } };
     }
     case 'babel': {
       // Along the chord of the climb: the lens hangs out over the drop, and he is in the crook of the ramp. The nearer the ruin is behind him, the more the view comes round to the side of the ramp, until both are in it.
