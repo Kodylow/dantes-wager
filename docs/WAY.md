@@ -23,6 +23,15 @@ Kody, playing Lucifer: "the text in the middle is annoying", and the map stood i
 - A hint is one line: about 60 characters. In a fight it stays five seconds at most.
 - `node tools/way/fights.mjs <levels>` photographs fights, lists every mark on the screen and fails if one is in the middle.
 
+## Leaps of faith
+Kody could not tell where and when one could be made (30 December). So the world says it, in every level alike, from the level's `leaps` list; a level adds nothing.
+- **Where:** a drift of leaves at the brink, leaves running to it and going over, falling along the very line on which he will fall, and below a heap of them, seen from above ("the leaves fall off, first one and then another", Inf. 3.112-116). `src/render/fx/leaps.ts`, two draws a level.
+- **When:** `offered(sim)` in `src/sim/offer.ts`. Everything that shows the moment asks it: the leaves at the brink hurry, they and the heap take the light, and the key stands at the foot of the screen. The key comes for his first three leaps, and after that only if he stands there 2.5 s.
+- **The rule:** he must face the way out, or lean to it. From further back he first runs up to the brink. Nothing he falls through is stone.
+- **An ordinary gap:** while he stands before it, out of a fight, a few leaves settle on the far side where the sure leap would set him down (`across(sim)`).
+- `zone` should end at the edge and hold no ground but what one leaps from. If something hangs over the landing, give the leap `by`, a point outside the edge to go out by.
+- `node tools/way/leaps.ts <level|all>` tries every leap from every place where one can stand. `node tools/way/leaps.mjs <level> --leap 0` photographs one from behind, at the brink, half way down and landed. `src/sim/offer.test.ts` holds the rule for all levels.
+
 ## Rules
 - After 22 seconds without getting on he is told how the next piece is taken; after two deaths on one piece, at once. Never in a fight or before a guardian. A level's own hint always comes first.
 - Each control is taught when he could use it, twice at most, and never again once he has done it.
