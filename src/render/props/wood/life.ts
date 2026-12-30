@@ -13,7 +13,7 @@ import { leopard, lion, wolf } from './beast.ts';
 import { fbm, limb, Mesher, noise, type P3 } from './geo.ts';
 import { bark, flare, hill, ridge, sky, stone, U } from './mat.ts';
 import { makeFigure } from '../../characters.ts';
-import { AIRY, airNode, KEY, LIT, loadKit, mirror, ROUND } from './kit.ts';
+import { AIRY, airNode, KEY, LIT, loadKit, mirror, ROUND, coarse, cutter } from './kit.ts';
 import { bounce } from './bounce.ts';
 import type { Land } from './land.ts';
 import { aimGobo } from '../../stage/gobo.ts';
@@ -61,8 +61,8 @@ export class Life {
   constructor(land: Land, rand: () => number) {
     this.land = land;
     this.dome = new Mesh(new SphereGeometry(480, 32, 20), sky); this.dome.frustumCulled = false; this.dome.geometry.addEventListener('dispose', () => { if (MOOD.now === this.mood) { MOOD.now = null; MOOD.moved = true; } }); this.dome.renderOrder = -10; this.dome.onBeforeRender = (r, s, c: Camera) => { this.renderer = r as unknown as WebGPURenderer;  if ((c as Camera & { isPerspectiveCamera?: boolean }).isPerspectiveCamera) { this.cam.setFromMatrixPosition(c.matrixWorld); this.fwd.set(0, 0, -1).transformDirection(c.matrixWorld); this.scene = s as Scene; } };
-    this.mount = new Mesh(undefined, hill); this.mount.frustumCulled = false; void loadKit().then(k => { const g = k.shapes.get('mountain'); if (g) this.mount.geometry = g; }); this.mount.renderOrder = -9;
-    void loadKit().then(k => { for (let i = 0; i < 6; i++) { const g = k.shapes.get(`ridge${i}`); if (g) { const o = new Mesh(g, ridge); o.renderOrder = -9.5; this.ridges.add(o); } } }); this.root.add(this.ridges);
+    this.mount = new Mesh(undefined, hill); void loadKit().then(k => { const g = k.shapes.get('mountain'); if (g) this.mount.geometry = g; }); this.mount.renderOrder = -9;
+    void Promise.all([loadKit(), cutter.ready]).then(([k]) => { for (let i = 0; i < 6; i++) { const g = k.shapes.get(`ridge${i}`); if (g) { const o = new Mesh(coarse(g, 0.5), ridge); o.renderOrder = -9.5; this.ridges.add(o); } } }); this.root.add(this.ridges);
     this.leo.root.scale.setScalar(2.3); this.leon.root.scale.setScalar(4); this.she.root.scale.setScalar(6);
     this.leon.root.position.set(86, 27, -438.6); this.leon.root.rotation.y = Math.PI; this.guide = this.virgil.root; this.guide.visible = false;
     for (const [w, h, a] of [[7, 7, 0], [1.1, 26, 0], [26, 1.1, 0], [0.8, 13, 0.785], [0.8, 13, -0.785]]) { const o = new Mesh(new PlaneGeometry(w, h).rotateZ(a), flare); this.star.add(o); }
@@ -106,7 +106,7 @@ export class Life {
     for (const c of this.land.crowns) { const open = sim.hidden.has(c.id), a = c.dead.rotation; a.z = open ? Math.min(1.9, a.z + (0.15 + a.z * 2.4) * dt) : 0; c.dead.visible = a.z < 1.85 && near(c.dead.position.x, c.dead.position.z, 110); c.beam.visible = open && near(86, -260, 110); c.leak.visible = !open && near(86, -250, 80) && this.cam.y < 45; }
   }
   private air(f: { x: number; y: number; z: number }, s: { fled: boolean; met: boolean; foes: number }, dt: number) {
-    const base = AIR.find(q => q[0](f.x, f.y, f.z, s))![1], k = 0.9, fear = Math.max(0, Math.min(1, (17 - this.gap) / 13)), a = fear ? { ...base, d: base.d + fear * 0.02, sun: base.sun * (1 - fear * 0.6), fill: base.fill * (1 - fear * 0.45) } : base; /* the light goes as she gains */ U.dawn.value = damp(U.dawn.value, a.dawn, k, dt); U.dusk.value = damp(U.dusk.value, a.dusk ?? 0, k, dt); this.land.cull(this.cam.x, this.cam.z, Math.min(170, (f.x > 20 && f.z < -175 && f.z > -440 ? 1.1 : 1.62) / a.d)); this.land.beds.update(this.cam.x, this.cam.z, this.fwd.x, this.fwd.z, 130, (f.x > 52 && f.z > -312 || f.y > 5 && f.z > -92 && f.z < -55 ? 0.62 : 0.84) * (1 - Math.min(4, s.foes) * 0.09)); /* a fight brings its own bodies to draw */
+    const base = AIR.find(q => q[0](f.x, f.y, f.z, s))![1], k = 0.9, fear = Math.max(0, Math.min(1, (17 - this.gap) / 13)), a = fear ? { ...base, d: base.d + fear * 0.02, sun: base.sun * (1 - fear * 0.6), fill: base.fill * (1 - fear * 0.45) } : base; /* the light goes as she gains */ U.dawn.value = damp(U.dawn.value, a.dawn, k, dt); U.dusk.value = damp(U.dusk.value, a.dusk ?? 0, k, dt); this.land.cull(this.cam.x, this.cam.z, Math.min(170, (f.x > 20 && f.z < -175 && f.z > -440 ? 1.1 : 1.62) / a.d)); this.land.beds.update(this.cam.x, this.cam.z, this.fwd.x, this.fwd.z, 130, (f.x > 52 && (f.z > -312 || /* the lion's court */ f.z < -405 && f.z > -445) || f.y > 5 && f.z > -92 && f.z < -55 ? 0.62 : 0.84) * (1 - Math.min(4, s.foes) * 0.09)); /* a fight brings its own bodies to draw */
     if (!this.scene) { let top: Object3D = this.root; while (top.parent) top = top.parent; if ((top as Scene).isScene) this.scene = top as Scene; } // before the first picture, so that none is ever drawn in another place's air
     if (!this.scene) return; if (!this.scene.fogNode) this.scene.fogNode = airNode() as never;
     // The picture's own parts (light standing in the air, the shade where things touch, the grade) must know which sun this is.
