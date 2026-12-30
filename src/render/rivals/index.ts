@@ -7,7 +7,7 @@ import type { Enemy, Sim } from '../../sim/sim.ts';
 import { RIVAL, type Body } from '../../sim/rivals/rivals.ts';
 import type { Cut, Kind } from '../../sim/rivals/record.ts';
 import type { Lost } from '../../sim/types.ts';
-import { clamp } from '../../sim/math.ts';
+import { smooth } from '../../sim/math.ts';
 import { SHOTS } from '../../sim/rivals/forms.ts';
 import { makeRig, ready, UMBRAS, type BodyId } from '../assets/index.ts';
 import { Actor } from '../body/actor.ts';
@@ -22,7 +22,7 @@ import { hide, paint, surface, type Hide } from './surface.ts';
 
 type Loss = Exclude<Cut, 'whole'>;
 /** Taller than the many by a head, near enough. */ const SIZE = 1.22;
-const UP = new Vector3(0, 1, 0), a = new Vector3(), b = new Vector3(), c = new Vector3(), q = new Quaternion(), q2 = new Quaternion(), m = new Matrix4(), s = new Vector3(), smooth = (x: number) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+const UP = new Vector3(0, 1, 0), a = new Vector3(), b = new Vector3(), c = new Vector3(), q = new Quaternion(), q2 = new Quaternion(), m = new Matrix4(), s = new Vector3();
 const LOSS: Record<Lost, Loss> = { head: 'head', armL: 'armL', armR: 'armR', legL: 'leg', legR: 'leg', half: 'half' };
 
 /** Cords from one thing to another: a head's hair, or what still joins a man cut in two. */

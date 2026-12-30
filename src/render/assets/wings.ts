@@ -3,10 +3,11 @@ import { attribute, color, float, interleavedGradientNoise, mix, normalView, nor
 import { FIGURE } from '../body/sever.ts';
 import { part } from './index.ts';
 import { mx_noise_float } from '../noise.ts';
+import { clamp, lerp as mixN } from '../../sim/math.ts';
 
 /** black: burnt, blue where the light grazes them, and their ends still alight. white: their own light, too bright to read. */
 /* kite: a carrion bird's, brown and filthy. */ export type Plumage = 'black' | 'white' | 'kite' | /** What is left of white when the light is taken out of it. */ 'ash';
-const D = Math.PI / 180, NP = 10, NS = 12, NT = 3, X = new Vector3(), QA = new Quaternion(), QB = new Quaternion(), Z = new Vector3(0, 0, 1), clamp = (v: number) => v < 0 ? 0 : v > 1 ? 1 : v, mixN = (a: number, b: number, t: number) => a + (b - a) * t;
+const D = Math.PI / 180, NP = 10, NS = 12, NT = 3, X = new Vector3(), QA = new Quaternion(), QB = new Quaternion(), Z = new Vector3(0, 0, 1);
 /** How the rest pose in tools/assets/wings.py has each feather pointing: degrees above straight out from the body. */
 const REST = { T: (i: number) => -Math.atan2(1, -0.1 + 0.05 * i) / D, S: (i: number) => -Math.atan2(1, 0.02 + 0.006 * i) / D, P: (i: number) => -84 + 92 * ((i + 0.5) / NP) ** 0.92 };
 interface Vane { o: Object3D; rest: number; shut: number; open: number; soft: number; arm: 0 | 1 | 2; bend: number; vel: number; seed: number }

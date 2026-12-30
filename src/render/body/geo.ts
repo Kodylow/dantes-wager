@@ -8,7 +8,8 @@ export interface Node { p: V; r: number | [number, number]; w?: W; b?: number; c
 export interface TubeOpt { seg?: number; sub?: number; ref?: V; cap?: 0 | 1 | 2 | 3; mod?: (a: number, t: number) => number; flat?: boolean; sq?: number; paint?: (a: number, t: number, c: Color) => void; fray?: (t: number) => number }
 
 const cr = (a: number, b: number, c: number, d: number, t: number) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
-export const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+import { smoothRange as smooth } from '../../sim/math.ts';
+export { smooth };
 /** Cheap repeatable value noise for sculpting. */
 export const n3 = (x: number, y: number, z: number) => { const h = (a: number, b: number, c: number) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); }, X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), f = (t: number) => t * t * (3 - 2 * t), u = f(x - X), v = f(y - Y), w = f(z - Z), l = (a: number, b: number, t: number) => a + (b - a) * t; return l(l(l(h(X, Y, Z), h(X + 1, Y, Z), u), l(h(X, Y + 1, Z), h(X + 1, Y + 1, Z), u), v), l(l(h(X, Y, Z + 1), h(X + 1, Y, Z + 1), u), l(h(X, Y + 1, Z + 1), h(X + 1, Y + 1, Z + 1), u), v), w); };
 

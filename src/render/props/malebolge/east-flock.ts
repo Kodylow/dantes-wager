@@ -4,6 +4,7 @@ import { MALEBRANCHE as GUARD } from '../../../levels/malebolge/chase.ts';
 import { dikeTop, dikeZ, ditch, PITCH_Y } from '../../../levels/malebolge/layout.ts';
 import { Demons, STAND, type DemonPose } from './malebranche.ts';
 import { HALT } from '../../../story/malebolge/ditches.ts';
+import { clamp } from '../../../sim/math.ts';
 
 /** The Malebranche as one company, where the story stages them: under the bridge, on parade, and at last halted on the rim.
  *  Everything here is picture. It reads the sim and moves nobody. */
@@ -17,7 +18,7 @@ const CUES: Record<string, number[]> = { 'malebolge-malacoda': [5, 5.5, 5, 7, 6,
 const cue = (id: string, shot: number, u: number) => { const c = CUES[id]; return c.slice(0, shot).reduce((a, b) => a + b, 0) + u * (c[shot] ?? 4); };
 const turnTo = (a: number, b: number, k: number) => { const d = Math.atan2(Math.sin(b - a), Math.cos(b - a)); return a + d * k; };
 const heading = (dx: number, dz: number) => Math.atan2(-dx, -dz);
-const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x)), ease = (u: number) => u * u * (3 - 2 * u);
+const ease = (u: number) => u * u * (3 - 2 * u);
 const hash = (i: number, k = 0) => { const s = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return s - Math.floor(s); };
 
 /** The guardian's own picture, by the name his rig carries. */

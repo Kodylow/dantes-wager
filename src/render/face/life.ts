@@ -1,6 +1,7 @@
 /** What keeps a face from being a mask: he blinks, his eyes dart and settle, he draws breath, his brows never rest quite even; he bares his teeth when he strikes and shuts his eyes when he is struck; and when he speaks his lips follow his own voice.
  *  Only numbers go in and come out, so it can be tested and needs no picture. */
 import type { Mood } from '../../story/types.ts';
+import { clamp, smooth as sm } from '../../sim/math.ts';
 import { C, CONTROLS, type Control, LIPS, MOODS } from './controls.ts';
 
 export interface Acting {
@@ -14,7 +15,6 @@ export interface Acting {
   /** He is dead. */ dead?: boolean;
 }
 export const REST: Acting = { mood: 'calm', ire: 0, strike: 0, hurt: 0, toil: 0, gaze: null, lips: null };
-const clamp = (x: number, a = 0, b = 1) => x < a ? a : x > b ? b : x, sm = (x: number) => { x = clamp(x); return x * x * (3 - 2 * x); };
 /** Shutting takes 70 ms, he stays shut for 35, opening takes 150. */
 const SHUT = 0.07, HELD = 0.035, OPEN = 0.15;
 export const lid = (t: number) => t < 0 ? 0 : t < SHUT ? sm(t / SHUT) : t < SHUT + HELD ? 1 : t < SHUT + HELD + OPEN ? 1 - sm((t - SHUT - HELD) / OPEN) ** 0.8 : 0;

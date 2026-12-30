@@ -1,11 +1,11 @@
 import type { V3 } from '../../sim/types.ts';
 import type { Way } from '../../sim/combat/moves.ts';
+import { smooth } from '../../sim/math.ts';
 
 /** A blow for a lash to make. `at`: seconds into the move when the tip is out at full length and fastest: the middle of the hit. */
 export interface Crack { way: Way; at: number; reach: number; /** Drawn home after contact: who it has caught, or null if it caught nothing. */ pulls?: boolean }
 /** A line of points somebody else has worked out, x y z each, about its holder's feet and facing as he does. */
 export interface Led { p: Float32Array; n: number }
-const smooth = (x: number) => { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };
 /** Slow to start and still quick when it arrives: that is what cracks. */
 const snap = (x: number) => { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (2 - x); };
 const G = 9.8, STEP = 1 / 120;

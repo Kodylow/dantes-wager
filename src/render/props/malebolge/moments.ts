@@ -6,9 +6,10 @@ import type { PropSet, Tick } from '../types.ts';
 import { Serpent, serpentHide } from './ditches.ts';
 import { figure } from './pieces.ts';
 import { clock, flameLook, geo, lick, num, teardrop, type N } from './west-kit.ts';
+import { lerp as mid, smoothRange as smooth } from '../../../sim/math.ts';
 
 /** What moves in the scenes of story/malebolge/moments.ts and is not a figure of the cast. */
-const S = Math.PI, smooth = (a: number, b: number, x: number) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); }, mid = (a: number, b: number, u: number) => a + (b - a) * u;
+const S = Math.PI;
 /** Nothing is seen of it until its scene is on. dress-sets.ts stands it where the scene is. */
 const away = () => { const g = new Group(); g.visible = false; return g; };
 

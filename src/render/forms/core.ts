@@ -5,9 +5,9 @@ export type Rand = () => number;
 /** [x, y, z] in metres. */
 export type P3 = [number, number, number];
 export const range = (r: Rand, a: number, b: number) => a + (b - a) * r();
-export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-export const clamp01 = (x: number) => x < 0 ? 0 : x > 1 ? 1 : x;
-export const smooth = (a: number, b: number, x: number) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+import { clamp, lerp as mix, smoothRange as smooth } from '../../sim/math.ts';
+export { mix, smooth };
+export const clamp01 = (x: number) => clamp(x);
 
 // --- noise ---------------------------------------------------------------
 const PERM = new Uint8Array(512);

@@ -4,6 +4,7 @@ import { type Color, type Mesh, Object3D, Quaternion, Sphere, Vector3, type Pers
 import { executionOf, pace, type Beat, type Execution, type ExecutionId, type P3, type Shot } from '../../sim/combat/executions.ts';
 import type { Enemy, Sim } from '../../sim/sim.ts';
 import type { V3 } from '../../sim/types.ts';
+import { smooth } from '../../sim/math.ts';
 import { Binder } from '../body/bind.ts';
 import { Cord } from './cord.ts';
 import { CUTS } from '../body/executions/index.ts';
@@ -30,7 +31,7 @@ const LX = 0, AZ = 3, OUT = 4, HIGH = 5, FOV = 6, ROLL = 7, BLUR = 8, PARTS = 9,
 /** It is on its way so long before a shot begins, in seconds of the finisher. */ const LEAD = 0.12;
 /** Seconds in which it comes home. In less, a quarter turn is a jerk. */ const HOME = 1.15;
 const wrap = (a: number) => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
-const smooth = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); }, two = (e: P3 | readonly [P3, P3]): [P3, P3] => typeof e[0] === 'number' ? [e as P3, e as P3] : e as [P3, P3], BONE: RGB = [0.5, 0.45, 0.36], STEEL: RGB = [2.4, 1.5, 0.62], EMBER: RGB = [2.5, 0.8, 0.2], BOLT: RGB = [1.7, 2.1, 2.9], FROST: RGB = [0.62, 0.78, 0.9], RIME: RGB = [0.9, 1.6, 2.2], MUD: RGB = [0.045, 0.031, 0.02], UP: V3 = { x: 0, y: 1, z: 0 };
+const two = (e: P3 | readonly [P3, P3]): [P3, P3] => typeof e[0] === 'number' ? [e as P3, e as P3] : e as [P3, P3], BONE: RGB = [0.5, 0.45, 0.36], STEEL: RGB = [2.4, 1.5, 0.62], EMBER: RGB = [2.5, 0.8, 0.2], BOLT: RGB = [1.7, 2.1, 2.9], FROST: RGB = [0.62, 0.78, 0.9], RIME: RGB = [0.9, 1.6, 2.2], MUD: RGB = [0.045, 0.031, 0.02], UP: V3 = { x: 0, y: 1, z: 0 };
 export class Show {
   private count = 0; private cord = new Cord();
   /** Every beat as it lands, for the ear: what it is, where, and how long the world is held for it. */ beat: (b: Beat, p: V3, id: ExecutionId) => void = () => {};

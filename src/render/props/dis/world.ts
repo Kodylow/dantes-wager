@@ -6,6 +6,7 @@ import { DAWN, heavens, purgatory } from './heaven.ts';
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Euler, FogExp2, Group, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, PlaneGeometry, PointLight, Quaternion, SphereGeometry, Vector3, type DirectionalLight, type Material, type Object3D, type Scene } from 'three/webgpu';
 import { cameraPosition, color, float, mix, normalize, normalWorld, positionLocal, positionWorld, sin, smoothstep, time, uniform, uv, vec3 } from 'three/tsl';
 import type { Mood, Solid, V3 } from '../../../sim/types.ts';
+import { smoothRange as smooth } from '../../../sim/math.ts';
 import { MOOD } from '../../post/grade.ts';
 import type { Sim } from '../../../sim/sim.ts';
 import type { Tick as StageTick } from '../types.ts';
@@ -19,7 +20,6 @@ import { matter, type Matter } from './matter.ts';
 import { mx_noise_float } from '../../noise.ts';
 
 type Rand = () => number;
-const smooth = (a: number, b: number, x: number) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
 /** Rotates with the pre-world, but is authored where the player will find it after the turn. */
 const after = (o: Object3D) => { const flip = new Group(), up = new Group(); up.position.y = -CENTRE; flip.rotation.z = Math.PI; up.add(o); flip.add(up); return flip; };
 const before = (o: Object3D) => { const g = new Group(); g.position.y = -CENTRE; g.add(o); return g; };

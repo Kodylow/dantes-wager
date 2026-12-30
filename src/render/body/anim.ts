@@ -2,9 +2,9 @@ import { Vector3 } from 'three/webgpu';
 import { B, P, type Pose, type Skel } from './skel.ts';
 import type { Frame } from './cloth.ts';
 
-export const clamp = (x: number, a = 0, b = 1) => x < a ? a : x > b ? b : x;
-export const ease = (t: number) => { t = clamp(t); return t * t * (3 - 2 * t); };
-export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+import { clamp, lerp as mix, smooth as ease } from '../../sim/math.ts';
+
+export { clamp, ease, mix };
 export type T3 = [number, number, number];
 /** Hand-written key. Hands and blade are given in chest rest space, so they ride the torso. */
 export interface Key { x?: number; y?: number; z?: number; pr?: T3; ch?: T3; hd?: T3; L?: T3; R?: T3; b?: T3; sw?: [number, number]; curl?: [number, number]; drawn?: number; two?: number; splay?: [number, number]; palm?: [number, number]; FL?: T3; FR?: T3; fp?: [number, number]; fy?: [number, number] }

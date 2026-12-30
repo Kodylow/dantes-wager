@@ -2,6 +2,7 @@ import { Vector3 } from 'three/webgpu';
 import type { Binder } from '../body/bind.ts';
 import { LASHES } from '../arsenal/lash.ts';
 import type { Crack } from '../arsenal/strand.ts';
+import { smooth } from '../../sim/math.ts';
 
 /** What becomes of a demon's own scourge in a long finisher: seconds of the finisher. */
 export interface Corded {
@@ -11,7 +12,6 @@ export interface Corded {
   /** It begins to go in, and is through. */ bite: number; through: number;
   /** His hands open. */ drop: number;
 }
-const smooth = (x: number) => { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };
 /** Turns about his forearm, and about the neck, crossed at the throat; how thick each is where the hide lies. */
 const TURNS = 3, ARM = 0.058, LOOP = 1.3, NECK = 0.078;
 const A = new Vector3(), B = new Vector3(), C = new Vector3(), D = new Vector3(), U = new Vector3(), W = new Vector3(), T = new Vector3();

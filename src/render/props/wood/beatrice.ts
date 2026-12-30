@@ -11,11 +11,12 @@ import { LIPS } from '../../face/controls.ts';
 import { Face } from '../../face/face.ts';
 import { lipsAt } from '../../face/lips.ts';
 import { LAMP, sow, strand, thin, wig } from './strands.ts';
+import { smooth as ease } from '../../../sim/math.ts';
 
 /** Beatrice as Purgatorio 30.31-33 dresses her: a white veil, a wreath of olive, a green mantle, a gown the colour of living flame. Made by graphics-cards/hf/beatrice/bglb2.py in the project files; her face is a living one (render/face).
  *  She stands on her own origin and faces -Z. Her clothes hang on four bones; the wreath and her hair go with the head. */
 const HEAD: [number, number, number] = [0, 1.5565, 0], BONES: [string, number, number, number, number][] = [['Hips', 0, 0.95, 0, -1], ['Chest', 0, 1.15, 0, 0], ['Neck1', 0, 1.4835, 0.027, 1], ['Head', ...HEAD, 2]];
-const HIPS = 0, CHEST = 1, TOP = 3, clamp = (x: number) => x < 0 ? 0 : x > 1 ? 1 : x, ease = (u: number) => { u = clamp(u); return u * u * (3 - 2 * u); };
+const HIPS = 0, CHEST = 1, TOP = 3;
 /** Which two bones carry a point of a garment, and how much of it the first has. Long hair lies on the breast and turns with the head only above the shoulders. */
 function held(part: string, y: number): [number, number, number] {
   if (part === 'wreath' || part === 'tears' || part === 'hair-base') return [TOP, TOP, 1]; if (part === 'veil') return [TOP, CHEST, ease((y - 1.35) / 0.22)];

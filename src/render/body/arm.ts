@@ -3,8 +3,9 @@
  *  Shoulder and wrist stay where they were, so a cut still goes where it was aimed. */
 import { Quaternion, Vector3 } from 'three/webgpu';
 import { BEARING, LIMITS, near, onto, type Range } from './man.ts';
+import { clamp } from '../../sim/math.ts';
 
-const D = 180 / Math.PI, X = new Vector3(1, 0, 0), clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x)), wrap = (r: number) => Math.atan2(Math.sin(r), Math.cos(r));
+const D = 180 / Math.PI, X = new Vector3(1, 0, 0), wrap = (r: number) => Math.atan2(Math.sin(r), Math.cos(r));
 /** A hand closed round a hilt. Tighter than LIMITS, which is as far as a wrist can be forced: this is as far as a swordsman lets it go. A wrist bent all the way back cannot lean as well, so the two are the axes of an oval: see `bent`. */
 export const GRIP = { bends: [-50, 50], leans: [-20, 36], rolls: [-84, 84] } as const satisfies Record<string, Range>;
 /** What a free hand may do, and one with his weight on it. */
