@@ -82,7 +82,7 @@ describe('camera across the gym', () => {
 const yard = (foes: ['umbra' | 'brute' | 'hound', number, number][], w = 9): Sim => {
   const k = new Kit(); k.slab(0, 0, 0, 40, 40, 1); for (const [x, z, a, b] of [[0, -w, 2 * w, 1], [0, w, 2 * w, 1], [-w, 0, 1, 2 * w], [w, 0, 1, 2 * w]]) k.slab(x, 5, z, a, b, 5); k.slab(-4, 5, -3, 1.2, 1.2, 5); k.slab(4.5, 5, 3, 1.2, 1.2, 5);
   foes.forEach(([kind, x, z], i) => k.enemy(`e${i}`, kind, x, 0, z, 'g', { dormant: true })); k.go('fight', 0, 0, 0);
-  return new Sim(level(k, { id: 'yard', title: '', canto: '', mood: ASHEN, spawn: at(0, 0, 0), yaw: 0, triggers: [{ id: 'go', actions: [{ do: 'spawn', group: 'g' }] }] }));
+  const s = new Sim(level(k, { id: 'yard', title: '', canto: '', mood: ASHEN, spawn: at(0, 0, 0), yaw: 0, triggers: [{ id: 'go', actions: [{ do: 'spawn', group: 'g' }] }] })); for (const [kind] of foes) s.known.slay(kind); /* ordinary fights: the first of each sort is staged */ return s;
 };
 /** Share of a foe's silhouette, hood to knee, hidden from the lens by the hero. Both are upright shapes as wide as a cloaked body is. */
 function covered(cam: PerspectiveCamera, hero: V3, e: Enemy): number {
@@ -239,6 +239,10 @@ describe('controls', () => {
     let i = c.read(0, DT); expect(i.mz).toBeCloseTo(-1); expect(c.lookX).toBeGreaterThan(0); expect(c.device).toBe('pad'); expect(c.label('interact')).toBe('Y');
     b[1] = { pressed: true, value: 1 }; expect(c.skip).toBe(true); i = c.read(0, DT); expect(i.dodge).toBe(false); b[1] = { pressed: false, value: 0 }; c.read(0, DT); b[1] = { pressed: true, value: 1 }; expect(c.read(0, DT).dodge).toBe(true);
   });
+  it('moves a scene on with Enter or a leap, knows how long it is held, and does not leap when the scene is over', () => {
+    const c = new Controls(el); key('keydown', 'Space'); expect(c.skip).toBe(true); expect(c.sure).toBe(false); expect(c.passing()).toBe(true); c.skip = false; expect(c.skip).toBe(false); expect(c.read(0, DT).jump).toBe(false); expect(c.passing(true)).toBe(false); key('keyup', 'Space'); expect(c.passing()).toBe(false);
+    key('keydown', 'Enter'); expect(c.skip).toBe(true); expect(c.sure).toBe(true); expect(c.passing(true)).toBe(true); fire('blur', {}); expect(c.passing()).toBe(false); key('keydown', 'Space'); expect(c.read(0, DT).jump).toBe(true);
+  });
   it('survives anything in storage', () => {
     for (const t of [null, '', '{', '[]', '7', '{"bindings":7,"options":[]}', '{"bindings":{"jump":[1,{},"<b>"]},"options":{"mouseSensitivity":"9","deadzone":null}}']) expect(parseControls(t)).toEqual({ bindings: DEFAULT_BINDINGS, options: DEFAULT_OPTIONS });
     expect(parseControls('{"options":{"mouseSensitivity":99}}').options.mouseSensitivity).toBe(4); store.set('inferno.controls', '{"__proto__":{"x":1}}'); expect(() => new Controls(el)).not.toThrow(); vi.stubGlobal('localStorage', { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } }); expect(() => new Controls(el).setOptions({ invertX: true })).not.toThrow();
@@ -293,6 +297,18 @@ describe('a crowd', () => {
       for (const e of s.enemies) { if (e.state === 'dead' || e.state === 'dormant') continue; const x = e.p.x - c.x, z = e.p.z - c.z, t = (x * dx + z * dz) / l, off = Math.abs(x * dz - z * dx) / l; if (t > 0 && t < l - 0.8 && off < 0.4) { between++; if (r.veil(e.p.x, e.p.z) < 0.6) bare++; } }
     });
     expect(between).toBeGreaterThan(0); expect(bare).toBe(0); expect(lost / frames).toBeLessThan(0.005); expect(feet.sort((a, b) => a - b)[feet.length >> 1]).toBeLessThan(-0.5);
+  });
+  it('never looks out of a pier that stands, or through it', () => {
+    let worst = 9, seen = 0; const o = new Sim(LEVELS.slaughter, 1).horde.piers; expect(o.length).toBe(4); for (const q of o) for (let a = 0; a < 6.28; a += 0.4) for (const d of [1, 2, 3]) {
+      const s = new Sim(LEVELS.slaughter, 1), r = new Rail(), p = new Vector3(q.c.x - Math.sin(a) * d, 0, q.c.z - Math.cos(a) * d); while (s.cutscene) s.endCutscene(); if (s.world.blocked(p.x, 0.05, p.z, 0.4, 1.7)) continue; s.player.p = { x: p.x, y: 0, z: p.z };
+      r.snap(s.player.p, a); for (let i = 0; i < 40; i++) r.follow(s, p, DT); const c = r.cam.position; for (let k = 0; k <= 20; k++) { const x = c.x + (p.x - c.x) * k / 20 - q.c.x, z = c.z + (p.z - c.z) * k / 20 - q.c.z; worst = Math.min(worst, Math.hypot(x, z)); } seen++;
+    } expect(seen).toBeGreaterThan(80); expect(worst).toBeGreaterThan(0.4);
+  });
+  it('never puts the lens into the fire over a bowl', () => {
+    let worst = 9; for (const q of LEVELS.slaughter.springs!) if (q.kind === 'fire' && q.p) for (let a = 0; a < 6.28; a += 0.4) for (const d of [1.8, 2.6]) {
+      const s = new Sim(LEVELS.slaughter, 1), r = new Rail(), f = q.p, p = new Vector3(f.x - Math.sin(a) * d, 0, f.z - Math.cos(a) * d); while (s.cutscene) s.endCutscene(); const g = s.world.ground(p.x, p.z, 3, 0.3); if (!g || s.world.blocked(p.x, g.y + 0.05, p.z, 0.4, 1.7) || Math.abs(p.x) > 14 || Math.abs(p.z) > 14) continue; p.y = g.y; s.player.p = { x: p.x, y: p.y, z: p.z };
+      r.snap(s.player.p, a); for (let i = 0; i < 40; i++) r.follow(s, p, DT); const c = r.cam.position; if (c.y > f.y && c.y < f.y + 2.4) worst = Math.min(worst, Math.max(Math.abs(c.x - f.x), Math.abs(c.z - f.z)));
+    } expect(worst).toBeGreaterThan(0.8); expect(worst).toBeLessThan(9);
   });
   it('does not fade the hero, nor anyone beyond him', () => {
     const s = new Sim(LEVELS.slaughter, 1), r = new Rail(); r.snap(s.player.p, 0); const p = s.player.p; for (let i = 0; i < 60; i++) r.follow(s, new Vector3(p.x, p.y, p.z), DT); const c = r.cam.position, k = 1.5;

@@ -71,6 +71,54 @@
    "author": "ambientCG (Lennart Demes)",
    "url": "https://ambientcg.com/a/Moss002",
    "licence": "CC0-1.0"
+  },
+  {
+   "title": "Leaf Set 030 (fallen oak leaves)",
+   "author": "ambientCG (Lennart Demes)",
+   "url": "https://ambientcg.com/a/LeafSet030",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Leaf Set 012 (fallen oak leaves)",
+   "author": "ambientCG (Lennart Demes)",
+   "url": "https://ambientcg.com/a/LeafSet012",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Grass Medium 02",
+   "author": "Rico Cilliers",
+   "url": "https://polyhaven.com/a/grass_medium_02",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Weed Plant 02",
+   "author": "Rob Tuytel, Rico Cilliers",
+   "url": "https://polyhaven.com/a/weed_plant_02",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Oak foot, fallen oak, twisted oak, stump, snag and boulders",
+   "author": "Inferno project, sculpted with TRELLIS.2 (MIT) from pictures drawn with Z-Image-Turbo (Apache-2.0) and cut out with BiRefNet (MIT)",
+   "url": "https://github.com/microsoft/TRELLIS.2",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "Bare oaks, tall trunks, brambles and twigs (bare, edge, crown)",
+   "author": "Inferno project, drawn with Z-Image-Turbo (Apache-2.0), cut out with BiRefNet (MIT)",
+   "url": "https://huggingface.co/Tongyi-MAI/Z-Image-Turbo",
+   "licence": "CC0-1.0"
+  },
+  {
+   "title": "The hill: measured heights of Mitre Peak (NZ 8m Digital Elevation Model 2012, licensed CC BY 3.0 NZ), by way of Terrain Tiles; reshaped and lit",
+   "author": "Land Information New Zealand and the New Zealand Government",
+   "url": "https://data.linz.govt.nz/layer/51768-nz-8m-digital-elevation-model-2012/",
+   "licence": "CC-BY-3.0"
+  },
+  {
+   "title": "Woman in a long veil",
+   "author": "Inferno",
+   "url": "tools/assets/grown.py",
+   "licence": "ours"
   }
  ]
 }

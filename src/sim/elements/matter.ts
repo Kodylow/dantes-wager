@@ -73,6 +73,12 @@ export class Matter {
     if (this.bodies.length >= M.limit) { const old = this.bodies.filter(b => b.at === 'lying').sort((a, b) => a.m - b.m)[0] ?? this.bodies.find(b => b.at !== 'held'); if (old) this.drop(old); }
     const b: Body = { id: this.next++, kind, m: Math.min(M.most, mass), p: { ...p }, v: { ...vel }, at: 'loose', by, t: 0, flat: false, yaw: this.rand() * 6.283 }; this.bodies.push(b); if (kind === 'steam') b.at = 'lying'; return b;
   }
+  /** Where fire burns that a man flying at `p` could be thrown into: every lit brazier with enough in it. */
+  get fires(): V3[] { return this.wells.filter(w => w.s.kind === 'fire' && w.s.p && w.lit && w.m > 0.8 && !w.s.unseen).map(w => w.s.p!); }
+  /** A body goes into the brazier at `p` and what burned there flies on along `f`. It fills again as it does when somebody has taken from it. */
+  spill(p: V3, f: { x: number; z: number }, by: string | null) {
+    const w = this.wells.find(q => q.s.p === p); if (!w) return; const each = Math.min(0.9, w.m / 3); w.m = 0; for (let i = -1; i < 2; i++) { const c = Math.cos(i * 0.55), s = Math.sin(i * 0.55), k = 4.6 - Math.abs(i) * 0.8; this.spawn('fire', each, v(p.x + f.x * 0.5, p.y + 0.35, p.z + f.z * 0.5), v((f.x * c - f.z * s) * k, 2.4, (f.z * c + f.x * s) * k), by); }
+  }
   /** Everything within `reach` ahead that could be taken, best first. Something flying at you comes before all else. */
   reach(p: V3, yaw: number, reach: number, only?: Kind, by?: string): Offer[] {
     const f = fwd(yaw), out: (Offer & { k: number })[] = [], look = (q: V3, r: number) => { const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz), c = d < 0.8 ? 1 : (dx * f.x + dz * f.z) / d; return d - r > reach || Math.abs(q.y - p.y) > 3 || c < M.cone ? -1 : Math.max(0, d - r) + (1 - c) * 2; };
@@ -184,7 +190,7 @@ export class Matter {
     const wet = b.v.y < 0 ? this.pool(to) : null; if (wet) { this.sink(b, wet); return; }
     const g = W.ground(to.x, to.z, b.p.y + 0.3, 0.05);
     // On another stone it does not balance: it rolls off the side it struck.
-    if (g && b.v.y <= 0 && to.y <= g.y + r * 0.5 && (b.kind === 'earth' || b.kind === 'ice') && g.s.id.startsWith('matter-') && this.bodies.some(q => q.solid === g.s.id && !q.flat)) { const x = to.x - g.s.c.x, z = to.z - g.s.c.z, l = Math.hypot(x, z), f = l > 0.05 ? { x: x / l, z: z / l } : fwd(b.yaw); b.p = v(to.x, g.y + r * 0.5 + 0.01, to.z); b.v = v(f.x * 2.4, 1.2, f.z * 2.4); return; }
+    if (g && b.v.y <= 0 && to.y <= g.y + r * 0.5 && (b.kind === 'earth' || b.kind === 'ice') && (g.s.id.startsWith('matter-') && this.bodies.some(q => q.solid === g.s.id && !q.flat) || g.s.skin === 'none' && Math.min(g.s.h.x, g.s.h.z) < 1.5 /* nor on a living back, such as a centaur's */)) { const x = to.x - g.s.c.x, z = to.z - g.s.c.z, l = Math.hypot(x, z), f = l > 0.05 ? { x: x / l, z: z / l } : fwd(b.yaw); b.p = v(to.x, g.y + r * 0.5 + 0.01, to.z); b.v = v(f.x * 2.4, 1.2, f.z * 2.4); return; }
     if (g && b.v.y <= 0 && to.y <= g.y + r * 0.5) { b.p = v(to.x, g.y, to.z); this.burst(b, g.y, false); return; }
     if (W.ray(b.p, to) < 1) { const y = W.ground(b.p.x, b.p.z, b.p.y, 0.05)?.y ?? b.p.y; this.burst(b, y, false); return; }
     b.p = to; if (to.y < -80 || b.t > 8 || b.m < M.least * 0.5) this.drop(b);

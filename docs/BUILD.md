@@ -66,7 +66,8 @@ Prefix every scene id with its level (`lust-francesca`): two scenes with one id 
 No bot can say it is fun. Do not claim it.
 
 ## What Kody writes down while playing
-In the preview, B stops the game and opens a small panel; the note goes to the preview page's own private store, not to this public repository. `src/notes/moment.ts` takes down the moment, `src/notes/post.ts` sends it and keeps what cannot be sent yet, `src/ui/note.ts` is the panel. Only a build with `VITE_PREVIEW` has it (or `?notes` in the address while working on it).
+B stops the game and opens a small panel, in every build. In the preview the note goes to the preview page's own private store, not to this public repository. Anywhere else (Replit, a build of your own) there is no such store: notes wait in the browser with their pictures, and "Save my notes to a file" on the title and pause pages puts them in one file to hand over. `src/notes/moment.ts` takes down the moment, `src/notes/post.ts` sends it and keeps what cannot be sent yet, `attic.ts` is where it waits, `file.ts` the file, `src/ui/note.ts` the panel. A page opened with `?test` has none of it unless `?notes` is there too.
+- `node tools/unpack-notes.mjs <file> <folder>` takes such a file apart into notes and pictures. Never put either in this repository.
 - Each note is a document `notes/<time>-<id>` with `tag`, `words`, `build`, `moment` and `pictures.now` / `pictures.before` (ids of the page's assets: the moment itself, and twelve small pictures of the six seconds before it, half a second apart, oldest first). `moment.route.point` is what `tools/shot.mjs <level> --at` takes.
 - A page published without the `db` and `assets` capabilities cannot send: notes then wait in the browser.
-- `node tools/notes.mjs <preview folder>` presses the key in the real build and says whether it all arrived. The label `note` on a pull request does so on a Mac with WebGPU.
+- `node tools/notes.mjs <preview folder>` presses the key in the real build and says whether it all arrived; with `--file`, in a plain build, that the file has it all. The label `note` on a pull request does so on a Mac with WebGPU.

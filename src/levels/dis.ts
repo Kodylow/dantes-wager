@@ -139,7 +139,7 @@ save('cp-haunch', 0, FACE + 1, HAUNCH_Z + 1, 12, 5, 9, '“Keep fast thy hold, f
 const SHELF = zone(0, FACE + 1, HAUNCH_Z + 1.6, 8, 3, 6); k.go('run', 0, FACE, HAUNCH_Z + 2, 1.2);
 // Matted hair hangs across the way on until he has turned: there is no leaping past the centre.
 put('b', 'void', 6.7, FACE + 11, HAUNCH_Z - 7, 1.2, 40, 31).id = 'bar';
-const turned: Trigger = { id: 'turned', after: 'lucifer.turned', actions: [{ do: 'switch', id: 'bar', on: false }, { do: 'checkpoint' }, { do: 'hint', text: '“So that to Hell I thought we were returning.” (34.81)' }, { do: 'objective', text: 'Climb while you weigh so little' }] };
+const turned: Trigger = { id: 'turned', after: 'lucifer.turned', actions: [{ do: 'switch', id: 'bar', on: false }, { do: 'checkpoint' }, { do: 'cutscene', id: 'dis-turn' }, { do: 'objective', text: 'Climb while you weigh so little' }] };
 triggers.push(turned);
 
 // ---- 5. Up the thigh, through "the opening of a rock" (34.85) ------------------------------------------------------------
@@ -243,5 +243,5 @@ turned.actions.unshift(...[...crust.map(q => q.id), ...left].map(id => ({ do: 's
 k.prop('dis.world', 0, 0, 0); for (const x of [56, 80, TOMB.x - 22]) k.prop('dis.stream', x, FLOOR + 1, TOMB.z);
 export default level(k, {
   id: 'dis', title: 'The Emperor of the Kingdom Dolorous', canto: 'Canto XXXIV', mood, spawn: at(0, 0, SHORE - 8), yaw: 0, ire: false, killY: CENTRE - 56, springs: HERE.dis,
-  guardians: [lucifer], triggers, leaps: [{ zone: zone(-58.5, 41, 9, 9, 5, 14), to: at(-45, -14, 10) }, { zone: zone(-38, -39, 9.6, 9, 4, 3.4), to: at(deep.c.x, -73.5, 17) }],
+  guardians: [lucifer], triggers, leaps: [{ zone: zone(-58.5, 41, 9, 9, 5, 14), to: at(-45, -14, 10), by: at(-67, 0, 10) }, { zone: zone(-38, -39, 9.6, 9, 4, 3.4), to: at(deep.c.x, -73.5, 17) }],
 });

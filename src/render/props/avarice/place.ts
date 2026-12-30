@@ -4,6 +4,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as TSL from 'three/tsl';
 import { mx_fractal_noise_float } from '../../noise.ts';
 import { UNSEEN } from '../../arena/place.ts';
+import { baked as wear, fetchScratches, scratches, worn } from '../../skins/wear.ts';
 import level, { STONE } from '../../../levels/avarice.ts';
 import type { Tick } from '../types.ts';
 import { join } from './geo.ts';
@@ -36,20 +37,22 @@ const me = uniform(new Vector3()), key = uniform(new Vector3(level.mood.keyDir.x
 
 function dress(m: MeshStandardNodeMaterial, L: Look, c: Texture, n: Texture, live: Light[]) {
   const p = uv().div(L.scale), w = positionWorld, nr = texture(n, p).toVar(), up = normalWorldGeometry.y, B = attribute('color', 'vec4'), cold = B.r.mul(B.r).toVar(), fire = B.a.mul(B.a).toVar();
-  let base = texture(c, p).rgb.mul(vec3(...L.tint)), slope = nr.xy.mul(2).sub(1).mul(L.bump), rough = nr.z;
+  const one = texture(c, p).toVar(), other = texture(c, p.add(vec3(0.37, 0.5, 0).xy)).toVar(); let base = one.rgb.mul(vec3(...L.tint)), slope = nr.xy.mul(2).sub(1).mul(L.bump), rough = nr.z;
   // The same scan nine times larger, and one shifted copy that takes over in patches, so that no two stretches of wall agree.
-  const patch = smoothstep(-0.06, 0.06, mx_fractal_noise_float(w.mul(0.13).add(31), 2)); base = mix(base, texture(c, p.add(vec3(0.37, 0.5, 0).xy)).rgb.mul(vec3(...L.tint)), patch.mul(0.85)); base = base.mul(luminance(texture(c, p.mul(0.11).add(0.23)).rgb).div(L.mean ?? 0.1).mul(0.75).add(0.3).clamp(0.45, 1.5));
+  const patch = smoothstep(-0.06, 0.06, mx_fractal_noise_float(w.mul(0.13).add(31), 2)); base = mix(base, other.rgb.mul(vec3(...L.tint)), patch.mul(0.85)); base = base.mul(luminance(texture(c, p.mul(0.11).add(0.23)).rgb).div(L.mean ?? 0.1).mul(0.75).add(0.3).clamp(0.45, 1.5));
   // The scanned faces were red sandstone. They take the colour of the cliff they are set in, and soot lies on their ledges.
   if (L === LOOKS.scan) base = mix(base, luminance(base).mul(vec3(1.04, 0.98, 0.95)), 0.8).mul(mix(1, 0.4, smoothstep(0.35, 0.8, up)));
   // Slow change over tens of metres breaks the tile. Water has run down the walls in streaks, and left them darker and shining.
   const slow = mx_fractal_noise_float(w.mul(vec3(0.075, 0.11, 0.075)), 3).toVar(); base = base.mul(slow.mul(0.75).add(0.95)).mul(mix(vec3(1.06, 1, 0.92), vec3(0.9, 1, 1.08), smoothstep(-0.3, 0.3, slow)));
+  // Edges are rubbed pale and hollows hold dirt, from the scan's own relief and from the shape. How open each point is to the air is in the baked light already.
+  const iron = L === LOOKS.iron, shape = wear(), use = worn(base, rough, float(L.metal ?? 0), { mark: mix(one.a, other.a, patch.mul(0.85)), slow: slow.add(0.5), metal: iron, rubbed: L.metal && !iron ? 0.35 : 0.75, shape: { x: shape.x, y: shape.y } }), fine = scratches(uv()); base = use.base; rough = use.rough.add(fine.rough.mul(iron ? 0.25 : 0.1)); slope = slope.add(fine.slope.mul(iron || L.metal ? 0.5 : 0.18));
   if (L.wet) {
     const run = mx_fractal_noise_float(w.mul(vec3(0.42, 0.035, 0.42)), 3), lie = mx_fractal_noise_float(w.mul(vec3(0.16, 0.3, 0.16)).add(7), 3), damp = mix(smoothstep(-0.02, 0.32, run), smoothstep(0, 0.3, lie), smoothstep(0.5, 0.85, up)).mul(L.wet).toVar();
     const flat = smoothstep(0.8, 0.95, up).mul(smoothstep(0.55, 1, damp)); base = base.mul(mix(1, 0.52, damp)); rough = mix(rough, rough.mul(0.5), damp); rough = mix(rough, 0.08, flat); slope = slope.mul(mix(1, 0.15, flat));
   }
-  m.colorNode = base; m.normalNode = normalMap(vec3(slope, sqrt(float(1).sub(dot(slope, slope).min(0.95)))).normalize().mul(0.5).add(0.5)); m.roughnessNode = clamp(rough, 0.06, 1); m.metalnessNode = float(L.metal ?? 0);
+  m.colorNode = base; m.normalNode = normalMap(vec3(slope, sqrt(float(1).sub(dot(slope, slope).min(0.95)))).normalize().mul(0.5).add(0.5)); m.roughnessNode = clamp(rough, 0.06, 1); m.metalnessNode = use.metal;
   // Baked light: cold with its own blueness, warm with a slow breath in it.
-  const beat = sin(time.mul(7.3).add(w.x.mul(0.05))).mul(0.04).add(sin(time.mul(3.1).add(w.z.mul(0.05))).mul(0.05)).add(1), b = B.b.mul(B.b), chill = vec3(float(1).sub(b).mul(0.44), float(1).sub(b).mul(0.56), b).mul(3).mul(cold).mul(COLD), glow = vec3(1, 0.4, 0.11).mul(fire).mul(2.1 * FIRE).mul(beat), sum = chill.add(glow);
+  const beat = sin(time.mul(7.3).add(w.x.mul(0.05))).mul(0.04).add(sin(time.mul(3.1).add(w.z.mul(0.05))).mul(0.05)).add(1), b = B.b.mul(B.b), chill = vec3(float(1).sub(b).mul(0.44), float(1).sub(b).mul(0.56), b).mul(3).mul(cold).mul(COLD), glow = vec3(1, 0.4, 0.11).mul(fire).mul(2.1 * FIRE).mul(beat), sum = chill.add(glow).mul(use.open);
   let own = base.mul(sum).mul(1 - (L.metal ?? 0) * 0.35);
   // Struck coin answers a fire with sparks: a few faces at a time, changing as you move.
   if (L.metal && L.scale === 2) { const g = nr.xy.mul(2).sub(1), V = T.normalize(T.cameraPosition.sub(w)), spark = max(0, dot(T.normalize(vec3(g.x.mul(1.6), 1, g.y.mul(1.6))), T.normalize(V.add(vec3(0.3, 0.9, 0.2))))).pow(60); own = own.add(base.mul(sum).mul(spark).mul(9)); }
@@ -65,12 +68,13 @@ export function scanned(kind: 'cliff' | 'block' | 'pale' | 'timber' | 'iron' | '
   const id = `${kind}:${size}:${tint}:${folds}`, had = made.get(id); if (had) return had; const m = new MeshStandardNodeMaterial(), L = LOOKS[kind]; m.name = `avarice:${id}`; made.set(id, m);
   waiting.push(maps(kind).then(([c, n]) => {
     const p = positionGeometry.div(L.scale * size), g = normalGeometry, k0 = g.abs().pow(5), k = k0.div(k0.x.add(k0.y).add(k0.z)).toVar(), on = (t: Texture) => [p.zy, p.xz, p.xy].map(q => texture(t, q)), C = on(c), S = on(n), t = (q: N) => q.xy.mul(2).sub(1).mul(L.bump);
-    m.colorNode = C[0].rgb.mul(k.x).add(C[1].rgb.mul(k.y)).add(C[2].rgb.mul(k.z)).mul(vec3(...L.tint)).mul(vec3(...tint)).mul(kind === 'gold' ? vec3(1.35, 1.2, 0.95) : vec3(0.72, 0.8, 0.84)); m.roughnessNode = S[0].z.mul(k.x).add(S[1].z.mul(k.y)).add(S[2].z.mul(k.z)).mul(kind === 'gold' ? 0.8 : 1).clamp(0.08, 1); m.metalnessNode = float(L.metal ?? 0);
+    m.colorNode = C[0].rgb.mul(k.x).add(C[1].rgb.mul(k.y)).add(C[2].rgb.mul(k.z)).mul(vec3(...L.tint)).mul(vec3(...tint)).mul(kind === 'gold' ? vec3(1.35, 1.2, 0.95) : vec3(0.72, 0.8, 0.84)); m.roughnessNode = S[0].z.mul(k.x).add(S[1].z.mul(k.y)).add(S[2].z.mul(k.z)).mul(kind === 'gold' ? 0.8 : 1).clamp(0.08, 1); m.metalnessNode = float(L.metal ?? 0); const mark = C[0].a.mul(k.x).add(C[1].a.mul(k.y)).add(C[2].a.mul(k.z)).toVar();
     // The same scan three times larger breaks the repeat. The scan of iron is of painted plate: its paint is read as bare dark metal, rubbed bright here and there, and rust blooms over it in patches.
     if (kind !== 'gold' && kind !== 'hide') {
       const wide = on2(c, p.mul(0.29).add(0.37)), W = luminance(wide[0].rgb.mul(k.x).add(wide[1].rgb.mul(k.y)).add(wide[2].rgb.mul(k.z))).div(L.mean ?? 0.16).toVar();
       if (kind === 'iron') { const raw = C[0].rgb.mul(k.x).add(C[1].rgb.mul(k.y)).add(C[2].rgb.mul(k.z)).toVar(), red = smoothstep(0.35, 0.8, raw.r.sub(raw.b).div(raw.r.add(0.01))).mul(smoothstep(1.5, 0.55, W)).toVar(); m.colorNode = mix(vec3(0.05, 0.052, 0.06).mul(W.mul(0.5).add(0.6)), raw.mul(vec3(0.62, 0.5, 0.46)), red).mul(vec3(...tint)); m.metalnessNode = mix(0.85, 0.05, red); m.roughnessNode = mix((m.roughnessNode as N).mul(0.62).add(0.12), 0.92, red).clamp(0.2, 1); }
       else m.colorNode = m.colorNode!.mul(W.mul(0.6).add(0.4).clamp(0.5, 1.4));
+      const use = worn(m.colorNode, m.roughnessNode, m.metalnessNode, { mark, slow: W.mul(0.5), metal: kind === 'iron' }); m.colorNode = use.base.mul(use.open.mul(0.6).add(0.4)); m.roughnessNode = use.rough; m.metalnessNode = use.metal;
     }
     const a = t(S[0]), b = t(S[1]), d = t(S[2]); m.normalNode = transformNormalToView(g.add(vec3(0, a.y, a.x).mul(k.x)).add(vec3(b.x, 0, b.y).mul(k.y)).add(vec3(d.x, d.y, 0).mul(k.z)).normalize()); if (folds) { const o = attribute('color', 'vec4').r.max(0.03); m.aoNode = o; m.colorNode = m.colorNode!.mul(mix(0.25, 1, o)); }
     m.needsUpdate = true;
@@ -142,7 +146,7 @@ export function place(): Object3D {
     const live: Light[] = []; // Lamps that props carry are in the baked light already, or only help the figures; those that follow the player hang from the scene itself.
     top.traverse(o => { if (o instanceof DirectionalLight && o.castShadow || o instanceof PointLight && (o.parent === top || o.userData.stone)) live.push(o as Light); });
     g.scene.traverse(o => {
-      const q = o as Mesh; if (!q.isMesh) return; const name = (q.material as { name: string }).name; if (name === 'shade') { q.material = ghost; q.castShadow = true; q.layers.set(UNSEEN); return; }
+      const q = o as Mesh; if (!q.isMesh) return; const spare = q.geometry.getAttribute('color_1'); if (spare) { q.geometry.setAttribute('wear', spare); q.geometry.deleteAttribute('color_1'); } const name = (q.material as { name: string }).name; if (name === 'shade') { q.material = ghost; q.castShadow = true; q.layers.set(UNSEEN); return; }
       // Only the crag and the gate stand near the lamp at Plutus's feet; everything else is spared it.
       const crag = q.name.startsWith('crag'), id = crag ? `crag:${name}` : name; let m = looks.get(id); if (!m) { const made = m = new MeshStandardNodeMaterial(); made.name = `avarice:${id}`; looks.set(id, m); jobs.push(maps(name).then(([c, n]) => dress(made, LOOKS[name], c, n, crag ? live : live.filter(l => !l.userData.stone)))); } q.material = m; q.receiveShadow = true; q.castShadow = false; if (q.name.startsWith('bowl') && q.geometry.index!.count > 60000) wide.push(q);
     });
@@ -151,7 +155,7 @@ export function place(): Object3D {
     // Walls and carriers that move are built by the shared renderer. They take the same stone as everything round them.
     const swap: Record<string, 'iron' | 'pale' | 'block' | 'timber' | 'cliff'> = { iron: 'iron', marble: 'pale', masonry: 'block', bark: 'timber', rock: 'cliff' };
     top.traverse(o => { const q = o as Mesh, k = q.isMesh && q.name.startsWith('solids:') ? swap[q.name.slice(7)] : undefined; if (k) q.material = scanned(k); });
-    await Promise.all([...jobs, ...waiting]); root.add(g.scene);
+    await Promise.all([...jobs, ...waiting, fetchScratches()]); root.add(g.scene);
   };
   // The scene has to stand before its lights can be found.
   root.userData.ready = Promise.resolve().then(build); const tick: Tick = (_t, _dt, sim) => { const p = sim.player.p; me.value.set(p.x, p.y, p.z); }; root.userData.tick = tick; return root;

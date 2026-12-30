@@ -50,8 +50,10 @@ function wayBack(level: Level, kind: Kind, seed: number, log: (Input | 'fell')[]
 }
 /** With `drill`, the player is killed once after every checkpoint, to prove that each one can be played on from. */
 export function observe(level: Level, kind: Kind, seed: number, limit = LIMITS.seconds, trace?: (s: string) => void, drill = false): Run {
-  const sim = new Sim(level, seed), pl = new PLAYERS[kind](sim, seed);
   const run: Run = { level: level.id, kind, seed, ok: false, why: 'time limit', time: 0, reached: 0, total: level.route.length, end: pos(level.spawn), hash: '', deaths: [], stalls: [], faults: [], hurts: 0, kills: 0, parries: 0, wrath: 0, fired: [], scenes: [], woken: [], beats: [], news: [], fights: 0, climbs: 0, leaps: 0 };
+  let sim: Sim, pl: InstanceType<(typeof PLAYERS)[Kind]>;
+  // A level can break before its first tick, while it is being set up.
+  try { sim = new Sim(level, seed); pl = new PLAYERS[kind](sim, seed); } catch (e) { run.faults.push({ p: pos(level.spawn), time: 0, point: 0, why: `crash: ${e instanceof Error ? e.message : e}` }); run.why = 'crash'; return run; }
   const log: (Input | 'fell')[] = [], woken = new Set<string>(), faulty = new Set<string>(); let stood = pos(level.spawn), stalled = false, buried = 0, airborne = 0, last = -1, cuts = 0, since = 0, further = 0, armed = false, forced = 0, felled = false, reborn = -99, again = 0;
   const mark = (why: string, p = pos(sim.player.p)): Mark => ({ p, time: rd(sim.time), point: pl.bot.i, why });
   const say = (m: Mark, what: string) => trace?.(`${m.time.toFixed(1).padStart(7)}s  point ${m.point}  ${what}: ${m.why}  at ${m.p.x}, ${m.p.y}, ${m.p.z}`);

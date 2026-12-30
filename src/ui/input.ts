@@ -3,9 +3,9 @@ import { NO_INPUT } from '../sim/types.ts';
 import { angDiff } from '../sim/math.ts';
 
 /** Everything the player can bind, in menu order. */
-export const ACTIONS = ['forward', 'back', 'left', 'right', 'sprint', 'jump', 'attack', 'heavy', 'parry', 'dodge', 'lock', 'hand', 'interact', 'sense', 'judge', 'arm', 'armBack', 'ask1', 'ask2', 'ask3', 'ask4', 'skip', 'pause'] as const;
+export const ACTIONS = ['forward', 'back', 'left', 'right', 'sprint', 'jump', 'attack', 'heavy', 'parry', 'dodge', 'lock', 'hand', 'interact', 'sense', 'map', 'judge', 'arm', 'armBack', 'ask1', 'ask2', 'ask3', 'ask4', 'skip', 'pause'] as const;
 export type ControlAction = typeof ACTIONS[number];
-export const ACTION_NAMES: Record<ControlAction, string> = { forward: 'Forward', back: 'Back', left: 'Left', right: 'Right', sprint: 'Sprint and freerun', jump: 'Jump', attack: 'Strike', heavy: 'Heavy strike (hold)', parry: 'Parry (hold to guard)', dodge: 'Dodge, dash in the air, or let go', lock: 'Fix on a foe', hand: 'Take up and throw (hold)', interact: 'Interact', sense: 'Sight', judge: 'The wrath of God', arm: 'Next weapon', armBack: 'Weapon before', ask1: 'First prayer', ask2: 'Second prayer', ask3: 'Third prayer', ask4: 'Fourth prayer', skip: 'Skip scene', pause: 'Pause' };
+export const ACTION_NAMES: Record<ControlAction, string> = { forward: 'Forward', back: 'Back', left: 'Left', right: 'Right', sprint: 'Sprint and freerun', jump: 'Jump', attack: 'Strike', heavy: 'Heavy strike (hold)', parry: 'Parry (hold to guard)', dodge: 'Dodge, dash in the air, or let go', lock: 'Fix on a foe', hand: 'Take up and throw (hold)', interact: 'Interact', sense: 'Sight, and the way', map: 'The map', judge: 'The wrath of God', arm: 'Next weapon', armBack: 'Weapon before', ask1: 'First prayer', ask2: 'Second prayer', ask3: 'Third prayer', ask4: 'Fourth prayer', skip: 'Next line (hold to skip scene)', pause: 'Pause' };
 /** Codes are `KeyboardEvent.code`, `Mouse0` to `Mouse4`, or `Pad0` to `Pad16` (standard gamepad layout). */
 export type Bindings = Record<ControlAction, string[]>;
 /** Control and Tab are left out on purpose: Ctrl+W closes the tab and cannot be stopped. */
@@ -15,7 +15,7 @@ export const DEFAULT_BINDINGS: Bindings = {
   lock: ['KeyR', 'Mouse1', 'Pad11'],
   hand: ['KeyQ', 'KeyI', 'Pad6'], arm: ['KeyX', 'Wheel1', 'Pad8'], armBack: ['KeyZ', 'Wheel0'], ask1: ['Digit1', 'Pad12'], ask2: ['Digit2', 'Pad15'], ask3: ['Digit3', 'Pad13'], ask4: ['Digit4', 'Pad14'],
   judge: ['KeyG'], // and always both sticks pressed in together
-  interact: ['KeyE', 'Pad3'], sense: ['KeyV', 'Pad10'], skip: ['Enter', 'Pad1'], pause: ['KeyP', 'Pad9'],
+  interact: ['KeyE', 'Pad3'], sense: ['KeyV', 'Pad10'], map: ['KeyM'], skip: ['Enter', 'Pad1'], pause: ['KeyP', 'Pad9'],
 };
 export interface ControlOptions { /** 1 is normal. */ mouseSensitivity: number; padSensitivity: number; touchSensitivity: number; invertX: boolean; invertY: boolean; /** Stick dead zone, 0.05 to 0.4. */ deadzone: number; /** Tap sprint to keep running until you stop. */ toggleSprint: boolean }
 export const DEFAULT_OPTIONS: ControlOptions = { mouseSensitivity: 1, padSensitivity: 1, touchSensitivity: 1, invertX: false, invertY: false, deadzone: 0.14, toggleSprint: false };
@@ -26,7 +26,7 @@ const KEY = 'inferno.controls', isCode = (c: unknown): c is string => typeof c =
 const clash = (a: ControlAction, b: ControlAction) => a !== b && a !== 'skip' && b !== 'skip';
 
 /** Actions that came after people had begun to save their bindings. */
-const LATER = ['heavy', 'lock', 'hand', 'judge', 'arm', 'armBack', 'ask1', 'ask2', 'ask3', 'ask4'] as const, SPARE = ['KeyF', 'KeyR', 'KeyT', 'KeyG', 'KeyV', 'KeyB', 'KeyN', 'KeyH', 'Pad7', 'Pad11', 'Pad8'];
+const LATER = ['heavy', 'lock', 'hand', 'judge', 'arm', 'armBack', 'ask1', 'ask2', 'ask3', 'ask4', 'map'] as const, SPARE = ['KeyF', 'KeyR', 'KeyT', 'KeyG', 'KeyV', 'KeyB', 'KeyN', 'KeyH', 'Pad7', 'Pad11', 'Pad8'];
 /** Give each new action its usual codes, but never one the player already uses for something else: then the first spare one instead. */
 function welcome(b: Bindings, saved: Record<string, unknown>) {
   if (LATER.every(a => Object.hasOwn(saved, a))) return;
@@ -42,7 +42,7 @@ function welcome(b: Bindings, saved: Record<string, unknown>) {
   }
   if (news.has('ask1') && (['forward', 'back', 'left', 'right'] as const).every((a, i) => pads(a) === `Pad${12 + i}`)) for (const a of ['forward', 'back', 'left', 'right'] as const) b[a] = b[a].filter(c => !c.startsWith('Pad'));
   for (const a of LATER) if (!Object.hasOwn(saved, a)) {
-    const mine = DEFAULT_BINDINGS[a].filter(c => !used(c, a)); for (const pad of a === 'judge' || a === 'armBack' ? [false] : [false, true]) if (!mine.some(c => c.startsWith('Pad') === pad)) { const s = SPARE.find(c => c.startsWith('Pad') === pad && !used(c, a)); if (s) mine.push(s); } b[a] = mine; news.delete(a);
+    const mine = DEFAULT_BINDINGS[a].filter(c => !used(c, a)); for (const pad of a === 'judge' || a === 'armBack' || a === 'map' ? [false] : [false, true]) if (!mine.some(c => c.startsWith('Pad') === pad)) { const s = SPARE.find(c => c.startsWith('Pad') === pad && !used(c, a)); if (s) mine.push(s); } b[a] = mine; news.delete(a);
   }
 }
 
@@ -105,8 +105,8 @@ export class Controls {
   /** What the player touched last, for choosing prompts. */
   device: 'keyboard' | 'pad' | 'touch' = 'keyboard';
   /** Called for the pause button on a gamepad, keyboard or touch screen. Escape is the browser's own way out of pointer lock. */
-  onPause: (() => void) | null = null;
-  private el: HTMLElement; private latch = new Map<string, Latch>(); private pad: boolean[] = []; private wantSkip = false; private running = false; private sprintWas = false; private pauseWas = false;
+  onPause: (() => void) | null = null; /** The key for the map. */ onMap: (() => void) | null = null;
+  private el: HTMLElement; private latch = new Map<string, Latch>(); private pad: boolean[] = []; private wantSkip = false; private down = new Set<string>(); private running = false; private sprintWas = false; private pauseWas = false; private mapWas = false;
   private seen = 0; private capture: ((code: string | null) => void) | null = null; private touch: Touch | null = null;
 
   constructor(el: HTMLElement) {
@@ -118,10 +118,10 @@ export class Controls {
       const acts = this.of(e.code); if (!acts.length) return;
       // Space on a focused button must still press it.
       if (!pressing(e.target) && !e.ctrlKey) e.preventDefault(); if (e.repeat) return;
-      this.use('keyboard'); this.get(e.code).press(); if (acts.includes('skip')) this.wantSkip = true;
+      this.use('keyboard'); this.get(e.code).press(); if (acts.includes('skip') || acts.includes('jump')) { this.down.add(e.code); this.wantSkip = true; this.sure = acts.includes('skip'); }
     });
     // macOS never reports the release of a key held while Command is down.
-    addEventListener('keyup', e => { if (e.key === 'Meta') this.release(); else this.latch.get(e.code)?.release(); });
+    addEventListener('keyup', e => { if (e.key === 'Meta') this.release(); else { this.latch.get(e.code)?.release(); this.down.delete(e.code); } });
     addEventListener('blur', () => this.release()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.release(); });
     document.addEventListener('pointerlockchange', () => { if (!this.locked) this.release(); });
     addEventListener('mousedown', e => { if (this.capture) { if (!pressing(e.target)) { e.preventDefault(); this.finish(`Mouse${e.button}`); } return; } if (this.locked) { this.use('keyboard'); this.get(`Mouse${e.button}`).press(); } });
@@ -166,17 +166,22 @@ export class Controls {
   /** Set by the skip button. Reading it also means a scene is playing: look is dropped, so the view does not lurch when play resumes. */
   get skip() {
     this.lookX = this.lookY = 0; this.seen = 0; this.touch?.mode('scene');
-    const p = this.pads(); if (p.fresh.some(i => this.bindings.skip.includes(`Pad${i}`))) this.wantSkip = true; return this.wantSkip;
+    for (const c of this.down) this.latch.delete(c); // what moves a scene on is not also a leap when it is over
+    const p = this.pads(); if (p.fresh.some(i => this.passes(`Pad${i}`))) { this.wantSkip = true; this.sure = false; } return this.wantSkip;
   }
+  /** The last skip came from a key that has no other work. A leap or a dodge may have been meant for the moment before. */ sure = true;
+  private passes(c: string) { return this.bindings.skip.includes(c) || this.bindings.jump.includes(c); }
+  /** Whether the skip button is still down. In play only its own key counts, for the others have work to do there. */
+  passing(play = false) { return [...this.down].some(c => !play || this.bindings.skip.includes(c)) || !play && (this.pad.some((x, i) => x && this.passes(`Pad${i}`)) || !!this.touch?.passing); }
   set skip(v: boolean) { this.wantSkip = v; }
   /** Let go of everything. */
-  release() { this.latch.clear(); this.touch?.release(); this.running = false; }
+  release() { this.latch.clear(); this.down.clear(); this.touch?.release(); this.running = false; }
   private get locked() { return document.pointerLockElement === this.el; }
   private of(code: string) { return ACTIONS.filter(a => this.bindings[a].includes(code)); }
   private get(code: string) { let l = this.latch.get(code); if (!l) { l = new Latch(); this.latch.set(code, l); } return l; }
   private use(d: Controls['device']) {
     if (this.device === d) return; this.device = d;
-    if (d === 'touch') { this.touch ??= new Touch(this.el, c => this.get(c), (x, y) => { const k = TOUCH * this.options.touchSensitivity; this.turn(x * k, y * k); }, () => this.onPause?.(), () => { this.wantSkip = true; }); this.touch.show(true); } else this.touch?.show(false);
+    if (d === 'touch') { this.touch ??= new Touch(this.el, c => this.get(c), (x, y) => { const k = TOUCH * this.options.touchSensitivity; this.turn(x * k, y * k); }, () => this.onPause?.(), () => { this.wantSkip = this.sure = true; }); this.touch.show(true); } else this.touch?.show(false);
   }
   private turn(x: number, y: number) {
     if (now() - this.seen > 0.4) { this.lookX = this.lookY = 0; return; } // paused or in a scene
@@ -222,7 +227,7 @@ export class Controls {
     // Both sticks pressed in: neither of the things that one of them does alone.
     const both = live.has('Pad10') && live.has('Pad11'); if (both || k('judge')) i.judge = true; if (both) i.sense = i.lock = false;
     way ||= this.flick.hand(this.hand / (this.device === 'touch' ? O.touchSensitivity : O.mouseSensitivity), real); this.hand = 0; if (!this.fixed) this.swap = 0; else if (way) this.swap = way; i.swap = this.swap;
-    const pause = k('pause'); if (pause && !this.pauseWas) this.onPause?.(); this.pauseWas = pause;
+    const pause = k('pause'); if (pause && !this.pauseWas) this.onPause?.(); this.pauseWas = pause; const map = k('map'); if (map && !this.mapWas) this.onMap?.(); this.mapWas = map;
     yaw -= this.steady(x, y, real, turned); const s = Math.sin(yaw), c = Math.cos(yaw); i.mx = x * c - y * s; i.mz = -x * s - y * c; return i;
   }
 }
@@ -236,18 +241,18 @@ export function codeName(c: string): string {
 /** On-screen stick and buttons. Left half steers from wherever the thumb lands, right half turns the camera. */
 class Touch {
   stick = { x: 0, y: 0 }; private root = document.createElement('div'); private ring: HTMLElement; private nub: HTMLElement; private play: HTMLElement; private skip: HTMLElement;
-  private press: (c: string) => Latch; private move = -1; private look = new Map<number, [number, number]>(); private held = new Map<number, [string, HTMLElement]>(); private ox = 0; private oy = 0; private state = '';
+  private press: (c: string) => Latch; private move = -1; private look = new Map<number, [number, number]>(); private held = new Map<number, [string, HTMLElement]>(); /** The finger on the skip button. */ private thumb = -1; get passing() { return this.thumb >= 0; } private ox = 0; private oy = 0; private state = '';
   constructor(el: HTMLElement, press: (c: string) => Latch, look: (x: number, y: number) => void, pause: () => void, skip: () => void) {
     this.press = press; const R = 58, mk = (p: HTMLElement, css: string, text = '') => { const d = document.createElement('div'); d.style.cssText = css; d.textContent = text; p.append(d); return d; };
     const round = (r: number, x: number, y: number, size: number) => `position:absolute;right:calc(${x}px + env(safe-area-inset-right));bottom:calc(${y}px + env(safe-area-inset-bottom));width:${r * 2}px;height:${r * 2}px;border-radius:50%;display:grid;place-items:center;border:1px solid #e9dcc566;background:#1a0f1066;font-size:${size}px;transition:background .08s`;
     this.root.style.cssText = 'position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;color:#e9dcc5;font-family:inherit'; this.root.setAttribute('aria-hidden', 'true');
     this.play = mk(this.root, 'position:absolute;inset:0'); this.ring = mk(this.play, `position:absolute;width:${R * 2}px;height:${R * 2}px;margin:-${R}px;border-radius:50%;border:1px solid #e9dcc566;background:#1a0f1044;display:none;pointer-events:none`); this.nub = mk(this.ring, `position:absolute;left:${R - 24}px;top:${R - 24}px;width:48px;height:48px;border-radius:50%;background:#e9dcc588`);
     for (const [a, r, x, y, t] of [['jump', 40, 26, 34, 'Jump'], ['attack', 34, 116, 26, 'Strike'], ['parry', 32, 104, 108, 'Parry'], ['dodge', 32, 22, 128, 'Dodge'], ['interact', 26, 190, 40, 'Use'], ['sense', 26, 30, 204, 'Sight'], ['heavy', 32, 96, 184, 'Heavy'], ['lock', 24, 250, 52, 'Fix'], ['hand', 32, 178, 108, 'Hand'], ['ask1', 24, 172, 190, 'Pray'], ['judge', 34, 250, 190, 'Wrath'], ['arm', 22, 250, 118, 'Arm']] as const) mk(this.play, round(r, x, y, 14), t).dataset.act = a;
-    const corner = 'position:absolute;top:calc(20px + env(safe-area-inset-top));right:calc(20px + env(safe-area-inset-right));padding:12px 18px;border:1px solid #e9dcc566;background:#1a0f1099;font-size:16px'; mk(this.play, corner, 'Pause').dataset.act = 'pause'; this.skip = mk(this.root, corner + ';display:none', 'Skip'); this.skip.dataset.act = 'skip';
+    const corner = 'position:absolute;top:calc(20px + env(safe-area-inset-top));right:calc(20px + env(safe-area-inset-right));padding:12px 18px;border:1px solid #e9dcc566;background:#1a0f1099;font-size:16px'; mk(this.play, corner, 'Pause').dataset.act = 'pause'; this.skip = mk(this.root, corner + ';display:none', 'Next line. Hold: skip scene'); this.skip.dataset.act = 'skip';
     const on = (n: 'pointerdown' | 'pointermove' | 'pointerup' | 'pointercancel', f: (e: PointerEvent) => void) => this.root.addEventListener(n, e => { if (e.pointerType === 'mouse') return; e.preventDefault(); f(e); });
     on('pointerdown', e => {
       try { this.root.setPointerCapture(e.pointerId); } catch { /* already gone */ } const b = (e.target as HTMLElement).closest<HTMLElement>('[data-act]'), a = b?.dataset.act;
-      if (a === 'pause') return pause(); if (a === 'skip') return skip(); if (this.state === 'scene') return;
+      if (a === 'pause') return pause(); if (a === 'skip') { this.thumb = e.pointerId; return skip(); } if (this.state === 'scene') return;
       if (a && b) { this.held.set(e.pointerId, [`Touch:${a}`, b]); b.style.background = '#ff8a3c88'; this.press(`Touch:${a}`).press(); this.look.set(e.pointerId, [e.clientX, e.clientY]); return; }
       if (e.clientX < innerWidth * 0.45 && this.move < 0) { this.move = e.pointerId; this.ox = e.clientX; this.oy = e.clientY; this.ring.style.display = 'block'; this.ring.style.left = `${this.ox}px`; this.ring.style.top = `${this.oy}px`; } else this.look.set(e.pointerId, [e.clientX, e.clientY]);
     });
@@ -260,12 +265,12 @@ class Touch {
       }
       const l = this.look.get(e.pointerId); if (l) { look(e.clientX - l[0], e.clientY - l[1]); l[0] = e.clientX; l[1] = e.clientY; }
     });
-    const up = (e: PointerEvent) => { if (e.pointerId === this.move) this.centre(); this.look.delete(e.pointerId); const h = this.held.get(e.pointerId); if (h) { this.held.delete(e.pointerId); this.press(h[0]).release(); h[1].style.background = '#1a0f1066'; } }; on('pointerup', up); on('pointercancel', up);
+    const up = (e: PointerEvent) => { if (e.pointerId === this.thumb) this.thumb = -1; if (e.pointerId === this.move) this.centre(); this.look.delete(e.pointerId); const h = this.held.get(e.pointerId); if (h) { this.held.delete(e.pointerId); this.press(h[0]).release(); h[1].style.background = '#1a0f1066'; } }; on('pointerup', up); on('pointercancel', up);
     // Directly above the canvas, so the interface that comes later in the page stays on top and tappable.
     el.after(this.root);
   }
   private centre() { this.move = -1; this.stick.x = this.stick.y = 0; this.ring.style.display = 'none'; this.nub.style.transform = ''; }
   show(on: boolean) { this.root.style.display = on ? '' : 'none'; if (!on) this.release(); }
   mode(m: 'play' | 'scene') { if (m === this.state) return; this.state = m; this.play.style.display = m === 'play' ? '' : 'none'; this.skip.style.display = m === 'scene' ? '' : 'none'; this.release(); }
-  release() { this.centre(); this.look.clear(); for (const [c, b] of this.held.values()) { this.press(c).release(); b.style.background = '#1a0f1066'; } this.held.clear(); }
+  release() { this.centre(); this.thumb = -1; this.look.clear(); for (const [c, b] of this.held.values()) { this.press(c).release(); b.style.background = '#1a0f1066'; } this.held.clear(); }
 }

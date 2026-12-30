@@ -1,5 +1,6 @@
-import { DataTexture, FloatType, NearestFilter, RepeatWrapping, RGBAFormat, Vector3, Vector4, type WebGPURenderer } from 'three/webgpu';
+import { DataTexture, FloatType, NearestFilter, RepeatWrapping, RGBAFormat, type Texture, Vector3, Vector4, type WebGPURenderer } from 'three/webgpu';
 import type { Sim } from '../../sim/sim.ts';
+import type { V3 } from '../../sim/types.ts';
 import { CELL } from '../../sim/elements/ground.ts';
 import { noiseTexture } from '../fx/noise.ts';
 import { tsl, type N } from '../post/nodes.ts';
@@ -14,7 +15,7 @@ const STAMPS = 24, GRID = SPAN / CELL, SIZE = () => ({ low: 512, medium: 768, hi
 export interface Stamp { x: number; z: number; r: number; /** Length over width, along yaw. */ long?: number; yaw?: number; /** 0 to 1: how far snow is pressed down. */ press?: number; heat?: number; wet?: number; frost?: number; /** Push on a water surface, in metres; negative is down. */ ripple?: number; /** 0 to 1: how badly the stone is broken. It never mends. Only for a floor that shows it. */ crack?: number; /** Scorch, or cracks in ice. */ mark?: number }
 
 /** 0 to 1 each. */
-export interface Lie { ash: number; water: number }
+export interface Lie { /** How deep the loose stuff is, 0 to 1. */ ash: number; water: number; /** What it is; ash if left out. */ of?: 'ash' | 'snow' | 'mud' | 'earth' }
 /**
  * What the ground remembers around the player: wet, snow, frost and heat in one picture; ripples, flame and scorch in another. They act on
  * each other: heat melts snow to water, cold turns water to frost, water puts out heat, snow slumps, wind and snowfall fill old tracks.
@@ -67,6 +68,9 @@ class Field {
     return vec2(ramp(0, 0.7, age).mul(ramp(lasts, lasts.mul(0.45), age)), ramp(0.2, 2, age)).mul(ramp(0.4, 0.7, fuel));
   }
   /** What a place says lies on its floor, for whatever lands there. */ lie: ((x: number, z: number) => Lie) | null = null;
+  /** Throws up what loose ground is made of, leaves and clods, or water where it stands: `k` how much, 0 to 1. Null where the floor gives nothing but dust. */ kick: ((p: V3, speed: number, k: number) => void) | null = null;
+  /** The picture of the leaves that lie on such ground, sixteen in the left half of it, four by four: so that what is kicked up is what lay there. */ litter: { value: Texture } | null = null;
+  /** Where a place draws its ground a hand above or below the level floor of the rules: how far, and how wet it is there, 0 to 1. Null off the soft ground. Set by whoever builds that ground; it stands until another does. */ soft: ((x: number, z: number, y: number) => { up: number; wet: number } | null) | null = null;
   /** What lies on the floor here: how deep the ash, how much standing water. Null where the place has not said. */
   lies(x: number, z: number): Lie | null { return this.lie?.(x, z) ?? null; }
   /** Marks the ground next time it is stepped. */

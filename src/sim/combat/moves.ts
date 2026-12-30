@@ -19,8 +19,12 @@ export interface Hit {
   poise: number; react: React;
   /** Metres from centre to centre beyond the target's own radius, and half the angle covered. */
   reach: number; arc: number;
+  /** It goes round, and each is struck as it comes to him: radians to the hero's left of straight ahead at `from`, and at `to`. Absent: everybody at once. */
+  sweep?: readonly [number, number];
   /** Metres it drives the target. */
   push: number;
+  /** Metres a second at which it throws one of the many upward as well. */
+  fling?: number;
   /** Ticks both bodies hold still at contact. The rest of the world goes on. */
   stop: number;
 }
@@ -45,16 +49,16 @@ export const HERO = {
   light1: { dur: 0.62, hits: [hit(0.15, 0.22, 'left', 15, 12, 'flinch', 0.35, 4)], go: { from: 0.04, to: 0.17, m: 0.5 }, warp: 2.6, light: 0.3, heavy: 0.3, guard: 0.2, then: { light: 'light2', heavy: 'rise' } },
   light2: { dur: 0.62, hits: [hit(0.14, 0.21, 'right', 15, 12, 'flinch', 0.35, 4)], go: { from: 0.03, to: 0.16, m: 0.5 }, warp: 2.2, light: 0.29, heavy: 0.29, guard: 0.2, then: { light: 'light3', heavy: 'wheel' } },
   light3: { dur: 0.7, hits: [hit(0.13, 0.18, 'up', 9, 9, 'flinch', 0.2, 3), hit(0.3, 0.36, 'left', 13, 11, 'flinch', 0.4, 5)], go: { from: 0.03, to: 0.3, m: 0.8 }, warp: 2.2, light: 0.46, heavy: 0.46, guard: 0.38, then: { light: 'light4', heavy: 'drive' } },
-  light4: { dur: 0.95, hits: [hit(0.31, 0.39, 'down', 30, 30, 'stagger', 1.1, 8, 2.3, 0.8)], go: { from: 0.12, to: 0.33, m: 0.9 }, warp: 2.4, light: 0.62, heavy: 0.62, guard: 0.5 },
+  light4: { dur: 0.95, hits: [{ ...hit(0.31, 0.39, 'down', 30, 30, 'stagger', 1.1, 8, 2.3, 0.8), fling: 3.2 }], go: { from: 0.12, to: 0.33, m: 0.9 }, warp: 2.4, light: 0.62, heavy: 0.62, guard: 0.5 },
   /** Alone, a heavy breaks guards. Held, it gathers: see `gather`. */
   heavy: { dur: 1.0, hits: [hit(0.4, 0.48, 'down', 34, 48, 'stagger', 1.2, 9, 2.4, 0.9)], go: { from: 0.2, to: 0.42, m: 1.1 }, warp: 2.4, light: 0.68, heavy: 0.68, guard: 0.56, then: { light: 'light2', heavy: 'wheel' }, armour: { from: 0.25, to: 0.48 } },
-  gathered: { dur: 1.05, hits: [hit(0.14, 0.24, 'down', 62, 90, 'down', 2.2, 13, 2.7, 1.1)], go: { from: 0, to: 0.16, m: 1.6 }, warp: 3, light: 0.72, heavy: 0.72, guard: 0.58, armour: { from: 0, to: 0.24 } },
+  gathered: { dur: 1.05, hits: [{ ...hit(0.14, 0.24, 'down', 62, 90, 'down', 2.2, 13, 2.7, 1.1), fling: 6.5 }], go: { from: 0, to: 0.16, m: 1.6 }, warp: 3, light: 0.72, heavy: 0.72, guard: 0.58, armour: { from: 0, to: 0.24 } },
   /** Cut, heavy: takes one foe off its feet. */
   rise: { dur: 0.92, hits: [hit(0.24, 0.32, 'up', 20, 30, 'launch', 0.4, 8, 2.2, 0.8)], go: { from: 0.05, to: 0.25, m: 0.7 }, warp: 2.2, light: 0.46, heavy: 0.5, guard: 0.44, then: { light: 'light3', heavy: 'drive' } },
   /** Cut, cut, heavy: all round, for when they close in. */
-  wheel: { dur: 1.0, hits: [hit(0.28, 0.46, 'round', 24, 34, 'stagger', 1.6, 7, 2.7, Math.PI)], go: { from: 0.1, to: 0.3, m: 0.3 }, warp: 1, light: 0.66, heavy: 0.66, guard: 0.56, armour: { from: 0.2, to: 0.46 } },
+  wheel: { dur: 1.0, hits: [{ ...hit(0.28, 0.46, 'round', 24, 34, 'stagger', 1.6, 7, 2.7, Math.PI), fling: 5 }], go: { from: 0.1, to: 0.3, m: 0.3 }, warp: 1, light: 0.66, heavy: 0.66, guard: 0.56, armour: { from: 0.2, to: 0.46 } },
   /** Cut, cut, cut, heavy: a thrust that carries a foe back, into its friends, a wall or the dark. */
-  drive: { dur: 1.05, hits: [hit(0.3, 0.42, 'thrust', 38, 44, 'down', 5, 10, 2.8, 0.5)], go: { from: 0.12, to: 0.34, m: 1.8 }, warp: 2.6, light: 0.72, heavy: 0.72, guard: 0.6 },
+  drive: { dur: 1.05, hits: [{ ...hit(0.3, 0.42, 'thrust', 38, 44, 'down', 5, 10, 2.8, 0.5), fling: 4.5 }], go: { from: 0.12, to: 0.34, m: 1.8 }, warp: 2.6, light: 0.72, heavy: 0.72, guard: 0.6 },
   /** Out of a sprint. */
   dash: { dur: 0.85, hits: [hit(0.22, 0.32, 'right', 24, 28, 'stagger', 1.4, 7, 2.4, 1.1)], go: { from: 0, to: 0.26, m: 2.6 }, warp: 3.2, light: 0.48, heavy: 0.48, guard: 0.42, then: { light: 'light2', heavy: 'wheel' } },
   /** Out of a dodge. */
@@ -63,11 +67,22 @@ export const HERO = {
   plunge: { dur: 0.8, hits: [hit(0, 0.08, 'down', 36, 50, 'down', 1.8, 10, 2.6, Math.PI)], go: { from: 0, to: 0.05, m: 0 }, warp: 0, light: 0.5, heavy: 0.5, guard: 0.4 },
   /** Into a foe opened by a parry. */
   riposte: { dur: 0.8, hits: [hit(0.2, 0.28, 'thrust', 46, 50, 'stagger', 0.6, 11, 2.4, 0.9)], go: { from: 0.02, to: 0.2, m: 0.8 }, warp: 3, light: 0.46, heavy: 0.46, guard: 0.4, then: { light: 'light2', heavy: 'drive' } },
+  /** In the air, with a foe up there: two cuts that hold them both aloft, one all round that sends everybody off, and one straight down. See sky.ts. */
+  sky1: { dur: 0.42, hits: [hit(0.11, 0.17, 'left', 9, 10, 'launch', 0.1, 4, 2.4, 1.4)], go: { from: 0, to: 0, m: 0 }, warp: 0, light: 0.25, heavy: 0.24, guard: 0 },
+  sky2: { dur: 0.42, hits: [hit(0.11, 0.17, 'right', 9, 10, 'launch', 0.1, 4, 2.4, 1.4)], go: { from: 0, to: 0, m: 0 }, warp: 0, light: 0.25, heavy: 0.24, guard: 0 },
+  sky3: { dur: 0.6, hits: [{ ...hit(0.18, 0.28, 'round', 16, 20, 'launch', 4.5, 7, 2.7, Math.PI), fling: 3 }], go: { from: 0, to: 0, m: 0 }, warp: 0, light: 0.36, heavy: 0.36, guard: 0 },
+  smash: { dur: 0.6, hits: [hit(0.22, 0.27, 'down', 22, 40, 'launch', 0, 10, 2.6, 1.3)], go: { from: 0, to: 0, m: 0 }, warp: 0, light: 0.6, heavy: 0.6, guard: 0 },
 } as const satisfies Record<string, Omit<HeroMove, 'then'> & { then?: { light?: string; heavy?: string } }>;
 export type HeroMoveId = BladeMoveId | ArmsMoveId;
-export type BladeMoveId = 'light1' | 'light2' | 'light3' | 'light4' | 'heavy' | 'gathered' | 'rise' | 'wheel' | 'drive' | 'dash' | 'turn' | 'plunge' | 'riposte';
+export type BladeMoveId = 'light1' | 'light2' | 'light3' | 'light4' | 'heavy' | 'gathered' | 'rise' | 'wheel' | 'drive' | 'dash' | 'turn' | 'plunge' | 'riposte' | 'sky1' | 'sky2' | 'sky3' | 'smash';
 /** The blade's blows are above; those of the other weapons are in `arsenal/weapons.ts`. */
 export const heroMove = (id: HeroMoveId): HeroMove => (id in HERO ? HERO[id as BladeMoveId] : ARMS[id as ArmsMoveId]) as HeroMove;
+
+/** How high the steel goes through a man who stands before him: where it enters and where it leaves, for each hit of a blow. Read off the clips. */
+const LINES: Partial<Record<HeroMoveId, readonly (readonly [number, number])[]>> = {
+  light1: [[1.2, 1.12]], light2: [[1.24, 1.2]], light3: [[1.3, 1.5], [1.2, 1.12]], rise: [[0.92, 1.4]], wheel: [[1.2, 1.16]], dash: [[1.0, 1.06]], turn: [[0.95, 0.88]], sky1: [[0.95, 0.85]], sky2: [[1.0, 1.0]], sky3: [[1.1, 1.08]],
+};
+export const lineOf = (id: HeroMoveId | null, n: number, way: Way): readonly [number, number] => (id && LINES[id]?.[n]) || (way === 'round' ? [1.1, 1.1] : way === 'up' ? [0.8, 1.5] : [1.3, 1.2]);
 
 /** Two bodies, one clip each, locked together. Nobody can touch either. `kill`: when it dies. `gap`: metres apart at the start. */
 export interface Finisher { dur: number; kill: number; gap: number; stops: readonly { at: number; ticks: number }[] }

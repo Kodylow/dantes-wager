@@ -9,11 +9,11 @@ const GUARDIAN_FLAGS: Record<GuardianKind, string[]> = { cerberus: ['fed1', 'fed
 /** Mistakes in level data that would otherwise show up as a stuck bot or a silent nothing. Empty means none found. */
 export function lint(l: Level): string[] {
   const bad: string[] = [], say = (s: string) => bad.push(`${l.id}: ${s}`), at = (p: V3) => `(${p.x}, ${p.y}, ${p.z})`;
-  const things = [...l.solids, ...l.movers, ...l.hazards, ...l.surfaces, ...l.colds, ...l.sieges, ...l.chases, ...l.gravities ?? [], ...l.streams ?? [], ...l.tinder ?? [], ...l.springs ?? [], ...l.water ?? []], ids = new Set<string>();
+  const things = [...l.solids, ...l.movers, ...l.hazards, ...l.surfaces, ...l.colds, ...l.sieges, ...l.chases, ...l.gravities ?? [], ...l.streams ?? [], ...l.tinder ?? [], ...l.springs ?? [], ...l.water ?? [], ...l.winds.flatMap(w => w.id ? [{ id: w.id }] : [])], ids = new Set<string>();
   for (const o of [...things, ...l.triggers]) { if (ids.has(o.id)) say(`id "${o.id}" is used twice`); ids.add(o.id); }
   const foes = new Set<string>(); for (const e of l.enemies) { if (foes.has(e.id)) say(`enemy id "${e.id}" is used twice`); foes.add(e.id); }
   const switchable = new Set(things.map(o => o.id)), groups = new Set(l.enemies.map(e => e.group)), acts = l.triggers.flatMap(t => t.actions.map(a => ({ t, a })));
-  const ends = new Set([...l.triggers, ...l.sieges, ...l.chases].map(o => o.id)); for (const { a } of acts) if (a.do === 'cutscene') ends.add(a.id); if (l.sent) ends.add(l.sent.id);
+  const ends = new Set([...l.triggers, ...l.sieges, ...l.chases].map(o => o.id)); for (const { a } of acts) if (a.do === 'cutscene' || a.do === 'talk') ends.add(a.id); if (l.sent) ends.add(l.sent.id);
   for (const g of l.guardians ?? []) for (const f of ['awake', 'won', ...GUARDIAN_FLAGS[g.kind], ...(g.kind === 'geryon' ? Array.from({ length: Math.floor(g.turns) }, (_, i) => `circle${i + 1}`) : [])]) ends.add(`${g.id}.${f}`);
   const sieged = new Set(l.sieges.map(s => s.group)), ok = (...n: number[]) => n.every(Number.isFinite), zoneOk = (z: Zone) => ok(z.c.x, z.c.y, z.c.z) && z.h.x > 0 && z.h.y > 0 && z.h.z > 0;
 
@@ -33,6 +33,7 @@ export function lint(l: Level): string[] {
   for (const s of l.streams ?? []) if (s.path.length < 2 || !((s.radius ?? 3) > 0.5) || !((s.speed ?? 11) > 0)) say(`stream "${s.id}" needs two path points, a radius and a speed`);
   for (const s of l.sieges) { const g = l.enemies.filter(e => e.group === s.group); if (!g.length || g.some(e => !e.dormant)) say(`siege "${s.id}" needs a group of dormant enemies`); }
   for (const c of l.chases) if (c.path.length < 2 || !(c.speed > 0)) say(`chase "${c.id}" needs two path points and a speed`);
+  for (const q of l.perils ?? []) if (!l.chases.some(c => c.id === q.chase)) say(`peril "${q.id}" belongs to no chase`);
   for (const s of [...l.sieges, ...l.chases]) if (!acts.some(({ a }) => a.do === 'switch' && a.id === s.id && a.on)) say(`nothing switches on "${s.id}"`);
 
   for (const t of l.triggers) {
@@ -46,6 +47,8 @@ export function lint(l: Level): string[] {
     if (a.do === 'strikes' && !l.strikes.some(s => s.id === a.id)) say(`trigger "${t.id}" names unknown strikes "${a.id}"`);
   }
   if (!acts.some(({ a }) => a.do === 'next' || a.do === 'ending')) say('has no way out: no next or ending action');
+
+  for (const e of l.enemies) if ((e.breed === 'clasped') !== !!e.pair || e.pair && l.enemies.filter(o => o.pair === e.pair && o.group === e.group).length !== 2) say(`enemy "${e.id}" is one of the Clasped and needs exactly one other`);
 
   const w = new World(l.solids.map(s => s.off ? { ...s, off: false } : s)), stands = (p: V3, slack: number) => { const g = w.ground(p.x, p.z, p.y + 0.3); return !!g && p.y - g.y < slack; };
   if (!stands(l.spawn, 3)) say(`spawn ${at(l.spawn)} is not over ground`);

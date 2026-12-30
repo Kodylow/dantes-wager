@@ -56,9 +56,9 @@ k.go('warm', 2, 6, -284); k.slab(2, 6, -310, 24, 18, 2); k.go('run', 2, 6, -304)
 // Siege: endless until the time is up. Then the chase begins.
 more.push({ id: 'siege-start', zone: zone(2, 7, -310, 20, 4, 6), actions: [{ do: 'checkpoint' }, { do: 'ire', to: 50 }, { do: 'switch', id: 'siege', on: true }, { do: 'objective', text: 'Hold' }] });
 for (const [i, x, z] of [[1, -6, -304], [2, 10, -304], [3, -6, -316], [4, 10, -316]]) k.enemy(`s${i}`, 'umbra', x, 6, z, 'horde', { dormant: true });
-k.siege('siege', 'horde', 14); k.wait(2, 6, -310, 'siege', 3);
+k.siege('siege', 'horde', 20); k.wait(2, 6, -310, 'siege', 3);
 more.push({ id: 'siege-end', after: 'siege', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'verb', verb: 'attack', on: false }, { do: 'hint', text: 'Run' }] });
-more.push({ id: 'chase-start', after: 'siege-end', delay: 1, actions: [{ do: 'switch', id: 'beast', on: true }] });
+more.push({ id: 'chase-start', after: 'siege-end', delay: 2.5 /* the man he is killing may still be in his hands */, actions: [{ do: 'switch', id: 'beast', on: true }] });
 k.chase('beast', [at(2, 6, -302), at(2, 6, -360), at(12, 6, -372)], { lead: 8 });
 k.slab(2, 6, -326, 6, 8, 1); k.wall(2, 6, -326, 6, 0.6, 1); k.slab(2, 6, -339, 6, 10, 1); k.slab(2, 5, -356, 8, 16, 1); k.slab(13, 5, -371, 12, 14, 1);
 k.go('run', 2, 6, -339); k.go('run', 2, 5, -360); k.go('run', 11, 5, -371); k.go('interact', 14, 5, -374);

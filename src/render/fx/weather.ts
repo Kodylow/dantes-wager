@@ -11,7 +11,7 @@ const LX = 46, LY = 26, FX = 30, FY = 18, FLAKES = 2200, GRIT = 460, SOULS = 90,
 export class Weather {
   meshes: Mesh[] = []; private drift = uniform(new Vector3()); private blow = uniform(new Vector3()); private env: Env;
   constructor(env: Env, sim: Sim) {
-    this.env = env; const kind = env.mood.weather, winds = sim.level.winds, rand = rng(4177);
+    this.env = env; const kind = env.mood.weather, winds = sim.level.winds.filter(w => !w.id) /* what has a name is drawn by its level */, rand = rng(4177);
     if (kind === 'ash' || kind === 'snow') this.meshes.push(this.flakes(kind === 'snow', rand));
     if (winds.length) this.meshes.push(this.stream(winds, GRIT, false, rand));
     if (winds.length || kind === 'storm') this.meshes.push(this.stream(winds, winds.length ? SOULS : 0, true, rand, kind === 'storm' ? FAR_SOULS : 0));

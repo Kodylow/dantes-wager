@@ -1,3 +1,5 @@
+import { TAUGHT } from '../src/sim/book/gifts.ts';
+import { ARTS } from '../src/sim/warrior/arts.ts';
 import { describe, expect, it } from 'vitest';
 import poem from '../content/poem/longfellow.json';
 import { LEVELS, ORDER } from '../src/levels/index.ts';
@@ -27,7 +29,7 @@ describe('the book', () => {
   });
   it('asks nine things in every canto, three for each hand, of scenes that are there', () => {
     for (const level of ORDER) { const D = DEEDS[level]!; expect(D.map(d => d.hand)).toEqual(HANDS.flatMap(h => [h, h, h])); expect(new Set(D.map(d => d.id)).size).toBe(9);
-      const there = new Set(LEVELS[level]!.triggers.flatMap(t => t.actions.flatMap(a => a.do === 'cutscene' ? [a.id] : []))); for (const d of D) { expect(d.of, `${level} ${d.id}`).toBeGreaterThan(0); for (const id of d.ids ?? []) { if (d.by === 'learn') { expect(canto(+id)?.level).toBe(level); continue; } expect(there.has(id), `${level}: ${id}`).toBe(true); expect(id in SCENES, id).toBe(true); } } }
+      const there = new Set(LEVELS[level]!.triggers.flatMap(t => t.actions.flatMap(a => a.do === 'cutscene' || a.do === 'talk' ? [a.id] : []))); for (const d of D) { expect(d.of, `${level} ${d.id}`).toBeGreaterThan(0); for (const id of d.ids ?? []) { if (d.by === 'learn') { expect(canto(+id)?.level).toBe(level); continue; } expect(there.has(id), `${level}: ${id}`).toBe(true); expect(id in SCENES, id).toBe(true); } } }
   });
   it('comes to every line when everything is done, and no more however long he goes on', () => { const b = new Book(); all(b); for (const l of ORDER) expect(b.lines(l), l).toBe(pool(l)); expect(b.written).toBe(4720); all(b); expect(b.written).toBe(4720); });
   it('pays for part of a deed, and pays it once', () => {
@@ -35,6 +37,13 @@ describe('the book', () => {
     const c = new Book(b.text()); c.open('wood'); expect(c.written).toBe(b.written); b.heard('wood.waking'); const n = b.written; b.heard('wood.waking'); expect(b.written).toBe(n);
   });
   it('pays for an answer once, whichever canto he is in', () => { const b = new Book(); b.open('wood'); expect(b.asks('malebolge').length).toBe(13); const n = b.learn(18).reduce((x, w) => x + w.lines, 0); expect(n).toBeGreaterThan(0); expect(b.learn(18)).toEqual([]); expect(b.asks('malebolge')).not.toContain(18); expect(b.lines('malebolge')).toBe(n); expect(b.learn(35)).toEqual([]); });
+  it('keeps the armour he has won, whatever a save says', () => { const b = new Book(); expect(b.sets).toEqual(['strider', 'ember', 'florentine']); expect(b.dress).toBe('strider'); expect(b.don('hound')).toBe(false); expect(b.win('hound')).toBe(true); expect(b.win('hound')).toBe(false); expect(b.don('hound')).toBe(true); const c = new Book(b.text()); expect(c.dress).toBe('hound'); expect(c.sets).toContain('hound'); const d = new Book('{"sets":["nothing"],"dress":"stars"}'); expect(d.sets.length).toBe(3); expect(d.dress).toBe('strider'); });
+  it('teaches only what his weapons can, in order, for the same lines', () => {
+    const b = new Book(); b.open('malebolge'); for (const d of DEEDS.malebolge!) if (d.by === 'learn') for (const i of d.ids!) b.learn(+i); expect(b.free).toBeGreaterThan(81);
+    expect(b.lessons).toEqual(['style']); expect(b.buy('boon')).toBe(false); expect(b.buy('answer')).toBe(false); expect(b.buy('style')).toBe(true); expect(b.worn).toEqual([]); expect(b.price).toBe(54);
+    b.hold(['blade', 'spear']); expect(b.lessons).toEqual(['upright', 'boon']); expect(b.buy('boon')).toBe(true); const c = new Book(b.text()); expect(c.learned).toEqual(['style', 'boon']); expect(c.arms).toEqual(['blade', 'spear']); expect(c.free).toBe(b.free);
+    expect(Object.values(TAUGHT).flat().sort()).toEqual(ARTS.map(a => a.id).sort());
+  });
   it('is saved each time something is won, and reads back the same', () => { let kept = ''; const b: Book = new Book(null, () => { kept = b.text(); }); all(b); while (b.ready) b.buy(b.offers[0]!.id); const c = new Book(kept); expect(JSON.parse(c.text())).toEqual(JSON.parse(b.text())); expect(c.free).toBe(b.free); });
   it('makes no trouble of a save that is broken, forged or old', () => {
     for (const t of ['', 'null', '[]', '{', '{"got":7}', '{"got":{"wood":{"w1":-4,"w2":"x","p2":["nobody",3]},"moon":{"w1":9}},"bought":["moved","moved","none"],"worn":"all"}']) { const b = new Book(t); expect(b.written).toBe(0); expect(b.bought).toEqual([]); expect(b.free).toBe(0); }
@@ -46,7 +55,7 @@ describe('what the lines buy', () => {
   it('costs 27 lines more each time, and eighteen things fit inside the poem', () => { expect([0, 1, 2].map(cost)).toEqual([27, 54, 81]); expect(paid(3)).toBe(162); expect(paid(18)).toBe(4617); expect(paid(18)).toBeLessThanOrEqual(WHOLE); expect(paid(19)).toBeGreaterThan(WHOLE); });
   it('offers one from each Lady, in her order, and never more than he can pay', () => {
     const b = new Book(); expect(b.offers.map(x => x.from)).toEqual(['gentle', 'lucia', 'beatrice']); expect(b.buy('before')).toBe(false); all(b); expect(b.buy('mercy')).toBe(false); expect(b.buy('before')).toBe(true); expect(b.offers[0]!.id).toBe('mercy');
-    while (b.ready) b.buy(b.offers[0]!.id); expect(b.bought.length).toBe(9); expect(b.free).toBe(4720 - paid(9)); expect(b.worn.length).toBe(WORN); const out = b.bought.find(x => !b.worn.includes(x))!; expect(b.wear(out)).toBe(false); b.wear(b.worn[0]!); expect(b.wear(out)).toBe(true); expect(b.written).toBe(4720);
+    while (b.ready) b.buy(b.offers[0]!.id); expect(b.bought.length).toBe(9); expect(b.free).toBe(4720 - paid(9)); expect(b.worn.length).toBe(WORN); const out = BOONS.find(x => !b.worn.includes(x.id))!.id; expect(b.wear(out)).toBe(false); b.wear(b.worn[0]!); expect(b.wear(out)).toBe(true); expect(b.written).toBe(4720);
   });
 });
 it('counts a breath, and starts again when he falls', () => { const c = new Count(), n = (time: number) => c.read(kill('c', 1), { ...look, time }).find(t => t.by === 'breath'); n(0); expect(n(1)).toMatchObject({ n: 2 }); expect(n(1 + BREATH)).toMatchObject({ n: 1 }); c.read({ t: 'checkpoint', p: P }, look); c.read({ t: 'death', p: P }, look); expect(c.read({ t: 'checkpoint', p: P }, look)).toEqual([{ by: 'unfallen', n: 1 }]); });

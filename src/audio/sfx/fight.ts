@@ -16,7 +16,7 @@ const LEAD = 0.2;
 const FALLS: Record<string, [number, number][]> = { down: [[0.27, 6]], broken: [[0.32, 2.5]], front: [[0.42, 2.5], [0.94, 5]], back: [[0.28, 6]], left: [[0.46, 2.5], [0.82, 5]], right: [[0.46, 2.5], [0.82, 5]], thrown: [[0.25, 6], [0.66, 4]] };
 interface Seen { state: string; hurled: number; t: number; falls: [number, number][]; act: FoeAct | null; n: number; hit: number; cried: number; grip: Grip; /** Which of its throws are done. */ cast: number }
 /** What a move is struck with, when it is not a blade. */
-const armOf = (id = ''): Arm | undefined => /^(ring|peel|noose|mill|hook|crack|twice|reel)/.test(id) ? 'cord' : /^(pierce|pelian|hurl|recall)/.test(id) ? 'spear' : undefined;
+const armOf = (id = ''): Arm | undefined => /^(ring|peel|noose|mill|crash|hook|heave|air|crack|twice|reel)/.test(id) ? 'cord' : /^(pierce|pelian|hurl|recall|vault|skewer|pin)/.test(id) ? 'spear' : undefined;
 
 /** What a fight sounds like, from what the sim says and does. Used once the recordings are in; until then audio.ts plays the drawn sounds.
  *  Contact comes from events, on the frame. What leads up to a blow and what follows it is read off the sim's own clocks, so that a held blow, a stop or slow motion never pulls sound and picture apart. */
@@ -68,6 +68,11 @@ export class Fight {
   event(e: SimEvent, s: Sim): boolean {
     const { mix } = this, foe = (id?: string) => s.enemies.find(x => x.id === id), kind = (id?: string): EnemyKind => foe(id)?.spawn.kind ?? 'umbra', P = s.player; this.time = s.time;
     switch (e.t) {
+      // Each one along a chain is a little higher than the last, so that it is heard to run.
+      case 'burst': if (this.few('burst', 0.05)) { const k = 1 + e.n * 0.09; this.put([{ n: 't_rip', db: 1, rate: 0.8 * k }, { n: 't_wet', db: 1, rate: 0.7 * k }, { n: 't_bone', db: -2, rate: 0.75 * k, at: 0.02 }, ...(e.n ? [] : [{ n: 'b_deep', db: 0, rate: 0.9 }]), { n: 't_wet', db: -8, rate: 1.15 * k, at: 0.28 }], { p: e.p }, true); } return true;
+      case 'topple': { const p = e.down ? { x: e.p.x + e.f.x * e.long * 0.6, y: e.p.y, z: e.p.z + e.f.z * e.long * 0.6 } : e.p; if (e.down) mix.clear(10, 0.35); this.put(e.down ? [{ n: 'b_sub', db: 2 }, { n: 't_stone', db: 3, rate: 0.45 }, { n: 't_punch', db: 1, rate: 0.45 }, { n: 't_rocks', db: 2, rate: 0.65 }, { n: 't_wet', db: -2, rate: 0.6, at: 0.03 }, { n: 't_rubble', db: 0, rate: 0.8, at: 0.12 }] : [{ n: 't_snap', db: 1, rate: 0.4 }, { n: 't_stone', db: -1, rate: 0.6 }, { n: 't_rubble', db: -5, rate: 0.7, at: 0.15 }], { p }, e.down); return true; }
+      case 'spill': this.put(touch('fire', 'burst', 3, R), { p: e.p }, true); return true;
+      case 'spit': this.put([{ n: 't_flesh', db: 2, rate: 0.7 }, { n: 't_snap', db: -1, rate: 0.7 }, { n: 't_wet', db: -1, rate: 0.8, at: 0.05 }], { p: e.p }, true); return true;
       case 'swing': mix.play('cloth', { bus: 'foley' }); if (e.move === 'plunge') this.put(quake(0.45, R)); return true;
       case 'windup': {
         const o = foe(e.by); if (!o) return false; const k = o.spawn.kind, red = e.tell === 'red', q: PlayOpt = { p: e.p, ref: 9, wet: 0.6 };

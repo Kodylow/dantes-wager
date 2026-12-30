@@ -1,4 +1,6 @@
 # Films what tools/films.json lists on a real graphics card (see card.yml). To ask for it, put the label "film" on a pull request.
+# The label "film whole" films a whole level from its first second to its last, in the parts listed in tools/films.whole.json (tools/whole.mjs).
+# The label "film scenes" films the cutscenes in tools/films.scenes.json instead, each played through as the player sees it.
 name: Film
 on:
   pull_request:
@@ -12,14 +14,16 @@ env:
   PLAYWRIGHT: "1.63.0"
 jobs:
   list:
-    if: ${{ github.event.label.name == 'film' }}
+    if: ${{ github.event.label.name == 'film' || github.event.label.name == 'film scenes' || github.event.label.name == 'film whole' }}
     runs-on: ubuntu-latest
     outputs:
       films: ${{ steps.films.outputs.films }}
     steps:
       - uses: actions/checkout@v7
       - id: films
-        run: echo "films=$(jq -c . tools/films.json)" >> "$GITHUB_OUTPUT"
+        env:
+          LABEL: ${{ github.event.label.name }}
+        run: if [ "$LABEL" = "film scenes" ]; then f=tools/films.scenes.json; elif [ "$LABEL" = "film whole" ]; then f=tools/films.whole.json; else f=tools/films.json; fi; echo "films=$(jq -c . $f)" >> "$GITHUB_OUTPUT"
   film:
     name: ${{ matrix.film.name }}
     needs: list
@@ -27,12 +31,14 @@ jobs:
     timeout-minutes: 50
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: ${{ github.event.label.name == 'film whole' && 4 || 3 }}
       matrix:
         film: ${{ fromJSON(needs.list.outputs.films) }}
     env:
       NAME: ${{ matrix.film.name }}
       LEVEL: ${{ matrix.film.level }}
+      SCENE: ${{ matrix.film.scene }}
+      WHOLE: ${{ matrix.film.whole }}
       ARGS: ${{ matrix.film.args }}
     steps:
       - uses: actions/checkout@v7
@@ -42,7 +48,7 @@ jobs:
       - run: npm install --no-save --no-package-lock "playwright@$PLAYWRIGHT"
       - run: npx playwright install chromium
       - run: command -v ffmpeg || brew install ffmpeg
-      - run: INFERNO_CARD=1 node tools/film.mjs "$LEVEL" $ARGS --out "shots/film/$NAME.mp4"
+      - run: if [ -n "$WHOLE" ]; then INFERNO_CARD=1 node tools/whole.mjs "$WHOLE" $ARGS --out "shots/film/$NAME"; elif [ -n "$SCENE" ]; then INFERNO_CARD=1 node src/render/cine/play.mjs "$SCENE" $ARGS --out "shots/film/$NAME.mp4"; else INFERNO_CARD=1 node tools/film.mjs "$LEVEL" $ARGS --out "shots/film/$NAME.mp4"; fi
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with: { name: "film-${{ matrix.film.name }}", path: shots/film, retention-days: 7, if-no-files-found: ignore }

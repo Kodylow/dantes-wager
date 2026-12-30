@@ -1,3 +1,4 @@
+import { TOUCH } from '../../../story/styx.ts';
 import { Group, type InstancedMesh, Mesh, PlaneGeometry, PointLight } from 'three/webgpu';
 import { bank, meshes, type Bank } from './world.ts';
 import { ID, V } from './build.ts';
@@ -5,6 +6,9 @@ import { beyondMat, cityMat, dial, furyMat, gore, hazeMat, hostMat } from './mat
 import { erinys, fallen, fury } from './bodies.ts';
 import { flame, many } from './marsh.ts';
 import { ease, type Cue } from './cue.ts';
+import { shatter } from './shatter.ts';
+import { host } from './host.ts';
+import { FROM, SHUT } from '../../../story/styx/refused.ts';
 
 const X = -84, FACE = -322;
 /** The city: iron walls with the fire behind them, and red-hot towers. No domes, no minarets, nothing of 8.70. */
@@ -42,6 +46,8 @@ export function dis(r: () => number, cue: Cue): Group {
     d.iron.bar(V(-s * 4.5, 6.4, 0.35), V(-s * 4.5, 8.9, 0.35), 0.1, 0.1, 0x77727b, 1, 6);
     const l = new Group(); l.add(...meshes(d, true, cityMat)); l.position.set(X + s * 4.98, 3, -324.6); g.add(l); return l;
   });
+  // The same iron, in the pieces it breaks into.
+  const broken = shatter(r, { x: X, z: -324.4, floor: 3, wide: 4.96, high: 16, touch: V(TOUCH.x, TOUCH.y, TOUCH.z), mouth: 4.3, deep: 8.4, reach: 17 }); g.add(broken.mesh, broken.cracks);
   const mouth = new PointLight(0xff5a22, 0, 70, 1.4); mouth.position.set(X, 10, -331); g.add(mouth);
   const brow = new PointLight(0xff4a1c, 300, 46, 1.6); brow.position.set(X, 25, -317); g.add(brow);
   // More than a thousand (8.82).
@@ -53,11 +59,14 @@ export function dis(r: () => number, cue: Cue): Group {
   const three = [0, 1, 2].map(i => { const own = erinys(i), f = new Mesh(own?.snakes ?? fury(i), furyMat); if (own) { const robe = new Mesh(own.cloth, gore(own.paint)); robe.castShadow = true; f.add(robe); } f.position.set(X + (i - 1) * 3.4, 20.4, FACE + 0.75); f.rotation.y = Math.PI + (1 - i) * 0.16; f.scale.setScalar(3.1); f.castShadow = true; g.add(f); return f; });
   const fires = [-1, 0, 1].map(i => { const f = flame(7.5); f.position.set(X + i * 3.6 + 1.7, 20.2, FACE + 0.1); g.add(f); return f; });
   const haze = new Mesh(new PlaneGeometry(1100, 190), hazeMat); haze.position.set(-60, 92, -430); g.add(haze);
+  const near = host(cue); g.add(near);
   g.userData.tick = (t: number) => {
-    const shut = cue.id === 'styx.furies' || cue.id === 'styx.messenger' || cue.id === 'styx.opened' ? 1 : cue.at('styx.refused', 4), open = ease(cue.at('styx.opened', 0), 0.38, 0.95), gone = ease(cue.sent, 0.15, 0.85), up = ease(cue.at('styx.furies', 0), 0.25, 0.8);
-    dial.gate.value = Math.max(0.3 * (1 - ease(shut, 0.15, 0.6)), open * 1.45); leaves[0].rotation.y = dial.gate.value; leaves[1].rotation.y = -dial.gate.value;
-    mouth.intensity = 900 * Math.max(open, 0.35 * (1 - ease(shut, 0.15, 0.6))); beyond.visible = dial.gate.value > 0.004;
-    dial.crowd.value = 1 - gone; few.visible = gone < 1 && cue.z < -120; rest.visible = gone < 1 && cue.z < -320; for (const o of rest.children as InstancedMesh[]) o.count = Math.max(1, Math.round((o.userData.all ??= o.count) * (1 - cue.down * 0.8))); const k = up * (1 - gone);
+    const shut = cue.id === 'styx.furies' || cue.id === 'styx.messenger' || cue.id === 'styx.opened' ? 1 : cue.seen('styx.refused') || cue.shot > SHUT.shot && cue.id === 'styx.refused' ? 1 : cue.id === 'styx.refused' && cue.shot === SHUT.shot ? Math.min(1, Math.max(0, cue.secs - SHUT.at + 0.4) / 0.4) ** 2 : 0, ajar = cue.id === 'styx.refused' ? 0.92 : 0.3, blast = cue.blast, blown = blast >= 0, up = ease(cue.at('styx.furies', 0), 0.25, 0.8);
+    dial.gate.value = blown ? 1.45 : ajar * (1 - shut); leaves[0].rotation.y = dial.gate.value; leaves[1].rotation.y = -dial.gate.value; for (const l of leaves) l.visible = !blown; broken.mesh.visible = blown; broken.split.value = cue.crack; broken.cracks.visible = !blown && cue.crack > 0; broken.age.value = dial.blast.value = blast;
+    mouth.intensity = 900 * (blown ? cue.id === 'styx.opened' && (cue.shot === 4 || cue.shot === 5) ? 0.3 : 1 + 5 * Math.exp(-blast * 1.6) : (ajar > 0.5 ? 0.7 : 0.35) * (1 - shut)); beyond.visible = dial.gate.value > 0.004;
+    // As he comes up to the gate those nearest above it go first. The rest go with it.
+    dial.reach.value = blown ? 14 + blast * 45 : ease(cue.id === 'styx.opened' ? 0.6 + 0.4 * (cue.shot ? 1 : cue.u) : cue.sent, 0.3, 1) * 14; dial.undone.value = blown ? ease(blast, 0.1, 1.5) : 0;
+    const left = dial.reach.value < 260 && !(cue.id === 'styx.refused' && FROM.includes(cue.shot)); /* seen from among them, only the grown ones stand up to it */ few.visible = left && cue.z < -120; rest.visible = left && cue.z < -320; for (const o of rest.children as InstancedMesh[]) o.count = Math.max(1, Math.round((o.userData.all ??= o.count) * (1 - cue.down * 0.8))); const k = dial.undone.value < 1 ? up : 0;
     three.forEach((f, i) => { f.visible = k > 0.01; f.scale.y = 3.1 * Math.max(0.01, k) * (1 + Math.sin(t * 1.7 + i * 2) * 0.012); f.rotation.z = Math.sin(t * 1.3 + i) * 0.05; }); fires.forEach((f, i) => { f.visible = k > 0.01; const z = k * (1 + Math.sin(t * 6 + i) * 0.05) + 0.001; f.scale.set(3.4 * z, 5 * z, 3.4 * z); }); brow.intensity = 170 + 430 * k;
   };
   return g;

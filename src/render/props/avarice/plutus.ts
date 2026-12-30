@@ -52,8 +52,8 @@ export function plutus(rand: Rand): Object3D {
   const tick: Tick = (time, _dt, sim, scene) => {
     // Past the rim he is out of sight; from the bowl he is too far off for his breathing to show.
     const z = sim.player.p.z; root.visible = !!scene || z > -80; if (!scene && z < 30 && settled) return; settled = z < 30 && !!fall;
-    // The mast goes as the third shot ends; the fourth is the fall itself.
-    const falling = scene?.id === 'avarice-plutus-falls', t = falling ? (scene.shot === 2 ? scene.u * 6 - 5 : scene.shot === 3 ? 1 + scene.u * 6.5 : -9) : sim.seenScenes.has('avarice-plutus-falls') ? 9 : -9;
+    // He strains through the third shot; the mast goes as the fourth begins. The beats in src/story/avarice.ts keep to LANDS.
+    const falling = scene?.id === 'avarice-plutus-falls', t = falling ? (scene.shot === 3 ? Math.max(1e-3, scene.u * 7.5) : -9) : sim.seenScenes.has('avarice-plutus-falls') ? 9 : -9;
     if (t > 0) drop(t); else { if (fall?.begun) drop(0); sit(time, falling && scene.shot === 2 ? Math.min(1, scene.u * 1.3) : 0, scene?.id === 'avarice-plutus' && scene.shot === 0 ? 1 : falling && scene.shot === 0 ? 0.35 : !scene && sim.inCombat ? 0.5 : 0); }
   };
   root.userData.tick = tick;

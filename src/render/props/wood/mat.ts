@@ -1,4 +1,4 @@
-import { airColour } from './kit.ts';
+import { AIRY, airColour, MOUNT } from './kit.ts';
 import { BackSide, DoubleSide, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Node } from 'three/webgpu';
 import { abs, attribute, cameraPosition, color, cross, dFdx, dFdy, dot, exp, float, fract, max, mix, normalize, normalView, positionGeometry, positionLocal, positionView, positionViewDirection, positionWorld, pow, sign, sin, smoothstep, step, time, uniform, uv, vec3 } from 'three/tsl';
 import { mx_fractal_noise_float, mx_noise_float } from '../../noise.ts';
@@ -37,11 +37,18 @@ export const sky = (() => {
   c = c.add((color(0xffe9d2) as unknown as Node<'vec3'>).mul(smoothstep(0.02, 0.5, cloud).mul(band).mul(0.45))).mul(smoothstep(-0.5, 0.2, cloud).mul(0.45).add(0.6));
   const g = d.mul(210), cell = g.floor(), st = fract(sin(dot(cell, vec3(12.9, 78.2, 37.7))).mul(43758.5)), star = step(0.9985, st).mul(smoothstep(0.5, 0.1, g.sub(cell).sub(0.5).length())).mul(smoothstep(0.12, 0.5, up)).mul(smoothstep(0.35, -0.1, cloud));
   const ash = (color(0x5a2c1c) as unknown as Node<'vec3'>).mul(exp(up.mul(-4)).mul(U.dusk).mul(0.7));
+  // The sun itself, small and burning through thin cloud: whatever stands before it, hill, branch or man, truly covers it.
+  const near = max(dot(d, AIRY.sun as unknown as Node<'vec3'>), 0), thin = smoothstep(0.45, -0.25, cloud), disc = smoothstep(0.99965, 0.9998, near), warm = color(0xffc27a) as unknown as Node<'vec3'>;
+  const day = (color(0xffe2b0) as unknown as Node<'vec3'>).mul(disc).mul(thin.mul(26).add(8)).add(warm.mul(pow(near, 900).mul(3).add(pow(near, 90).mul(0.9)).add(pow(near, 14).mul(0.22))).mul(thin.mul(0.7).add(0.3))).mul(AIRY.seen);
   const mist = airColour(d);
-  m.colorNode = mix(c.add(star.mul(1.4)).add(ash), mist, smoothstep(0.2, -0.02, d.y)); return m;
+  m.colorNode = mix(c.add(star.mul(1.4)).add(ash).add(day), mist, smoothstep(0.2, -0.02, d.y)); return m;
 })();
-/** The Mount Delectable: its foot in shadow, its shoulders dressed in the light. Vertex colour carries the light. */
-export const hill = (() => { const m = new MeshBasicNodeMaterial({ fog: false, side: DoubleSide }), d = normalize(positionWorld.sub(cameraPosition)) as unknown as Node<'vec3'>; m.colorNode = mix(vc.mul(mix(float(0.62), float(1.3), U.dawn)).mul(mx_fractal_noise_float(positionLocal.mul(vec3(0.05, 0.035, 0.05)), 5).mul(0.9).add(0.92).clamp(0.35, 1.5)), airColour(d), smoothstep(0.36, 0.03, d.y).mul(0.9).add(0.05)); return m; })();
+/** The Mount Delectable, "vested already with that planet's rays": rock and thin grass, the sun low on its left, its foot lost in the air of the wood. */
+export const hill = (() => {
+  const m = new MeshBasicNodeMaterial({ fog: false, side: DoubleSide }), d = normalize(positionWorld.sub(cameraPosition)) as unknown as Node<'vec3'>, t = MOUNT as unknown as Node<'vec4'>, up = positionLocal.y.div(290), n = (v: number) => color(v) as unknown as Node<'vec3'>;
+  const rock = mix(n(0x6a5d48), n(0x8d857a), t.b.mul(0.8).add(up.mul(0.4)).clamp(0, 1)), sun = n(0xffcf96).mul(t.r).mul(smoothstep(0.05, 0.5, up)).mul(mix(float(1.5), float(2.8), U.dawn)), sky = n(0x7f8fa8).mul(t.g).mul(0.42);
+  m.colorNode = mix(rock.mul(sun.add(sky)), airColour(d), smoothstep(0.4, 0.02, d.y).mul(0.86).add(0.1)); return m;
+})();
 /** A star's cross of light. */
 export const flare = (() => { const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, fog: false, blending: 2 }), q = uv().sub(0.5).mul(2); m.colorNode = color(0xfff2dc); m.opacityNode = pow(smoothstep(1, 0, q.length()), 2.2); return m; })();
 /** Dark that light does not enter, with one coal far down it. */
@@ -56,9 +63,4 @@ export const shaft = (() => {
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, fog: false, blending: 2 }), q = uv(), dust = mx_noise_float(pw.mul(0.35).add(vec3(0, time.mul(-0.12), 0))) as unknown as F;
   m.colorNode = color(0xffc27a); const near = smoothstep(2, 9, positionWorld.sub(cameraPosition).length());
   m.opacityNode = smoothstep(0, 0.35, q.x).mul(smoothstep(1, 0.65, q.x)).mul(smoothstep(0, 0.4, q.y)).mul(smoothstep(1, 0.75, q.y)).mul(dust.mul(0.4).add(0.6)).mul(0.13).mul(near).mul(U.dawn); return m;
-})();
-/** The one shaft of cold light: it waits for nothing, and thins where the eye comes near. */
-export const cold = (() => {
-  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, fog: false, blending: 2 }), q = uv(), dust = mx_noise_float(pw.mul(vec3(0.55, 0.2, 0.55)).add(vec3(0, time.mul(-0.06), time.mul(0.03)))) as unknown as F, e = abs(q.x.sub(0.5)).mul(2);
-  m.colorNode = color(0xc4dcea); m.opacityNode = exp(e.mul(e).mul(-5)).sub(0.0067).max(0).mul(smoothstep(0, 0.3, q.y)).mul(smoothstep(1, 0.6, q.y)).mul(dust.mul(0.55).add(0.75)).mul(0.17).mul(smoothstep(3, 13, positionWorld.sub(cameraPosition).length())); return m;
 })();

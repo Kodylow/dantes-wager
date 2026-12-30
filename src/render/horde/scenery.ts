@@ -4,7 +4,8 @@ import { SUN } from '../body/shade.ts';
 import * as TSL from 'three/tsl';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import type { Prop, PropKind } from '../../sim/horde/horde.ts';
+import { DT } from '../../sim/math.ts';
+import { HORDE, lean, type Prop, type PropKind } from '../../sim/horde/horde.ts';
 import type { V3 } from '../../sim/types.ts';
 import { readScan, type Scanned } from '../skins/scans.ts';
 import type { Piece, Tumbler } from './limp.ts';
@@ -72,6 +73,8 @@ const CAGE = { r: 0.44, h: 2.05 };
 /** One rib of a hanging cage, 2.05 m from foot to crown. */
 function ribMould(): BufferGeometry { const o = new Clay(), l: P2[] = [[0.05, 0.02], [0.24, 0.03], [0.38, 0.1], [0.435, 0.24], [0.44, 0.7], [0.44, 1.3], [0.42, 1.55], [0.34, 1.78], [0.2, 1.93], [0.07, 2.0], [0.05, 2.05]]; strap(o, l, 0.032, 0.011); return o.done(); }
 function linkMould(): BufferGeometry { const o = new Clay(), k = 12, m = 5, r = 0.0075, C = (i: number): [P3, P3] => { const a = i / k * TAU, s = Math.sin(a), c = Math.cos(a); return [[s * 0.024, c * 0.024 + Math.sign(Math.round(c * 1e6)) * 0.02, 0], [s, c, 0]]; }, at = (i: number, j: number): [P3, P3] => { const [p, n] = C(i % k), b = j / m * TAU, x = Math.cos(b), z = Math.sin(b), v: P3 = [n[0] * x, n[1] * x, z]; return [[p[0] + v[0] * r, p[1] + v[1] * r, v[2] * r], v]; }; for (let i = 0; i < k; i++) for (let j = 0; j < m; j++) { const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), d = at(i, j + 1), u = (x: number, y: number): P2 => [x * 0.02, y * 0.01]; o.quad(a[0], b[0], c[0], d[0], [u(i, j), u(i + 1, j), u(i + 1, j + 1), u(i, j + 1)], OLD, [a[1], b[1], c[1], d[1]]); } return o.done(); }
+/** Two moulds in one draw: the second is `which` 1. */
+function beside(a: BufferGeometry, b: BufferGeometry): BufferGeometry { const g = new BufferGeometry(); for (const k of ['position', 'normal', 'uv', 'tone', 'which']) { const x = a.getAttribute(k), y = b.getAttribute(k); g.setAttribute(k, new Float32BufferAttribute([...x.array, ...(k === 'which' ? Array.from(y.array, () => 1) : y.array)], x.itemSize)); } return g; }
 /** A cart's wheel, axle along y, 0.5 m to its rim. */
 function wheelMould(): BufferGeometry {
   const o = new Clay(), k = 24, box = (a: number, r0: number, r1: number, w: number, h: number, tint: P3) => { const d: P3 = [Math.sin(a), 0, Math.cos(a)], s: P3 = [d[2], 0, -d[0]], P = (r: number, u: number, y: number): P3 => [d[0] * r + s[0] * u * (r === r1 ? 0.8 : 1), y, d[2] * r + s[2] * u * (r === r1 ? 0.8 : 1)]; for (const [u0, y0, u1, y1] of [[w, -h, w, h], [w, h, -w, h], [-w, h, -w, -h], [-w, -h, w, -h]] as const) o.quad(P(r0, u0, y0), P(r1, u0, y0), P(r1, u1, y1), P(r0, u1, y1), [[0, r0], [0, r1], [0.05, r1], [0.05, r0]], tint); };
@@ -91,10 +94,10 @@ function shardMould(): BufferGeometry {
     const rim = (a: { p: P3 }, b: { p: P3 }, c: { p: P3 }, d: { p: P3 }) => o.quad(a.p, b.p, c.p, d.p, [[0, 0], [0.04, 0], [0.04, 0.02], [0, 0.02]], [2, 1.35, 1], undefined, which); for (let i = 0; i < A; i++) { rim(at(i, Y, 0), at(i + 1, Y, 0), at(i + 1, Y, 1), at(i, Y, 1)); rim(at(i + 1, 0, 0), at(i, 0, 0), at(i, 0, 1), at(i + 1, 0, 1)); } for (let j = 0; j < Y; j++) { rim(at(A, j, 0), at(A, j, 1), at(A, j + 1, 1), at(A, j + 1, 0)); rim(at(0, j, 1), at(0, j, 0), at(0, j + 1, 0), at(0, j + 1, 1)); }
   }); return o.done();
 }
-/** Burial slab, 2 m by 0.9 by 0.15, lying in x and z. 0 and 1: the two parts of its far half. Turned about y they are the other half. 2: a rough block, a metre cube to be scaled. */
+/** Burial slab, 2 m by 0.9 by 0.15, lying in x and z. 0 and 1: the two parts of its far half. Turned about y they are the other half. `block`: a rough stone, a metre cube to be scaled. */
 const SLAB = { l: 1, w: 0.45, t: 0.075 };
-function stoneMould(): { g: BufferGeometry; mid: P2[]; size: P2[] } {
-  const o = new Clay(), r = rng(7), cross = Array.from({ length: 5 }, (_, i): P2 => [i === 0 ? 0 : (r() - 0.35) * 0.16, i / 4 * SLAB.w]), f = (z: number) => { const s = Math.sign(z), a = Math.abs(z) / SLAB.w * 4, i = Math.min(3, Math.floor(a)); return s * (cross[i]![0] + (cross[i + 1]![0] - cross[i]![0]) * (a - i)); };
+function stoneMould(): { g: BufferGeometry; block: BufferGeometry; mid: P2[]; size: P2[] } {
+  let o = new Clay(); const r = rng(7), cross = Array.from({ length: 5 }, (_, i): P2 => [i === 0 ? 0 : (r() - 0.35) * 0.16, i / 4 * SLAB.w]), f = (z: number) => { const s = Math.sign(z), a = Math.abs(z) / SLAB.w * 4, i = Math.min(3, Math.floor(a)); return s * (cross[i]![0] + (cross[i + 1]![0] - cross[i]![0]) * (a - i)); };
   const midline: P2[] = [[f(-0.09), -0.09], [-0.24, -0.02], [-0.45, 0.09], [-0.66, 0.02], [-0.84, 0.13], [-1, 0.08]], edge = (z0: number, z1: number, n: number): P2[] => Array.from({ length: n - 1 }, (_, i) => [-1 + r() * 0.008, z0 + (z1 - z0) * (i + 1) / n]), long = (z: number): P2[] => [[-0.99, z * 0.98], [-0.7, z * (1 - r() * 0.012)], [-0.4, z], [-0.15, z * (1 - r() * 0.015)]];
   const crackDown = (z0: number, z1: number): P2[] => cross.map(([, z]) => z).flatMap(z => [z, -z]).filter(z => z > Math.min(z0, z1) + 1e-4 && z < Math.max(z0, z1) - 1e-4).sort((a, b) => z1 > z0 ? a - b : b - a).map((z): P2 => [f(z), z]);
   // Clockwise seen from above. A point is `cut` when the side that starts there is a crack.
@@ -107,7 +110,7 @@ function stoneMould(): { g: BufferGeometry; mid: P2[]; size: P2[] } {
     const faces = ShapeUtils.triangulateShape(inset.map(p => new Vector2(p[0], p[1])), []), u = (p: P3): P2 => [p[0], p[2]]; for (const [a, b, c] of faces as [number, number, number][]) { const t = [top[a]!, top[b]!, top[c]!] as const, up = (t[1][2] - t[0][2]) * (t[2][0] - t[0][0]) - (t[1][0] - t[0][0]) * (t[2][2] - t[0][2]) > 0, [x, y, z] = up ? t : [t[0], t[2], t[1]]; o.tri(x, y, z, [u(x), u(y), u(z)], OLD, undefined, which); const l = [lo[a]!, lo[b]!, lo[c]!] as const, [d, e, g] = up ? [l[0], l[2], l[1]] : l; o.tri(d, e, g, [u(d), u(e), u(g)], [0.7, 0.7, 0.7], undefined, which); }
     let run = 0; for (let i = 0; i < n; i++) { const j = (i + 1) % n, cut = ring[i]!.cut, l = Math.hypot(hi[j]![0] - hi[i]![0], hi[j]![2] - hi[i]![2]), q = (d: number, y: number): P2 => [run + d, y]; const face = (a: P3, b: P3, c: P3, d: P3, uvs: [P2, P2, P2, P2], tint: P3) => o.quad(a, b, c, d, uvs, tint, undefined, which), mk: P3 = cut ? [1.55, 1.5, 1.42] : OLD; face(hi[j]!, hi[i]!, top[i]!, top[j]!, [q(l, 0), q(0, 0), q(0, B), q(l, B)], cut ? mk : [1.2, 1.18, 1.14]); face(lo[j]!, lo[i]!, hi[i]!, hi[j]!, [q(l, -2 * T), q(0, -2 * T), q(0, 0), q(l, 0)], mk); run += l; }
   }; slab(P, 0, SLAB.t, 0.018); slab(Q, 1, SLAB.t, 0.018);
-  const k = rng(3), B: P2[] = [[-0.5, 0.5], [-0.5, 0], [-0.5, -0.5], [0, -0.5], [0.5, -0.5], [0.5, 0], [0.5, 0.5], [0, 0.5]]; slab(outer(B.map(([x, z]): P2 => [x * (1 - k() * 0.05), z * (1 - k() * 0.06)])), 2, 0.5, 0.05); return { g: o.done(), mid, size };
+  const g = o.done(); o = new Clay(); const k = rng(3), B: P2[] = [[-0.5, 0.5], [-0.5, 0], [-0.5, -0.5], [0, -0.5], [0.5, -0.5], [0.5, 0], [0.5, 0.5], [0, 0.5]]; slab(outer(B.map(([x, z]): P2 => [x * (1 - k() * 0.05), z * (1 - k() * 0.06)])), 0, 0.5, 0.05); return { g, block: o.done(), mid, size };
 }
 
 // ---- what they are made of ----
@@ -120,7 +123,7 @@ function stuff(scan: Scanned, o: { base: number; worn: number; size: number; dee
     const h = uv().y, band = (a: number, b: number) => smoothstep(a, a + 0.004, h).mul(float(1).sub(smoothstep(b - 0.004, b, h))), zig = uv().x.mul(12 / (TAU / 6 * 0.32) / 3).fract().sub(0.5).abs().mul(0.1).add(0.485), line = float(1).sub(smoothstep(0.008, 0.012, h.sub(zig).abs())); m.colorNode = (m.colorNode as N).mul(mix(1, 0.22, max(max(band(0.575, 0.61), band(0.44, 0.458)), max(line, max(band(0.71, 0.72), band(0.93, 1.1)))).mul(smoothstep(0.25, 0.42, slow)).mul(smoothstep(0.1, 0.3, attribute('tone', 'vec3').x.sub(1.3).abs())))); }
   m.normalNode = TBN.mul(vec3(q.g.xy.mul(way).mul(-o.deep), 1)).normalize(); m.roughnessNode = mix(float(o.rough), q.r, 0.55).add(rust.mul(0.25)).clamp(0.2, 1); m.metalnessNode = float(o.metal ?? 0).mul(float(1).sub(rust.mul(0.85))); return m;
 }
-type Mould = 'plank' | 'pole' | 'stave' | 'wheel' | 'hoop' | 'rib' | 'link' | 'spear' | 'shard' | 'stone' | 'sword' | 'shield';
+type Mould = 'plank' | 'pole' | 'stave' | 'wheel' | 'hoop' | 'rib' | 'spear' | 'shard' | 'stone' | 'block' | 'sword' | 'shield';
 interface Cast { geo: BufferGeometry; mat: MeshStandardNodeMaterial }
 let casts: Map<Mould, Cast> | null = null, slabs: { mid: P2[]; size: P2[] }, swordBox: { half: V3; mid: V3; up: 'x' | 'y' | 'z' } = { half: { x: 0.1, y: 0.5, z: 0.02 }, mid: { x: 0, y: 0, z: 0 }, up: 'y' }, asked: Promise<void> | null = null;
 async function pour(): Promise<void> {
@@ -133,7 +136,7 @@ function dress([sw, sh, sc, sn]: [{ scene: Object3D }, { scene: Object3D }, Text
 }
 function cast(arms: { sword: Cast; shield: Cast } | null): void {
   const stone = stoneMould(); slabs = stone; const wood = stuff('wood', { base: 0x4a3526, worn: 0x75604b, size: 1.1, deep: 1.7, rough: 0.82 }), oak = stuff('wood', { base: 0x3c2617, worn: 0x5e432c, size: 0.9, deep: 1.5, rough: 0.7 }), iron = stuff('iron', { base: 0x3b3835, worn: 0x55504a, size: 0.7, deep: 1.6, rough: 0.55, metal: 0.8, rust: 0.9 }), clay = stuff('masonry', { base: 0x6e4630, worn: 0x8a6045, size: 0.8, deep: 0.8, rough: 0.7, painted: true }), rock = stuff('masonry', { base: 0x5d564f, worn: 0x857b6e, size: 1.5, deep: 1.5, rough: 0.88 });
-  casts = new Map<Mould, Cast>([['plank', { geo: plankMould(), mat: wood }], ['pole', { geo: poleMould(), mat: wood }], ['stave', { geo: staveMould(), mat: oak }], ['wheel', { geo: wheelMould(), mat: wood }], ['hoop', { geo: hoopMould(), mat: iron }], ['rib', { geo: ribMould(), mat: iron }], ['link', { geo: linkMould(), mat: iron }], ['spear', { geo: spearMould(), mat: iron }], ['shard', { geo: shardMould(), mat: clay }], ['stone', { geo: stone.g, mat: rock }], ['sword', arms?.sword ?? { geo: spearMould(), mat: iron }], ['shield', arms?.shield ?? { geo: spearMould(), mat: iron }]]);
+  casts = new Map<Mould, Cast>([['plank', { geo: plankMould(), mat: wood }], ['pole', { geo: poleMould(), mat: wood }], ['stave', { geo: staveMould(), mat: oak }], ['wheel', { geo: wheelMould(), mat: wood }], ['hoop', { geo: hoopMould(), mat: iron }], ['rib', { geo: beside(ribMould(), linkMould()), mat: iron }], ['spear', { geo: spearMould(), mat: iron }], ['shard', { geo: shardMould(), mat: clay }], ['stone', { geo: stone.g, mat: rock }], ['block', { geo: stone.block, mat: rock }], ['sword', arms?.sword ?? { geo: spearMould(), mat: iron }], ['shield', arms?.shield ?? { geo: spearMould(), mat: iron }]]);
 }
 
 // ---- how they are put together ----
@@ -143,7 +146,7 @@ export const plankHalf = (): BufferGeometry => plankMould();
 interface Bit { mould: Mould; which: number; m: Matrix4; tint: number; row: number; /** Its box among those that throw the shadows, or -1. */ dark: number; /** Where on the scan it was cut from: the two halves of a board share it. */ from: P2; }
 /** What stays in one lump when the thing goes. `m`: in the frame of the thing. */
 interface Chunk { m: Matrix4; shape: Piece['shape']; h: V3; dense: number; bits: Bit[]; id: number; at: Matrix4; light: number }
-interface Thing { place: Place; m: Matrix4; chunks: Chunk[]; box: { c: V3; h: V3 }; tough: number; state: 'whole' | 'falling' | 'broken'; body: number; was: number; age: number; solid: string }
+interface Thing { place: Place; m: Matrix4; chunks: Chunk[]; box: { c: V3; h: V3 }; tough: number; state: 'whole' | 'falling' | 'broken'; body: number; was: number; age: number; solid: string; /** Somebody hangs on it. */ taken?: boolean; /** The way a pier goes over. */ way?: { x: number; z: number } }
 const M = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(rx, ry, rz)), new Vector3(sx, sy, sz));
 /** Turns x to run from a to b. `roll` turns it about itself. */
 const along = (a: V3, b: V3, roll = 0) => { const d = new Vector3(b.x - a.x, b.y - a.y, b.z - a.z), l = d.length(); return { l, m: new Matrix4().compose(new Vector3((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2), new Quaternion().setFromUnitVectors(new Vector3(1, 0, 0), d.divideScalar(l)).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), roll)), new Vector3(1, 1, 1)) }; };
@@ -163,7 +166,7 @@ class Maker {
   }
   hoop(m: Matrix4, r: number, w: number, tint = 1): void { this.add(m, 'disc', V(r, w / 2, r), [['hoop', 0, M(0, 0, 0, 0, 0, 0, r, w, r), tint]], 0.5); }
   stone(which: 0 | 1, turned: boolean, y: number): void { const [x, z] = slabs.mid[which]!, h = slabs.size[which]!, base = M(0, y, 0, 0, turned ? Math.PI : 0, 0); this.add(base.clone().multiply(M(x, 0, z)), 'box', V(h[0] * 0.92, SLAB.t, h[1] * 0.92), [['stone', turned ? which + 8 : which, M(-x, 0, -z), 1]], 2.4, 0.5, [0.7, 1.9]); }
-  block(m: Matrix4, h: V3): void { this.add(m, 'box', h, [['stone', 2, M(0, 0, 0, 0, 0, 0, h.x * 2, h.y * 2, h.z * 2)]], 2.4, 0.35); }
+  block(m: Matrix4, h: V3, dark = 1): void { this.add(m, 'box', h, [['block', 0, M(0, 0, 0, 0, 0, 0, h.x * 2, h.y * 2, h.z * 2), dark * (0.8 + this.r() * 0.4)]], 2.4, 0.35); }
 }
 /** Builds one, and says how large it stands. */
 function build(kind: Kind, seed: number): { chunks: Chunk[]; box: { c: V3; h: V3 }; tough: number } {
@@ -188,6 +191,10 @@ function build(kind: Kind, seed: number): { chunks: Chunk[]; box: { c: V3; h: V3
     }
     case 'urn': SHARDS.forEach(([y0, y1, turn], which) => { for (let i = 0; i < URN.n; i++) { const y = (y0 + y1) / 2, R = urnR(y), a = turn, c = M(Math.sin(a) * R * 0.9, y, Math.cos(a) * R * 0.9, 0, a, 0); k.add(M(0, 0, 0, 0, i / URN.n * TAU, 0).multiply(c), 'box', V(R * 0.45, (y1 - y0) / 2, 0.03), [['shard', which, c.clone().invert(), 1]], 1.2, 1.1, [i * TAU / URN.n * 0.32, 0.4]); } }); return { chunks: k.chunks, box: { c: V(0, 0.5, 0), h: V(0.32, 0.5, 0.32) }, tough: 1.5 };
     case 'slab': { const y = 0.42; for (const s of [-1, 1]) k.block(M(s * 0.68, 0.17, j(0.05), 0, j(0.12), 0), V(0.17, 0.17, 0.36)); for (const turned of [false, true]) for (const w of [0, 1] as const) k.stone(w, turned, y); return { chunks: k.chunks, box: { c: V(0, 0.25, 0), h: V(1, 0.25, 0.45) }, tough: 5 }; }
+    case 'pier': { // Two stones to a course, laid across each other, on a broad foot; its top was broken long ago.
+      k.block(M(0, 0.14, 0, 0, j(0.06), 0), V(0.56, 0.16, 0.56), 0.7); let y = 0.3; for (let i = 0; i < 8; i++) { const tall = 0.265 + j(0.05), a = i % 2 * Math.PI / 2 + j(0.05); for (const s of [-1, 1]) if (i < 7 || s > 0) k.block(M(0, y + tall, 0, 0, a, 0).multiply(M(s * 0.212, 0, j(0.03))), V(0.207, tall - 0.006, 0.42 + j(0.03)), 0.7); y += tall * 2; }
+      return { chunks: k.chunks, box: { c: V(0, 2.4, 0), h: V(0.45, 2.4, 0.5) }, tough: Infinity };
+    }
     case 'stake': { const l = 0.24 + j(0.2), a = r() * TAU; k.pole(V(Math.sin(a) * l, 1.75 + j(0.3), Math.cos(a) * l), V(0, -0.15, 0), 0.048, { snap: 1, sharp: true }); return { chunks: k.chunks, box: { c: V(0, 0.8, 0), h: V(0.14, 0.85, 0.14) }, tough: 1.5 }; }
     case 'barricade': {
       k.pole(V(-1.3, 0.62, 0), V(1.3, 0.66, 0), 0.062, { snap: 1 }); for (let i = 0; i < 6; i++) { const x = -1.05 + i * 0.42 + j(0.1), s = i % 2 ? 1 : -1, top = 1.35 + j(0.25); k.pole(V(x + j(0.2), top, s * (0.72 + j(0.12))), V(x + j(0.12), 0, -s * 0.6), 0.036, { snap: 0.7, sharp: true }); } for (let i = 0; i < 2; i++) { const s = i ? 1 : -1; k.plank(V(-1.1 + j(0.2), 0.3 + j(0.2), s * 0.36), V(1.1 + j(0.2), 0.42 + j(0.4), s * 0.34), 0.03, 0.15, 1, Math.PI / 2 + s * 0.75); } return { chunks: k.chunks, box: { c: V(0, 0.6, 0), h: V(1.3, 0.6, 0.55) }, tough: 2.5 };
@@ -196,10 +203,10 @@ function build(kind: Kind, seed: number): { chunks: Chunk[]; box: { c: V3; h: V3
 }
 /** Splinters, grit and shards too small to be worth working out: they fly, fall and lie. */
 interface Chip { bit: Bit; p: Vector3; v: Vector3; a: Vector3; q: Quaternion; w: number; s: Vector3; floor: number; still: boolean }
-const CHIP: Record<Kind, [Mould, number, number]> = { rack: ['pole', 0, 22], barrel: ['pole', 0, 18], cart: ['pole', 0, 26], barricade: ['pole', 0, 20], stake: ['pole', 0, 8], cage: ['link', 0, 0], urn: ['stone', 2, 10], slab: ['stone', 2, 12] };
+const CHIP: Record<Kind, [Mould, number, number]> = { rack: ['pole', 0, 22], barrel: ['pole', 0, 18], cart: ['pole', 0, 26], barricade: ['pole', 0, 20], stake: ['pole', 0, 8], cage: ['rib', 1, 0], urn: ['block', 0, 10], slab: ['block', 0, 12], pier: ['block', 0, 24] };
 const LINKS = 0.062;
 /** Whatever is as good as a box throws a box's shadow, all of them in one draw. A wheel, a hoop and a cage have holes in them, so they throw their own. */
-const BOXED = new Set<Mould>(['plank', 'pole', 'stave', 'spear', 'shard', 'stone', 'sword', 'shield']);
+const BOXED = new Set<Mould>(['plank', 'pole', 'stave', 'spear', 'shard', 'stone', 'block', 'sword', 'shield']);
 /** The box about each shape of a mould, as a unit cube is to be laid. */
 function boxes(g: BufferGeometry): Matrix4[] {
   const p = g.getAttribute('position'), w = g.getAttribute('which'), lo: Vector3[] = [], hi: Vector3[] = [], v = new Vector3(); for (let i = 0; i < p.count; i++) { const k = Math.round(w.getX(i)); (lo[k] ??= new Vector3(1e9, 1e9, 1e9)).min(v.fromBufferAttribute(p, i)); (hi[k] ??= new Vector3(-1e9, -1e9, -1e9)).max(v); }
@@ -209,6 +216,7 @@ function boxes(g: BufferGeometry): Matrix4[] {
 export class Scenery {
   /** Loads the surfaces and models. Once, before the first is built. */
   static load(): Promise<void> { return asked ??= pour(); }
+  /** How far the rules have a pier fallen, 0 to 1: a blow stops the world and not this picture, and the men under it must die as it lands. */ fallen: ((i: number) => number) | null = null;
   /** What burst since the last `update`. */
   readonly bursts: Burst[] = [];
   private things: Thing[] = []; readonly meshes = new Map<Mould, InstancedMesh>(); private chips: { thing: Thing; list: Chip[] }[] = []; private live = new Set<Chunk>(); private flying: Chip[] = []; private scene: Scene; private wreck: Tumbler; private seven = new Float64Array(7); private r = rng(99); private pending: Burst[] = [];
@@ -217,9 +225,9 @@ export class Scenery {
     places.forEach((place, i) => {
       const { chunks, box, tough } = build(place.kind, i * 131 + 7), s = place.size ?? 1, m = M(place.x, place.y, place.z, 0, place.yaw, 0, s, s, s);
       if (place.kind === 'cage') { // The chain runs up from the crown of the cage to its hook.
-        const drop = 1.1, n = Math.round(drop / LINKS); for (const c of chunks) c.m.premultiply(M(0, -drop, 0)); box.c.y -= drop; for (let l = 0; l < n; l++) { const lm = M(0, -(l + 0.5) * LINKS, 0, 0, l % 2 * Math.PI / 2 + 0.2, 0); chunks.push({ m: lm, at: lm.clone(), shape: 'rod', h: V(0.012, 0.04, 0.012), dense: 3, light: 0.8, id: -1, bits: [{ mould: 'link', which: 0, m: new Matrix4(), tint: 1, row: -1, dark: -1, from: [l * 0.37, l * 0.11] }] }); } }
+        const drop = 1.1, n = Math.round(drop / LINKS); for (const c of chunks) c.m.premultiply(M(0, -drop, 0)); box.c.y -= drop; for (let l = 0; l < n; l++) { const lm = M(0, -(l + 0.5) * LINKS, 0, 0, l % 2 * Math.PI / 2 + 0.2, 0); chunks.push({ m: lm, at: lm.clone(), shape: 'rod', h: V(0.012, 0.04, 0.012), dense: 3, light: 0.8, id: -1, bits: [{ mould: 'rib', which: 1, m: new Matrix4(), tint: 1, row: -1, dark: -1, from: [l * 0.37, l * 0.11] }] }); } }
       const t: Thing = { place, m, chunks, box, tough, state: 'whole', body: -1, was: 0, age: 0, solid: `scenery-${i}` }; this.things.push(t); for (const c of chunks) for (const b of c.bits) give(b);
-      const [mould, which, count] = CHIP[place.kind], list: Chip[] = Array.from({ length: count }, () => { const bit: Bit = { mould, which, m: new Matrix4(), tint: mould === 'stone' ? place.kind === 'urn' ? 0.9 : 1.2 : 1.7, row: -1, dark: -1, from: [this.r() * 3, this.r() * 3] }; give(bit); return { bit, p: new Vector3(), v: new Vector3(), a: new Vector3(), q: new Quaternion(), w: 0, s: new Vector3(), floor: place.y, still: true }; }); this.chips.push({ thing: t, list });
+      const [mould, which, count] = CHIP[place.kind], list: Chip[] = Array.from({ length: count }, () => { const bit: Bit = { mould, which, m: new Matrix4(), tint: mould === 'block' ? place.kind === 'urn' ? 0.9 : 1.2 : 1.7, row: -1, dark: -1, from: [this.r() * 3, this.r() * 3] }; give(bit); return { bit, p: new Vector3(), v: new Vector3(), a: new Vector3(), q: new Quaternion(), w: 0, s: new Vector3(), floor: place.y, still: true }; }); this.chips.push({ thing: t, list });
       wreck.stand(t.solid, this.world(t, box.c), V(box.h.x * s * 0.9, box.h.y * s * 0.94, box.h.z * s * 0.8), place.yaw);
     });
     const dark: Bit[] = []; for (const [mould, list] of rows) { const { geo, mat } = casts.get(mould)!, g = geo.clone(), mine = new InstancedBufferAttribute(new Float32Array(list.length * 4), 4), mesh = new InstancedMesh(g, mat, list.length); list.forEach((b, i) => { mine.setXYZW(i, b.which, b.from[0], b.from[1], b.tint); mesh.setMatrixAt(i, GONE); if (BOXED.has(mould)) dark.push(b); }); g.setAttribute('mine', mine); mesh.castShadow = !BOXED.has(mould); if (!mesh.castShadow) this.box.set(mould, boxes(geo)); mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.name = `scenery-${mould}`; scene.add(mesh); this.meshes.set(mould, mesh); }
@@ -236,13 +244,19 @@ export class Scenery {
   private apart(t: Thing, p: V3): number { const s = t.place.size ?? 1, c = this.world(t, t.box.c), x = p.x - c.x, z = p.z - c.z, k = Math.cos(t.place.yaw), n = Math.sin(t.place.yaw), out = (a: number, h: number) => Math.max(0, Math.abs(a) - h * s); return Math.hypot(out(x * k - z * n, t.box.h.x), out(p.y - c.y, t.box.h.y), out(x * n + z * k, t.box.h.z)); }
   /** Whatever stands within `r` of `p` breaks and flies along `v`. Says how many did. */
   strike(p: V3, r: number, v: V3): number { let n = 0; for (const t of this.things) if (t.state === 'whole' && this.apart(t, p) < r) { this.hit(t, p, v); n++; } return n; }
+  /** Where on the one at `i` a man is held who was flung on it at `p`. From then on the falling do not break it, and he can hang through it. */
+  peg(i: number, p: V3): V3 | null {
+    const t = this.things[i]; if (t?.state !== 'whole') return null; if (!t.taken) { t.taken = true; this.wreck.unstand(t.solid); } if (t.place.kind !== 'stake') return { x: p.x, y: t.place.y + 0.95 * (t.place.size ?? 1), z: p.z };
+    let top: Matrix4 | null = null; for (const c of t.chunks) if (!top || c.at.elements[13]! > top.elements[13]!) top = c.at; const e = top!.elements; return { x: e[12]!, y: e[13]!, z: e[14]! };
+  }
   /** Breaks the one at `i` of the list it was built from, if it still stands. */
   smash(i: number, p: V3, v: V3): void { const t = this.things[i]; if (t?.state === 'whole') this.hit(t, p, v); }
   private hit(t: Thing, p: V3, v: V3): void {
+    if (t.place.kind === 'pier') { const l = Math.hypot(v.x, v.z) || 1; this.wreck.unstand(t.solid); t.state = 'falling'; t.age = 0; t.way = { x: v.x / l, z: v.z / l }; this.tell(t, p, { x: t.way.x * 3, y: 0, z: t.way.z * 3 }); return; }
     if (t.place.kind !== 'cage') { this.burst(t, p, v, t.m); return; }
     // A cage is torn off its chain, flies whole, and breaks where it lands.
     this.wreck.unstand(t.solid); t.state = 'falling'; t.age = 0; const s = t.place.size ?? 1, c = this.world(t, t.box.c), q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), t.place.yaw); t.body = this.wreck.loose({ p: c, q, v: { x: v.x * 0.7, y: Math.max(1, v.y * 0.5 + 1), z: v.z * 0.7 }, w: { x: v.z * 0.35, y: this.r() * 3, z: -v.x * 0.35 }, shape: 'disc', h: V(0.45 * s, 1 * s, 0.45 * s), dense: 0.8 });
-    for (const k of t.chunks) if (k.bits[0]!.mould === 'link') this.free(k, new Matrix4().multiplyMatrices(t.m, k.m), { x: v.x * 0.35 + this.r() - 0.5, y: 1 + this.r() * 2, z: v.z * 0.35 + this.r() - 0.5 }, 9, s); this.tell(t, c, v);
+    for (const k of t.chunks) if (k.bits[0]!.mould === 'rib' && k.bits[0]!.which === 1) this.free(k, new Matrix4().multiplyMatrices(t.m, k.m), { x: v.x * 0.35 + this.r() - 0.5, y: 1 + this.r() * 2, z: v.z * 0.35 + this.r() - 0.5 }, 9, s); this.tell(t, c, v);
   }
   private tell(t: Thing, p: V3, v: V3): void { this.pending.push({ x: p.x, y: p.y, z: p.z, kind: t.place.kind, speed: Math.hypot(v.x, v.y, v.z), v }); }
   private free(c: Chunk, at: Matrix4, v: V3, spin: number, s: number): void { const p = new Vector3(), q = new Quaternion(), k = new Vector3(), r = this.r; at.decompose(p, q, k); c.at.copy(at); c.id = this.wreck.loose({ p, q, v, w: { x: (r() - 0.5) * spin, y: (r() - 0.5) * spin, z: (r() - 0.5) * spin }, shape: c.shape, h: V(c.h.x * s, c.h.y * s, c.h.z * s), dense: c.dense }); this.live.add(c); }
@@ -253,15 +267,21 @@ export class Scenery {
     for (const h of this.chips.find(x => x.thing === t)!.list) { h.p.set((p.x + mid.x) / 2 + (r() - 0.5) * 0.7, Math.max(t.place.kind === 'cage' ? p.y : t.place.y + 0.1, (p.y + mid.y) / 2 + (r() - 0.5) * 0.7), (p.z + mid.z) / 2 + (r() - 0.5) * 0.7); const e = 0.4 + r() * 0.9; h.v.set(v.x * e + (r() - 0.5) * 4, 1.2 + r() * (2 + speed * 0.4), v.z * e + (r() - 0.5) * 4); h.a.set(r() - 0.5, r() - 0.5, r() - 0.5).normalize(); h.q.setFromAxisAngle(h.a, r() * 6); h.w = 8 + r() * 22; if (mould === 'pole') h.s.set(0.08 + r() * r() * 0.34, 0.12 + r() * 0.35, 0.12 + r() * 0.5); else { const g = 0.018 + r() * r() * 0.07; h.s.set(g * (0.7 + r()), g * (t.place.kind === 'urn' ? 0.35 : 0.8), g * (0.7 + r())); } h.floor = t.place.y; h.still = false; this.flying.push(h); }
     this.tell(t, p, v);
   }
+  /** A pier goes over the edge of its foot, whole but for its joints that open, and breaks where it lies. The rules crush whoever is under it at the same moment. */
+  private topple(t: Thing, dt: number): void {
+    const f = t.way!, k = (t.place.size ?? 1) * 0.42, now = this.fallen?.(this.things.indexOf(t)), u = (t.age = now === undefined ? t.age + dt : now >= 1 ? HORDE.pier.secs : Math.min(Math.max(t.age + dt, now * HORDE.pier.secs), now * HORDE.pier.secs + DT)) / HORDE.pier.secs, a = lean(u) * Math.PI / 2, x = t.place.x + f.x * k, z = t.place.z + f.z * k, turn = new Matrix4().makeRotationAxis(new Vector3(f.z, 0, -f.x), a), at = M(x, t.place.y, z).multiply(turn).multiply(M(-x, -t.place.y, -z)).multiply(t.m), w = new Matrix4();
+    if (u >= 1) { const l = t.box.c.y * (t.place.size ?? 1); this.burst(t, { x: x + f.x * l, y: t.place.y + 0.1, z: z + f.z * l }, { x: f.x * 7, y: 1, z: f.z * 7 }, at); return; }
+    for (const c of t.chunks) { c.at.multiplyMatrices(at, c.m); const h = c.m.elements[13]!; c.at.premultiply(w.makeTranslation(f.x * h * a * -0.02, h * a * 0.02, f.z * h * a * -0.02)); this.show(c, w, true); }
+  }
   /** Call it after `wreck.update`. */
   update(dt: number): void {
     this.bursts.length = 0; const whole = this.things.filter(t => t.state === 'whole'), { p, v } = this.wreck.him, s = Math.hypot(v.x, v.z);
     if (whole.length) {
-      this.wreck.moving((c, u, handle) => { const k = Math.hypot(u.x, u.y, u.z); if (k < 2.8) return; for (const t of whole) if (t.state === 'whole' && k > t.tough + 1.2) { const gap = this.apart(t, c); if (gap > 0.2 + k * 0.012) continue; const ct = this.world(t, t.box.c); if (gap > 0.1 && (ct.x - c.x) * u.x + (ct.z - c.z) * u.z + (ct.y - c.y) * u.y < 0) continue; this.hit(t, c, { x: u.x * 0.85, y: u.y * 0.5, z: u.z * 0.85 }); this.wreck.slow(handle, t.place.kind === 'slab' ? 0.45 : t.place.kind === 'cart' || t.place.kind === 'rack' ? 0.82 : 0.9); } });
-      if (s > 1) for (const t of whole) if (t.state === 'whole') { const at = { x: p.x, y: p.y + 0.9, z: p.z }; if (this.apart(t, at) < 0.42) this.hit(t, at, { x: v.x * 1.15, y: 0.8, z: v.z * 1.15 }); }
+      this.wreck.moving((c, u, handle) => { const k = Math.hypot(u.x, u.y, u.z); if (k < 2.8) return; for (const t of whole) if (t.state === 'whole' && !t.taken && k > t.tough + 1.2) { const gap = this.apart(t, c); if (gap > 0.2 + k * 0.012) continue; const ct = this.world(t, t.box.c); if (gap > 0.1 && (ct.x - c.x) * u.x + (ct.z - c.z) * u.z + (ct.y - c.y) * u.y < 0) continue; this.hit(t, c, { x: u.x * 0.85, y: u.y * 0.5, z: u.z * 0.85 }); this.wreck.slow(handle, t.place.kind === 'slab' ? 0.45 : t.place.kind === 'cart' || t.place.kind === 'rack' ? 0.82 : 0.9); } });
+      if (s > 1) for (const t of whole) if (t.state === 'whole' && t.place.kind !== 'pier') { const at = { x: p.x, y: p.y + 0.9, z: p.z }; if (this.apart(t, at) < 0.42) this.hit(t, at, { x: v.x * 1.15, y: 0.8, z: v.z * 1.15 }); }
     }
     const q = this.seven, m = new Matrix4(), P = new Vector3(), Q = new Quaternion(), S = new Vector3();
-    for (const t of this.things) if (t.state === 'falling') { this.wreck.where(t.body, q); t.age += dt; const k = t.place.size ?? 1, body = m.compose(P.set(q[0]!, q[1]!, q[2]!), Q.set(q[3]!, q[4]!, q[5]!, q[6]!), S.set(k, k, k)).clone().multiply(M(-t.box.c.x, -t.box.c.y, -t.box.c.z)), fall = this.wreck.fallOf(t.body); for (const c of t.chunks) if (c.id < 0) { c.at.multiplyMatrices(body, c.m); this.show(c, m); }
+    for (const t of this.things) if (t.state === 'falling' && t.way) this.topple(t, dt); else if (t.state === 'falling') { this.wreck.where(t.body, q); t.age += dt; const k = t.place.size ?? 1, body = m.compose(P.set(q[0]!, q[1]!, q[2]!), Q.set(q[3]!, q[4]!, q[5]!, q[6]!), S.set(k, k, k)).clone().multiply(M(-t.box.c.x, -t.box.c.y, -t.box.c.z)), fall = this.wreck.fallOf(t.body); for (const c of t.chunks) if (c.id < 0) { c.at.multiplyMatrices(body, c.m); this.show(c, m); }
       const stopped = t.age > 0.08 && Math.hypot(fall.x, fall.y, fall.z) < t.was - 2; t.was = Math.hypot(fall.x, fall.y, fall.z); if (stopped || t.age > 2.5) { this.wreck.clear(t.body); t.place = { ...t.place, y: q[1]! - 1 }; this.burst(t, { x: q[0]!, y: q[1]! - 0.4, z: q[2]! }, { x: fall.x * 0.6, y: 1.5, z: fall.z * 0.6 }, body); } }
     for (const c of this.live) if (this.wreck.where(c.id, q)) { const k = c.at.getMaxScaleOnAxis(); c.at.compose(P.set(q[0]!, q[1]!, q[2]!), Q.set(q[3]!, q[4]!, q[5]!, q[6]!), S.set(k, k, k)); this.show(c, m, true); }
     for (let i = this.flying.length - 1; i >= 0; i--) { const h = this.flying[i]!, flat = h.s.y * 0.02 + 0.004; h.v.y -= 16 * dt; h.p.addScaledVector(h.v, dt); h.q.premultiply(Q.setFromAxisAngle(h.a, h.w * dt)).normalize(); if (h.p.y < h.floor + flat) { h.p.y = h.floor + flat; if (h.v.y < -2.5) { h.v.y *= -0.3; h.v.x *= 0.55; h.v.z *= 0.55; h.w *= 0.5; } else { h.still = true; h.q.setFromAxisAngle(S.set(0, 1, 0), h.w * 7); this.flying.splice(i, 1); } } m.compose(h.p, h.q, h.s); this.put(h.bit, !h.still && this.near(m) ? GONE : m); }
@@ -269,6 +289,6 @@ export class Scenery {
   }
   /** Triangles drawn, and draw calls. */
   get cost(): { calls: number; triangles: number } { let triangles = 0; for (const m of this.meshes.values()) triangles += (m.geometry.index?.count ?? m.geometry.attributes.position!.count) / 3 * m.count; return { calls: this.meshes.size, triangles }; }
-  dispose(): void { this.scene.remove(this.shade); this.shade.geometry.dispose(); (this.shade.material as MeshBasicNodeMaterial).dispose(); this.shade.dispose(); for (const m of this.meshes.values()) { this.scene.remove(m); m.geometry.dispose(); m.dispose(); } for (const c of this.live) this.wreck.clear(c.id); for (const t of this.things) { if (t.state === 'whole') this.wreck.unstand(t.solid); if (t.state === 'falling') this.wreck.clear(t.body); } this.things.length = 0; this.live.clear(); this.flying.length = 0; }
+  dispose(): void { this.scene.remove(this.shade); this.shade.geometry.dispose(); (this.shade.material as MeshBasicNodeMaterial).dispose(); this.shade.dispose(); for (const m of this.meshes.values()) { this.scene.remove(m); m.geometry.dispose(); m.dispose(); } for (const c of this.live) this.wreck.clear(c.id); for (const t of this.things) { if (t.state === 'whole') this.wreck.unstand(t.solid); if (t.state === 'falling' && !t.way) this.wreck.clear(t.body); } this.things.length = 0; this.live.clear(); this.flying.length = 0; }
 }
 const GONE = new Matrix4().makeScale(0, 0, 0).setPosition(0, -900, 0);

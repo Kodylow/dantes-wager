@@ -1,4 +1,4 @@
-/** node tools/film.mjs [level] [--secs 20] [--from 0] [--who expert|novice|poet] [--seed 1] [--w 640] [--fps 30] [--port 5461] [--out shots/film.mp4] [--dry]
+/** node tools/film.mjs [level] [--secs 20] [--from 0] [--after <trigger>: from when the bot has fired it] [--who expert|novice|poet|chain] [--seed 1] [--w 640] [--fps 30] [--port 5461] [--out shots/film.mp4] [--dry]
  *  Films the bot playing a level, or a fight in `gym`, `arena` or `proving`, through the real game: every frame is drawn, however slowly, and played back at full speed.
  *  This is how motion is judged where there is no graphics card. Needs ffmpeg. Also writes a contact sheet beside the film, two frames a second,
  *  and which tick of the game each frame shows, from which tools/film.sound.mjs makes the sound. `--dry` writes that alone and draws nothing. */
@@ -6,11 +6,11 @@ import { mkdirSync, writeFileSync } from 'node:fs'; import { dirname } from 'nod
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }, level = a[0] && !a[0].startsWith('--') ? a[0] : 'arena', out = opt('out', 'shots/film.mp4'), fps = +opt('fps', 30), n = Math.round(+opt('secs', 20) * fps); mkdirSync(dirname(out), { recursive: true }); const dry = a.includes('--dry'), ticks = [];
 const { page, errors, load, close } = await openGame({ port: +opt('port', 5461), width: +opt('w', 640) });
 if (await load(level)) {
-  await page.evaluate(async ([from, who, seed]) => {
-    const g = window.__g, { Bot, EXPERT, NOVICE } = await import('/src/bot/bot.ts'), { Poet } = await import('/tools/lab/poet.ts'), s = g.sim; g.paused = true; const bot = who === 'poet' ? new Poet(s, seed) : new Bot(s, who === 'novice' ? NOVICE : EXPERT, seed); g.bot = bot;
+  await page.evaluate(async ([from, who, seed, after]) => {
+    const g = window.__g, { Bot, EXPERT, NOVICE } = await import('/src/bot/bot.ts'), { Poet } = await import('/tools/lab/poet.ts'), { Warden } = await import('/tools/lab/warden.ts'), s = g.sim; g.paused = true; const bot = who === 'poet' ? new Poet(s, seed) : who === 'chain' ? new Warden(s, seed) : new Bot(s, who === 'novice' ? NOVICE : EXPERT, seed); g.bot = bot; bot.lies = []; /* he does not hold up his sight for the picture */
     await g.legion?.coming; // until then the dead cannot fall, and stand where they were killed
-    while (s.time < from || s.cutscene) { if (s.cutscene) s.endCutscene(); else s.step(bot.think()); }
-  }, [+opt('from', 0), opt('who', 'expert'), +opt('seed', 1)]);
+    while (s.time < from || s.cutscene || after && !s.fired.has(after) && s.time < 1200) { if (s.cutscene) s.endCutscene(); else s.step(bot.think()); }
+  }, [+opt('from', 0), opt('who', 'expert'), +opt('seed', 1), opt('after', '')]);
   const start = await page.evaluate(dry => { const g = window.__g; if (dry) g.post.render = () => {}; return g.sim.tick; }, dry);
   const ff = !dry && spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
   const t0 = Date.now(); let i = 0;

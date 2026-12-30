@@ -86,5 +86,14 @@
 "finish/shears/foe": 7,
 "finish/shears/foe2": 7,
 "finish/pazzi/hero": 7,
-"finish/pazzi/foe": 7
+"finish/pazzi/foe": 7,"finish/seat/hero": 7,"finish/seat/foe": 7,"finish/coin/hero": 7,"finish/coin/foe": 7,
+"finish/torn/hero": 7,
+"finish/torn/foe": 7,
+"finish/twain/hero": 7,
+"finish/twain/foe": 7,
+"finish/twain/foe2": 7,
+"finish/felled/hero": 7,
+"finish/felled/foe": 7,
+"finish/last/hero": 7,
+"finish/last/foe": 7
 }

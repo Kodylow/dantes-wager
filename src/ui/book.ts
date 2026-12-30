@@ -1,6 +1,8 @@
 import type { Book, Won } from '../sim/book/book.ts';
 import { CANTOS, DEEDS, lineAt, LINES, pool, worth, type Hand } from '../sim/book/deeds.ts';
-import { BOONS, LADIES, WORN, type BoonId, type Lady } from '../sim/book/gifts.ts';
+import type { WeaponId } from '../sim/arsenal/types.ts';
+import { art as technique, BOONS, LADIES, TAUGHT, WORN, type BoonId, type Lady } from '../sim/book/gifts.ts';
+import { SETS, type SetId } from '../sim/warrior/sets.ts';
 import { canto } from '../teach/cantos.ts';
 import { NOTES } from '../teach/notes.ts';
 import { poemLine } from '../story/verse.ts';
@@ -52,6 +54,32 @@ export function ladiesPage(s: Shelf, foot: HTMLElement) {
   };
   const take = (id: BoonId, has: boolean, able: boolean) => { if (!able) return; if (has ? b.wear(id) : b.buy(id)) { s.worn(); draw(id); } };
   draw(); return [top, rows, kept, foot];
+}
+
+/** The three weapons and what each has to teach. What is learned is his for good. */
+const ARMS: Record<WeaponId, [string, string]> = { blade: ['The sword', ''], spear: ['The spear', 'Won from Achilles'], chain: ['The chain', 'Won at the gate of Dis'] };
+export function artsPage(s: Shelf, foot: HTMLElement) {
+  const b = s.book, top = h('p', { class: 'ahead', role: 'status' }), rows = h('div', { class: 'ladies' });
+  const draw = (focus = '') => {
+    const left = b.learned.length < 9; top.textContent = !left ? 'There is nothing more to learn.' : b.free >= b.price ? `You have ${lines(b.free)}, and the next thing costs ${b.price}.` : `${lines(b.price - b.free)} more, and you can learn another.`; const next = b.lessons;
+    rows.replaceChildren(...(Object.keys(TAUGHT) as WeaponId[]).map(w => { const mine = b.arms.includes(w);
+      return h('section', { class: w }, h('h2', {}, ARMS[w][0]), h('p', { class: 'ref' }, mine ? 'Yours' : ARMS[w][1]), ...TAUGHT[w].map(id => { const a = technique(id)!, [c, l] = a.ref.split('.').map(Number) as [number, number], has = b.bought.includes(id), now = next.includes(id), able = now && b.apt, line = has || now ? poemLine(c, l) : null;
+        return h('button', { type: 'button', class: `boon${has ? ' has on' : ''}${now ? ' next' : ''}`, 'data-key': id, 'aria-pressed': String(has), 'aria-disabled': able ? null : 'true', click: () => { if (able && b.buy(id)) { s.worn(); draw(id); } } }, h('span', { class: 'name' }, art('mark', LOZENGE), a.name), h('span', { class: 'says' }, a.says), line ? h('span', { class: 'line' }, line, h('small', {}, ` ${cite([c, l, l])}`)) : null, h('span', { class: 'word' }, has ? 'Learned' : !mine ? 'The weapon is still to be won' : now ? lines(b.price) : 'After the one before')); })); }));
+    if (focus) rows.querySelector<HTMLElement>(`[data-key="${focus}"]`)?.focus();
+  };
+  draw(); return [top, rows, foot];
+}
+
+/** The armour he has won and what is still to be won. One press puts a set on. */
+export function setsPage(s: Shelf, foot: HTMLElement) {
+  const b = s.book, rows = h('div', { class: 'sets' }), top = h('p', { class: 'ahead', role: 'status' });
+  const draw = (focus = '') => {
+    const rest = s.rest(); top.textContent = rest ? 'None is stronger than another. Wear what you like.' : 'It cannot be changed while someone is upon you.';
+    rows.replaceChildren(...SETS.map(x => { const has = b.sets.includes(x.id), on = b.dress === x.id, [c, l] = x.ref.split('.').map(Number) as [number, number], line = poemLine(c, l);
+      return h('button', { type: 'button', class: `boon${has ? ' has' : ''}${on ? ' on' : ''}`, 'data-key': x.id, 'data-first': on, 'aria-pressed': String(on), 'aria-disabled': has && !on && rest ? null : 'true', click: () => { if (rest && b.don(x.id as SetId)) { s.worn(); draw(x.id); } } }, h('span', { class: 'name' }, art('mark', LOZENGE), x.name), h('span', { class: 'says' }, x.says), line ? h('span', { class: 'line' }, line, h('small', {}, ` ${cite([c, l, l])}`)) : null, h('span', { class: 'word' }, on ? 'Worn' : has ? 'Wear it' : `Still to be won: ${x.from}`)); }));
+    if (focus) rows.querySelector<HTMLElement>(`[data-key="${focus}"]`)?.focus();
+  };
+  draw(); return [top, rows, foot];
 }
 
 /** Lines on one opening of the book: five tercets. */

@@ -4,14 +4,14 @@ let pw; try { pw = createRequire(import.meta.url)('playwright'); } catch { pw = 
 export async function openGame({ port = 5300, width = 960, webgpu = false, warm = false } = {}) {
   const srv = await createServer({ server: { port, hmr: false, watch: null }, logLevel: 'error' }); await srv.listen();
   /* With INFERNO_CARD set, on a machine that has a graphics card, that card draws and WebGPU is used. */ const card = !!process.env.INFERNO_CARD, soft = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--use-gl=angle', '--use-angle=swiftshader'];
-  const browser = await pw.chromium.launch(card ? { headless: process.platform === 'linux', channel: 'chromium', args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] } : { args: soft }); webgpu ||= card;
+  const browser = await pw.chromium.launch(card ? { headless: process.platform === 'linux', channel: 'chromium', args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', ...process.platform === 'linux' ? ['--no-sandbox', '--use-angle=vulkan', '--enable-features=Vulkan', '--disable-vulkan-surface'] : []] } : { args: soft }); webgpu ||= card;
   const page = await browser.newPage({ viewport: { width, height: Math.round(width * 9 / 16) } }), errors = [];
   page.on('response', r => { if (r.status() >= 400 && !r.url().endsWith('/favicon.ico')) errors.push(`${r.status()} ${new URL(r.url()).pathname}`); });
   page.on('console', m => { if (/Failed to load resource/.test(m.text())) return; /* said better above */ if (m.type() === 'error' || /unknown prop|missing scene/.test(m.text())) errors.push(m.text()); }); page.on('pageerror', e => errors.push(String(e)));
   return {
     browser, page, errors,
     /** False when the game never starts; the reason is then in `errors`. */
-    /* The falling dead are worked out in the page (`here`), since tools step many frames at once; `beside` leaves them to their worker. */ load: async (level, beside = false) => { await page.goto(`${srv.resolvedUrls.local[0]}?test${beside ? '' : '&here'}${warm ? '&warm' : ''}&level=${level}${webgpu ? '' : '&gl'}`); return page.waitForFunction(() => window.__g, null, { timeout: 90000 }).then(() => true, () => { errors.push(`${level}: the game did not start within 90 s`); return false; }); },
+    /* The falling dead are worked out in the page (`here`), since tools step many frames at once; `beside` leaves them to their worker. */ load: async (level, beside = false) => { await page.goto(`${srv.resolvedUrls.local[0]}?test${beside ? '' : '&here'}${warm ? '&warm' : ''}${process.env.INFERNO_ADDRESS ?? ''}&level=${level}${webgpu ? '' : '&gl'}`, { timeout: 120000 }); return page.waitForFunction(() => window.__g, null, { timeout: 90000 }).then(() => true, () => { errors.push(`${level}: the game did not start within 90 s`); return false; }); },
     close: async () => { await browser.close(); await srv.close(); },
   };
 }

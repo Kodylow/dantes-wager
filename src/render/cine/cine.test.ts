@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Scene as Stage, Vector3 } from 'three/webgpu';
+import { type Quaternion, Scene as Stage, Vector3 } from 'three/webgpu';
 import { ASHEN, at, Kit, level } from '../../levels/kit.ts';
 import { LEVELS } from '../../levels/index.ts';
 import { SCENES } from '../../story/index.ts';
@@ -8,6 +8,8 @@ import { Sim } from '../../sim/sim.ts';
 import { DT } from '../../sim/math.ts';
 import { Rail } from '../camera.ts';
 import { Director, type Lens } from './director.ts';
+import { RECIPES } from '../../audio/sfx/bank.ts';
+import { list } from './beats.ts';
 import { alike, frame, headroom, shotLength } from './film.ts';
 
 const shot = (o: Partial<Shot> = {}): Shot => ({ dur: 2, from: at(0, 1.6, 6), look: at(0, 1.4, 0), ...o });
@@ -30,7 +32,7 @@ describe('shots', () => {
   });
   it('last as long as their words need', () => { expect(shotLength(shot())).toBe(2); expect(shotLength(shot({ line: { who: 'a', text: 'one '.repeat(29), ours: true } }))).toBeCloseTo(10.9, 5); });
   it('leave air over a head, but not over one left out on purpose', () => {
-    const c = [{ who: 'virgil', p: at(0, 0, 0), yaw: 0 }]; expect(headroom(shot({ from: at(0, 1.3, 1.8), look: at(0, 1.2, 0), cast: c }), 0, 42, 1.78)).toBeGreaterThan(0.01);
+    const c = [{ who: 'virgil', p: at(0, 0, 0), yaw: 0 }]; expect(headroom(shot({ from: at(0, 1.3, 1.8), look: at(0, 1.1, 0), cast: c }), 0, 42, 1.78)).toBeGreaterThan(0.01);
     expect(headroom(shot({ from: at(0, 1.6, 7), cast: c }), 0, 42, 1.78)).toBe(0); expect(headroom(shot({ from: at(0, 1, 2), look: at(0, 0.5, 0), cast: c }), 0, 42, 1.78)).toBe(0);
   });
   it('know a jump cut from a clean one', () => { expect(alike(shot(), shot({ from: at(0.5, 1.6, 5) }))).not.toBeNull(); expect(alike(shot(), shot({ from: at(6, 1.6, 0) }))).toBeNull(); expect(alike(shot(), shot({ from: at(0, 1.6, 2) }))).toBeNull(); });
@@ -64,12 +66,47 @@ describe('the director', () => {
   it('can be skipped through, and stopped dead, leaving nobody behind', () => {
     const o = set(); expect(o.run(film([wide, shot(), wide]), undefined, 20, true)).toBeLessThan(0.5); expect(o.log.filter(x => x === 'over')).toHaveLength(1); o.run(film([wide]), undefined, 1); o.d.stop(); expect(o.root.children.filter(c => c.visible)).toHaveLength(0); expect(o.veil.at(-1)).toBe(1);
   });
+  it('goes from line to line at a press, over what is silent between them, and ends after the last', () => {
+    const say = (t: string) => shot({ dur: 5, line: { who: 'a', text: t, ours: true } }), o = set(), s = film([shot({ dur: 5 }), say('one'), shot({ dur: 5 }), shot({ dur: 5 }), say('two'), shot({ dur: 5 })]), seen: number[] = []; o.sim.cutscene = 'x'; o.d.play(s, 1, false);
+    for (let i = 0; i < 3 && o.sim.cutscene; i++) { o.d.play(s, 1 / 30, true); seen.push(o.d.onScreen?.shot ?? -1); } expect(seen).toEqual([1, 4, 4]); for (let t = 0; o.sim.cutscene && t < 1; t += 1 / 30) o.d.play(s, 1 / 30, false); expect(o.sim.cutscene).toBeNull(); expect(o.log.filter(x => x.startsWith('line'))).toEqual(['line one', 'line two']);
+  });
+  it('is passed over whole at once, from any moment, but still waits for an answer', () => {
+    const s = film([wide, shot(), wide]); for (const at of [0, 0.2, 1, 3]) { const o = set(); o.run(s, undefined, at); o.d.play(s, 1 / 30, 'scene'); expect(o.sim.cutscene, `${at}`).toBeNull(); expect(o.log.filter(x => x === 'over')).toHaveLength(1); expect(o.d.rolling).toBe(false); expect(o.root.children.filter(c => c.visible)).toHaveLength(0); }
+    const o = set(), q = film([wide, shot(), wide], { prompt: '?', options: [] }); o.run(q, undefined, 1); for (let i = 0; i < 5; i++) o.d.play(q, 1 / 30, 'scene'); expect(o.log.filter(x => x === 'ask')).toHaveLength(1); expect(o.sim.cutscene).toBe('x'); expect(o.d.onScreen).toMatchObject({ shot: 2, u: 1 }); o.d.finish(); for (let i = 0; i < 30 && o.sim.cutscene; i++) o.d.play(q, 1 / 30, false); expect(o.sim.cutscene).toBeNull();
+  });
   it('never catches someone standing still in the middle of a stride, after a cut or a long absence', () => {
     const o = set(), at1 = (x: number, to?: number): Shot => shot({ from: at(9, 4, 9), cast: [{ who: 'virgil', p: at(x, 0, 0), yaw: x, to: to === undefined ? undefined : at(to, 0, 0) }] }), feet = () => { const f = (o.d as unknown as { troupe: Map<string, { rig: { feet: { f: { x: number; y: number; z: number }[] } } }> }).troupe.get('virgil')!.rig.feet.f; return f.map(q => ({ ...q })); };
     let i = -1, was: ReturnType<typeof feet> = [], most = 0; o.run(film([at1(0, 2), at1(3.5), shot({ from: at(4, 3, -9) }), at1(1.5)]), () => { const n = o.d.onScreen?.shot ?? -1; if (n !== 1 && n !== 3) { i = n; return; } if (n !== i) { i = n; was = feet(); return; } feet().forEach((f, k) => { most = Math.max(most, Math.hypot(f.x - was[k].x, f.y - was[k].y, f.z - was[k].z)); }); });
     expect(was.length).toBe(2); expect(most).toBeLessThan(0.02);
   });
+  it('strikes every beat of a shot once, in order, whatever the frame rate, and none after the scene is cut short', () => {
+    for (const h of [1 / 60, 0.4]) {
+      const o = set(), heard: string[] = [], noise = (n: { name: string }) => { heard.push(n.name); }, beats = [0, 0.3, 0.31, 1].map((at, i) => ({ at, sound: { name: 'abcd'[i] } })); (o.d as unknown as { crew: { noise: typeof noise } }).crew.noise = noise; const s = film([shot({ film: { beats } }), shot({ film: { beats: [{ at: 0.5, sound: { name: 'e' } }] } })]);
+      o.sim.cutscene = 'x'; for (let t = 0; o.sim.cutscene && t < 20; t += h) o.d.play(s, h, false); expect(heard.join('')).toBe('abcde'); heard.length = 0; o.sim.cutscene = 'x'; for (let t = 0; t < 1; t += 1 / 60) o.d.play(s, 1 / 60, false); o.d.stop(); expect('abc'.startsWith(heard.join(''))).toBe(true);
+    }
+  });
+  it('stretches a shot by its slow motion, and is back at full speed after it', () => {
+    const slow = set(), plain = set(), s = (b: boolean) => film([shot({ film: b ? { beats: [{ at: 0.4, slow: [0.2, 1] }] } : {} })]); let least = 1, end = 0; const a = slow.run(s(true), () => { least = Math.min(least, slow.d.rate); end = slow.d.rate; }), b = plain.run(s(false));
+    expect(least).toBeCloseTo(0.2, 5); expect(end).toBe(1); expect(a - b).toBeGreaterThan(0.75); expect(a - b).toBeLessThan(1.15);
+  });
+  it('is shaken by a blow, dies down, and holds still for those who ask for less motion', () => {
+    const go = (still: boolean, beat: boolean) => { const o = set(), out: Quaternion[] = []; o.rail.opts.reducedMotion = still; o.run(film([shot({ dur: 4, film: { hand: 0, beats: beat ? [{ at: 0.25, shake: 1.5, secs: 1 }] : [] } })]), () => { if (o.d.rolling) out.push(o.rail.cam.quaternion.clone()); }); return out; };
+    const off = (still: boolean) => { const a = go(still, true), b = go(still, false); return a.map((q, i) => b[i] ? q.angleTo(b[i]) : 0); }, k = off(false); expect(Math.max(...k)).toBeGreaterThan(0.008); expect(Math.max(...k)).toBeLessThan(0.05); expect(Math.max(...k.slice(75))).toBeLessThan(1e-3); expect(Math.max(...off(true))).toBeLessThan(1e-3);
+  });
+  it('throws stone that lands on its floor, lies still there and is swept away with the scene', () => {
+    const o = set(), bits = () => (o.d as unknown as { rubble: { bits: { p: Vector3; v: Vector3 }[]; mesh: { count: number } } }).rubble; let last: Vector3[] = [], slid = 0; o.run(film([shot({ dur: 9, film: { beats: [{ at: 0.02, rubble: { p: at(0, 3, 0), n: 40, size: 1, speed: 8, floor: 0 } }] } })]), t => { const b = bits().bits; for (const q of b) { expect(q.p.y).toBeGreaterThan(0); expect(q.p.y).toBeLessThan(12); } if (t > 8.5) { if (last.length) slid = Math.max(slid, ...b.map((q, i) => q.p.distanceTo(last[i]))); last = b.map(q => q.p.clone()); } });
+    expect(last).toHaveLength(40); expect(Math.max(...last.map(p => p.y))).toBeLessThan(0.5); expect(slid).toBeLessThan(1e-3); expect(bits().mesh.count).toBe(0);
+  });
+  it('asks only for sounds that exist, and for beats inside their shot', () => {
+    for (const s of Object.values(SCENES)) for (const [i, q] of s.shots.entries()) for (const b of q.film?.beats ?? []) { const at = `${s.id} ${i} ${b.at}`; expect(b.at, at).toBeGreaterThanOrEqual(0); expect(b.at, at).toBeLessThanOrEqual(1); for (const n of list(b.sound)) expect(RECIPES[n.name], `${at} ${n.name}`).toBeDefined(); }
+  });
+  it('lets every scene in the game be passed over, line by line or whole', () => {
+    for (const s of Object.values(SCENES)) for (const how of [true, 'scene'] as const) {
+      const id = Object.keys(LEVELS).find(k => s.id.startsWith(k)); if (!id) continue; const rail = new Rail(); let over = 0, asked = 0; const d: Director = new Director(rail, new Stage(), new Sim(LEVELS[id], 1), { line() {}, veil() {}, ask: () => { asked++; d.finish(); }, over: () => { over++; } });
+      let n = 0; d.play(s, 0.4, false); while (!over && n++ < s.shots.length + 4) d.play(s, 0.4, how); expect(over, `${s.id} ${how}`).toBe(1); expect(asked, s.id).toBe(s.choice ? 1 : 0); d.dispose();
+    }
+  }, 60000);
   it('plays every scene in the game to the end', () => {
-    for (const s of Object.values(SCENES)) { const id = Object.keys(LEVELS).find(k => s.id.startsWith(k)); if (!id) continue; const sim = new Sim(LEVELS[id], 1), rail = new Rail(); let over = 0; const d: Director = new Director(rail, new Stage(), sim, { line() {}, veil() {}, ask: () => d.finish(), over: () => { over++; } }); let t = 0; while (!over && t < 400) { d.play(s, 0.4, false); t += 0.4; expect(rail.cam.matrix.elements.every(Number.isFinite) && Number.isFinite(rail.cam.position.lengthSq() + rail.cam.quaternion.x), s.id).toBe(true); } expect(over, s.id).toBe(1); d.dispose(); }
+    for (const s of Object.values(SCENES)) { if (s.talk) continue; const id = Object.keys(LEVELS).find(k => s.id.startsWith(k)); if (!id) continue; const sim = new Sim(LEVELS[id], 1), rail = new Rail(); let over = 0; const d: Director = new Director(rail, new Stage(), sim, { line() {}, veil() {}, ask: () => d.finish(), over: () => { over++; } }); let t = 0; while (!over && t < 400) { d.play(s, 0.4, false); t += 0.4; expect(rail.cam.matrix.elements.every(Number.isFinite) && Number.isFinite(rail.cam.position.lengthSq() + rail.cam.quaternion.x), s.id).toBe(true); } expect(over, s.id).toBe(1); d.dispose(); }
   }, 60000);
 });

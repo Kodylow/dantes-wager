@@ -5,6 +5,9 @@ const dante = (x: number, y: number, z: number, yaw: number, pose: Cast['pose'] 
 const virgil = (x: number, y: number, z: number, yaw: number, pose: Cast['pose'] = 'stand'): Cast => ({ who: 'virgil', p: v(x, y, z), yaw, pose });
 const HARM = 'https://www.theascent.io/p/the-spiritual-harm-of-loving-money';
 
+/** Plutus, for the ear. */
+const HIM = v(0, 44, 92);
+
 const scenes: Scene[] = [
   {
     id: 'avarice-plutus', canto: '7.1-6',
@@ -21,8 +24,15 @@ const scenes: Scene[] = [
     shots: [
       { dur: 6.5, from: v(14.6, 46.6, 95), to: v(13.6, 46.3, 94.6), look: v(3, 46.5, 90), fov: 48, line: { who: 'Virgil', text: 'Be silent, thou accursed wolf; Consume within thyself with thine own rage.', ref: [7, 8, 9] }, cast: [virgil(9, 44, 91.3, 1.5, 'point'), dante(11.2, 44, 91.2, 1.4)] },
       { dur: 6, from: v(-9, 42, 104), to: v(-5, 44, 102), look: v(1, 46, 90), fov: 44, line: { who: 'Virgil', text: 'Thus is it willed on high, where Michael wrought Vengeance upon the proud adultery.', ref: [7, 11, 12] }, cast: [virgil(9, 44, 91.3, 1.5, 'point'), dante(11.2, 44, 91.2, 1.4)] },
-      { dur: 6, from: v(-3, 36.2, 119), to: v(-3, 36.8, 117.5), look: v(0, 46, 88), fov: 54, line: { who: 'Dante', text: 'Even as the sails inflated by the wind Involved together fall when snaps the mast,', ref: [7, 13, 14] }, cast: [virgil(9, 44, 91.3, 1.5), dante(11.2, 44, 91.2, 1.4)] },
-      { dur: 6.5, from: v(-3, 36.6, 117.5), to: v(-3, 37.2, 113.5), look: v(0, 41, 88), lookTo: v(0, 37, 90), fov: 54, line: { who: 'Dante', text: 'So fell the cruel monster to the earth.', ref: [7, 15, 15] }, cast: [virgil(9, 44, 91.3, 1.5), dante(11.2, 44, 91.2, 1.4)] },
+      { dur: 6, from: v(-3, 36.2, 119), to: v(-3, 36.8, 117.5), look: v(0, 46, 88), fov: 54, line: { who: 'Dante', text: 'Even as the sails inflated by the wind Involved together fall when snaps the mast,', ref: [7, 13, 14] }, cast: [virgil(9, 44, 91.3, 1.5), dante(11.2, 44, 91.2, 1.4)], film: { hand: 1.4, focus: HIM, beats: [
+        { at: 0.25, shake: 0.35, secs: 1.2, sound: { name: 'creak', p: HIM, db: 4 } }, { at: 0.6, shake: 0.5, secs: 1.4, sound: [{ name: 'timber', p: HIM, db: 3 }, { name: 'g_whine', p: HIM, rate: 0.6 }] }, { at: 0.88, shake: 0.5, sound: { name: 'creak', p: HIM, db: 6 } },
+      ] } },
+      // The mast goes, he howls, and all of him comes down at the lens. The mast breaks at 0.05 and he strikes at 0.31 (LANDS in props/avarice/plutus.ts).
+      { dur: 7.5, from: v(-3, 36.6, 117.5), to: v(-3, 37.2, 113.5), look: v(0, 41.5, 88), lookTo: v(0, 37, 90), fov: 54, line: { who: 'Dante', text: 'So fell the cruel monster to the earth.', ref: [7, 15, 15] }, cast: [virgil(9, 44, 91.3, 1.5), dante(11.2, 44, 91.2, 1.4)], film: { path: 'line', hand: 1.6, focus: HIM, beats: [
+        { at: 0.045, shake: 1.2, secs: 0.9, burst: { p: v(0, 45, 84.6), what: 'dust', size: 6, n: 16 }, rubble: { p: v(0, 46, 85), n: 24, size: 0.5, speed: 6, floor: 34, tone: 'earth' }, sound: [{ name: 'crack', p: HIM, db: 6 }, { name: 'timber', p: HIM, db: 5 }, { name: 'g_howl', p: HIM, db: 3, rate: 0.75 }] },
+        { at: 0.25, slow: [0.3, 0.7], sound: { name: 'gust', p: HIM, db: 3 } },
+        { at: 0.31, shake: 2.8, secs: 2.4, glow: { p: v(-5, 40, 111), colour: 0xffa23c, power: 700, radius: 34, secs: 14 }, burst: [{ p: v(0, 35, 96), what: 'dust', size: 16, n: 44, wide: 12, deep: 12 }, { p: v(0, 35.5, 96), what: 'sparks', size: 12, n: 160, wide: 10, deep: 8 }], rubble: [{ p: v(0, 35, 97), n: 70, size: 0.42, speed: 9, wide: 10, deep: 9, floor: 34, tone: 'gold' }, { p: v(0, 35, 97), n: 30, size: 0.9, speed: 6, wide: 10, deep: 6, floor: 34 }], sound: [{ name: 'g_fall', p: HIM, db: 6 }, { name: 'collapse', p: HIM, db: 4 }, { name: 'g_steel', p: HIM, db: 4, rate: 0.5, after: 0.1 }] },
+      ] } },
     ],
   },
   {

@@ -19,6 +19,17 @@ Nine scans in `public/assets/skins` (rock, masonry, earth, sand, bark, marble, i
 
 It keeps your colours and lays the scan's light and dark, relief and roughness over them. `size` is metres a tile, `deep` how much of the colour, `strong` how much relief, `travels: true` for a mesh that moves or is instanced (it reads object space). `tools/places/skins.py` makes the files.
 
+## Wear: rubbed edges, dirt in the hollows, fine scratches
+`src/render/skins/wear.ts`. Everything that uses `skin()` or `overlay()` has it already; `worn` and `dirt` (0 to 1) in `overlay`'s options turn it down.
+- **Where it comes from.** `tools/places/wear.py <folder>` reads each scan's relief and writes into the fourth channel of its colour what stands proud and what lies low (128 low, 191 level, 255 proud). It costs no further read. Run it last, on freshly packed pictures.
+- **In a material of your own:** `worn(base, rough, metal, { mark, slow, metal, shape })` returns colour, roughness, metal and `open`. `mark` is that fourth channel, `slow` any noise that changes over metres. Multiply baked light and reflections by `open`. Do this before water, ash or snow, which lie over rubbed stone as over any other.
+- **On the shape itself:** one vertex attribute, `wear`, four normalised bytes: x a sharp edge, y a deep hollow, z how much open air it sees, the last free. Bake it in Blender, or call `bakeWear(geometry)` once at load for things built in code (it needs a bevel to find an edge). Then `shaped: true` in `overlay`, or `shape: baked()` in `worn`.
+- **`scratches(uv in metres)`** gives a slope and a change of roughness that fade out eight metres away. One read. Iron takes it best; keep it faint on stone.
+- **Every mark needs a cause.** `marked(base, rough, { fires, irons, ground, runs })`, after `worn`, on upright stone: soot climbs from each fire, rust runs down from each iron, damp rises from the ground and leaves a pale line of salt. Name the real places of the level's own fires and chains. Floors are worn where feet go and burnt under fires: the court draws both into a spare channel of its slow noises (`gather` in `arena/place.ts`) and lets them steer `rubbed` and the ash.
+- **Sixteen pictures and no more.** WebGPU promises a material sixteen textures, shadows and surroundings included. One more and the whole place goes missing on a real card, while photographs, which are drawn in WebGL, look right. `node tools/gpu/reads.mjs <level>` counts them and needs no card.
+
+Contact shadows, motion blur and the soft distance are in the shared picture (`post/ao.ts`, `post/lens.ts`) and need nothing from a level. `?without=wear,contact,blur,depth` leaves parts out; `node tools/worth.mjs` photographs and times them, and so does the label `worth` on a pull request.
+
 ## Ground and mist
 - `src/render/ground/` heaps dirt against every wall that stands on a floor and strews stones, from the collision alone, so a level gets it without asking. Colours and amounts for each circle are the `KINDS` table in its `index.ts`. Decks, plates and flesh stay bare; so does whatever moves.
 - `src/render/post/mist.ts` lays mist on the floor the traveller stands on. It follows the level's `fogDensity`.
@@ -40,3 +51,21 @@ It keeps your colours and lays the scan's light and dark, relief and roughness o
 - `stage.fires`: push `{ p, colour, power, radius }`; the nearest four light the world (two in the arena, which has four of its own).
 - `post.warp`: a half-float texture of screen offsets, for heat and shock.
 - `post.depth`: the scene's depth node.
+
+## Pieces sculpted from a picture (the Dark Wood)
+Roots, trunks, stumps, boulders, and next columns, carts and buttresses: a picture drawn by Z-Image, turned to a shape by TRELLIS.2 on a rented card, then made fit for the game here.
+1. **Shape.** `tools/places/figure.py` takes the raw `.npz`, fills it as a solid (what comes back is a hollow shell with a second skin inside, and will not thin until that is gone), thins it to a near and a far shape, and bakes colour, shadow, relief and roughness into two pictures. Then `gltf-transform meshopt`.
+2. **Place.** `figure('name', 1)` in `props/wood/kit.ts` gives its matter; `Beds.plant` draws near and far by distance, all copies in one call. What a player stands on or climbs keeps its box: measure the figure and set its top to the box's top.
+3. **Far off, use pictures.** `tools/places/cards.py` packs cut-out trees into one sheet; a turned card is two triangles.
+4. **Light from every side.** `around(normal)` reads the place's own capture, so the side away from the sun has a shape too.
+5. **White glare** has three causes: normals of no length (`plain`), mirror shine at a low angle on rough matter (`dull`), and the sun's own spot in water, which clouds would hide.
+6. **Mountains** are real ones: `tools/places/mountain.py` takes survey heights, shapes them into one hill and works out its sun, shadow and open sky once.
+7. **Light thrown from thing to thing** is worked out ahead: `node tools/places/bounce.mjs` opens the level, reads its real shapes, traces rays from a lattice of points (`props/wood/lattice.ts`) and writes `bounce.bin`, in about ten seconds. Run it again whenever a large thing in the first clearing moves, or the sun does.
+
+## Solved blood, dust and mist
+Kody asked for the elements to be done with compute. What a processor or a browser cannot work out in a sixtieth of a second is worked out once on a rented card and played back.
+- **Blood** `tools/solve/blood.py CUT OUT.npz`: particles with surface tension. `raw.py` and `pack.mjs` turn the frames into `public/assets/solved/blood.bin`; `src/render/fight/solved.ts` shows them, one draw a splash. Particles must be let in on an exact lattice, and what follows must never be faster than what went before, or the stream bursts into dots. Viscosity 2 to 6 gives skins that tear into strings.
+- **Dust, breath, spray** `tools/solve/puff.py KIND OUT`: smoke on a grid, photographed under six lamps; `sheet.py` puts four on two sheets; `src/render/fight/air.ts` lights them by the place's own lamp.
+- **Mist on the ground** is live: `src/render/elements/stir.ts`, a sheet of air 96 cells square that all who move push about, read by `src/render/post/mist.ts`. A place has it while `STIR.follow` is called; so far that is the Dark Wood.
+- Only Dante breathes in the cold: "He by the action of his throat seems living" (Inferno 23.88).
+- To look: `node tools/spill.mjs light1,heavy,land --spot 7,-3 --eye play|side|near --at 3,8,60`.
