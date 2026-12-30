@@ -101,7 +101,7 @@ export interface Snap {
   p: V3; yaw: number; clock: number; fired: Set<string>; seen: Set<string>; armed: Map<string, number>; off: Set<string>; strikes: Map<string, number>;
   woken: Set<string>; taken: Set<Verb>; objective: string; movers: [number, number][]; sieges: [number, number][]; ground: ReturnType<Ground['save']>; matter: ReturnType<Matter['save']>; forms: Forms; /** Prayers he has been given. */ prayers: PowerId[];
 }
-export interface Strike { p: V3; t: number; dur: number; r: number; dmg: number; what?: Strikes['what']; all?: boolean }
+export interface Strike { id?: string; p: V3; t: number; dur: number; r: number; dmg: number; what?: Strikes['what']; all?: boolean }
 type Btn = 'jump' | 'attack' | 'parry' | 'dodge' | 'interact' | 'heavy' | 'lock' | 'hand' | 'judge' | 'arm' | 'armBack';
 const BTNS: Btn[] = ['jump', 'attack', 'parry', 'dodge', 'interact', 'heavy', 'lock', 'hand', 'judge', 'arm', 'armBack'];
 const asking = (id: PowerId | 'wrath') => id === 'wrath' ? DOOM : POWERS[id];
@@ -849,12 +849,14 @@ export class Sim {
   }
   /** Where one of the many stands, for whoever shoots at them. None so near him that he is hit for it. */
   private prey(): V3 | null { const many = this.enemies.filter(e => e.common && e.state !== 'dead' && e.state !== 'dormant' && e.state !== 'vault' && hdist(e.p, this.player.p) > 3.2); if (!many.length) return null; const e = many[Math.floor(this.rand() * many.length)]!; return { ...e.p }; }
+  /** Where he will be in so many seconds if he goes on as he is, no lower or higher than the floor there. */
+  private ahead(secs: number): V3 { const P = this.player, x = P.p.x + P.vel.x * secs, z = P.p.z + P.vel.z * secs, g = secs > 0.5 ? this.world.ground(x, z, P.p.y + 1.6, 0.1) : null; return { x, y: g && Math.abs(g.y - P.p.y) < 3 ? g.y : P.p.y, z }; }
   private dangers() {
     const P = this.player;
     if (P.fin && P.state === 'finish' && executionOf(P.fin.id)) { this.strikes = []; return; } // Nothing falls on him while he ends a man: he cannot step aside.
     for (const s of this.level.strikes) {
       const next = this.strikeOn.get(s.id); if (next === undefined || !inZone(P.p, s.zone)) continue;
-      if (next > s.every) { this.strikeOn.set(s.id, 0); const p = s.hunts ? this.prey() : { x: P.p.x + P.vel.x * 0.5, y: P.p.y, z: P.p.z + P.vel.z * 0.5 }; if (!p) continue; this.strikes.push({ p, t: 0, dur: s.warn, r: s.radius, dmg: s.damage, what: s.what, all: s.all }); this.emit({ t: 'warn', p, r: s.radius, dur: s.warn }); }
+      if (next > s.every) { this.strikeOn.set(s.id, 0); const p = s.hunts ? this.prey() : this.ahead(s.lead ?? 0.5); if (!p) continue; this.strikes.push({ id: s.id, p, t: 0, dur: s.warn, r: s.radius, dmg: s.damage, what: s.what, all: s.all }); this.emit({ t: 'warn', p, r: s.radius, dur: s.warn, ...(s.beast ? { beast: true as const } : {}) }); }
       else this.strikeOn.set(s.id, next + DT);
     }
     for (const s of this.strikes) { s.t += DT; if (s.t >= s.dur) { this.emit({ t: 'strike', p: s.p, r: s.r, what: s.what }); if (hdist(s.p, P.p) < s.r && Math.abs(P.p.y - s.p.y) < 2.5) this.hurt(s.dmg * this.ease, s.p); if (s.all) this.fight.pierce(s.p, s.r); } }

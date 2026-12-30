@@ -149,7 +149,7 @@ export class Audio {
       case 'rout': at('alert', { ref: 7, rate: 1.7 + Math.random() * 0.3, db: -7 }); break;
       case 'alert': if (Math.abs(mix.ctx.currentTime - this.called) < 0.35) break; this.called = mix.ctx.currentTime; at('alert', { ref: 8 }); break;
       case 'windup': { const f = this.at(s, e.p), K = f?.spawn.kind ?? 'umbra'; at(WINDUP[K] ?? (T.enemy[K].unblockable ? 'warn_doom' : 'warn_steel'), { ref: 9, rate: 1, wet: 0.6 }); /* It is heard to come before it is seen to. */ if (f?.wing?.up) { at('gust', { ref: 9, rate: e.move === 'missile' ? 1.7 : 1.25, db: 1 }); at('cloak', { ref: 8, rate: 0.6, db: 2 }); } break; }
-      case 'warn': at('warn', { ref: 10, rate: 1 / e.dur, wet: 0.7 }); break;
+      case 'warn': if (e.beast) { at('roar', { ref: 12, rate: 1.45 + Math.random() * 0.2, db: -4, wet: 0.9 }); break; } at('warn', { ref: 10, rate: 1 / e.dur, wet: 0.7 }); break;
       case 'strike': if (e.what === 'shaft') { at('collide', { ref: 7, db: -9, rate: r * 1.7, wet: 0.8 }); break; } at(e.what === 'weight' ? 'collide' : 'strike', { ref: 9, db: Math.min(3, (e.r - 2.5) * 1.2), rate: r * Math.min(1.2, Math.max(0.75, 1.2 - e.r * 0.06)), wet: 1.3 }); break;
       case 'gust': me('gust', { bus: 'amb', rate: r * (0.85 + beds.gust * 0.25) }); break;
       case 'death': me('death', { bus: 'sfx', rate: 1, wet: 1.6 }); if (s.cause === 'mire') me('sink', { bus: 'sfx' }); if (s.cause === 'crush') me('collide', { bus: 'sfx' }); if (s.cause === 'burn') me('jet', { bus: 'sfx' }); if (s.cause === 'caught') me('roar', { bus: 'sfx', rate: 0.9 }); mix.stun(1.5); this.streak = 0; break;
@@ -165,7 +165,7 @@ export class Audio {
       case 'verb': me(e.on ? 'verb_on' : 'verb_off', { bus: 'sfx', rate: 1, wet: 1.5 }); break;
       case 'switch': if (s.time > 0.5 && s.level.movers.some(m => m.id === e.id)) me('drum', { bus: 'sfx', db: -8, rate: 0.7 }); break;
       case 'siege': if (e.phase === 'wave') me('drum', { bus: 'sfx', rate: 1, wet: 2 }); else me(e.phase === 'start' ? 'horn' : 'release', { bus: 'sfx', rate: 1, wet: 1.8 }); break;
-      case 'chase': if (e.phase !== 'caught') { if (e.phase === 'escaped') me('release', { bus: 'sfx', rate: 1, wet: 1.6 }); else if (s.level.chases.find(c => c.id === e.id)?.kind === 'beast') at('roar', { ref: 14, rate: 1, wet: 1.6 }); else at('collapse', { ref: 14, rate: 0.6, wet: 1.8 }); } break;
+      case 'chase': if (e.phase !== 'caught') { if (e.phase === 'escaped') me('release', { bus: 'sfx', rate: 1, wet: 1.6 }); else if (s.level.chases.find(c => c.id === e.id)?.kind === 'beast' || e.id.startsWith('wolf')) at('roar', { ref: 14, rate: 1, wet: 1.6 }); else at('collapse', { ref: 14, rate: 0.6, wet: 1.8 }); } break;
     }
   }
   /** Once the world has turned, Lucifer's mill is a thing heard through rock. */

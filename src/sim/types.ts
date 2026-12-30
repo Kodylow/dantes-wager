@@ -109,7 +109,10 @@ export interface Leap { zone: Zone; to: V3 }
 /** Repeating ground strikes aimed at the player while enabled. */
 export interface Strikes {
   /** What comes down: fire out of the sky unless it says `weight`, a body or a stone, which raises dust and no light; `shaft`, arrows. */
-  what?: 'fire' | 'weight' | 'shaft'; id: string; every: number; warn: number; radius: number; damage: number; zone: Zone; /** It strikes the many under its mark as well as him. */ all?: boolean; /** It is aimed at one of the many, not at him. */ hunts?: boolean }
+  what?: 'fire' | 'weight' | 'shaft'; id: string; every: number; warn: number; radius: number; damage: number; zone: Zone; /** It strikes the many under its mark as well as him. */ all?: boolean; /** It is aimed at one of the many, not at him. */ hunts?: boolean;
+  /** How many seconds ahead of him it is aimed, as he runs now. Default 0.5, which misses whoever keeps running; as long as `warn`, it meets him, and he must turn or go through it. */ lead?: number; /** It is the spring of a beast, which snarls as it leaves the ground, and not of a stone. */ beast?: true }
+/** What a place teaches of fighting, and on whom: while one of the group `foes` is awake only these lessons are given, as often as it takes. See src/teach/lessons.ts. */
+export interface Teaching { foes: string; only: string[] }
 
 export type EnemyKind = 'umbra' | 'brute' | 'archer' | 'hound' | FoeId;
 export interface EnemySpawn { /** Of the Clasped: the floors they go up to, one after the other, to mend whenever they have found each other again. Only whoever comes up after them stops it. */ nests?: V3[]; id: string; kind: EnemyKind; p: V3; yaw: number; group: string; dormant?: boolean; patrol?: V3[]; /** Who he was, if one finisher is kept for him (`named`). */ name?: string; /** Not one of the many, but he goes back with them when they do (`horde.ebb`). */ ebbs?: true; /** An umbra under the punishment of its circle. */ guise?: GuiseId; /** One of those met in this circle and nowhere else: src/sim/breeds. `pair`: the two who share it go together. */ breed?: BreedId; pair?: string; /** 'common' falls in one to three blows and comes in numbers; 'elite' has to be fought. Unset: the level's `foes`, and a brute or demon is always elite. */ rank?: Rank }
@@ -160,6 +163,7 @@ export interface Level {
   /** Water that runs, and can be dammed with stones or ice. */ water?: Brook[];
   /** Ground that burns. A `switch` action on its id sets the spark. */ tinder?: Tinder[];
   movers: Mover[]; hazards: Hazard[]; surfaces: Surface[]; colds: Cold[]; sieges: Siege[]; chases: Chase[]; gravities?: Gravity[]; views?: View[]; streams?: Stream[];
+  /** One lesson to each foe, in this order. */ teaches?: Teaching[];
   /** Elements that are there to be turned, and what he has been given by now. */
   wells?: Well[]; gifts?: Gifts;
   /** Drawn from scans and baked light instead of boxes: see docs/PLACES.md. */ place?: 'arena';
@@ -225,7 +229,7 @@ export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent
   /** The killing streak: it grew by a step, or it was lost. */
   /** The one sent from Heaven (9.64-105): the sound before him, his coming, the rod, and his going. */ | { t: 'sent'; cue: SentCue }
   | { t: 'streak'; n: number; tier: number; was: number } | { t: 'roar' } /* The many: a side of them rushes in; one leaps; some lose heart. */ | { t: 'surge'; n: number } | { t: 'pounce'; by: string; to: V3; secs: number } | { t: 'rout'; by: string }
-  | { t: 'warn'; r: number; dur: number } | { t: 'strike'; r: number; what?: 'fire' | 'weight' | 'shaft' }
+  | { t: 'warn'; r: number; dur: number; beast?: true } | { t: 'strike'; r: number; what?: 'fire' | 'weight' | 'shaft' }
   | { t: 'matter'; m: MatterEvent }
   | { t: 'cutscene'; id: string } | { t: 'objective' | 'hint'; text: string } | { t: 'next'; level: string }
   | { t: 'ending'; id: string } | { t: 'verb'; verb: Verb; on: boolean } | { t: 'switch'; id: string; on: boolean }

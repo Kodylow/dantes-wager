@@ -12,7 +12,7 @@ export interface Falls { id: string; near: number }
 const SKIN: Partial<Record<Form, string>> = { ground: 'earth', slope: 'earth', hidden: 'earth', trunk: 'bark', stump: 'bark', log: 'bark', root: 'bark', thicket: 'bark', giant: 'bark', snag: 'bark', twisted: 'bark', bough: 'bark' };
 
 export class WoodKit extends Kit {
-  forms: { s: Solid; form: Form }[] = []; falls: Falls[] = []; ramps: Ramp[] = [];
+  forms: { s: Solid; form: Form }[] = []; falls: Falls[] = []; ramps: Ramp[] = []; /** The stretches of the flight, each from high to low. */ runs: Ramp[] = [];
   put(form: Form, x: number, top: number, z: number, w: number, d: number, h: number, o: { climb?: boolean; yaw?: number; id?: string } = {}): Solid {
     const s = this.slab(x, top, z, w, d, h, { ...o, skin: SKIN[form] ?? 'rock', hidden: true }); this.forms.push({ s, form }); return s;
   }
@@ -31,7 +31,7 @@ export class WoodKit extends Kit {
   }
   /** One stretch of the flight: a sloped floor between two banks that cannot be climbed. */
   run(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, w: number) {
-    this.slope(x0, y0, z0, x1, y1, z1, w);
+    this.slope(x0, y0, z0, x1, y1, z1, w); this.runs.push(this.ramps.at(-1)!);
     const yaw = Math.atan2(x1 - x0, z1 - z0), len = Math.hypot(x1 - x0, z1 - z0) - 4, px = Math.cos(yaw), pz = -Math.sin(yaw), top = Math.max(y0, y1) + 3.8;
     for (const s of [-1, 1]) this.put('bank', (x0 + x1) / 2 + px * s * (w / 2 + 1.5), top, (z0 + z1) / 2 + pz * s * (w / 2 + 1.5), 4, len, 11, { yaw });
   }

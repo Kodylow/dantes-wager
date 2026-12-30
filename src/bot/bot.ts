@@ -37,7 +37,7 @@ export class Bot {
     // A guardian may have carried us far from the route: pick it up at the nearest point still ahead.
     if (won > this.won) { this.won = won; let b = Infinity; s.level.route.forEach((w, i) => { const d = Math.hypot(w.p.x - P.p.x, w.p.y - P.p.y, w.p.z - P.p.z); if (i >= this.i && d < b) { b = d; this.i = i; } }); this.best = Infinity; }
     const told = s.guardians.advise(this.pr.skill, this.n); if (told) { this.stuck = 0; return told; }
-    this.steer(inp); this.ward(inp); if (s.arsenal.live.length) ward(s, inp, this.n, k => this.will(k)); wrath(s, inp, this.n, this.pr === NOVICE ? 4 : 3); if (s.level.yard) pupil(s, inp, this.n);
+    this.steer(inp); this.ward(inp); if (s.strikes.length) this.under(inp); if (s.arsenal.live.length) ward(s, inp, this.n, k => this.will(k)); wrath(s, inp, this.n, this.pr === NOVICE ? 4 : 3); if (s.level.yard) pupil(s, inp, this.n);
     inp.sense = this.lies.some(p => hdist(p, P.p) < 16);
     return inp;
   }
@@ -220,6 +220,11 @@ export class Bot {
       if (a.returned) continue; const d = hdist(a.p, P.p), sp = Math.hypot(a.vel.x, a.vel.z), t = (d - T.arrow.r) / sp; if (t > 0.13 || (a.vel.x * (P.p.x - a.p.x) + a.vel.z * (P.p.z - a.p.z)) / (sp * d || 1) < 0.9) continue;
       if (!this.will('arrow' + a.id)) continue; if (s.can('parry') && P.wrath <= 0) inp.parry = this.n % 2 === 0; else inp.dodge = this.n % 2 === 0;
     }
+  }
+  /** Out from under what is about to come down on him, at the last moment, as he would from a red blow. */
+  private under(inp: Input) {
+    const s = this.sim, P = s.player; if (P.state !== 'ground' && P.state !== 'attack') return;
+    for (const k of s.strikes) { const left = k.dur - k.t; if (left > 0.2 || left < 0.04 || Math.abs(k.p.y - P.p.y) > 2.5 || Math.hypot(k.p.x - P.p.x - P.vel.x * left, k.p.z - P.p.z - P.vel.z * left) > k.r + 0.1) continue; if (this.will(`strike ${Math.round((s.time + left) * 10)}`)) { inp.attack = inp.heavy = inp.jump = false; inp.dodge = this.n % 2 === 0; } }
   }
   private will(key: string) { let ok = this.plan.get(key); if (ok === undefined) { ok = this.r() < this.pr.skill; this.plan.set(key, ok); } return ok; }
   /** Whether the way from here can go on at place `j`, further on: only running lies between, and he sees it and has floor all the way there. */

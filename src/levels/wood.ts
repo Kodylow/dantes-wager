@@ -131,7 +131,7 @@ k.put('trunk', 99.5, 11, -266, 6, 6, 19); k.put('trunk', 99.5, 40, -266, 4.6, 4.
 // --- IV. The second attempt: the ravine that breathes, and the lion's court ----------------------
 k.put('cliff', 86, 10, -322, 48, 34, 20, { climb: true });              // z -305 .. -339
 k.put('stone', 75, 13, -322, 3, 3, 4, { climb: true, yaw: 0.3 }); k.put('stone', 99, 12.4, -328, 2.6, 4, 4, { climb: true, yaw: -0.4 });
-archer('d1', 'd', 90, 10, -336, 3.1); umbra('d2', 'd', 82, 10, -330, 3.1);
+archer('d1', 'd', 90, 10, -336, 3.1); umbra('d2', 'dd', 82, 10, -330, 3.1, { dormant: true });
 k.go('fight', 86, 10, -326); k.go('run', 86, 10, -336);
 k.put('floor', 86, 7, -371.5, 22, 66, 3);
 k.put('bank', 75, 24, -348.5, 4, 19, 20); k.put('bank', 75, 24, -371, 4, 17, 20); k.put('bank', 75, 24, -394.7, 4, 18.6, 20); k.put('bank', 97, 24, -371.5, 4, 65, 20);
@@ -260,8 +260,8 @@ say('h-climb', 0, 0, -57, 60, 5, 'The thorns shut the way. Run at the great tree
 say('h-dive', -5, 8.4, -85, 6, 6, 'Jump here to dive into the leaves far below.');
 cp('cp-canopy', 0, 9, -62.5, 5, 5);
 triggers.push({ id: 'hill', zone: zone(-5, 0, -99, 40, 8, 12), actions: [{ do: 'cutscene', id: 'wood.hill' }] });
-cp('cp-1', -5, -2, -102, 26, 12, undefined, [{ do: 'hint', text: 'Something lean has your scent. Strike with {attack}. Turn its leap with {parry}, or jump it.' }]);
-cp('cp-shelf', 0, 6, -184, 34, 5, undefined, [{ do: 'hint', text: 'A shade turns your cuts from in front. Parry as its blade falls, then answer.' }]);
+cp('cp-1', -5, -2, -102, 26, 12, undefined, [{ do: 'hint', text: 'Something lean has your scent.' }]);
+cp('cp-shelf', 0, 6, -184, 34, 5, undefined, [{ do: 'hint', text: 'A shade stands on the shelf. It has seen you.' }]);
 triggers.push({ id: 'leopard', zone: zone(0, 14.5, -202, 34, 4, 8), actions: [{ do: 'cutscene', id: 'wood.leopard' }] });
 triggers.push({ id: 'leopard-after', after: 'wood.leopard', actions: [{ do: 'checkpoint' }, ...['eye1', 'eye2', 'eye3', 'eye4'].map(id => ({ do: 'strikes' as const, id, on: true })), { do: 'objective', text: 'Slip past her, to the right' }, { do: 'hint', text: 'She springs where she sees you. Keep moving in the open, and rest only behind a trunk.' }] });
 cp('cp-hide1', 29, 13, -185, 5, 4); cp('cp-hide2', 43.4, 13, -183.6, 5, 4.4, undefined, [{ do: 'switch', id: 'leopard-walk', on: true }, { do: 'objective', text: 'Go behind her, over the log' }, { do: 'hint', text: 'She has the log. Let her come, and go behind her: there is a stump beside the way.' }]);
@@ -279,6 +279,7 @@ cp('cp-ravine', 87, 10, -308, 30, 6, undefined, [{ do: 'objective', text: 'Up th
 triggers.push({ id: 'hound', zone: zone(109, 26.5, -397, 9, 4, 6), actions: [{ do: 'cutscene', id: 'wood.hound' }, { do: 'heal' }, { do: 'checkpoint' }] });
 say('h-high', 79.3, 23.8, -342.6, 5, 5, 'Up here his breath cannot reach you.');
 say('h-breath', 86, 10, -336, 18, 6, 'Something breathes down the ravine. Leap when it draws in.');
+triggers.push({ id: 'second-shade', cleared: 'd', actions: [{ do: 'spawn', group: 'dd' }] });
 cp('cp-ravine2', 86, 12.2, -366, 18, 7);
 triggers.push({ id: 'court', zone: zone(86, 21.5, -415, 34, 4, 14), actions: [{ do: 'cutscene', id: 'wood.lion' }] });
 triggers.push({ id: 'lion-after', after: 'wood.lion', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Stand before the lion, with the thorns behind you' }, { do: 'hint', text: 'He cannot be fought. But he comes straight, and he cannot turn. Stand on the pale stone.' }] });
@@ -311,7 +312,7 @@ triggers.push({ id: 'exit', zone: zone(0, -7.5, 109, 12, 4, 10), after: 'wood.an
 
 k.prop('wood.world', 0, 0, 0);
 
-export const WOOD = { lane: LANE, lions: [...LION, 'lion'], gates: ['gate-hill', 'gate-mouth', 'wall-1', 'wall-2', 'wall-3', 'light-stair', 'light-king', 'light-breath'], crowns: [['light-stair', 91, 16, -267], ['light-king', 62.2, 15.4, -271.4], ['light-breath', 111, 16, -236]] as [string, number, number, number][], forms: k.forms, falls: k.falls, ramps: k.ramps, route: k.route.map(q => q.p) };
+export const WOOD = { lane: LANE, lions: [...LION, 'lion'], gates: ['gate-hill', 'gate-mouth', 'wall-1', 'wall-2', 'wall-3', 'light-stair', 'light-king', 'light-breath'], crowns: [['light-stair', 91, 16, -267], ['light-king', 62.2, 15.4, -271.4], ['light-breath', 111, 16, -236]] as [string, number, number, number][], forms: k.forms, falls: k.falls, ramps: k.ramps, runs: k.runs, route: k.route.map(q => q.p) };
 export default level(k, {
   id: 'wood', title: 'The Dark Wood', canto: 'Cantos I–II', spawn: at(0, 0, 14), yaw: 0, killY: -14, enemies, triggers,
   mood: { sky: 0x0b1218, fog: 0x1c2a30, fogDensity: 0.006, mist: 0.3, key: 0xcfdde8, keyDir: at(-0.34, 0.6, -0.72), ambient: 0x747d7c, accent: 0x63503c, weather: 'none' },
@@ -322,11 +323,17 @@ export default level(k, {
     { zone: zone(86, 13, -371, 22, 18, 66), dir: at(0, 0, 1), strength: 12, period: 6, on: 1.8, phase: 0 },
     { zone: zone(39.6, 24, -420, 35.2, 22, 34), dir: at(-1, 0, 0), strength: 12, period: 5.5, on: 3, phase: 0 },
   ],
+  // One move to a foe, and none of it said before he can use it. The beasts teach what no blade is any good for.
+  teaches: [
+    { foes: 'a', only: ['strike', 'dodge'] }, { foes: 'z', only: ['strike', 'parry'] }, { foes: 'b', only: ['parry', 'riposte', 'finish'] }, { foes: 'c', only: ['wheel', 'lock', 'dodge'] }, { foes: 'k', only: ['break', 'finish'] },
+    { foes: 'd', only: ['arrow'] }, { foes: 'r', only: ['arrow'] }, { foes: 'dd', only: ['riposte', 'finish', 'drive'] }, { foes: 'e', only: ['dodge'] }, { foes: 'f', only: ['rise'] }, { foes: 'g', only: ['drive', 'special'] },
+  ],
   strikes: [
-    { id: 'eye1', what: 'weight', every: 1.6, warn: 0.95, radius: 1.8, damage: 14, zone: zone(10.5, 14.5, -201, 11, 4, 9) },
-    { id: 'eye2', what: 'weight', every: 1.1, warn: 0.95, radius: 1.8, damage: 14, zone: zone(21.6, 14.5, -196, 9.6, 4, 12) },
-    { id: 'eye3', what: 'weight', every: 0.7, warn: 0.95, radius: 1.8, damage: 14, zone: zone(33.4, 14.5, -185.5, 3.2, 4, 4) },
-    { id: 'eye4', what: 'weight', every: 0.7, warn: 0.95, radius: 1.8, damage: 14, zone: zone(39.4, 14.5, -184.6, 3, 4, 4) },
-    { id: 'fall', what: 'weight', every: 3.4, warn: 1.1, radius: 2.5, damage: 24, zone: zone(-38, 45, -280, 120, 78, 620) },
+    { id: 'eye1', what: 'weight', beast: true, lead: 0.95, every: 1.6, warn: 0.95, radius: 1.8, damage: 14, zone: zone(10.5, 14.5, -201, 11, 4, 9) },
+    { id: 'eye2', what: 'weight', beast: true, every: 1.1, warn: 0.95, radius: 1.8, damage: 14, zone: zone(21.6, 14.5, -196, 9.6, 4, 12) },
+    { id: 'eye3', what: 'weight', beast: true, every: 0.7, warn: 0.95, radius: 1.8, damage: 14, zone: zone(33.4, 14.5, -185.5, 3.2, 4, 4) },
+    { id: 'eye4', what: 'weight', beast: true, every: 0.7, warn: 0.95, radius: 1.8, damage: 14, zone: zone(39.4, 14.5, -184.6, 3, 4, 4) },
+    // Down the wide stretches of the flight she runs beside him and springs across his way. Never on a log or a leap, where there is no aside.
+    ...k.runs.map(({ a, b }) => ({ id: 'fall', what: 'weight' as const, beast: true as const, lead: 1, every: 2.6, warn: 1.1, radius: 2.3, damage: 24, zone: zone((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 3, (a[2] + b[2]) / 2, Math.abs(a[0] - b[0]) + 13, Math.abs(a[1] - b[1]) + 10, Math.abs(a[2] - b[2]) * 0.66) })),
   ],
 });

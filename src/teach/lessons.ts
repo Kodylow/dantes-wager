@@ -17,6 +17,10 @@ export interface Seen { fought: number; cuts: number; turned: number; parried: n
 export function due(e: Enemy): { left: number; red: boolean } | null { const m = actOf(e); if (!m || e.state !== 'windup') return null; const n = e.act!.n, h = m.hits[n]; if (!h) return null; return { left: h.from - (n ? m.hits[n - 1]!.to : 0) - e.t, red: m.tell === 'red' }; }
 const at = (s: Sim, r: number) => s.fight.live().filter(e => e.state !== 'idle' && hdist(e.p, s.player.p) < r && Math.abs(e.p.y - s.player.p.y) < 1.6);
 const coming = (s: Sim, red: boolean, secs: number) => at(s, 4.2).some(e => { const d = due(e); return !!d && d.red === red && d.left < secs && d.left > 0; });
+/** Whether something is about to come down where he will be, or run him over, and how soon. */
+const under = (s: Sim, secs: number) => s.strikes.some(k => { const left = k.dur - k.t; return left < secs && left > 0.05 && Math.hypot(k.p.x - s.player.p.x - s.player.vel.x * left, k.p.z - s.player.p.z - s.player.vel.z * left) < k.r + 0.2 && Math.abs(k.p.y - s.player.p.y) < 2.5; });
+const ran = (s: Sim, secs: number) => s.movers.some(m => { if (!m.on || !m.mover.hit || Math.hypot(m.vel.x, m.vel.z) < 5) return false; const o = s.world.solid(m.solid), c = s.foresee(m.solid, secs), P = s.player.p; if (!o || !c) return false; const x = P.x - c.x, z = P.z - c.z, k = Math.cos(o.yaw), i = Math.sin(o.yaw); return P.y < c.y + o.h.y && P.y + T.height > c.y - o.h.y && Math.abs(x * k - z * i) < o.h.x + 0.4 && Math.abs(x * i + z * k) < o.h.z + 0.4; });
+const shot = (s: Sim, secs: number) => s.arrows.some(a => { if (a.returned) return false; const d = hdist(a.p, s.player.p), v = Math.hypot(a.vel.x, a.vel.z) || 1; return (d - T.arrow.r) / v < secs && (a.vel.x * (s.player.p.x - a.p.x) + a.vel.z * (s.player.p.z - a.p.z)) / (v * d || 1) > 0.9; });
 const idle = (s: Sim) => s.player.state === 'ground' || s.player.state === 'attack' || s.player.state === 'guard';
 const cut = (e: SimEvent, ...ids: string[]) => e.t === 'swing' && ids.includes(e.move ?? '');
 /** The first of his specials that he could call now. */
@@ -27,6 +31,9 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'answer', slow: 0.07, times: 3, say: s => { const id = s.calling.going?.id, i = id ? s.calling.slots.indexOf(id) : -1; return `${id === 'wrath' ? '{judge}' : `{ask${i + 1}}`} Now, again | ${id ? SPECIALS[id].answer : ''}`; }, when: s => { const G = s.calling.going; return !!G && G.open >= 0 && !G.answered && !G.spoilt; }, did: e => e.t === 'special' && e.phase === 'answer' },
   { id: 'dodge', slow: 0.12, times: 2, say: '{dodge} Go through it | A red blow cannot be turned. At the last moment, time itself gives way', when: s => idle(s) && coming(s, true, 0.2), did: e => e.t === 'dodge' || e.t === 'evade' },
   { id: 'parry', slow: 0.12, times: 3, say: '{parry} Turn it | A white blow, met as the ring closes, throws him wide open', when: s => idle(s) && s.can('parry') && s.player.wrath <= 0 && coming(s, false, 0.16), did: e => e.t === 'parry' },
+  { id: 'spring', slow: 0.12, times: 2, say: '{dodge} Out from under | It lands where you were going', when: s => idle(s) && under(s, 0.26), did: (e, s) => e.t === 'dodge' && s.strikes.length > 0 },
+  { id: 'aside', slow: 0.12, times: 2, say: '{dodge} Step aside | What comes straight cannot turn', when: s => idle(s) && ran(s, 0.3), did: (e, s) => e.t === 'dodge' && ran(s, 0.5) },
+  { id: 'arrow', slow: 0.12, times: 2, say: '{parry} Send it back | An arrow, met as it arrives, goes home', when: s => idle(s) && s.can('parry') && s.player.wrath <= 0 && shot(s, 0.15), did: (e, s) => e.t === 'parry' && s.arrows.some(a => a.returned) },
   { id: 'riposte', slow: 0.3, times: 2, say: '{attack} Now | He is open: one thrust, straight through', when: (s, n) => n.parried < 0.7 && idle(s) && at(s, 3).some(e => e.state === 'stagger' || e.state === 'broken'), did: e => cut(e, 'riposte') || e.t === 'finish' },
   { id: 'finish', slow: 0.35, times: 2, say: '{attack} End him | His poise is gone', when: s => idle(s) && at(s, T.finish.range).some(e => !e.common && s.fight.finishable(e)), did: e => e.t === 'finish' },
   { id: 'special', slow: 0.3, times: 3, say: s => { const i = ready(s), id = s.calling.slots[i] as SpecialId; return `{ask${i + 1}} ${SPECIALS[id].name} | ${SPECIALS[id].does}`; }, when: s => ready(s) >= 0 && s.player.state === 'ground' && at(s, 5).length > 1, did: e => e.t === 'special' && e.phase === 'call' && e.id !== 'wrath' },
@@ -62,6 +69,7 @@ export class Lessons {
   /** Once a frame, in real seconds. `free`: nothing else is being said to him. */
   update(s: Sim, free: boolean, dt: number): string {
     const n = this.n, P = s.player; n.parried += dt; if (s.inCombat) n.fought += dt; this.rest -= dt; this.haste -= dt; if (!this.on || !free || P.state === 'dead' || s.cutscene || P.state === 'finish') { if (this.now) this.drop(TEACH.soon); return ''; }
+    this.only = s.level.teaches?.find(q => s.enemies.some(e => e.spawn.group === q.foes && e.state !== 'dormant' && e.state !== 'idle' && e.state !== 'dead'))?.only ?? null;
     // A word that keeps nobody waiting gives way to one whose moment is now.
     const l = this.now; if (l && !(l.slow === 1 && LESSONS.some(q => q.slow < 1 && this.wants(q, s)))) { this.up += dt; const still = l.when(s, n); if (still) this.kept = said(l, s); this.gone = still ? 0 : this.gone + dt; if (this.up > TEACH.up || this.gone > 0.35) this.drop(l.slow === 1 ? TEACH.soon : TEACH.rest); return this.now ? this.kept : ''; }
     for (const q of LESSONS) {

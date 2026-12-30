@@ -43,7 +43,7 @@ export class Life {
   private leo: FourFooted = beast('leopard') ?? leopard(); private leon: FourFooted = beast('lion') ?? lion(); private she: FourFooted = beast('wolf') ?? wolf(); private grey: FourFooted = beast('wolf', true) ?? wolf(true); private boulders = new Map<string, Mesh>(); private dome: Mesh; private mount: Mesh; private virgil = makeFigure('virgil'); private guide: Object3D; private star = new Group(); private topples: Topple[] = []; private last = new Vector3(0, 0, 14); private col = new Color(); private first = true;
   private lawn: Lawn;
   /** The branch that stops a man walking in his sleep. */ private bar!: Mesh; private stub!: Mesh;
-  private leoX = 0; private blow: object | null = null; private spring: { from: Vector3; to: Vector3; t: number; dur: number } | null = null; private gap = 99; private clock = 0; private guideP = new Vector3(0, 0, 36);
+  private leoX = 0; private blow: object | null = null; private spring: { from: Vector3; to: Vector3; t: number; dur: number } | null = null; private gap = 99; /** Her side of the way, and the spring she is in. */ private side = 1; private shy = 0; private bound: { from: Vector3; to: Vector3; t: number; dur: number; wait: number; high: number } | null = null; private clock = 0; private guideP = new Vector3(0, 0, 36);
   private land: Land; private shot: OnScreen | null = null;
   constructor(land: Land, rand: () => number) {
     this.land = land;
@@ -146,10 +146,31 @@ export class Life {
     // Cut off, she stands across the gap; then she is ahead, coming on by degrees (1.59).
     const c = sim.chases.find(q => q.on);
     if (!c && sim.fired.has('wolf')) { r.scale.setScalar(4.6); r.position.set(-62, 29.1, -318); r.rotation.y = Math.atan2(-(f.x + 62), -(f.z + 318)); W.update('crouch', dt, t, 0); return; }
-    if (!c) { r.visible = false; return; }
-    this.gap = c.u - c.s; r.scale.setScalar(4.2); const jump = Math.hypot(r.position.x - c.p.x, r.position.z - c.p.z) > 14, turn = Math.atan2(Math.sin(c.yaw - r.rotation.y), Math.cos(c.yaw - r.rotation.y));
+    if (!c) { r.visible = false; this.bound = null; return; }
+    this.gap = c.u - c.s; r.scale.setScalar(4.2); if (c.id === 'wolf' || c.id === 'wolf-again') { this.harry(t, dt, sim, c);
+      // Over him or past him, but never through the lens.
+      const dx = r.position.x - this.cam.x, dz = r.position.z - this.cam.z, dy = r.position.y + 1.6 - this.cam.y, d = Math.hypot(dx, dy, dz), want = 4.4 - d; this.shy = damp(this.shy, want > 0 ? want : 0, want > 0 ? 30 : 5, dt); if (this.bound) r.position.y += this.shy; else { const l = Math.hypot(dx, dz) || 1; r.position.x += dx / l * this.shy; r.position.z += dz / l * this.shy; } return; } const jump = Math.hypot(r.position.x - c.p.x, r.position.z - c.p.z) > 14, turn = Math.atan2(Math.sin(c.yaw - r.rotation.y), Math.cos(c.yaw - r.rotation.y));
     if (jump) { r.position.set(c.p.x, c.p.y, c.p.z); r.rotation.y = c.yaw; } else { r.position.x = damp(r.position.x, c.p.x, 14, dt); r.position.z = damp(r.position.z, c.p.z, 14, dt); r.position.y = damp(r.position.y, c.p.y, 7, dt); r.rotation.y += turn * (1 - Math.exp(-dt * 6)); }
     const slow = c.id === 'wolf-ahead' || c.id === 'wolf-up'; W.update(slow ? 'prowl' : 'run', dt, t, slow ? 0.6 : 1.9);
+  }
+  /** The flight. While he keeps his distance she is not behind him but beside and a little before, on the open side, and springs across his way; where the ground breaks off she is over it in one bound and stands waiting.
+   *  Let him slow, and she turns, and is where the chase has her: at his back. */
+  private harry(t: number, dt: number, sim: Sim, c: Sim['chases'][number]) {
+    const W = this.she, r = W.root, at = r.position, P = sim.player.p, near = ease((this.gap - 9) / 7), Y = (x: number, y: number, z: number) => { const g = sim.world.ground(x, z, y + 2.5, 0.3); return g && g.y > y - 2.2 ? g.y : null; };
+    // Where she would be: the first firm ground on her side, from a few metres before him on.
+    let to = new Vector3(c.p.x, Y(c.p.x, c.p.y, c.p.z) ?? c.p.y, c.p.z); if (near > 0) for (let s = c.u - this.gap * (1 - near) + 9 * near, end = Math.min(c.path.length, s + 36); s < end; s += 1.5) { const q = c.path.at(s), yaw = c.path.yaw(s), x = q.x + Math.cos(yaw) * 4.7 * near * this.side, z = q.z - Math.sin(yaw) * 4.7 * near * this.side, y = Y(x, q.y, z); if (y !== null) { to = new Vector3(x, y, z); break; } if (near < 0.5) break; }
+    const far = Math.hypot(to.x - at.x, to.z - at.z), turn = (yaw: number, k: number) => { r.rotation.y += Math.atan2(Math.sin(yaw - r.rotation.y), Math.cos(yaw - r.rotation.y)) * (1 - Math.exp(-dt * k)); };
+    if (far > 45) { at.copy(to); this.bound = null; r.rotation.y = c.yaw; }
+    const blow = sim.strikes.find(k => k.id === 'fall'); if (!blow) this.blow = null; else if (blow !== this.blow) { this.blow = blow; this.bound = { from: at.clone(), to: new Vector3(blow.p.x, blow.p.y, blow.p.z), t: 0, dur: blow.dur, wait: 0.45, high: 1.7 }; this.side = -this.side; }
+    else if (!this.bound && far > 8) this.bound = { from: at.clone(), to, t: 0, dur: 0.25 + far / 21, wait: 0.1, high: 1.2 + far * 0.13 };
+    const b = this.bound; if (b) {
+      b.t += dt; const u = Math.max(0, Math.min(1, (b.t / b.dur - b.wait) / (1 - b.wait))), dx = b.to.x - b.from.x, dz = b.to.z - b.from.z, run = Math.min(1, b.t / b.dur / b.wait);
+      // She gathers without stopping: a few paces on beside him, and off the ground.
+      if (u <= 0) { const v = 6 * dt; at.x += -Math.sin(c.yaw) * v; at.z += -Math.cos(c.yaw) * v; at.y = damp(at.y, Y(at.x, at.y, at.z) ?? at.y, 12, dt); b.from.copy(at); turn(Math.atan2(-dx, -dz), 4 + run * 8); W.update('run', dt, t, 1.5); return; }
+      at.lerpVectors(b.from, b.to, u); at.y += Math.sin(u * Math.PI) * b.high; turn(Math.atan2(-dx, -dz), 14); W.update('spring', dt, t, u); if (b.t >= b.dur) this.bound = null; return;
+    }
+    const step = Math.min(far, dt * Math.min(15, 3 + far * 5)), going = dt > 0 ? step / dt : 0; if (far > 0.01) { at.x += (to.x - at.x) / far * step; at.z += (to.z - at.z) / far * step; } at.y = damp(at.y, Y(at.x, at.y, at.z) ?? to.y, 14, dt);
+    turn(going > 1.5 && near > 0.5 ? Math.atan2(-(to.x - at.x), -(to.z - at.z)) : Math.atan2(-(P.x - at.x), -(P.z - at.z)), 9); W.update(going > 3 ? 'run' : going > 0.4 ? 'prowl' : 'crouch', dt, t, going > 3 ? Math.min(1.9, going / 4.2) : going / 4.2);
   }
   /** Trees stand until the flight reaches them, then come down in front of the player. */
   private fall(f: { x: number; y: number; z: number }, dt: number, fled: boolean, jump: boolean) {
