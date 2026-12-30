@@ -1,4 +1,4 @@
-import { Color, Group, SkinnedMesh, Sphere, Vector3, type BufferGeometry, type Object3D } from 'three/webgpu';
+import { Color, Group, Quaternion, SkinnedMesh, Sphere, Vector3, type BufferGeometry, type Object3D } from 'three/webgpu';
 import type { Enemy, Player } from '../../sim/sim.ts';
 import type { Carry } from '../../sim/guardians/types.ts';
 import type { Mood, Pose as PoseName } from '../../story/types.ts';
@@ -13,7 +13,7 @@ import { away, DUEL, FAR, HERO, near, scale, type Spot } from './scene.ts';
 import { B, P, side, Skel, type Build, type Pose } from './skel.ts';
 import { executionOf } from '../../sim/combat/executions/index.ts';
 import type { V3 } from '../../sim/types.ts';
-import { bend, FoeReader, HeroReader, type Cue } from './cue.ts';
+import { HEAVES, bend, FoeReader, HeroReader, type Cue } from './cue.ts';
 import { BOW, BRU, FOE_CUTS, HEFT, PROWL, UMB } from './foecuts.ts';
 import { EXECUTION_CUTS } from './executions/index.ts';
 import { FINISH_CUTS } from './finishcuts.ts';
@@ -35,6 +35,7 @@ import type { Gait, Walker } from './gait.ts';
 import type { Trip } from './mover.ts';
 import { Wait } from './wait.ts';
 import { FALLEN, type Doll } from './doll.ts';
+const HANG = new Quaternion();
 
 /** Everything that makes one figure itself. Geometry is cached by `id` and shared. */
 export interface Def {
@@ -491,6 +492,7 @@ export class Actor {
     // Out of the scene or beyond sight: nothing is drawn and nothing is worked out.
     const far = away(this.root.position), show = this.root.visible && near(far, this.seen); this.inner.visible = this.seen = show; if (!show) { this.fresh = true; return; }
     this.far = far > FAR.cloth; this.skin?.coarse(far > (this.def.brute ? 6.5 : 5.5) && DUEL.bout?.foe !== e.id && !(DUEL.bout?.also === e.id)); const cast = far < FAR.shadow; if (this.casts !== cast) { this.casts = cast; if (this.skin) this.skin.cast = cast; else this.body.castShadow = cast; for (const c of this.cloth) c.mesh.castShadow = cast; }
+    if (this.skin?.sack) { const b = this.skin.sack; b.visible = (HEAVES.get(e.id) ?? 0) > 0; /* It hangs from his fist by its neck, and is a little behind it. */ b.parent!.getWorldQuaternion(HANG); HANG.invert(); b.quaternion.slerp(HANG, 1 - Math.exp(-14 * dt)); }
     if (this.doll) { if (e.state === 'dead') { this.lies(dt); return; } FALLEN.now?.drop(this.doll); this.doll = null; delete this.skin!.mesh.userData.doll; this.skin!.risen(); this.fresh = true; }
     const awake = e.state !== 'idle' && e.state !== 'dead'; if (awake && far < HERO.next.d) { HERO.next.x = e.p.x; HERO.next.z = e.p.z; HERO.next.d = far; }
     const L = this.last, brute = !!this.def.brute, bow = !!this.def.bow, o = this.o, base = brute ? BRU : bow ? BOW : UMB, rest = brute ? HEFT : PROWL, st = e.state, hung = st === 'held' && DUEL.bout?.foe !== e.id && !(DUEL.bout?.also === e.id && executionOf(DUEL.bout.id)?.second) /* the other of two in one long finisher has a part of his own */, hug = hung && e.common && !!this.skin && e.spawn.kind === 'umbra', { leap, peer } = scale(e), wind = !!e.wing?.up && st !== 'dead', up = !!leap || wind || st === 'launch' || st === 'fall' || hung && !hug || st === 'dead' && e.hurled === 2, soul = e, mercy = e.mercy ?? 0; if (leap?.up) this.climbs(leap); else if (!hung) this.hang(false, dt); if (st === 'kneel' && mercy > this.named) DUEL.plea = { x: e.p.x, z: e.p.z, k: mercy, news: 6 }; this.named = mercy; if (!up) this.high = e.p.y;
@@ -535,7 +537,7 @@ export class Actor {
     } else if (st === 'kneel' || soul.spared && e.t < 0.6) { glow = 0xffd9a0; pow = 0.5 + 1.4 * mercy; edge = 0.4 + mercy; }
     else if (st === 'stagger' || st === 'broken' || st === 'held') { glow = 0x7cc4ff; pow = 1.1 + Math.sin(this.time * 4.2) * 0.4; edge = 0.35; }
     else if (st === 'dead') { this.look.rise = soul.spared ? 1 : 0; const gone = 0.5; pow = Math.max(0, 1 - e.t * 2.5); /* only who is let go leaves as light; the rest lie where they fell */ this.look.dissolve = soul.spared ? ease((e.t - this.held - gone) / 1.6) : 0; glow = soul.spared ? 0xffd9a0 : brute ? 0xff3a10 : 0x9fb6d0; if (this.look.dissolve > 0) pow = 0.5 * (1 - this.look.dissolve); }
-    this.look.low = st === 'dead' && e.t > 0.9; if (st !== 'dead') this.look.dissolve = 0; if (jitter) { o[0] += Math.sin(this.time * 71) * jitter; o[2] += Math.sin(this.time * 83) * jitter; }
+    this.look.low = st === 'dead' && e.t > 0.9; if (st !== 'dead') this.look.dissolve = 0; const thin = (this.root.userData.thin as number | undefined) ?? 0; if (thin > 0) { this.look.dissolve = Math.max(this.look.dissolve, thin); edge = Math.max(edge, 0.9); } if (jitter) { o[0] += Math.sin(this.time * 71) * jitter; o[2] += Math.sin(this.time * 83) * jitter; }
     const f = clamp(dt * 14), c = this.look.glow; TMP.setHex(glow).multiplyScalar(pow); c.r += (TMP.r - c.r) * f; c.g += (TMP.g - c.g) * f; c.b += (TMP.b - c.b) * f; this.look.heat += (heat - this.look.heat) * f; this.look.edge += (edge - this.look.edge) * f; if (now) { c.setRGB(TMP.r, TMP.g, TMP.b); }
     if (wind && !e.act) this.look.edge += (0.55 - this.look.edge) * f;
     if (brute && this.skin) o[P.two] = !cue || e.act ? 1 : 0;

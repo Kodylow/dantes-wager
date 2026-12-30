@@ -3,7 +3,7 @@ import { actOf, LIVE, helpless, impact } from '../sim/combat/fight.ts';
 import type { Input, RoutePoint, V3 } from '../sim/types.ts';
 import { NO_INPUT } from '../sim/types.ts';
 import { Sim, type Enemy, type HazardState, type MoverState } from '../sim/sim.ts';
-import { DT, exposed, hdist, inZone, rng, yawOf } from '../sim/math.ts';
+import { angDiff, clamp, DT, exposed, hdist, inZone, rng, yawOf } from '../sim/math.ts';
 import { T } from '../sim/tuning.ts';
 import { pupil, ward, wrath } from './casts.ts';
 
@@ -54,7 +54,7 @@ export class Bot {
   private holds: { id: string; p: V3; by: number } | null = null; private tried = '';
   private advance() { this.i++; this.best = Infinity; this.stuck = this.waited = 0; }
   private steer(inp: Input) {
-    if (this.sim.breeds.talons.load) return this.hung(inp); if (this.wing(inp)) return;
+    if (this.sim.breeds.talons.load) return this.hung(inp); if (this.wing(inp)) return; if (this.lid(inp)) return;
     if (this.sim.player.state === 'air') { const n = this.sim.enemies.find(e => e.wing?.up && e.wing.mode === 'nest' && LIVE(e)); if (n && this.sim.player.p.y > n.p.y - 4) return this.rise(inp, n.p); }
     const s = this.sim, P = s.player; let wp = s.level.route[this.i]; const hunted = s.chases.some(c => c.on);
     if (s.events.some(e => e.t === 'kill')) { this.best = Infinity; this.stuck = 0; } // a fight moves him off his way
@@ -155,6 +155,7 @@ export class Bot {
     };
     return s.hazards.some(cross);
   }
+  private backs = 0;
   /** Look a second ahead for rolling weights; keep going if clear, else stand, else step aside. */
   private dodgeWeights(inp: Input) {
     const s = this.sim, P = s.player, near = this.weights.filter(m => m.on && s.world.present(m.solid) && hdist(m.c, P.p) < 24); if (!near.length) return;
@@ -166,6 +167,8 @@ export class Bot {
       return false;
     };
     const { mx, mz } = inp, sp = inp.sprint ? T.sprint : T.walk; if (!struck(mx, mz, sp, 1.1)) return;
+    // From a corner no way past it may ever be free: after a while he walks back up the road, and comes at it from its middle.
+    if (this.waited > 5) this.backs = this.n + 60; const was = s.level.route[this.i - 1]?.p; if (this.n < this.backs && was) { const x = was.x - P.p.x, z = was.z - P.p.z, l = Math.hypot(x, z); this.waited = 0; if (l > 0.8 && Math.abs(was.y - P.p.y) < 1 && !struck(x / l, z / l, T.walk, 0.7)) { inp.mx = x / l; inp.mz = z / l; inp.sprint = inp.jump = false; return; } }
     if (!struck(0, 0, 0, 0.7)) return this.hold(inp);
     for (const a of [0.8, -0.8, 1.57, -1.57, 2.3, -2.3, Math.PI]) {
       const x = mx * Math.cos(a) - mz * Math.sin(a), z = mx * Math.sin(a) + mz * Math.cos(a), g = s.world.ground(P.p.x + x * 2.5, P.p.z + z * 2.5, P.p.y + 0.5);
@@ -218,6 +221,13 @@ export class Bot {
     const hx = h > 0.05 ? now.t.x / h : -Math.sin(P.yaw), hz = h > 0.05 ? now.t.z / h : -Math.cos(P.yaw); inp.mx = now.r.x * gx + hx * gy; inp.mz = now.r.z * gx + hz * gy; return true;
   }
   /** In a Harpy's claws. Whoever has the wit cuts at her, and lets her come down where she took him; whoever has not is let fall where she nests. */
+  /** One of the Entombed has fallen: to his tomb and shut it, unless somebody is about to strike or it is not on this floor. */
+  private lid(inp: Input): boolean {
+    const s = this.sim, P = s.player; if (!s.level.tombs || P.state === 'dead') return false;
+    const g = s.breeds.tombs.all.filter(g => g.who && !g.closing && (g.mode === 'ash' || g.mode === 'stir' || g.mode === 'climb') && Math.abs(g.tomb.c.y - P.p.y) < 2.5).sort((a, b) => hdist(a.tomb.c, P.p) - hdist(b.tomb.c, P.p))[0];
+    if (!g || s.fight.live().some(e => (e.act || e.state === 'chase' || e.state === 'circle') && e.state !== 'vault' && hdist(e.p, P.p) < 3.5 && Math.abs(e.p.y - P.p.y) < 2)) return false;
+    const dx = g.tomb.c.x - P.p.x, dz = g.tomb.c.z - P.p.z, d = Math.hypot(dx, dz) || 1; inp.mx = dx / d; inp.mz = dz / d; inp.sprint = d > 5; if (s.breeds.tombs.near() && P.state === 'ground') { inp.sprint = false; inp.interact = this.n % 14 < 2; } this.stuck = 0; return true;
+  }
   private hung(inp: Input) { const L = this.sim.breeds.talons.load!; this.stuck = 0; if (!L.broken && L.t > 0.5 && this.will(`hung${L.id}${Math.round(this.sim.time - L.t)}`)) inp.attack = this.n % 8 < 2; }
   private sway(inp: Input) { inp.mx = this.n % 90 < 45 ? 1 : -1; this.waited += DT; if (this.waited < 300) this.stuck = 0; }
   /** Parry an arrow about to land, whatever else is going on. */
@@ -225,6 +235,16 @@ export class Bot {
     const s = this.sim, P = s.player; if (P.state !== 'ground' && P.state !== 'attack') return;
     // A head that is on its way to him is met as an arrow is, or got out of the way of.
     const e = s.rivals.here, B = e?.rival, H = B?.sent ? B.head : null; if (e && B && H) { const d = hdist(H.p, P.p), sp = Math.hypot(H.v.x, H.v.z) || 1, t = (d - 0.9) / sp, comes = (H.v.x * (P.p.x - H.p.x) + H.v.z * (P.p.z - H.p.z)) / (sp * d || 1) > 0.85, red = B.moves[B.sent!.move]?.tell === 'red'; if (comes && t < (red ? 0.2 : 0.13) && this.will(`head${e.id}${B.r.met}${B.passed}`)) { if (!red && s.can('parry') && P.wrath <= 0) inp.parry = this.n % 2 === 0; else { inp.attack = inp.heavy = false; inp.dodge = this.n % 2 === 0; inp.mx = -H.v.z / sp; inp.mz = H.v.x / sp; } } }
+    // A weight that rolls at him goes back where it came from, or he is out of its way.
+    for (const w of s.breeds.rolls.all) {
+      if (w.mode !== 'loose' || w.by !== 'foe') continue; const d = hdist(w.p, P.p), sp = Math.hypot(w.v.x, w.v.z), t = (d - w.r - T.radius) / (sp || 1); if (sp < 3 || t > 0.13 || t < 0 || Math.abs(w.p.y - P.p.y) > 1.5 || (w.v.x * (P.p.x - w.p.x) + w.v.z * (P.p.z - w.p.z)) / (sp * d || 1) < 0.8) continue;
+      if (!this.will(`${w.id} ${Math.round((s.time - w.t) * 4)}`)) continue; inp.attack = inp.heavy = false; if (s.can('parry') && P.wrath <= 0) inp.parry = this.n % 2 === 0; else { inp.dodge = this.n % 2 === 0; inp.mx = -w.v.z / sp; inp.mz = w.v.x / sp; }
+    }
+    // A purse is met as an arrow is.
+    for (const a of s.breeds.purses.air) {
+      if (a.back) continue; const d = hdist(a.p, P.p), sp = Math.hypot(a.v.x, a.v.z), t = (d - T.radius - 0.3) / (sp || 1); if (t > 0.13 || (a.v.x * (P.p.x - a.p.x) + a.v.z * (P.p.z - a.p.z)) / (sp * d || 1) < 0.8 || Math.abs(a.p.y - P.p.y - 0.9) > 1.6) continue;
+      if (!this.will('purse' + a.id)) continue; inp.attack = inp.heavy = false; if (s.can('parry') && P.wrath <= 0) inp.parry = this.n % 2 === 0; else inp.dodge = this.n % 2 === 0;
+    }
     for (const a of s.arrows) {
       if (a.returned) continue; const d = hdist(a.p, P.p), sp = Math.hypot(a.vel.x, a.vel.z), t = (d - T.arrow.r) / sp; if (t > 0.13 || (a.vel.x * (P.p.x - a.p.x) + a.vel.z * (P.p.z - a.p.z)) / (sp * d || 1) < 0.9) continue;
       if (!this.will('arrow' + a.id)) continue; if (s.can('parry') && P.wrath <= 0) inp.parry = this.n % 2 === 0; else inp.dodge = this.n % 2 === 0;
@@ -297,6 +317,12 @@ export class Bot {
     // Under the ledge he stands on: go on over the edge and drop to it.
     if (tgt.state !== 'launch' && tgt.p.y < P.p.y - 1.5 && d < 2.5) { inp.mx = -Math.sin(P.yaw); inp.mz = -Math.cos(P.yaw); return; }
     if (tgt.state === 'broken' || tgt.state === 'kneel') { if (d < T.finish.range) inp.attack = tap; return; }
+    // Two in one ice: round to the side of them, and a strong blow between.
+    const two = s.breeds.rams.of(tgt); if (two?.bound && two.mode !== 'ram' && two.mode !== 'whirl' && !(inp.dodge || inp.parry)) {
+      const x = P.p.x - two.c.x, z = P.p.z - two.c.z, l = Math.hypot(x, z) || 1, off = angDiff(yawOf(x, z), two.yaw), side = Math.abs(Math.sin(off)), way = Math.sin(off) * Math.cos(off) > 0 ? 1 : -1, out = clamp((1.7 - l) * 1.5, -1, 1); if (side < 0.85) { inp.attack = inp.heavy = false; inp.mx = z / l * way + x / l * out; inp.mz = -x / l * way + z / l * out; } else { inp.mx = -x / l; inp.mz = -z / l; inp.attack = false; inp.heavy = tap && (wise || this.will(`seam ${Math.floor(s.time)}`)); } return;
+    }
+    // Behind his weight nothing reaches him but the weight itself.
+    if (s.breeds.rolls.holds(tgt)) { const w = s.breeds.rolls.of(tgt)!, near = hdist(w.p, P.p); if (near < w.r + 1.7) { inp.mx = (w.p.x - P.p.x) / near; inp.mz = (w.p.z - P.p.z) / near; inp.heavy = tap && (wise || this.will(`weight ${Math.floor(s.time)}`)); } return; }
     // A brute is worth hitting only while it rests or after its charge.
     if (wise && !open(tgt) && tgt.spawn.kind === 'brute' && d < 5) { if (P.sink > 0.3) this.sway(inp); else inp.mx = inp.mz = 0; return; }
     if (d >= 3.6) return; if (d < 1.6 && P.sink < 0.3) inp.mx = inp.mz = 0; if (this.r() >= 0.4 * this.pr.aggression) return;

@@ -20,7 +20,7 @@ import { Flames } from './cine/flames.ts';
 import type { Burst } from './cine/beats.ts';
 
 type RGB = readonly [number, number, number];
-const WHITE: RGB = [1, 0.92, 0.78], GRACE: RGB = [1, 0.8, 0.5], INK: RGB = [0.016, 0.012, 0.015];
+const GOLD: RGB = [1, 0.66, 0.26], WHITE: RGB = [1, 0.92, 0.78], GRACE: RGB = [1, 0.8, 0.5], INK: RGB = [0.016, 0.012, 0.015], FROST: RGB = [0.62, 0.86, 1];
 /** Sky, weather, telegraph rings and bursts; what blades do is in `fight/`. Reads sim state and events; never writes.
  *  At most 20 draws, all pooled and placed on the GPU. */
 export class Fx {
@@ -65,6 +65,12 @@ export class Fx {
       case 'burn': this.sparks(p.x, p.y + 0.5, p.z, 8, 3, this.fire, 0.5); this.burst(p, 0.5, 3, INK, 0.8, 0.5, 0.8); break;
       case 'knock': this.puffs(p, 12, 4, 0.7, 0.45); this.chips(p, 8, 4); break;
       case 'crumble': this.crumble(e.id, p, e.gone); break;
+      // Dust that had her shape: it goes up as a column and hangs a moment.
+      case 'mad': if (e.as === 'burst' || e.as === 'change' || e.as === 'stand') { this.pillar(p, e.as === 'stand' ? 10 : 26, e.as === 'burst' ? 1.6 : 0.7); if (e.as !== 'stand') this.motes(p, 12, GRACE, 0.9); } else if (e.as === 'through') this.pillar(p, 8, 2.2); break;
+      case 'tomb': this.grave(e.as, p); break;
+      case 'ram': this.frozen(e.as, p); break;
+      case 'purse': if (e.as === 'burst' || e.as === 'home') { this.sparks(p.x, p.y + 0.15, p.z, e.as === 'home' ? 70 : 34, e.as === 'home' ? 8 : 5, GOLD, 0.8); this.puffs(p, 8, 2.4, 0.5, 0.4); } else if (e.as === 'back') this.sparks(p.x, p.y, p.z, 24, 7, GOLD, 0.6); break;
+      case 'roll': this.weight(e.as, p, e.speed); break;
     }
   }
 
@@ -133,6 +139,34 @@ export class Fx {
       this.bits.emit();
     }
     this.smoulder[i] = owe;
+  }
+  /** Pale dust the height of a woman. */
+  private pillar(p: V3, n: number, speed: number) {
+    const q = this.bits.p, R = this.bits.rand;
+    for (let i = 0; i < n; i++) { this.reset(); const t = R() * 6.283, w = 0.1 + R() * 0.2, v = speed * (0.3 + R() * 0.8); q.x = p.x + Math.cos(t) * w; q.y = p.y + 0.1 + i / n * 1.7; q.z = p.z + Math.sin(t) * w; q.vx = Math.cos(t) * v; q.vz = Math.sin(t) * v; q.vy = 0.15 + R() * 0.5; q.drag = 2.4; q.life = 0.8 + R(); q.size = 0.42; q.grow = 1.1; q.floor = p.y; this.tint(this.dust, 0.13); this.bits.emit(); }
+  }
+  /** What the fire of an open tomb does as its man goes into it and comes out of it. */
+  /** A ton of stone: what it does to the ground, to steel and to another like it. `p`: its middle. */
+  private weight(as: string, p: V3, v: number) {
+    const low = { ...p, y: p.y - 0.75 };
+    if (as === 'stone') { this.sparks(p.x, p.y + 0.3, p.z, 26, 6, GOLD, 0.7); this.chips(p, 6, 3); }
+    else if (as === 'jolt' || as === 'back') { this.sparks(p.x, p.y + 0.2, p.z, 60, 9, GOLD, 0.9); this.chips(p, 16, 5); this.puffs(low, as === 'back' ? 18 : 8, 3.4, 0.9, 0.5); }
+    else if (as === 'clash') { this.sparks(p.x, p.y + 0.2, p.z, 130, 13, GOLD, 1.2); this.chips(p, 40, 8); this.puffs(low, 30, 5.5, 1.2, 0.6); this.flare(p.x, p.y + 0.3, p.z, KIND.flare, 3.2, 0.2, GOLD, 1.4); }
+    else if (as === 'wall' || as === 'fall') { this.puffs(low, 22, 1.5 + v * 0.3, 1.1, 0.6); this.chips(p, 14, 4); }
+    else if (as === 'shove' || as === 'grab') this.puffs(low, as === 'shove' ? 14 : 5, 2.4, 0.8, 0.5); else if (as === 'over') this.puffs({ ...p, y: p.y + 0.7 }, 5, 1.4, 0.4, 0.4); else if (as === 'crush') this.puffs(low, 12, 3, 0.8, 0.5);
+  }
+  /** Ice that is struck, that cracks between them, and that goes. */
+  private frozen(as: string, p: V3) {
+    if (as === 'ice') { this.sparks(p.x, p.y, p.z, 12, 5, FROST, 0.5); this.chips(p, 7, 3.4); } else if (as === 'crack') { this.sparks(p.x, p.y, p.z, 30, 7, FROST, 0.8); this.chips(p, 22, 5.5); this.puffs(p, 8, 2.6, 0.5, 0.5); }
+    else if (as === 'part') { this.sparks(p.x, p.y, p.z, 90, 11, FROST, 1.1); this.chips(p, 60, 8.5); this.puffs(p, 26, 4.5, 1, 0.8); SHOW.ice?.(p); } else if (as === 'butt') { this.sparks(p.x, p.y + 0.35, p.z, 16, 4, FROST, 0.5); this.chips({ ...p, y: p.y + 0.35 }, 6, 2.6); }
+    else if (as === 'melt') this.puffs(p, 24, 1.8, 1.2, 1.4); else if (as === 'ram') this.puffs({ ...p, y: p.y - 1.2 }, 14, 3, 0.8, 0.6);
+  }
+  private grave(as: string, p: V3) {
+    if (as === 'ash') { this.motes(p, 40, this.fire, 1.8); this.kindle(p, 12); } else if (as === 'stir') { this.sparks(p.x, p.y + 1.2, p.z, 30, 5, this.fire, 1); this.burst(p, 1.4, 8, INK, 1.4, 0.8, 1.5); }
+    else if (as === 'climb' || as === 'beaten') { this.kindle({ ...p, y: p.y + 0.9 }, 26); this.sparks(p.x, p.y + 1.3, p.z, 44, 7, this.fire, 1.1); }
+    else if (as === 'shut' || as === 'crush') { this.puffs({ ...p, y: p.y + 0.9 }, 26, 6, 1.1, 0.5); this.chips({ ...p, y: p.y + 1 }, 20, 5); this.sparks(p.x, p.y + 1.1, p.z, 60, 8, this.fire, 0.8); }
+    else if (as === 'blast') { this.kindle({ ...p, y: p.y + 0.8 }, 40); this.sparks(p.x, p.y + 1.2, p.z, 80, 12, this.fire, 1.2); this.flare(p.x, p.y + 1.4, p.z, KIND.flare, 4, 0.25, this.fire, 1.6); }
+    else if (as === 'push' || as === 'shove') this.puffs({ ...p, y: p.y + 1 }, 10, 2.2, 0.6, 0.4); else if (as === 'foreseen') this.pillar(p, 6, 1.4);
   }
   /** A false ledge sheds grit when it takes weight, then goes all at once. */
   private crumble(id: string, p: V3, gone: boolean) {
