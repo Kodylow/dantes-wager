@@ -183,8 +183,8 @@
   {
    "id": "leap",
    "beats": 7,
-   "film": "n-lucifer-end",
-   "from": 36.3
+   "film": "n-eye",
+   "from": 36.0
   },
   {
    "id": "nothing",
@@ -193,16 +193,29 @@
   },
   {
    "id": "turn",
-   "beats": 13,
+   "beats": 8,
    "film": "t-turn",
-   "from": 0.1,
-   "fade": 0.6
+   "from": 1.4,
+   "fade": 0.6,
+   "speed": 1.35
+  },
+  {
+   "id": "rise",
+   "beats": 5,
+   "film": "n-rise",
+   "from": 0.2
   },
   {
    "id": "stars",
-   "beats": 11,
+   "beats": 5,
+   "film": "n-rise",
+   "from": 13.2
+  },
+  {
+   "id": "sky",
+   "beats": 6,
    "film": "t-stars",
-   "from": 0.2
+   "from": 2.6
   },
   {
    "id": "last",
@@ -562,21 +575,21 @@
   ],
   [
    "leap",
-   5.2,
+   5.8,
    "t_wet",
    7,
    0.7
   ],
   [
    "leap",
-   5.25,
+   5.85,
    "t_meat",
    6,
    0.7
   ],
   [
    "leap",
-   5.3,
+   5.9,
    "g_roar",
    8,
    0.55
@@ -610,6 +623,26 @@
    4.4,
    "t_fall",
    5
+  ],
+  [
+   "rise",
+   0,
+   "gust",
+   4,
+   0.8
+  ],
+  [
+   "rise",
+   0.3,
+   "g_shatter",
+   0,
+   0.8
+  ],
+  [
+   "rise",
+   1.6,
+   "crumble",
+   2
   ]
  ]
 }
