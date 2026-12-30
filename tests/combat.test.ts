@@ -70,6 +70,12 @@ describe('finishers', () => {
     const s = new Sim(arena(['umbra', 'umbra'])); run(s, 40); const [e, o] = s.enemies; Object.assign(e, { p: { x: 0, y: 0, z: -1.8 }, state: 'chase' }); s.fight.shatter(e); s.player.yaw = 0; s.player.hp = 50; Object.assign(o, { p: { x: 1.6, y: 0, z: 0 }, yaw: Math.PI / 2, state: 'chase' }); begin(s, o, 'cut', 0.3);
     const ev = press(s, 'attack', 150); expect(ev.some(x => x.t === 'finish')).toBe(true); expect(ev.find(x => x.t === 'kill')).toMatchObject({ target: e.id, move: 'finish' }); expect(ev.findIndex(x => x.t === 'hurt')).toBe(-1); expect(s.player.hp).toBeGreaterThanOrEqual(50 + T.finish.heal);
   });
+  it('gives him time to answer who was swinging meanwhile', () => {
+    const s = new Sim(arena(['umbra', 'brute'])); s.known.slay('umbra'); s.known.slay('brute'); run(s, 40); const [e, b] = s.enemies, P = s.player, by = (o: Enemy, z: number, yaw: number) => Object.assign(o, { p: { x: P.p.x, y: 0, z: P.p.z + z }, yaw, state: 'chase', t: 0 });
+    P.yaw = 0; by(e, -1.6, Math.PI); by(b, 2.4, 0); s.fight.shatter(e); press(s, 'attack', 20); expect(P.state).toBe('finish'); begin(s, b, 'slam', 0); let out = 0;
+    for (let n = 0; n < 600 && P.state === 'finish'; n++) s.step(NO_INPUT); expect(b.act?.id, 'he still means it').toBe('slam'); expect(b.state).toBe('windup');
+    const hp = P.hp; for (let n = 0; n < 200 && P.hp === hp; n++) { s.step(NO_INPUT); out += DT; } expect(out, 'but not at once').toBeGreaterThan(T.rhythm.answer - 0.02); expect(out, 'nor never').toBeLessThan(T.rhythm.answer + 0.3);
+  });
   it('rides with a moving deck', () => { const { s, e } = face('umbra', 1.8); s.fight.shatter(e); press(s, 'attack', 20); expect(s.player.state).toBe('finish'); const x = s.player.fin!.to.x, q = s.player.p.x; for (let i = 0; i < 30; i++) { s.player.p.x += 0.05; s.step(NO_INPUT); } expect(s.player.fin!.to.x - x, 'the stage').toBeCloseTo(1.5, 5); expect(s.player.p.x - q, 'and he on it, but for his own walk').toBeCloseTo(1.5, 2); });
   it('left alone it recovers', () => { const { s, e } = face('umbra', 5); s.fight.shatter(e); run(s, Math.ceil(T.broken * 60) + 2); expect(e.state).not.toBe('broken'); expect(e.poise).toBeGreaterThan(20); });
 });
