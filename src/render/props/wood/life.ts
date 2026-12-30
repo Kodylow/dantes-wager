@@ -25,16 +25,20 @@ const ease = (u: number) => { u = Math.max(0, Math.min(1, u)); return u * u * (3
 const LION_H = 1.5;
 /** The light of each region. The first whose test passes wins. */
 const wrap = (a: number) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2)), smooth = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
-interface Air { fog: number; d: number; dawn: number; sun: number; fill: number; dusk?: number; /** Mist that lies: how thick, and from what height. */ low?: number; floor?: number; /** Colour of the key light. */ key?: number; /** Cold light into the face of whoever walks towards the sun, low and without shadow: it finds upright things and leaves the ground alone. */ front?: number; /** Light thrown from thing to thing, where it has been worked out (`bounce.ts`). It takes the place of most of the even light. */ thrown?: number; /** Where it comes from, where that is not the level's own. */ from?: readonly [number, number, number] }
+interface Air { /** Colour of the air about the sun. */ hot?: [number, number, number]; fog: number; d: number; dawn: number; sun: number; fill: number; dusk?: number; /** Mist that lies: how thick, and from what height. */ low?: number; floor?: number; /** Colour of the key light. */ key?: number; /** Cold light into the face of whoever walks towards the sun, low and without shadow: it finds upright things and leaves the ground alone. */ front?: number; /** Light thrown from thing to thing, where it has been worked out (`bounce.ts`). It takes the place of most of the even light. */ thrown?: number; /** Where it comes from, where that is not the level's own. */ from?: readonly [number, number, number] }
 /** The level's own `keyDir`. */
 const HIGH: [number, number, number] = [-0.34, 0.6, -0.72];
+/** Low from the left, along the face of the rock he climbs, so that every ledge of it casts. */
+const RAKE: [number, number, number] = [-0.8, 0.36, 0.42];
+/** The way home, with the wolf behind him: he runs into a red sun going down, and everything before him is black against it. */
+const DUSK: [number, number, number] = [0.3, 0.2, 0.93];
 const AIR: [(x: number, y: number, z: number, s: { fled: boolean; met: boolean }) => boolean, Air][] = [
   // Limbo, where she came down: no wind, no hour, and one grey.
   [(_x, y) => y < -200, { fog: 0x26292b, d: 0.03, dawn: 0, sun: 0.35, fill: 1.5, low: 0, floor: -330, key: 0xb9c4cc }],
   [(_x, _y, _z, s) => s.met, { fog: 0x2a2224, d: 0.011, dawn: 0.05, sun: 0.7, fill: 2.6, dusk: 1, low: 0.04, floor: -9, key: 0xb8a8c0 }],
-  [(x, _y, z, s) => s.fled && (x < -20 || z > -30), { fog: 0x3d3338, d: 0.0075, dawn: 0.12, sun: 1.7, fill: 2.6, dusk: 1.5, low: 0.02, floor: 4, key: 0xd8b8b0 }],
+  [(x, _y, z, s) => s.fled && (x < -20 || z > -30), { fog: 0x37303a, d: 0.0065, dawn: 0.12, sun: 3.4, fill: 1.9, dusk: 1.5, low: 0.02, floor: 4, key: 0xff9a5e, from: DUSK, hot: [0.95, 0.33, 0.12] }],
   [(_x, y, z) => y > 60 && z < -481, { fog: 0x8d9298, d: 0.0032, dawn: 1, sun: 4.4, fill: 2.2, low: 0.01, floor: 60, key: 0xffe2b8 }],
-  [(_x, _y, z) => z < -406, { fog: 0x626a72, d: 0.005, dawn: 0.85, sun: 3.6, fill: 2.2, low: 0.02, floor: 14, key: 0xffe6c6 }],
+  [(_x, _y, z) => z < -406, { fog: 0x3a424c, d: 0.0024, dawn: 0.85, sun: 4.6, fill: 1.5, low: 0.02, floor: 14, key: 0xffd9a8, from: RAKE }],
   [(x, y) => x > 52 && y > 8, { fog: 0x46525a, d: 0.007, dawn: 0.55, sun: 3, fill: 2.2, low: 0.05, floor: -8 }],
   [x => x > 52, { fog: 0x22363a, d: 0.0085, dawn: 0.25, sun: 2.6, fill: 2, low: 0.04, floor: -8, key: 0xc2dcd8 }],
   [(_x, y, z) => y > 0.5 && z < -148, { fog: 0x55636c, d: 0.0055, dawn: 0.8, sun: 3.8, fill: 2, low: 0.03, floor: 4, key: 0xffe8cc }],
@@ -57,10 +61,10 @@ export class Life {
   private lawn: Lawn;
   /** The branch that stops a man walking in his sleep. */ private bar!: Mesh; private stub!: Mesh;
   private leoX = 0; private blow: object | null = null; private spring: { from: Vector3; to: Vector3; t: number; dur: number } | null = null; private gap = 99; private watch = 0; /** Her side of the way, and the spring she is in. */ private side = 1; private shy = 0; private come = 0; private bound: { from: Vector3; to: Vector3; t: number; dur: number; wait: number; high: number } | null = null; private clock = 0; private guideP = new Vector3(0, 0, 36);
-  private mood: Mood = { ...WOODS.mood, fog: 0x1b303d, key: 0xf2c79a, keyDir: { x: LOW[0], y: LOW[1], z: LOW[2] }, sun: 4 }; private thrown = bounce(); private land: Land; private shot: OnScreen | null = null;
+  private mood: Mood = { ...WOODS.mood, fog: 0x1b303d, key: 0xf2c79a, keyDir: { x: LOW[0], y: LOW[1], z: LOW[2] }, sun: 4 }; private moods = new Set<Mood>([this.mood]); private moodOf = new Map<number, Mood>([[0x33454e, this.mood]]); private thrown = bounce(); private land: Land; private shot: OnScreen | null = null;
   constructor(land: Land, rand: () => number) {
     this.land = land;
-    this.dome = new Mesh(new SphereGeometry(480, 32, 20), sky); this.dome.frustumCulled = false; this.dome.geometry.addEventListener('dispose', () => { if (MOOD.now === this.mood) { MOOD.now = null; MOOD.moved = true; } }); this.dome.renderOrder = -10; this.dome.onBeforeRender = (r, s, c: Camera) => { this.renderer = r as unknown as WebGPURenderer;  if ((c as Camera & { isPerspectiveCamera?: boolean }).isPerspectiveCamera) { this.cam.setFromMatrixPosition(c.matrixWorld); this.fwd.set(0, 0, -1).transformDirection(c.matrixWorld); this.scene = s as Scene; } };
+    this.dome = new Mesh(new SphereGeometry(480, 32, 20), sky); this.dome.frustumCulled = false; this.dome.geometry.addEventListener('dispose', () => { if (MOOD.now && this.moods.has(MOOD.now)) { MOOD.now = null; MOOD.moved = true; } }); this.dome.renderOrder = -10; this.dome.onBeforeRender = (r, s, c: Camera) => { this.renderer = r as unknown as WebGPURenderer;  if ((c as Camera & { isPerspectiveCamera?: boolean }).isPerspectiveCamera) { this.cam.setFromMatrixPosition(c.matrixWorld); this.fwd.set(0, 0, -1).transformDirection(c.matrixWorld); this.scene = s as Scene; } };
     this.mount = new Mesh(undefined, hill); this.mount.frustumCulled = false; void loadKit().then(k => { const g = k.shapes.get('mountain'); if (g) this.mount.geometry = g; }); this.mount.renderOrder = -9;
     this.leo.root.scale.setScalar(2.3); this.leon.root.scale.setScalar(4); this.she.root.scale.setScalar(6);
     this.leon.root.position.set(86, 27, -438.6); this.leon.root.rotation.y = Math.PI; this.guide = this.virgil.root; this.guide.visible = false;
@@ -110,8 +114,8 @@ export class Life {
     if (!this.scene) { let top: Object3D = this.root; while (top.parent) top = top.parent; if ((top as Scene).isScene) this.scene = top as Scene; } // before the first picture, so that none is ever drawn in another place's air
     if (!this.scene) return; if (!this.scene.fogNode) this.scene.fogNode = airNode() as never;
     // The picture's own parts (light standing in the air, the shade where things touch, the grade) must know which sun this is.
-    { const own = !!a.from; AIRY.sun.value.copy(this.from).normalize(); AIRY.seen.value = damp(AIRY.seen.value, own ? 1 : 0, k, dt); if (own !== (MOOD.now === this.mood)) { MOOD.now = own ? this.mood : null; MOOD.moved = true; } }
-    const e = 1 - Math.exp(-dt * k), c = this.col.setHex(a.fog); AIRY.cold.value.lerp(this.look.set(c.r, c.g, c.b), e); AIRY.warm.value.lerp(this.look.set(0.95, 0.56, 0.27), e); AIRY.thin.value = damp(AIRY.thin.value, a.d, k, dt); AIRY.low.value = damp(AIRY.low.value, a.low ?? 0.02, k, dt); AIRY.floor.value = damp(AIRY.floor.value, a.floor ?? 0, k, dt); AIRY.dawn.value = U.dawn.value;
+    { const own = !!a.from; AIRY.sun.value.copy(this.from).normalize(); AIRY.seen.value = damp(AIRY.seen.value, own ? 1 : 0, k, dt); const mood = own ? this.moodFor(a) : null; if (MOOD.now !== mood) { MOOD.now = mood; MOOD.moved = true; } }
+    const e = 1 - Math.exp(-dt * k), c = this.col.setHex(a.fog); AIRY.cold.value.lerp(this.look.set(c.r, c.g, c.b), e); AIRY.warm.value.lerp(this.look.fromArray(a.hot ?? [0.95, 0.56, 0.27]), e); AIRY.thin.value = damp(AIRY.thin.value, a.d, k, dt); AIRY.low.value = damp(AIRY.low.value, a.low ?? 0.02, k, dt); AIRY.floor.value = damp(AIRY.floor.value, a.floor ?? 0, k, dt); AIRY.dawn.value = damp(AIRY.dawn.value, a.from ? Math.max(a.dawn, 0.55) : a.dawn, k, dt);
     const g = this.scene.fog as FogExp2 | null; if (g) { g.color.lerp(this.col.setHex(a.fog), 1 - Math.exp(-dt * k)); g.density = damp(g.density, a.d, k, dt); }
     if (!this.sun) for (const o of this.scene.children) if (o.userData.common) o.visible = false; // the walls and vault of the pit: the wood stands under the open sky
     { const t = a.thrown ?? 0, l = this.thrown.light; l.intensity = damp(l.intensity, t, k, dt); this.scene.environmentIntensity = damp(this.scene.environmentIntensity, t ? 1 : 2.6, k, dt); ROUND.value = damp(ROUND.value, t ? 0.35 : 2.4, k, dt); }
@@ -120,6 +124,7 @@ export class Life {
       const eye = Math.atan2(this.fwd.x, this.fwd.z), off = wrap(sunward - eye), turned = a.front ? smooth(Math.abs(off) / 1.5) : 0, aim = a.front ? eye - Math.sign(off || 1) * (Math.PI - 2.5 * turned) : sunward + Math.PI;
       this.cold += wrap(aim - this.cold) * (dt > 9 ? 1 : 1 - Math.exp(-dt * 3)); q.intensity = damp(q.intensity, (a.front ?? 0.55) * (1 + 0.9 * turned), k, dt); q.color.lerp(this.col.setHex(a.front ? 0x9db8d2 : 0x63503c), e); q.position.set(Math.sin(this.cold), 0.22 + 0.2 * turned, Math.cos(this.cold)); } KEY.value.copy(this.sun.position).sub(this.sun.target.position).normalize(); LIT.value.set(this.sun.color.r, this.sun.color.g, this.sun.color.b).multiplyScalar(this.sun.intensity * 0.3); } if (this.fill) this.fill.intensity = damp(this.fill.intensity, a.fill * 1.55, k, dt);
   }
+  private moodFor(a: Air) { let m = this.moodOf.get(a.fog); if (!m) { const [x, y, z] = a.from!; this.moodOf.set(a.fog, m = { ...this.mood, fog: a.fog, key: a.key ?? this.mood.key, keyDir: { x, y, z }, sun: a.sun }); this.moods.add(m); } return m; }
   private beasts(t: number, dt: number, f: { x: number; y: number; z: number }, s: { fled: boolean; met: boolean; on(q: string): boolean; seen(q: string): boolean }, sim: Sim) {
     this.snag(s.on('waking') ? this.shot : null, s.seen('waking') && !s.on('waking')); if (s.on('virgil') || s.on('road')) this.stub.visible = this.bar.visible = false; // out of the way of the lens
     // The leopard: "never moved she from before my face" (1.34). On the ledges she keeps level with you, springs, and then walks the last log herself.
