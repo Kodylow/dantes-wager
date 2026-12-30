@@ -33,7 +33,7 @@ export class Coach {
   }
   /** What to say now, or nothing. `free`: nothing else is being said to him. */
   update(s: Sim, way: Way, free: boolean, dt: number): string {
-    const P = s.player, n = this.n, fight = s.inCombat; this.wait -= dt; this.clock += dt; if (P.state === 'dead' || s.cutscene) return '';
+    const P = s.player, n = this.n, fight = s.inCombat || !!s.guardians.active; this.wait -= dt; this.clock += dt; if (P.state === 'dead' || s.cutscene) return '';
     if (fight) n.fought += dt; else { n.fought = 0; n.quiet += dt; if (P.state === 'ground') { const v = Math.hypot(P.vel.x, P.vel.z); if (v > 1 && v < T.walk + 1) n.walked += dt; } }
     for (const k of SKILLS) if (!this.known.has(k.id) && k.did({ t: 'step', p: P.p }, s)) this.learn(k.id);
     if (way.i !== this.point) { this.point = way.i; this.said = 0; }
