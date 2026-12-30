@@ -7,6 +7,7 @@ import { fetchPlace } from '../arena/place.ts';
 import { fetchKing } from '../guardians/nimrod/body-rig.ts';
 import { fetchMinos } from '../guardians/minos/body-bind.ts';
 import { fetchCharon } from '../guardians/charon/body-bind.ts';
+import { fetchWorm } from '../guardians/worm/shared.ts';
 import { fetchPieces } from '../props/pieces.ts';
 import { loadScans } from '../skins/scans.ts';
 import { loadMud } from '../elements/mud.ts';
@@ -37,6 +38,7 @@ export const CAST: Record<string, CreatureId[]> = {
   lust: ['lovers', 'carried', 'clasped-a', 'clasped-b', 'hurler', 'shade-far', 'shade-mid', 'shade-dot'],
   limbo: ['homer', 'horace', 'ovid', 'lucan', 'throng'],
   'arena-charon': ['shade-far', 'shade-mid', 'shade-dot'],
+  'arena-worm': ['shade-far', 'shade-mid', 'shade-dot'],
   gate: ['charon', 'shade-far', 'shade-mid', 'shade-dot'],
   malebolge: [...DEVILS, 'captain', 'claw', 'schicchi', 'myrrha', 'wings', 'bertran', 'bertran-head', 'centaur', 'shade', 'shade-far', 'shade-mid', 'shade-dot', 'throng'],
   avarice: ['roller', 'squanderer', 'plutus', 'shade-far', 'shade-mid', 'shade-dot', 'throng'],
@@ -44,7 +46,7 @@ export const CAST: Record<string, CreatureId[]> = {
   lake: ['shade', 'shade-far', 'shade-mid', 'shade-dot', 'fiend', 'fiend-far'],
 };
 /** Virgil goes with him through all of Hell. */
-const GUIDED = new Set(['wood', 'gate', 'limbo', 'lust', 'gluttony', 'avarice', 'styx', 'dis', 'heresy', 'violence', 'malebolge', 'cocytus']);
+const GUIDED = new Set(['wood', 'gate', 'limbo', 'lust', 'gluttony', 'avarice', 'styx', 'dis', 'heresy', 'violence', 'malebolge', 'cocytus', 'arena-worm']);
 /** Whose clips a creature moves with, where it is not its own name. */
 const MOVES: Partial<Record<CreatureId, string | string[]>> = { shade: ['shade', 'damned'], 'shade-far': ['shade', 'damned'], 'shade-mid': ['shade', 'damned'], 'shade-dot': ['shade', 'damned'], fiend: 'umbra', 'fiend-far': 'umbra', horned: 'umbra', boar: 'umbra', dog: 'umbra', burnt: 'umbra', captain: 'umbra', plutus: 'brute', archer: 'umbra', carried: ['umbra', 'fang'], gorged: ['brute', 'umbra', 'gorge'], tearer: ['umbra', 'fang'], leaden: 'umbra', ruled: 'umbra', stung: 'umbra', cloven: 'umbra', 'clasped-a': 'umbra', 'clasped-b': 'umbra', hurler: 'brute', harpy: 'umbra', entombed: 'umbra', roller: ['brute', 'umbra', 'heave'], squanderer: 'umbra', 'ram-a': ['umbra', 'ram'], 'ram-b': ['umbra', 'ram'], schicchi: 'umbra', myrrha: 'umbra', farseer: 'umbra', claw: 'umbra', scourger: 'umbra', virgil: [], homer: [], horace: [], ovid: [], lucan: [], throng: [], charon: [], farinata: [], ciacco: [], phlegyas: [], lovers: [], cavalcante: [], bertran: [], 'bertran-head': [], wings: [], robed: [], penitent: ['damned'], 'cherub-faces': [], cherub: 'umbra' }, movesOf = (ids: CreatureId[]) => [...new Set(ids.flatMap(i => MOVES[i] ?? i))], armsOf = (ids: CreatureId[]) => [...ids.some(i => i.startsWith('fiend') || i === 'scourger' || (DEVILS as readonly string[]).includes(i)) ? ['cleaver'] : [], ...ids.includes('homer') ? ['arming'] : []];
 /** The damned are not all one man. */
@@ -88,7 +90,7 @@ const load = async (p: string) => { const g = await loader.loadAsync(at(p)); g.s
 /** Runs behind the loading screen, so that whatever builds a level can ask for what it needs without waiting. Safe to call again: it only waits.
  *  Resolves even when a file is missing and says so in the console: ask `ready` before you rely on a body, and leave the code-made one standing. */
 export async function prepare(level?: Level, progress: (share: number) => void = () => {}): Promise<void> {
-  const jobs = [(k: (share: number) => void) => bodies(level, k), loadScans, loadMud, (k: (share: number) => void) => fetchPieces(level?.id, k), ...(level?.place === 'arena' ? [fetchPlace] : []), ...(level?.guardians?.some(g => g.kind === 'nimrod') ? [fetchKing] : []), ...(level?.guardians?.some(g => g.kind === 'minos') ? [fetchMinos] : []), ...(level?.guardians?.some(g => g.kind === 'charon') ? [fetchCharon] : [])], done = jobs.map(() => 0);
+  const jobs = [(k: (share: number) => void) => bodies(level, k), loadScans, loadMud, (k: (share: number) => void) => fetchPieces(level?.id, k), ...(level?.place === 'arena' ? [fetchPlace] : []), ...(level?.guardians?.some(g => g.kind === 'nimrod') ? [fetchKing] : []), ...(level?.guardians?.some(g => g.kind === 'minos') ? [fetchMinos] : []), ...(level?.guardians?.some(g => g.kind === 'charon') ? [fetchCharon] : []), ...(level?.guardians?.some(g => g.kind === 'worm') ? [fetchWorm] : [])], done = jobs.map(() => 0);
   await Promise.all(jobs.map((job, i) => job(k => { done[i] = k; progress(done.reduce((a, b) => a + b) / jobs.length); }))); progress(1);
 }
 /** How Dante gets about: one book of movement, opened once for his height. */
