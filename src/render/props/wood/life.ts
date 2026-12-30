@@ -48,7 +48,7 @@ export class Life {
   private leo: FourFooted = beast('leopard') ?? leopard(); private leon: FourFooted = beast('lion') ?? lion(); private she: FourFooted = beast('wolf') ?? wolf(); private grey: FourFooted = beast('wolf', true) ?? wolf(true); private boulders = new Map<string, Mesh>(); private dome: Mesh; private mount: Mesh; private virgil = makeFigure('virgil'); private guide: Object3D; private star = new Group(); private topples: Topple[] = []; private last = new Vector3(0, 0, 14); private col = new Color(); private first = true;
   private lawn: Lawn;
   /** The branch that stops a man walking in his sleep. */ private bar!: Mesh; private stub!: Mesh;
-  private leoX = 0; private blow: object | null = null; private spring: { from: Vector3; to: Vector3; t: number; dur: number } | null = null; private gap = 99; /** Her side of the way, and the spring she is in. */ private side = 1; private shy = 0; private bound: { from: Vector3; to: Vector3; t: number; dur: number; wait: number; high: number } | null = null; private clock = 0; private guideP = new Vector3(0, 0, 36);
+  private leoX = 0; private blow: object | null = null; private spring: { from: Vector3; to: Vector3; t: number; dur: number } | null = null; private gap = 99; /** Her side of the way, and the spring she is in. */ private side = 1; private shy = 0; private come = 0; private bound: { from: Vector3; to: Vector3; t: number; dur: number; wait: number; high: number } | null = null; private clock = 0; private guideP = new Vector3(0, 0, 36);
   private land: Land; private shot: OnScreen | null = null;
   constructor(land: Land, rand: () => number) {
     this.land = land;
@@ -150,6 +150,8 @@ export class Life {
     if (s.met) { r.position.set(-44, 13, 23.2); r.rotation.y = -1.37; r.visible = !s.seen('refusal'); W.update('stand', dt, t, 0, -0.3); return; }
     // Cut off, she stands across the gap; then she is ahead, coming on by degrees (1.59).
     const c = sim.chases.find(q => q.on);
+    // She stands on the lip and looks on while the dead of the wood do her work; and when the last is down she comes herself.
+    if (!c && sim.fired.has('home')) { this.come = sim.fired.has('alone') ? this.come + dt : 0; const w = Math.min(1, this.come / 5), x = -36 + 9 * w, y = 5 * (1 - ease((w - 0.35) / 0.3)); r.scale.setScalar(4); r.position.set(x, y, 12.5 + w); r.rotation.y = Math.atan2(-(f.x - x), -(f.z - 12.5 - w)); W.update(w > 0 && w < 1 ? w > 0.35 && w < 0.65 ? 'crouch' : 'prowl' : 'stand', dt, t, w > 0 ? 0.5 : 0, -0.2); return; }
     if (!c && sim.fired.has('wolf')) { r.scale.setScalar(4.6); r.position.set(-62, 29.1, -318); r.rotation.y = Math.atan2(-(f.x + 62), -(f.z + 318)); W.update('crouch', dt, t, 0); return; }
     if (!c) { r.visible = false; this.bound = null; return; }
     this.gap = c.u - c.s; r.scale.setScalar(4.2); if (c.id === 'wolf' || c.id === 'wolf-again') { this.harry(t, dt, sim, c);
