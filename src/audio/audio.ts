@@ -5,6 +5,7 @@ import { direct, scoresOf } from './score/director.ts';
 import { beatOf, clipsOf } from './sfx/beasts.ts';
 import { WEIGHTS } from './sfx/blows.ts';
 import { ASTERION, asterion, Stalker, type Prey } from './sfx/asterion.ts';
+import { HARPY } from './sfx/harpy.ts';
 import { RIVALS } from './sfx/rivals.ts';
 import { NIMROD, nimrod } from './sfx/nimrod.ts';
 import { Fight } from './sfx/fight.ts';
@@ -144,8 +145,8 @@ export class Audio {
       case 'wrath': me('wrath', { bus: 'sfx', rate: 1, wet: 1.5 }); mix.stun(0.5); break;
       // "The clangour of a sound with terror fraught" (9.65), like a wind; then hardly anything, for he makes no noise.
       case 'sent': { const far = (n: string, db: number, rate: number) => mix.play(n, { bus: 'sfx', db, rate, wet: 2 }); if (e.cue === 'clangour') { mix.stun(1.2); far('gust', 10, 0.45); far('thunder', 3, 0.7); far('horn', -2, 0.5); } if (e.cue === 'seen') far('verb_on', 0, 0.5); if (e.cue === 'rod') { far('checkpoint', 4, 0.5); far('gust', 2, 1.3); } if (e.cue === 'open') far('collapse', -4, 1.2); if (e.cue === 'gone') far('verb_off', -2, 0.5); break; }
-      // Whom the wind takes, whom it lets go, and whom the giant throws into it.
-      case 'wing': at('gust', { ref: 8, rate: e.as === 'up' ? 1.5 : e.as === 'thrown' ? 1.9 : e.as === 'taken' ? 0.7 : 1.1, db: e.as === 'taken' ? 4 : -1, wet: 1.5 }); if (e.as === 'thrown') at('swipe_big', { ref: 8, rate: 0.6, db: 2 }); if (e.as === 'parted') at('hit_heavy', { ref: 8, rate: 0.75 }); if (e.as === 'whole') at('swipe_big', { ref: 8, rate: 0.4, wet: 2 }); break;
+      // Whom the wind takes, whom it lets go, and whom the giant throws into it. A Harpy cries out over it.
+      case 'wing': if (this.bank?.recorded && HARPY[e.as]) { if (e.as === 'seized' || e.as === 'broken') mix.stun(0.25); mix.blow(HARPY[e.as](Math.random), { p: e.p, ref: 14, db: e.as === 'cut' || e.as === 'driven' ? 3 : 6 }); if (e.as !== 'seized' && e.as !== 'dropped') break; } at('gust', { ref: 8, rate: e.as === 'up' ? 1.5 : e.as === 'thrown' ? 1.9 : e.as === 'taken' ? 0.7 : 1.1, db: e.as === 'taken' ? 4 : -1, wet: 1.5 }); if (e.as === 'thrown') at('swipe_big', { ref: 8, rate: 0.6, db: 2 }); if (e.as === 'parted') at('hit_heavy', { ref: 8, rate: 0.75 }); if (e.as === 'whole') at('swipe_big', { ref: 8, rate: 0.4, wet: 2 }); break;
       case 'surge': at('roar', { ref: 12, rate: 1.25 + Math.random() * 0.2, db: -5, wet: 1.4 }); break;
       case 'plunge': if (Math.random() < 0.6) at(SPLASH[this.id] ?? 'splash_soft', { bus: 'sfx', ref: 9, rate: 0.75 + Math.random() * 0.35, db: -5, wet: 1.4 }); break;
       case 'pounce': if (Math.random() < 0.35) at('warn_hound', { ref: 6, rate: 0.7 + Math.random() * 0.2, db: -8 }); break;
