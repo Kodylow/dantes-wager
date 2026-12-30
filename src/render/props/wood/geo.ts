@@ -96,6 +96,7 @@ export function buttress(m: Mesher, r: { a: P3; b: P3; w: number; h: number }) {
     return [r.a[0] + fx * d + fz * (x + c * e), y, r.a[2] + fz * d - fx * (x + c * e)];
   }, (u, _v, p) => [0x55483b, (Math.sin(u * 6.2832 + 1.5708) > -0.2 ? 1 : 0.6) * (0.85 + 0.3 * fbm(p[0], p[1], p[2]))], true, (u, v) => [u * wrap, L * v / TILE]);
 }
+const ease3 = (t: number) => t * t * (3 - 2 * t);
 /** Standing crag: a spur of broken strata, narrowing and leaning. */
 export function crag(m: Mesher, x: number, y: number, z: number, w: number, h: number, k: Look) {
   const lx = noise(x, 0, z) * 0.35 * h, lz = noise(x, 9, z) * 0.3 * h;
@@ -116,8 +117,8 @@ export function bole(m: Mesher, turf: Mesher, s: Solid, rand: () => number, clim
   if (roots && s.h.x > 0.9) for (const [a, k] of legs) { const [x, z, nx, nz] = o(a / n0), R = 0.17 * k + 0.07, pts: P3[] = [at(x + nx * 0.1, bot + 0.5 * k, z + nz * 0.1)]; let g = Math.atan2(nz, nx), px = x + nx * 0.7 * k, pz = z + nz * 0.7 * k; for (let i = 0; i < 6; i++) { pts.push(at(px, bot + 2 * 0 + (i === 5 ? -0.3 : 0.03 + noise(i, ph, a) * 0.07), pz)); g += (rand() - 0.5) * 1.1; px += Math.cos(g) * 0.55 * k; pz += Math.sin(g) * 0.55 * k; } m.tube(pts, t => R * (1.25 - t), 8, tone, 0.8); }
   const o0 = turf.pos.length / 3, R = 7, S = 26; for (let j = 0; j <= R; j++) for (let i = 0; i < S; i++) { const [x, z, nx, nz] = o(i / S), k = j / R, e = 1 - k, q = at(x * e - nx * 0.05 * e, 0, z * e - nz * 0.05 * e); turf.pos.push(q[0], top + (k < 0.01 ? -0.07 : 0.02 + fbm(q[0] * 1.3, top, q[2] * 1.3) * 0.07), q[2]); turf.col.push(0.6 + 0.35 * k, 0.12, 0.75 + 0.4 * noise(q[0], 3, q[2])); turf.uv.push(0, 0); }
   for (let j = 0; j < R; j++) for (let i = 0; i < S; i++) { const a = o0 + j * S + i, b = o0 + j * S + (i + 1) % S; turf.idx.push(a, b, b + S, a, b + S, a + S); }
-  if (climb) { // Torn off, not sawn: a worn lip, and splinters left standing in two or three places, at the corners, where nobody lands.
-    const n = Math.round(per / 0.15), H = (u: number, i: number) => { const [x, z] = o(u), c = Math.max(0, Math.min(Math.abs(x) / s.h.x, Math.abs(z) / s.h.z) - 0.6) * 3.3, w = Math.max(0, noise(Math.sign(x) * 3 + ph, 1, Math.sign(z) * 5) + 0.35), jag = noise(i * 0.7, 3 + ph, 1) * 0.5 + 0.5; return 0.02 + 0.07 * jag + c * w * (0.35 + 1.35 * jag ** 2) * big; };
+  if (climb) { // Torn off, not sawn: a worn lip where feet land, and one side still standing, ripped upward into splinters. Never front or back, for those are the ways on and off.
+    const n = Math.round(per / 0.12), side = noise(s.c.x * 0.37 + 5, 1, s.c.z * 0.31) > 0 ? 1 : -1, H = (u: number, i: number) => { const [x, z] = o(u), c = ease3(Math.max(0, (x * side / s.h.x - 0.3) / 0.7)) * (1 - 0.55 * Math.abs(z / s.h.z)), low = ease3(Math.max(0, (-x * side / s.h.x - 0.7) / 0.3)), jag = noise(i * 0.31, 3 + ph, 1) * 0.5 + 0.5, fine = noise(i * 0.9, 8 + ph, 2) * 0.5 + 0.5; return 0.02 + 0.07 * fine + (c * (0.45 + 0.8 * jag + 0.55 * fine) * (h > 6 ? 2.6 : 1) + low * 0.12 * jag) * big; };
     m.surf(n, 3, (u, v) => { const [x, z, nx, nz] = o(u), up = v > 0.3 && v < 0.7, e = v < 0.3 ? 0.0 : v < 0.5 ? -0.05 : v < 0.7 ? -0.1 : -0.22; return at(x + nx * e, top + (up ? H(u, Math.round(u * n)) : -0.15), z + nz * e); }, (_u, v) => [v < 0.5 ? tone : 0x7d6a55, 0.75], true, (u, v) => [u * wrap, (top + v * 0.8) / TILE]);
   }
 }

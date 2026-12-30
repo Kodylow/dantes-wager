@@ -702,5 +702,21 @@
     "source": "https://ambientcg.com/a/Moss002",
     "licence": "CC0-1.0",
     "changed": "Cut down, packed and joined into the wood's kit by tools/places/wood.py."
+  },
+  {
+    "file": "places/wood/beatrice.glb",
+    "title": "Woman in a long veil",
+    "author": "Inferno",
+    "source": "tools/assets/grown.py",
+    "licence": "ours",
+    "changed": "Drawn from our own words with FLUX.2 klein 4B (Apache-2.0), made into a figure with TRELLIS.2 (MIT), then closed and thinned by our own code."
+  },
+  {
+    "file": "places/styx/fallen.glb",
+    "title": "Three of the fallen, for the gate of Dis",
+    "author": "Inferno",
+    "source": "tools/assets/grown.py",
+    "licence": "ours",
+    "changed": "Two drawn from our own words with Z-Image-Turbo and the crouching one with FLUX.2 klein 4B (both Apache-2.0), made into figures with TRELLIS.2 (MIT), then thinned and given the grey of ash by our own code."
   }
 ]

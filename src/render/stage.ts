@@ -12,6 +12,7 @@ import { positionWorld } from 'three/tsl';
 import { Place, UNSEEN } from './arena/place.ts';
 import { ground } from './ground/index.ts';
 import { aimGobo, driftGobo, throughGobo } from './stage/gobo.ts';
+import { shineFrom } from './stage/key.ts';
 
 // ---- noise for shaping ----
 const h3 = (x: number, y: number, z: number) => { let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1274126177) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
@@ -215,12 +216,8 @@ export class Stage {
     l.props.forEach((p, i) => { const f = PROPS[p.kind]; if (!f) { console.warn('unknown prop', p.kind); return; } const o: Object3D = f(rng(i * 7919 + 13)); o.position.set(p.p.x, p.p.y, p.p.z); o.rotation.y = p.yaw ?? 0; o.scale.setScalar(p.s ?? 1); g.add(o); lighten(o, p.kind); o.traverse(q => { if (q.userData.tick) this.ticks.push(q.userData.tick); if (q.userData.ready) { this.awaited++; void (q.userData.ready as Promise<unknown>).catch(e => console.error('set dressing could not be loaded', p.kind, e)).then(() => { this.awaited--; }); } }); });
     this.scene.add(g);
   }
-  private dir = new Vector3(); private right = new Vector3(); private upv = new Vector3(); private at = new Vector3();
   update(p: { x: number; y: number; z: number }, l: Level, time: number, dt: number, sim: Sim, scene: OnScreen | null = null) {
-    const k = l.mood.keyDir, d = this.dir.set(k.x, k.y, k.z).normalize(), r = this.right.set(Math.abs(d.y) > 0.99 ? 1 : 0, Math.abs(d.y) > 0.99 ? 0 : 1, 0).cross(d).normalize(), u = this.upv.crossVectors(d, r), a = this.at.set(p.x, p.y, p.z), tx = 72 / 3072;
-    // Move the shadow frustum in whole texels so edges do not crawl as the player runs.
-    const x = a.dot(r), y = a.dot(u); a.addScaledVector(r, Math.round(x / tx) * tx - x).addScaledVector(u, Math.round(y / tx) * tx - y);
-    driftGobo(time); this.sun.target.position.copy(a); this.sun.position.copy(a).addScaledVector(d, 110); for (const t of this.ticks) t(time, dt, sim, scene); this.place?.update(time, this.renderer); this.kindle(p);
+    driftGobo(time); shineFrom(this.sun, l.mood.keyDir, p); for (const t of this.ticks) t(time, dt, sim, scene); this.place?.update(time, this.renderer); this.kindle(p);
   }
   private light(n: number) { for (let i = 0; i < n; i++) { const l = new PointLight(0xffffff, 0, 20, 2); this.lamps.push(l); this.scene.add(l); } }
   private kindle(p: { x: number; y: number; z: number }) {

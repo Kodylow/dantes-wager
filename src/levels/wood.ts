@@ -29,9 +29,9 @@ k.put('ground', 0, 0, -70.4, 64, 29.2, 5);                             // z -55.
 k.thicket(31.5, 0, -28, 3, 113, 12); k.thicket(-31.5, 0, -40.5, 3, 89, 12); k.thicket(-31.5, 0, 25.5, 3, 5, 12);
 k.thicket(-19, 0, 28.5, 26, 3, 12); k.thicket(19, 0, 28.5, 26, 3, 12);
 k.go('run', 0, 0, 6);
-k.root(0, 0, -2, 14); k.go('run', 0, 0, -6);                           // vault
+k.go('run', 0, 0, -6);                                                  // the clearing: open floor, for a fight stands here
 k.put('log', 2, 1.9, -13, 18, 2.8, 2.5, { yaw: 0.12 }); k.go('run', 1, 1.9, -13); k.go('run', 0, 0, -21);
-k.go('run', 0, 0, -32); k.go('run', 0, 0, -38);                        // over the cut
+k.go('run', 0, 0, -32); k.root(0, 0, -34.6, 14); k.go('run', 0, 0, -38);  // over the cut, and a root to vault
 k.put('stump', 0.5, 0.6, -43.4, 2.6, 2.6, 3.4); k.go('run', 0.5, 0.6, -43.4);
 k.put('stump', 2.5, 1.2, -47.8, 2.4, 2.4, 4); k.go('run', 2.5, 1.2, -47.8);
 // The last of it is 6.8 m: a leap alone falls short, a dash in the air is over. The water below costs a climb and nothing else.
@@ -44,6 +44,8 @@ k.tree(0, 0, 9.1, -78, 3.6); k.go('run', 0, 9.1, -78);
 k.tree(-5, -2, 8.4, -85, 4.4); k.go('run', -5, 8.4, -85); k.go('leap', -6, -2, -100, 1.6);
 // Giants off the line: cover, scale, and other ways up.
 for (const [x, z, w] of [[-13, 8, 3.6], [15, 2, 4], [-19, -9, 4.4], [20, -17, 3.4], [-15, -35, 3.2], [13, -36, 3.8], [-22, -61, 4], [14, -59, 3.4], [-15, -78, 3.6], [22, -76, 4.2]]) k.giant(x, 0, z, w);
+k.twisted(-10.5, 0, -20.5); k.twisted(18, 0, -4.5, 0.8); k.snag(13.6, 0, -11.5); k.snag(-15.5, 0, 0.5, 0.8);
+for (const [x, z, s] of [[-9.6, -12.2, 1.1], [12.2, 9.8, 0.9], [-11.8, 11.8, 0.7], [15.2, -8.4, 0.6]]) k.boulder(x, 0, z, s);
 k.tree(-9, 0, 7, -57.5, 3.2); k.tree(11, 0, 8.6, -80, 3.4);
 umbra('a0', 'z', 9, 0, -80, 1.6, { patrol: [at(-10, 0, -81), at(16, 0, -80)] });   // can be taken from above; the route never needs it
 
@@ -256,6 +258,7 @@ say('h-short', 0, -4.9, -52.6, 60, 6, 'Short. No harm: climb out. In the air, {d
 say('h-climb', 0, 0, -57, 60, 5, 'The thorns shut the way. Run at the great tree to climb it.');
 say('h-dive', -5, 8.4, -85, 6, 6, 'Jump here to dive into the leaves far below.');
 cp('cp-canopy', 0, 9, -62.5, 5, 5);
+triggers.push({ id: 'hill', zone: zone(-5, 0, -99, 40, 8, 12), actions: [{ do: 'cutscene', id: 'wood.hill' }] });
 cp('cp-1', -5, -2, -102, 26, 12, undefined, [{ do: 'hint', text: 'Something lean has your scent. Strike with {attack}. Turn its leap with {parry}, or jump it.' }]);
 cp('cp-shelf', 0, 6, -184, 34, 5, undefined, [{ do: 'hint', text: 'A shade turns your cuts from in front. Parry as its blade falls, then answer.' }]);
 triggers.push({ id: 'leopard', zone: zone(0, 14.5, -202, 34, 4, 8), actions: [{ do: 'cutscene', id: 'wood.leopard' }] });
@@ -294,10 +297,13 @@ triggers.push({ id: 'ahead-after', after: 'wood.ahead', actions: [{ do: 'checkpo
 triggers.push({ id: 'hang-back', after: 'wolf-ahead', actions: [{ do: 'switch', id: 'wolf-up', on: true }] });
 triggers.push({ id: 'again', after: 'ahead-after', zone: zone(-77, 27, -259, 9, 5, 12), actions: [{ do: 'switch', id: 'wolf-ahead', on: false }, { do: 'switch', id: 'wolf-up', on: false }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'switch', id: 'wolf-again', on: true }, { do: 'strikes', id: 'fall', on: true }, { do: 'objective', text: 'Run' }] }); cp('cp-f5', -58, 6, -58, 12, 6, 'wood.wolf');
 triggers.push({ id: 'virgil', zone: zone(-10, 1.5, 13, 34, 4, 26), after: 'wood.wolf', actions: [{ do: 'switch', id: 'wolf-again', on: false }, { do: 'strikes', id: 'fall', on: false }, { do: 'cutscene', id: 'wood.virgil' }] });
-triggers.push({ id: 'virgil-after', after: 'wood.virgil', actions: [{ do: 'switch', id: 'gate-mouth', on: false }, { do: 'verb', verb: 'sprint', on: false }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Follow him' }] });
-triggers.push({ id: 'refuse', zone: zone(0, -3, 66, 14, 8, 8), after: 'wood.virgil', actions: [{ do: 'cutscene', id: 'wood.refusal' }] });
-for (const a of ['afraid', 'unworthy']) triggers.push({ id: `answer-${a}`, after: 'wood.refusal', chose: { scene: 'wood.refusal', option: a }, actions: [{ do: 'cutscene', id: `wood.answer-${a}` }] });
-triggers.push({ id: 'answer', after: 'wood.refusal', actions: [{ do: 'cutscene', id: 'wood.answer' }] });
+triggers.push({ id: 'road', after: 'wood.virgil', actions: [{ do: 'cutscene', id: 'wood.road' }] });
+triggers.push({ id: 'virgil-after', after: 'wood.road', actions: [{ do: 'switch', id: 'gate-mouth', on: false }, { do: 'verb', verb: 'sprint', on: false }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Follow him' }] });
+triggers.push({ id: 'refuse', zone: zone(0, -3, 66, 14, 8, 8), after: 'wood.road', actions: [{ do: 'cutscene', id: 'wood.refusal' }] });
+for (const a of ['afraid', 'unworthy', 'sent']) triggers.push({ id: `answer-${a}`, after: 'wood.refusal', chose: { scene: 'wood.refusal', option: a }, actions: [{ do: 'cutscene', id: `wood.answer-${a}` }] });
+triggers.push({ id: 'errand', after: 'wood.refusal', actions: [{ do: 'cutscene', id: 'wood.errand' }] });
+triggers.push({ id: 'ladies', after: 'wood.errand', actions: [{ do: 'cutscene', id: 'wood.ladies' }] });
+triggers.push({ id: 'answer', after: 'wood.ladies', actions: [{ do: 'cutscene', id: 'wood.answer' }] });
 say('h-trust', 0, -5.4, 77, 12, 4, 'Step where he steps.');
 triggers.push({ id: 'answer-after', after: 'wood.answer', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Enter on the deep and savage way' }] });
 triggers.push({ id: 'exit', zone: zone(0, -7.5, 109, 12, 4, 10), after: 'wood.answer', interact: 'Go down', actions: [{ do: 'verb', verb: 'sprint', on: true }, { do: 'next', level: 'gate' }] });
@@ -307,7 +313,7 @@ k.prop('wood.world', 0, 0, 0);
 export const WOOD = { lane: LANE, lions: [...LION, 'lion'], gates: ['gate-hill', 'gate-mouth', 'wall-1', 'wall-2', 'wall-3', 'light-stair', 'light-king', 'light-breath'], crowns: [['light-stair', 91, 16, -267], ['light-king', 62.2, 15.4, -271.4], ['light-breath', 111, 16, -236]] as [string, number, number, number][], forms: k.forms, falls: k.falls, ramps: k.ramps, route: k.route.map(q => q.p) };
 export default level(k, {
   id: 'wood', title: 'The Dark Wood', canto: 'Cantos I–II', spawn: at(0, 0, 14), yaw: 0, killY: -14, enemies, triggers,
-  mood: { sky: 0x0b1218, fog: 0x1c2a30, fogDensity: 0.013, key: 0xcfdde8, keyDir: at(-0.34, 0.6, -0.72), ambient: 0x747d7c, accent: 0x63503c, weather: 'none' },
+  mood: { sky: 0x0b1218, fog: 0x1c2a30, fogDensity: 0.006, mist: 0.3, key: 0xcfdde8, keyDir: at(-0.34, 0.6, -0.72), ambient: 0x747d7c, accent: 0x63503c, weather: 'none' },
   leaps: [{ zone: zone(-5, 9.4, -85, 4.8, 3, 4.8), to: at(-6, -2, -100) }, { zone: zone(49.5, 13.2, -204, 5.4, 3, 6.4), to: at(63, -8, -207) },
     { zone: zone(85.6, 16, -264.6, 2.2, 3, 7), to: at(77, -8, -262) }, { zone: zone(60.6, 15.2, -272.8, 2.8, 3, 6), to: at(60, -8, -256) }, { zone: zone(109, 16, -238.8, 7, 3, 1.8), to: at(97, -8, -246) },
     { zone: zone(99.5, 41, -267.7, 4.4, 3, 1.2), to: at(92, -8, -277) }],

@@ -5,9 +5,11 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Level } from '../../sim/types.ts';
 import { fetchPlace } from '../arena/place.ts';
 import { fetchKing } from '../guardians/nimrod/body-rig.ts';
+import { fetchPieces } from '../props/pieces.ts';
 import { loadScans } from '../skins/scans.ts';
 import { loadMud } from '../elements/mud.ts';
 import { Springs } from './springs.ts';
+import { setChain } from '../arsenal/led.ts';
 import { open as openBook, Search, type Pages } from '../body/moves.ts';
 
 /** Everything under public/assets, loaded before a level starts and handed out at once after that. How it is made: tools/assets/README.md. */
@@ -40,9 +42,9 @@ const GUIDED = new Set(['wood', 'gate', 'limbo', 'lust', 'gluttony', 'avarice', 
 const MOVES: Partial<Record<CreatureId, string | string[]>> = { shade: ['shade', 'damned'], 'shade-far': ['shade', 'damned'], 'shade-mid': ['shade', 'damned'], 'shade-dot': ['shade', 'damned'], fiend: 'umbra', 'fiend-far': 'umbra', horned: 'umbra', boar: 'umbra', dog: 'umbra', burnt: 'umbra', archer: 'umbra', carried: 'umbra', 'clasped-a': 'umbra', 'clasped-b': 'umbra', hurler: 'brute', scourger: 'umbra', virgil: [], homer: [], horace: [], ovid: [], lucan: [], throng: [], charon: [], farinata: [], ciacco: [], phlegyas: [], lovers: [], cavalcante: [], bertran: [], 'bertran-head': [], wings: [], robed: [], penitent: ['damned'], 'cherub-faces': [], cherub: 'umbra' }, movesOf = (ids: CreatureId[]) => [...new Set(ids.flatMap(i => MOVES[i] ?? i))], armsOf = (ids: CreatureId[]) => ids.some(i => i.startsWith('fiend') || i === 'scourger' || (DEVILS as readonly string[]).includes(i)) ? ['cleaver'] : [];
 /** The damned are not all one man. */
 export const UMBRAS: BodyId[] = ['umbra', 'umbra-skull', 'umbra-hood'];
-/** Dante's suits of armour. Each is one body on the same bones, so every move, weapon and scene fits all of them, and only the one he wears is fetched. `pilgrim` is the man in the red robe he sets out as. */
-export const SUITS = ['pilgrim'] as const; export type SuitId = typeof SUITS[number];
-let suit: SuitId = SUITS.find(s => typeof location !== 'undefined' && new URLSearchParams(location.search).get('suit') === s) ?? 'pilgrim';
+/** Dante's suits of armour. Each is one body on the same bones, so every move, weapon and scene fits all of them, and only the one he wears is fetched. `hawk` is Dante the Warrior, whose face Kody chose; `pilgrim` is the first body, in a red robe. */
+export const SUITS = ['hawk', 'pilgrim'] as const; export type SuitId = typeof SUITS[number];
+let suit: SuitId = SUITS.find(s => typeof location !== 'undefined' && new URLSearchParams(location.search).get('suit') === s) ?? 'hawk';
 /** What Dante wears. */ export const wearing = () => suit;
 /** Puts a suit on him. Bodies already standing keep what they had: call it before a level is built, or build him anew when it resolves. */
 export async function wear(id: SuitId): Promise<void> { suit = id; fitted.forEach((_, k) => { if (k.startsWith('hero|')) fitted.delete(k); }); await once(fileOf('hero'), () => load(fileOf('hero'))); }
@@ -62,24 +64,25 @@ export interface Rig {
 }
 const at = (p: string) => new URL(`assets/${p}`, new URL(import.meta.env.BASE_URL, document.baseURI)).href;
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), got = new Map<string, { scene: Group; animations: AnimationClip[] }>(), clips = new Map<string, AnimationClip>(), marks = new Map<string, Marks>(), fitted = new Map<string, AnimationClip>();
-const BODIES: Record<BodyId, WeaponId> = { hero: 'sword', umbra: 'corpse-sword', 'umbra-skull': 'corpse-sword', 'umbra-hood': 'corpse-sword', brute: 'axe' }, SETS = ['hero', 'combo', 'umbra', 'brute', 'finish'];
+const BODIES: Record<BodyId, WeaponId> = { hero: 'sword', umbra: 'corpse-sword', 'umbra-skull': 'corpse-sword', 'umbra-hood': 'corpse-sword', brute: 'axe' }, SETS = ['hero', 'combo', 'sword', 'chain', 'umbra', 'brute', 'finish'];
 
 const load = async (p: string) => { const g = await loader.loadAsync(at(p)); g.scene.traverse(o => { if (o.name.startsWith('stub')) o.visible = false; if (o instanceof Mesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } }); got.set(p, { scene: g.scene as Group, animations: g.animations }); };
 /** Runs behind the loading screen, so that whatever builds a level can ask for what it needs without waiting. Safe to call again: it only waits.
  *  Resolves even when a file is missing and says so in the console: ask `ready` before you rely on a body, and leave the code-made one standing. */
 export async function prepare(level?: Level, progress: (share: number) => void = () => {}): Promise<void> {
-  const jobs = [(k: (share: number) => void) => bodies(level, k), loadScans, loadMud, ...(level?.place === 'arena' ? [fetchPlace] : []), ...(level?.guardians?.some(g => g.kind === 'nimrod') ? [fetchKing] : [])], done = jobs.map(() => 0);
+  const jobs = [(k: (share: number) => void) => bodies(level, k), loadScans, loadMud, (k: (share: number) => void) => fetchPieces(level?.id, k), ...(level?.place === 'arena' ? [fetchPlace] : []), ...(level?.guardians?.some(g => g.kind === 'nimrod') ? [fetchKing] : [])], done = jobs.map(() => 0);
   await Promise.all(jobs.map((job, i) => job(k => { done[i] = k; progress(done.reduce((a, b) => a + b) / jobs.length); }))); progress(1);
 }
 /** How Dante gets about: one book of movement, opened once for his height. */
 let pages: { json: Pages; bin: ArrayBuffer } | null = null, finder: Search | null = null;
 const fetchMoves = async () => { const [json, bin] = await Promise.all([fetch(at('anim/move.json')).then(r => r.json() as Promise<Pages>), fetch(at('anim/move.bin')).then(r => r.arrayBuffer())]); pages = { json, bin }; };
 export const search = (tall: number): Search | null => finder ??= pages && new Search(openBook(pages.json, pages.bin, tall));
+const fetchChain = async () => { const [json, bin] = await Promise.all([fetch(at('anim/chain-lines.json')).then(r => r.json()), fetch(at('anim/chain.bin')).then(r => r.arrayBuffer())]); setChain(json, bin); };
 const under = new Map<string, Promise<void>>();
 /** One file, fetched once however many ask. */
 const once = (p: string, how: () => Promise<unknown>): Promise<void> => { let w = under.get(p); if (!w) under.set(p, w = how().then(() => {}, e => { console.warn('asset', p, e); })); return w; };
 async function clipSet(s: string): Promise<void> { const [, m] = await Promise.all([load(`anim/${s}.glb`), fetch(at(`anim/${s}.json`)).then(r => r.json() as Promise<Record<string, Marks>>)]); for (const c of got.get(`anim/${s}.glb`)!.animations) clips.set(c.name, c); for (const [k, v] of Object.entries(m)) marks.set(k, v); }
-const work = (ids: string[], weapons: string[], sets: string[]) => [...ids.map(b => once(fileOf(b), () => load(fileOf(b)))), ...weapons.map(w => once(`weapon/${w}.glb`, () => load(`weapon/${w}.glb`))), ...sets.map(x => once(`anim/${x}`, () => clipSet(x))), ...(sets.includes('hero') ? [once('anim/move', fetchMoves)] : [])];
+const work = (ids: string[], weapons: string[], sets: string[]) => [...ids.map(b => once(fileOf(b), () => load(fileOf(b)))), ...weapons.map(w => once(`weapon/${w}.glb`, () => load(`weapon/${w}.glb`))), ...sets.map(x => once(`anim/${x}`, () => clipSet(x))), ...(sets.includes('hero') ? [once('anim/move', fetchMoves)] : []), ...(sets.includes('chain') ? [once('anim/chain.bin', fetchChain)] : [])];
 /** Fetches creatures and their clips outside a level's loading screen: for a test page, or a scene that comes late. */
 export const bring = async (ids: CreatureId[]): Promise<void> => { await Promise.all(work(ids, armsOf(ids), movesOf(ids))); };
 async function bodies(level: Level | undefined, progress: (share: number) => void): Promise<void> {

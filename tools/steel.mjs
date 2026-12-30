@@ -1,0 +1,32 @@
+/** node tools/steel.mjs [ids|all] [--level arena] [--port 5533] [--log]
+ *  Whether the steel is where the body opens. For every beat of a long finisher that cuts something off, or runs somebody through: how near the edge came to the middle of that limb, neck or waist, when it went across it, and where along the blade. Draws nothing.
+ *  A cut is good when the edge has been inside the limb close to the moment it comes apart, and is then still in the wound or no more than 12 cm out of it: at 13 m/s a cut that opens a twentieth of a second late opens behind the blade. A thrust is good when the blade is inside the body. */
+import { openGame } from './lab/page.mjs'; import { setUp } from './lab/verdict.mjs';
+const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; };
+const { page, load, close } = await openGame({ port: +opt('port', 5533), width: 320 }); let bad = 0;
+await load(opt('level', 'arena')); const rows = await page.evaluate(async () => { const { EXECUTIONS } = await import('/src/sim/combat/executions.ts'); return Object.entries(EXECUTIONS).map(([id, x]) => ({ id, on: x.on, element: (x.when ?? []).find(w => ['fire', 'ice', 'earth', 'water', 'wind'].includes(w)), beats: x.beats.filter(b => (b.lost?.length || b.lost2?.length) && !['tear', 'burst', 'slam', 'fall'].includes(b.kind) || ['pierce', 'stab'].includes(b.kind)) })); });
+const ids = a[0] && !a[0].startsWith('--') && a[0] !== 'all' ? a[0].split(',') : rows.map(r => r.id);
+for (const r of rows.filter(r => ids.includes(r.id) && r.beats.length)) {
+  await load(opt('level', 'arena')); let out; try {
+    await page.evaluate(setUp, [r.id, { foe: 0, spot: opt('spot', ''), view: '', light: 0, calm: false, crowd: false, smooth: false }]);
+    out = await page.evaluate(async beats => {
+      const g = window.__g, s = g.sim, V = g.rail.cam.position.constructor, Q = g.rail.cam.quaternion.constructor, one = new V(), W = { head: ['Neck1', 'Head', 0.08], armL: ['LeftArm', 'LeftForeArm', 0.07], armR: ['RightArm', 'RightForeArm', 0.07], legL: ['LeftLeg', 'LeftShin', 0.1], legR: ['RightLeg', 'RightShin', 0.1], half: ['Hips', 'Chest', 0.16] };
+      const jobs = beats.flatMap(b => b.lost?.length || b.lost2?.length ? [...(b.lost ?? []).map(l => ({ at: b.at, who: 'foe', what: l })), ...(b.lost2 ?? []).map(l => ({ at: b.at, who: 'foe2', what: l }))] : [{ at: b.at, who: b.on?.startsWith('foe2') ? 'foe2' : 'foe', what: 'thrust', bone: b.on?.split('.')[1] }]).map(j => ({ ...j, best: 9, along: 0, at0: 0, through: null, was: {} }));
+      window.__want = false; for (let i = 0; i < 40; i++) window.__tick(1 / 60); window.__go(); let ran = 0; const pos = (r, n, v) => { const o = r.getObjectByName(n); o.updateWorldMatrix(true, false); return v.setFromMatrixPosition(o.matrixWorld); };
+      for (let i = 0; i < 240 * 14 && (s.player.fin || ran < 30); i++) {
+        { const now = window.__SHOW.now ? window.__SHOW.second : 0, far = Math.min(...jobs.map(j => Math.abs(j.at - now))); window.__tick(far > 0.24 ? 1 / 60 : 1 / 240); } const N = window.__SHOW.now, t = window.__SHOW.second; if (!N || !s.player.fin) { ran++; continue; }
+        const steels = []; for (const who of ['hero', 'foe']) { const d = N.bind[who]; if (!d?.blade) continue; d.blade.updateWorldMatrix(true, false); const p = new V(), q = new Q(); d.blade.matrixWorld.decompose(p, q, one); steels.push([who, p, new V(0, 0, -1).applyQuaternion(q), d.tip * one.x]); }
+        { const d = N.bind.hero, o = d.bone('RightGrip'); o.updateWorldMatrix(true, false); const p = new V(), q = new Q(); o.matrixWorld.decompose(p, q, one); steels.push(['hand', p, new V(0, 0, -1).applyQuaternion(q), 0.9]); }
+        for (const j of jobs) { if (Math.abs(t - j.at) > 0.16) continue; const d = N.bind[j.who]; if (!d) continue; const [A, B, R] = j.what === 'thrust' ? [j.bone ?? 'Spine1', j.bone ?? 'Spine1', 0.17] : W[j.what], p = pos(d.root, A, new V()), e = pos(d.root, B, new V()), u = e.clone().sub(p); if (j.what === 'thrust') { p.y -= 0.12; u.set(0, 0.24, 0); }
+          for (const [n, h, dir, len] of steels) { // the nearest places of the blade and of the limb's middle line
+            const w = h.clone().sub(p), a_ = u.dot(u) || 1e-6, b_ = u.dot(dir), c_ = 1, d_ = u.dot(w), e_ = dir.dot(w), D = a_ * c_ - b_ * b_; let x = D > 1e-6 ? (c_ * d_ - b_ * e_) / D * 1 : 0; x = Math.min(1, Math.max(0, x)); let y = Math.min(len, Math.max(0, p.clone().addScaledVector(u, x).sub(h).dot(dir))); x = Math.min(1, Math.max(0, h.clone().addScaledVector(dir, y).sub(p).dot(u) / a_));
+            const gap = h.clone().addScaledVector(dir, y).distanceTo(p.clone().addScaledVector(u, x)), side = Math.sign(new V().crossVectors(dir, u).dot(w)), in_ = y > 0.02 && y < len - 0.01 && x > 0.001 && x < 0.999; if (n !== 'foe' || j.what !== 'thrust') { const off = Math.abs(t - j.at); if (off < (j.off ?? 9) - 1e-4) { j.off = off; j.then = gap; } else if (off < j.off + 1e-4) j.then = Math.min(j.then, gap); } if (gap < j.best && (n !== 'hand' || gap < j.best - 0.05)) { j.best = gap; j.along = y / len; j.at0 = t; j.by = n; j.r = R; }
+            (j.trace ??= []).push(`${t.toFixed(3)} ${n} gap ${gap.toFixed(2)} along ${(y / len).toFixed(2)} limb ${x.toFixed(2)} side ${side}`); const o = j.was[n]; if (o && o.in_ && in_ && o.side !== side && (j.through === null || Math.abs(t - j.at) < Math.abs(j.through - j.at))) { j.through = t; j.thru = n; } j.was[n] = { side, in_ };
+          } }
+      }
+      return jobs.map(({ was, ...j }) => j);
+    }, r.beats);
+  } catch (e) { console.log(r.id, 'could not be measured:', String(e).slice(0, 160)); continue; }
+  for (const j of out) { const gap = Math.round((j.best - (j.r ?? 0)) * 100), then = Math.round((j.then - (j.r ?? 0)) * 100), ok = j.what === 'thrust' ? gap <= 0 : gap <= 0 && then <= 12; if (!ok) bad++; if (a.includes('--log')) console.log(j.trace.filter(x => !x.includes('foe gap')).join('\n')); console.log(`${ok ? 'good' : 'BAD '} ${r.id} ${j.at}s ${j.who}.${j.what}${j.bone ? ' ' + j.bone : ''}: ${j.through === null ? 'never across it' : `across it at ${j.through.toFixed(2)} (${j.thru})`}, nearest ${gap <= 0 ? 'inside' : gap + ' cm off'} at ${j.at0.toFixed(2)}, ${Math.round(j.along * 100)}% along the ${j.by}; as it opens the edge is ${then <= 0 ? 'in it' : then + ' cm out of it'}`); }
+}
+console.log(bad ? `${bad} miss` : 'all good'); await close(); process.exit(bad ? 1 : 0);

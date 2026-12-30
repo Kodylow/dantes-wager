@@ -1,7 +1,7 @@
 {
  "sources": [
   {
-   "title": "Motion generated with NVIDIA Kimodo (SOMA-RP v1.2) along blade paths drawn in tools/assets/strokes.py",
+   "title": "Motion generated with NVIDIA Kimodo (SOMA-RP v1.2) along blade paths drawn in tools/assets/strokes.py and between whole poses drawn in tools/blender/chain.py and tools/blender/sword.py, where the chain is simulated in our own code",
    "author": "Inferno, with NVIDIA Kimodo",
    "url": "https://github.com/nv-tlabs/kimodo",
    "licence": "ours"

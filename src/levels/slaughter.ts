@@ -21,6 +21,7 @@ const P = Math.PI, T = (kind: PropKind, x: number, z: number, yaw = 0, size = 1)
   T('cart', 7.4, -1.8, 0.7), T('cart', -4.6, 9.6, -0.35), T('barricade', -6.4, -0.6, 1.2), T('barricade', 4.9, 8.6, 0.4),
   T('slab', 4.6, -4.4, 0.5), T('slab', -9.8, 4.2, 1.1), T('urn', -3.9, -6.6), T('urn', 4.1, -6.7, 1), T('urn', 8.6, 7.6, 2),
   T('stake', 9.3, 0.6), T('stake', 9.7, 1.3, 1),
+  T('pier', -4.2, -3.6, 0.15), T('pier', 5.4, -1.2, -0.2), T('pier', -5.6, 5.4, 0.5), T('pier', 4.4, 5.6, -0.35),
 ];
 const z1 = { x: 0, z: 1 }, x1 = { x: 1, z: 0 };
 export default level(k, {
