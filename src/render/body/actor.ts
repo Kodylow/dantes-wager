@@ -32,6 +32,7 @@ import type { Side } from '../../sim/combat/moves.ts';
 import type { Gait, Walker } from './gait.ts';
 import type { Trip } from './mover.ts';
 import { Wait } from './wait.ts';
+import { FALLEN, type Doll } from './doll.ts';
 
 /** Everything that makes one figure itself. Geometry is cached by `id` and shared. */
 export interface Def {
@@ -479,6 +480,7 @@ export class Actor {
     // Out of the scene or beyond sight: nothing is drawn and nothing is worked out.
     const far = away(this.root.position), show = this.root.visible && near(far, this.seen); this.inner.visible = this.seen = show; if (!show) { this.fresh = true; return; }
     this.far = far > FAR.cloth; this.skin?.coarse(far > (this.def.brute ? 6.5 : 5.5) && DUEL.bout?.foe !== e.id && !(DUEL.bout?.also === e.id)); const cast = far < FAR.shadow; if (this.casts !== cast) { this.casts = cast; if (this.skin) this.skin.cast = cast; else this.body.castShadow = cast; for (const c of this.cloth) c.mesh.castShadow = cast; }
+    if (this.doll) { if (e.state === 'dead') { this.lies(dt); return; } FALLEN.now?.drop(this.doll); this.doll = null; delete this.skin!.mesh.userData.doll; this.skin!.risen(); this.fresh = true; }
     const awake = e.state !== 'idle' && e.state !== 'dead'; if (awake && far < HERO.next.d) { HERO.next.x = e.p.x; HERO.next.z = e.p.z; HERO.next.d = far; }
     const L = this.last, brute = !!this.def.brute, bow = !!this.def.bow, o = this.o, base = brute ? BRU : bow ? BOW : UMB, rest = brute ? HEFT : PROWL, st = e.state, hung = st === 'held' && DUEL.bout?.foe !== e.id && !(DUEL.bout?.also === e.id && executionOf(DUEL.bout.id)?.second) /* the other of two in one long finisher has a part of his own */, hug = hung && e.common && !!this.skin && e.spawn.kind === 'umbra', { leap, peer } = scale(e), wind = !!e.wing?.up && st !== 'dead', up = !!leap || wind || st === 'launch' || st === 'fall' || hung && !hug || st === 'dead' && e.hurled === 2, soul = e, mercy = e.mercy ?? 0; if (leap?.up) this.climbs(leap); else if (!hung) this.hang(false, dt); if (st === 'kneel' && mercy > this.named) DUEL.plea = { x: e.p.x, z: e.p.z, k: mercy, news: 6 }; this.named = mercy; if (!up) this.high = e.p.y;
     const { dx, dz } = this.begin(dt, up || st === 'down' ? 'air' : 'foe'), now = this.fresh, had = this.cue, cue = this.cue = this.foe.read(e, dt, DUEL.bout); this.deep = false; this.shiver = !!cue?.struck || e.still > 0 && this.foe.since < 0.03; this.clock(dt, e.still > 0); if (now) this.high = e.p.y; if (this.foe.hit && this.skin) this.skin.flash = 1;
@@ -527,6 +529,13 @@ export class Actor {
     if (wind && !e.act) this.look.edge += (0.55 - this.look.edge) * f;
     if (brute && this.skin) o[P.two] = !cue || e.act ? 1 : 0;
     this.finish(dt, leap || wind ? -1e6 : up ? this.high : this.w.y, grounded); if (hug) this.clasp(dt); else if (hung) this.hang(true, dt); this.hp = e.hp; L.st = st; L.t = e.t;
+    // Struck dead by an ordinary blow, and off the steel: from here on his own weight has him. A finisher shows its own end.
+    if (st === 'dead' && !brute && !e.spared && e.still <= 0 && this.skin && cue && LIMP.test(cue.id) && FALLEN.now?.ready) { const S = this.skin, b = S.bones(); this.doll = FALLEN.now.fall(e, b.names, b.parents, b.at); if (this.doll) S.mesh.userData.doll = this.doll; }
+  }
+  private doll: Doll | null = null;
+  /** The dead: his fire goes out, and he is wherever he has fallen to. */
+  private lies(dt: number) {
+    const S = this.skin!, d = this.doll!, D = FALLEN.now, k = Math.exp(-dt * 5), l = this.look; l.glow.multiplyScalar(k); l.heat *= k; l.edge *= k; l.low = d.age > 0.9; if (S.flash > 0) S.flash = Math.max(0, S.flash - dt * 9); if (D) S.letGo((i, o) => D.bone(d, i, null, o), dt, NOWIND, this.w.y);
   }
 
   /** What he looks at, and where he puts his left hand. */
@@ -549,5 +558,6 @@ export class Actor {
     this.finish(dt, this.w.y, ground); L.st = p;
   }
 }
+/** Deaths that are only a fall. */ const LIMP = /\/death\/(front|back|left|right|thrown|air)|^die\//;
 const r3 = (x: number) => Math.sin(Math.PI * (x % 1));
 const TMP = new Color();
