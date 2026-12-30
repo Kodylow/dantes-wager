@@ -1,7 +1,7 @@
 import type { Cast, Pose, Scene } from './types.ts';
 import type { V3 } from '../sim/types.ts';
 import { v } from '../sim/math.ts';
-import { brow, looks, over } from './frame.ts';
+import { brow, face, looks, over, toward as bearing } from './frame.ts';
 import { cavalcante, finger } from './heresy/talk.ts';
 
 /** Yaw that turns a figure at (x, z) toward (tx, tz). */
@@ -99,12 +99,15 @@ const order: Scene = {
   id: 'heresy.order', canto: 'Canto XI',
   teach: { point: 'Hell is ordered by what sin does to a person. Fraud lies below force because it turns reason, the thing that makes us human, against the love that binds us.', source: 'Inferno 11.16–66' },
   shots: [
-    { dur: 6, from: v(-232, 2.8, -276.4), to: v(-232.8, 2.7, -275.8), look: v(-235, 2.6, -271.6), fov: 40, line: { who: 'The writing on the tomb', text: 'Pope Anastasius I hold, Whom out of the right way Photinus drew.', ref: [11, 8, 9] } },
+    { dur: 5.4, from: v(-232, 2.8, -276.4), to: v(-232.8, 2.7, -275.8), look: v(-235, 2.6, -271.6), fov: 40, line: { who: 'The writing on the tomb', text: 'Pope Anastasius I hold, Whom out of the right way Photinus drew.', ref: [11, 8, 9] } },
     ...over({ who: 'Virgil', text: 'Slow it behoveth our descent to be, So that the sense be first a little used To the sad blast,', ref: [11, 10, 12] },
       { dur: 3.4, from: v(-229.8, 2.6, -277.4), to: v(-230, 2.55, -277.2), look: v(-235.2, 2, -273), fov: 36, cast: [restD, restV] },
       looks('virgil', v(-236.2, 1, -273.4), -1.4, v(-233.4, 2, -273.8), 34, 3.4, FIRE)),
-    { dur: 8, from: v(-268, 3, -256), to: v(-274, 7, -254), look: v(-322, -46, -288), lookTo: v(-324, -54, -290), fov: 60, line: { who: 'Virgil', text: 'are three small circles, From grade to grade, like those which thou art leaving.', ref: [11, 17, 18] } },
-    { dur: 6, from: v(-235.4, 2.9, -278.8), to: v(-235.2, 2.85, -278.4), look: v(-234.8, 2, -273.4), fov: 32, cast: [restD, cast('virgil', -236.4, 1, -273.6, -233.4, -273.8)] , line: { who: 'Virgil', text: 'Of every malice that wins hate in Heaven, Injury is the end; and all such end Either by force or fraud afflicteth others.', ref: [11, 22, 24] } },
+    { dur: 5.8, from: v(-268, 3, -256), to: v(-274, 7, -254), look: v(-322, -46, -288), lookTo: v(-324, -54, -290), fov: 60, line: { who: 'Virgil', text: 'are three small circles, From grade to grade, like those which thou art leaving.', ref: [11, 17, 18] } },
+    ...over({ who: 'Virgil', text: 'Of every malice that wins hate in Heaven, Injury is the end; and all such end Either by force or fraud afflicteth others.', ref: [11, 22, 24] },
+      { dur: 4.2, from: v(-235.4, 2.9, -278.8), to: v(-235.2, 2.85, -278.4), look: v(-234.8, 2, -273.4), fov: 32, cast: [restD, cast('virgil', -236.4, 1, -273.6, -233.4, -273.8)] },
+      looks('virgil', v(-236.4, 1, -273.6), -1.5, v(-233.4, 2, -273.8), 32, 4, FIRE),
+      { ...looks('dante', v(-233.4, 1, -273.8), restD.yaw, brow(v(-236.4, 1, -273.6)), -30, 3.6, { ...FIRE, power: 2, low: 'sit' }), ...face(v(-233.4, 1.7, -273.8), bearing(restD.p, v(-236.4, 1, -273.6)) - 30, { h: 0.33, fov: 19 }) }),
     ...over({ who: 'Virgil', text: 'But because fraud is man’s peculiar vice, More it displeases God; and so stand lowest The fraudulent, and greater dole assails them.', ref: [11, 25, 27] },
       { dur: 4, from: v(-232, 2.5, -276.2), to: v(-232.2, 2.45, -276), look: v(-237, 2.4, -272.6), fov: 32, cast: [restD, cast('virgil', -236.2, 1, -273.4, -233.4, -273.8, 'point')] },
       looks('virgil', v(-236.2, 1, -273.4), -1.4, v(-233.4, 2, -273.8), 30, 4.4, { ...FIRE, h: 0.36, push: 0.12 })),

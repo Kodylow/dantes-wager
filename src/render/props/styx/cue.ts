@@ -12,8 +12,8 @@ export class Cue {
   get id() { return this.now?.id ?? ''; }
   get shot() { return this.now?.shot ?? -1; }
   get u() { return this.now?.u ?? 0; }
-  /** How long the shot on screen lasts, and how many seconds of it are gone. */
-  get length() { const s = SCENES[this.id]?.shots[this.shot]; return s ? shotLength(s) : 1; }
+  /** How long the act on screen lasts, over all its pictures but those cut in while it stands still, and how many seconds of it are gone. */
+  get length() { let secs = 0, share = 0; for (const s of SCENES[this.id]?.shots.filter((x, i) => Math.floor(x.cue?.[0] ?? i) === this.shot) ?? []) { const w = s.cue ? s.cue[1] - s.cue[0] : 1; if (w > 0.01) { secs += shotLength(s); share += w; } } return share ? secs / share : 1; }
   get secs() { return this.u * this.length; }
   /** Metres from the tip of the rod that the light has run through the iron, before the gate goes. */
   get crack() { return this.id !== 'styx.opened' ? 0 : this.shot === BLAST.shot - 1 ? Math.max(0, this.secs - this.length * 0.7) * 0.9 : this.shot === BLAST.shot ? 1.2 + 15 * ease(this.secs, 0, BLAST.at) ** 1.6 : 0; }

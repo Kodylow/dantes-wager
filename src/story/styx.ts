@@ -2,7 +2,7 @@ import type { Cast, Line, Pose, Scene, Shot } from './types.ts';
 import type { V3 } from '../sim/types.ts';
 import { carried } from '../render/cine/beats.ts';
 import { MID, SEA, WEST as SHIFT } from '../levels/styx.ts';
-import { looks, over } from './frame.ts';
+import { cutIn, looks, over } from './frame.ts';
 import { refused } from './styx/refused.ts';
 
 const v = (x: number, y: number, z: number): V3 => ({ x, y, z });
@@ -155,6 +155,15 @@ const opened: Shot[] = [
   { dur: 7, from: v(-87.9, 4.6, -300.2), to: v(-88, 4.6, -300), look: v(-86.4, 4.45, -307), fov: 42, cast: [on('dante', -87.6, 3, -302.7, face(1, 0.5)), on('virgil', -90.2, 3, -305.4, face(1, -0.4))], line: say('dante', 9, 100, 101, 'Then he returned along the miry road, And spake no word to us,'), film: { hand: 0.6, soft: 0.25, focus: 'dante' } },
   { dur: 7, from: v(-87.6, 5.2, -290), to: v(-86.9, 5, -293), look: v(-84.4, 7, -320), fov: 46, cast: [on('dante', -85.4, 3, -299, NORTH, 'stand', v(-84.9, 3, -305)), on('virgil', -83.6, 3, -299.8, NORTH, 'stand', v(-83.2, 3, -305.8))], line: say('dante', 9, 104, 105, 'And we our feet directed tow’rds the city, After those holy words all confident.') },
 ];
+/** The two of them, on the bridge, while he speaks to the city: his light on their faces. */
+const BD = v(-87.6, 3, -302.7), BV = v(-90.2, 3, -305.4), HE = v(-84, 4.9, -322), GOLD = { colour: 0xffe9c0, power: 7 };
+const judged = cutIn(opened, {
+  5: { own: { dur: 5 } },
+  6: { own: { dur: 4.6 }, then: [
+    looks('dante', BD, NORTH, HE, -28, 3, { ...GOLD, h: 0.36 }),
+    { dur: 3.4, from: v(-81.4, 4, -327.4), to: v(-81.7, 4, -326.8), look: v(-84, 4.75, -322.3), fov: 30, film: { hand: 0.3, exact: true, focus: v(-84, 4.8, -322.4) } },
+    looks('virgil', BV, NORTH, HE, -30, 2.8, GOLD)] },
+});
 const WRATH = 'Ascend, "The Spiritual Harm of Wrath" (public preview): https://www.theascent.io/p/the-spiritual-harm-of-wrath';
 const HERESY = 'Ascend, "The Spiritual Harm of Heresy" (public preview): https://www.theascent.io/p/the-spiritual-harm-of-heresy';
 const scenes: Scene[] = [
@@ -167,6 +176,6 @@ const scenes: Scene[] = [
   { id: 'styx.refused', canto: '8.67–130', teach: { point: 'Reason has opened every door so far. This one is shut in its face.', source: `Inferno 8.82–130; ${HERESY}` }, shots: refused },
   { id: 'styx.furies', canto: '9.37–57', teach: { point: 'Some things are not beaten by looking harder at them. Turning away is the brave act.', source: 'Inferno 9.34–63' }, shots: down(SEA, furies, SHIFT) },
   { id: 'styx.messenger', canto: '9.58–87', teach: { point: 'He is not fighting them. Evil is a lack, as the dark is a lack of light, and no candle has to fight the dark.', source: `Inferno 9.64–88; ${HERESY}` }, shots: down(SEA, messenger, SHIFT) },
-  { id: 'styx.opened', canto: '9.89–105', teach: { point: 'Reason could not open this gate, and Virgil had tried. Grace does it with one touch, and does not stay to be thanked.', source: `Inferno 8.115–120 and 9.89–105; ${HERESY}` }, shots: down(SEA, opened, SHIFT) },
+  { id: 'styx.opened', canto: '9.89–105', teach: { point: 'Reason could not open this gate, and Virgil had tried. Grace does it with one touch, and does not stay to be thanked.', source: `Inferno 8.115–120 and 9.89–105; ${HERESY}` }, shots: down(SEA, judged, SHIFT) },
 ];
 export default scenes;
