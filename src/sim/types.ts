@@ -19,6 +19,7 @@ import type { Answer } from './arsenal/grace.ts';
 import type { SinId } from './arsenal/sins.ts';
 import type { Answer as Answered } from './combat/fight.ts';
 import type { BreedId } from './breeds/moves.ts';
+import type { Tomb } from './breeds/tomb.ts';
 import type { GuiseId } from './arsenal/guises.ts';
 import type { Passage, SentCue } from './arsenal/sent.ts';
 import type { Well } from './arsenal/take.ts';
@@ -121,7 +122,7 @@ export interface Peril { id: string; chase?: string; zone: Zone; kind: 'spring' 
 export interface Teaching { foes: string; only: string[] }
 
 export type EnemyKind = 'umbra' | 'brute' | 'archer' | 'hound' | FoeId;
-export interface EnemySpawn { /** Of the Clasped: the floors they go up to, one after the other, to mend whenever they have found each other again. Only whoever comes up after them stops it. */ nests?: V3[]; id: string; kind: EnemyKind; p: V3; yaw: number; group: string; dormant?: boolean; patrol?: V3[]; /** Who he was, if one finisher is kept for him (`named`). */ name?: string; /** Not one of the many, but he goes back with them when they do (`horde.ebb`). */ ebbs?: true; /** An umbra under the punishment of its circle. */ guise?: GuiseId; /** One of those met in this circle and nowhere else: src/sim/breeds. `pair`: the two who share it go together. */ breed?: BreedId; pair?: string; /** 'common' falls in one to three blows and comes in numbers; 'elite' has to be fought. Unset: the level's `foes`, and a brute or demon is always elite. */ rank?: Rank }
+export interface EnemySpawn { /** Of the Clasped: the floors they go up to, one after the other, to mend whenever they have found each other again. Only whoever comes up after them stops it. */ nests?: V3[]; id: string; kind: EnemyKind; p: V3; yaw: number; group: string; dormant?: boolean; patrol?: V3[]; /** Who he was, if one finisher is kept for him (`named`). */ name?: string; /** Not one of the many, but he goes back with them when they do (`horde.ebb`). */ ebbs?: true; /** An umbra under the punishment of its circle. */ guise?: GuiseId; /** One of those met in this circle and nowhere else: src/sim/breeds. `pair`: the two who share it go together. */ breed?: BreedId; pair?: string; /** Of the Entombed: whose lid is his (`Level.tombs`). */ tomb?: string; /** 'common' falls in one to three blows and comes in numbers; 'elite' has to be fought. Unset: the level's `foes`, and a brute or demon is always elite. */ rank?: Rank }
 export type Rank = 'common' | 'elite';
 /** What a killing blow took off a body. 'half': cut through at the waist. */
 export type Lost = 'head' | 'armL' | 'armR' | 'legL' | 'legR' | 'half';
@@ -173,6 +174,7 @@ export interface Level {
   /** One lesson to each foe, in this order. */ teaches?: Teaching[];
   /** Elements that are there to be turned, and what he has been given by now. */
   wells?: Well[]; gifts?: Gifts;
+  /** Heresy's open tombs, out of which the Entombed climb until the lid is shut. */ tombs?: readonly Tomb[];
   /** Drawn from scans and baked light instead of boxes: see docs/PLACES.md. */ place?: 'arena';
 }
 
@@ -205,6 +207,14 @@ export type SimpleEvent = 'aim' | 'step' | 'jump' | 'leap' | 'dive' | 'splash' |
 export type Blow = HeroMoveId | 'arrow' | 'takedown' | 'brute' | 'finish' | 'slam' | 'ledge' | 'cast' | 'burn';
 export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent
   /** The wind and those who ride it (grappled: two of the Claws have hold of each other): up from the ground, thrown by the giant, parted, whole again, and taken by the storm. */ | { t: 'wing'; by: string; as: 'up' | 'thrown' | 'parted' | 'whole' | 'taken' | 'grappled' | /** She has him, he cuts at her, she can't hold the height, she lets him fall. */ 'dive' | 'seized' | 'cut' | 'broken' | 'driven' | 'dropped' }
+  /** The mad of the tenth ditch: one of her that was nothing goes up in dust, or its teeth go through him; she changes, and they stand up elsewhere; he has him by the neck. */ | { t: 'mad'; id: string; as: 'burst' | 'through' | 'change' | 'stand' | 'seized' }
+  /** A weight of the hoarders: he has it, sends it; Dante sends it back, goes over it, strikes stone, shakes him behind it; it meets a wall, another weight, the floor, or somebody. */ | { t: 'roll'; id: string; as: 'grab' | 'shove' | 'back' | 'over' | 'wall' | 'clash' | 'stone' | 'fall' | 'crush' | 'jolt'; speed: number }
+  /** A squanderer's purse: he throws it, it bursts, Dante sends it back, it comes home to him; a hoarder has seen the gold. */ | { t: 'purse'; id: string; as: 'throw' | 'burst' | 'back' | 'home' | 'greed' }
+  /** The Gorged: a bite, he swells, he can hold no more, he groans before it, he bursts. `had`: how many are in him. */ | { t: 'gorge'; id: string; as: 'bite' | 'swell' | 'full' | 'groan' | 'burst'; had: number; /** Whom he has just finished. */ meal?: string }
+  /** The Tearers: two have each other, one bites, they come apart, a hand meant for Dante has found one of them. */ | { t: 'tear'; id: string; as: 'grip' | 'bite' | 'apart' | 'clawed' }
+  /** The Curs: the mire stirs over one, he comes up, goes down, howls. */ | { t: 'cur'; id: string; as: 'stir' | 'rise' | 'dive' | 'howl' }
+  /** Two in one piece of ice: a blow falls on the ice, goes in between and cracks it, they part, the ice melts; they go at him; they butt each other. */ | { t: 'ram'; id: string; as: 'ice' | 'crack' | 'part' | 'ram' | 'butt' | 'melt' }
+  /** A tomb (`id`: whose, or which Far-seer): he burns away, stirs in his fire, climbs, is beaten back; the lid is pushed, falls shut, or on him; the fire throws Dante up, or is fed with somebody. foreseen: a Far-seer is no longer where the thing was sent. grope: he strikes about him, blind. */ | { t: 'tomb'; id: string; as: 'ash' | 'stir' | 'climb' | 'beaten' | 'push' | 'shut' | 'crush' | 'blast' | 'fed' | 'foreseen' }
  
   /** He asks for something, and is answered or not. A weapon is taken up. The spear closes the wound it made. A frozen body breaks. */
   | { t: 'ask'; power: PowerId; answer: Answer } | { t: 'arm'; weapon: WeaponId } /** One of the ten is called, lands, is answered in time or too soon. */ | { t: 'special'; id: SpecialId; phase: SpecialPhase; n: number } /** He has one more to choose from. `key`: where it went, or -1. */ | { t: 'given'; id: SpecialId; key: number } | { t: 'healed'; target: string; hp: number; move: string } | { t: 'shatter'; target: string }
