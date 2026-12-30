@@ -34,3 +34,6 @@ A run is "lost" after five minutes outside a fight without a new route point or 
 Pictures are drawn in software, seconds a frame on GitHub, so after `--minutes 25` the remaining cutscene shots are skipped and the report says which. Draw calls are always counted.
 
 Limits: a level the bot cannot see how to play looks broken; frame rate is not measured, because the browser here draws in software; nothing can say it is fun.
+
+## Can every scene be passed over?
+`node tools/lab/skips.mjs [level...]` plays every scene of a level in a real browser and moves it on by key, click, tap and controller: each line at a press, and the whole scene at once. It fails when a prompt is not on the screen or a scene does not give way. Run it after changing `src/ui/input.ts`, the director or a scene. About a minute for five scenes.
