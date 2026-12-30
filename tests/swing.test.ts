@@ -34,3 +34,14 @@ describe('the chain', () => {
     const a = gulf([[0, 9, -12]], { gifts: {} }); leap(a); expect(a.swing.at).toBeNull(); const b = gulf([[0, 9, 14]]); leap(b); expect(b.swing.at).toBeNull(); const c = gulf([[0, 9, -12]]); c.world.add({ id: 'wall', c: at(0, 6, -8), h: at(9, 3.4, 0.5), yaw: 0, skin: 'rock' } as never); leap(c); expect(c.swing.at).toBeNull();
   });
 });
+
+describe('the chain in a fight', () => {
+  const pit = () => { const k = new Kit(); k.slab(0, 0, -20, 40, 80, 2); k.ring(0, 7.5, -12); for (const [i, x] of [-0.8, 0, 0.8].entries()) k.enemy(`m${i}`, 'umbra', x, 0, -12, 'many', { rank: 'common' }); const s = new Sim(level(k, { id: 't', title: '', canto: '', mood: ASHEN, spawn: at(0, 0, 0), yaw: 0, killY: -60, triggers: [], gifts: { ways: ['chain'] } })); leap(s); return s; };
+  it('goes through men feet first, and they fly the way he is going', () => {
+    const s = pit(), z0 = s.enemies.map(e => e.p.z); run(s, 1, () => ({ hand: true })); expect(s.player.air.swing).not.toBeNull(); const flew = new Set<string>(); for (let i = 0; i < 70; i++) { run(s, 1, () => ({ hand: true, mz: -1 })); for (const e of s.enemies) if (e.state === 'launch') flew.add(e.id); }
+    expect(flew.size).toBeGreaterThan(1); expect(s.enemies.filter((e, i) => e.p.z < z0[i]! - 1.5).length).toBeGreaterThan(1);
+  });
+  it('lets go for a blow, and comes down on somebody', () => {
+    const s = pit(); run(s, 1, () => ({ hand: true })); for (const e of s.enemies) e.p.z = -19; let i = 0; for (; i < 60 && s.player.vel.y < 3; i++) run(s, 1, () => ({ hand: true, mz: -1 })); run(s, 1, () => ({ hand: true, mz: -1, attack: true })); expect(s.player.air.swing).toBeNull(); let hit = false; for (let k = 0; k < 120; k++) { run(s, 1, () => ({ mz: -1 })); hit ||= s.enemies.some(e => e.hp < 36 || e.state === 'dead'); } expect(hit).toBe(true); expect(s.player.state).not.toBe('dead');
+  });
+});

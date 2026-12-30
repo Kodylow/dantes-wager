@@ -1,6 +1,7 @@
 /** What a man throws up who comes down in a heap from a great height: leaves by the hundred, or snow, straw, dust. Each piece flies as such a thing flies: thrown hard, stopped at once by the air, and then down slowly, turning over and sliding from side to side, until it lies.
  *  Picture only. One mesh, one draw call, and nothing at all is drawn when nothing flies. */
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, InstancedMesh, Matrix4, MeshStandardNodeMaterial, Quaternion, Vector3 } from 'three/webgpu';
+import { positionView } from 'three/tsl';
 import type { Leap, V3 } from '../../sim/types.ts';
 export type Into = NonNullable<Leap['into']>;
 const MOST = 640, X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), a = new Vector3(), b = new Vector3(), q = new Quaternion(), q2 = new Quaternion(), M = new Matrix4(), C = new Color();
@@ -17,7 +18,7 @@ const leaf = () => { const g = new BufferGeometry(), n = 5, p: number[] = [], ix
 
 export class Leaves {
   readonly mesh: InstancedMesh; private all: Bit[] = []; private seed = 7; private owed = 0;
-  constructor() { const m = new MeshStandardNodeMaterial({ side: DoubleSide, roughness: 0.82, metalness: 0 }); this.mesh = new InstancedMesh(leaf(), m, MOST); this.mesh.instanceMatrix.setUsage(DynamicDrawUsage); this.mesh.setColorAt(0, C.set(0xffffff)); this.mesh.frustumCulled = false; this.mesh.castShadow = false; this.mesh.receiveShadow = true; this.mesh.count = 0; this.mesh.visible = false; }
+  constructor() { const m = new MeshStandardNodeMaterial({ side: DoubleSide, roughness: 0.82, metalness: 0 }); /* One that sails into the lens is a brown wall and no leaf. */ m.maskNode = positionView.z.negate().greaterThan(1.1); this.mesh = new InstancedMesh(leaf(), m, MOST); this.mesh.instanceMatrix.setUsage(DynamicDrawUsage); this.mesh.setColorAt(0, C.set(0xffffff)); this.mesh.frustumCulled = false; this.mesh.castShadow = false; this.mesh.receiveShadow = true; this.mesh.count = 0; this.mesh.visible = false; }
   private r() { this.seed = this.seed * 16807 % 2147483647; return this.seed / 2147483647; }
   private one(kind: Exclude<Into, 'water'>, x: number, y: number, z: number, vx: number, vy: number, vz: number, floor: number) {
     const K = KINDS[kind], l = K.long[0] + this.r() * (K.long[1] - K.long[0]), at = this.all.length < MOST ? this.all.length : Math.floor(this.r() * MOST), o: Bit = { x, y, z, vx, vy, vz, q: new Quaternion().setFromAxisAngle(a.set(this.r() - 0.5, this.r() - 0.5, this.r() - 0.5).normalize(), this.r() * 6.283), ax: new Vector3(this.r() - 0.5, (this.r() - 0.5) * 0.5, this.r() - 0.5).normalize(), w: 5 + this.r() * 11, p: this.r() * 6.283, f: 2.2 + this.r() * 2.4, sink: K.sink * (0.7 + this.r() * 0.6), sway: K.sway * (0.5 + this.r()), l, s: l * K.wide, age: 0, life: 5 + this.r() * 5, floor: floor + 0.01 + this.r() * 0.05, down: 0 };

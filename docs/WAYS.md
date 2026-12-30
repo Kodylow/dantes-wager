@@ -20,7 +20,7 @@ Metres are what a level may ask of a player on the critical path; a good player 
 | Lust | **The Starlings** | "It hither, thither, downward, upward, drives them" (5.43) | Rides the storm, steers in it, leaps from one wind to the next, and is flung out at its full speed | any length at 11 m/s, 16 folded; 11 m from wind to wind; flung 14 m, or 20 out of a race; dives on a man within 20 m | Takes a foe by the throat into the wind; dives out of it | has, but for seizing a foe into the wind | Cerberus |
 | Gluttony | **The Hail** | "Huge hail ... pour down amain" (6.10-12) | Falls like a stone from any height unhurt, breaks a crust, and bounds up again | down 25 m; the bound 3 m | Scatters all within 5 m | the plunge has; crust, bound and safe fall are new | Plutus |
 | Avarice | **Main Force** | "Rolling weights forward by main force of chest" (7.27) | Runs over things that roll and swing, and springs off a man or a weight, which flies the other way | 3.5 m up, 7 m on; keeps the pace of what he stood on | From head to head through a crowd | new | Argenti |
-| Styx | **The Chain** | "Your Cerberus ... still bears his chin and gullet peeled" (9.98-99) | Throws the hook to a ring: swings, lets go at the top, or is pulled straight to it | a ring within 14 m; a swing of 16 m; let go, 10 m on | Pulls a flier down, or himself to a giant | the throw has; swing and pull are new | the Furies |
+| Styx | **The Chain** | "Your Cerberus ... still bears his chin and gullet peeled" (9.98-99) | Throws the hook to a ring: swings, lets go at the top, or is pulled straight to it | a ring within 14 m; a swing of 16 m; let go, 10 m on | Goes through a crowd feet first; lets go for a blow and falls on a man; pulls a flier down | has, over the court at Dis | the Furies |
 | Heresy | **Through the Flame** | "For flames between the sepulchres were scattered" (9.118) | The dash goes through fire, and he comes out of it burning | 7 m, and again from each fire | The next blow burns; a trail of fire behind him | new | the Minotaur |
 | Violence | **Geryon's Wheel** | "Wheels and descends" (17.116) | Spreads the cloak and glides; a rising wind lifts him | 4 m across for each down; up as high as the wind goes | Drops on whoever he likes; wheels over a crowd | new | Geryon, then the Malebranche with the chain |
 | Malebolge | **The Pendent Rock** | "Supine he gave him to the pendent rock" (23.44) | Slides down banks on his back or on his feet, steers, and leaps out of it | any slope over 15 degrees at up to 14 m/s; a leap of 12 m | Cuts the legs from a line of them | new | the giants of the well |
@@ -31,12 +31,12 @@ The slide is won in flight from the Malebranche, as Virgil does it, so it is the
 
 ## How a level marks a place
 Drawn by the place and not by a sign: pale scuffs on a wall to run, a ring of the gate's iron for the chain, a dull crust that has cracked once, ash rising where the wind does.
-The fields will come with each way. Now: `streams` for the storm; the first two need nothing but a wall or a gap. `heavy` zones withhold those two where he could cheat with them. To come: `rings`, `crust`, `glide` winds as streams that go up, `slides` on any solid's slope, `ice`, `turn`.
+The fields will come with each way. Now: `streams` for the storm; the first two need nothing but a wall or a gap. `heavy` zones withhold those two where he could cheat with them. `rings` for the chain (`k.ring(x, y, z)`: 5 to 9 m over the floor, 10 to 14 m apart, never a deadly floor under the first). To come: `crust`, `glide` winds as streams that go up, `slides` on any solid's slope, `ice`, `turn`.
 
 ## Order of work
 1. Done: what a level grants and he keeps. `LEARNT` in `src/levels/descent.ts` says where, `src/sim/ways.ts` what each is called and how it is used, `sim.has(way)` asks. The Lighter Vessel comes with Charon, the Seven Walls at the top of the castle, the Starlings when the crown is won.
 2. Done: the Starlings. How his body lies in the air is `src/render/body/aloft.ts`; `node tools/ways.mjs storm` films it.
-3. The Chain, then Geryon's Wheel. These two change the most, in places and in fights.
+3. Done: the Chain (`src/sim/swing.ts`, `src/render/fx/irons.ts`, `tests/swing.test.ts`; `node tools/ways.mjs chain,rout` films it). The hand key hooks the ring that glows: held in the air he swings, let go he flies on; from the floor it draws him up and over, unless a foe, a flame or an arrow has the hand first. Next: Geryon's Wheel.
 4. The Hail, Main Force, Through the Flame, the Pendent Rock, the Glass.
 5. The Turning is made in Lucifer's fight by the boss thread; the ending of Dis then uses the same.
 
