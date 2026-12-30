@@ -1,6 +1,7 @@
 import { DoubleSide, MeshStandardMaterial, MeshStandardNodeMaterial, Vector3, Vector4, type Matrix4 } from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import { mx_noise_float as noise } from '../../../noise.ts';
+import { hornSeen, hornStuff } from './body-horn.ts';
 import { FIG } from './body-bull.ts';
 import { A } from '../../../../sim/guardians/asterion/plan.ts';
 import { thin, through } from '../thin.ts';
@@ -24,18 +25,18 @@ export const WOUND = [null, { c: [-0.559, 0.794, 0.026], r: [0.1, 0.1, 0.085], f
 const smooth = (a: number, b: number, x: N): N => smoothstep(a, b, x);
 export type Part = 'skin' | 'flesh' | 'horn';
 /** He goes through the lens now and then, being what he is. What is nearer to it than `veil` metres is let through in grain, so that the picture never closes on his hide. */
-export function dress(part: Part, src: MeshStandardMaterial, Q: Matrix4, T: Told): MeshStandardNodeMaterial {
-  const m = made(part, src, Q, T), S = (TSL as unknown as Record<string, N>), at = S.screenCoordinate.xy, grain = S.fract(S.fract(at.x.mul(0.06711056).add(at.y.mul(0.00583715))).mul(52.9829189)), far = S.positionView.z.negate(), seen = far.greaterThan((T.veil as unknown as N).mul(grain.mul(0.45).add(0.55)));
-  thin(m, seen.and(through())); return m;
+export function dress(part: Part, src: MeshStandardMaterial | null, Q: Matrix4, T: Told, stub = false): MeshStandardNodeMaterial {
+  const m = part === 'horn' ? hornStuff(T) : made(part, src!, Q, T), S = (TSL as unknown as Record<string, N>), at = S.screenCoordinate.xy, grain = S.fract(S.fract(at.x.mul(0.06711056).add(at.y.mul(0.00583715))).mul(52.9829189)), far = S.positionView.z.negate(), seen = far.greaterThan((T.veil as unknown as N).mul(grain.mul(0.45).add(0.55)));
+  /* Where the near side of an arm or a flank has been let through, its far side would be seen from within, as a red tube. That goes too. */
+  const hide = seen.and(through()); thin(m, part === 'horn' ? hornSeen(hide, far.greaterThan((T.veil as unknown as N).mul(grain.mul(0.45).add(0.95))), stub) : part === 'skin' ? hide.and((TSL.frontFacing as N).or(far.greaterThan(7).and(through(1.7)))) : hide); return m;
 }
 /** One material for one share of him. `Q`: from the mesh's packed numbers to the sculpture. All patterns live on the sculpture, so they do not swim when he moves. */
-function made(part: Part, src: MeshStandardMaterial, Q: Matrix4, T: Told): MeshStandardNodeMaterial {
-  const m = new MeshStandardNodeMaterial({ map: src.map, normalMap: src.normalMap, normalScale: src.normalScale, roughnessMap: src.roughnessMap, side: part === 'horn' ? src.side : DoubleSide }), u = T as unknown as Record<keyof Told, N>, open = uniformArray(T.open, 'vec4') as N;
+function made(part: 'skin' | 'flesh', src: MeshStandardMaterial, Q: Matrix4, T: Told): MeshStandardNodeMaterial {
+  const m = new MeshStandardNodeMaterial({ map: src.map, normalMap: src.normalMap, normalScale: src.normalScale, roughnessMap: src.roughnessMap, side: DoubleSide }), u = T as unknown as Record<keyof Told, N>, open = uniformArray(T.open, 'vec4') as N;
   const P0 = (uniform(Q) as N).mul(TSL.vec4(positionGeometry, 1)).xyz, P = varying(P0) as N, base = (texture(src.map!) as N).sample(uv()), orm = (texture(src.roughnessMap!) as N).sample(uv());
 
   // Flanks that work like bellows, a hump, a beard and a mane that arrive late.
   m.positionNode = Fn(() => {
-    if (part === 'horn') return positionLocal;
     const p = P0, ax = abs(p.x), flank = smooth(0.84, 0.95, p.y).mul(smooth(1.3, 1.12, p.y)).mul(smooth(0.42, 0.34, ax)), hump = smooth(1.15, 1.4, p.y).mul(smooth(0.1, 0.32, p.z)).mul(smooth(0.42, 0.2, ax)), beard = smooth(1.29, 1.08, p.y).mul(smooth(1.0, 1.05, p.y)).mul(smooth(-0.17, -0.24, p.z)).mul(smooth(0.16, 0.1, ax)), mane = smooth(0.17, 0.24, ax).mul(smooth(0.4, 0.33, ax)).mul(smooth(1.3, 1.38, p.y)).mul(smooth(1.56, 1.48, p.y));
     return positionLocal.add(normalLocal.mul(flank.mul(u.breath.mul(0.014).add(0.003)))).add(u.lag.mul(hump.mul(0.35).add(beard.mul(1.1)).add(mane.mul(0.4))));
   })();
@@ -58,17 +59,11 @@ function made(part: Part, src: MeshStandardMaterial, Q: Matrix4, T: Told): MeshS
     const lane = (mx_noise_float(vec3(across.mul(58), a.mul(4).add(i * 3))) as N).mul(0.5).add(0.5), reach = run.mul(lane.mul(1.25).add(0.05)); return smooth(0.42, 0.56, lane).mul(smooth(0, 0.012, reach.sub(a))).mul(smooth(-0.02, 0.01, a)).mul(smooth(wide, wide * 0.55, s.length())).mul(smooth(0.02, 0.25, o.x));
   };
   // The hump bleeds forward over both shoulders while he is on four legs, and down his back when he stands.
-  const mine = part === 'horn' ? float(0) : max(max(stream(1, WOUND[1]!.f, 0.3, 0.095), stream(3, WOUND[3]!.f, 0.75, 0.11)), max(max(stream(2, WOUND[2]!.f, 0.5, 0.2), stream(2, [0, -1, 0.05], 0.85, 0.15).mul(u.up)), max(stream(4, WOUND[4]!.f, 0.3, 0.085), stream(5, WOUND[5]!.f, 0.4, 0.14)))).toVar();
+  const mine = max(max(stream(1, WOUND[1]!.f, 0.3, 0.095), stream(3, WOUND[3]!.f, 0.75, 0.11)), max(max(stream(2, WOUND[2]!.f, 0.5, 0.2), stream(2, [0, -1, 0.05], 0.85, 0.15).mul(u.up)), max(stream(4, WOUND[4]!.f, 0.3, 0.085), stream(5, WOUND[5]!.f, 0.4, 0.14)))).toVar();
   const splat = n1.mul(0.62).add(n2.mul(0.3)).add(fine.mul(0.14)), front = smooth(0.02, -0.2, P.z).mul(0.12).add(smooth(0.42, 0.6, abs(P.x)).mul(smooth(0.95, 0.7, P.y)).mul(0.22)).add(smooth(1.5, 1.34, P.y).mul(smooth(-0.3, -0.4, P.z)).mul(0.3)), old = smooth(0, 0.09, splat.add(front).sub(float(1.04).sub(u.gore.mul(0.33)))).toVar();
   const red = mix(vec3(0.03, 0.003, 0.0025), vec3(0.075, 0.006, 0.005), n2), dry = vec3(0.03, 0.0125, 0.01);
   /** Dust in the light behind him: an edge that parts him from a dark wall, on what faces up or out. */
   const brink = (k: number): N => { const f = float(1).sub(abs(dot(TSL.normalView as N, TSL.positionViewDirection as N))), sky = (TSL.normalWorld as N).y.mul(0.5).add(0.62).clamp(0, 1); return vec3(0.115, 0.07, 0.052).mul(f.mul(f).mul(f)).mul(sky).mul(k); };
-
-  if (part === 'horn') {
-    // The horns, his teeth and tongue do not bleed; the points of the horns are red with those he has met.
-    m.maskNode = drawn(P, u.size).not(); const out = vec3(abs(P.x), P.y, P.z).sub(vec3(FIG.horn.x, FIG.horn.y, FIG.horn.z)).length(), tip = smooth(0.2, 0.36, out).mul(step(0.17, abs(P.x))), blood = smooth(0.98, 1.05, n1.mul(0.7).add(n2.mul(0.3)).add(tip.mul(0.4)).add(u.gore.mul(0.3)));
-    m.colorNode = mix(base.rgb.mul(fine.mul(0.35).add(0.8)), mix(dry, red, 0.6), blood); m.roughnessNode = mix(orm.g, float(0.3), blood.mul(0.6)); m.metalnessNode = float(0); return m;
-  }
 
   // The hide as it was grown; filthier below, and blackest over the spine, as bulls are.
   const lum = dot(base.rgb, vec3(0.3, 0.59, 0.11)), bare = smooth(0.045, 0.13, lum), low = smooth(0.42, 0.05, P.y); const tuft = smooth(0.11, 0.07, abs(P.x)).mul(smooth(1.02, 1.05, P.y)).mul(smooth(1.24, 1.17, P.y)).mul(smooth(-0.2, -0.23, P.z)).mul(smooth(0.1, 0.05, lum)), hide = mix(base.rgb, vec3(0.17, 0.095, 0.058).mul(n2.mul(0.5).add(0.7)), tuft.mul(0.75)); let c: N = hide.mul(n1.mul(0.3).add(fine.mul(0.24)).add(0.75)); c = mix(c, vec3(0.03, 0.022, 0.016).mul(n2.add(0.5)), low.mul(n2.mul(0.5).add(0.35)));
