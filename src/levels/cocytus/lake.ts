@@ -1,6 +1,6 @@
-import type { EnemyKind, EnemySpawn, Trigger, V3, Zone } from '../../sim/types.ts';
+import type { EnemyKind, EnemySpawn, Strikes, Trigger, V3, Zone } from '../../sim/types.ts';
 import { at, zone } from '../kit.ts';
-import { BRANCA, FALL, FALLS, LAKE as L, local, LOCKS, OATHS, polar, type Ring, ROLL } from './plan.ts';
+import { BRANCA, FALL, FALLS, FANGS, LAKE as L, local, LOCKS, OATHS, polar, type Ring, ROLL, yawAt } from './plan.ts';
 import { crack } from './wings.ts';
 
 type Foe = (id: string, kind: EnemyKind, p: V3, yaw: number, group: string, o?: Partial<EnemySpawn>) => void;
@@ -18,7 +18,7 @@ export function lane(k: Ring): Trigger[] {
   k.mover(s, [at(0, 0, 0), at(q.x - p.x, 0, q.z - p.z)], { id: 'roll', speed: 7, pause: 1.1, hit: { damage: 22, knock: 6 } });
   const go = (x: number, rr: number, e?: number) => { const g = local(a, x, rr); k.go('run', g.x, L, g.z, e); /* the block may sweep him on into the next niche: then he goes round the wall and not at it */ k.route.at(-1)!.past = true; };
   go(15.6, 105.3); for (const x of [8.9, 1.1, -6.7]) { go(x, 105.3, 1.2); go(x, 108.8, 1.1); } go(-15.4, 105.3, 1.2); go(-18, 104);
-  return [{ id: 'lane', zone: near(131, 105, L, 9), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'You cannot outrun it. Follow it, and step aside.' }] }];
+  return [{ id: 'lane', zone: near(131, 105, L, 9), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Cross the ice toward the middle' }, { do: 'hint', text: 'You cannot outrun it. Follow it, and step aside.' }] }];
 }
 
 /** Antenora without the sword. Down on the lake the arm dies in seconds; up on the blocks it comes back. So: warm, drop, strike, climb. */
@@ -52,10 +52,32 @@ export function bridges(k: Ring): Trigger[] {
     if (f.to) { if (f.id === 'fall0') k.to('climb', f.a, f.r, L + FALL.top); k.go('interact', toward.x, toward.y, toward.z); k.wait(toward.x, toward.y, toward.z, `${f.id}-down`, 1.6); if (!f.road) k.to('run', mid(f), 65.4, L + FALL.top); k.to('run', f.to, 65.5, L + FALL.top); }
     if (f.id === 'fall0') crack(k);
   }
-  k.to('run', 316, 65.5, L); k.to('run', 326, 65.5, L); k.to('run', 340, 65, L);
   out.push({ id: 'chamber', zone: near(271, 65.5, L, 10), after: 'ugolino', actions: [{ do: 'checkpoint' }, { do: 'verb', verb: 'assist', on: false }, { do: 'objective', text: 'Find a way between the walls' }, { do: 'hint', text: 'The great leap is gone. Something here will have to fall for you.' }] });
   out.push({ id: 'split', zone: near(285, 65.5, L + FALL.top, 4), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'Wind, where there should be none. Stand behind the ice when it breathes.' }] }, { id: 'branca', zone: near(BRANCA.a, 80.2, L + FALL.top, 4, 4), interact: 'Look at the one behind the wall', actions: [{ do: 'cutscene', id: 'cocytus-branca' }, { do: 'checkpoint' }] });
   return out;
+}
+
+/** Under the hanging ice. They come up out of the floor, more than one sword wants; but every step he takes brings the roof down where he is going, and it does not care who stands there. While he fights the cold gets no further with him. */
+export function fangs(k: Ring, foe: Foe): { triggers: Trigger[]; strikes: Strikes[] } {
+  const { gate, mid } = FANGS, p = polar(mid.a, mid.r, L); k.spoke(gate, 51, 62.4); k.spoke(gate, 68.6, 80); pane(k, 'gate0', gate, 65.5, 1.4, 6.6, 12); k.solids.find(q => q.id === 'gate0')!.hidden = true; // drawn as a curtain of icicles in props/cocytus/fangs.ts
+  k.arc(334, 73, L + 13, 4.4, 4.4, { m: 'ice', h: 14 }); // a column up into the roof: cover, and nowhere to stand out of their reach
+  // They come up all round him, more each time.
+  const rise = (id: string, group: string, n: number) => { for (let i = 0; i < n; i++) { const a = 315.5 + (i * 7.7) % 23, r = 58.5 + (i * 5.3) % 14.5; foe(`${id}${i}`, 'umbra', polar(a, r, L), yawAt(a) + 1.57, group, { dormant: true, rank: 'common' }); } };
+  rise('hang-a', 'fangs', 12); rise('hang-b', 'fangs2', 16); rise('hang-c', 'fangs3', 18);
+  // And with the many, one each time who can fight.
+  foe('hung1', 'umbra', polar(337, 63, L), yawAt(337) + 1.57, 'fangs2', { dormant: true }); foe('hung2', 'umbra', polar(338, 68, L), yawAt(338) + 1.57, 'fangs3', { dormant: true });
+  k.to('run', 314, 65.5, L); k.to('fight', 324, 65.5, L); { const w = polar(326, 65.5, L); k.wait(w.x, w.y, w.z, 'fanged', 6); } k.to('run', 334, 65.5, L); k.to('run', 340, 65.5, L); k.to('run', 347, 65.5, L);
+  const over = zone(p.x, L + 5, p.z, 42, 14, 44);
+  return {
+    strikes: [{ id: 'fangs', what: 'weight', every: 2.4, warn: 1.1, radius: 3, damage: 9, all: true, zone: over }, { id: 'fangs-stray', what: 'weight', every: 5.5, warn: 1.1, radius: 2.8, damage: 9, all: true, hunts: true, zone: over }],
+    triggers: [
+      { id: 'hanging', zone: near(320.5, 65.5, L, 14), after: 'chamber', actions: [{ do: 'cutscene', id: 'cocytus-fangs' }] },
+      { id: 'fangs', after: 'cocytus-fangs', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'fangs' }, { do: 'switch', id: 'antenora', on: false }, { do: 'strikes', id: 'fangs', on: true }, { do: 'strikes', id: 'fangs-stray', on: true }, { do: 'objective', text: 'Bring the ice down on them' }, { do: 'hint', text: 'It falls where you are going. Lead them under it.' }] },
+      { id: 'fangs2', cleared: 'fangs', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'fangs2' }] },
+      { id: 'fangs3', cleared: 'fangs2', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'fangs3' }] },
+      { id: 'fanged', cleared: 'fangs3', actions: [{ do: 'heal' }, { do: 'switch', id: 'antenora', on: true }, { do: 'strikes', id: 'fangs', on: false }, { do: 'strikes', id: 'fangs-stray', on: false }, { do: 'switch', id: 'gate0', on: false }, { do: 'checkpoint' }, { do: 'objective', text: 'Go on toward the voices' }] },
+    ],
+  };
 }
 
 /** Ptolomea. The first voice tells the truth and the second lies; then two of three lie; then all of them do, and the way is one nobody mentions. */

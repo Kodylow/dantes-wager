@@ -23,7 +23,7 @@ export function play(d: V3, h: { look: V3; dist: number; height?: number; fov?: 
 export class Operator {
   /** Has the picture now. */ live = false; /** Seconds since it was last given a mark. */ rest = 9;
   private az = at(); private el = at(); private far = at(); private look = [at(), at(), at()]; private fov = at(60); private body = [at(), at(), at()]; private was = v();
-  /** Which way it looks at him from, degrees. */ get side() { return this.az.x; }
+  /** Which way it looks at him from, degrees. */ get side() { return this.az.x; } /** How high over him it stands now, degrees, and how far off. */ get height() { return this.el.x; } get reach() { return this.far.x; }
   drop() { this.live = false; this.rest = 9; }
   /** One tick of its work. `from`: where the picture is taken from now, if it is not this operator's yet. `low`: no nearer the ground than this. */
   carry(d: V3, m: Mark, from: Mark | null, low = -Infinity): { eye: V3; at: V3; fov: number } {
