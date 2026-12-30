@@ -130,8 +130,8 @@
   {
    "id": "lantern",
    "beats": 5,
-   "film": "lantern",
-   "from": 0.3
+   "film": "k-torn",
+   "from": 0.9
   },
   {
    "id": "minotaur",
@@ -177,8 +177,8 @@
   {
    "id": "lake",
    "beats": 5,
-   "film": "n-lucifer-end",
-   "from": 78.5
+   "film": "n-ball",
+   "from": 8.0
   },
   {
    "id": "leap",
@@ -341,36 +341,6 @@
    "g_roar",
    4,
    0.8
-  ],
-  [
-   "lantern",
-   0.5,
-   "t_scrape",
-   2
-  ],
-  [
-   "lantern",
-   2,
-   "t_wet",
-   6
-  ],
-  [
-   "lantern",
-   2.1,
-   "t_bone",
-   5
-  ],
-  [
-   "lantern",
-   3,
-   "t_wet",
-   5
-  ],
-  [
-   "lantern",
-   4,
-   "t_fall",
-   3
   ],
   [
    "title",
@@ -610,6 +580,36 @@
    "g_roar",
    8,
    0.55
+  ],
+  [
+   "lantern",
+   1.1,
+   "t_wet",
+   7
+  ],
+  [
+   "lantern",
+   1.15,
+   "t_bone",
+   5
+  ],
+  [
+   "lantern",
+   2.3,
+   "t_great",
+   3
+  ],
+  [
+   "lantern",
+   2.35,
+   "t_wet",
+   7
+  ],
+  [
+   "lantern",
+   4.4,
+   "t_fall",
+   5
   ]
  ]
 }
