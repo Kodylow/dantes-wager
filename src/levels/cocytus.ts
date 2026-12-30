@@ -191,8 +191,10 @@ export default level(k, {
     { id: 'summit', zone: near(145.6, 91.4, L + 18.5, 6, 4), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'A thousand faces, made purple with cold.' }] },
     { id: 'mirror', zone: near(156, 94, L, 17), actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'switch', id: 'caina', on: false }, { do: 'switch', id: 'shoal', on: true }, { do: 'objective', text: 'They come up out of the ice' }, { do: 'hint', text: 'The ice bears you, but not a great blow. Leap, and strike down' }] },
     { id: 'mirror1', after: 'mirror', slain: 90, actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'hint', text: 'It freezes over again, and thinner' }] },
+    // The first great one's fall buys him a breath.
+    { id: 'mirror2', after: 'mirror1', cleared: 'mirror-great', actions: [{ do: 'checkpoint' }, { do: 'heal' }] },
     // Not before the great ones are down too: one that is left would follow him through the gap to the first lock.
-    { id: 'mirrored', after: 'mirror1', cleared: 'mirror-last', slain: SHOAL_ENDS, actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Go on toward the middle' }] },
+    { id: 'mirrored', after: 'mirror2', cleared: 'mirror-last', slain: SHOAL_ENDS, actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Go on toward the middle' }] },
     { id: 'numb', zone: near(173, 73, L, 20), actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'switch', id: 'caina', on: false }, { do: 'switch', id: 'shoal', on: false }, { do: 'switch', id: 'gap', on: true }, { do: 'switch', id: 'antenora', on: true }, { do: 'objective', text: 'Break the two locks the brutes keep' }, { do: 'hint', text: 'Deeper, the cold takes your sword arm too.' }] },
     ...yoke,
     { id: 'bocca', zone: spot(bocca, 2.6), actions: [{ do: 'cutscene', id: 'cocytus-bocca' }] },

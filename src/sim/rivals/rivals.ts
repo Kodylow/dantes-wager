@@ -122,7 +122,7 @@ export class Rivals {
   /** Someone bigger than a man is up, and has a claim on Dante already. */
   /** Whether someone else is already shooting at him. Two from two sides, with men at his throat, is not a fight he can read. */
   private shotAt() { return this.s.enemies.some(e => e.spawn.kind === 'archer' && e.state !== 'idle' && e.state !== 'dormant' && e.state !== 'dead'); }
-  private claimed() { const h = this.s.horde; return h.on && !h.ebbing && !!this.s.level.horde?.closed || this.s.enemies.some(e => !MEN.has(e.spawn.kind) && e.state !== 'idle' && e.state !== 'dormant' && e.state !== 'dead'); }
+  private claimed() { const o = this.s.level.horde; return !!o?.closed && this.s.horde.on && !(o.until && this.s.fired.has(o.until)) || this.s.enemies.some(e => !MEN.has(e.spawn.kind) && e.state !== 'idle' && e.state !== 'dormant' && e.state !== 'dead'); }
   private come(r: Rival): boolean {
     const s = this.s, R = RIVAL.enter, off = r.kind === 'umbra' ? null : BODIES[r.kind], to = this.ground(off?.near ?? R.near, off?.far ?? R.far, Math.max(0.45, T.enemy[r.kind].r + 0.1)); if (!to) return false; const e = this.body(r); if (!e) return false; r.met++; const P = s.player.p, back = fwd(yawOf(to.x - P.x, to.z - P.z)), M = s.level.horde?.mouths;
     // Whoever was given to the air comes out of it. The rest come over the wall, or from behind the many.

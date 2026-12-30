@@ -40,7 +40,7 @@ export interface HordeSpec { group: string; start: number; most: number; grow: n
   /** There are always more: once all have been called, the first to die are called again. */ endless?: boolean;
   /** For a place where the one sent from Heaven walks: after this trigger so many of those who are left stand within it, and fight nobody. As he comes they go over its edges into the water, "even as the frogs before the hostile serpent" (9.76). */ host?: { after: string; many: number }; /** What stands there to be broken. */ things?: Prop[];
   /** Nobody stands there when it opens: even the first come in at the mouths. */ climb?: boolean;
-  /** While they fight, no man out of his past comes too (rivals/rivals.ts). */ closed?: boolean;
+  /** From the first of them until `until`, no man out of his past comes too (rivals/rivals.ts). */ closed?: boolean;
   /** From this trigger nobody more comes, and whoever is left runs to the nearest mouth and goes back out by it. */ ebb?: string;
   /** Height of the water, or the blood, about the place. Whoever falls through it is seen to go in, and does not come out again. */ water?: number; /** What it is, for how it splashes. Water if unset. */ liquid?: 'blood' }
 export type PropKind = 'rack' | 'barrel' | 'cart' | 'cage' | 'urn' | 'slab' | 'stake' | 'barricade' | 'pier';
