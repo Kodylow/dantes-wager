@@ -11,7 +11,8 @@ import { MOOD } from '../post/grade.ts';
 import { shineFrom } from '../stage/key.ts';
 import { brink } from './violence/brink.ts';
 import { crete } from './violence/crete.ts';
-import { SCENES as FILM } from '../../story/violence/film.ts';
+import { filmed } from '../../story/violence/film.ts';
+import { brunetto } from '../../story/violence/brunetto.ts';
 import { Dogs, Pack, harpyGeo, woundGeo } from './violence/beasts.ts';
 import { look, Many, paceOf, type Soul } from './violence/souls.ts';
 import { bark, blood, fall, flame, flat, hide, MATTER, vapour } from './violence/mats.ts';
@@ -129,7 +130,7 @@ const props: PropSet = {
     const LAG = [0, 3.4, 5.1, 6.6, 8.3, 9.1, 12], CLIP = { plod: ['shade/plod', 'shade/drag', 'shade/walk'], gaze: ['shade/gaze', 'shade/shun', 'shade/gaze'], run: ['shade/run', 'shade/flee', 'shade/run'] }, RATE = { plod: 0.55, gaze: 0.8, run: 1.5 };
     const c = new Many(LAG.map((_, i) => ({ x: -25 - (i % 3) * 1.5 - i * 0.3, y: Y.sand, z: 0, clip: CLIP.run[i % 3]!, rate: RATE.run })), { body: 'shade', shadow: true, clips: [...CLIP.plod, ...CLIP.gaze] }), o = new Group(); o.add(c.root); let from = 0, how = '';
     const go = (z: number, t: number, as: keyof typeof CLIP = 'run') => { if (as !== how) { how = as; LAG.forEach((_, i) => c.move(i, { clip: CLIP[as][i % 3]!, rate: RATE[as] * (0.94 + (i % 4) * 0.05) })); } LAG.forEach((l, i) => c.move(i, { z: z + l })); c.live(t); };
-    return actor(o, (n, _o, t) => { const b = n.id === 'violence.brunetto' && FILM[n.id]![n.shot]?.band; if (!b) return false; go(b.from + (b.to - b.from) * n.u, t, b.go); return true; }, (s, _o, t, dt) => { if (!s.seenScenes.has('violence.brunetto') || s.player.p.z < -556) { from = 0; return false; } if (!from) from = -508; from = Math.max(-600, Math.min(from - dt * 2.2, s.player.p.z - 6)); if (from < -548) return false; go(from, t); return true; });
+    return actor(o, (n, _o, t) => { const b = n.id === 'violence.brunetto' && brunetto[n.shot]?.band; if (!b) return false; go(b.from + (b.to - b.from) * n.u, t, b.go); return true; }, (s, _o, t, dt) => { if (!s.seenScenes.has('violence.brunetto') || s.player.p.z < -556) { from = 0; return false; } if (!from) from = -508; from = Math.max(-600, Math.min(from - dt * 2.2, s.player.p.z - 6)); if (from < -548) return false; go(from, t); return true; });
   },
   'violence.usurers': () => { const at: [number, number, number][] = [[6, -569.4, 0.2], [8.3, -569.9, -0.1], [10.2, -569.2, 0.3], [12.9, -569.8, 0], [15, -569.3, -0.2], [17.6, -570, 0.1], [-8, -569.6, -0.2], [-10.4, -569.3, 0.2]], c = new Many(at.map(([x, z, yaw], i) => ({ x, y: Y.verge, z, yaw, size: 1.05, clip: 'shade/seat', rate: 0.75 + (i % 3) * 0.12 })), { body: 'shade', shadow: true }); c.root.userData.tick = ((t: number) => { c.root.visible = eye.z < -505 && eye.z > -600; if (c.root.visible) c.live(t); }) as Tick; return c.root; },
   /** Three who go round, and look at you as they go, "so that in opposite wise his neck and feet continual journey made" (16.25-27). */
@@ -145,7 +146,7 @@ const props: PropSet = {
   'violence.cord': () => { const g = new Group(), pts = Array.from({ length: 90 }, (_, i) => { const a = i / 89 * 17, r = 0.2 + 0.05 * Math.sin(a * 0.7); return V(Math.cos(a) * r, i * 0.0025 + Math.sin(a * 2.3) * 0.035, Math.sin(a) * r); }); pts.push(V(-0.02, 0.1, -0.42), V(0.1, -0.05, -0.62)); g.add(new Mesh(new TubeGeometry(new CatmullRomCurve3(pts), 260, 0.026, 6), flat(0xc9b48a, 'cord', 0.35)));
     return actor(g, (n, o, t) => { if (n.id !== 'violence.cord' || n.shot !== 2) return false; const d = n.u * n.u * 46; o.position.set(P.cord.x, Y.verge + 1.6 - d, -573.5 - n.u * 3.5); o.scale.setScalar(2); o.rotation.set(0.7 + t * 1.2, t * 2, 0); return true; }); },
   'violence.geryon': () => { const { body: m, live } = likeness(), o = actor(m, (n, o, t) => {
-      const s = FILM[n.id][n.shot].geryon; if (!s) return false; const to = s.to ?? s.p, k = s.ease ? n.u * n.u * (3 - 2 * n.u) : n.u; o.position.set(s.p.x + (to.x - s.p.x) * k, s.p.y + (to.y - s.p.y) * k, s.p.z + (to.z - s.p.z) * k); o.rotation.set(s.pitch ?? 0, s.yaw, s.roll ?? 0, 'YXZ'); live(t, n.id === 'violence.mount' || n.id === 'violence.flight'); return true;
+      const s = filmed(n.id, n.shot)?.geryon; if (!s) return false; const to = s.to ?? s.p, k = s.ease ? n.u * n.u * (3 - 2 * n.u) : n.u; o.position.set(s.p.x + (to.x - s.p.x) * k, s.p.y + (to.y - s.p.y) * k, s.p.z + (to.z - s.p.z) * k); o.rotation.set(s.pitch ?? 0, s.yaw, s.roll ?? 0, 'YXZ'); live(t, n.id === 'violence.mount' || n.id === 'violence.flight'); return true;
     });
     // In play he is the guardian's own rig. He is not to be seen before he is called (16.121-136), nor twice while a scene shows him.
     const film = o.userData.tick as Tick; o.userData.tick = ((time, dt, sim, n) => { film(time, dt, sim, n); let top: Object3D = o; while (top.parent) top = top.parent; const rig = top.children.find(q => q.name === 'guardian:geryon'); if (rig) { rig.visible = !n && sim.seenScenes.has('violence.cord'); const g = sim.guardians.all.find(q => q instanceof Geryon); rig.children[rig.children.length - 1].visible = !!g && g.state !== 'rest'; /* the ledges of the flight are not seen from the brink */ } }) as Tick; return o; },

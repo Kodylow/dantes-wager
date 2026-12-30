@@ -62,6 +62,6 @@ const fromWay = (x: number, z: number) => Math.min(...WAY.slice(1).map(([bx, bz]
 export const TRUNKS = (() => { const t = [...FRAME], r = rng(13); for (let i = 0; i < 900 && t.length < 66; i++) { const x = r() * 50 - 25, z = -296 - r() * 92; if (fromWay(x, z) > 3 && HEDGES.every(h => Math.abs(h[1] - z) > 2.2) && t.every(o => Math.hypot(o[0] - x, o[1] - z) > 4.6) && Math.abs(z + 343) > 4) t.push([x, z, 0.8 + r() * 0.5]); } return t; })();
 /** The centaurs who keep the bank (12.55-60): Chiron and two by him, and three further off. Their feet, and the way they face. */
 export const CENTAURS: { x: number; y: number; z: number; yaw: number; near: boolean }[] = [
-  { x: P.chiron.x, y: Y.bank, z: P.chiron.z - 1.5, yaw: Math.PI - 0.9, near: true }, { x: P.chiron.x - 3.2, y: Y.bank, z: P.chiron.z + 1.2, yaw: Math.PI - 1.2, near: true }, { x: P.chiron.x + 2.8, y: Y.bank, z: P.chiron.z - 4, yaw: Math.PI - 0.5, near: true },
+  { x: P.chiron.x, y: Y.bank, z: P.chiron.z - 1.5, yaw: Math.PI + 0.9, near: true }, { x: P.chiron.x - 3.2, y: Y.bank, z: P.chiron.z + 1.2, yaw: Math.PI + 1.4, near: true }, { x: P.chiron.x + 2.8, y: Y.bank, z: P.chiron.z - 4, yaw: Math.PI + 0.1, near: true },
   { x: 22, y: Y.bank + 2.4, z: -183, yaw: Math.PI + 0.5, near: false }, { x: -26, y: Y.bank + 2, z: -181, yaw: Math.PI - 0.7, near: false }, { x: 27, y: Y.bank, z: -194, yaw: Math.PI + 0.9, near: false },
 ];
