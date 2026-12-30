@@ -117,7 +117,7 @@ export class Post {
 
       const l = () => luma(y);
       // Sullen: the colour goes out of the world, less so on figures.
-      y.assign(mix(y, vec3(0.93, 1.0, 1.08).mul(l()), u.sullen.mul(mix(0.85, 0.5, body)))); y.mulAssign(float(1).sub(u.sullen.mul(0.1)));
+      y.assign(mix(y, vec3(0.93, 1.0, 1.08).mul(l()), u.sullen.mul(mix(0.26, 0.12, body)) /* a chill, not a grey picture: that read as a fault */)); y.mulAssign(float(1).sub(u.sullen.mul(0.06)));
       // Righteous: ember light catches the cut lines at the rim of the page.
       const rim = smoothstep(0.42, 1.0, r).toVar(); y.addAssign(vec3(1.0, 0.5, 0.16).mul(u.righteous).mul(rim).mul(float(0.008).add(float(1).sub(cut.x).mul(solid).mul(0.035)).add(l().mul(0.6))));
       // Wrath: the edges close to red-black. The middle, where the fight is, gains contrast; foes at the edge keep their shape.
