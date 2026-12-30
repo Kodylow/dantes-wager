@@ -1,4 +1,5 @@
 import { BoxGeometry, CircleGeometry, CylinderGeometry, Group, LatheGeometry, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PointLight, Quaternion, Euler, SphereGeometry, ConeGeometry, TorusGeometry, Vector2, Vector3, Object3D, type BufferGeometry } from 'three/webgpu';
+import { Many } from '../../assets/crowd.ts';
 import { throng, type Mourner } from '../../assets/throng.ts';
 import { positionLocal, sin, time, vec3 } from 'three/tsl';
 import { DEEP, STONE } from '../../../levels/avarice.ts';
@@ -91,8 +92,11 @@ export function spring(rand: Rand): Object3D {
   const puffs = Array.from({ length: 9 }, (_, i) => { const m = new MeshBasicNodeMaterial({ color: 0x4a4048, transparent: true, opacity: 0.1, depthWrite: false }), o = new Mesh(new SphereGeometry(1, 12, 8), m); root.add(o); return { o, m, k: i / 9 }; });
   root.userData.tick = (t: number) => { for (const p of puffs) { const u = (t * 0.16 + p.k) % 1; p.o.position.set(-3.2 + Math.sin(p.k * 40 + t * 0.3) * 1.3, 0.3 + u * 7, 3.2 + Math.cos(p.k * 31) * 1.3); p.o.scale.setScalar(0.6 + u * 2.6); p.m.opacity = 0.13 * Math.sin(u * Math.PI); } }; return root;
 }
-/** The soul on the mast. A hood with nobody to be seen in it: there is nothing left to know them by (7.53-54). */
-export const shade = (): Object3D => throng([{ x: 0, y: 0, z: 0, yaw: Math.PI, pose: 'bowed' }], { cloth: WORN, dark: WORN, shadow: true });
+/** The soul on the mast: a man worn down and blackened until there is nothing left to know him by (7.53-54). He weeps, and never looks up. */
+export function shade(): Object3D {
+  const g = new Group(), one = new Many([{ x: 0, y: 0, z: 0, clip: 'shade/weep', yaw: Math.PI, size: 1.04, at: 0, rate: 0.7 }], { light: 1.5, coat: [0x2a221c, 0.6], rough: 0.95, shadow: true }); g.add(one.root);
+  g.userData.tick = (t: number) => one.live(t); return g;
+}
 const WORN = 0xb8ab98;
 /** Popes and cardinals (7.46-48): three worn mourners, each under what is left of a tall or a broad hat. */
 export function clerks(): Object3D {
