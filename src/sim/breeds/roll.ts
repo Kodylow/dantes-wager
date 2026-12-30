@@ -23,6 +23,8 @@ export class Rolls {
   keeps(e: Enemy) { return this.holds(e) ? BREED.roller.r * 2 : 0; }
   /** After a death or an old save everybody has his own again. */
   reset() { this.all.length = 0; this.wait = 1.6; }
+  /** Something else has taken his eye: he lets go of it where it is. */
+  leave(e: Enemy) { const w = this.of(e); if (w?.mode === 'held') { this.loose(w, fwd(e.yaw), 0.4, 'foe'); w.by = null; } this.rest.set(e, BREED.roller.fists * 0.5); }
   private man(w: Weight) { return this.s.enemies.find(e => e.id === w.who) ?? null; }
   private say(w: Weight, as: 'grab' | 'shove' | 'back' | 'over' | 'wall' | 'clash' | 'stone' | 'fall' | 'crush' | 'jolt') { this.s.emit({ t: 'roll', p: { ...w.p, y: w.p.y + w.r }, id: w.id, as, speed: Math.hypot(w.v.x, w.v.z) }); }
   private before(e: Enemy, r: number): V3 { const f = fwd(e.yaw), l = r + T.enemy.brute.r * 0.7; return { x: e.p.x + f.x * l, y: e.p.y, z: e.p.z + f.z * l }; }
@@ -154,7 +156,7 @@ export class Rolls {
     if (!this.clear(w)) { this.rest.set(e, Math.max(q, 0.8)); return false; } // from there it could not be rolled at him: he comes as he is
     if (w.mode === 'lost' || e.state === 'recover' || Math.abs(w.p.y - e.p.y) > 0.6 || Math.hypot(w.v.x, w.v.z) > 2 || q > 0 || q < -C.tires) { if (q < -C.tires) this.rest.set(e, C.fists); return false; }
     const x = P.p.x - w.p.x, z = P.p.z - w.p.z, l = Math.hypot(x, z) || 1, near = hdist(e.p, w.p), gap = w.r + T.enemy.brute.r * 0.7; let to = { x: w.p.x - x / l * gap, z: w.p.z - z / l * gap };
-    const side = (e.p.x - w.p.x) * x + (e.p.z - w.p.z) * z; if (side > 0 && near < gap + 2.4) { const k = (e.p.x - w.p.x) * z - (e.p.z - w.p.z) * x > 0 ? 1 : -1; to = { x: w.p.x + z / l * k * (gap + 0.6), z: w.p.z - x / l * k * (gap + 0.6) }; } // round it, not through it
+    const side = (e.p.x - w.p.x) * x + (e.p.z - w.p.z) * z; if (side > 0 && near < gap + 2.4) { const k = (e.p.x - w.p.x) * z - (e.p.z - w.p.z) * x > 0 ? 1 : -1; to = { x: w.p.x + z / l * k * (gap + 0.6) - x / l * 0.5, z: w.p.z - x / l * k * (gap + 0.6) - z / l * 0.5 }; } // round it, not through it
     const tx = to.x - e.p.x, tz = to.z - e.p.z, r = Math.hypot(tx, tz); e.state = 'chase'; if (d > C.round) this.after.set(e, s.time); e.calm += DT;
     if (r < 0.35 && side <= 0) { e.yaw = turn(e.yaw, yawOf(x, z), 6 * DT); e.speed = 0; if (Math.abs(angDiff(e.yaw, yawOf(x, z))) < 0.3) { w.mode = 'held'; w.v = { x: 0, z: 0 }; w.t = 0; this.rest.set(e, 0); this.wait = Math.max(this.wait, 0.9); this.say(w, 'grab'); } return true; }
     e.yaw = turn(e.yaw, yawOf(tx, tz), 6 * DT); const v = Math.min(C.run, r / DT); s.fight.nudge(e, tx / (r || 1) * v * DT, tz / (r || 1) * v * DT, false, 0.3); e.speed = v; return true;

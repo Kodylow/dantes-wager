@@ -71,7 +71,7 @@ export class HeroReader {
     if (!c) { this.id = ''; return null; } const fresh = c.id !== this.id || c.t < this.t - 0.02; this.id = c.id; this.t = c.t; return { ...c, fresh, still, struck: false };
   }
 }
-/** Whoever has a weight before him, and how many metres it has rolled. */
+/** Whoever has a weight before him, and how many metres it has rolled; and how many purses a squanderer has yet, none while his hand is empty. -1: on his knees in gold. */
 export const HEAVES = new Map<string, number>();
 /** What foes need to know of the hero's finisher: which, on whom, how far in. */
 export interface Bout { id: FinishId; foe: string; t: number; /** Another who dies with it. */ also?: string | null }
@@ -93,7 +93,9 @@ export class FoeReader {
     if (st === 'launch' && (e.thrown || e.hurled === 1) && this.adds && who === 'umbra') { this.tossed = true; return cue(`fly/${e.id.charCodeAt(e.id.length - 1) & 1}`, this.in, 1); } if (st !== 'dead') this.tossed = false;
     this.air += dt; const fly = this.adds && who === 'umbra' && st !== 'dead' ? air(e, this.air) : null; if (fly) return cue(fly.id, fly.t, fly.dur);
     if (e.spawn.breed === 'entombed' && st === 'vault') return cue('tomb/climb', BREED.entombed.climb - e.t, BREED.entombed.climb);
+    if (e.spawn.breed === 'roller' && HEAVES.get(e.id) === -1) return cue('heave/rake', this.in % 1.5, 1.5);
     if (e.spawn.breed === 'roller') { const far = HEAVES.get(e.id); if (e.act?.id === 'shove') return cue('heave/shove', e.act.t, BREED_MOVES.roller.shove!.dur, begins(BREED_MOVES.roller.shove!)); if (far !== undefined && (st === 'chase' || st === 'circle' || st === 'recover' && e.landed)) return st === 'recover' ? cue('heave/jolt', this.in, 0.72) : e.speed > 0.4 ? cue('heave/walk', far / 1.75 % 0.933, 0.933) : cue('heave/stand', this.in % 2.6, 2.6); }
+    if (e.spawn.breed === 'squanderer' && e.act) return e.act.id === 'fling' ? cue('umbra/high', e.act.t, BREED_MOVES.squanderer.fling!.dur, [BREED.squanderer.loose]) : cue('umbra/lunge', e.act.t, BREED_MOVES.squanderer.snatch!.dur, begins(BREED_MOVES.squanderer.snatch!));
     if (who === 'archer' && e.act?.id === 'grope') return cue('umbra/sweep', e.act.t, BREED_MOVES.seer.grope!.dur, begins(BREED_MOVES.seer.grope!));
     if (st === 'kneel') return cue(`${who}/kneel`, this.in, 1);
     if (st === 'dead' && e.spared) return cue(`${who}/spared`, e.t, 3);

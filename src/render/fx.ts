@@ -68,6 +68,7 @@ export class Fx {
       // Dust that had her shape: it goes up as a column and hangs a moment.
       case 'mad': if (e.as === 'burst' || e.as === 'change' || e.as === 'stand') { this.pillar(p, e.as === 'stand' ? 10 : 26, e.as === 'burst' ? 1.6 : 0.7); if (e.as !== 'stand') this.motes(p, 12, GRACE, 0.9); } else if (e.as === 'through') this.pillar(p, 8, 2.2); break;
       case 'tomb': this.grave(e.as, p); break;
+      case 'purse': if (e.as === 'burst' || e.as === 'home') { this.sparks(p.x, p.y + 0.15, p.z, e.as === 'home' ? 70 : 34, e.as === 'home' ? 8 : 5, GOLD, 0.8); this.puffs(p, 8, 2.4, 0.5, 0.4); } else if (e.as === 'back') this.sparks(p.x, p.y, p.z, 24, 7, GOLD, 0.6); break;
       case 'roll': this.weight(e.as, p, e.speed); break;
     }
   }

@@ -12,6 +12,7 @@ import { BIG, bloodied, FIEND, FIGURE, bloodyWeapon, gore, HUNCH, TEE } from './
 import { clipIds, makeRig, marksOf, search, type BodyId, type Marks, type Rig, type WeaponId, wearing } from '../assets/index.ts';
 import { signLight } from '../warrior/aura.ts';
 import type { Cue } from './cue.ts';
+import { sack } from './sack.ts';
 import { ease } from './anim.ts';
 import { PLAIN, type Wear } from './wear.ts';
 import { stepsOn, Wounds, type Jar } from './wound.ts';
@@ -183,7 +184,7 @@ interface Track { bone: number; at: { evaluate(t: number): ArrayLike<number> }; 
 interface Shoe { on: boolean; x: number; z: number; dx: number; dz: number; /** 0 on the ground, or how far through a step. */ sw: number }
 export class Skin {
   /** Whether to draw him in fewer triangles: for one who is some way off. */ coarse: (on: boolean) => void = () => {};
-  readonly model = new Group(); readonly mesh: SkinnedMesh; /** The sword. Its own -Z runs to the point. */ readonly blade = new Group();
+  readonly model = new Group(); readonly mesh: SkinnedMesh; /** The sword. Its own -Z runs to the point. */ readonly blade = new Group(); /** What a squanderer has in his hand. */ sack: Mesh | null = null;
   /** Name of the clip on show, or '' when the body follows the procedural pose. */ playing = '';
   private id: BodyId; private rig: Rig; private parts: Part[] = []; private n = new Map<string, number>(); private q: Quaternion[] = []; private shown: Quaternion[] = []; private gp: Vector3[] = []; private gq: Quaternion[] = [];
   private hips = new Vector3(); private hipsShown = new Vector3(); private blend: Blend; private first = true; private clips = new Map<string, Track[]>(); private fist: Quaternion[] = []; private open: Quaternion[] = [];
@@ -197,7 +198,7 @@ export class Skin {
     this.hipsUp = rig.bone('Hips').getWorldPosition(new Vector3()).y; this.len = { up: L('LeftForeArm').length(), low: L('LeftHand').length(), thigh: shin, shin: low, leg: (shin + low) / (k.thigh + k.shin), ankle };
     // Their arms rest straight out, ours half way down.
     this.bindArm = [0, 1].map(i => new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), side(i) * Math.PI / 4).multiply(k.bindQ[B.arm[i]]).invert());
-    const w = rig.hold('Right', SWORD[id]?.id ?? null); if (w) { w.removeFromParent(); this.blade.add(w); if (id === 'hero') { bloodyWeapon(w); w.traverse(o => { o.userData.gore = this.mesh.userData.gore; }); } standIns(w); } this.model.add(this.blade);
+    const w = rig.hold('Right', SWORD[id]?.id ?? null); if (w) { w.removeFromParent(); this.blade.add(w); if (id === 'hero') { bloodyWeapon(w); w.traverse(o => { o.userData.gore = this.mesh.userData.gore; }); } standIns(w); } if ((id as string) === 'squanderer') { this.sack = sack(); this.sack.scale.setScalar(1.1); this.blade.add(this.sack); } this.model.add(this.blade);
     // How a hand closes is taken from one that is holding a sword.
     const any = clipIds().find(c => c === (id === 'hero' ? 'hero/light1' : huge(id) ? 'brute/idle' : 'umbra/cut')); if (any) { this.sample(any, marksOf(any)!.hit[0] ?? 0); FINGERS.forEach(f => SIDES.forEach(s => [1, 2].forEach(j => { const i = this.n.get(`${s}${f}${j}`); if (i !== undefined) this.fist[i].copy(this.q[i]); }))); SIDES.forEach((s, h) => FINGERS.forEach(f => [1, 2].forEach(j => { const i = this.n.get(`${s}${f}${j}`), o = this.n.get(`Right${f}${j}`); if (i !== undefined && o !== undefined && !h) { const q = this.fist[o]; this.fist[i].set(q.x, -q.y, -q.z, q.w); } }))); }
     const sh = k.b.sheath; if (sh) {

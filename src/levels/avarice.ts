@@ -307,7 +307,7 @@ export const STONE = k.solids.filter(s => !s.hidden && !k.movers.some(m => m.sol
 for (const s of k.solids) if (STONE.some(q => q.id === s.id)) s.hidden = true;
 
 // --- Set dressing anchors. The props build themselves round these. -------------------------------------------------
-k.prop('avarice-bowl', 0, 0, 0); k.prop('avarice-rollers', 0, 0, 0); k.prop('avarice-hoarders', 0, 0, 0); k.prop('avarice-wheel', 0, WHEEL.y, WHEEL.z); k.prop('avarice-crowds', 0, 0, 0); k.prop('avarice-gate', 0, PY, 84); k.prop('avarice-plutus', 0, PY, 88);
+k.prop('avarice-bowl', 0, 0, 0); k.prop('avarice-rollers', 0, 0, 0); k.prop('avarice-hoarders', 0, 0, 0); k.prop('avarice-purses', 0, 0, 0); k.prop('avarice-wheel', 0, WHEEL.y, WHEEL.z); k.prop('avarice-crowds', 0, 0, 0); k.prop('avarice-gate', 0, PY, 84); k.prop('avarice-plutus', 0, PY, 88);
 k.prop('avarice-heap', LAND.x, 0, LAND.z); k.prop('avarice-heap', PIT.x, PIT.y, PIT.z, 0, 0.6); k.prop('avarice-drift', 0, 0, 0); k.prop('avarice-beacon', polar(36.6, 28.5).x, 17, polar(36.6, 28.5).z); k.prop('avarice-beacon', -7.6, 57, 161.5); k.prop('avarice-beacon', 5.6, 73, -112.5); k.prop('avarice-litter', 0, 0, 0); k.prop('avarice-spring', 0, 73, -112); k.prop('avarice-shade', SECRET.x, SECRET.y, SECRET.z); k.prop('avarice-clerks', CLERKS.x + 0.9, CLERKS.y, CLERKS.z); k.prop('avarice-beacon', CLERKS.x + 1.4, CLERKS.y, CLERKS.z - 3); k.prop('avarice-high-wheel', HIGH.x, HIGH.y, HIGH.z); k.prop('avarice-wreck', 0, 0, 0);
 
 // Pyres that nobody can reach: in the hoard round the floor, and along the ledge under the rim. They light the stone, and are baked into it.

@@ -15,9 +15,19 @@ def walk(T=.92, v=1.6, stay=.62):
         for s, x, ph in (('L', -.34, 0.), ('R', .34, np.pi)):
             y = 1.12 + .11 * np.sin(w + ph); X[s + 'H'][:] = np.stack([0 * t + x, y, np.array([on(a, abs(x)) for a in y])], 1)
     return dict(sec=T, loop=True, speed=v, base=SET, keys=[(0, SET)], fn=fn, palm='wall')
+KNEEL = m(hip=(0, .47, -.10), H=(36, 0, 0), C=(62, 0, 0), N=(36, 0, 0), jaw=14, LH=(-.26, .16, .66), RH=(.28, .12, .84), eL=(-1, .3, -.2), eR=(1, .3, -.2), pL=.6, pR=.6, cL=.5, cR=.5, LF=(-.20, .11, -.56), RF=(.22, .11, -.62), fL=66, fR=70)
+def rake(T=1.5):
+    """On his knees in it. One hand after the other goes out flat, comes in with all it can hold, and is pressed to his chest."""
+    def fn(t, X):
+        w = 2 * np.pi * t / T
+        for s, x, ph in (('L', -1, 0.), ('R', 1, .5)):
+            k = (t / T + ph) % 1; out = np.interp(k, [0, .22, .30, .58, .78, 1], [.42, .92, .98, .46, .30, .42]); y = np.interp(k, [0, .22, .30, .58, .78, 1], [.52, .16, .07, .07, .62, .52]); wide = np.interp(k, [0, .22, .30, .58, .78, 1], [.16, .40, .40, .14, .09, .16])
+            soft = lambda a: np.convolve(np.concatenate([a, a[1:], a[1:]]), np.hanning(7) / np.hanning(7).sum(), 'same')[len(a) - 1:2 * len(a) - 1]; X[s + 'H'][:] = np.stack([x * soft(wide), soft(y), soft(out)], 1)
+        X['C'][:, 1] = 13 * np.sin(w - .6); X['C'][:, 0] += 5 * np.sin(2 * w + .5); X['H'][:, 1] = 5 * np.sin(w - .6); X['N'][:, 1] = -9 * np.sin(w - .3); X['N'][:, 0] += 5 * np.sin(2 * w); X['hip'][:, 2] += .025 * np.sin(2 * w + 1); X['hip'][:, 0] = .02 * np.sin(w)
+    return dict(sec=T, loop=True, base=KNEEL, keys=[(0, KNEEL)], fn=fn)
 BACK = dict(hip=(0, .70, -.34), H=(26, 0, 0), C=(46, 0, 0), N=(6, 0, 0), jaw=4, LH=(-.36, 1.08, on(1.08, .36)), RH=(.38, 1.02, on(1.02, .38)))
 S = {
- 'heave/walk': walk(),
+ 'heave/walk': walk(), 'heave/rake': rake(),
  # still, and leaning on it; his breath goes
  'heave/stand': dict(sec=2.6, loop=True, base=SET, keys=[(0, SET), (.9, dict(hip=(0, .80, -.14), C=(53, 0, 0), N=(10, 5, 0))), (1.8, dict(hip=(0, .83, -.17), C=(48, 0, 2), N=(22, -4, 0)))], palm='wall'),
  # a step back, and another, down behind it; then legs, back and arms, one after the other, and it is gone from under his hands

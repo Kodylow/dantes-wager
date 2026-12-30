@@ -240,6 +240,11 @@ export class Bot {
       if (w.mode !== 'loose' || w.by !== 'foe') continue; const d = hdist(w.p, P.p), sp = Math.hypot(w.v.x, w.v.z), t = (d - w.r - T.radius) / (sp || 1); if (sp < 3 || t > 0.13 || t < 0 || Math.abs(w.p.y - P.p.y) > 1.5 || (w.v.x * (P.p.x - w.p.x) + w.v.z * (P.p.z - w.p.z)) / (sp * d || 1) < 0.8) continue;
       if (!this.will(`${w.id} ${Math.round((s.time - w.t) * 4)}`)) continue; inp.attack = inp.heavy = false; if (s.can('parry') && P.wrath <= 0) inp.parry = this.n % 2 === 0; else { inp.dodge = this.n % 2 === 0; inp.mx = -w.v.z / sp; inp.mz = w.v.x / sp; }
     }
+    // A purse is met as an arrow is.
+    for (const a of s.breeds.purses.air) {
+      if (a.back) continue; const d = hdist(a.p, P.p), sp = Math.hypot(a.v.x, a.v.z), t = (d - T.radius - 0.3) / (sp || 1); if (t > 0.13 || (a.v.x * (P.p.x - a.p.x) + a.v.z * (P.p.z - a.p.z)) / (sp * d || 1) < 0.8 || Math.abs(a.p.y - P.p.y - 0.9) > 1.6) continue;
+      if (!this.will('purse' + a.id)) continue; inp.attack = inp.heavy = false; if (s.can('parry') && P.wrath <= 0) inp.parry = this.n % 2 === 0; else inp.dodge = this.n % 2 === 0;
+    }
     for (const a of s.arrows) {
       if (a.returned) continue; const d = hdist(a.p, P.p), sp = Math.hypot(a.vel.x, a.vel.z), t = (d - T.arrow.r) / sp; if (t > 0.13 || (a.vel.x * (P.p.x - a.p.x) + a.vel.z * (P.p.z - a.p.z)) / (sp * d || 1) < 0.9) continue;
       if (!this.will('arrow' + a.id)) continue; if (s.can('parry') && P.wrath <= 0) inp.parry = this.n % 2 === 0; else inp.dodge = this.n % 2 === 0;

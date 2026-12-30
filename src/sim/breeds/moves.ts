@@ -2,7 +2,7 @@ import type { CastMove } from '../arsenal/types.ts';
 import type { Hit } from '../combat/moves.ts';
 
 /** What each circle has that no other has. See docs/CIRCLES.md. */
-export type BreedId = 'carried' | 'clasped' | 'hurler' | 'claw' | 'harpy' | 'entombed' | 'seer' | 'schicchi' | 'myrrha' | 'roller';
+export type BreedId = 'carried' | 'clasped' | 'hurler' | 'claw' | 'harpy' | 'entombed' | 'seer' | 'schicchi' | 'myrrha' | 'roller' | 'squanderer';
 const hit = (from: number, to: number, way: Hit['way'], dmg: number, poise: number, react: Hit['react'], push: number, stop: number, reach: number, arc: number): Hit => ({ from, to, way, dmg, poise, react, push, stop, reach, arc });
 const still = { from: 0, to: 0, m: 0 }, own = { near: 0, far: 0, go: still, warp: 0, weight: 0 };
 /** Weight 0: the ring on the ground never picks these. The breed begins them itself and moves the body through them. */
@@ -39,6 +39,11 @@ export const BREED_MOVES: Record<BreedId, Record<string, CastMove>> = {
   },
   /** His chest to it, two steps back, and then all of him behind it. It has left his hands when it strikes. */
   roller: { shove: { ...own, tell: 'white', dur: 2.7, hits: [hit(1.36, 1.6, 'thrust', 32, 45, 'down', 4, 8, 1.6, 0.6)], track: 0.85, open: 1.7 } },
+  /** One purse after another, over his head; and with none left, his hands. */
+  squanderer: {
+    fling: { ...own, tell: 'white', dur: 1.25, hits: [], track: 0.55, open: 0.7 },
+    snatch: { tell: 'white', near: 0, far: 0, dur: 1.25, hits: [hit(0.52, 0.64, 'thrust', 16, 24, 'stagger', 1.6, 5, 1.7, 0.9)], go: { from: 0.34, to: 0.58, m: 1.4 }, warp: 0.8, track: 0.4, open: 0.66, weight: 0 },
+  },
   hurler: { heave: { ...own, tell: 'white', dur: 2.2, hits: [], track: 1.1, open: 1.3 } },
 };
 export const BREED = {
@@ -57,6 +62,8 @@ export const BREED = {
   mad: { hp: 230, v: 8.2, rush: 11, turn: 3, by: 0.85, wide: 10, from: 4.2, to: 8, every: [1.1, 1.9], dazed: 1.7, hold: 0.55, drags: 7, sheds: 56, lone: 4, ring: 8.5 },
   /** The hoarders. `r`: of the weight. `v`, `turn`: how he comes with it before him; `run`: how he goes after it. `from`, `to`: metres from which he sends it; `stand`: how far he draws back first; `loose`: when it leaves him; `speed`: least and most, `drag`: what the floor takes of it, `harm`: slower than this it hurts nobody. `cover`: how far to each side it hides him. `reach`, `aim`: how near a blow of Dante's sends it, and how far round he may look; `back`: how fast. `foot`, `spring`, `leap`: over the top. `dmg`, `own`, `poise`, `flat`: what it does to others, to him, and how long he lies open. `hurt`, `guard`: what it does to Dante. `fists`: seconds he fights without it; `tires`: how long he tries to come at it. `apart`, `stun`: two that send theirs from two sides. `sways`: how long a strong blow upon it stops him; `shoves`, `off`: how long and how fast he puts Dante off with it after that. `jams`: how long he leans against what will not give. `gives`: how fast one that lies about rolls aside before Dante. `sick`: how long he holds it without a way to send it. */
   roller: { r: 0.8, v: 2.3, turn: 1.5, run: 5, from: 2.2, to: 9, stand: 4.4, every: [2.2, 3.4], loose: 1.05, speed: [6, 16], drag: 4.5, harm: 3, cover: 1.15, reach: 1.9, aim: 0.75, back: 13, foot: 0.3, spring: 6.6, leap: 6, dmg: 70, own: 62, poise: 120, flat: 2.6, hurt: 30, guard: 40, round: 3, fists: 3.5, tires: 6, apart: 1.9, stun: 2.4, sways: 0.5, shoves: 0.22, off: 7.5, jams: 0.7, gives: 2.4, sick: 5, blind: 1.4 },
+  /** The squanderers. `purses`: how many he has. `v`: metres a second with all of them and with none. `near`, `far`: how close he lets Dante, how far he keeps. `from`, `to`: he throws from so far. `every`: seconds between two throws. `loose`: when it leaves his hand. `speed`, `falls`: over the ground, and what pulls it down. `r`: of a purse. `hurt`, `guard`: what it does to Dante. `home`, `own`, `poise`, `dazed`: sent back, how fast, and what it does. `lies`, `most`: seconds the gold lies there, how many heaps at once. `smells`: how near a hoarder sees it; `greed`: how fast he goes to it; `kneels`: how near; `eats`: seconds he is at it; `sated`: before he looks at more. `gone`: how long he keeps away after he has struck. */
+  squanderer: { purses: 5, v: [3.4, 7.8], near: 5, far: 9, from: 3, to: 14, every: [1.7, 2.7], loose: 0.6, speed: 13, falls: 12, r: 0.3, hurt: 14, guard: 18, home: 20, own: 34, poise: 90, dazed: 1.6, lies: 9, most: 6, smells: 10, greed: 5.6, kneels: 0.75, eats: 2.6, sated: 5, gone: 2 },
   hurler: { /** So much longer between two dives while the giant is about: he is enough to watch. */ awe: 1.3, every: [4.2, 6], near: 5, far: 24, reach: 16, take: 0.4, loose: 1.15 },
   /** What the storm does to a body thrown up into it: taken after so many metres. */
   storm: { side: 0.8, up: 0.95, top: 12, take: 8 },
