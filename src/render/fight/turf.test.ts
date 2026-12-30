@@ -17,3 +17,8 @@ it('comes down on the ground that is there, a leaf slower than a clod', () => {
 it('throws water and no leaves where the ground is a pool, and nothing where there is none', () => {
   let wet = 0; const t = new Turf(env(), p => p.x < 0 ? null : { y: 0, wet: 0.9, flat: 0 }); t.splash = () => { wet++; }; t.burst({ x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, 3, 0.5); t.burst({ x: -1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, 3, 0.5); expect(wet).toBe(1); expect(read(t).some(q => q.leaf)).toBe(false); expect(read(t).every(q => q.from > 0)).toBe(true);
 });
+it('drives the leaves away from under a body that lands, those that lay there too', () => {
+  const e = env(), t = new Turf(e, () => ({ y: 0, wet: 0, flat: 0 })), P = { x: 0, y: 0, z: 0 }; t.burst(P, { x: 0, y: 1, z: 0 }, 1, 0.4, 0.2); const lay = read(t).filter(q => q.leaf); e.clock.value = 6; t.gust(P, 0.5, 1); const all = read(t).filter(q => q.leaf); expect(all.length).toBeGreaterThan(lay.length + 60);
+  // The first are the ones that lay there, in their old places in the list: each sets out from where it had come down, and ends farther off on the same side.
+  for (let i = 0; i < lay.length; i++) { expect(all[i].from).toBeCloseTo(lay[i].x, 4); expect(all[i].size).toBeCloseTo(lay[i].size, 4); if (Math.abs(lay[i].x) > 0.12) expect(all[i].x * Math.sign(lay[i].x)).toBeGreaterThan(Math.abs(lay[i].x) - 0.06); }
+});

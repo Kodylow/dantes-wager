@@ -72,8 +72,8 @@ const scenes: Scene[] = [
     id: 'avarice-secret', canto: '7.49-54',
     teach: { point: 'They spent their lives without discernment, so nobody can now tell who they were.', source: 'Inferno 7.49-54' },
     shots: [
-      { dur: 7, from: v(-12.6, 79, 67.4), to: v(-13.2, 78.8, 66.8), look: v(-16.4, 78, 62.5), fov: 42, line: { who: 'Dante', text: 'I ought forsooth to recognise some few, Who were infected with these maladies.', ref: [7, 50, 51] }, cast: [dante(-15.4, 77, 65.2, 0.2, 'reach')] },
-      { dur: 8, from: v(-18.6, 78.7, 66.2), to: v(-18, 78.5, 65.6), look: v(-15.8, 77.8, 62.6), fov: 38, line: { who: 'Virgil', text: 'The undiscerning life which made them sordid Now makes them unto all discernment dim.', ref: [7, 53, 54] }, cast: [dante(-15.4, 77, 65.2, 0.2)] },
+      { dur: 7, from: v(-9.8, 79, 67.4), to: v(-10.4, 78.8, 66.8), look: v(-13.6, 78, 62.5), fov: 42, line: { who: 'Dante', text: 'I ought forsooth to recognise some few, Who were infected with these maladies.', ref: [7, 50, 51] }, cast: [dante(-12.6, 77, 65.2, 0.2, 'reach')] },
+      { dur: 8, from: v(-15.8, 78.7, 66.2), to: v(-15.2, 78.5, 65.6), look: v(-13, 77.8, 62.6), fov: 38, line: { who: 'Virgil', text: 'The undiscerning life which made them sordid Now makes them unto all discernment dim.', ref: [7, 53, 54] }, cast: [dante(-12.6, 77, 65.2, 0.2)] },
     ],
   },
   {

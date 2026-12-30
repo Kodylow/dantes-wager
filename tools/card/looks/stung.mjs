@@ -1,0 +1,2 @@
+export const foes = [['stung', 'umbra', 2, -11], ['stung', 'umbra', 5, -12], ['', 'umbra', -2, -13]], bodies = ['stung'], secs = 6, every = 0.25, cam = { swarm: true, d: 3.4, h: 1.9, look: 1.1, turn: 0.9, fov: 46 };
+export const play = (s, g, P) => { const e = s.enemies.find(e => e.spawn.breed === 'stung'); let cut = false; P.p.x = e.p.x + 1; P.p.z = e.p.z + 7; return t => { if (t > 2.4 && !cut) { cut = true; s.fight.wear(e, 999, 9); } }; };

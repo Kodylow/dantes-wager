@@ -4,6 +4,7 @@ import { G } from '../../src/levels/gluttony/plan.ts';
 import { EXPERT, NOVICE, play } from '../../src/bot/bot.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { NO_INPUT } from '../../src/sim/types.ts';
+import { World } from '../../src/sim/world.ts';
 
 const placed = (x: number, y: number, z: number) => { const s = new Sim({ ...gluttony, spawn: { x, y, z }, enemies: [], triggers: [], strikes: [] }); for (let i = 0; i < 30; i++) s.step(NO_INPUT); return s; };
 describe('gluttony', () => {
@@ -52,8 +53,9 @@ describe('gluttony', () => {
   });
   it('keeps the leap from the crown behind the hounds, and gives no way down to the mill or over the roof', () => {
     const run = (x: number, z: number, y = 25, sx = 2, sz = -271.6) => { const s = new Sim({ ...gluttony, spawn: { x: sx, y, z: sz }, enemies: [], strikes: [], triggers: [], guardians: [] }); return force(s, [[x, z]], 12, 0); };
-    for (const x of [-4, -2, 0, 2, 4]) { const p = run(x, -285, 25, x); expect(p.z, `${x}`).toBeGreaterThan(-273.4); expect(p.y).toBeGreaterThan(24.9); }
-    for (const [x, z] of [[-10, -272], [-3, -262], [-10, -260], [12, -274], [-9, -266]]) { const p = run(x, z, 25, -2); expect(p.y, `${x},${z}`).toBeGreaterThan(7.9); expect(p.x > -4.5 && p.y < 28, `${x},${z}`).toBe(true); }
+    for (const x of [-4, -2]) expect(new World(gluttony.solids).blocked(x, 25.4, -271.6, 0.3, 1.2), `${x} is stone`).toBe(true);
+    for (const x of [-0.4, 0, 2, 4]) { const p = run(x, -285, 25, x); expect(p.z, `${x}`).toBeGreaterThan(-273.4); expect(p.y).toBeGreaterThan(24.9); }
+    for (const [x, z] of [[-10, -272], [-3, -262], [-10, -260], [12, -274], [-9, -266]]) { const p = run(x, z, 25, -0.4); expect(p.y, `${x},${z}`).toBeGreaterThan(7.9); expect(p.x > -4.5 && p.y < 28, `${x},${z} ${JSON.stringify(p)}`).toBe(true); }
   });
   it('has no way off the porch round the outside of the granary', () => { for (const x of [-24, 24]) for (let n = 0; n < 12; n++) { const s = placed(Math.sign(x) * 8, 8, -254.4), p = force(s, [[Math.sign(x) * (12.4 + n * 0.05), -254.4], [x, -256 - n * 0.2], [x, -270]], 12, 1); expect(p.z, `${x} ${n}`).toBeGreaterThan(-257.6); } });
   it('lifts whoever waits at a gate or stands on the grain, and swallows whoever stops there', () => {
@@ -67,7 +69,7 @@ describe('gluttony', () => {
   });
   it('has no way past the larder through the filth', () => { for (const x of [-34, -20, 4.2, 20, 34]) expect(force(placed(x, 0, -195), [[x, -240]], 20).z, `${x}`).toBeGreaterThan(-202.2); });
   it('lets the first of each foe be dropped on from above', () => {
-    for (const [x, y, z, id] of [[-6, 5.2, -111.4, 'y1'], [-1.6, -7, G.lip.z + 26.6, 'b1']] as const) {
+    for (const [x, y, z, id] of [[-6, 5.2, -111.4, 'y1'], [-1.6, -7, G.lip.z + 26.6, 'b2']] as const) {
       const s = new Sim({ ...gluttony, spawn: { x, y, z }, triggers: [], strikes: [], solids: [...gluttony.solids, { ...gluttony.solids.find(q => q.id === 'raft-b')!, id: 'moored', c: { x: -2, y: -7.4, z: G.lip.z + 31 } }] }), foe = s.enemies.find(e => e.id === id)!; for (let i = 0; i < 180; i++) s.step(NO_INPUT); expect(foe.state, id).toBe('idle');
       s.step({ ...NO_INPUT, attack: true }); for (let i = 0; i < 60; i++) s.step(NO_INPUT); expect(foe.state, id).toBe('dead');
     }

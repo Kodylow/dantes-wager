@@ -21,6 +21,8 @@ export class Mover {
   get f() { return this.take.at + Math.min(this.take.n - 1, Math.max(0, Math.round(this.at))); }
   /** After a teleport, or when something else had his body. `facing` and place are the sim's. */
   begin(t: Trip) { this.live = false; this.x = t.x; this.z = t.z; this.yaw = t.yaw; this.st = ''; }
+  /** The floor he is on has moved, and he with it. */
+  borne(x: number, y: number, z: number) { this.x += x; this.z += z; this.px += x; this.py += y; this.pz += z; }
   private toes(f: number, x: number, z: number, yaw: number, foot: number): [number, number] { const T = this.s.book.toes, o = f * 6 + foot * 3, s = Math.sin(yaw), c = Math.cos(yaw); return [x + T[o] * c + T[o + 2] * s, z - T[o] * s + T[o + 2] * c]; }
   /** Where a foot's toes are in the world now, between two pictures as he is: at a sprint half a picture is ten centimetres of ground. */
   toe(foot: number): [number, number] { const T = this.s.book.toes, i = Math.max(0, Math.min(this.take.n - 1, this.at)), a = Math.floor(i), b = Math.min(this.take.n - 1, a + 1), u = i - a, o = (this.take.at + a) * 6 + foot * 3, q = (this.take.at + b) * 6 + foot * 3, lx = T[o] + (T[q] - T[o]) * u, lz = T[o + 2] + (T[q + 2] - T[o + 2]) * u, s = Math.sin(this.yaw), c = Math.cos(this.yaw); return [this.x + lx * c + lz * s, this.z - lx * s + lz * c]; }
