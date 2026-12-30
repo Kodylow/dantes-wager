@@ -14,5 +14,7 @@ export class Talk {
     if (this.i >= 0) { this.t += dt; if (this.t < s.shots[this.i].dur) return; }
     this.i++; this.t = 0; const x = s.shots[this.i]; if (!x) { const id = s.id; this.s = null; this.say(null); this.over(id); return; } this.say(x.line ?? null);
   }
+  /** On to the next thing said, or out of it after the last. */
+  next() { if (this.s && this.i >= 0) this.t = Infinity; }
   stop() { if (!this.s) return; const id = this.s.id, begun = this.i >= 0; this.s = null; if (begun) this.say(null); this.over(id); }
 }
