@@ -14,7 +14,7 @@ function stage() {
 export interface Seen { /** Each joint against the one above it, as drawn. */ pose: Pose; rig: Rig; bone(n: string): Object3D }
 /** Dante, following a sim. `draw` is one picture; call it after each step. */
 export async function onstage(): Promise<() => { draw(s: Sim, dt?: number): Seen }> {
-  stage(); const { prepare, wear } = await import('../src/render/assets/index.ts'), { makePlayer } = await import('../src/render/characters.ts'), { HERO } = await import('../src/render/body/scene.ts'), { heroNow, NOW } = await import('../src/render/body/flow.ts'); await wear('hawk'); await prepare();
+  stage(); const { prepare, wear } = await import('../src/render/assets/index.ts'), { makePlayer } = await import('../src/render/characters.ts'), { HERO } = await import('../src/render/body/scene.ts'), { heroNow, NOW } = await import('../src/render/body/flow.ts'), { Worn } = await import('../src/render/assets/worn.ts'); /* His clothes follow his bones and never move one: src/render/assets/drape.test.ts holds them to their own rules. Reckoned here as well they would take seven eighths of the time. */ Worn.prototype.update = () => {}; await wear('hawk'); await prepare();
   return () => {
     const rig = makePlayer(), top = new Object3D(); top.add(rig.root); const names = new Map<string, Object3D>(); rig.root.traverse(o => { if (o.name && !names.has(o.name)) names.set(o.name, o); }); let clock = 0;
     const bone = (n: string) => names.get(n)!, pose: Pose = n => { const q: Quaternion | undefined = names.get(n)?.quaternion; return q ? q.toArray() as unknown as Quat : [0, 0, 0, 1]; };

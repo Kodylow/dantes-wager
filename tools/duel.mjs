@@ -1,7 +1,7 @@
 /** node tools/duel.mjs [--level wood] [--foes 5] [--secs 45] [--slow 1] [--common] [--seed 1] [--w 1280] [--port 5485] [--out shots/duel] [--name duel]
  *  `--steps`, with `--foes 3`: nobody strikes; he walks in, stands on guard, goes round them both ways and back.
- *  `--at 4,7.5,15` draws only the pictures at those seconds, in a minute or two instead of a quarter of an hour.
  *  `--black`: he and they flat black on white, and nothing else. If a stranger can't say where the sword is and who is winning, the pose is no good.
+ *  `--at 4,7.5,15` draws only the pictures at those seconds, in a minute or two instead of a quarter of an hour.
  *  `--trace` draws nothing and writes where his feet, hips, chest and head are at every tick, for tools/feet.mjs.
  *  The one fight (five foes, the hand of tools/duel/hand.ts; rehearse it first with `node tools/duel/rehearse.ts`), or with `--foes 3`, `--common` or `--loose` a real fight in the game's own camera, as whoever plays would see it: so many demons where the level begins, who come when they like, and a hand that walks at them, cuts, strikes hard now and then and parries. Every picture is a new one: sixty for each second, and with `--slow 2` twice as many, so that slow motion glides. A sheet of the moments of each hit is laid beside the film. */
 import { mkdirSync, writeFileSync } from 'node:fs'; import { spawn, spawnSync } from 'node:child_process'; import { openGame } from './lab/page.mjs';
