@@ -5,6 +5,7 @@ import { exposed, fwd } from '../sim/math.ts';
 import { Arrows } from './fx/arrows.ts';
 import { Env } from './fx/env.ts';
 import { KIND, Particles } from './fx/particles.ts';
+import { Hands } from './fx/hands.ts';
 import { Leaps } from './fx/leaps.ts';
 import { Rings } from './fx/rings.ts';
 import { SHOW } from './fight/execution.ts';
@@ -24,7 +25,7 @@ const WHITE: RGB = [1, 0.92, 0.78], GRACE: RGB = [1, 0.8, 0.5], INK: RGB = [0.01
 /** Sky, weather, telegraph rings and bursts; what blades do is in `fight/`. Reads sim state and events; never writes.
  *  At most 20 draws, all pooled and placed on the GPU. */
 export class Fx {
-  sky: Sky; private env: Env; private bits: Particles; private rings: Rings; private arrows: Arrows; private sense: Sense; private leaps: Leaps; private weather: Weather; private fight: Fight; private warm = 3;
+  sky: Sky; private env: Env; private bits: Particles; private rings: Rings; private arrows: Arrows; private sense: Sense; private leaps: Leaps; private hands: Hands; private weather: Weather; private fight: Fight; private warm = 3;
   private sim: Sim; private scene: Scene; private meshes: Mesh[]; private fire: RGB; private dust: RGB; private owed = 0; private smoulder: number[];
   /** Fire, snow, water and earth that behave. Needs the renderer, because it paints its own state between frames. */
   elements: Elements | null = null;
@@ -32,8 +33,8 @@ export class Fx {
   constructor(scene: Scene, sim: Sim, r?: WebGPURenderer) {
     this.scene = scene; this.sim = sim; const env = this.env = new Env(sim.level.mood), m = sim.level.mood, a = new Color(m.accent), d = new Color(m.ambient).lerp(new Color(m.key), 0.25);
     this.fire = [a.r * 2.2, a.g * 2.2, a.b * 2.2]; this.dust = [d.r * 1.1 + 0.02, d.g * 1.1 + 0.02, d.b * 1.1 + 0.02]; this.smoulder = sim.hazards.map(() => 0);
-    this.sky = new Sky(scene, env, sim.level); this.weather = new Weather(env, sim); this.bits = new Particles(env); this.rings = new Rings(env); this.arrows = new Arrows(env); this.sense = new Sense(env, sim); this.leaps = new Leaps(env, sim); this.fight = new Fight(scene, env, sim, this.bits, this.dust);
-    this.meshes = [...this.weather.meshes, this.bits.mesh, this.rings.marks, this.rings.columns, this.arrows.mesh, this.sense.walls, this.sense.foes, ...this.leaps.meshes, ...this.fight.meshes]; scene.add(...this.meshes); if (r) { const el = this.elements = new Elements(scene, sim, r); SHOW.ice = p => el.shatter(p, 0.6); }
+    this.sky = new Sky(scene, env, sim.level); this.weather = new Weather(env, sim); this.bits = new Particles(env); this.rings = new Rings(env); this.arrows = new Arrows(env); this.sense = new Sense(env, sim); this.leaps = new Leaps(env, sim); this.hands = new Hands(env, sim); this.fight = new Fight(scene, env, sim, this.bits, this.dust);
+    this.meshes = [...this.weather.meshes, this.bits.mesh, this.rings.marks, this.rings.columns, this.arrows.mesh, this.sense.walls, this.sense.foes, ...this.leaps.meshes, ...(this.hands.mesh ? [this.hands.mesh] : []), ...this.fight.meshes]; scene.add(...this.meshes); if (r) { const el = this.elements = new Elements(scene, sim, r); SHOW.ice = p => el.shatter(p, 0.6); }
   }
 
   /** Reduced motion, from the game's own switch. */
@@ -73,7 +74,7 @@ export class Fx {
 
   /** The dead who burn. */ alight(at: readonly (V3 & { k: number })[]) { if (this.elements) this.elements.burnt = at; }
   /** The dead and the wreckage: how they struck the floor and where they slid. */
-  fell(knocks: readonly Knock[], drags: readonly (V3 & { dx: number; dz: number })[]) { this.fight.fell(knocks, drags); }
+  fell(knocks: readonly Knock[], drags: readonly (V3 & { dx: number; dz: number })[]) { this.fight.fell(knocks, drags); this.elements?.fell(knocks); }
   /** Where steel met stone in this frame. */ get rang() { return this.fight.touch.rang; }
 
   update(sim: Sim, dt: number, real = dt) {
@@ -82,7 +83,7 @@ export class Fx {
       this.trail(sim, dt);
       for (let i = 0; i < sim.hazards.length; i++) this.burning(sim.hazards[i], i, dt);
     }
-    this.weather.update(sim, dt); this.rings.update(sim); this.arrows.update(sim); this.sense.update(sim, sim.sensing, dt); this.leaps.update(sim, dt); this.fight.update(sim, dt, real); this.bits.flush(); this.stage.update(dt); if (this.elements) { this.elements.guests = this.stage.hearths; this.elements.lamps = this.stage.lamps; } this.elements?.update(sim, dt);
+    this.weather.update(sim, dt); this.rings.update(sim); this.arrows.update(sim); this.sense.update(sim, sim.sensing, dt); this.leaps.update(sim, dt); this.hands.update(sim); this.fight.update(sim, dt, real); this.bits.flush(); this.stage.update(dt); if (this.elements) { this.elements.guests = this.stage.hearths; this.elements.lamps = this.stage.lamps; } this.elements?.update(sim, dt);
     // Drawn once while empty, so that the first splash or arrow does not stop the game to build a shader.
     if (SHOW.on) this.rings.marks.visible = this.rings.columns.visible = false; if (this.warm > 0) { this.warm--; this.bits.mesh.visible = this.rings.marks.visible = this.rings.columns.visible = this.arrows.mesh.visible = true; }
   }
@@ -147,7 +148,7 @@ export class Fx {
     for (let i = 0; i < 44; i++) { this.reset(); const a = R() * 6.283, w = Math.sqrt(R()) * r * 0.7; q.kind = KIND.spark; q.x = p.x + Math.cos(a) * w; q.y = p.y + 0.1; q.z = p.z + Math.sin(a) * w; q.vx = Math.cos(a) * 3; q.vy = 6 + R() * 12; q.vz = Math.sin(a) * 3; q.gravity = -16; q.drag = 0.9; q.life = 0.5 + R() * 0.8; q.size = 0.07; q.grow = 0.02; q.stretch = 0.07; this.tint(this.fire, 1.8); this.bits.emit(); }
     for (let i = 0; i < 26; i++) { this.reset(); const a = i / 26 * 6.283 + R() * 0.2, v = r * (2.6 + R() * 1.6); q.x = p.x + Math.cos(a) * r * 0.3; q.y = p.y + 0.35; q.z = p.z + Math.sin(a) * r * 0.3; q.vx = Math.cos(a) * v; q.vy = 1 + R() * 2; q.vz = Math.sin(a) * v; q.drag = 3; q.life = 0.9 + R() * 0.9; q.size = 0.6; q.grow = 2 + R() * 1.4; q.floor = p.y; this.tint(i % 3 ? INK : this.dust, 0.75); this.bits.emit(); }
   }
-  private splash(p: V3) {
+  private splash(p: V3) { /* What catches him in the wood is a drift of leaves, and no water: `fight/` throws them up. */ if (field.kick) return;
     const q = this.bits.p, R = this.bits.rand; this.puffs(p, 24, 6.5, 1.7, 0.6); this.chips(p, 18, 6);
     for (let i = 0; i < 26; i++) { this.reset(); const a = i / 26 * 6.283; q.x = p.x + Math.cos(a) * 0.5; q.y = p.y + 0.2; q.z = p.z + Math.sin(a) * 0.5; q.vx = Math.cos(a) * (1.6 + R()); q.vy = 4.5 + R() * 4; q.vz = Math.sin(a) * (1.6 + R()); q.gravity = -11; q.drag = 1; q.life = 0.9 + R() * 0.5; q.size = 0.3; q.grow = 0.95; q.floor = p.y; this.tint(this.dust, 0.65); this.bits.emit(); }
   }
@@ -157,7 +158,7 @@ export class Fx {
   private tint(c: RGB, a: number) { const q = this.bits.p; q.r = c[0]; q.g = c[1]; q.b = c[2]; q.a = a; }
   private flare(x: number, y: number, z: number, kind: number, size: number, life: number, c: RGB, a: number) { this.reset(); const q = this.bits.p; q.kind = kind; q.x = x; q.y = y; q.z = z; q.life = life; q.size = size * (kind === KIND.ring ? 0.15 : 0.6); q.grow = size; this.tint(c, a); this.bits.emit(); }
   /** Dust thrown outward along the ground: low, dark and soon gone. */
-  private puffs(p: V3, n: number, speed: number, size: number, a: number) { /* Damp ground gives no dust: leaves and earth fly, and a breath of mist is stirred. */ if (field.kick) { if (n > 5) field.kick(p, 1 + speed * 0.75, Math.min(1, n / 22)); n = Math.ceil(n * 0.35); size *= 1.5; a *= 0.16; speed *= 0.6; } const q = this.bits.p, R = this.bits.rand; for (let i = 0; i < n; i++) { this.reset(); const t = (i + R()) / n * 6.283, v = speed * (0.6 + R() * 0.6); q.x = p.x + Math.cos(t) * 0.15; q.y = p.y + 0.12; q.z = p.z + Math.sin(t) * 0.15; q.vx = Math.cos(t) * v; q.vy = 0.15 + R() * 0.3; q.vz = Math.sin(t) * v; q.gravity = -0.4; q.drag = 3.2; q.stretch = 0.9; q.life = Math.min(0.9, 0.35 + R() * 0.35 + size * 0.12); q.size = size * 0.4; q.grow = size * (1.3 + R() * 0.8); q.floor = p.y; this.tint([this.dust[0] * 0.5, this.dust[1] * 0.46, this.dust[2] * 0.4], a * 0.6); this.bits.emit(); } }
+  private puffs(p: V3, n: number, speed: number, size: number, a: number) { /* Damp ground gives no dust: leaves and earth fly, and a breath of mist is stirred. */ if (field.kick) { if (n > 5) field.kick(p, 1 + speed * 0.75, Math.min(1, n / 22)); n = Math.ceil(n * 0.35); size *= 1.5; a *= 0.16; speed *= 0.6; } else if (this.sim.level.id === 'wood') { n = Math.ceil(n * 0.4); size *= 1.4; a *= 0.2; speed *= 0.7; } /* no white smoke off wet leaves, there either */ const q = this.bits.p, R = this.bits.rand; for (let i = 0; i < n; i++) { this.reset(); const t = (i + R()) / n * 6.283, v = speed * (0.6 + R() * 0.6); q.x = p.x + Math.cos(t) * 0.15; q.y = p.y + 0.12; q.z = p.z + Math.sin(t) * 0.15; q.vx = Math.cos(t) * v; q.vy = 0.15 + R() * 0.3; q.vz = Math.sin(t) * v; q.gravity = -0.4; q.drag = 3.2; q.stretch = 0.9; q.life = Math.min(0.9, 0.35 + R() * 0.35 + size * 0.12); q.size = size * 0.4; q.grow = size * (1.3 + R() * 0.8); q.floor = p.y; this.tint([this.dust[0] * 0.5, this.dust[1] * 0.46, this.dust[2] * 0.4], a * 0.6); this.bits.emit(); } }
   private sparks(x: number, y: number, z: number, n: number, speed: number, c: RGB, life: number) { const q = this.bits.p, R = this.bits.rand; for (let i = 0; i < n; i++) { this.reset(); const t = R() * 6.283, h = R() * 1.7 - 0.6, w = Math.sqrt(Math.max(0, 1 - h * h * 0.8)), v = speed * (0.35 + R() * 0.9); q.kind = KIND.spark; q.x = x; q.y = y; q.z = z; q.vx = Math.cos(t) * w * v; q.vy = h * v; q.vz = Math.sin(t) * w * v; q.gravity = -13; q.drag = 1.6; q.life = life * (0.5 + R() * 0.8); q.size = 0.045; q.grow = 0.012; q.stretch = 0.05; this.tint(c, 1.7); this.bits.emit(); } }
   private chips(p: V3, n: number, speed: number) { const q = this.bits.p, R = this.bits.rand; for (let i = 0; i < n; i++) { this.reset(); const t = R() * 6.283, v = speed * (0.3 + R() * 0.7); q.kind = KIND.chip; q.x = p.x + Math.cos(t) * 0.3; q.y = p.y + 0.1; q.z = p.z + Math.sin(t) * 0.3; q.vx = Math.cos(t) * v * 0.6; q.vy = v; q.vz = Math.sin(t) * v * 0.6; q.gravity = -20; q.life = 1.1; q.size = q.grow = 0.05 + R() * R() * 0.2; q.floor = p.y; this.tint([this.dust[0] * 0.5, this.dust[1] * 0.5, this.dust[2] * 0.5], 1); this.bits.emit(); } }
   /** Flame thrown up in a low ring about his feet. */

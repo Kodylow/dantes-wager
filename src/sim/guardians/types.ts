@@ -59,7 +59,19 @@ export interface EmperorSpec extends Base {
   /** Where he stands in the ice (y 0 is the lake), and the way he faces: at yaw 0 he looks to +Z. */
   p: V3; yaw: number;
 }
-export type GuardianSpec = EmperorSpec | AsterionSpec | NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
+/** The judge of Hell, whose tail is the pillars of his hall (5.4-24). Rules and measures: `minos/plan.ts`. */
+export interface MinosSpec extends Base {
+  kind: 'minos';
+  /** Under his seat, on the floor of the hall, and the way he faces: at yaw 0 he looks to +Z, and Dante comes in at z 88. */
+  p: V3; yaw: number;
+}
+/** The ferryman, who breaks his own ship in two with Dante aboard, and is stopped by a word (3.82-136). Rules and measures: `charon/plan.ts`. */
+export interface CharonSpec extends Base {
+  kind: 'charon';
+  /** The middle of his ship at the height of her deck. At yaw 0 she lies along Z, he has the bow at -Z, and Dante comes aboard over the stern at z 24. The river is 3.2 m below and its bed 15. */
+  p: V3; yaw: number;
+}
+export type GuardianSpec = CharonSpec | MinosSpec | EmperorSpec | AsterionSpec | NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
 export type GuardianKind = GuardianSpec['kind'];
 
 declare module '../types.ts' { interface Level { guardians?: GuardianSpec[] } }
@@ -108,7 +120,7 @@ export interface Host {
   /** Call after adding to or removing from `solids`. `move` does it itself. */
   rebuild(): void;
   /** Ring telegraph, then the blow lands: hurts the player inside unless they dodge. */
-  strike(p: V3, r: number, dur: number, dmg: number): void;
+  strike(p: V3, r: number, dur: number, dmg: number, /** What lands: fire if nothing is said. */ what?: 'fire' | 'weight' | 'shaft'): void;
   /** Kills whoever of the level's foes stands within `r`: a guardian's weight spares nobody. */
   crush(p: V3, r: number): void;
   /** Calls up as many of a sleeping group as there are places, and sets them there. */
@@ -135,7 +147,7 @@ export interface Guardian {
   /** Seconds in `state`. */
   t: number;
   won: boolean;
-  camera: CameraHint | null; /** The picture he goes on taking when he is beaten. */ parting?: CameraHint | null;
+  camera: CameraHint | null;
   /** Set while it carries the player through a staged beat. */
   carry?: Carry | null;
   /** Its body as collision. Skin 'none': the rig draws it. Present even while it sleeps. */

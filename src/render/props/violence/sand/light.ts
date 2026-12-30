@@ -10,6 +10,8 @@ export const U = {
   time: uniform(0), /** 0 to 1: how hard the fire is falling. */ storm: uniform(0), /** 0 to 1: the sand under the rocks takes light. */ kindle: uniform(0),
   /** Each standing wall of fire: 1 while it burns. */ wall0: uniform(1), wall1: uniform(1), /** Each sluice: 0 to 1, how much of its run is wet. */ run0: uniform(0), run1: uniform(0), flicker: uniform(1), /** How far the smoke shuts out the rest of Hell. */ shut: uniform(1),
 };
+/** A scene may call the fire down harder: 0 to 1. */
+export const CALL = { fire: 0 };
 export const WARM = new Color(1, 0.36, 0.09);
 export { noise };
 

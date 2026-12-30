@@ -70,16 +70,22 @@ export function artsPage(s: Shelf, foot: HTMLElement) {
   draw(); return [top, rows, foot];
 }
 
-/** The armour he has won and what is still to be won. One press puts a set on. */
-export function setsPage(s: Shelf, foot: HTMLElement) {
-  const b = s.book, rows = h('div', { class: 'sets' }), top = h('p', { class: 'ahead', role: 'status' });
-  const draw = (focus = '') => {
-    const rest = s.rest(); top.textContent = rest ? 'None is stronger than another. Wear what you like.' : 'It cannot be changed while someone is upon you.';
-    rows.replaceChildren(...SETS.map(x => { const has = b.sets.includes(x.id), on = b.dress === x.id, [c, l] = x.ref.split('.').map(Number) as [number, number], line = poemLine(c, l);
-      return h('button', { type: 'button', class: `boon${has ? ' has' : ''}${on ? ' on' : ''}`, 'data-key': x.id, 'data-first': on, 'aria-pressed': String(on), 'aria-disabled': has && !on && rest ? null : 'true', click: () => { if (rest && b.don(x.id as SetId)) { s.worn(); draw(x.id); } } }, h('span', { class: 'name' }, art('mark', LOZENGE), x.name), h('span', { class: 'says' }, x.says), line ? h('span', { class: 'line' }, line, h('small', {}, ` ${cite([c, l, l])}`)) : null, h('span', { class: 'word' }, on ? 'Worn' : has ? 'Wear it' : `Still to be won: ${x.from}`)); }));
-    if (focus) rows.querySelector<HTMLElement>(`[data-key="${focus}"]`)?.focus();
+/** Sets whose body is made: these are seen on Dante himself. The rest are shown as they were drawn, until they are. */
+const MADE: readonly SetId[] = ['strider'];
+/** The armour he has won and what is still to be won. Whichever is chosen in the list stands beside it; one press puts it on. `live`: shows Dante himself, or not. */
+export function setsPage(s: Shelf, foot: HTMLElement, live: (on: boolean) => void) {
+  const b = s.book, list = h('div', { class: 'wardrobe' }), figure = h('div', { class: 'figure', 'aria-hidden': 'true' }), told = h('div', { class: 'fitting', role: 'status' }), top = h('p', { class: 'ahead' }); let seen = '', lit = false;
+  const show = (id: SetId) => {
+    const x = SETS.find(x => x.id === id)!, has = b.sets.includes(id), [c, l] = x.ref.split('.').map(Number) as [number, number], line = poemLine(c, l); if (lit !== MADE.includes(id)) live(lit = !lit);
+    if (seen !== id) { seen = id; figure.replaceChildren(...MADE.includes(id) ? [] : [h('img', { src: `assets/sets/${id}.webp`, alt: '', class: has ? '' : 'unwon' })]); }
+    told.replaceChildren(h('h2', {}, x.name), h('p', {}, x.says), ...line ? [h('p', { class: 'verse' }, line, h('span', { class: 'ref' }, cite([c, l, l])))] : [], h('p', { class: 'word' }, b.dress === id ? 'Worn' : has ? s.rest() ? 'Wear it' : 'Not while someone is upon you' : `Still to be won: ${x.from}`), ...has && !MADE.includes(id) ? [h('p', { class: 'yet' }, 'Still at the smith. Until it is made he goes in his red hood.')] : []);
   };
-  draw(); return [top, rows, foot];
+  const draw = (focus = '') => {
+    top.textContent = 'None is stronger than another. Wear what you like.';
+    list.replaceChildren(...SETS.map(x => { const has = b.sets.includes(x.id), on = b.dress === x.id, B = h('button', { type: 'button', class: `item${has ? ' has' : ' unwon'}${on ? ' on' : ''}`, 'data-key': x.id, 'data-first': on, 'aria-pressed': String(on), 'aria-disabled': has && !on && s.rest() ? null : 'true', click: () => { if (s.rest() && b.don(x.id)) { s.worn(); draw(x.id); } } }, art('mark', LOZENGE), h('span', { class: 'word' }, x.name), h('span', { class: 'aside' }, on ? 'Worn' : has ? '' : x.from)); B.addEventListener('focus', () => show(x.id)); B.addEventListener('pointerenter', () => show(x.id)); return B; }));
+    show((focus || b.dress) as SetId); if (focus) list.querySelector<HTMLElement>(`[data-key="${focus}"]`)?.focus();
+  };
+  draw(); return [top, h('div', { class: 'dressing' }, list, told, figure), foot];
 }
 
 /** Lines on one opening of the book: five tercets. */

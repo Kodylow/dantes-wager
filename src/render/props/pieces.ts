@@ -8,8 +8,11 @@ import { readScan } from '../skins/scans.ts';
 
 /** Stones, trees and ironwork grown as whole figures from pictures of our own (tools/places/figure.py), one glb and two pictures each, in public/assets/places/<circle>/pieces.
  *  Each comes twice, near and far. A level names what it uses here, and its loading screen waits for them. */
-const SETS: Record<string, string[]> = { lust: ['float-a', 'float-b', 'menhir-a', 'menhir-b', 'menhir-c', 'menhir-d', 'brazier', 'arch', 'buttress', 'corner', 'wall', 'tooth-a', 'tooth-b'], violence: ['cliff-a', 'cliff-b', 'foot', 'nest'], heresy: ['tomb', 'lid', 'lid-cracked'], 'arena-asterion': ['cliff-a', 'cliff-b', 'boulder0', 'boulder1', 'boulder2'] };
-/** Those that lie in another circle's folder. */ const LENT: Record<string, string> = { 'cliff-a': 'violence/pieces', 'cliff-b': 'violence/pieces', boulder0: 'wood', boulder1: 'wood', boulder2: 'wood' };
+const SETS: Record<string, string[]> = { lust: ['float-a', 'float-b', 'menhir-a', 'menhir-b', 'menhir-c', 'menhir-d', 'brazier', 'arch', 'buttress', 'corner', 'wall', 'tooth-a', 'tooth-b'], violence: ['cliff-a', 'cliff-b', 'foot', 'nest'], heresy: ['tomb', 'lid', 'lid-cracked'],
+  /* A name with a stroke in it is another circle's stone, fetched from where that circle keeps it. */ styx: ['boat', 'mooring', 'mud', 'block', 'spikes', 'malebolge/pier1', 'malebolge/pier2', 'malebolge/masonry1', 'malebolge/masonry2', 'malebolge/galley'],
+  gate: ['relief-a', 'relief-b', 'relief-c', 'frieze-a', 'frieze-b', 'atlas-a', 'atlas-b', 'shade-a', 'shade-b', 'mourner-a', 'mourner-b', 'lust/pieces/tooth-a', 'lust/pieces/tooth-b'],
+  gluttony: ['kennel', 'heap-a', 'heap-b', 'bones', 'dead-a', 'dead-b', 'dead-c', 'dead-d', 'dead-e'],
+  'arena-asterion': ['violence/pieces/cliff-a', 'violence/pieces/cliff-b', 'wood/boulder0', 'wood/boulder1', 'wood/boulder2'] };
 interface Piece { near: BufferGeometry; far: BufferGeometry; colour: Texture; relief: Texture }
 const got = new Map<string, Piece>(), asked = new Map<string, Promise<void>>();
 type A = any; const T = TSL as unknown as Record<keyof typeof TSL, A>;
@@ -20,11 +23,12 @@ function plain(m: Mesh): BufferGeometry {
   for (const n of ['position', 'normal', 'uv', 'color']) { const a = m.geometry.getAttribute(n); if (!a) continue; const w = n === 'uv' ? 2 : 3, f = new Float32Array(a.count * w); for (let i = 0; i < a.count; i++) for (let k = 0; k < w; k++) f[i * w + k] = a.getComponent(i, k); g.setAttribute(n, new BufferAttribute(f, w)); }
   m.updateWorldMatrix(true, false); g.applyMatrix4(m.matrixWorld); g.computeBoundingBox(); g.computeBoundingSphere(); return g;
 }
+/** `malebolge/pier1`, `lust/pieces/tooth-a`: a piece that another circle keeps. Out of its pieces it goes by its short name. */
 async function fetchOne(circle: string, name: string) {
-  const at = new URL(`assets/places/${LENT[name] ?? `${circle}/pieces`}/${name}`, new URL(import.meta.env.BASE_URL, document.baseURI)).href, tl = new TextureLoader();
+  const at = new URL(name.includes('/') ? `assets/places/${name}` : `assets/places/${circle}/pieces/${name}`, new URL(import.meta.env.BASE_URL, document.baseURI)).href, tl = new TextureLoader();
   const [g, colour, relief] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${at}.glb`), tl.loadAsync(`${at}-c.webp`), tl.loadAsync(`${at}-n.webp`)]);
   let near: BufferGeometry | null = null, far: BufferGeometry | null = null; g.scene.traverse(o => { if ((o as Mesh).isMesh) { const own = `${o.name} ${o.parent?.name ?? ''}`; if (/-far/.test(own)) far = plain(o as Mesh); else near = plain(o as Mesh); } });
-  if (!near) throw new Error(`${name} has no mesh in it`); for (const t of [colour, relief]) { t.flipY = false; t.anisotropy = 8; } colour.colorSpace = SRGBColorSpace; got.set(name, { near, far: far ?? near, colour, relief });
+  if (!near) throw new Error(`${name} has no mesh in it`); for (const t of [colour, relief]) { t.flipY = false; t.anisotropy = 8; } colour.colorSpace = SRGBColorSpace; got.set(name.includes('/pieces/') ? name.slice(name.lastIndexOf('/') + 1) : name, { near, far: far ?? near, colour, relief });
 }
 /** Behind the loading screen. One that cannot be had is told of, and `has` then says no: draw what stood there before. */
 export function fetchPieces(circle: string | undefined, progress: (share: number) => void = () => {}): Promise<void> {
@@ -37,7 +41,7 @@ export const sizeOf = (name: string) => got.get(name)!.near.boundingBox!.getSize
 
 const looks = new Map<string, MeshStandardNodeMaterial>();
 /** `tint` is the level's own light on the stone: a multiplier. `grey`: how much of the picture's own hue is taken out. `foot`: metres of damp and dirt above where it stands. */
-export interface Dress { tint?: [number, number, number]; grey?: number; foot?: number; rough?: number; /** Metres to one repeat of a scanned rock's own grain, for a piece that the eye comes close to. It must stand still. */ grain?: number }
+export interface Dress { tint?: [number, number, number]; grey?: number; foot?: number; rough?: number; /** Metres to one repeat of a scanned rock's own grain, for a piece that the eye comes close to. It must stand still. */ grain?: number; /** A figure left open somewhere, a hood or a hollow robe: its inside is drawn too, all but black. */ open?: boolean }
 export function dress(name: string, d: Dress = {}): MeshStandardNodeMaterial {
   const key = name + JSON.stringify(d), had = looks.get(key); if (had) return had;
   const P = got.get(name)!, m = new MeshStandardNodeMaterial() as A, c = T.texture(P.colour).rgb, r = T.texture(P.relief), lean = r.xy.mul(2).sub(1), up = T.sqrt(T.float(1).sub(lean.dot(lean)).max(0.05)), open = T.attribute('color', 'vec3').x;
@@ -47,6 +51,7 @@ export function dress(name: string, d: Dress = {}): MeshStandardNodeMaterial {
     const p = T.positionWorld, w0 = T.normalWorldGeometry.abs().pow(4), w = w0.div(w0.x.add(w0.y).add(w0.z).max(1e-4)), near = T.smoothstep(16, 5, T.positionView.z.negate()), slow = mx_noise_float(p.mul(0.4)).mul(0.5).add(0.5), q = readScan('rock', p, w, slow, d.grain), n = T.cameraWorldMatrix.mul(T.vec4(m.normalNode, 0)).xyz.normalize().toVar(), W = n.add(q.g.sub(n.mul(q.g.dot(n))).mul(near)).normalize();
     m.normalNode = T.cameraViewMatrix.mul(T.vec4(W, 0)).xyz.normalize(); m.colorNode = m.colorNode.mul(T.mix(1, T.luminance(q.c).mul(0.8).add(0.2), near)); m.roughnessNode = T.clamp(m.roughnessNode.mul(T.mix(1, q.r.mul(0.5).add(0.5), near)), 0.42, 1);
   }
+  if (d.open) { m.side = 2; m.colorNode = m.colorNode.mul(T.select(T.frontFacing, 1, 0.12)); }
   m.name = `piece:${name}`; looks.set(key, m); return m;
 }
 const V = new Vector3(), E = new Vector3(), M = new Matrix4();
