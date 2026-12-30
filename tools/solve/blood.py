@@ -37,13 +37,13 @@ def slash(L=0.24, T=0.05, v0=4.6, v1=1.9, thick=0.011, fan=0.7, up=0.25, rough=0
     def aim(s, u, side): v = np.array([1.0, up + 0.2 * q(Y, u)[s] + side * 6, fan * z[s] * 0.5 + 0.05 * q(Q, u)[s] + 0.18]); return v / np.linalg.norm(v)
     return source(S, T, wide, speed, aim, lambda s, o: (np.array([0.0, o, z[s] * L / 2]), o))
 
-def hole(r=0.011, T=0.9, v0=2.7, beats=2.6, fall=0.5, spread=0.16, lean=(0.0, 1.0, 0.0)):
-    """A cut artery: a thick rope that beats."""
-    n = int(2 * r / d) + 1; g = [(x * d, z * d) for x in np.arange(n) - (n - 1) / 2 for z in np.arange(n) - (n - 1) / 2 if (x * x + z * z) * d * d <= r * r]; g = np.array(g); S = len(g); N = 400; V = field(6, N, 24, R); lean = np.array(lean) / np.linalg.norm(lean)
-    A1 = field(3, N, 14, R); k = lambda u: min(N - 1, int(u * N)); beat = lambda u: 0.32 + 0.68 * max(0.0, np.sin(2 * np.pi * beats * u)) ** 0.7
-    speed = lambda u: np.clip(v0 * (1 - fall * u) * beat(u) * (1 + 0.16 * V[(np.arange(S) * 7) % 6, k(u)]), 0.2, 7) * (1 - 0.35 * (g ** 2).sum(1) / r ** 2)
-    def aim(s, u, side): v = lean + np.array([g[s, 0] / r * spread + 0.2 * A1[0, k(u)], 0, g[s, 1] / r * spread + 0.2 * A1[1, k(u)]]); return v / np.linalg.norm(v)
-    return source(S, T, lambda u: np.full(S, d), speed, aim, lambda s, o: (np.array([g[s, 0], 0.0, g[s, 1]]), o))
+def neck(r=0.021, T=0.13, v0=4.0, v1=0.7, cone=0.26, rough=0.24):
+    """One beat of a neck that is off, straight up: hardest over the two arteries, ragged between them, and dying away, so that it is drawn out into strings, hangs, and rains back round him. The game shows one for every beat, each from where the neck is by then; once it lies over, `thrust` does."""
+    n = int(r / d); g = np.array([(x * d, z * d) for x in range(-n, n + 1) for z in range(-n, n + 1) if (x * x + z * z) * d * d <= r * r]); S = len(g); q = np.linalg.norm(g, axis=1) / r; m = 2 * n + 1; i, j = np.round(g[:, 0] / d).astype(int) + n, np.round(g[:, 1] / d).astype(int) + n; a1, a2, a3 = [field(m, m, k, R)[i, j] for k in (4, 3, 3)]; ph = R.random(4) * 6.283
+    pipe = np.maximum(np.exp(-((g[:, 1] - 0.5 * r) ** 2 + g[:, 0] ** 2) / (0.4 * r) ** 2), 0.8 * np.exp(-((g[:, 1] + 0.5 * r) ** 2 + g[:, 0] ** 2) / (0.4 * r) ** 2))
+    speed = lambda u: np.maximum(0.3, (v1 + (v0 - v1) * (1 - u) ** 1.3) * (0.5 + 0.5 * pipe) * np.exp(rough * a1))
+    def aim(s, u, side): k = cone * (1 + 0.6 * a3[s]); v = np.array([k * g[s, 0] / r + 0.09 * a2[s] + 0.1 + 0.2 * (u - 0.4) * np.sin(ph[0] + 3 * u), 1.0, k * g[s, 1] / r + 0.09 * a3[s] + 0.2 * (u - 0.4) * np.cos(ph[1] + 4 * u)]); return v / np.linalg.norm(v)
+    return source(S, T, lambda u: np.full(S, d), speed, aim, lambda s, o: (np.array([g[s, 0], 0.0, g[s, 1]]), 0))
 
 def thrust(r=0.017, T=0.055, v0=5.4, v1=1.5):
     """The point comes out of his back, and what it drove before it follows: fastest in the middle, opening like a cup, and slower and slower, so that it is drawn into strings and never overtakes itself."""
@@ -52,7 +52,7 @@ def thrust(r=0.017, T=0.055, v0=5.4, v1=1.5):
     speed = lambda u: np.maximum(0.3, (v1 + (v0 - v1) * (1 - u) ** 1.3) * (1 - 0.3 * q * q) * np.exp(0.2 * a1))
     def aim(s, u, side): k = 0.42 * (1 + 0.5 * a3[s]); v = np.array([1.0, up + k * g[s, 0] / r + 0.1 * a2[s] + 0.25 * (u - 0.4) * np.sin(ph[2] + 3 * u), k * g[s, 1] / r + 0.1 * a3[s] + 0.25 * (u - 0.4) * np.cos(ph[3] + 4 * u)]); return v / np.linalg.norm(v)
     return source(S, T, lambda u: np.full(S, d), speed, aim, lambda s, o: (np.array([0.0, g[s, 0], g[s, 1]]), 0))
-CUTS = {'slash': (slash, 0.86), 'heavy': (lambda: slash(L=0.34, T=0.07, v0=5.6, v1=2.0, thick=0.014, fan=0.8, up=0.3), 0.9), 'light': (lambda: slash(L=0.16, T=0.04, v0=4.0, thick=0.008, fan=0.7), 0.7), 'back': (lambda: slash(L=0.2, T=0.05, v0=3.0, v1=1.2, thick=0.009, fan=0.8, up=0.5), 0.7), 'thrust': (thrust, 0.76), 'neck': (hole, 1.4)}
+CUTS = {'slash': (slash, 0.86), 'heavy': (lambda: slash(L=0.34, T=0.07, v0=5.6, v1=2.0, thick=0.014, fan=0.8, up=0.3), 0.9), 'light': (lambda: slash(L=0.16, T=0.04, v0=4.0, thick=0.008, fan=0.7), 0.7), 'back': (lambda: slash(L=0.2, T=0.05, v0=3.0, v1=1.2, thick=0.009, fan=0.8, up=0.5), 0.7), 'thrust': (thrust, 0.76), 'neck': (neck, 0.96), 'neck2': (lambda: neck(r=0.027, T=0.1, v0=4.4, cone=0.4, rough=0.32), 0.96)}
 
 wp.init(); DEV = wp.get_preferred_device()
 @wp.func
@@ -131,4 +131,4 @@ def skin(F):
     return v, f, u, n
 sk = [skin(F) for F in frames]; print('skins', time.time() - t0, 'triangles', [len(s[1]) for s in sk][::6])
 np.savez_compressed(a.out, v=np.concatenate([s[0] for s in sk]).astype(np.float32), f=np.concatenate([s[1] for s in sk]).astype(np.int32), u=np.concatenate([s[2] for s in sk]).astype(np.float32), n=np.concatenate([s[3] for s in sk]).astype(np.float32), vs=np.cumsum([0] + [len(s[0]) for s in sk]), fs=np.cumsum([0] + [len(s[1]) for s in sk]), t=np.array([F[0] for F in frames]))
-if a.look: import look; look.sheet(sk, [F[0] for F in frames], a.look)
+if a.look: import look; look.sheet(sk, [F[0] for F in frames], a.look, up=0.45 if a.cut.startswith('neck') else 0)

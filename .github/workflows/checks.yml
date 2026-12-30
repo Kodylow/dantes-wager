@@ -69,6 +69,8 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
+      # Three at a time: GitHub lends the whole repository few machines, and one request that plays every level kept all others from their tests for hours.
+      max-parallel: 3
       matrix:
         level: ${{ fromJSON(needs.types.outputs.levels) }}
     env:

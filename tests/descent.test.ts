@@ -13,6 +13,6 @@ describe('what he wins on the way down', () => {
   });
 });
 describe('what he wears', () => {
-  it('is nine sets and one, three of them his from the start', () => { expect(SETS.length).toBe(10); expect(new Set(SETS.map(s => s.id)).size).toBe(10); expect(FIRST).toEqual(['strider', 'ember', 'florentine']); });
+  it('is his own and nine sets and one, four of them his from the start', () => { expect(SETS.length).toBe(11); expect(new Set(SETS.map(s => s.id)).size).toBe(11); expect(FIRST).toEqual(['hawk', 'strider', 'ember', 'florentine']); });
   it('is given in the level that says so', () => { for (const s of SETS) if (s.at) expect(LEVELS[s.at.level]!.triggers.filter(t => t.actions.some(a => a.do === 'wear' && a.set === s.id)).map(t => t.after), s.id).toEqual(s.at.after); });
 });

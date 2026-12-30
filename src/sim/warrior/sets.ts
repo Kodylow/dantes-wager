@@ -1,9 +1,10 @@
 /** What Dante wears. Data only: what he has won, and what he has on, are kept by the player's book, for ever. No set is stronger than another. Each is one body file on the same bones, by the same id. See docs/WARRIOR.md. */
-export type SetId = 'strider' | 'ember' | 'florentine' | 'hound' | 'messenger' | 'labyrinth' | 'weaver' | 'claws' | 'tower' | 'stars';
+export type SetId = 'hawk' | 'strider' | 'ember' | 'florentine' | 'hound' | 'messenger' | 'labyrinth' | 'weaver' | 'claws' | 'tower' | 'stars';
 export interface ArmourSet { id: SetId; name: string; /** What it is. Ours. */ says: string; /** The lines it comes from. */ ref: string;
   /** Who has to be beaten for it, in words for the page; none, and it is his from the start. */ from?: string;
   /** Where that happens: the level, and any of the scenes or wins that will do. Whoever places a new guardian changes it here: `asterion.won` for the Labyrinth, and for the Tower `nimrod.won` in cocytus. Until then nobody can win the Tower. */ at?: { level: string; after: string[] } }
 export const SETS: readonly ArmourSet[] = [
+  { id: 'hawk', name: 'The Hawk', says: 'His own: dark steel, a red hood, and nine rings on the breast.', ref: '22.139' },
   { id: 'strider', name: 'Strider', says: 'An exile’s leather, made for walking and for walls.', ref: '1.2' },
   { id: 'ember', name: 'Ember', says: 'What was left when the fires had finished with it.', ref: '26.48' },
   { id: 'florentine', name: 'The Florentine', says: 'Black and gold, from the city that put him out.', ref: '10.92' },

@@ -38,7 +38,7 @@ export class Build extends Kit {
   }
   /** Actions that make a stolen stone true or false. */
   steal(x: number, z: number, real: boolean) { return [{ do: 'switch', id: `true:${x + this.dx}:${z}`, on: real }, { do: 'switch', id: lieId(x + this.dx, z), on: !real }] as const; }
-  foe(id: string, kind: EnemyKind, x: number, y: number, z: number, group: string, o: { dormant?: boolean; patrol?: V3[]; yaw?: number; guise?: EnemySpawn['guise'] } = {}) { this.enemies.push({ id, guise: o.guise, kind, p: at(x + this.dx, y, z), yaw: o.yaw ?? Math.PI, group, dormant: o.dormant, patrol: o.patrol?.map(q => at(q.x + this.dx, q.y, q.z)) }); }
+  foe(id: string, kind: EnemyKind, x: number, y: number, z: number, group: string, o: { dormant?: boolean; patrol?: V3[]; yaw?: number; guise?: EnemySpawn['guise']; breed?: EnemySpawn['breed']; pair?: string } = {}) { this.enemies.push({ id, guise: o.guise, breed: o.breed, pair: o.pair, kind, p: at(x + this.dx, y, z), yaw: o.yaw ?? Math.PI, group, dormant: o.dormant, patrol: o.patrol?.map(q => at(q.x + this.dx, q.y, q.z)) }); }
   /** Checkpoint across the full width of a dike, with the next objective. */
   rest(id: string, x: number, y: number, z: number, text?: string, w = 24, d = 12) { this.triggers.push({ id, zone: zone(x + this.dx, y + 1.5, z, w, 4, d), actions: [{ do: 'checkpoint' }, { do: 'heal' }, ...(text ? [{ do: 'objective', text } as const] : [])] }); }
   hint(id: string, x: number, y: number, z: number, text: string, w = 8, d = 8) { this.triggers.push({ id, zone: zone(x + this.dx, y + 1.5, z, w, 4, d), actions: [{ do: 'hint', text }] }); }
