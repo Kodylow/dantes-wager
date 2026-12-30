@@ -24,7 +24,7 @@ export function dress(part: Part, src: MeshStandardMaterial, Q: Matrix4, T: Told
 }
 /** One material for one share of him. `Q`: from the mesh's packed numbers to the sculpture. All patterns live on the sculpture, so they do not swim when he moves. */
 function made(part: Part, src: MeshStandardMaterial, Q: Matrix4, T: Told): MeshStandardNodeMaterial {
-  const m = new MeshStandardNodeMaterial({ map: src.map, normalMap: src.normalMap, normalScale: src.normalScale, roughnessMap: src.roughnessMap, side: part === 'flesh' ? DoubleSide : src.side }), u = T as unknown as Record<keyof Told, N>, open = uniformArray(T.open, 'vec4') as N;
+  const m = new MeshStandardNodeMaterial({ map: src.map, normalMap: src.normalMap, normalScale: src.normalScale, roughnessMap: src.roughnessMap, side: part === 'horn' ? src.side : DoubleSide }), u = T as unknown as Record<keyof Told, N>, open = uniformArray(T.open, 'vec4') as N;
   const P0 = (uniform(Q) as N).mul(TSL.vec4(positionGeometry, 1)).xyz, P = varying(P0) as N, base = (texture(src.map!) as N).sample(uv()), orm = (texture(src.roughnessMap!) as N).sample(uv());
 
   // Flanks that work like bellows, a hump, a beard and a mane that arrive late.

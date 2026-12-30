@@ -1,4 +1,4 @@
-// The new body, not worn yet: its horns must be baked again (tools/assets/asterion.py). To wear it: import from './asterion/grown/body.ts' in ../../asterion.ts, and CAST['arena-asterion'] = ['minotaur-grown', 'minotaur-cow', 'minotaur-horn', 'shade-far'] in assets/index.ts.
+// The body he wears: grown from a figure (tools/assets/asterion.py). It keeps the left horn until the last ride tears it off.
 import { BufferAttribute, BufferGeometry, Group, Matrix4, Mesh, MeshStandardNodeMaterial, Quaternion, SkinnedMesh, Vector3, type MeshStandardMaterial, type Object3D } from 'three/webgpu';
 import type { Sim } from '../../../../sim/sim.ts';
 import type { Asterion } from '../../../../sim/guardians/asterion.ts';
