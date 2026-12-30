@@ -1,4 +1,4 @@
-"""python3 polish.py in.npz out.npz [--steps 600] [--hold 1] : the same performance as a body could do it. Feet that bear weight stand still and flat on the ground; his weight never has to be flung faster than legs can push; no joint snaps; wrists stay sound; the edge leads. All else stays as near to what it was as that allows. Keeps the seconds of the blows."""
+"""python3 polish.py in.npz out.npz [--steps 600] [--hold 1] [--lean 20] : the same performance as a body could do it. Feet that bear weight stand still and flat on the ground; his weight never has to be flung faster than legs can push; no joint snaps; wrists stay sound; the edge leads. All else stays as near to what it was as that allows. Keeps the seconds of the blows. `--lean`: the most degrees his back may tip from upright."""
 import argparse, numpy as np, torch; from scipy.ndimage import gaussian_filter1d as soft, median_filter
 from fit import Chain, T, D, mul, by, exp, order, pack, QUATS, ground; from figure import KG, BODY, bare, SWORD, mjcf; from strokes import look, B
 KEY = [n for n in BODY if bare(n) not in ('Roll', 'Neck1', 'Spine1')]
@@ -18,7 +18,7 @@ def stands(q):
     for i, s in enumerate(('Left', 'Right')):
         p = k['X'][:, B[s + 'Foot']]; v = soft(np.linalg.norm(np.gradient(soft(p, 1.5, axis=0), axis=0)[:, [0, 2]], axis=1) * 60, 1.5); on = (k['low'][:, 2 * i:2 * i + 2].min(1) < .035) & (v < .9); on = median_filter(on.astype(float), 7) > .5; e = np.flatnonzero(np.diff(np.r_[0, on.astype(int), 0])); out.append([(a, b) for a, b in zip(e[::2], e[1::2]) if b - a >= 6])
     return out
-def polish(q, steps=600, hold=1.):
+def polish(q, steps=600, hold=1., lean=90.):
     C = Chain(); n = len(q); r0, t0, h0, b0 = [({k: T(v) for k, v in x.items()} if isinstance(x, dict) else T(x)) for x in unpack(C, q)]; doubt = T(1 / (1 + 30 * lone(q))); feet = stands(q); print('feet stand', {s: f for s, f in zip('LR', feet)})
     lo, hi = C.lim[:, 0], C.lim[:, 1]; X = {k: torch.zeros(s, requires_grad=True) for k, s in dict(r=(n, 3), t=(n, 3), h=(n, C.n), Left=(n, 3), Right=(n, 3)).items()}
     kg = {k: KG[bare(k)] for k in BODY}; tot = sum(kg.values()) + SWORD['kg']; mid = {bare(k): None for k in BODY}; MID = dict(Leg=(0, -.2, 0), Shin=(0, -.19, -.01), Chest=(0, .12, 0), Hips=(0, -.02, 0), Spine2=(0, .04, 0), Head=(0, .09, .01)); half = lambda k: ((1 if k[0] == 'L' else -1) * .14, 0, 0) if bare(k) in ('Arm', 'ForeArm') else MID.get(bare(k), (0, 0, 0))
@@ -37,6 +37,7 @@ def polish(q, steps=600, hold=1.):
         L = L + 3e-7 * dd(tip).pow(2).sum(1).mean() + .003 * torch.relu(d1(tip).norm(dim=1) - 32).pow(2).mean() + 2.5e-6 * dd(h).pow(2).sum(1).mean() + 2e-6 * sum(dd(X[s]).pow(2).sum(1).mean() for s in ('Left', 'Right')) + 2e-6 * dd(X['t']).pow(2).sum(1).mean() + .003 * torch.relu(d1(h).abs() - 22).pow(2).sum(1).mean()
         L = L + 40 * (torch.relu(lo + .02 - h) + torch.relu(h - hi + .02)).pow(2).sum(1).mean() + .6 * torch.relu((h[:, C.at['RightHand', 'z']] / (70 * D)).pow(2) + (h[:, C.at['RightHand', 'y']] / (26 * D)).pow(2) - .7).mean()
         for (s, a0, b0_), (f, toe) in W.items(): L = L + 500 * ((P[s + 'Foot'][a0:b0_] - f)[:, [0, 2]].pow(2).sum(1).sum() + (P[s + 'ToeBase'][a0:b0_] - toe)[:, [0, 2]].pow(2).sum(1).sum()) / n + 150 * low(P, R, s)[a0:b0_].min(1).values.pow(2).sum() / n
+        if lean < 90: u = P['Neck1'] - P['Hips']; L = L + 400 * torch.relu(u[:, [0, 2]].norm(dim=1) / u.norm(dim=1) - np.sin(lean * D)).pow(2).mean()
         for s in ('Left', 'Right'): L = L + 600 * torch.relu(-low(P, R, s)).pow(2).sum(1).mean()
         v = tip[2:] - tip[:-2]; v = v - (v * d[1:-1]).sum(-1, keepdim=True) * d[1:-1]; f = torch.cross(d, e, dim=-1)[1:-1]; m = v.norm(dim=-1).detach(); L = L + .8 * ((m / m.max()) ** 2 * ((v * f).sum(-1) / (m + 1e-3)) ** 2).sum() / (m / m.max()).pow(2).sum()
         opt.zero_grad(); L.backward(); opt.step(); sch.step()
@@ -45,4 +46,4 @@ def tell(q, name):
     k = look(q); X = np.linalg.norm(np.diff(k['X'], axis=0), axis=2) * 60; a = np.linalg.norm(np.gradient(np.gradient(k['com'], axis=0), axis=0), axis=1)[2:-2] * 3600; sl = [np.linalg.norm(np.diff(k['X'][a0:b0, B[s + 'Foot']][:, [0, 2]], axis=0), axis=1).mean() * 60 for s, f in zip(('Left', 'Right'), stands(q)) for a0, b0 in f]
     print(f"{name}: hand at most {X[:, B['RightHand']].max():.1f} m/s, point {(np.linalg.norm(np.diff(k['S'][:, 0], axis=0), axis=1) * 60).max():.0f} m/s, his weight pushed at most {a.max():.0f} m/s2 (95%: {np.percentile(a, 95):.0f}), standing foot slides {np.mean(sl) if sl else 0:.2f} m/s, sole lowest {k['low'].min() * 100:.1f} cm")
 if __name__ == '__main__':
-    a = argparse.ArgumentParser(); a.add_argument('src'); a.add_argument('out'); a.add_argument('--steps', type=int, default=500); a.add_argument('--hold', type=float, default=1.); o = a.parse_args(); d = dict(np.load(o.src)); q = d['q'].astype(float); tell(q, 'before'); d['q'] = polish(q, o.steps, o.hold); tell(d['q'], 'after '); np.savez(o.out, **d)
+    a = argparse.ArgumentParser(); a.add_argument('src'); a.add_argument('out'); a.add_argument('--steps', type=int, default=500); a.add_argument('--hold', type=float, default=1.); a.add_argument('--lean', type=float, default=90.); o = a.parse_args(); d = dict(np.load(o.src)); q = d['q'].astype(float); tell(q, 'before'); d['q'] = polish(q, o.steps, o.hold, o.lean); tell(d['q'], 'after '); np.savez(o.out, **d)
