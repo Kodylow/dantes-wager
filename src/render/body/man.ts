@@ -15,7 +15,7 @@ export const LIMITS = {
 } as const satisfies Record<string, readonly [number, number]>;
 /** A hand pressed flat to a wall or the ground is bent back further than a man could bend it himself, and a foot on its toes the same. */
 export const BEARING = { 'wrist bends': [-92, 65], 'ankle bends': [-70, 45] } as const satisfies Record<string, readonly [number, number]>;
-export type Joint = keyof typeof LIMITS;
+export type Joint = keyof typeof LIMITS; export type Range = readonly [number, number];
 
 const D = 180 / Math.PI, mul = (a: Quat, b: Quat): Quat => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
 const inv = (q: Quat): Quat => [-q[0], -q[1], -q[2], q[3]], by = (q: Quat, v: Vec): Vec => { const [x, y, z, w] = q, a = 2 * (y * v[2] - z * v[1]), b = 2 * (z * v[0] - x * v[2]), c = 2 * (x * v[1] - y * v[0]); return [v[0] + w * a + y * c - z * b, v[1] + w * b + z * a - x * c, v[2] + w * c + x * b - y * a]; };
@@ -49,11 +49,11 @@ export function joints(p: Pose): { joint: Joint; side: '' | 'left' | 'right'; at
 export const strains = (p: Pose, bears = 0, spare = 0) => joints(p).flatMap(j => { const on = (j.joint === 'wrist bends' || j.joint === 'ankle bends') && bears & (j.side === 'left' ? 1 : 2) * (j.joint === 'wrist bends' ? 4 : 1), [a, b] = on ? BEARING[j.joint as keyof typeof BEARING] : LIMITS[j.joint], over = j.at < a ? a - j.at : j.at - b; return over > spare ? [{ ...j, over }] : []; });
 
 /** Slowed over the last degrees before a limit, never stopped dead at it. */
-const near = (x: number, [a, b]: readonly [number, number], m = 9) => x > b - m ? b - m * Math.exp(-(x - b + m) / m) : x < a + m ? a + m * Math.exp(-(a + m - x) / m) : x;
+export const near = (x: number, [a, b]: readonly [number, number], m = 9) => x > b - m ? b - m * Math.exp(-(x - b + m) / m) : x < a + m ? a + m * Math.exp(-(a + m - x) / m) : x;
 const onto = (a: Vec, b: Vec): Quat => { const q: Quat = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0], 1 + a[0] * b[0] + a[1] * b[1] + a[2] * b[2]], l = Math.hypot(...q) || 1; return [q[0] / l, q[1] / l, q[2] / l, q[3] / l]; };
 /** A hand against its forearm, brought within what a wrist can do: for a limb that has been reached somewhere while the hand kept its own turn. `k`: -1 the left, 1 the right. */
-export function wrist(q: Quat, k: number, bears: boolean): Quat {
-  const v = by(inv(q), [k, 0, 0]), b = near(Math.atan2(v[1], Math.max(0.05, v[0] * k)) * D, bears ? BEARING['wrist bends'] : LIMITS['wrist bends']) / D, l = near(Math.asin(Math.max(-1, Math.min(1, -v[2]))) * D, LIMITS['wrist leans']) / D, to: Vec = [k * Math.cos(l) * Math.cos(b), Math.cos(l) * Math.sin(b), -Math.sin(l)]; return mul(q, onto(to, v));
+export function wrist(q: Quat, k: number, how: boolean | { readonly bends: Range; readonly leans: Range }): Quat {
+  const v = by(inv(q), [k, 0, 0]), b = near(Math.atan2(v[1], Math.max(0.05, v[0] * k)) * D, typeof how === 'object' ? how.bends : how ? BEARING['wrist bends'] : LIMITS['wrist bends']) / D, l = near(Math.asin(Math.max(-1, Math.min(1, -v[2]))) * D, typeof how === 'object' ? how.leans : LIMITS['wrist leans']) / D, to: Vec = [k * Math.cos(l) * Math.cos(b), Math.cos(l) * Math.sin(b), -Math.sin(l)]; return mul(q, onto(to, v));
 }
 /** A hand brought round so that its forearm rolls no further than it can. */
 export function roll(fore: Quat, hand: Quat, k: number): Quat { const r = wrap((twist(fore, 0) + twist(hand, 0)) * -k), a = (near(r, LIMITS['forearm rolls']) - r) * -k / D / 2; return mul([Math.sin(a), 0, 0, Math.cos(a)], hand); }

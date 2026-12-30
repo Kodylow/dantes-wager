@@ -26,7 +26,8 @@ import { mapped, takeAt, wayAt, type Act, type Take } from './takes.ts';
 import type { Way } from '../../sim/combat/moves.ts';
 import { clockOf, mixOf, PARTS, type Cycle, type Gait } from './gait.ts';
 import type { Frame } from './cloth.ts';
-import { ankle, roll, wrist, QUICK } from './man.ts';
+import { ankle, near, roll, wrist, QUICK } from './man.ts';
+import { FREE, GRIP, LEANT, settle, sound, type Arm, type Hold, type Memory } from './arm.ts';
 import { Mover, type Trip } from './mover.ts';
 import { VEIL, veiled, type Look } from './material.ts';
 import { B, limbQuat, P, side, type Pose, type Skel } from './skel.ts';
@@ -265,8 +266,28 @@ export class Skin {
   /** After everything has had its say, no joint of his is drawn turning faster than a man's can, whatever asked for it: it takes the short way there in the next few pictures. Busy with a blow he may go as fast as a man at all can; otherwise at less than half that. */
   private temper(live: number, blow: boolean, cold: boolean) {
     const Q = this.shown; this.held6.length = 0; this.quick ??= this.parts.map(p => { const n = p.o.name; return /Hand$/.test(n) ? QUICK.wrist : n.endsWith('ForeArm') ? QUICK.elbow : n.endsWith('Shoulder') ? QUICK.back : n.endsWith('Arm') ? QUICK.arm : n.endsWith('Leg') ? QUICK.thigh : n.endsWith('Shin') ? QUICK.knee : /Foot$|Toe/.test(n) ? QUICK.foot : /Spine|Chest/.test(n) ? QUICK.back : /Neck|Head/.test(n) ? QUICK.neck : 0; });
-    if (!cold && this.drew.length && live > 0) Q.forEach((q, i) => { const n = this.parts[i].o.name, m = this.quick![i] * RAD * live * (blow || !/Arm|Hand|Neck|Head|Spine|Chest/.test(n) ? 0.96 : 0.42); if (!m) return; const a = this.drew[i].angleTo(q); if (a <= m) return; this.held6.push([i, q.clone()]); q.slerpQuaternions(this.drew[i], q1.copy(q), m / a); this.parts[i].o.quaternion.copy(q); });
+    const arm = new Set<number>(); if (!cold && this.drew.length && live > 0) for (const { j: [, a, f, h] } of this.arms ?? []) {
+      // An arm goes as a whole. How the upper arm is rolled in its sleeve is no movement of his, so it is only the way it points that has a speed; forearm and hand are timed against the shoulder and not against each other, or one that waits would carry the other off with it.
+      arm.add(a).add(f).add(h); const d = this.drew, k = RAD * live * (blow ? 0.96 : 0.42), to = [Q[a].clone(), Q[a].clone().multiply(Q[f]), new Quaternion()], from = [d[a].clone(), d[a].clone().multiply(d[f]), new Quaternion()]; to[2].copy(to[1]).multiply(Q[h]); from[2].copy(from[1]).multiply(d[h]);
+      const x = new Vector3(1, 0, 0).applyQuaternion(to[0]), was = new Vector3(1, 0, 0).applyQuaternion(from[0]), turn = x.angleTo(was), m = QUICK.arm * k; let late = false; if (turn > m) { late = true; to[0].premultiply(q1.identity().slerp(q2.setFromUnitVectors(x, was), 1 - m / turn)); }
+      for (const [n, most] of [[1, QUICK.arm + 600], [2, QUICK.arm + 1800]] as const) { const g = from[n].angleTo(to[n]); if (g > most * k) { late = true; to[n].slerpQuaternions(from[n], q1.copy(to[n]), most * k / g); } }
+      if (!late) continue; for (const i of [a, f, h]) this.held6.push([i, Q[i].clone()]); Q[a].copy(to[0]); Q[f].copy(to[0]).invert().multiply(to[1]); Q[h].copy(to[1]).invert().multiply(to[2]); for (const i of [a, f, h]) this.parts[i].o.quaternion.copy(Q[i]);
+    }
+    if (!cold && this.drew.length && live > 0) Q.forEach((q, i) => { if (arm.has(i)) return; const n = this.parts[i].o.name, m = this.quick![i] * RAD * live * (blow || !/Arm|Hand|Neck|Head|Spine|Chest/.test(n) ? 0.96 : 0.42); if (!m) return; const a = this.drew[i].angleTo(q); if (a <= m) return; this.held6.push([i, q.clone()]); q.slerpQuaternions(this.drew[i], q1.copy(q), m / a); this.parts[i].o.quaternion.copy(q); });
     Q.forEach((q, i) => { if (this.drew[i]) this.drew[i].copy(q); else this.drew.push(q.clone()); });
+  }
+  private arms: { j: number[]; a: Arm; m: Memory }[] | null = null; private eased: [number, Quaternion][] = [];
+  private bows = 50;
+  /** He bends at the hips and knees, and goes low with a straight back. Between a roll and a blow, or a landing and a guard, the blend would have him hunched over his own sword: what is past `most` degrees of stoop is taken out of the back, and half of it out of the look down. Comes before `able`, for the arms hang from this. */
+  private stands(hips: Vector3, most: number, live: number) {
+    this.bows += (most - this.bows) * (1 - Math.exp(-live * 14)); this.eased.length = 0; if (this.bows > 85) return; const Q = this.shown, i = (n: string) => this.n.get(n)!; this.fk(Q, hips); const up = a1.set(0, 1, 0).applyQuaternion(this.gq[i('Chest')]); if (up.y < -0.3) return;
+    const stoop = Math.atan2(-up.z, up.y) / RAD, over = stoop - near(stoop, [-180, this.bows], 12); if (over < 0.05) return;
+    for (const [n, k] of [['Spine1', 0.4], ['Spine2', 0.35], ['Chest', 0.25], ['Neck1', -0.5]] as const) { const j = i(n); this.eased.push([j, Q[j].clone()]); this.fk(Q, hips); this.set(j, this.gq[j].clone().premultiply(q1.setFromAxisAngle(X, over * k * RAD)), Q); this.parts[j].o.quaternion.copy(Q[j]); }
+  }
+  /** Brings both arms within what a man's can do: see arm.ts. `last`: only the hand still gives, after the speed of the joints has had its say. */
+  private able(hips: Vector3, how: Hold[], last: boolean, most = 0) {
+    const Q = this.shown; this.arms ??= SIDES.map(s => { const j = [...['Shoulder', 'Arm', 'ForeArm', 'Hand'].map(b => this.n.get(s + b)!)]; return { j, a: { on: this.gq[j[0]], upper: this.gq[j[1]], fore: this.gq[j[2]], hand: this.gq[j[3]], shoulder: this.gp[j[1]], elbow: this.gp[j[2]], wrist: this.gp[j[3]] }, m: { swing: 0, hinge: 0, roll: 0 } }; });
+    this.fk(Q, hips); this.arms.forEach(({ j, a, m }, i) => { if (!last) for (const x of j) this.eased.push([x, Q[x].clone()]); if (last) settle(a, side(i), how[i], m, most); else sound(a, side(i), how[i], m); for (let x = 1; x < 4; x++) { this.set(j[x], this.gq[j[x]].clone(), Q); this.parts[j[x]].o.quaternion.copy(Q[j[x]]); if (last && this.drew[j[x]]) this.drew[j[x]].copy(Q[j[x]]); } });
   }
   // --- small things he does with the sword ---
   private rite = 0; private hang = 0; private whip = 9; private arms6: { j: number; q: Quaternion }[] | null = null;
@@ -524,11 +545,12 @@ export class Skin {
     const jar = this.wounds.step(live, dt <= 0), bare = this.bare; let hy = 0, hz = 0; if (blows && !huge(this.id)) { const u = c!.t / Math.max(0.05, c!.hits[0]), q = this.heft ? 1 : 0.45; hy = -0.055 * q * Math.sin(Math.PI * Math.min(1, u)); hz = u < 1 ? q * (0.075 * Math.sin(Math.PI * Math.min(1, u * 1.35)) - 0.06 * u * u * u) : -0.06 * q * Math.max(0, 1 - (c!.t - c!.hits[0]) / 0.3); }
     const hip = this.parts[this.n.get('Hips')!].o, sees = this.sees(live), moved = !!jar || hy !== 0 || hz !== 0 || sees || now === 'go'; if (moved) { while (bare.length < this.shown.length) bare.push(new Quaternion()); this.shown.forEach((q, i) => bare[i].copy(q)); this.bareHips.copy(this.hipsShown); if (now === 'go') { this.tread(trip!, gait ?? STILL, w, dt, k); this.clutch(trip!, w, dt, k); } else this.lock.forEach(l => { l.on = false; l.dx = l.dz = l.up = 0; }); if (jar || hy || hz) this.jarred(jar, hy, hz, k); if (sees) this.regard(); this.shown.forEach((q, i) => this.parts[i].o.quaternion.copy(q)); }
     hip.position.copy(this.hipsShown); if (shiver) hip.position.x += shiver; if (left) { const keep = this.under; LEFT.forEach((n, i) => { const j = this.n.get(n); if (j !== undefined) keep[i].copy(this.shown[j]); }); this.reach(left, k); LEFT.forEach(n => { const j = this.n.get(n); if (j !== undefined) this.parts[j].o.quaternion.copy(this.shown[j]); }); }
-    const held = this.id === 'hero' ? this.hands(k, live, hip.position) : 0; if (this.arms6) for (const a of this.arms6) this.parts[a.j].o.quaternion.copy(this.shown[a.j]); if (this.id === 'hero') this.temper(live, !!cue, cold);
+    const held = this.id === 'hero' ? this.hands(k, live, hip.position) : 0; if (this.arms6) for (const a of this.arms6) this.parts[a.j].o.quaternion.copy(this.shown[a.j]); 
+    if (this.id === 'hero') { const hangs = trip && !cue && (trip.st === 'climb' || trip.st === 'move' || trip.st === 'wall') || !!cue && /climb|vault|getup|down|grapple|saddle/.test(cue.id), how = hangs || this.rite > 0 ? [LEANT, LEANT] : [FREE, this.blade.visible ? GRIP : FREE]; const folds = hangs || long || !!cue && /roll|dodge|dash|plunge|hang|death|down|launch|kneel/.test(cue.id + on) || trip && !cue && (trip.st === 'dodge' || trip.st === 'air') || this.rite > 0; this.stands(hip.position, folds ? 95 : cue && c!.hits.length ? 48 : 36, live); this.able(hip.position, how, false); this.temper(live, !!cue, cold); this.able(hip.position, how, true, cold ? 360 : 2600 * live); }
     if (this.scabbard) { const d = SLUNG[on] ?? this.scabbard.d, n = d.join(); if (n !== this.slung) this.slung = this.sling(d); }
     // The sword is in the hand, or on its way to the hip.
     this.fk(this.shown, hip.position); const rh = this.n.get('RightHand')!, g = this.grip[1]; this.blade.position.copy(g.p).applyQuaternion(this.gq[rh]).add(this.gp[rh]); this.blade.quaternion.copy(this.gq[rh]).multiply(g.q);
-    const sh = k.b.sheath, d = on && !RESTS.test(on) ? 1 : o[P.drawn]; if (sh && d < 0.999) { const h = this.n.get('Hips')!; a1.set(...sh.p).sub(k.bindP[B.pelvis]).applyQuaternion(this.gq[h]).add(this.gp[h]); this.blade.position.lerp(a1, 1 - d); this.blade.quaternion.slerp(q1.copy(this.gq[h]).multiply(this.sheathQ), 1 - d); } if (held > 0) { this.blade.position.lerp(this.cross.p, held); this.blade.quaternion.slerp(this.cross.q, held); } for (const [j, q] of this.held6) this.shown[j].copy(q); if (this.arms6) { for (const a of this.arms6) this.shown[a.j].copy(a.q); this.arms6 = null; }
+    const sh = k.b.sheath, d = on && !RESTS.test(on) ? 1 : o[P.drawn]; if (sh && d < 0.999) { const h = this.n.get('Hips')!; a1.set(...sh.p).sub(k.bindP[B.pelvis]).applyQuaternion(this.gq[h]).add(this.gp[h]); this.blade.position.lerp(a1, 1 - d); this.blade.quaternion.slerp(q1.copy(this.gq[h]).multiply(this.sheathQ), 1 - d); } if (held > 0) { this.blade.position.lerp(this.cross.p, held); this.blade.quaternion.slerp(this.cross.q, held); } for (const [j, q] of this.held6) this.shown[j].copy(q); if (this.id === 'hero') for (const [j, q] of this.eased) this.shown[j].copy(q); if (this.arms6) { for (const a of this.arms6) this.shown[a.j].copy(a.q); this.arms6 = null; }
     // Cloth lives in a world that goes part of the way with the body, or a cloak would be left behind by a sprint and then crack like a whip.
     const top = this.model.parent?.parent, at = top?.position; if (cold || Math.hypot(w.x - this.wx, w.z - this.wz) > 2) this.cx = this.cz = 0; else { this.cx += (w.x - this.wx) * 0.78; this.cz += (w.z - this.wz) * 0.78; } this.wx = w.x; this.wz = w.z;
     // The pose under the arm is what the next blend starts from.
