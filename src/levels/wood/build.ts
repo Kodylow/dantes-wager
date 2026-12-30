@@ -39,6 +39,11 @@ export class WoodKit extends Kit {
   log(x0: number, z0: number, x1: number, z1: number, y: number, w = 2.4, near = 0, id?: string) {
     const s = this.put('log', (x0 + x1) / 2, y, (z0 + z1) / 2, w, Math.hypot(x1 - x0, z1 - z0), w * 0.9, { yaw: Math.atan2(x1 - x0, z1 - z0), id }); if (near) this.falls.push({ id: s.id, near }); return s;
   }
+  /** A log of the flight that will not bear him twice: it lies in two lengths, and each goes down so long after he has set foot on the first (the triggers `crack-<id>`; life.ts shakes it for as long). */
+  rotten(x0: number, z0: number, x1: number, z1: number, y: number, w: number, near: number, id: string) {
+    const u = 0.54, x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * u; this.log(x0, z0, x, z, y, w, near, id); this.log(x, z, x1, z1, y, w, near, `${id}-far`); this.rot.push({ id, x: x0, y, z: z0 });
+  }
+  rot: { id: string; x: number; y: number; z: number }[] = [];
   /** A great bough that breathes: a platform that moves along `path` (offsets from here) and rests at each end. */
   bough(id: string, x: number, top: number, z: number, w: number, d: number, path: V3[], o: Partial<Omit<Mover, 'id' | 'solid' | 'path'>> = {}): Mover { return this.mover(this.put('bough', x, top, z, w, d, 1.2, { id }), path, { id: `${id}-way`, pause: 1.6, speed: 2.6, ...o }); }
   /** Low root across the way, for vaulting. */

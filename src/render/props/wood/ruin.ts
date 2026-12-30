@@ -14,7 +14,7 @@ export class Ruin {
     this.rand = rand; this.mesh = new InstancedMesh(rock, stone, R.n); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.visible = false;
     for (let i = 0; i < R.n; i++) { this.stones.push({ p: new Vector3(0, -999, 0), v: new Vector3(), q: new Quaternion(), spin: new Vector3(1, 0, 0), a: 0, size: 0, t: 99, floor: 0, down: true }); this.mesh.setMatrixAt(i, NONE); }
     // The tree she brings down across him: hung from its foot.
-    this.tree = new Group(); this.tree.rotation.order = 'YXZ'; this.log = new Mesh(trunk, bark); this.log.castShadow = true; this.log.position.set(0, 0.7, -14); this.tree.add(this.log); this.tree.visible = false; this.root.add(this.mesh, this.tree);
+    this.tree = new Group(); this.tree.rotation.order = 'YXZ'; this.log = new Mesh(trunk, bark); this.log.castShadow = true; this.log.scale.setScalar(0.62); this.log.position.set(0, 0.42, -8.7); this.tree.add(this.log); this.tree.visible = false; this.root.add(this.mesh, this.tree);
   }
   /** `c`: the chase that is on. `she`: where she is drawn. */
   update(dt: number, sim: Sim, c: Sim['chases'][number] | undefined, she: Vector3, running: boolean) {
@@ -41,7 +41,7 @@ export class Ruin {
   private fell(dt: number, sim: Sim) {
     const n = sim.perils.now, T = this.tree; if (n && n.peril.kind === 'trunk' && n !== this.was) { this.was = n; this.crashed = false; this.lain = 0; T.visible = true; const p = n.from; ASKS.noises.push({ name: 'timber', p: { ...p }, db: 6, rate: 0.7 }); }
     if (!T.visible) return; if (n && n === this.was) {
-      const side = n.peril.side, rx = Math.cos(n.yaw) * side, rz = -Math.sin(n.yaw) * side, left = sim.perils.left, u = Math.min(1, n.t / n.peril.secs); if (left > 0 || !this.crashed) { T.position.set(n.p.x + rx * 11, n.p.y, n.p.z + rz * 11); T.rotation.y = Math.atan2(rx, rz); }
+      const side = n.peril.side, rx = Math.cos(n.yaw) * side, rz = -Math.sin(n.yaw) * side, left = sim.perils.left, u = Math.min(1, n.t / n.peril.secs); if (left > 0 || !this.crashed) { T.position.set(n.p.x + rx * 9.5, n.p.y, n.p.z + rz * 9.5); T.rotation.y = Math.atan2(rx, rz); }
       T.rotation.x = left > 0 ? 1.32 * (1 - u ** 2.4) : Math.sin(Math.min(1, -left / 0.3) * Math.PI) * 0.035;
       if (left <= 0 && !this.crashed) { this.crashed = true; for (const k of [-5, 0, 4, 8]) ASKS.bursts.push({ p: { x: n.p.x + rx * k, y: n.p.y + 0.3, z: n.p.z + rz * k }, what: 'dust', size: 3.2, n: 9, wide: 2.2, deep: 1.2 }); ASKS.jolts.push({ k: 1, p: { ...n.p } }); ASKS.noises.push({ name: 'collapse', p: { ...n.p }, db: 6 }, { name: 'timber', p: { ...n.p }, db: 8, rate: 1.4 }); }
     }
