@@ -15,7 +15,7 @@ const ACTS: Record<string, Act> = {
   // The Labyrinth burns its own oil.
   maze: { sky: 0x2b1805, fog: 0x4a2e0c, thick: 0.0125, key: 0xffb648, sun: 4.4, dir: [-0.74, 0.5, 0.36], fill: 0x6b4c22, much: 1.2, rim: 0xffa030, edge: 2, lamp: 0xff8c5c, glow: 1, shaft: 0 },
   // The sun on the edge of the pit, through all he has broken.
-  horns: { sky: 0x6e1c0a, fog: 0x4c2e26, thick: 0.0165, key: 0xff9460, sun: 4.4, dir: [-0.88, 0.27, 0.3], fill: 0x54484e, much: 1, rim: 0xa9c8ff, edge: 3.2, lamp: 0xffa88c, glow: 1.9, shaft: 0 },
+  horns: { sky: 0x6e1c0a, fog: 0x4c2e26, thick: 0.0165, key: 0xff9460, sun: 4.4, dir: [-0.88, 0.27, 0.3], fill: 0x54484e, much: 1.7, rim: 0xa9c8ff, edge: 2, lamp: 0xffa88c, glow: 1.9, shaft: 0 },
   // It has gone down. One hole in the smoke, over the two of them.
   fists: { sky: 0x030406, fog: 0x07090d, thick: 0.012, key: 0x7d8ea8, sun: 0.3, dir: [-0.72, 0.58, 0.4], fill: 0x1d2530, much: 0.5, rim: 0xdfe9ff, edge: 0.8, lamp: 0xff8a68, glow: 1.2, shaft: 1 },
   // Night has come down on the mountain, and the only light is from under it.

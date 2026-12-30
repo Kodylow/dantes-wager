@@ -1,6 +1,6 @@
 import { Mason, put, rock, RUBBLE, stone, T, turn } from './place-stuff.ts';
 import { DynamicDrawUsage, InstancedBufferAttribute, type Mesh, Vector2, Vector3, Vector4 } from 'three/webgpu';
-import { abs, atan, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, float, Fn, max, mix, modelWorldMatrix, positionGeometry, positionWorld, select, step, uniform, uniformArray, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { abs, atan, attribute, cameraPosition, instanceIndex, cameraProjectionMatrix, cameraViewMatrix, float, Fn, max, mix, modelWorldMatrix, positionGeometry, positionWorld, select, step, uniform, uniformArray, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { drawn, glaze, noise, ramp, strip, type Env } from '../../fx/env.ts';
 
 const SLOTS = 170;
@@ -20,9 +20,9 @@ export class Stains {
     m.positionNode = Fn(() => { const q = positionGeometry.xy.mul(2.3), x = q.x.mul(form.x), z = q.y.mul(form.y), c = at.w.cos(), s = at.w.sin(), on = step(0, age).mul(step(age, life.y)), p = vec3(at.x.add(x.mul(c).mul(on)).add(z.mul(s).mul(on)), at.y.add(0.045), at.z.sub(x.mul(s).mul(on)).add(z.mul(c).mul(on))); own.assign(p); return p; })();
     m.colorNode = Fn(() => {
       const p = uv().sub(0.5).mul(2.3).toVar(), r = p.length().toVar(), sd = f.w, n = noise().sample(own.xz.mul(0.31).add(sd)).toVar(), fine = noise().sample(own.xz.mul(1.1).add(sd.mul(3))).toVar(), clear = E.clear().toVar(), fade = ramp(1, 0.8, u).mul(k).toVar();
-      // Broken stone: spokes from where it fell, the middle crushed to flour.
-      const spoke = noise().sample(vec2(atan(p.y, p.x).mul(1.9).add(sd.mul(7)), r.mul(0.13).add(sd))).toVar(), open = ramp(0, 0.07, t).toVar(), reach = ramp(open, open.mul(0.35), r.add(n.r.sub(0.5).mul(0.7))), split = ramp(0.66, 0.9, spoke.b).add(ramp(0.05, 0.012, n.g.sub(0.5).abs()).mul(0.8)).min(1).mul(reach), flour = ramp(0.55, 0.05, r.add(fine.r.sub(0.5).mul(0.4))).mul(0.55), pale = mix(E.ambient, E.key, 0.3).mul(0.3);
-      const ca = max(split.mul(0.88), flour).mul(fade), crack = vec4(mix(pale.mul(flour), vec3(0.004, 0.003, 0.003), split).mul(ca).mul(clear), ca);
+      // Broken stone: a few cracks that wander out from where it fell and break off, the middle crushed to flour.
+      const bent = p.add(n.rg.sub(0.5).mul(1.15)).add(fine.rg.sub(0.5).mul(0.34)).toVar(), spoke = noise().sample(vec2(atan(bent.y, bent.x).mul(1.1).add(sd.mul(7)), r.mul(0.3).add(sd))).toVar(), open = ramp(0, 0.07, t).toVar(), reach = ramp(open, open.mul(0.35), r.add(n.r.sub(0.5).mul(0.7))), split = ramp(0.76, 0.9, spoke.b).mul(ramp(0.36, 0.5, fine.b)).mul(ramp(0.04, 0.22, r)).add(ramp(0.05, 0.012, n.g.sub(0.5).abs()).mul(0.8)).min(1).mul(reach), flour = ramp(0.55, 0.05, r.add(fine.r.sub(0.5).mul(0.4))).mul(0.55), pale = mix(E.ambient, E.key, 0.3).mul(0.3);
+      const ca = max(split.mul(0.7), flour).mul(fade), crack = vec4(mix(pale.mul(flour), vec3(0.004, 0.003, 0.003), split).mul(ca).mul(clear), ca);
       // Blood: a pool with fingers, thrown the way it was going, that dries from the rim.
       const lobe = noise().sample(own.xz.mul(0.13).add(sd.mul(5))).r, edge = r.add(lobe.sub(0.5).mul(1.1)).add(fine.r.sub(0.5).mul(0.45)).add(fine.g.sub(0.5).mul(0.2)), spread = ramp(0, 0.16, t).mul(0.3).add(0.62), pool = ramp(spread, spread.sub(0.24), edge).toVar(), drops = ramp(0.72, 0.8, fine.b).mul(ramp(1.05, 0.6, r)), ba = max(pool, drops).mul(fade).mul(0.8).toVar(), wet = ramp(0.55, 0.75, n.r.mul(0.6).add(fine.r.mul(0.4))).mul(ramp(9, 0, t).mul(0.8).add(0.2)).mul(ramp(spread.sub(0.05), spread.sub(0.3), edge));
       const blood = vec4(mix(vec3(0.02, 0.0012, 0.0012), vec3(0.011, 0.0006, 0.0006), pool).add(E.key.mul(wet).mul(0.045)).mul(ba).mul(clear), ba);
@@ -36,6 +36,18 @@ export class Stains {
   }
 }
 
+/** The dark that lies close under each hoof and under the bulk of him, whatever light there is, so that all that weight is seen to stand on the stone. */
+export class Tread {
+  mesh: Mesh; private at = Array.from({ length: 5 }, () => new Vector4(0, -900, 0, 0));
+  constructor() {
+    const m = glaze(), own = varying(vec2(0)), k = varying(float(0)), A = uniformArray(this.at as never, 'vec4') as unknown as { element(i: unknown): ReturnType<typeof vec4> }; m.polygonOffset = true; m.polygonOffsetFactor = -12; m.polygonOffsetUnits = -12;
+    m.vertexNode = Fn(() => { const q = positionGeometry.xy.mul(2).toVar(), a = A.element(instanceIndex).toVar(), r = select(instanceIndex.equal(4), float(3.1), float(1.25)); own.assign(q); k.assign(a.w); const p = modelWorldMatrix.mul(vec4(a.x.add(q.x.mul(r)), a.y.add(0.07), a.z.add(q.y.mul(r)), 1)).xyz; return cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(p.add(cameraPosition.sub(p).mul(0.02)), 1))); })();
+    m.colorNode = Fn(() => { const a = ramp(1, 0.1, own.length()).pow(1.6).mul(k).toVar(); return vec4(vec3(0.004, 0.003, 0.003).mul(a), a); })();
+    const g = strip(); g.instanceCount = 5; this.mesh = drawn(g, m, 6);
+  }
+  /** `i`: which hoof, 4 for the body. */
+  set(i: number, x: number, y: number, z: number, k: number) { this.at[i].set(x, y, z, k); }
+}
 /** On the slide he is behind the lens. What is before it is his shadow: horns first, laid down the slabs and over Dante, longer as he gathers himself. In the fight's own frame. */
 export class Shadow {
   mesh: Mesh; private at = uniform(new Vector4()); /** The floor under it: height, and how it slopes to +X and +Z; and where that is so. */ private a = uniform(new Vector3()); private b = uniform(new Vector2()); private k = uniform(0); private T = uniform(0);

@@ -18,7 +18,7 @@ import { KIND } from '../../fx/particles.ts';
 import { alight } from './place-stuff.ts';
 import { LIGHTS } from './place-walls.ts';
 import { Bits, BONE, FIRE, GORE, PLASTER, STEAM, STONE, TAU, WOOD, type RGB } from './storm-bits.ts';
-import { Rocks, Shadow, STAIN, Stains } from './storm-ground.ts';
+import { Rocks, Shadow, STAIN, Stains, Tread } from './storm-ground.ts';
 
 const smooth = (u: number) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, HOOF = ['LeftHand', 'RightHand', 'LeftFoot', 'RightFoot'] as const, RIB = new Vector3(0, 0, -0.2), CHIN = new Vector3(0, -0.02, -0.03);
 const hold = (id: string) => { const h = HOLDS.find(q => q.id === id)!; return new Vector3(h.at[0], h.at[1], h.at[2]); }, NAPE = hold('nape'), HORN_L = hold('hornL').add(new Vector3(-0.075, 0.035, -0.03)), HORN_R = hold('hornR').add(new Vector3(0.05, 0.02, -0.02));
@@ -27,7 +27,7 @@ interface Due { t: number; what: 'rock' | 'dust' | 'mortal'; p: V3 }
 /** Everything about him that is neither flesh nor stone: his weight on the ground, the bow wave of a charge, what a wall throws out when he comes through it, his breath, his blood, and the dread of him on the far side of a wall.
  *  Reads the sim and never writes to it. Five draws, two lights. `root` is laid in his frame; `free` inside it is the world's. */
 class Storm implements AsterionPart {
-  readonly root = new Group(); private free = new Group(); private g: Asterion; private env: Env; private b: Bits; private stains: Stains; private shadow: Shadow; private rocks = new Rocks(); private shock = new Shock(); private meshes: Mesh[];
+  readonly root = new Group(); private free = new Group(); private g: Asterion; private env: Env; private b: Bits; private stains: Stains; private shadow: Shadow; private tread = new Tread(); private rocks = new Rocks(); private shock = new Shock(); private meshes: Mesh[];
   /** The blow that has just landed; and the light Dante stands against, so that he is never a dark man on dark stone. */
   private flash = new PointLight(0xffa866, 0, 60, 2); private rim = new PointLight(0xffc89a, 0, 9, 2); private eye = new Vector3(0, 3, 8); private seen = false;
   private spark = 0; private warm = 4; private clock = 0; private owed = new Float32Array(16); private hum = 0; private due: Due[] = Array.from({ length: 12 }, () => ({ t: -1, what: 'dust' as const, p: { x: 0, y: 0, z: 0 } })); private phase = ''; private horned = 0; private drip = 0;
@@ -37,7 +37,7 @@ class Storm implements AsterionPart {
   constructor(g: Asterion, sim: Sim) {
     this.g = g; const mood = sim.level.mood, E = this.env = new Env(mood), k = new Color(mood.key), l = (k.r + k.g + k.b) / 3;
     this.b = new Bits(E, [(k.r * 0.5 + l * 0.5) * 0.25, (k.g * 0.5 + l * 0.5) * 0.2, (k.b * 0.5 + l * 0.5) * 0.17]); this.stains = new Stains(E); this.shadow = new Shadow(E); this.b.falls = (x, y, z, vx, vz, r, wait) => { const s = Math.hypot(vx, vz), long = 1 + Math.min(1.2, s * 0.13); if (this.open(x, z)) this.stains.add(STAIN.blood, x, y, z, Math.atan2(vx, vz), r, r * long, 70, wait); };
-    this.meshes = [this.stains.mesh, this.b.bits.mesh, this.shock.mesh, this.shadow.mesh, this.rocks.mesh]; this.root.add(this.shadow.mesh, this.free); this.free.add(this.stains.mesh, this.b.bits.mesh, this.shock.mesh, this.rocks.mesh, this.flash, this.rim, (this.arc = new Arc(mood)).root);
+    this.meshes = [this.stains.mesh, this.b.bits.mesh, this.shock.mesh, this.shadow.mesh, this.rocks.mesh, this.tread.mesh]; this.root.add(this.shadow.mesh, this.free); this.free.add(this.tread.mesh, this.stains.mesh, this.b.bits.mesh, this.shock.mesh, this.rocks.mesh, this.flash, this.rim, (this.arc = new Arc(mood)).root);
     this.b.bits.mesh.onBeforeRender = (_r, _s, cam) => { this.eye.setFromMatrixPosition(cam.matrixWorld); this.seen = true; };
     const { p, yaw } = g.spec; this.free.rotation.y = -yaw; this.free.position.set(-(p.x * Math.cos(yaw) - p.z * Math.sin(yaw)), -p.y, -(p.x * Math.sin(yaw) + p.z * Math.cos(yaw)));
   }
@@ -203,7 +203,7 @@ class Storm implements AsterionPart {
   update(sim: Sim, dt: number) {
     const g = this.g, P = sim.player.p, E = this.env, a = g.act, R = g.ride, b = this.b, r = b.R; dt = Math.min(dt, 0.1); this.clock += dt; E.clock.value += dt; E.sim.value = sim.time; E.eye.value.set(P.x, P.y + 1, P.z); this.hero.x = P.x; this.hero.y = P.y + 1; this.hero.z = P.z; this.carried(sim, dt);
     if (g.phase !== this.phase) { if (g.phase === 'cow' || g.phase === 'sleep') this.stains.wipe(); this.phase = g.phase; } const awake = g.phase !== 'sleep' && g.phase !== 'won', f = this.way(g.yaw), fx = f.x, fz = f.z, at = g.world(g.p), y = g.spec.p.y, slide = g.phase === 'slide', born = g.cow.burst > 0.9;
-    if (awake && born && !R) { this.steps(dt, at); this.run(dt, at, fx, fz); }
+    this.press((awake && born || a?.kind === 'wake') && R?.id !== 'taken' && g.phase !== 'won'); if (awake && born && !R) { this.steps(dt, at); this.run(dt, at, fx, fz); }
     // His breath, and it can be counted: slow when he stalks, a gale when he is spent.
     if (awake && born) { const spent = a?.kind === 'open' || a?.kind === 'stuck' || R?.id === 'bout', every = g.speed > 8 ? 0.5 : spent ? 0.95 : 1.9, u = this.clock % every / every; if (u < 0.42) { const n = this.many(0, (spent ? 46 : g.speed > 8 ? 42 : 22), dt); if (n) this.breath(spent ? 1 : 0.55, n); } }
     // The far side of the wall.
@@ -224,10 +224,15 @@ class Storm implements AsterionPart {
     // And at the last, when he goes about with his death in him, a little of it goes with him, or he would be black upon black.
     if (a?.kind === 'mortal' && this.spark < 90) { const q = this.v.set(at.x, y + 3, at.z), dx = this.eye.x - q.x, dz = this.eye.z - q.z, d = Math.hypot(dx, dz) || 1; this.flash.position.set(q.x + (dx * 3.6 + dz * 2.6) / d, q.y + 2.4, q.z + (dz * 3.6 - dx * 2.6) / d); this.flash.color.setHex(0xffa27a); this.flash.intensity = 150; }
     // A lamp of his own, high on the side he is seen from, so that he is read against whatever is behind him.
-    { const dx = this.eye.x - P.x, dz = this.eye.z - P.z, d = Math.hypot(dx, dz) || 1, x = dx / d, z = dz / d, body = this.v.set(P.x, P.y, P.z); const last = R?.id === 'bout', side = last ? 0 : 1.1, near = last ? 2.1 : 1.25; body.x += SADDLE.at.x; body.y += SADDLE.at.y; body.z += SADDLE.at.z; this.rim.position.set(body.x + x * near - z * side * 0.8, body.y + 1.7, body.z + z * near + x * side * 0.8); this.rim.intensity += ((g.phase === 'sleep' || g.phase === 'won' || !this.seen ? 0 : (R?.id === 'bout' ? 42 : a?.kind === 'stuck' || a?.kind === 'unhorn' ? 5 : R || a?.mark ? 15 : (g.phase === 'maze' ? 26 : 14) * clamp((Math.hypot(at.x - P.x, at.z - P.z) - 2) / 4, 0.75, 1)) * this.arc.glow) - this.rim.intensity) * Math.min(1, dt * 6); }
+    { const dx = this.eye.x - P.x, dz = this.eye.z - P.z, d = Math.hypot(dx, dz) || 1, x = dx / d, z = dz / d, body = this.v.set(P.x, P.y, P.z); const last = R?.id === 'bout', wedged = a?.kind === 'stuck' || a?.kind === 'unhorn', side = last ? 0 : wedged ? 0.5 : 1.1, near = last ? 2.1 : wedged ? 3.2 : 1.25; body.x += SADDLE.at.x; body.y += SADDLE.at.y; body.z += SADDLE.at.z; this.rim.position.set(body.x + x * near - z * side * 0.8, body.y + 1.7, body.z + z * near + x * side * 0.8); this.rim.intensity += ((g.phase === 'sleep' || g.phase === 'won' || !this.seen ? 0 : (R?.id === 'bout' ? 42 : wedged ? 24 : R || a?.mark ? 15 : (g.phase === 'maze' ? 26 : 14) * clamp((Math.hypot(at.x - P.x, at.z - P.z) - 2) / 4, 0.75, 1)) * this.arc.glow) - this.rim.intensity) * Math.min(1, dt * 6); }
     this.arc.update(g, dt, this.eye, P, g.spec.p); this.rim.color.copy(this.arc.lamp); b.light = this.arc.pale; { const L = this.arc.pale; this.air[0] = 0.02 + 0.2 * L[0]; this.air[1] = 0.017 + 0.19 * L[1]; this.air[2] = 0.015 + 0.18 * L[2]; b.dust = this.air; }
     this.rocks.update(dt); this.stains.update(); this.shock.update(dt, P); b.bits.flush();
     if (this.warm > 0) { this.warm--; for (const m of this.meshes) m.visible = true; }
+  }
+  /** The dark under him, gone as he leaves the ground. */
+  private press(there: boolean) {
+    for (let i = 0; i < 4; i++) { const p = this.on(HOOF[i], this.a), f = this.floor(p); this.tread.set(i, p.x, f, p.z, there ? 0.85 * clamp(1.35 - (p.y - f) / 1.4, 0, 1) : 0); }
+    const h = this.on('Hips', this.a), x = h.x, y = h.y, z = h.z, c = this.on('Chest', this.a); c.x = (c.x + x) / 2; c.z = (c.z + z) / 2; const f = this.floor(c); this.tread.set(4, c.x, f, c.z, there ? 0.72 * clamp(1.5 - (Math.min(y, c.y) - f) / 5, 0, 1) : 0);
   }
   /** Four hooves, each where it truly comes down. */
   private steps(dt: number, at: V3) {

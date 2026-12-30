@@ -57,7 +57,7 @@ function staged(g: Asterion, d: V3, r: Rig): Mark | null {
   // From the side of the horn he has left: the eye, the horn and the fist in one line, and Dante hanging out of it.
   if (a?.mark === 'held') { const t = a.t / K.grab.hold; return by(lerp(2.4, 2, t), lerp(-3, -2.6, t), 0.2, 1.2, lerp(60, 50, t), 0.35); }
   // Wedged between him and the stone no lens can follow Dante about, so it stands off on the side away from the head, which hangs over him, open-mouthed, and the horn goes past him into the stone.
-  if (a?.kind === 'stuck' || a?.kind === 'unhorn') { const end = a.kind === 'unhorn', k = S(a.t / (end ? 0.6 : 4)), H = g.head, side = (H.x - g.p.x) * Math.cos(g.yaw) - (H.z - g.p.z) * Math.sin(g.yaw) < 0 ? 1 : -1, m = by(end ? lerp(-2.2, -2.9, k) : lerp(-2.6, -2.2, k), (end ? lerp(4, 4.6, k) : lerp(4.9, 4.3, k)) * side, 0.9, 1.4, end ? 64 : 65, 0.45); m.look = mix(v(0, 1.3 - HUB, 0), v(H.x - d.x, 3.4 - d.y - HUB, H.z - d.z), end ? 0.5 : 0.55); return m; }
+  if (a?.kind === 'stuck' || a?.kind === 'unhorn') { const end = a.kind === 'unhorn', k = S(a.t / (end ? 0.6 : 4)), H = g.head, side = (H.x - g.p.x) * Math.cos(g.yaw) - (H.z - g.p.z) * Math.sin(g.yaw) < 0 ? 1 : -1, m = by(end ? lerp(-0.4, -1.4, k) : lerp(-0.9, -0.4, k), (end ? lerp(7.6, 8.6, k) : lerp(8.8, 8.7, k)) * side, 1.7, 1.4, 52, 0.45); m.look = mix(v(0, 1.3 - HUB, 0), v(H.x - d.x, 3.4 - d.y - HUB, H.z - d.z), end ? 0.5 : 0.55); return m; }
   // It comes up out of the ground: from the edge of the court and above it, all of it, with the two of them in the middle.
   if (g.phase === 'maze' && g.risen > 0.52 && g.risen < 0.98) { const u = (g.risen - 0.5) * 2, l = Math.hypot(d.x, d.z), x = l > 3 ? d.x / l : 0, z = l > 3 ? d.z / l : 1, R = Math.min(A.court.half - 1, Math.max(l + 7, 14)); return mark(d, v(x * R - z * lerp(5, 2, u), lerp(8.6, 10, u), z * R + x * lerp(5, 2, u)), mix(v(d.x, 1, d.z), v(0, 0.5, 0), clamp(0.5 + (l - 10) / 20, 0.5, 1)), 72, 0.55); }
   if (g.phase === 'slide') return down(g, d, r);
@@ -83,7 +83,7 @@ function hint(g: Asterion, d: V3): CameraHint | null {
   if (g.phase === 'fists') {
     // Not straight behind Dante but a third of a quarter turn round from it, towards the open court, so that the two of them stand side by side; and high enough to see him over a slab.
     const big = g.stage, x = g.p.x - d.x, z = g.p.z - d.z, l = Math.hypot(x, z) || 1, t = g.swing = swing(d, x / l, z / l, g.swing), c = Math.cos(t), n = Math.sin(t);
-    return { dist: 12.5 - big * 0.4, height: 2.4, fov: 72 - big, look: g.world(v(d.x + x * c - z * n, 0.2, d.z + x * n + z * c)) };
+    return { dist: 10.6 - big * 0.3, height: 2, fov: 72 - big, look: g.world(v(d.x + x * c - z * n, 1.5, d.z + x * n + z * c)) };
   }
   if (a?.kind === 'fury') return { dist: 6.8, height: -0.3, fov: 58, look: g.world(head) };
   const heap = heaps(g, d);
