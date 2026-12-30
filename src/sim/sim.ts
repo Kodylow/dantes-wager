@@ -830,7 +830,7 @@ export class Sim {
       const hot = this.hazards.filter(h => h.phase === 'on' && h.hazard.foes); if (hot.length) { this.bakeBeat = T.bake.every; for (const e of [...this.fight.live()]) { if (e.state === 'held' || e.state === 'vault' || !hot.some(h => exposed(e.p, h.hazard))) continue; const stuck = !!this.surfaceAt(e.p)?.foes; this.fight.smite(e, { dmg: e.spawn.kind === 'brute' ? T.bake.great : T.bake.dmg, poise: T.bake.poise, react: 'flinch', push: 0 }, fwd(e.yaw), 'cast'); if (e.hp > 0) { this.rites.arsenal.cling(e.id, 'fire', T.bake.charge); if (stuck) this.rites.arsenal.of(e.id).feel('earth', 1); } } }
     }
     if (bite && this.ground.patches.length) { this.ground.step(DT, p => this.windAt(p)); const hot = this.grounded ? this.ground.heat(P.p) : 0; if (hot > dps) { dps = hot; by = 'burn'; } }
-    if (!bite || !dps || P.state === 'dead' || P.state === 'dive' || P.state === 'dodge' && P.t > T.iFrom && P.t < this.dodgeTo || this.dashing) return;
+    if (!bite || !dps || P.state === 'dead' || P.state === 'dive' || P.state === 'finish' && !this.fight.freed /* he cannot step out of it, and no blow lands on him either */ || P.state === 'dodge' && P.t > T.iFrom && P.t < this.dodgeTo || this.dashing) return;
     P.hp -= dps * this.aid.hurt * DT; P.sinceHurt = 0; if (this.burnBeat <= 0) { this.burnBeat = 0.4; this.at(by === 'gaze' ? 'hurt' : 'burn'); }
     if (P.hp <= 0) this.kill(by);
   }

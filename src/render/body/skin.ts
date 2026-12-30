@@ -230,6 +230,7 @@ export class Skin {
   private sling(d: readonly number[]) { const s = this.scabbard; a1.set(d[0], d[1], d[2]).normalize(); a2.copy(a1).negate(); a3.copy(UP).cross(a2).normalize(); this.sheathQ.setFromRotationMatrix(m4.makeBasis(a3, new Vector3().crossVectors(a2, a3), a2)); if (s) { s.o.quaternion.copy(this.sheathQ); s.o.position.copy(s.at).addScaledVector(a1, 0.05 + 0.37 * s.o.scale.z); } return d.join(); }
   get swing() { return { bone: this.blade as Object3D, base: SWORD[this.id]?.base ?? 0, tip: SWORD[this.id]?.tip ?? 0 }; }
   has(id: string) { return this.find(id) !== null; }
+  bone(name: string): Object3D | undefined { const i = this.n.get(name); return i === undefined ? undefined : this.parts[i].o; }
   private names = new Map<string, string | null>();
   /** The clip that shows a cue, or null. */
   find(id: string) { let n = this.names.get(id); if (n === undefined) this.names.set(id, n = named(id, this.nth)); return n; }
