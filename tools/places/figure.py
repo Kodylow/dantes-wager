@@ -1,8 +1,8 @@
 """Brings one of the rented card's dense figures (TRELLIS.2, about 11 million faces) down to something the game can draw: a light mesh,
 its detail baked into a colour and a relief picture, and a lighter one still for far off.
-Run: python3 -I tools/places/figure.py <figure.npz> <out dir> <name> <faces> <far faces> <pixels> <scale x,y,z> [foot|log|stone|plain] [turn, degrees]
+Run: python3 -I tools/places/figure.py <figure.npz> <out dir> <name> <faces> <far faces> <pixels> <scale x,y,z> [foot|log|stone|open|plain] [turn, degrees]
 Then: gltf-transform meshopt. `foot`: the foot of a standing tree; its cut top is drawn in, to vanish inside the trunk that stands on it, and
-its skin of earth is let into the ground. `log`: lies along y; its round back is made a little square, since a man walks along it.
+its skin of earth is let into the ground. `open`: a chest without its lid stays hollow. `log`: lies along y; its round back is made a little square, since a man walks along it.
 Pictures: <name>-c.webp colour, <name>-n.webp two slopes and roughness in blue. Vertex colour is hollow and contact shadow. Blender axes, z up."""
 import sys, math, os
 import numpy as np, bpy
@@ -29,13 +29,13 @@ def solid(V, n=260):
     from scipy import ndimage as nd
     from skimage.measure import marching_cubes
     lo, hi = V.min(0), V.max(0); c = float((hi - lo).max()) / n; o = lo - 4 * c; g = np.zeros(np.ceil((hi - lo) / c).astype(int) + 9, bool); k = ((V - o) / c).astype(int); g[k[:, 0], k[:, 1], k[:, 2]] = True
-    g = nd.binary_closing(np.pad(g, 4), iterations=3)[4:-4, 4:-4, 4:-4] | g
+    P = 12 if KIND == 'open' else 4; g = nd.binary_closing(np.pad(g, P), iterations=9 if KIND == 'open' else 3)[P:-P, P:-P, P:-P] | g
     # A figure is hollow. Cut level, what a ring of bark shuts in is wood; cut upright, only what is small, for the arch between two roots stays open.
     for ax in range(3):
         for q in np.moveaxis(g, ax, 0):
             h = nd.binary_fill_holes(q) & ~q; l, m = nd.label(h)
-            if m: q |= (np.bincount(l.ravel()) < (900 if KIND == 'log' else 1100))[l] & h if KIND != 'stone' and ax != 2 else h
-    g = nd.binary_fill_holes(g); q, m = nd.label(g); g = q == 1 + np.argmax(np.bincount(q.ravel())[1:]); v, f, _, _ = marching_cubes(nd.gaussian_filter(g.astype('f'), .8), .55); return (v + .5) * c + o, f[:, ::-1]
+            if m: q |= (np.bincount(l.ravel()) < (900 if KIND == 'log' else 1100))[l] & h if KIND == 'open' or KIND != 'stone' and ax != 2 else h
+    g = g if KIND == 'open' else nd.binary_fill_holes(g); q, m = nd.label(g); g = q == 1 + np.argmax(np.bincount(q.ravel())[1:]); v, f, _, _ = marching_cubes(nd.gaussian_filter(g.astype('f'), .8), .4 if KIND == 'open' else .55); return (v + .5) * c + o, f[:, ::-1]
 lv, lf = solid(V)
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; vl = bpy.context.view_layer
 def mesh(name, v, f):

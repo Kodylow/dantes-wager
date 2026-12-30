@@ -9,7 +9,7 @@ import { alive, EMBER, FUSED, GHOST, glow, MATTER, U } from './matter.ts';
 import { mx_noise_float } from '../../noise.ts';
 
 /** `n` quads that all sit at the origin; the shader places them from a random vec4 per quad. */
-function quads(n: number, seed: number, place?: (i: number, r: () => number) => [number, number, number]) {
+export function quads(n: number, seed: number, place?: (i: number, r: () => number) => [number, number, number]) {
   const r = rng(seed), c = new Float32Array(n * 8), k = new Float32Array(n * 16), at = new Float32Array(n * 12), idx: number[] = [];
   for (let i = 0; i < n; i++) { const q = [r(), r(), r(), r()], p = place?.(i, r) ?? [0, 0, 0]; for (let j = 0; j < 4; j++) { c.set([j & 1, j >> 1], (i * 4 + j) * 2); k.set(q, (i * 4 + j) * 4); at.set(p, (i * 4 + j) * 3); } const a = i * 4; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(at, 3)); g.setAttribute('corner', new BufferAttribute(c, 2)); g.setAttribute('seed', new BufferAttribute(k, 4)); g.setIndex(idx); return g;

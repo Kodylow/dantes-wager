@@ -6,6 +6,7 @@ import { geryonRig } from '../guardians/geryon.ts';
 import type { Sim } from '../../sim/sim.ts';
 
 import { CENTAURS, P, RING, Y } from '../../levels/violence/places.ts';
+import { brink } from './violence/brink.ts';
 import { crete } from './violence/crete.ts';
 import { SCENES as FILM } from '../../story/violence/film.ts';
 import { Dogs, Pack, harpyGeo, woundGeo } from './violence/beasts.ts';
@@ -74,10 +75,12 @@ const props: PropSet = {
     add(curtain([[34, 26], [10, 14], [-10, 14], [-34, 26]], -26, () => 46, 4));
     // The mountainside behind the landslide: what fell, still lying as it fell (12.4-10, 12.44-45).
     add(curtain([[-60, -76], [-30, -71], [34, -71], [60, -76]], -60, () => 2, 3, 4, 20, true));
-    const ring: [number, number][] = []; for (let i = 0; i <= 40; i++) { const a = -2.35 + i / 40 * (Math.PI * 2 - 1.58); ring.push([P.well.x + Math.sin(a) * 50, P.well.z - Math.cos(a) * 50]); } add(curtain(ring, Y.floor - 4, () => -34, 4, 4, 34), MATTER.floor());
+    const ring: [number, number][] = [[-78, -575], [-60, -604], [-36, -616]]; /* it stands back from the Harpies' stacks */ for (let i = 0; i <= 40; i++) { const a = -1.86 + i / 40 * (Math.PI * 2 - 2.07); ring.push([P.well.x + Math.sin(a) * 50, P.well.z - Math.cos(a) * 50]); } add(curtain(ring, Y.floor - 4, () => -34, 4, 4, 34), MATTER.floor());
     // From the sand the pit is only a dark; its wall is seen once you stand over it.
     const pit = o.children[o.children.length - 1], sides = o.children.slice(2, 4); o.userData.tick = (() => { pit.visible = eye.z < -524; for (const q of sides) q.visible = eye.z > -165; }) as Tick; return o;
   },
+  /** Seen only by whoever stands near: the plain is wide and dim. */
+  'violence.brink': rand => { const o = brink(rand); o.userData.tick = (() => { o.visible = eye.z < -505; }) as Tick; return o; },
   /** The river of blood: its bank, what stands in it, and the blood. */
   'violence.river': rand => seen(phlegethon(rand, () => land(IN_RIVER))),
   /** Those who stand in it, to the brow, the throat, the chest: deeper by what they did (12.103-125). */
