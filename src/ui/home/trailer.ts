@@ -1,10 +1,10 @@
+declare const __TRAILER__: boolean;
 import { h } from '../dom.ts';
 import type { Nav } from '../nav.ts';
 
 const FILE = 'assets/home/trailer.mp4';
-let there: Promise<boolean> | null = null;
-/** Whether there is a trailer to play. Asked once. */
-export const trailerThere = () => there ??= fetch(FILE, { method: 'HEAD' }).then(r => r.ok && /video/.test(r.headers.get('content-type') ?? ''), () => false);
+/** Whether there is a trailer to play. Known when the page is built, so that nobody has to ask for a file that is not there. */
+export const trailerThere = () => typeof __TRAILER__ !== 'undefined' && __TRAILER__;
 
 /** Plays the trailer over everything. Any key, button or click ends it. `over` is called once, however it ends. */
 export function trailer(on: HTMLElement, nav: Nav, over: () => void): () => void {

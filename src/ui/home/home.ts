@@ -17,10 +17,10 @@ export interface Front {
 }
 /** The home screen: the fiercest of the game behind its name, first with nothing but the name, and after a key with the menu. */
 export class Home {
-  readonly root = h('div', { class: 'home shut' }); readonly reel = new Reel(); private embers = new Embers(); private F: Front; private word = h('p', { class: 'word', role: 'status' }, 'The way down is opening'); private bar = h('i', { class: 'got' }); private menu = h('nav'); private where = h('p', { class: 'circle' }); private quiet = 0; private pressed = false; private ready = false; private trail: (() => void) | null = null; private has = false;
+  readonly root = h('div', { class: 'home shut' }); readonly reel = new Reel(); private embers = new Embers(); private F: Front; private word = h('p', { class: 'word', role: 'status' }, 'The way down is opening'); private bar = h('i', { class: 'got' }); private menu = h('nav'); private where = h('p', { class: 'circle' }); private quiet = 0; private pressed = false; private ready = false; private trail: (() => void) | null = null; private has = trailerThere();
   constructor(F: Front, open: boolean) {
     this.F = F; this.reel.still = F.still; this.reel.onCut = p => this.cut(p); this.root.append(this.reel.root, h('div', { class: 'veil', 'aria-hidden': 'true' }), ...F.still ? [] : [this.embers.root], h('div', { class: 'name' }, h('h1', { id: 'menu-name', class: 'wordmark', 'aria-label': 'Dante’s Wager' }, art('', wordmark())), h('p', { class: 'after' }, 'after the Inferno of Dante Alighieri')), this.menu, h('div', { class: 'press' }, this.word, this.bar), this.where);
-    void trailerThere().then(y => { this.has = y; }); if (open) { this.ready = this.reel.ready = true; this.open(true); } else for (const t of ['pointerdown', 'padpress'] as const) this.root.addEventListener(t, this.press); if (!open) addEventListener('keydown', this.press, true);
+    if (open) { this.ready = this.reel.ready = true; this.open(true); } else for (const t of ['pointerdown', 'padpress'] as const) this.root.addEventListener(t, this.press); if (!open) addEventListener('keydown', this.press, true);
   }
   /** How much of what the level needs has come. */ progress(u: number) { this.bar.style.setProperty('--got', u.toFixed(3)); }
   /** The level is loaded and drawn once. */ arrived() { this.ready = this.reel.ready = true; this.root.classList.add('ready'); this.word.textContent = 'Press any key'; if (this.pressed) this.open(); }

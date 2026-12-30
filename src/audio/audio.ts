@@ -21,7 +21,7 @@ import { Speech } from './sfx/speech.ts';
 import { Voices, wetOf } from './sfx/voices.ts';
 
 interface Rack { ctx: AudioContext; mix: Mixer; fight: Fight; beds: Beds; voices: Voices; dante: Verdicts; speech: Speech; music: Music }
-const COMMON = ['warn_steel', 'warn_doom', 'warn_bow', 'warn_hound', 'shoot', 'hit', 'hit_heavy', 'swing_0', 'swing_1', 'swing_2', 'kill', 'hurt', 'land_soft', 'land_hard', 'leap', 'jump', 'grab', 'vault', 'mantle', 'dodge', 'guard', 'swipe', 'clang', 'cloth', 'cloak', 'alert', 'takedown', 'checkpoint', 'land_crush', 'warn', 'strike', 'gust', 'wrath', 'death', 'respawn', 'heart', 'swipe_big', 'splash_soft'];
+const COMMON = ['page_move', 'page_turn', 'page_take', 'warn_steel', 'warn_doom', 'warn_bow', 'warn_hound', 'shoot', 'hit', 'hit_heavy', 'swing_0', 'swing_1', 'swing_2', 'kill', 'hurt', 'land_soft', 'land_hard', 'leap', 'jump', 'grab', 'vault', 'mantle', 'dodge', 'guard', 'swipe', 'clang', 'cloth', 'cloak', 'alert', 'takedown', 'checkpoint', 'land_crush', 'warn', 'strike', 'gust', 'wrath', 'death', 'respawn', 'heart', 'swipe_big', 'splash_soft'];
 const RARE = ['burn', 'jet_warn', 'jet', 'knock', 'crumble', 'collapse', 'verb_off', 'verb_on', 'sense', 'horn', 'drum', 'release', 'sink', 'roar', 'collide'];
 const WINDUP: Partial<Record<EnemyKind, string>> = { umbra: 'warn_steel', brute: 'warn_doom', archer: 'warn_bow', hound: 'warn_hound' };
 const SPLASH: Record<string, string> = { gate: 'splash_water', styx: 'splash_water', gluttony: 'splash_mud' };
@@ -71,6 +71,7 @@ export class Audio {
   }
 
   /** The title page is up: its own music plays, and nothing of the world is heard. */ private front = false; private fronted = 0;
+  /** What the hand does in the menus. While the game is paused everything is turned down, and these make up for it. */ menu(did: 'move' | 'turn' | 'take') { const m = this.k?.mix; if (m) m.play(`page_${did}`, { bus: 'sfx', db: m.paused ? 12 : 0, wet: did === 'take' ? 1.2 : 0.4 }); }
   title(on: boolean) { if (on !== this.front) this.fronted = 0; this.front = on; }
   /** Once a frame while the title is up. The game may be drawn behind it or not. `hush`: something else is playing. */
   theme(dt: number, hush = false) {
