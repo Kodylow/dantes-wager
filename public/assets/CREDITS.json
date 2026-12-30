@@ -728,6 +728,14 @@
     "changed": "Two drawn from our own words with Z-Image-Turbo and the crouching one with FLUX.2 klein 4B (both Apache-2.0), made into figures with TRELLIS.2 (MIT), then thinned and given the grey of ash by our own code."
   },
   {
+    "file": "anim/learnt.glb",
+    "title": "The four sword cuts (motion)",
+    "author": "Dante's Wager, made by machine",
+    "source": "https://github.com/NVlabs/GEM-X",
+    "licence": "ours",
+    "changed": "A swordsman filmed by a video generator (grok-imagine-video), read into motion with NVIDIA GEM-X (code Apache-2.0, weights NVIDIA Open Model License), then fitted to our own jointed figure by tools/swordsman"
+  },
+  {
     "file": "places/crags/*",
     "title": "Mountainside (cliffs)",
     "author": "Dario Barresi, Rico Cilliers",
