@@ -1,9 +1,8 @@
 import { Matrix4, type DirectionalLight } from 'three/webgpu';
 import { Fn, If, Loop, dot, float, int, interleavedGradientNoise, ivec2, max, min, normalWorldGeometry, pow, screenCoordinate, texture, uniform, vec2, vogelDiskSample } from 'three/tsl';
+import { TURN } from './post/past.ts';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
-/** A frame counter from whoever gathers past frames; the pattern below stands still while it is 0. */
-export const SHADOW_TURN = uniform(0) as N;
 /** Half the width of the sun, as an angle. The real one is 0.0047; haze round a low sun makes it wider. */
 export const DISC = 0.0085;
 const LOOKS = 8, TAPS = 12, FAR = 45, MOST = DISC * FAR;
@@ -18,7 +17,7 @@ export function softSun(sun: DirectionalLight, wide: number, deep: number) {
     const n = normalWorldGeometry as N, tilt = vec2(dot(axes.element(0).xyz, n), dot(axes.element(1).xyz, n).negate()).div(max(dot(axes.element(2).xyz, n), 0.12)).clamp(-6, 6).toVar();
     // How much nearer the sun this ground is, at a step of `o` metres across the map.
     const plane = (o: N) => at.z.add(dot(o, tilt).div(deep)), uv = (o: N) => at.xy.add(o.div(wide)), lit = (o: N, z: N) => map.sample(uv(o)).compare(z).r;
-    const phi = interleavedGradientNoise(screenCoordinate.xy.add(SHADOW_TURN.mul(5.588238))).mul(6.2831853).toVar(), found = float(0).toVar(), far = float(0).toVar(), out = float(1).toVar();
+    const phi = interleavedGradientNoise(screenCoordinate.xy.add(TURN.mul(5.588238))).mul(6.2831853).toVar(), found = float(0).toVar(), far = float(0).toVar(), out = float(1).toVar();
     Loop({ start: int(0), end: int(LOOKS), type: 'int', condition: '<' }, ({ i }: N) => {
       const o = vogelDiskSample(i, int(LOOKS), phi).mul(MOST).toVar(), z = plane(o).toVar();
       if (gl) { // No plain reading of a shadow map there, only yes or no: a second question at a distance of its own for each look says how far off, over all of them.
