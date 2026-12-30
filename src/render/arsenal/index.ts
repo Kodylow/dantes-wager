@@ -4,7 +4,7 @@ import type { Hit } from '../../sim/combat/moves.ts';
 import type { SimEvent, V3 } from '../../sim/types.ts';
 import { ARMS, FOES } from '../../sim/arsenal/index.ts';
 import { heroMove } from '../../sim/combat/moves.ts';
-import { CHAIN, Lash, SCOURGE } from './lash.ts';
+import { CHAIN, Lash, LASHES, SCOURGE } from './lash.ts';
 import { ledBy, TAIL_END } from './led.ts';
 import { heroNow } from '../body/flow.ts';
 import { HERO } from '../body/scene.ts';
@@ -38,7 +38,7 @@ export class Arms {
     this.scene = scene; if (Herald.fits(sim)) this.herald = new Herald(scene, sim); this.hero = fistOf(me); this.spear = new Javelin(scene, me); this.star = new Star(scene); this.aim = new Aim(scene); this.aura = new Aura(scene);
     let n = 0; for (const e of sim.enemies) {
       const root = foes.get(e.id)?.root; if (!root) continue; const k = e.spawn.kind; if (k === 'cherub') { if (Cherub.fits(root)) this.cherubs.set(e.id, new Cherub(root)); continue; } if (k !== 'scourger' && k !== 'ember') continue; const fist = fistOf(root), lash = k === 'scourger' && fist ? new Lash(SCOURGE) : null; let fire: Burning | null = null;
-      if (k === 'ember' && fist) fire = kindle(root, ++n); if (lash) { this.bare(fist!, true); root.userData.blade = undefined; scene.add(lash.root); } this.foes.set(e.id, { fist, lash, fire });
+      if (k === 'ember' && fist) fire = kindle(root, ++n); if (lash) { LASHES.set(e.id, lash); this.bare(fist!, true); root.userData.blade = undefined; root.userData.lashed = true; scene.add(lash.root); } this.foes.set(e.id, { fist, lash, fire });
     }
   }
   /** Hides or shows the sword a body was made with. */
@@ -63,11 +63,12 @@ export class Arms {
   private hauled(sim: Sim, h: Hit): V3 | null { const P = sim.player, o = sim.fight.live().filter(e => e.push.x * (P.p.x - e.p.x) + e.push.z * (P.p.z - e.p.z) > 0 && Math.hypot(e.p.x - P.p.x, e.p.z - P.p.z) < h.reach + 0.6)[0]; return o ? { x: o.p.x, y: o.p.y + 1.1, z: o.p.z } : null; }
   private foe(sim: Sim, e: Enemy, f: { fist: Fist | null; lash: Lash | null; fire: Burning | null }, dt: number, floor: (x: number, z: number) => number) {
     if (f.lash && f.fist) {
+      if (f.lash.loose) { /* It has been taken from him: it lies where it fell till he is gone. */ f.lash.root.visible = f.fist.root.visible && !(e.state === 'dead' && e.t > 4 && !sim.player.fin); return; }
       f.lash.root.visible = f.fist.root.visible && e.state !== 'dormant' && !(e.state === 'dead' && e.t > 1.2); if (!f.lash.root.visible) return; const m = e.act ? FOES.scourger.moves[e.act.id as 'crack'] as { hits: readonly Hit[] } | undefined : undefined, h = m?.hits[Math.min(e.act!.n, m.hits.length - 1)];
       f.lash.update(e.still > 0 || sim.hitstop > 0 ? 0 : dt, this.palm(f.fist), e.yaw, floor, h && e.act!.id !== 'butt' ? crack(h) : null, e.act?.t ?? 0);
     }
     // The light in the cracks is the warning: it rises through the wind-up. Water shuts it from the feet up.
     if (f.fire) { const a = sim.arsenal.ails.get(e.id), hot = e.state === 'windup' ? 1 : e.state === 'strike' ? 0.8 : 0.12, k = 1 - Math.exp(-dt * (e.state === 'windup' ? 3 : 5)); f.fire.heat += (hot - f.fire.heat) * k; const wet = e.state === 'dead' ? 1 : a?.amount('soaked') ?? 0; f.fire.quench += (wet - f.fire.quench) * (1 - Math.exp(-dt * 4)); f.fire.update(dt); }
   }
-  dispose() { this.herald?.dispose(); for (const c of this.cherubs.values()) c.dispose(); this.spear.dispose(); this.aim.dispose(); this.aura.dispose(); this.star.dispose(); this.wound?.removeFromParent(); for (const l of [this.chain, ...[...this.foes.values()].map(f => f.lash)]) if (l) { this.scene.remove(l.root); l.dispose(); } for (const f of this.foes.values()) f.fire?.dispose(); this.foes.clear(); }
+  dispose() { LASHES.clear(); this.herald?.dispose(); for (const c of this.cherubs.values()) c.dispose(); this.spear.dispose(); this.aim.dispose(); this.aura.dispose(); this.star.dispose(); this.wound?.removeFromParent(); for (const l of [this.chain, ...[...this.foes.values()].map(f => f.lash)]) if (l) { this.scene.remove(l.root); l.dispose(); } for (const f of this.foes.values()) f.fire?.dispose(); this.foes.clear(); }
 }

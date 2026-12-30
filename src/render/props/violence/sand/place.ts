@@ -8,7 +8,7 @@ import { sceneDistance } from '../../../elements/screen.ts';
 import { readScan } from '../../../skins/scans.ts';
 import { tsl, type N } from '../../../post/nodes.ts';
 import { card, stand } from '../scan.ts';
-import { baked, CELL, ember, embers, FALL, flake, HIGH, landing, LAYERS, noise, U, walls } from './light.ts';
+import { baked, CALL, CELL, ember, embers, FALL, flake, HIGH, landing, LAYERS, noise, U, walls } from './light.ts';
 const { abs, cameraPosition, cameraViewMatrix, dot, exp, float, floor, instanceIndex, max, mix, normalWorldGeometry, positionGeometry, positionLocal, positionWorld, select, texture, uv, varying, vec2, vec3, vec4 } = tsl;
 
 /*
@@ -108,9 +108,9 @@ export function place(boxes: () => Object3D): Group {
     at.copy(eye); seen = at.z < -340 && at.z > -640; o.visible = seen; for (const f of [...bank[0], ...bank[1], ...under, ...open]) f.power = 0; if (!seen) return;
     built.light(o); built.within(eye, eye.z > -384 ? 58 : 400); air.visible = eye.z < -366; const { far } = built;
     const h = sim.hazards.find(q => q.id === 'fall'), k = sim.hazards.find(q => q.id.startsWith('kindle')), ease = (v: number, to: number, s: number) => v + (to - v) * (1 - Math.exp(-dt * s)), here = h?.phase === 'on' ? Math.min(1, (ALL.on - h.left) * 3, h.left * 3) : h?.phase === 'warn' ? 0.14 : 0;
-    U.time.value = t % 4096; U.shut.value = Math.min(1, Math.max(0, (-382 - at.z) / 12)) * Math.min(1, Math.max(0, (at.z + 546) / 14)); U.storm.value = here; U.kindle.value = ease(U.kindle.value, k?.phase === 'on' ? 1 : k?.phase === 'warn' ? 0.35 : 0, 6); w0 = ease(w0, sim.isOn('wall0') ? 1 : 0, 1.6); w1 = ease(w1, sim.isOn('wall1') ? 1 : 0, 1.6); U.wall0.value = w0; U.wall1.value = w1; U.run0.value = ease(U.run0.value, sim.fired.has('sluiceW') ? 1 : 0, 1.2); U.run1.value = ease(U.run1.value, sim.fired.has('sluiceE') ? 1 : 0, 1.2);
-    for (const q of far) q.visible = U.shut.value < 1; // the far cliffs of Hell, which the smoke here hides
+    U.time.value = t % 4096; U.shut.value = Math.min(1, Math.max(0, (-382 - at.z) / 12)) * Math.min(1, Math.max(0, (at.z + 546) / 14)); U.storm.value = Math.max(here, CALL.fire); U.kindle.value = ease(U.kindle.value, k?.phase === 'on' ? 1 : k?.phase === 'warn' ? 0.35 : 0, 6); w0 = ease(w0, sim.isOn('wall0') ? 1 : 0, 1.6); w1 = ease(w1, sim.isOn('wall1') ? 1 : 0, 1.6); U.wall0.value = w0; U.wall1.value = w1; U.run0.value = ease(U.run0.value, sim.fired.has('sluiceW') ? 1 : 0, 1.2); U.run1.value = ease(U.run1.value, sim.fired.has('sluiceE') ? 1 : 0, 1.2);
+    for (const q of far) q.visible = U.shut.value < 1 && at.z > -534; // the far cliffs of Hell, which the smoke here hides, and at the brink the walls of the well
     U.flicker.value = 1 + 0.08 * Math.sin(t * 7.3) + 0.06 * Math.sin(t * 11.9 + 1) + 0.05 * Math.sin(t * 17.1 + 2);
-    for (const f of bank[0]) f.power = w0; for (const f of bank[1]) f.power = w1; for (const f of under) f.power = U.kindle.value > 0.4 ? U.kindle.value : 0; if (here > 0.15) for (const f of open) f.power = here;
+    for (const f of bank[0]) f.power = w0; for (const f of bank[1]) f.power = w1; for (const f of under) f.power = U.kindle.value > 0.4 ? U.kindle.value : 0; if (U.storm.value > 0.15) for (const f of open) f.power = U.storm.value;
   }) as never; return o;
 }

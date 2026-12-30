@@ -14,7 +14,7 @@ const BARE = ['bark', 'iron', 'flesh', 'ward', 'weight'];
 const KINDS: Record<string, Kind> = {
   // The wood lays its own earth and broken stone: props/wood/land.ts.
   gate: { bank: 0x3f4245, scan: 'earth', stone: 0x6c7074 },
-  limbo: { bank: 0x3b3a44, scan: 'earth', stone: 0x565663, high: 0.35 },
+  limbo: { /* The summit is turf, right up to the stone. */ clear: [[0, 0, 56, 56]], bank: 0x3b3a44, scan: 'earth', stone: 0x565663, high: 0.35 },
   lust: { bank: 0x46484c, scan: 'earth', stone: 0x6b6e74, high: 0.6 },
   gluttony: { bank: 0x2c211a, scan: 'earth', stone: 0x4b4238, high: 0.5, stones: 1.2 },
   avarice: { bank: 0x453527, scan: 'earth', stone: 0x7a5a38, stones: 1, strewn: 0.08 },

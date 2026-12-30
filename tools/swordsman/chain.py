@@ -1,6 +1,6 @@
 """python3 chain.py out.npz a.npz:from:to b.npz:from:to ... [--ease 10] : several performances one after another as one. The seconds are those of each FILM. Where one takes over from the other he stands as he stood, and what is left of the difference between the two poses dies away in `ease` pictures."""
 import sys, numpy as np; from scipy.spatial.transform import Rotation as Q, RotationSpline
-from fit import QUATS; from strokes import look, B
+from fit import QUATS; from gauge import look, B
 W = [1, 2, 3, 0]; rot = lambda q: Q.from_quat(q[..., W]); quat = lambda r: r.as_quat()[..., [3, 0, 1, 2]]
 def feet(q): k = look(q[None]); return k['X'][0][[B['LeftFoot'], B['RightFoot']]] * [1, 0, 1]
 def join(a, b, k=10):

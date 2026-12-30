@@ -1,7 +1,7 @@
 # Cutscenes
 `Director` plays the shot lists in `src/story`. A plain shot needs nothing new; it is already given:
 
-- **Light.** A key from the side and a rim from behind that only the cast can feel. They are set per shot, on the side the level's own light comes from.
+- **Light.** A key three quarters to the side, a rim from behind and a little sky, felt only by the cast, in place of the level's sun and sky. They are set per shot, on the side the level's own light comes from, or, when that stands ahead or behind, on the side the face turns to. Both throw true shadows from everything a figure wears, every lash and leaf (layer `FILM`). Near, the key is warm and strong and little even light is left, as in a portrait; a man seen whole from afar keeps the light of the place.
 - **Pace.** A shot lasts `dur`, or as long as its line needs at 2.9 words a second, whichever is longer. Props get `scene.u` for the real length.
 - **Moves.** A move round one subject follows an arc. There are no black bars: the picture fills the screen, and the words lie over a soft shade in its lowest fifth. Heads the top edge would shave get air (not with `exact`; use `exact` when somebody's head is meant to be out of the picture, or the lens tilts up after it). A camera inside a visible solid steps out along its own view.
 - **Cuts.** Two shots in a row with nearly the same picture, and the same people in the same places, are joined into one long take. Anyone who stands still between shots turns on their feet; walkers are in stride and cloth has settled when the shot begins.
@@ -51,6 +51,7 @@ A scene lives on who looks at whom, and when. All of it is in the shot's `cast` 
 - `film.black: [from, to]`: the picture comes up out of the dark between those moments, and until then there is only sound.
 - `plain`: our own plain English, which the screen shows; `text` stays Longfellow, word for word.
 - A shot without a line is worth as much as one with. Give a look two seconds, a hand three.
+- `mood` on a cast member or on one of his acts: what is on his mind, for a figure whose face lives (`src/render/face/README.md`). Left out, it follows from the pose.
 
 ## Looking
 - `node src/render/cine/play.mjs heresy.farinata --from 2.1 --secs 10` films a scene as the player sees it. Use this for anything that moves. Photographs restart the scene every time, which makes cloth look as if it shivers.

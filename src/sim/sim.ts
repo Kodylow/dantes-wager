@@ -13,6 +13,7 @@ import { T } from './tuning.ts';
 import { WEAPONS } from './arsenal/weapons.ts';
 import { pack, unpack, type Kept } from './keep.ts';
 import { Fight, sideOf, type FoeAct, type HeroAct, type Pain } from './combat/fight.ts';
+import { Ice } from './ice.ts';
 import { Horde } from './horde/horde.ts';
 import { Rivals, type Body as RivalBody } from './rivals/rivals.ts';
 import type { Rival } from './rivals/record.ts';
@@ -139,6 +140,7 @@ export class Sim {
   ground: Ground;
   /** Loose fire, water, ice, stone and steam, and the hand that takes hold of them. */
   matter: Matter;
+  /** The lake, where there is one that breaks. */ readonly ice: Ice | null;
   readonly flight: Flight; readonly height: Soar;
   /** Level clock. Unlike `time` it goes back to the checkpoint on death, so movers, jets and wind stay in step. */
   clock = 0;
@@ -163,7 +165,7 @@ export class Sim {
   /** True the first time he meets one of this sort, and never again. */ meet(type: string) { return this.known.meet(type); }
   constructor(level: Level, seed = 1, choices: Record<string, string> = {}, rivals: Rival[] = []) {
     this.choices = { ...choices };
-    this.level = level; this.world = new World(level.solids, level.movers.map(m => m.solid)); this.rand = rng(seed); this.fight = new Fight(this); this.breeds = new Breeds(this); this.horde = new Horde(this); this.grasp = new Grasp(this); this.rivals = new Rivals(this, rivals);
+    this.level = level; this.world = new World(level.solids, level.movers.map(m => m.solid)); this.rand = rng(seed); this.ice = level.lake ? new Ice(this, level.lake) : null; this.fight = new Fight(this); this.breeds = new Breeds(this); this.horde = new Horde(this); this.grasp = new Grasp(this); this.rivals = new Rivals(this, rivals);
     this.cp = { p: { ...level.spawn }, yaw: level.yaw };
     this.player = this.freshPlayer();
     this.enemies = [...level.enemies, ...this.rivals.spawns()].map(s => this.freshEnemy(s));
@@ -285,6 +287,7 @@ export class Sim {
     this.burn(true);
     this.dangers(); this.perils.step();
     this.encounters();
+    this.ice?.step();
     if (P.p.y < this.level.killY) this.kill('fall');
     for (const [id, t] of this.armed) this.armed.set(id, t - DT);
     this.reprieve();
@@ -350,7 +353,7 @@ export class Sim {
     if (P.state === 'climb') this.letGo();
     // One pass is one wound: until it has been off him for a second it only pushes him, and off its nearer side, not the whole length of its lane before it.
     const again = this.swept.id === m.solid && this.time - this.swept.t < 1; if (again) { this.swept.t = this.time; if (sp > 1) { const nx = -m.vel.z / sp, nz = m.vel.x / sp, k = Math.sign(ox * nx + oz * nz || 1) * T.shoulder * DT; P.p.x += nx * k; P.p.z += nz * k; } }
-    if (hit && toward && !again && this.bruised <= 0 && Math.hypot(sp, m.vel.y) > 0.4 && this.hurt(hit.damage, null, 'crush')) {
+    if (hit && toward && !again && !this.perils.busy && this.bruised <= 0 && Math.hypot(sp, m.vel.y) > 0.4 && this.hurt(hit.damage, null, 'crush')) {
       this.bruised = 0.8; this.swept = { id: m.solid, t: this.time }; this.at('knock'); if ((P.state as PlayerState) === 'dead') return;
       const x = ox / ol + (sp ? m.vel.x / sp : 0), z = oz / ol + (sp ? m.vel.z / sp : 0), l = Math.hypot(x, z) || 1;
       P.vel = v(x / l * hit.knock, hit.knock * 0.45, z / l * hit.knock); P.assisted = false; this.set('air');
@@ -574,6 +577,7 @@ export class Sim {
     this.at(kind === 'takedown' ? 'takedown' : kind === 'vault' || kind === 'hop' ? 'vault' : kind === 'mantle' ? 'mantle' : 'grab');
   }
   private standAt(f: Face, inset: number): V3 { const P = this.player, k = f.dist + inset; return { x: P.p.x - f.nx * k, y: f.top, z: P.p.z - f.nz * k }; }
+  /** Out of the water, hand over hand, on to `to`. */ haul(to: V3, secs: number) { this.script('mantle', { ...to }, secs, 0); }
   clear(p: V3) { return !this.world.blocked(p.x, p.y + 0.02, p.z, 0.25, 1.6); }
   /** Ground contact with something in the way: vault it, hop on it, mantle it or start climbing. */
   private obstacle(dx: number, dz: number, jumping: boolean): boolean {
@@ -793,7 +797,7 @@ export class Sim {
     this.fired = new Set(s.fired); this.seenScenes = new Set(s.seen); this.armed = new Map(s.armed); this.strikeOn = new Map(s.strikes); this.woken = new Set(s.woken); this.taken = new Set(s.taken); this.objective = s.objective;
     this.fallen.clear(); this.crumbling.clear(); this.off = new Set(s.off); for (const id of this.solidIds) this.present(id, this.isOn(id));
     this.movers.forEach((m, i) => { [m.clock, m.travel] = s.movers[i]; m.on = this.isOn(m.id); m.c = this.tracks.get(m.solid)!.track.at(m.clock); m.prev = { ...m.c }; m.vel = v(); this.world.place(m.solid, m.c); });
-    this.player = this.freshPlayer(); this.flight.reset(); this.deck = v(); this.strikes = []; this.arrows = []; this.perils.reset(); this.fight.reset(); this.horde.reset(); this.rivals.reset(); this.warrior.forms = { ...s.forms }; this.warrior.reset(); this.calling.reset(s.prayers); this.rites.arsenal.reset(); this.rites.dooms.reset(); this.rites.turners.reset(); if (this.rites.sent?.phase !== 'gone') this.rites.sent?.reset(); this.rites.falling = false; this.regrab = this.shot = this.bruised = this.stale = 0; this.mercy = T.again.safe; for (const b of BTNS) this.buf[b] = 0;
+    this.ice?.reset(); this.player = this.freshPlayer(); this.flight.reset(); this.deck = v(); this.strikes = []; this.arrows = []; this.perils.reset(); this.fight.reset(); this.horde.reset(); this.rivals.reset(); this.warrior.forms = { ...s.forms }; this.warrior.reset(); this.calling.reset(s.prayers); this.rites.arsenal.reset(); this.rites.dooms.reset(); this.rites.turners.reset(); if (this.rites.sent?.phase !== 'gone') this.rites.sent?.reset(); this.rites.falling = false; this.regrab = this.shot = this.bruised = this.stale = 0; this.mercy = T.again.safe; for (const b of BTNS) this.buf[b] = 0;
     // Groups already cleared stay cleared; everyone else resets.
     this.enemies = this.enemies.map(e => {
       if (this.groupCleared(e.spawn.group) || this.level.horde?.group === e.spawn.group && e.state === 'dead') return e;
@@ -826,7 +830,7 @@ export class Sim {
       const hot = this.hazards.filter(h => h.phase === 'on' && h.hazard.foes); if (hot.length) { this.bakeBeat = T.bake.every; for (const e of [...this.fight.live()]) { if (e.state === 'held' || e.state === 'vault' || !hot.some(h => exposed(e.p, h.hazard))) continue; const stuck = !!this.surfaceAt(e.p)?.foes; this.fight.smite(e, { dmg: e.spawn.kind === 'brute' ? T.bake.great : T.bake.dmg, poise: T.bake.poise, react: 'flinch', push: 0 }, fwd(e.yaw), 'cast'); if (e.hp > 0) { this.rites.arsenal.cling(e.id, 'fire', T.bake.charge); if (stuck) this.rites.arsenal.of(e.id).feel('earth', 1); } } }
     }
     if (bite && this.ground.patches.length) { this.ground.step(DT, p => this.windAt(p)); const hot = this.grounded ? this.ground.heat(P.p) : 0; if (hot > dps) { dps = hot; by = 'burn'; } }
-    if (!bite || !dps || P.state === 'dead' || P.state === 'dive' || P.state === 'dodge' && P.t > T.iFrom && P.t < this.dodgeTo || this.dashing) return;
+    if (!bite || !dps || P.state === 'dead' || P.state === 'dive' || P.state === 'finish' && !this.fight.freed /* he cannot step out of it, and no blow lands on him either */ || P.state === 'dodge' && P.t > T.iFrom && P.t < this.dodgeTo || this.dashing) return;
     P.hp -= dps * this.aid.hurt * DT; P.sinceHurt = 0; if (this.burnBeat <= 0) { this.burnBeat = 0.4; this.at(by === 'gaze' ? 'hurt' : 'burn'); }
     if (P.hp <= 0) this.kill(by);
   }
@@ -881,13 +885,15 @@ export class Sim {
     if (P.fin && P.state === 'finish' && executionOf(P.fin.id)) { this.strikes = []; return; } // Nothing falls on him while he ends a man: he cannot step aside.
     for (const s of this.level.strikes) {
       const next = this.strikeOn.get(s.id); if (next === undefined || !inZone(P.p, s.zone) || s.beast && this.perils.busy) continue;
-      if (next > s.every) { this.strikeOn.set(s.id, 0); const p = s.hunts ? this.prey() : this.ahead(s.lead ?? 0.5); if (!p) continue; this.strikes.push({ id: s.id, p, t: 0, dur: s.warn, r: s.radius, dmg: s.damage, what: s.what, all: s.all }); this.emit({ t: 'warn', p, r: s.radius, dur: s.warn, ...(s.beast ? { beast: true as const } : {}) }); }
+      if (next > s.every) { const p = s.hunts ? this.prey() : this.ahead(s.lead ?? 0.5); if (p && s.beast && !this.firm(p)) continue; /* she waits until he is over */ this.strikeOn.set(s.id, 0); if (!p) continue; this.strikes.push({ id: s.id, p, t: 0, dur: s.warn, r: s.radius, dmg: s.damage, what: s.what, all: s.all }); this.emit({ t: 'warn', p, r: s.radius, dur: s.warn, ...(s.beast ? { beast: true as const } : {}) }); }
       else this.strikeOn.set(s.id, next + DT);
     }
     for (const s of this.strikes) { s.t += DT; if (s.t >= s.dur) { this.emit({ t: 'strike', p: s.p, r: s.r, what: s.what }); if (hdist(s.p, P.p) < s.r && Math.abs(P.p.y - s.p.y) < 2.5) this.hurt(s.dmg * this.ease, s.p); if (s.all) this.fight.pierce(s.p, s.r); } }
     this.strikes = this.strikes.filter(s => s.t < s.dur);
     const g = this.level.winds.some(w => inZone(P.p, w.zone) && this.blowing(w)); if (g && !this.gusting) this.at('gust'); this.gusting = g;
   }
+  /** Whether there is ground all the way from him to `p`. Nothing springs at a man who is about to leap, or is in the air over a drop: he has no way aside. */
+  private firm(p: V3) { const P = this.player.p; for (const u of [0, 0.25, 0.5, 0.75, 1]) { const g = this.world.ground(P.x + (p.x - P.x) * u, P.z + (p.z - P.z) * u, P.y + 1, 0.2); if (!g || g.y < P.y - 2.6) return false; } return true; }
   /** Siege groups are endless, so they are never cleared. */
   groupCleared(group: string) { if (this.siegeGroups.has(group)) return false; const g = this.enemies.filter(e => e.spawn.group === group); return g.length > 0 && g.every(e => e.state === 'dead'); }
   /** Trigger waiting on the interact button here, if any: used for the prompt. */
@@ -897,6 +903,8 @@ export class Sim {
   /** What he has done since the last step of a lesson, and what is asked of him now. */ readonly tally: Record<string, number> = {}; private lastCut: unknown = null;
   /** The step he is at, for the page and the bot: what is to be done, how often, and how often he has. */
   get step1(): { did: string[]; times: number; done: number } | null { const t = this.level.triggers.find(t => t.did && !this.fired.has(t.id)); if (!t) return null; const did = [t.did!].flat(); return { did, times: t.times ?? 1, done: Math.min(t.times ?? 1, did.reduce((n, d) => n + (this.tally[d] ?? 0), 0)) }; }
+  /** In the yard, while a blow of his own is the lesson: nobody turns it aside. One who holds his blade before him does not leave the ground, and the lesson would say what is not so. How a guard is opened is a step of its own. */
+  get shown(): boolean { return !!this.level.yard && !!this.step1?.did[0]!.startsWith('hit:'); }
   private count() {
     const one = (k: string) => { this.tally[k] = (this.tally[k] ?? 0) + 1; }, P = this.player;
     for (const e of this.events) { if (e.t === 'hit' || e.t === 'kill') { if (e.t === 'kill') one('kill'); const m = e.move, act = P.act ?? P.fin; if (m && act && act !== this.lastCut && !(e.t === 'hit' && e.blocked)) { this.lastCut = act; one(`hit:${m}`); } } else if (e.t === 'special') one(`special:${e.phase}`); else if (e.t === 'spear') one(`spear:${e.phase}`); else if (e.t === 'doom') { if (e.phase === 'let') one('doom'); } else one(e.t); }

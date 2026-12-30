@@ -70,7 +70,9 @@ export function barge(k: Kit, box: Box) {
     // Set down only with both feet on the planks: whoever wakes at a masthead has a long fall in front of them.
     { id: 'cast2', after: 'cast', zone: zone(H.x, H.deck, -400, 26, 0.3, 150), actions: [{ do: 'checkpoint' }] }, { id: 'fouled2', after: 'fouled', zone: planks(D1), actions: [{ do: 'checkpoint' }] }, { id: 'dark2', after: 'dark', zone: planks(D2), actions: [{ do: 'checkpoint' }] },
     { id: 'chainW', zone: zone((W[0] + W[1]) / 2, W[2] + 1, mid, 8, 4, 9), interact: 'Loose the chain', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'board1' }, { do: 'objective', text: 'They are boarding: clear the deck, and loose the other chain' }] },
-    { id: 'chainE', zone: zone((E[0] + E[1]) / 2, E[2] + 1, mid, 6, 4, 6), interact: 'Loose the chain', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'board2' }, { do: 'hint', text: 'Something heavy has come aboard' }, { do: 'objective', text: 'They are boarding: clear the deck, and loose the other chain' }] },
+    { id: 'chainE', zone: zone((E[0] + E[1]) / 2, E[2] + 1, mid, 6, 4, 6), interact: 'Loose the chain', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'strikes', id: 'oar', on: false }, { do: 'hint', text: 'He rests his oar. Something heavy has come aboard' }, { do: 'objective', text: 'They are boarding: clear the deck, and loose the other chain' }] },
+    // The first of his kind in the game, so he is met alone: nothing falls from above, and the fight has a checkpoint at its foot.
+    { id: 'heavy', after: 'chainE', zone: planks(D1), actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'board2' }] },
     { id: 'both', after: ['chainW', 'chainE'], actions: [{ do: 'objective', text: 'Both chains are off. Clear the deck' }] },
     { id: 'held', cleared: 'board1', actions: [{ do: 'checkpoint' }, { do: 'heal' }] }, { id: 'held2', cleared: 'board2', actions: [{ do: 'checkpoint' }, { do: 'heal' }] },
     // Both boardings beaten, and the player aboard: it never leaves without them.

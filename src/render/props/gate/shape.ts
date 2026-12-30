@@ -40,7 +40,7 @@ export function tube(pts: [number, number, number, number][], sides = 6): Buffer
 }
 
 /** A solid as worked or broken stone. The top stays where the feet are; faces stay close to where the hands are. */
-export function stone(s: Solid, look: string, o: { drop?: number; inward?: number } = {}): BufferGeometry {
+export function stone(s: Solid, look: string, o: { drop?: number; inward?: number; /** How far the sides stand back under the brink, behind what is laid over them. */ inset?: number } = {}): BufferGeometry {
   const [hx, hy, hz] = [s.h.x, s.h.y, s.h.z], top = s.c.y + hy, bot = s.c.y - hy - (o.drop ?? 0), H = top - bot, cy = Math.cos(s.yaw), sy = Math.sin(s.yaw);
   const soft = look === 'rock' ? (s.climb ? 0.28 : 0.5) : look === 'road' ? 0.2 : look === 'masonry' ? 0.07 : 0.03, inw = o.inward ?? 0;
   const rows: number[] = [0]; { let y = 0, st = look === 'hull' || look === 'iron' ? 1.4 : 0.7; while (y < H) { y += st; st = Math.min(5, st * 1.12); rows.push(Math.min(y, H)); } }
@@ -51,6 +51,7 @@ export function stone(s: Solid, look: string, o: { drop?: number; inward?: numbe
     const deep = Math.min(1, d / 5), a = soft * (0.5 + deep * 1.6), bt = look === 'masonry' && d > 9 ? Math.min(1.6, (d - 9) * 0.05) : 0, fl = bt + (o.drop ? Math.min(1, d / 60) * Math.min(hx, hz) * (0.5 * noise(wx * 0.06, y * 0.05, wz * 0.06) - 0.15) : 0);
     const nx = noise(wx * 0.55 + 9, y * 0.5, wz * 0.55) * a, nz = noise(wx * 0.55, y * 0.5, wz * 0.55 + 31) * a, ny = d < 0.01 && look !== 'hull' ? Math.min(0.03, noise(wx * 0.5, 7, wz * 0.5) * soft * 0.22) : 0;
     let lx = x * k + Math.sign(x) * (Math.abs(x) > hx - 0.01 ? fl : 0), lz = z * k + Math.sign(z) * (Math.abs(z) > hz - 0.01 ? fl : 0);
+    if (o.inset) { const q = Math.min(1, d / 1.2) * o.inset; lx -= Math.sign(x) * (Math.abs(x) > hx - 0.01 ? q : 0); lz -= Math.sign(z) * (Math.abs(z) > hz - 0.01 ? q : 0); }
     if (inw && Math.abs(z) > hz - 0.01) { const r = Math.abs(noise(wx * 0.07, y * 0.035, 3)) * 0.7 + Math.abs(noise(wx * 0.19, y * 0.08, 9)) * 0.3; lz -= Math.sign(z) * inw * Math.min(1, r * 1.5) * Math.min(1, d / 3 + 0.3); }
     return [s.c.x + lx * cy + lz * sy + nx, y + ny, s.c.z - lx * sy + lz * cy + nz];
   };

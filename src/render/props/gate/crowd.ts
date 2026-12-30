@@ -5,9 +5,10 @@ import { GYRE } from '../../../levels/gate/gyre.ts';
 import { BARE, filmed } from '../../assets/crowd.ts';
 import { ready } from '../../assets/index.ts';
 import { mx_noise_float } from '../../noise.ts';
+import { swell } from './acheron.ts';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any;
-const { Fn, abs, attribute, cos, float, fract, length, max, min, mix, normalLocal, positionGeometry, select, sin, smoothstep, step, texture, uniform, uv, varying, vec3 } = TSL as unknown as Record<string, N>;
+const { Fn, abs, attribute, cos, float, fract, length, max, min, mix, normalLocal, positionGeometry, select, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3 } = TSL as unknown as Record<string, N>;
 
 /** The ring: lane 1 runs +X, a bend, lane 2 runs -X, a bend. */
 const [A, B] = PLAN.lanes, X = PLAN.bend, ZA = (A.z0 + A.z1) / 2, ZB = (B.z0 + B.z1) / 2, RAD = (ZA - ZB) / 2, ZM = (ZA + ZB) / 2, ARC = Math.PI * RAD;
@@ -66,7 +67,7 @@ const wheel = (w: typeof GYRE.outer | typeof GYRE.inner, turn: 1 | -1): Way => {
 const rotY = (v: N, a: N): N => { const c = cos(a), s = sin(a); return vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s))); };
 const rotX = (v: N, a: N): N => { const c = cos(a), s = sin(a); return vec3(v.x, v.y.mul(c).sub(v.z.mul(s)), v.y.mul(s).add(v.z.mul(c))); };
 
-export const U = { run: uniform(0), lost: uniform(0), out: uniform(0), in: uniform(0), time: uniform(0), hero: uniform(new Vector3(0, 999, 0)), eye: uniform(new Vector3(0, 999, 0)) };
+export const U = { /** Where the barge is drawn. */ hull: uniform(0), run: uniform(0), lost: uniform(0), out: uniform(0), in: uniform(0), time: uniform(0), hero: uniform(new Vector3(0, 999, 0)), eye: uniform(new Vector3(0, 999, 0)) };
 /** The dead make way for a living body, and for the eye behind it. */
 const part = (p: N): N => { const e: N = U.eye, h: N = U.hero, ab: N = h.xz.sub(e.xz), t: N = p.xz.sub(e.xz).dot(ab).div(max(ab.dot(ab), 0.01)).clamp(0, 1), d: N = p.xz.sub(e.xz.add(ab.mul(t))), l: N = max(length(d), 0.01), k: N = max(0, float(1.75).sub(l)).mul(step(abs(p.y.sub(h.y)), 3.5)); return p.add(vec3(d.x.div(l).mul(k), 0, d.y.div(l).mul(k))); };
 const inst = (src: BufferGeometry, n: number, data: Float32Array, more: Record<string, Float32Array> = {}) => {
@@ -75,8 +76,8 @@ const inst = (src: BufferGeometry, n: number, data: Float32Array, more: Record<s
 };
 /** Skin as it was sculpted and painted, no two men quite alike, with the blood that the wasps draw running down them (3.67). */
 const flesh = (o: ReturnType<typeof filmed>, seed: N, up: N, plain = false): N => {
-  const tone: N = mix(vec3(1.3, 1.5, 1.75), vec3(0.62, 0.62, 0.66), fract(seed.w.mul(13.3))), skin: N = (o.look.map ? texture(o.look.map, uv()).rgb : vec3(...BARE)).mul(tone).mul(smoothstep(-0.1, 0.9, up).mul(0.65).add(0.35)); if (plain) return skin;
-const at: N = varying(positionGeometry), wound = (k: number): N => mx_noise_float(vec3(at.x.mul(k), at.y.mul(k * 0.7), at.z.mul(k * 0.4)).add(seed.w.mul(50))), hurt: N = smoothstep(0.05, 0.5, wound(3.2).add(wound(13).mul(0.55))).mul(smoothstep(0.35, 0.8, fract(seed.w.mul(7.7)))).mul(smoothstep(0.4, 1.4, up)); return mix(skin, vec3(0.09, 0.006, 0.004), hurt.mul(0.8));
+  const tone: N = mix(vec3(0.8, 0.89, 1), vec3(0.36, 0.36, 0.38), fract(seed.w.mul(13.3))), skin: N = (o.look.map ? texture(o.look.map, uv()).rgb : vec3(...BARE)).mul(tone).mul(smoothstep(-0.1, 0.9, up).mul(0.7).add(0.3)); if (plain) return skin;
+const at: N = varying(positionGeometry), wound = (k: number): N => mx_noise_float(vec3(at.x.mul(k), at.y.mul(k * 0.7), at.z.mul(k * 0.4)).add(seed.w.mul(50))), hurt: N = smoothstep(0.05, 0.5, wound(3.2).add(wound(13).mul(0.55))).mul(smoothstep(0.35, 0.8, fract(seed.w.mul(7.7)))).mul(smoothstep(0.4, 1.4, up)); const dirt: N = smoothstep(-0.15, 0.5, wound(2.1).add(wound(9).mul(0.5)).add(0.1)); return mix(skin.mul(dirt.mul(-0.55).add(1)), vec3(0.085, 0.005, 0.003), hurt.mul(0.85));
 };
 /** Which clip is his, by a number from 0 to 1. */
 const pick = (list: number[], r: N): N => list.slice(1).reduce((v: N, x, i) => select(r.greaterThan((i + 1) / list.length), float(x), v), float(list[0]) as N);
@@ -84,7 +85,7 @@ const BODY = ['shade-far', 'shade-mid', 'shade-dot'] as const;
 /** The three thicknesses of one man, or nothing if they were not loaded. */
 const men = (clips: string[]) => BODY.every(b => ready(b)) ? BODY.map((b, i) => filmed(b, clips, i === 2)) : [];
 /** Legs of a sprint; the arms and heads of men who beat at wasps, plead, or only run. */
-const RUN = ['umbra/sprint+shade/flee', 'hero/sprint', 'umbra/sprint+shade/shun', 'umbra/sprint+shade/weep', 'umbra/sprint', 'umbra/sprint+shade/plead'], WAIT = ['shade/idle', 'shade/weep', 'shade/stoop', 'shade/plead', 'shade/watch', 'shade/kneel', 'shade/reach', 'shade/pilgrim'];
+const RUN = ['umbra/sprint+shade/flee', 'hero/sprint', 'umbra/sprint+shade/shun', 'umbra/sprint+shade/weep', 'umbra/sprint', 'umbra/sprint+shade/plead'], WAIT = ['shade/idle', 'shade/weep', 'shade/stoop', 'shade/plead', 'shade/watch', 'shade/kneel', 'shade/reach', 'shade/pilgrim'], SINK = ['shade/plead', 'shade/reach', 'shade/weep', 'shade/reach', 'shade/watch'], H = PLAN.boat;
 
 /** Thousands, in two draw calls: the whole run is a function of place in line and time, so the CPU only chooses who is worth drawing, and how finely. */
 const far = (m: MeshStandardNodeMaterial) => { m.emissiveNode = vec3(0.52, 0.55, 0.55).mul(smoothstep(35, 170, length((TSL as unknown as Record<string, N>).positionView))).mul(0.55); };
@@ -94,13 +95,13 @@ const WAYS: Record<Way['now'], Way> = {
   out: wheel(GYRE.outer, 1), in: wheel(GYRE.inner, -1),
 };
 export function runners(n: number, rand: () => number, on: Way['now'] = 'run'): { o: Mesh[]; tick: (eye: Vector3, dir: Vector3) => void } {
-  const d = new Float32Array(n * 4), way = WAYS[on], fine = on === 'out' || on === 'in' ? 26 : 38, close = on === 'out' || on === 'in' ? 8 : 12, near = on === 'lost' ? 48 : on === 'run' ? 90 : 24, m = men(RUN), p = new Vector3();
+  const d = new Float32Array(n * 4), way = WAYS[on], fine = on === 'out' || on === 'in' ? 24 : 27, close = on === 'out' || on === 'in' ? 8 : 12, near = on === 'lost' ? 40 : on === 'run' ? 56 : 24, m = men(RUN), p = new Vector3();
   for (let i = 0; i < n; i++) d.set([...way.seed(rand), rand(), rand()], i * 4); if (!m.length) return { o: [], tick() {} };
   const [a, b, c] = m.map((x, i) => runner(x, i ? n : near, i, way)) as [Mesh, Mesh, Mesh];
   const ga = a.geometry as InstancedBufferGeometry, gb = b.geometry as InstancedBufferGeometry, gc = c.geometry as InstancedBufferGeometry, C4 = gc.getAttribute('seed') as InstancedBufferAttribute, A4 = ga.getAttribute('seed') as InstancedBufferAttribute, B4 = gb.getAttribute('seed') as InstancedBufferAttribute;
   let ring1 = close; return { o: [a, b, c], tick: (eye, dir) => {
     let i1 = 0, i2 = 0, i3 = 0; for (let i = 0; i < n; i++) {
-      way.js(d[i * 4] + (U[on].value as number), d[i * 4 + 1], p); p.x -= eye.x; p.y -= eye.y; p.z -= eye.z; const l = p.length(); if (l > 420 || l > 14 && p.dot(dir) < l * 0.42 || l > 110 && i % 5 < 2 || l > 150 && i % 5 < 3 || on === 'run' && eye.x < -190 && i % 2) continue; // half lost in the murk already
+      way.js(d[i * 4] + (U[on].value as number), d[i * 4 + 1], p); p.x -= eye.x; p.y -= eye.y; p.z -= eye.z; const l = p.length(); if (l > 420 || l > 14 && p.dot(dir) < l * 0.42 || l > 62 && i % 4 < 1 || l > 105 && i % 4 < 2 || l > 150 && i % 4 < 3 || on === 'run' && eye.x < -190 && i % 2) continue; // half lost in the murk already
       if (l < ring1 && i1 < near) { for (let k = 0; k < 4; k++) (A4.array as Float32Array)[i1 * 4 + k] = d[i * 4 + k]; i1++; } else if (l > fine) { for (let k = 0; k < 4; k++) (C4.array as Float32Array)[i3 * 4 + k] = d[i * 4 + k]; i3++; } else { for (let k = 0; k < 4; k++) (B4.array as Float32Array)[i2 * 4 + k] = d[i * 4 + k]; i2++; }
     }
     ring1 = i1 > near * 0.92 ? ring1 * 0.9 : Math.min(close, ring1 * 1.02 + 0.02); // the finest bodies go to the nearest, never to whoever comes first in the list
@@ -117,21 +118,23 @@ function runner(man: ReturnType<typeof filmed>, n: number, lod: number, way: Way
   m.colorNode = flesh(man, seed, varying(v0.y) as N, lod === 2) as N; if (!lod) m.normalMap = man.look.normalMap; if (lod === 2) far(m);
   if (man.look.map) m.opacityNode = texture(man.look.map, uv()).a; const o = new Mesh(g, m); o.frustumCulled = false; o.castShadow = o.receiveShadow = false; return o;
 }
-/** Those who wait: huddled, swaying, some throwing themselves down "one by one". `spots`: x, y, z, yaw; jump < 0 stays. */
-export function waiting(spots: [number, number, number, number, number][], rand: () => number): { o: Mesh[]; tick: (eye: Vector3, dir: Vector3) => void } {
+/** Those who wait: huddled, swaying, some throwing themselves down "one by one". `spots`: x, y, z, yaw; jump < 0 stays.
+ *  `afloat`: they stand in the river to the breast, and the last number is how fast each is carried along X, from one bound to the other; where the barge lies they go under. */
+export function waiting(spots: [number, number, number, number, number][], rand: () => number, afloat?: { x0: number; x1: number }): { o: Mesh[]; tick: (eye: Vector3, dir: Vector3) => void } {
   const n = spots.length, a = new Float32Array(n * 4), b = new Float32Array(n * 4); spots.forEach((s, i) => { a.set([s[3], s[4], rand(), rand()], i * 4); b.set([s[0], s[1], s[2], rand()], i * 4); });
-  const m = men(WAIT); if (!m.length) return { o: [], tick() {} }; const most = [Math.min(n, 44), Math.min(n, 300), n], lod = m.map((x, i) => waiter(x, most[i], i)), at = lod.map(m => ['seed', 'spot'].map(k => m.geometry.getAttribute(k) as InstancedBufferAttribute)), p = new Vector3(), away = new Float32Array(n), order = spots.map((_, i) => i);
+  const m = men(afloat ? SINK : WAIT), gone = (i: number) => afloat ? afloat.x0 + (b[i * 4]! - afloat.x0 + (U.time.value as number) * a[i * 4 + 1]!) % (afloat.x1 - afloat.x0) : b[i * 4]!; if (!m.length) return { o: [], tick() {} }; const most = [Math.min(n, 44), Math.min(n, 230), n], lod = m.map((x, i) => waiter(x, most[i], i, afloat)), at = lod.map(m => ['seed', 'spot'].map(k => m.geometry.getAttribute(k) as InstancedBufferAttribute)), p = new Vector3(), away = new Float32Array(n), order = spots.map((_, i) => i);
   return { o: lod, tick: (eye, dir) => {
-    for (let i = 0; i < n; i++) { p.set(b[i * 4], b[i * 4 + 1], b[i * 4 + 2]).sub(eye); const l = p.length(); away[i] = l > 260 || l > 6 && p.dot(dir) < l * 0.42 ? 1e9 : l; } order.sort((i, j) => away[i] - away[j]);
+    for (let i = 0; i < n; i++) { p.set(gone(i), b[i * 4 + 1], b[i * 4 + 2]).sub(eye); const l = p.length(); away[i] = l > 260 || l > 110 && i % 3 > 0 || l > 60 && i % 3 > 1 || l > 6 && p.dot(dir) < l * 0.42 ? 1e9 : l; } order.sort((i, j) => away[i] - away[j]);
     const c = [0, 0, 0]; for (const i of order) { const l = away[i]; if (l > 1e8) break; const k = l < 14 && c[0] < most[0] ? 0 : l < 44 && c[1] < most[1] ? 1 : 2, j = c[k]++ * 4; for (let q = 0; q < 4; q++) { (at[k][0].array as Float32Array)[j + q] = a[i * 4 + q]; (at[k][1].array as Float32Array)[j + q] = b[i * 4 + q]; } }
     lod.forEach((m, k) => { (m.geometry as InstancedBufferGeometry).instanceCount = c[k]; m.visible = c[k] > 0; for (const t of at[k]) t.needsUpdate = true; });
   } };
 }
-function waiter(man: ReturnType<typeof filmed>, n: number, lod: number): Mesh {
-  const g = inst(man.geometry, n, new Float32Array(n * 4), { spot: new Float32Array(n * 4) }), seed: N = attribute('seed', 'vec4'), spot: N = attribute('spot', 'vec4'), jump: N = step(0, seed.y);
+function waiter(man: ReturnType<typeof filmed>, n: number, lod: number, afloat?: { x0: number; x1: number }): Mesh {
+  const g = inst(man.geometry, n, new Float32Array(n * 4), { spot: new Float32Array(n * 4) }), seed: N = attribute('seed', 'vec4'), spot: N = attribute('spot', 'vec4'), jump: N = afloat ? float(0) : step(0, seed.y);
   const cyc: N = fract(U.time.mul(0.075).add(seed.y)), t: N = max(0, cyc.sub(0.72)).mul(13.3).mul(jump), fly: N = min(1, t.mul(4)), { p: v0, n: n0 } = man.stand(pick(man.rows.map(r => r[0]), seed.z), pick(man.rows.map(r => r[1]), seed.z), U.time.mul(seed.w.mul(0.3).add(0.85)).div(pick(man.seconds, seed.z)).add(seed.w.mul(40)) as N) as { p: N; n: N };
   const hip = vec3(0, 0.9, 0), v: N = rotX(v0.sub(hip), fly.mul(-0.7)).add(hip).mul(seed.w.mul(0.18).add(0.9));
-  const p = vec3(spot.x, spot.y.add(t.mul(3.2)).sub(t.mul(t).mul(5.2)), spot.z.sub(t.mul(4.6))), m = new MeshStandardNodeMaterial({ roughness: 0.75, ...man.look.map ? { side: 2, alphaTest: 0.5 } as const : {} });
+  let p: N = vec3(spot.x, spot.y.add(t.mul(3.2)).sub(t.mul(t).mul(5.2)), spot.z.sub(t.mul(4.6))); const m = new MeshStandardNodeMaterial({ roughness: 0.75, ...man.look.map ? { side: 2, alphaTest: 0.5 } as const : {} });
+  if (afloat) { const x: N = spot.x.sub(afloat.x0).add(U.time.mul(seed.y)).mod(afloat.x1 - afloat.x0).add(afloat.x0), dx: N = abs(x.sub(H.x)).sub(H.half + 1), dz: N = abs(spot.z.sub(U.hull).sub((H.z0 + H.z1) / 2 - 6)).sub((H.z1 - H.z0) / 2 + 12); p = vec3(x, spot.y.add(swell(vec2(x, spot.z), U.time)).add(sin(U.time.mul(0.5).add(seed.w.mul(50))).mul(0.2)).sub(smoothstep(4, 0, max(dx, dz)).mul(3)).sub(smoothstep(12, 0, min(x.sub(afloat.x0), float(afloat.x1).sub(x))).mul(step(0.01, seed.y)).mul(3)), spot.z); }
   m.positionNode = Fn(() => { normalLocal.assign(rotY(rotX(n0, fly.mul(-0.7)), seed.x)); return rotY(v, seed.x).add(part(p)); })(); m.colorNode = flesh(man, seed, varying(v0.y) as N, lod === 2) as N; if (!lod) m.normalMap = man.look.normalMap; if (man.look.map) m.opacityNode = texture(man.look.map, uv()).a;
   const o = new Mesh(g, m); o.frustumCulled = false; return o;
 }

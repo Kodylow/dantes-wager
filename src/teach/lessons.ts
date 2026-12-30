@@ -28,8 +28,10 @@ const cut = (e: SimEvent, ...ids: string[]) => e.t === 'swing' && ids.includes(e
 const ready = (s: Sim) => s.calling.going ? -1 : s.calling.slots.findIndex(id => !!id && s.calling.able(id));
 
 export const LESSONS: readonly Lesson[] = [
-  { id: 'peril-under', must: true, slow: 1, times: Infinity, say: '{dodge} Under her | Now', when: s => s.perils.ask === 'dodge', did: e => e.t === 'peril' && e.phase === 'clear' },
-  { id: 'peril-over', must: true, slow: 1, times: Infinity, say: '{jump} Over it | Now', when: s => s.perils.ask === 'jump', did: e => e.t === 'peril' && e.phase === 'clear' },
+  { id: 'peril-under', must: true, slow: 1, times: Infinity, say: '{dodge} Under her | Now', when: s => s.perils.ask === 'dodge' && s.perils.now!.peril.kind !== 'boulder', did: e => e.t === 'peril' && e.phase === 'clear' },
+  { id: 'peril-stone', must: true, slow: 1, times: Infinity, say: '{dodge} Past it | Now', when: s => s.perils.ask === 'dodge' && s.perils.now!.peril.kind === 'boulder', did: e => e.t === 'peril' && e.phase === 'clear' },
+  { id: 'peril-over', must: true, slow: 1, times: Infinity, say: '{jump} Over it | Now', when: s => s.perils.ask === 'jump' && s.perils.now!.peril.kind !== 'brink', did: e => e.t === 'peril' && e.phase === 'clear' },
+  { id: 'peril-brink', must: true, slow: 1, times: Infinity, say: '{jump} Leap | Now', when: s => s.perils.ask === 'jump' && s.perils.now!.peril.kind === 'brink', did: e => e.t === 'peril' && e.phase === 'clear' },
   { id: 'strike', slow: 1, times: 3, say: '{attack} Strike | Again as each blow lands, and they run together', when: (s, n) => n.cuts === 0 && at(s, 5).length > 0, did: e => e.t === 'swing' },
   { id: 'answer', slow: 0.07, times: 3, say: s => { const id = s.calling.going?.id, i = id ? s.calling.slots.indexOf(id) : -1; return `${id === 'wrath' ? '{judge}' : `{ask${i + 1}}`} Now, again | ${id ? SPECIALS[id].answer : ''}`; }, when: s => { const G = s.calling.going; return !!G && G.open >= 0 && !G.answered && !G.spoilt; }, did: e => e.t === 'special' && e.phase === 'answer' },
   { id: 'dodge', slow: 0.12, times: 2, say: '{dodge} Go through it | A red blow cannot be turned. At the last moment, time itself gives way', when: s => idle(s) && coming(s, true, 0.2), did: e => e.t === 'dodge' || e.t === 'evade' },

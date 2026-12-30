@@ -1,11 +1,11 @@
 {
  "sources": [
   {
-   "title": "Wolf",
-   "author": "HiagoTadeu",
-   "url": "https://sketchfab.com/3d-models/9e7aceacef0f4486b605abdf1f62e4ac",
-   "licence": "CC-BY-4.0"
+   "title": "The she-wolf, body and head",
+   "author": "Inferno",
+   "url": "tools/assets/greatbeast.py",
+   "licence": "ours"
   }
  ],
- "changes": "Starved, blackened, given hackles, fangs, burning eyes, a knee and our skeleton."
+ "changes": "Drawn from our own words with Qwen-Image-2512 (Apache-2.0), made into two figures, body and head, with TRELLIS.2 (MIT), then mirrored, thinned, jointed and haired by our own code."
 }

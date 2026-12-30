@@ -7,7 +7,7 @@ import { bodyMaterial, look } from './material.ts';
 import { mixW } from './parts.ts';
 import { away, DUEL, FAR, HERO, near, scale } from './scene.ts';
 import { FoeReader } from './cue.ts';
-import { BEASTS } from './executions/index.ts';
+import { BEASTS, PREY } from './executions/index.ts';
 import { Pelt, peltReady, springAt, type Dog, type Step } from './pelt.ts';
 import { B, euler, limbQuat, side, Skel } from './skel.ts';
 
@@ -90,9 +90,11 @@ export class Hound {
     else { const run = clamp(-this.vz / 7); w[CH.neck] = mix(-0.12, -0.32, run); w[CH.head] = mix(0.12, 0.28, run); w[CH.jaw] = 0.2 + 0.1 * Math.sin(this.t * 8); w[CH.crouchF] = 0.06; w[CH.crouchH] = 0.05; if (peer) { w[CH.neck] = peer > 0 ? 0.45 : -0.55; w[CH.head] = peer > 0 ? 0.2 : -0.1; w[CH.crouchH] = 0.2; w[CH.crouchF] = peer > 0 ? 0.03 : 0.14; w[CH.jaw] = 0.08; w[CH.tail] = 0.3; rate = 12; } }
     const S_ = this.step, sp = Math.hypot(this.vx, this.vz) / 1.12, spring = e.act?.id === 'leap' && !leap && !hung ? springAt(t) : null, free = !cue?.struck && !leap && !peer && !e.act && (st === 'idle' || st === 'dormant' || st === 'chase' || st === 'circle' || st === 'windup'); S_.speed = sp; S_.at = spring ?? 0; S_.go = spring !== null ? 'pounce' : sp > 2.7 ? 'run' : sp > 0.3 ? 'prowl' : st === 'idle' ? 'stand' : 'crouch'; S_.clip = spring !== null ? 1 : free ? sp > 0.3 ? clamp((-this.vz / 1.12 / sp - 0.6) * 5) : S_.go === 'crouch' ? 0.45 : 1 : 0; if (this.shiver) S_.clip = 0; if (this.lame && spring === null && !this.shiver && sp > 0.3) { /* Three legs: the one foreleg takes it all, so the chest drops onto it and is thrown up off it. */ S_.clip = 0; const b = Math.sin(this.ph * 6.2832 - 0.6), k = clamp(sp / 2.5); w[CH.crouchF] += (0.1 + 0.13 * b) * k; w[CH.pitch] -= 0.16 * b * k; w[CH.neck] += 0.3 * b * k; w[CH.roll] -= 0.1 * k; rate = 26; }
     const track = cue && BEASTS[cue.id]; if (track) { this.play(track, cue.t, w); rate = 1e4; glow = 0xffb060; pow = st === 'dead' ? Math.max(0, 1 - e.t * 2) : 1.6; edge = 0.5; this.shiver = false; S_.clip = 0; if (this.pelt) this.pelt.w = 0; this.kick = this.dip = 0; }
+    // A death that was recorded: the clip has all of it, and where it goes. It is not smoke till that is over.
+    const prey = cue && this.pelt ? PREY[cue.id] : undefined; this.pelt?.dies(prey?.clip ?? null, cue?.t ?? 0); if (prey) { w.fill(0); this.shiver = false; this.kick = this.dip = this.rolled = this.sunk = 0; S_.clip = 1; S_.speed = 0; let i = 0; const K = prey.rip, m = K ? K.length - 1 : 0; if (K) { while (i < m - 1 && cue!.t > K[i + 1][0]) i++; this.look.rip = mix(K[i][1], K[Math.min(m, i + 1)][1], clamp((cue!.t - K[i][0]) / Math.max(1e-4, K[Math.min(m, i + 1)][0] - K[i][0]))); } } else this.look.rip = 0;
     // Held at contact it is still where the blow found it, bent round the blade.
     if (this.shiver) { w.fill(0); w[CH.roll] = 0.45 * S; w[CH.crouchF] = 0.2; w[CH.bend] = 0.45; w[CH.neck] = 0.45; w[CH.head] = -0.6; w[CH.jaw] = 1; w[CH.tail] = -0.6; rate = 60; }
-    this.look.dissolve = st === 'dead' ? ease((e.t - (e.spared ? 0.9 : 0.6)) / 1.6) : 0; this.look.rise = st === 'dead' && e.spared ? 1 : 0; if (this.look.dissolve > 0) pow = 0.5; const f = this.fresh ? 1 : clamp(dt * 14); C.setHex(glow).multiplyScalar(pow); this.look.glow.lerp(C, f); this.look.edge += (edge - this.look.edge) * f; this.settle(w, rate, dt); this.hang(hung, dt);
+    this.look.dissolve = st === 'dead' ? ease((e.t - (e.spared ? 0.9 : prey ? 2 : 0.6)) / 1.6) : 0; this.look.rise = st === 'dead' && e.spared ? 1 : 0; if (this.look.dissolve > 0) pow = 0.5; const f = this.fresh ? 1 : clamp(dt * 14); C.setHex(glow).multiplyScalar(pow); this.look.glow.lerp(C, f); this.look.edge += (edge - this.look.edge) * f; this.settle(w, rate, dt); this.hang(hung, dt);
   }
   /** Its channels at second `t` of a long finisher. */
   private play(track: (typeof BEASTS)[string], t: number, w: Float32Array) {

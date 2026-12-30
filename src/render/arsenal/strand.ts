@@ -91,4 +91,19 @@ export class Strand {
     // Along the whole of it, never further from the hand than it is long.
     for (let i = 1; i < n; i++) { const j = i * 3, dx = p[j] - hand.x, dy = p[j + 1] - hand.y, dz = p[j + 2] - hand.z, d = Math.hypot(dx, dy, dz), m = L * i; if (d > m) { const e = m / d; p[j] = hand.x + dx * e; p[j + 1] = hand.y + dy * e; p[j + 2] = hand.z + dz * e; } const g = floor(p[j], p[j + 2]) + 0.03; if (p[j + 1] < g) { p[j + 1] = g; q[j] += (p[j] - q[j]) * 0.4; q[j + 1] = g; q[j + 2] += (p[j + 2] - q[j + 2]) * 0.4; } }
   }
+  /** One frame of a rope that others have hold of. Every link has a place it is held to and how hard (`to`: x y z and 0 to 1 for each); what nobody holds falls, swings and lies. */
+  tied(dt: number, to: Float32Array, out: number, floor: (x: number, z: number) => number) {
+    const { p, q, n } = this; this.seeded = true; this.out = out; this.since = 0; const L = this.link, k = (i: number) => to[i * 4 + 3]!;
+    for (let left = Math.min(dt, 0.05); left > 1e-6; left -= STEP) {
+      const h = Math.min(STEP, left), was = Math.min(1, h / Math.max(dt, 1e-6));
+      for (let i = 0; i < n; i++) { const j = i * 3; for (let c = 0; c < 3; c++) { const x = p[j + c]!, v = Math.max(-0.12, Math.min(0.12, (x - q[j + c]!) * 0.988)); p[j + c] = x + v - (c === 1 ? G * h * h : 0); q[j + c] = x; } }
+      const hold = () => { for (let i = 0; i < n; i++) { const w = k(i); if (!w) continue; const j = i * 3, a = w >= 1 ? 1 : w * was; for (let c = 0; c < 3; c++) p[j + c] += (to[i * 4 + c]! - p[j + c]!) * a; } };
+      hold();
+      for (let r = 0; r < 16; r++) {
+        for (let i = 1; i < n; i++) { const a = (i - 1) * 3, b = i * 3, dx = p[b]! - p[a]!, dy = p[b + 1]! - p[a + 1]!, dz = p[b + 2]! - p[a + 2]!, d = Math.hypot(dx, dy, dz) || 1e-6, e = (d - L) / d, A = 1 - k(i - 1), B = 1 - k(i), s = A + B; if (s < 1e-4) continue; p[a] += dx * e * A / s; p[a + 1] += dy * e * A / s; p[a + 2] += dz * e * A / s; p[b] -= dx * e * B / s; p[b + 1] -= dy * e * B / s; p[b + 2] -= dz * e * B / s; }
+        if (r % 4 === 0) for (let i = 1; i < n - 1; i++) { const w = (1 - k(i)) * 0.06, j = i * 3; for (let c = 0; c < 3; c++) p[j + c] += ((p[j - 3 + c]! + p[j + 3 + c]!) / 2 - p[j + c]!) * w; }
+      }
+      for (let i = 0; i < n; i++) { const j = i * 3, g = floor(p[j]!, p[j + 2]!) + 0.03; if (p[j + 1]! < g && k(i) < 1) { p[j + 1] = g; q[j] += (p[j]! - q[j]!) * 0.35; q[j + 1] = g; q[j + 2] += (p[j + 2]! - q[j + 2]!) * 0.35; } }
+    }
+  }
 }
