@@ -25,13 +25,15 @@ export function lens(g: Asterion, at: V3): CameraHint | null {
   const ground = g.phase === 'slide' && !g.ride ? Math.max(g.floorAt(d), wayAt(alongOf(d)).y) + 0.6 : g.ride?.id === 'taken' ? PASSAGE.p.y + 0.35 : g.ride?.id === 'bout' && g.gate ? -9 : 0.5, now = h?.look ? play(d, { look: g.mine(h.look), dist: h.dist ?? 6.4, height: h.height, fov: h.fov }, 0.34) : null;
   // What it has led somewhere it gives back only when it has come to where play begins.
   if (m || now && O.live && O.rest < 0.7) { const c = O.carry(d, m ? stone(g, d, m, r) : now!, now, ground); if (g.gate) gateway(c.eye); return { shot: { eye: g.world(c.eye), at: g.world(c.at), fov: c.fov, cut: 0, rider: !!g.ride } }; }
-  O.drop(); r.round = 0; if (h && g.cow.burst >= 1) h.keep = { p: [g.world(off(g.p, g.yaw, 1.8, 0, 0)), g.world(off(g.p, g.yaw, -1.6, 0, 0))], r: 2.3, h: 5, high: g.phase === 'maze' && g.risen >= 1 && hdist(d, g.p) < 9 && g.act?.kind !== 'skid' ? heaps(g, d) : 0 }; return h;
+  O.drop(); r.round = 0; if (h && g.cow.burst >= 1) h.keep = { p: [g.world(off(g.p, g.yaw, 1.8, 0, 0)), g.world(off(g.p, g.yaw, -1.6, 0, 0))], r: g.phase === 'slide' ? 2.8 : 2.3, h: 5, high: g.phase === 'slide' ? over(g, d) : g.phase === 'maze' && g.risen >= 1 && hdist(d, g.p) < 9 && g.act?.kind !== 'skid' ? heaps(g, d) : 0 }; return h;
 }
+/** At Dante's back, or running at him, he goes where the lens is: it goes up, and looks down past his horns. */
+const over = (g: Asterion, d: V3) => { const near = S((10.5 - hdist(d, g.p)) / 3); return g.act?.kind === 'rush' ? near : g.duel || g.waits !== null || g.act?.kind === 'spring' ? 0 : near; };
 /** The gate is as wide as the two pillars in it leave free. */
 const gateway = (e: V3) => { const C = -A.court.half, k = S((e.z - C + 6.5) / 2) * S((C + 1.5 - e.z) / 2); if (k > 0) { e.x = lerp(e.x, clamp(e.x, -1.2, 1.2), k); e.y = lerp(e.y, clamp(e.y, 1.2, 3.2), k); } };
 /** No nearer the wall of the court than a metre, and never with a pier between: round to the side that is open, or closer. */
 function stone(g: Asterion, d: V3, m: Mark, r: Rig): Mark {
-  if (g.phase === 'slide' || g.gate || d.z > 13 && Math.abs(d.x) < 4 /* The gorge he came by is open. */) return m; const out = m.far * Math.cos(m.el * Math.PI / 180), room = (o: number) => { const a = (m.az + o) * Math.PI / 180; return clear(d, Math.sin(a), Math.cos(a), A.court.half - 0.6); }, need = Math.min(out, 3);
+  if (g.phase === 'slide' || g.gate || g.act?.kind === 'wake') return m; const out = m.far * Math.cos(m.el * Math.PI / 180), room = (o: number) => { const a = (m.az + o) * Math.PI / 180; return clear(d, Math.sin(a), Math.cos(a), A.court.half - 0.6); }, need = Math.min(out, 3);
   if (room(r.round) < need || r.round && room(0) > out + 0.5) { let best = 0, top = -1e9; for (const o of [0, 20, -20, 40, -40, 60, -60, 85, -85]) { const k = Math.min(room(o), out) * 2 - Math.abs(o) * 0.035 - Math.abs(o - r.round) * 0.03; if (k > top) { top = k; best = o; } } r.round = best; }
   const k = Math.min(1, Math.max(2.2, room(r.round)) / out); return { ...m, az: m.az + r.round, far: m.far * k, look: v(m.look.x * k, m.look.y, m.look.z * k) };
 }
@@ -41,10 +43,10 @@ const beside = (g: Asterion, d: V3) => (f: number, x: number, y: number, ly: num
 /** What has to be staged, if anything. */
 function staged(g: Asterion, d: V3, r: Rig): Mark | null {
   const a = g.act, by = beside(g, d), breast = v(d.x, d.y + 1.2, d.z); if (g.ride) return ride(g, d);
-  // Past Dante's shoulder, along the ground, to what lies on the edge of the chasm; and in, with a long glass, until the arm and the teeth fill the picture. Dante's back stays in it. Then out again with him as he goes.
-  if (a?.kind === 'wake') { const x = d.x - g.p.x, z = d.z - g.p.z, near = S((a.t - 0.5) / 1.5) * (1 - S((a.t - K.wake.go + 0.1) / 0.7)); return { az: deg(Math.atan2(x, z)) + lerp(-13, -7.5, near), el: lerp(7, 4, near), far: lerp(5.6, 5, near), look: mix(v(0, 0.3, 0), v(-x, lerp(1.6, 1.9, near) - HUB, -z), lerp(0.6, 0.97, near)), fov: lerp(50, 21, near), time: 0.45, turn: 0.45 }; }
+  // Over Dante's shoulder, close, for behind him the gorge is falling shut; along the ground to what lies on the edge of the chasm; and in, with a long glass, until the arm and the teeth fill the picture past his hood.
+  if (a?.kind === 'wake') { const x = d.x - g.p.x, z = d.z - g.p.z, near = S((a.t - 0.6) / 1.2) * (1 - S((a.t - K.wake.go + 0.1) / 0.6)); return { az: deg(Math.atan2(x, z)) + lerp(-26, -14, near), el: lerp(6, 8, near), far: 1.95, look: mix(v(0, 0.3, 0), v(-x, lerp(1.6, 3, near) - HUB, -z), lerp(0.8, 0.97, near)), fov: lerp(56, 19.5, near), time: 0.32, turn: 0.4 }; }
   // He has his death blow. Dante on his feet before the lens, and beyond him all of that, going from side to side.
-  if (a?.kind === 'mortal') { const x = d.x - g.p.x, z = d.z - g.p.z, l = Math.hypot(x, z); return { az: deg(Math.atan2(x, z)) + 14 * r.hand, el: 6, far: 5.4, look: mix(v(0, 0.2, 0), v(-x, 2.9 - HUB - d.y, -z), clamp(0.75 - l * 0.012, 0.4, 0.7)), fov: 60, time: 0.5 }; }
+  if (a?.kind === 'mortal') { const x = d.x - g.p.x, z = d.z - g.p.z, l = Math.hypot(x, z); return { az: deg(Math.atan2(x, z)) + 14 * r.hand, el: 6, far: 5.4, look: mix(v(0, 0.2, 0), v(-x, 2.9 - HUB - d.y, -z), clamp(0.75 - l * 0.012, 0.4, 0.7)), fov: clamp(66 - l * 1.3, 40, 60), time: 0.5 }; }
   // Something moves inside it. From behind Dante, near the ground, with the whole of it before him.
   if (a?.kind === 'roll') { const x = d.x - g.p.x, z = d.z - g.p.z; return { az: deg(Math.atan2(x, z)) + 16, el: 6, far: 5.4, look: mix(v(0, 0.3, 0), v(-x, 2.2, -z), 0.16), fov: 58, time: 0.5 }; }
   // It splits. From behind Dante and a little to one side, near the ground, in towards it; and back again, as what was in it stands up.
@@ -74,6 +76,7 @@ function down(g: Asterion, d: V3, r: Rig): Mark | null {
 function hint(g: Asterion, d: V3): CameraHint | null {
   const a = g.act, head = g.head;
   // On an island with him: both of them, the edges, and the fire past the edges.
+  if (g.phase === 'slide' && a?.kind === 'rush') { const s = a.roll > 0.5 ? 0.62 : -0.62, c = Math.cos(s), n = Math.sin(s), x = g.p.x - d.x, z = g.p.z - d.z; return { dist: 8.4, height: 2.6, fov: 78, look: g.world(v(d.x + x * c - z * n, g.p.y + 1.6, d.z + x * n + z * c)) }; } // He runs at Dante; the lens has stepped out of his road.
   if (g.phase === 'slide' && (g.duel || g.waits !== null || a?.kind === 'spring')) return { dist: g.waits !== null || a?.kind === 'spring' ? 7 : 8.2, height: 1.9, fov: 74, look: g.world(v(g.p.x, g.p.y + 2, g.p.z)) };
   if (g.phase === 'slide') { const u = alongOf(d), hot = a?.kind === 'lunge' || a?.kind === 'bound', q = wayAt(Math.min(STEPS.length, u + 5)); return { dist: hot ? 7.4 : 5.6, height: hot ? 2.6 : 1.7, fov: hot ? 80 : 74, look: g.world(v(q.x, q.y + 1, q.z)) }; }
   if (g.phase === 'cow' && g.cow.burst < 1) { const u = a?.kind === 'birth' ? a.t / 3 : 0; return { dist: lerp(6.4, 7.6, u), height: lerp(-0.4, 0, u), fov: lerp(58, 72, S(u)), look: g.world(v(g.p.x, lerp(2.5, 4, u), g.p.z)) }; }

@@ -302,7 +302,7 @@ export class Asterion extends Being<AsterionSpec> {
     const B = K.cow, c = this.cow; if (a.t < B.creak) { c.yaw = turn(c.yaw, yawOf(P.x - c.p.x, P.z - c.p.z), 0.9 * DT); this.p = { ...c.p }; this.yaw = c.yaw; return; }
     const u = (a.t - B.creak) / B.roll, sp = B.speed * Math.sin(Math.min(1, u) * Math.PI) * 1.3, f = fwd(c.yaw); if (a.t - DT < B.creak) h.cue('roll', this.world(c.p)); c.p.x += f.x * sp * DT; c.p.z += f.z * sp * DT; this.p = { ...c.p }; this.yaw = c.yaw; this.breaks(h);
     if (!a.hit && sp > 2) { const x = P.x - c.p.x, z = P.z - c.p.z, lz = x * f.x + z * f.z, lx = x * -f.z + z * f.x; if (Math.abs(lx) < B.half && Math.abs(lz) < 3.4 && !h.untouchable) { a.hit = true; this.wound(h, B.dmg, c.p, 8); } }
-    if (u >= 1) { this.begin('birth', {}, 'birth'); h.cue('split', this.world(c.p)); }
+    if (u >= 1) { this.into = 0; this.begin('birth', {}, 'birth'); h.cue('split', this.world(c.p)); }
   }
   /** A blow that throws him off his feet. */
   private wound(h: Host, dmg: number, from: V3, push: number): boolean {

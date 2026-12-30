@@ -65,7 +65,7 @@ function made(part: Part, src: MeshStandardMaterial, Q: Matrix4, T: Told): MeshS
   }
 
   // The hide as it was grown; filthier below, and blackest over the spine, as bulls are.
-  const lum = dot(base.rgb, vec3(0.3, 0.59, 0.11)), bare = smooth(0.045, 0.13, lum), low = smooth(0.42, 0.05, P.y); let c: N = base.rgb.mul(n1.mul(0.3).add(fine.mul(0.24)).add(0.75)); c = mix(c, vec3(0.03, 0.022, 0.016).mul(n2.add(0.5)), low.mul(n2.mul(0.5).add(0.35)));
+  const lum = dot(base.rgb, vec3(0.3, 0.59, 0.11)), bare = smooth(0.045, 0.13, lum), low = smooth(0.42, 0.05, P.y); const tuft = smooth(0.11, 0.07, abs(P.x)).mul(smooth(1.02, 1.05, P.y)).mul(smooth(1.24, 1.17, P.y)).mul(smooth(-0.2, -0.23, P.z)).mul(smooth(0.1, 0.05, lum)), hide = mix(base.rgb, vec3(0.17, 0.095, 0.058).mul(n2.mul(0.5).add(0.7)), tuft.mul(0.75)); let c: N = hide.mul(n1.mul(0.3).add(fine.mul(0.24)).add(0.75)); c = mix(c, vec3(0.03, 0.022, 0.016).mul(n2.add(0.5)), low.mul(n2.mul(0.5).add(0.35)));
   const D = [bite, depth(2), depth(3), depth(4), depth(5)], lip = (i: number): N => { const o = open.element(i + 1).x, gap = float(1).sub(o); return smooth(0, 1, D[i].sub(gap.sub(0.3)).div(0.3)).mul(step(0.01, o)).mul(step(0.001, D[i])); }, edge = max(max(lip(0), lip(1)), max(lip(2), max(lip(3), lip(4)))).toVar();
   const hole = D.map((d, i) => { const o = open.element(i + 1).x; return d.greaterThan(float(1).sub(o)).and(o.greaterThan(0.01)); }); m.maskNode = hole.reduce((a, b) => a.or(b)).not();
   // His mouth: lather, and what he has been eating.

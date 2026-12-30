@@ -18,8 +18,8 @@ const ACTS: Record<string, Act> = {
   horns: { sky: 0x6e1c0a, fog: 0x4c2e26, thick: 0.0165, key: 0xff9460, sun: 4.4, dir: [-0.88, 0.27, 0.3], fill: 0x54484e, much: 1, rim: 0xa9c8ff, edge: 3.2, lamp: 0xffa88c, glow: 1.9, shaft: 0 },
   // It has gone down. One hole in the smoke, over the two of them.
   fists: { sky: 0x030406, fog: 0x07090d, thick: 0.012, key: 0x7d8ea8, sun: 0.3, dir: [-0.72, 0.58, 0.4], fill: 0x1d2530, much: 0.5, rim: 0xdfe9ff, edge: 0.8, lamp: 0xff8a68, glow: 1.2, shaft: 1 },
-  // Everything is flour and embers.
-  slide: { sky: 0x8a2a0c, fog: 0x4e2415, thick: 0.0068, key: 0xffb070, sun: 4.4, dir: [-0.72, 0.5, 0.4], fill: 0x8a7a74, much: 1.35, rim: 0xff7a30, edge: 2.2, lamp: 0xff9070, glow: 1.5, shaft: 0 },
+  // Night has come down on the mountain, and the only light is from under it.
+  slide: { sky: 0x260e0a, fog: 0x21130f, thick: 0.0075, key: 0xa9b9dc, sun: 2.3, dir: [-0.72, 0.5, 0.4], fill: 0x3c4a66, much: 1, rim: 0xff8a3c, edge: 3.2, lamp: 0xff9a78, glow: 2.2, shaft: 0 },
 };
 const TINT: Record<string, number> = { cow: 0.34, maze: 0.22, horns: 0.06, fists: 0.16, slide: 0.12 }, COLOURS = ['sky', 'fog', 'key', 'fill', 'rim', 'lamp'] as const, SUMS = ['thick', 'sun', 'much', 'edge', 'glow', 'shaft'] as const;
 

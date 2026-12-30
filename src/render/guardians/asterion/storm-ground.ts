@@ -1,7 +1,6 @@
 import { Mason, put, rock, RUBBLE, stone, T, turn } from './place-stuff.ts';
-import { DynamicDrawUsage, InstancedBufferAttribute, type Mesh, Vector3, Vector4 } from 'three/webgpu';
+import { DynamicDrawUsage, InstancedBufferAttribute, type Mesh, Vector2, Vector3, Vector4 } from 'three/webgpu';
 import { abs, atan, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, float, Fn, max, mix, modelWorldMatrix, positionGeometry, positionWorld, select, step, uniform, uniformArray, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
-import { A } from '../../../sim/guardians/asterion/plan.ts';
 import { drawn, glaze, noise, ramp, strip, type Env } from '../../fx/env.ts';
 
 const SLOTS = 170;
@@ -39,10 +38,10 @@ export class Stains {
 
 /** On the slide he is behind the lens. What is before it is his shadow: horns first, laid down the slabs and over Dante, longer as he gathers himself. In the fight's own frame. */
 export class Shadow {
-  mesh: Mesh; private at = uniform(new Vector4()); private k = uniform(0); private T = uniform(0);
+  mesh: Mesh; private at = uniform(new Vector4()); /** The floor under it: height, and how it slopes to +X and +Z; and where that is so. */ private a = uniform(new Vector3()); private b = uniform(new Vector2()); private k = uniform(0); private T = uniform(0);
   constructor(E: Env) {
-    const m = glaze(), own = varying(vec2(0)); m.polygonOffset = true; m.polygonOffsetFactor = -14; m.polygonOffsetUnits = -14; const { z0, stride, drop } = A.slide;
-    m.vertexNode = Fn(() => { const q = positionGeometry.xy, L = this.at.w, W = float(9), c = this.at.z.cos(), s = this.at.z.sin(), l = q.y.add(0.5).mul(L), x = this.at.x.add(q.x.mul(W).mul(c)).sub(l.mul(s)), z = this.at.y.sub(q.x.mul(W).mul(s)).sub(l.mul(c)), u = float(z0).sub(z).div(stride); own.assign(vec2(q.x.mul(W), l)); const p = modelWorldMatrix.mul(vec4(x, u.add(0.5).floor().max(0).mul(-drop).add(0.12), z, 1)).xyz; /* Slabs ride and are chipped: it is brought a little towards the eye, so that it lies on all of them. */ return cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(p.add(cameraPosition.sub(p).mul(0.045)), 1))); })();
+    const m = glaze(), own = varying(vec2(0)); m.polygonOffset = true; m.polygonOffsetFactor = -14; m.polygonOffsetUnits = -14;
+    m.vertexNode = Fn(() => { const q = positionGeometry.xy, L = this.at.w, W = float(9), c = this.at.z.cos(), s = this.at.z.sin(), l = q.y.add(0.5).mul(L), x = this.at.x.add(q.x.mul(W).mul(c)).sub(l.mul(s)), z = this.at.y.sub(q.x.mul(W).mul(s)).sub(l.mul(c)); own.assign(vec2(q.x.mul(W), l)); const p = modelWorldMatrix.mul(vec4(x, this.a.x.add(x.sub(this.b.x).mul(this.a.y)).add(z.sub(this.b.y).mul(this.a.z)).add(0.12), z, 1)).xyz; /* Slabs ride and are chipped: it is brought a little towards the eye, so that it lies on all of them. */ return cameraProjectionMatrix.mul(cameraViewMatrix.mul(vec4(p.add(cameraPosition.sub(p).mul(0.045)), 1))); })();
     m.colorNode = Fn(() => {
       const L = this.at.w, x = own.x.add(this.T.mul(7).sin().mul(0.12)).toVar(), y = own.y.div(L).toVar(), ax = x.abs().toVar(), soft = float(0.35), blob = (cx: number, cy: number, rx: number, ry: number) => { const d = vec2(ax.sub(cx).div(rx), y.sub(cy).div(ry)).length(); return ramp(1.12, 0.86, d); };
       // Shoulders, head, and two horns that open and come together.
@@ -51,6 +50,7 @@ export class Shadow {
     })();
     this.mesh = drawn(strip(6, 90), m, 7); this.mesh.visible = false;
   }
+  plane(x: number, z: number, y: number, sx: number, sz: number) { this.a.value.set(y, sx, sz); this.b.value.set(x, z); }
   set(x: number, z: number, yaw: number, long: number, k: number, t: number) { this.at.value.set(x, z, yaw, long); this.k.value = k; this.T.value = t; this.mesh.visible = k > 0.01; }
 }
 
