@@ -300,6 +300,10 @@ export class Skin {
     const d = m.yaw - Math.atan2(w.sin, w.cos), dx = m.x - w.x, dz = m.z - w.z; this.hips.set(P[p + 3] + (P[q + 3] - P[p + 3]) * u, P[p + 4] + (P[q + 4] - P[p + 4]) * u, P[p + 5] + (P[q + 5] - P[p + 5]) * u).applyAxisAngle(UP, d); this.hips.x += dx * w.cos - dz * w.sin; this.hips.z += dx * w.sin + dz * w.cos; this.q[this.n.get('Hips')!].premultiply(q1.setFromAxisAngle(UP, d));
     SIDES.forEach((s, h) => FINGERS.forEach(f => [1, 2].forEach(k => { const x = this.n.get(`${s}${f}${k}`); if (x !== undefined) this.q[x].slerpQuaternions(this.open[x], this.fist[x], h ? Math.max(0.35, armed) : 0.35); })));
   }
+  /** The floor he is on has moved, and all that holds to it: his path, and the places his feet and hands are held to. */
+  borne(x: number, y: number, z: number) {
+    this.mover?.borne(x, y, z); for (const l of this.lock) { l.x += x; l.z += z; } for (const s of this.sole) { s.x += x; s.z += z; s.fx += x; s.fz += z; } for (const h of this.hung) { h.x += x; h.y += y; h.z += z; } this.bx += x; this.bz += z; if (this.trod) for (const i of [0, 2]) { this.trod[i] += x; this.trod[i + 1] += z; }
+  }
   /** One frame of it. Says whether another moment was gone over to, and leaves the span of that in `m.span`. */
   private travel(t: Trip, w: Frame, dt: number, live: number, armed: number, begins: boolean): boolean {
     const m = this.mover!; if (begins) { m.begin(t); this.ready = t.kit === 'g' ? 1 : 0; } m.step(t, dt); this.ready += ((t.kit === 'g' ? t.st === 'dodge' ? 0.5 : t.st === 'ground' ? 0.92 : 0 : 0) - this.ready) * (1 - Math.exp(-dt * 9)); const cut = begins || m.span > 0; if (cut && live > 0 && !this.first) { this.lay(m.take, m.at - live * 30 * m.rate, m, w, armed); this.blend.before(this.q, this.hips); } this.lay(m.take, m.at, m, w, armed); return cut;
