@@ -35,3 +35,12 @@ He is 34 m from brow to fork. He falls with Dante at 20 to 34 m/s: the shaft is 
 **For the level.** The flight that is played now (`geryon` in `violence.ts`, spiral of 28 m radius) stays until this one is judged better; then this takes its place, from the ledge to the same landing. First it lives in `arena-geryon`.
 
 **Bodies.** `geryon-5` in the bucket (`dante/places/boss2/geryon-5.npz`, views in `look/`): the first, painted hide, single fork. The second body and a length of the third are asked for. The face is seen from the side, from above, in shadow: never close (rule of the house), and never cruel.
+
+## As it stands
+Played in `arena-geryon` (guardian `geryon-fall`), about 2 min 15 s for a good player. The flight in `violence.ts` is untouched.
+
+- Rules: `src/sim/guardians/geryon-fall.ts`; numbers and stages `fall/plan.ts`; his spine `fall/snake.ts`; the lens `fall/lens.ts`. Dante stays near the middle of the frame: a thing in the rock at depth `s` stands at `depth - s`, and `floor` says how far the fires are.
+- Pictures: `src/render/guardians/geryon-fall.ts` and `fall/`. `body.ts` the painted hide and the great forks, `second.ts` the flayed one (never without its skull, spines and rags), `third.ts` the ring and the neck, `sheet.ts` the hide as a cloth, `place-shaft.ts` the shaft, the river and the fires, `air.ts` what flies, `light.ts` (which also puts away the game's common sky), `cuts.ts` Dante's poses.
+- Sound: `src/audio/sfx/geryon-fall.ts`; the tune is `hundred` in `battles.ts`.
+- A small lean of a normal goes through `lean()` in `fall/kit.ts`: `transformNormalToView` makes everything one long, and a lean of nothing it makes black.
+- Tests: `geryon-fall.test.ts` (expert and novice, the three ways of losing in every part, every save taken up again, no leap of the lens) and `fall/seen.test.ts` (Dante in the picture and not covered).

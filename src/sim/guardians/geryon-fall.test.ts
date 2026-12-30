@@ -27,6 +27,10 @@ describe('Geryon in the air', () => {
   it('keeps the movement in what is saved, and the same fight goes on from it', () => {
     for (const p of AIR) { const { s, g } = until(g => g.phase === p && !g.ride && g.pt > 1), kept = JSON.parse(JSON.stringify(g.keep())); const t = new GuardedSim(L, 5), h = of(t); t.step(NO_INPUT); t.guardians.restore({ [h.spec.id]: kept }); expect(h.phase).toBe(p); void s; }
   });
+  it('is taken up again from every save, as after closing the page, and finished', () => {
+    const s = new GuardedSim(L, 1), b = new GuardianBot(s), saves: string[] = []; let owed = false; while (!s.done && s.time < 200) { if (s.step(b.think()).some(e => e.t === 'checkpoint')) owed = true; const k = owed && s.keep(); if (k) { owed = false; saves.push(JSON.stringify(k)); } } expect(saves.length).toBeGreaterThanOrEqual(6);
+    for (const [i, k] of saves.entries()) { const t = new GuardedSim(L, 1); expect(t.resume(JSON.parse(k)), `save ${i}`).toBe(true); const c = new GuardianBot(t); while (!t.done && t.time < 200) t.step(c.think()); expect(t.done, `save ${i}`).toBe(true); }
+  }, 120000);
   it('never lets the lens jump, from the saddle to the stone he is set down on', () => {
     // One take: across no tick may the glass leap or snap round, the last movement above all.
     let was: { x: number; y: number; z: number } | null = null, phase = '', most = 0, at = ''; const { s } = until((g, s) => { const q = g.camera?.shot?.eye ?? null; expect(g.camera?.shot?.cut ?? 0).toBe(0); if (q && was && g.phase === phase && s.player.state !== 'dead') { const d = Math.hypot(q.x - was.x, q.y - was.y, q.z - was.z); if (d > most) { most = d; at = `${g.phase} ${g.ride?.id ?? ''}${g.ride?.step ?? ''} ${g.pt.toFixed(1)}`; } } was = q && { ...q }; phase = g.phase; return g.won; }); void s;

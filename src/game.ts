@@ -54,7 +54,7 @@ const recall = (): Record<string, string> => { try { return JSON.parse(localStor
 /** The men who remember him from other days. */
 const rivals = (): Rival[] => { try { return remembered(JSON.parse(localStorage.getItem('inferno.rivals') ?? '[]'), NAMES.length); } catch { return []; } };
 /** Where a boss's fight holds its breath: how slow the world goes, and for how many real seconds. */
-const HELD: Record<string, [number, number]> = { 'horn-breaks': [0.15, 0.35], 'neck-home': [0.22, 0.45], 'bout-entry': [0.04, 0.5] };
+const HELD: Record<string, [number, number]> = { 'horn-breaks': [0.15, 0.35], 'neck-home': [0.22, 0.45], 'bout-entry': [0.04, 0.5], 'end-three': [0.3, 0.45] };
 /** How time drops for each thing they do. */
 const MEN: Partial<Record<RivalPhase, [number, number]>> = { stand: [0.22, 0.45], deny: [0.18, 0.4], blind: [0.35, 0.2], unforeseen: [0.3, 0.3], saves: [0.25, 0.8], final: [0.15, 0.7] };
 /** The picture flows when `run` frames in a row took under `fine` milliseconds each. The cover lifts after `most` in any case. */
