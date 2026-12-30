@@ -6,7 +6,7 @@ Dante's hood and cloak are not part of his body. Each is cut from a flat pattern
 3. **In the game**: `src/render/assets/drape.ts` moves the grids (no three.js in it, tested by `drape.test.ts`), `worn.ts` lays the skin over them on the card. The body is `body/<suit>-bare2.glb`, worn only when his face and his clothes are all there; which suits have clothes stands in `CLAD` in `index.ts`.
 4. **Look**: `node tools/cloth/see.mjs --at 300,330 --eye "0.9,1.6,3/-0.9,1.6,-1.5"` photographs him in the one fight of the Dark Wood.
 
-`<dir>` holds the body's arrays: `node arrays.mjs public/assets/body/hawk-bare.glb <dir>/hawk-raw`, and his head: `node arrays.mjs public/assets/face/hawk.glb <dir>/face`, then `python3 head.py <dir>/face <dir>`.
+`<dir>` holds the body's arrays: `node arrays.mjs public/assets/body/hawk-bare2.glb <dir>/hawk-raw`, and his head: `node arrays.mjs public/assets/face/hawk.glb <dir>/face`, then `python3 head.py <dir>/face <dir>`.
 
 **The skirts of his coat** are four leather panels: `coat.py` cuts and hangs them (`job-coat.sh` on the card, two and a half minutes; `<dir>` from `hawk-bare2.glb`, which has no skirts of its own), `sew_coat.py <dir> <dir of the hung panels> public/assets/cloth/hawk-coat` makes the files. A further garment is one more set of files and one more name in `CLAD`.
 

@@ -37,7 +37,7 @@ export class Worn {
   constructor(c: Cloth, root: Object3D) {
     this.root = root; const { plan, data } = c, bone = (n: string) => { const o = root.getObjectByName(n); if (!o) throw new Error(`cloth: no bone ${n}`); return o; }, cut = (at: number, n: number) => data.subarray(at, at + n); this.wide = Math.max(...plan.garments.map(g => g.cols)) + 2; let row = 0;
     for (const p of plan.garments) {
-      const n = p.rows * p.cols, spec: Cut = { rows: p.rows, cols: p.cols, sewn: p.sewn, behind: p.behind, stiff: p.stiff, air: p.air, at: cut(p.at, n * 3), hold: cut(p.hold, n), leash: cut(p.leash, n), along: cut(p.along, p.rows * (p.cols - 1)), down: cut(p.down, (p.rows - 1) * p.cols), cross: cut(p.cross, (p.rows - 1) * (p.cols - 1)), back: cut(p.back, (p.rows - 1) * (p.cols - 1)) };
+      const n = p.rows * p.cols, spec: Cut = { rows: p.rows, cols: p.cols, sewn: p.sewn, behind: p.behind, stiff: p.stiff, air: p.air, calm: p.behind < 0.1, at: cut(p.at, n * 3), hold: cut(p.hold, n), leash: cut(p.leash, n), along: cut(p.along, p.rows * (p.cols - 1)), down: cut(p.down, (p.rows - 1) * p.cols), cross: cut(p.cross, (p.rows - 1) * (p.cols - 1)), back: cut(p.back, (p.rows - 1) * (p.cols - 1)) };
       this.hung.push({ p, bones: p.bones.map(bone), inv: p.inv.map(e => new Matrix4().fromArray(e)), now: p.bones.map(() => new Matrix4()), w: cut(p.weights, n * p.bones.length), at: spec.at, drape: new Drape(spec), row, bound: spec.leash.reduce((m, l, i) => l < 9 ? Math.floor(i / p.cols) + 1 : m, 0) }); row += p.rows + 2;
     }
     for (const r of plan.rods) this.rods.push({ a: bone(r.a), pa: new Vector3(...r.pa), b: bone(r.b), pb: new Vector3(...r.pb), rod: { ax: 0, ay: 0, az: 0, bx: 0, by: 0, bz: 0, r: r.r } });
@@ -53,7 +53,7 @@ export class Worn {
     for (const h of this.hung) {
       const B = h.bones.length, { goal, out, p } = h.drape, X = h.p.cols, A = h.at; h.bones.forEach((b, i) => h.now[i]!.multiplyMatrices(M.multiplyMatrices(S, b.matrixWorld), h.inv[i]!)); const E = h.now.map(m => m.elements);
       for (let i = 0; i < h.drape.n; i++) { const q = i * 3, ax = A[q]!, ay = A[q + 1]!, az = A[q + 2]!; let x = 0, y = 0, z = 0; for (let b = 0; b < B; b++) { const w = h.w[i * B + b]!; if (w < 1e-4) continue; const e = E[b]!; x += w * (e[0]! * ax + e[4]! * ay + e[8]! * az + e[12]!); y += w * (e[1]! * ax + e[5]! * ay + e[9]! * az + e[13]!); z += w * (e[2]! * ax + e[6]! * ay + e[10]! * az + e[14]!); } goal[q] = x; goal[q + 1] = y; goal[q + 2] = z; }
-      const free = /* not sewn to him all over, as the hood is */ h.p.behind >= 0.1; this.outward(goal, out, h.bound, X, h.p.flip, free ? 4 : 1); h.drape.update(dt, this.wind, free ? this.rods.map(r => r.rod) : [], floor * s, free ? 4 : 1); this.lay(h, p, I.elements);
+      const free = /* not sewn to him all over, as the hood is */ h.p.behind >= 0.1; this.outward(goal, out, h.bound, X, h.p.flip, free ? 4 : 1); h.drape.update(dt, this.wind, free ? this.rods.map(r => r.rod) : [], floor * s, free ? 2 : 1); this.lay(h, p, I.elements);
     }
     this.tex.needsUpdate = true;
   }
@@ -72,15 +72,15 @@ export class Worn {
 }
 /** What the skin's own shader needs of the cloth: where each corner is, and how each spot of it leans, shines and is shaded. `m` gets its place in the world from the grids. */
 export function weave(m: MeshStandardNodeMaterial, mesh: Mesh, { maps, plan }: Cloth) {
-  const { tex } = mesh.userData.cloth as { tex: DataTexture }, T = varyingProperty('vec3', 'clothT'), B = varyingProperty('vec3', 'clothB'), N = varyingProperty('vec3', 'clothN'), deep = varyingProperty('float', 'clothDeep');
+  const { tex } = mesh.userData.cloth as { tex: DataTexture }, /* WebGPU hands on sixteen things from a corner to its pixels and no more: with a seventeenth the whole picture is thrown away. So the depth rides with one of the ways, and the third way is worked out from the other two. */ way = varyingProperty('vec4', 'clothT'), N = varyingProperty('vec3', 'clothN');
   m.positionNode = Fn(() => {
     const at = attribute<'vec3'>('at', 'vec3'), off = attribute<'vec3'>('off', 'vec3'), nor = attribute<'vec3'>('normal', 'vec3'), lot = attribute<'vec4'>('lot', 'vec4'), base = int(lot.x.add(0.5)).toVar(), f = lot.w, max = lot.yz, i = at.xy.floor().clamp(vec2(0), max).toVar(), t = at.xy.sub(i).toVar(), t2 = t.mul(t), t3 = t2.mul(t);
     const w = [t.mul(-0.5).add(t2).sub(t3.mul(0.5)), t2.mul(-2.5).add(t3.mul(1.5)).add(1), t.mul(0.5).add(t2.mul(2)).sub(t3.mul(1.5)), t2.mul(-0.5).add(t3.mul(0.5))].map(q => q.toVar()), d = [t.mul(2).sub(t2.mul(1.5)).sub(0.5), t.mul(-5).add(t2.mul(4.5)), t.mul(4).sub(t2.mul(4.5)).add(0.5), t.negate().add(t2.mul(1.5))].map(q => q.toVar()), P = vec4(0).toVar(), U = vec3(0).toVar(), D = vec3(0).toVar(), c = ivec2(i).toVar();
     for (let r = 0; r < 4; r++) for (let q = 0; q < 4; q++) { const s = textureLoad(tex, ivec2(c.x.add(q), c.y.add(r).add(base))).toVar(); P.addAssign(s.mul(w[q]!.x).mul(w[r]!.y)); U.addAssign(s.xyz.mul(d[q]!.x).mul(w[r]!.y)); D.addAssign(s.xyz.mul(w[q]!.x).mul(d[r]!.y)); }
-    const u = U.normalize().toVar(), n = cross(u, D).normalize().mul(f).toVar(), b = cross(n, u).toVar(), lie = u.mul(nor.x).add(b.mul(nor.y)).add(n.mul(nor.z)).normalize().toVar(), along = u.sub(lie.mul(u.dot(lie))).normalize().toVar(); normalLocal.assign(lie); T.assign(transformNormalToView(along)); N.assign(transformNormalToView(lie)); B.assign(cross(N, T)); deep.assign(P.w);
+    const u = U.normalize().toVar(), n = cross(u, D).normalize().mul(f).toVar(), b = cross(n, u).toVar(), lie = u.mul(nor.x).add(b.mul(nor.y)).add(n.mul(nor.z)).normalize().toVar(), along = u.sub(lie.mul(u.dot(lie))).normalize().toVar(); normalLocal.assign(lie); way.assign(vec4(transformNormalToView(along), P.w)); N.assign(transformNormalToView(lie));
     return P.xyz.add(u.mul(off.x)).add(b.mul(off.y)).add(n.mul(off.z));
   })();
-  const p = uv(), n = texture(maps.normal, p).xyz.mul(2).sub(1), k = texture(maps.wool, attribute<'vec2'>('metres', 'vec2').div(plan.fine)), gold = texture(maps.feel, p).b, lean = k.xy.mul(2).sub(1).mul(0.85).mul(gold.oneMinus()), q = vec3(n.xy.add(lean), n.z).normalize(), side = faceDirection;
+  const T = way.xyz, deep = way.w, B = cross(N, T), p = uv(), n = texture(maps.normal, p).xyz.mul(2).sub(1), k = texture(maps.wool, attribute<'vec2'>('metres', 'vec2').div(plan.fine)), gold = texture(maps.feel, p).b, lean = k.xy.mul(2).sub(1).mul(0.85).mul(gold.oneMinus()), q = vec3(n.xy.add(lean), n.z).normalize(), side = faceDirection;
   const face = T.mul(q.x).add(B.mul(q.y)).add(N.mul(q.z)).normalize().mul(side);
-  return { normal: face, /** Fibres swallow nearly all of what a smooth skin would throw back: with more, a low sun draws a bright line down every fold. */ dull: mix(float(plan.wool ? 0.08 : 0.4), float(1), gold), rough: texture(maps.feel, p).g.add(k.z.sub(0.5).mul(0.3)).clamp(0.3, 1), wool: gold.oneMinus().mul(plan.wool), deep: smoothstep(0.034, -0.004, deep.mul(side)).mul(0.62).add(0.38).mul(k.w.mul(0.5).add(0.5)) };
+  return { normal: face, /** Fibres swallow nearly all of what a smooth skin would throw back: with more, a low sun draws a bright line down every fold. */ dull: mix(float(plan.wool ? 0.08 : 0.4), float(1), gold), rough: texture(maps.feel, p).g.add(gold.mul(0.18)).add(k.z.sub(0.5).mul(0.3)).clamp(0.3, 1), wool: gold.oneMinus().mul(plan.wool), deep: smoothstep(0.034, -0.004, deep.mul(side)).mul(0.62).add(0.38).mul(k.w.mul(0.5).add(0.5)).mul(/* Old gold thread, rubbed dull. */ gold.mul(-0.55).add(1)) };
 }
