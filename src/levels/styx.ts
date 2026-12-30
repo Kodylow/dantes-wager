@@ -155,8 +155,8 @@ put('boat', 7.3, 1.95, -236, 0.5, 18, 2); put('boat', 16.7, 1.95, -236, 0.5, 18,
 put('boat', 12, 1.9, -224.8, 9.8, 3.7, 3); put('boat', 12, 1.9, -246.4, 7.2, 2.8, 3); put('boat', 12, 1.55, -244.7, 7.2, 0.7, 2);   // Phlegyas's stand, the foredeck and its step
 for (const x of [7.9, 16.1]) put('boat', x, 1.95, -246, 1, 2, 2);                                     // the bows close in
 /** Her course, as offsets from the tower: she stops for Argenti, swings east round a wreck to a chain that shuts the channel, runs on
- *  without Dante once it is let go, lies off for him to leap back in, and swings home to the quay. */
-export const COURSE = [at(0, 0, 0), at(0, 0, -MID), at(8, 0, -88), at(8, 0, -122), at(0, 0, -SEA - 3.5)];
+ *  without Dante once it is let go, lies off for him to leap back in, and swings home to the quay. Then Phlegyas shoves off: he waits for nobody. */
+export const COURSE = [at(0, 0, 0), at(0, 0, -MID), at(8, 0, -88), at(8, 0, -122), at(0, 0, -SEA - 3.5), at(0, 0, -SEA + 22)];
 const PULL = 5.5, REST = 1.2;
 const hull = k.solids.slice(aboard).map(s => k.mover(s, COURSE, { id: `run:${s.id}`, mode: 'once', speed: PULL, pause: REST, off: true })), run = (on: boolean) => hull.map(m => ({ do: 'switch' as const, id: m.id, on }));
 /** Seconds from the middle of one rest to the middle of the next, so that she can be switched off lying still. */
@@ -326,6 +326,10 @@ export default level(k, {
     { id: 'gone', after: 'aboard2', delay: 6, actions: [] },
     { id: 'left', after: 'gone', zone: zone(19, 6, -342, 36, 14, 40), actions: [say('He does not turn back.'), { do: 'hurt', damage: 999 }] },   // whoever hops off again would be stranded for ever
     { id: 'stern2', after: 'aboard2', delay: 0.5, actions: [{ do: 'spawn', group: 'e2' }, goal('Ride her in, then jump ashore from the prow')] },
+    { id: 'home', after: 'aboard2', delay: pull(4), actions: [...run(false)] },
+    { id: 'shoved', after: ['quay', 'home'], delay: 0.6, actions: [...run(true)] },
+    { id: 'astern', after: 'shoved', delay: 5, actions: [] },
+    { id: 'left2', after: 'astern', zone: far(12, 4, -222, 14, 12, 40), actions: [say('He does not turn back.'), { do: 'hurt', damage: 999 }] },
     { id: 'quay', zone: far(12, 2, -262, 20, 4, 12), actions: [save, goal('Go round the moat to the gate of Dis'), say('The towers burn from within, and breathe. Climb between breaths.')] },
     { id: 'red', zone: far(-45, 20, -272, 7, 4, 7), actions: [save] },
     { id: 'grate', zone: far(-67.5, 13, -270, 8, 4, 12), actions: [save, say('Half the floor breathes, then the other half. Fight them where it has just gone out.')] },

@@ -9,7 +9,7 @@ import { readScan } from '../skins/scans.ts';
 /** Stones, trees and ironwork grown as whole figures from pictures of our own (tools/places/figure.py), one glb and two pictures each, in public/assets/places/<circle>/pieces.
  *  Each comes twice, near and far. A level names what it uses here, and its loading screen waits for them. */
 const SETS: Record<string, string[]> = { lust: ['float-a', 'float-b', 'menhir-a', 'menhir-b', 'menhir-c', 'menhir-d', 'brazier', 'arch', 'buttress', 'corner', 'wall', 'tooth-a', 'tooth-b'], violence: ['cliff-a', 'cliff-b', 'foot', 'nest'], heresy: ['tomb', 'lid', 'lid-cracked'],
-  /* A name with a stroke in it is another circle's stone, fetched from where that circle keeps it. */ styx: ['boat', 'mooring', 'mud', 'block', 'leaf', 'spikes', 'malebolge/pier1', 'malebolge/pier2', 'malebolge/masonry1', 'malebolge/masonry2', 'malebolge/galley'] };
+  /* A name with a stroke in it is another circle's stone, fetched from where that circle keeps it. */ styx: ['boat', 'mooring', 'mud', 'block', 'spikes', 'malebolge/pier1', 'malebolge/pier2', 'malebolge/masonry1', 'malebolge/masonry2', 'malebolge/galley'] };
 interface Piece { near: BufferGeometry; far: BufferGeometry; colour: Texture; relief: Texture }
 const got = new Map<string, Piece>(), asked = new Map<string, Promise<void>>();
 type A = any; const T = TSL as unknown as Record<keyof typeof TSL, A>;

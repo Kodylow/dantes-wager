@@ -87,7 +87,7 @@ export function iron(b: Bank, s: Solid, r: () => number) {
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) b.iron.box(f, -s.h.x + (2 * i + 1) * wx, s.h.y - 0.05 - r() * 0.02, -s.h.z + (2 * j + 1) * wz, wx - (tall ? 0.03 : 0.014), 0.05, wz - (tall ? 0.03 : 0.014), 0x7d7882, 0.55 + r() * 0.5, (r() - 0.5) * 0.008);
   const lid = f.clone().multiply(new Matrix4().makeRotationX(-Math.PI / 2)); if (s.h.y >= 0.7) for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) for (const [a, c] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) b.iron.stud(lid, -s.h.x + (2 * i + 1) * wx + a * (wx - 0.16), -(-s.h.z + (2 * j + 1) * wz) + c * (wz - 0.16), s.h.y - 0.01, 0.045, 0.045, 0.02, 0x8d8078, 0.8);
 }
-export function boat(b: Bank, r: () => number) {
+export function boat(b: Bank, r: () => number, stem: Soup) {
   // The antique prow (8.29). Origin at the middle of the deck, prow towards -Z.
   const col = 0x7d6550, hull = (t: number, h: number): [number, number] => { const taper = t > 0.62 ? 1 - ((t - 0.62) / 0.38) ** 2 : 1, back = t < 0.1 ? 0.82 + t * 1.8 : 1; return [(4.95 * taper * back) * (0.72 + 0.28 * h) + 0.05, -2.2 + h * (2.95 + (t > 0.55 ? ((t - 0.55) / 0.45) ** 2 * 1.7 : 0) + (t < 0.2 ? ((0.2 - t) / 0.2) ** 2 * 2.2 : 0))]; };
   const at = (t: number, h: number, sd: number) => { const [x, y] = hull(t, h); return V(sd * x, y, 12.5 - t * 28); };
@@ -98,7 +98,7 @@ export function boat(b: Bank, r: () => number) {
   for (let w = -4; w < 3.9; w += 0.4) b.wood.box(ID, w + 0.2, 0.64 - r() * 0.03, 11, 0.185, 0.06, 2, col, 0.6 + r() * 0.5);           // Phlegyas's stand
   for (let w = -3.6; w < 3.5; w += 0.4) b.wood.box(ID, w + 0.2, 0.7 - 0.06 - r() * 0.03, -10.4, 0.185, 0.06, 1.42, col, 0.6 + r() * 0.5); b.wood.box(ID, 0, 0.15, -8.7, 3.6, 0.2, 0.36, col, 0.7); b.wood.box(ID, 0, 0.3, -9.06, 3.6, 0.34, 0.06, col, 0.5); b.wood.box(ID, 0, 0.15, 9, 4.5, 0.2, 0.36, col, 0.7); b.wood.box(ID, 0, 0.3, 9.3, 4.4, 0.34, 0.06, col, 0.5);
   for (let j = 0; j < 5; j++) b.wood.box(ID, 0, -1.7 + j * 0.62, 12.6, 3 + j * 0.28, 0.3, 0.09, col, 0.45 + r() * 0.4, (r() - 0.5) * 0.02);   // her stern
-  b.wood.bar(V(0, -0.5, -14.6), V(0, 2.7, -16.6), 0.42, 0.3, 0x5f4d40, 0.9, 7); b.wood.bar(V(0, 2.7, -16.6), V(0, 3.9, -16.5), 0.3, 0.2, 0x5f4d40, 0.9, 7); b.wood.bar(V(0, 3.9, -16.5), V(0, 4.1, -15.7), 0.2, 0.06, 0x5f4d40, 0.9, 7);
+  /* Her stem stands by itself, so that it can give way to an eye that comes too near. */ stem.bar(V(0, -0.5, -14.6), V(0, 2.7, -16.6), 0.42, 0.3, 0x5f4d40, 0.9, 7); stem.bar(V(0, 2.7, -16.6), V(0, 3.9, -16.5), 0.3, 0.2, 0x5f4d40, 0.9, 7); stem.bar(V(0, 3.9, -16.5), V(0, 4.1, -15.7), 0.2, 0.06, 0x5f4d40, 0.9, 7);
   for (const z of [-6, 0, 6]) for (const sd of [-1, 1]) b.wood.box(ID, sd * 4.45, 0.38, z, 0.1, 0.38, 0.12, 0x5f4d40, 0.9);
 }
 
