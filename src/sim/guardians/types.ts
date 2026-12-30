@@ -59,7 +59,13 @@ export interface EmperorSpec extends Base {
   /** Where he stands in the ice (y 0 is the lake), and the way he faces: at yaw 0 he looks to +Z. */
   p: V3; yaw: number;
 }
-export type GuardianSpec = EmperorSpec | AsterionSpec | NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
+/** Cacus, among the thieves (25.16-33): the road he gallops, the sword he steals, his cave under it, the ride and the count. Rules and measures: `cacus/plan.ts`; design: docs/CACUS.md. */
+export interface CacusSpec extends Base {
+  kind: 'cacus';
+  /** The middle of the dike, on its top. At yaw 0 it runs along Z, and he comes from -Z. */
+  p: V3; yaw: number;
+}
+export type GuardianSpec = CacusSpec | EmperorSpec | AsterionSpec | NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
 export type GuardianKind = GuardianSpec['kind'];
 
 declare module '../types.ts' { interface Level { guardians?: GuardianSpec[] } }

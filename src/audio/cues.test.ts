@@ -19,7 +19,9 @@ import { nimrod } from './sfx/nimrod.ts';
 import { RIDES } from '../sim/guardians/nimrod.ts';
 import { RIDES as ON_HIM } from '../sim/guardians/asterion.ts';
 import { asterion, Stalker, type Prey } from './sfx/asterion.ts';
-import { bull } from './score/director.ts';
+import { bull, thief } from './score/director.ts';
+import { cacus } from './sfx/cacus.ts';
+import { RIDES as WITH_HIM } from '../sim/guardians/cacus.ts';
 import { Turner } from '../bot/turner.ts';
 import { roar, severed, spring, step, stir, thin, twofold } from './sfx/blows.ts';
 import { AWAY, laugh, OWN, RIVALS, RivalVoices } from './sfx/rivals.ts';
@@ -91,6 +93,12 @@ describe('blows', () => {
   it('gives the Minotaur a sound for everything he does, and nothing louder than his death blow', () => {
     const src = readFileSync('src/sim/guardians/asterion.ts', 'utf8'), said = new Set([...src.matchAll(/cue\('([a-zA-Z0-9-]+)'/g)].map(m => m[1])), blows = src.slice(src.indexOf('const BLOWS = {'), src.indexOf('} as const;', src.indexOf('const BLOWS = {'))); for (const m of blows.matchAll(/([a-zA-Z]+): \{ rate/g)) said.add(`${m[1]}-tell`); for (const [id, beats] of Object.entries(ON_HIM)) for (const b of beats) said.add(`${id}-${b.cue}`); for (const x of ['fist', 'cut', 'stagger1', 'stagger2', 'stagger3', 'phase-horns', 'phase-slide']) said.add(x);
     expect(said.size).toBeGreaterThan(60); const loud = (w: string) => sum(asterion(w, 1, half)!.ls); for (const w of said) { const x = asterion(w, 1, half); expect(x, w).toBeDefined(); known(x!.ls); expect(x!.ls.length, w).toBeGreaterThan(0); expect(x!.ls.length, w).toBeLessThan(22); if (!/^(bout-mortal|phase-slide|taken-gone)$/.test(w)) expect(loud(w), w).toBeLessThan(loud('bout-mortal')); }
+  });
+  it('gives Cacus a sound for everything he does, and nothing louder than the sword going home', () => {
+    const src = readFileSync('src/sim/guardians/cacus.ts', 'utf8'), said = new Set([...src.matchAll(/cue\(([^,]*)/g)].flatMap(m => [...m[1].matchAll(/'([a-zA-Z0-9-]+)'/g)].map(x => x[1])).filter(w => !['swat', 'cave'].includes(w))); for (const [id, beats] of Object.entries(WITH_HIM)) for (const b of beats) said.add(`${id}-${b.cue}`); for (const x of ['swat-tell', 'gout-tell', 'cutR-tell', 'cutL-tell', 'cleave-tell', 'phase-road', 'phase-blade', 'phase-cave', 'phase-roof']) said.add(x);
+    expect(said.size).toBeGreaterThan(80); const loud = (w: string, k = 1) => sum(cacus(w, k, half)!.ls); for (const w of said) { const x = cacus(w, 1, half); expect(x, w).toBeDefined(); known(x!.ls); expect(x!.ls.length, w).toBeGreaterThan(0); expect(x!.ls.length, w).toBeLessThan(24); if (!/^(home|hill|doom|crash|tip-breaks|phase-.*)$/.test(w)) expect(loud(w), w).toBeLessThan(loud('home')); }
+    for (let k = 1; k < 10; k++) expect(loud('mace', k + 1), `${k}`).toBeGreaterThan(loud('mace', k) - 1); expect(loud('unfelt')).toBeLessThan(loud('mace', 10));
+    for (const phase of ['road', 'blade', 'cave', 'roof', 'won']) { const [n] = thief({ phase, tip: 0, ride: null, act: null }); if (n !== 'level') expect(SCORES[n], n).toBeDefined(); }
   });
   it('gives each giant, hound and archer who comes back his own voice, on the blow and where his mouth is', () => {
     const used = new Set<string>(), note = (l: Layer[]) => { known(l); for (const x of l) used.add(x.n); return l; };
