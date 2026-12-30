@@ -117,19 +117,20 @@ const still: Warp = { turn: tsl.vec4(0, 0, 0, 1), put: (p: N) => p };
 /** The chest, the shoulders and the back in the ice. */
 export function wearTrunk(old: Mesh, P: Piece) { old.geometry.dispose(); old.geometry = P.geometry; const m = coat(P, { warp: still, frost: 1, grain: 4.5, bounce: 0.3 }); m.side = DoubleSide; old.material = m; }
 
-/** Where the legs stand: how far from the middle, how high the soles are, and how far each foot is fallen outward. */
-const LEGS = { x: 31, top: 136, out: 0.42 };
-/** The two legs that come up out of the floor of the cave, soles to the sky: one grown leg, and the same in a glass. */
+/** How high the soles are, and how far apart the feet come: they were grown side by side. */
+const LEGS = { top: 136, part: 17 };
+/** The two legs that come up out of the floor of the cave, soles to the sky. From the thigh up each leans away from the other. */
 export function wearLegs(flank: Flank, P: Piece) {
-  const old = flank.root.getObjectByName('emperor-legs')! as Group, g = P.geometry; g.computeBoundingBox(); for (const o of [...old.children] as Mesh[]) { o.geometry.dispose(); old.remove(o); } g.translate(0, LEGS.top - g.boundingBox!.max.y, 0);
-  const m = coat(P, { warp: still, frost: 0.5, grain: 3, bounce: 0.35, rub: 0.35 }); m.side = DoubleSide; for (const k of [-1, 1]) { const o = mesh(g, m, `leg${k}`, true); o.position.set(k * LEGS.x, E.hip - 6, 0); o.scale.x = k; o.rotation.y = -k * LEGS.out; old.add(o); }
+  const old = flank.root.getObjectByName('emperor-legs')! as Group, g = P.geometry, p = g.getAttribute('position') as BufferAttribute; g.computeBoundingBox(); for (const o of [...old.children] as Mesh[]) { o.geometry.dispose(); old.remove(o); } const lift = LEGS.top - g.boundingBox!.max.y, low = g.boundingBox!.min.y, tall = g.boundingBox!.max.y - low;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), h = cl((p.getY(i) - low) / tall - 0.3) / 0.7; p.setX(i, x + Math.sign(x) * LEGS.part * h ** 1.3 * sm(Math.abs(x) / 5)); p.setY(i, p.getY(i) + lift); }
+  const m = coat(P, { warp: still, frost: 0.5, grain: 3, bounce: 0.35, rub: 0.35 }); m.side = DoubleSide; const o = mesh(g, m, 'legs', true); o.position.y = E.hip - 6; o.rotation.y = Math.atan2(E.flank.x, E.flank.z + 24 - old.position.z); /* the toes toward him who looks */ old.add(o);
 }
 
 /** A hand of his by itself, for another place: its `root` goes into a scene, and `pose(at, turn, curl, 0)` lays it. Made at loading, never in play. */
 export async function handCopy(name = 'hand-far'): Promise<Hand> { const h = new Hand(false, name); wearHand(h, await sculpture('hand'), null); return h; }
 
 /** What is baked and joined. The carved piece stays where a name is empty: when its .glb is there, name it here. `face-black` comes third among the faces; then `trunk`, `leg`, and the men `man-red`, `man-pale`, `man-black`. */
-const IN = { hand: 'hand', bare: 'hand-bare', faces: ['face-red', 'face-pale', 'face-black'], trunk: 'trunk', leg: '', men: ['man-red', 'man-pale', 'man-black'] };
+const IN = { hand: 'hand', bare: 'hand-bare', faces: ['face-red', 'face-pale', 'face-black'], trunk: 'trunk', leg: 'legs', men: ['man-red', 'man-pale', 'man-black'] };
 /** All of him that is grown. Load it with the rest of him (`await grown()`), then put it on once: nothing is made in the fight. */
 export async function grown() { const one = (n: string) => n ? sculpture(n) : null, [hand, bare, trunk, leg, faces, men] = await Promise.all([sculpture(IN.hand), sculpture(IN.bare), one(IN.trunk), one(IN.leg), Promise.all(IN.faces.map(sculpture)), Promise.all(IN.men.map(sculpture))]); return { hand, bare, trunk, leg, faces, men }; }
 export function wear(body: { heads: Heads; hand: Hand; laid: { hand: Hand }; trunk: Mesh | null; flank: Flank }, G: Awaited<ReturnType<typeof grown>>) { wearHand(body.hand, G.hand, G.bare); wearHand(body.laid.hand, G.hand, null); wearFaces(body.heads, G.faces); if (G.men.length) wearMen(body.heads, G.men); if (body.trunk && G.trunk) wearTrunk(body.trunk, G.trunk); if (G.leg) wearLegs(body.flank, G.leg); }

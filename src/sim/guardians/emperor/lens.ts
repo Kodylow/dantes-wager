@@ -148,7 +148,7 @@ function mark(g: Emperor, d: V3): Mark | null {
     if (s === 3) {
       // He is out, under the stars. First only him, as he turns round to it. Then up and back, until what he sees is over him: "and I beheld him upward hold his legs" (34.90). There it stands still; and then away from that, up, to the four stars.
       const up = S((u - 0.8) / 1.1), see = S((u - 1.6) / 1.2), sky = S((u - (RIDES.turn[3]?.dur ?? 5) + 1.05) / 1.5);
-      return M(lerp(168, 22, S((u - 0.3) / 2.2)), lerp(7, 4, up), lerp(3.4, 6.9, up), mix(mix(v(0, 0.2, 0), v(-7.8, 8.4, -6.4), see), v(6, 14, -9.6), sky), lerp(50, 80, up), 0.45, { roll: 2 * Math.PI, way: -1 });
+      return M(lerp(168, 25, S((u - 0.3) / 2.2)), lerp(7, 4, up), lerp(3.4, 6.9, up), mix(mix(v(0, 0.2, 0), v(-4.3, 10.4, -9), see), v(4, 17, -9.6), sky), lerp(50, 80, up), 0.45, { roll: 2 * Math.PI, way: -1 });
     }
     // Where the thigh turns on the haunch (34.76-81): from his hands in the hair back until the hip and the ground and the sky are all in it, and then all of it goes over, once, about him. He comes out of it upright, and what was under him is overhead.
     const k = turned(g), wide = Math.sin(Math.PI * k) ** 0.7, out = s === 2 ? S(u / 2.4) : 0;
