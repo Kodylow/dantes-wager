@@ -8,7 +8,7 @@ import { A, box, COUNT, floorAt, PILLARS, SAID, stride, trunk, WOUNDS, type Ride
 
 /** Seconds, metres and wounds. */
 export const K = {
-  /** He comes the length of the road to look. */ coming: { from: 56, stop: 24, cry: 1.7 },
+  /** Out of the dark at a gallop, and over Dante's head, and round. `wait`: for so long there are only the serpents that run before him; `spring`: from here he leaps, so high and for so long; `fire`: between these the dragon breathes. */ coming: { from: 24, wait: 1.5, spring: 6.6, high: 2.7, secs: 0.95, fire: [36, 13], cry: 1.6 },
   gallop: 15, canter: 11, acc: 17, brake: 26,
   /** One pass: the cry before it, how near he still bends his line (and how fast), how far he goes on after. Half his breadth and a foot under his hooves; `arm`: from here to here out from him, on the side he lets it hang. */
   pass: { tell: 0.95, lock: 8.5, bend: 0.75, over: 9, half: 1.5, dmg: 27, armDmg: 19, arm: [1.1, 4.1], cave: 13 },
@@ -125,7 +125,7 @@ export class Cacus extends Being<CacusSpec> {
   private done(lull = 0.3) { this.act = null; this.lull = lull; }
   private face(q: V3, rate: number) { this.yaw = turn(this.yaw, yawOf(q.x - this.p.x, q.z - this.p.z), rate * DT); }
   /** How high he means to be, 0 to 1. */
-  private lift() { const a = this.act; if (!a) return 0; if (a.kind === 'rear') return a.t < K.rear.down - 0.14 ? 1 : 0; if (a.kind === 'cry') return a.t < K.pass.tell * 0.55 ? 0.42 : 0; if (a.kind === 'doom') return a.t < K.doom - 0.16 ? 1.08 : 0; if (a.kind === 'come' && this.speed < 1) return a.t - a.far < 0.95 && a.far > 0 ? 0.85 : 0; if (a.kind === 'cleave') return !a.hit && a.t > 0.25 && a.t < K.cleave.tell - 0.12 ? 0.5 : 0; if (a.kind === 'kick') return Math.abs(a.t - K.kick.tell) < 0.2 ? -0.32 : 0; return a.kind === 'wheel' ? 0.3 * Math.sin(Math.min(1, a.t / K.wheel) * Math.PI) : 0; }
+  private lift() { const a = this.act; if (!a) return 0; if (a.kind === 'rear') return a.t < K.rear.down - 0.14 ? 1 : 0; if (a.kind === 'cry') return a.t < K.pass.tell * 0.55 ? 0.42 : 0; if (a.kind === 'doom') return a.t < K.doom - 0.16 ? 1.08 : 0; if (a.kind === 'come') return a.side === 1 && a.t - a.roll < 0.3 ? 0.5 : this.speed < 1 && a.t - a.far < 1.05 && a.far > 0 ? 1 : 0; if (a.kind === 'cleave') return !a.hit && a.t > 0.25 && a.t < K.cleave.tell - 0.12 ? 0.5 : 0; if (a.kind === 'kick') return Math.abs(a.t - K.kick.tell) < 0.2 ? -0.32 : 0; return a.kind === 'wheel' ? 0.3 * Math.sin(Math.min(1, a.t / K.wheel) * Math.PI) : 0; }
   /** Forward, on the road or in the hall. True if its edge has stopped him. */
   private move(most: number, acc: number = K.acc) {
     this.speed = most > this.speed ? Math.min(most, this.speed + acc * DT) : Math.max(most, this.speed - K.brake * DT); const f = fwd(this.yaw), x = this.p.x + f.x * this.speed * DT, z = this.p.z + f.z * this.speed * DT, [wx, z0, z1] = this.phase === 'cave' || this.phase === 'roof' ? [A.cave.half - 2.6, 29.5, A.cave.to - 4] : [W, -A.road.long + 3, A.road.long - 3]; this.p.x = clamp(x, -wx, wx); this.p.z = this.act?.kind === 'come' ? z : clamp(z, z0, z1); return z < z0 || z > z1 || (this.phase === 'cave' || this.phase === 'roof') && Math.abs(x) > wx;
@@ -187,7 +187,7 @@ export class Cacus extends Being<CacusSpec> {
   /** Before a pass he goes up a little and screams for the scoffer. */
   private cries(h: Host, P: V3) { const x = this.rel(P).x, arm = this.phase !== 'roof' && (this.phase === 'blade' || this.missed++ % 2 === 1); this.begin('cry', { dur: K.pass.tell, side: arm ? (h.rand() < 0.5 ? -1 : 1) : 0, to: { ...P }, roll: h.rand() }); void x; h.cue('charge-tell', this.world(this.head)); }
   /** Off, to have room for the next. Where there is no other way it is past Dante. */
-  private offs(h: Host, P: V3) { const L = A.road.long - 5, own = this.p.z >= P.z ? 1 : -1, room = (s: number) => s > 0 ? L - P.z : P.z + L, s = room(own) > 23 ? own : -own, x = clamp(P.x > 0 ? P.x - 6.4 : P.x + 6.4, -W, W); this.begin('off', { dur: 7, to: v(s === own ? this.p.x * 0.5 : x, 0, clamp(P.z + s * 33, -L, L)), roll: h.rand() }); this.spat = 0.5; h.cue('off', this.world(this.p)); }
+  private offs(h: Host, P: V3) { const L = A.road.long - 5, own = this.p.z >= P.z ? 1 : -1, room = (s: number) => s > 0 ? L - P.z : P.z + L, s = room(own) > 23 ? own : -own, x = clamp(P.x > 0 ? P.x - 6.4 : P.x + 6.4, -W, W); this.begin('off', { dur: 7, to: v(s === own ? this.p.x * 0.5 : x, 0, clamp(P.z + s * 28, -L, L)), roll: h.rand() }); this.spat = 0.5; h.cue('off', this.world(this.p)); }
   /** In the smoke, to where nobody looks for him. He leaves prints, and they point where he has come from. */
   private lurks(h: Host, P: V3, far = false) {
     let to = v(0, 0, 58), b = -99; const y = -A.cave.deep; for (let i = 0; i < 9; i++) { const q = v([-14, 0, 14][i % 3], y, far ? 58 : [33, 46, 60][Math.floor(i / 3)]), d = hdist(q, P), j = this.pillarOn(q, P, 3), c = far || j < 0 ? 0 : hdist(PILLARS[j].p, q) < 9 ? -12 : 3, k = Math.min(d, 26) + c - (hdist(q, this.p) < 7 ? 9 : 0) - (d < 13 ? 20 : 0) - this.passes(this.p, q, P) + h.rand() * 5; if (k > b) { b = k; to = q; } }
@@ -203,9 +203,12 @@ export class Cacus extends Being<CacusSpec> {
     a.t += DT; const q = this.rel(P), d = hdist(P, this.p), slow = () => { this.move(0); };
     switch (a.kind) {
       case 'come': {
-        // The whole length of the road at a gallop, and up before Dante, screaming.
-        if (a.far === 0) { this.yaw = turn(this.yaw, yawOf(P.x * 0.4 - this.p.x, P.z - this.p.z), 0.8 * DT); if (d > K.coming.stop + this.speed ** 2 / 2 / K.brake) { this.move(K.gallop); return; } this.move(0); if (this.speed <= 0) { a.far = a.t; h.cue('scream', this.world(this.head)); h.say('objective', SAID.comes.text); } return; }
-        this.face(P, 1.5); this.speed = 0; if (a.t - a.far > K.coming.cry) this.cries(h, P); return;
+        // First what runs before him; then his feet; then the fire over them, and all of him over Dante's head. Then he stands in the way back, and screams. `side`: 0 on the way, 1 in the air, 2 down.
+        const C = K.coming; if (a.t < C.wait) { this.speed = 0; return; }
+        if (a.side === 0) { this.yaw = turn(this.yaw, yawOf(P.x * 0.9 - this.p.x, P.z - this.p.z), 1.2 * DT); this.move(K.gallop); if (d < C.fire[0] && d > C.fire[1]) { const B = this.breath; if (B.k === 0) h.cue('gout', this.world(this.maw)); B.k = 1; B.yaw = this.yaw + 0.22 * Math.sin(a.t * 5); B.up = lerp(0.12, -0.1, (d - C.fire[1]) / 22); } if (q.z < C.spring) { a.side = 1; a.roll = a.t; h.cue('charge', this.world(this.p)); } return; }
+        if (a.side === 1) { this.move(K.gallop); const u = (a.t - a.roll) / C.secs; this.leap = C.high * Math.max(0, Math.sin(Math.min(1, u) * Math.PI)); if (u >= 1) { this.leap = 0; a.side = 2; h.cue('stamp', this.world(this.p), 1); } return; }
+        if (a.far === 0) { this.move(0); this.p.z = clamp(this.p.z, -A.road.long + 5, A.road.long - 5); if (this.speed < 3) this.face(P, 3.6); if (this.speed <= 0 && Math.abs(angDiff(yawOf(P.x - this.p.x, P.z - this.p.z), this.yaw)) < 0.3) { a.far = a.t; h.cue('scream', this.world(this.head)); h.say('objective', SAID.comes.text); } return; }
+        this.face(P, 1.5); this.speed = 0; { const u = a.t - a.far; /* And the thing on his shoulders screams fire, straight up. */ if (u > 0.3 && u < 1.15) { this.breath.k = 1; this.breath.yaw = this.yaw; this.breath.up = 0.95 - 0.35 * u; } } if (a.t - a.far > C.cry) this.begin('walk', { dur: 2, roll: h.rand() }); return;
       }
       case 'walk': this.face(P, 2.2); this.move(d > 8.6 ? 6 : 1.5); if (d < 9.2 || a.t > a.dur) this.done(0); return;
       case 'cry': this.speed = 0; this.face(P, a.t < 0.6 ? 3 : 1.4); if (a.t >= a.dur) { const s = a.side; if (this.phase === 'roof') { const e = P.x > 2 ? -1 : P.x < -2 ? 1 : s || 1; this.begin('bolt', { side: e, to: v(clamp(P.x + e * K.bolt.side, -12, 12), 0, P.z), roll: h.rand() }); this.hint(h, 'bolt', '{interact} By the tail'); } else { this.begin('pass', { side: s, roll: h.rand(), to: { ...P } }); if (s && !this.bare) this.hint(h, 'arm', 'Mind his arm'); else if (!this.bare) this.hint(h, 'pass', 'Aside, and cut as he goes by'); } h.cue('charge', this.world(this.p)); } return;

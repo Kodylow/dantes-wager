@@ -41,7 +41,7 @@ function said(what: string, k: number | undefined, rnd: () => number): Said | un
   const L = (f: (add: Add) => void) => layers(rnd, f), near = (f: (add: Add) => void, hush?: [number, number], more: Layer[] = []): Said => ({ ls: [...L(f), ...more], near: true, hush }), there = (f: (add: Add) => void, hush?: [number, number], more: Layer[] = []): Said => ({ ls: [...L(f), ...more], hush });
   const struck = (dmg: number) => contact({ by: 'brute', on: 'hero', react: 'launch', dmg }, rnd), hide = (dmg: number) => contact({ by: 'hero', on: 'umbra', react: 'stagger', dmg }, rnd), sore = () => cry('hero', 'pain', 0.8, rnd);
   switch (what) {
-    case 'comes': return there(add => { add('c_scream', 0, { wet: 2.4 }); add('b_sub', -2, { at: 0.2 }); }, [8, 1.4]);
+    case 'comes': return there(add => { add('c_snakes', 5, { wet: 1.4 }); add('c_snakes', 3, { at: 0.8, rate: 0.8 }); add('b_sub', -2, { at: 0.9 }); }, [8, 1.4]);
     case 'scream': return there(add => { add('c_scream', 5, { wet: 2 }); add('c_snakes', 0); add('c_dragon', -2, { at: 1 }); }, [12, 1.6]);
     case 'hoof': return there(add => { add('c_hoof', k && k > 0.6 ? 2 : -7, { rate: k && k > 0.6 ? 0.92 : 1.05 }); if (k && k > 0.6) add('b_low', -9); });
     // Each thing he is about to do has its own voice, so that it can be known with the eyes shut.

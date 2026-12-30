@@ -33,8 +33,8 @@ const by = (d: V3, yaw: number, f: number, x: number, y: number, to: V3, fov: nu
 function staged(g: Cacus, d: V3, r: Rig): Mark | null {
   const R = g.ride, a = g.act, breast = v(d.x, d.y + 1.15, d.z);
   if (!R) {
-    // He comes the whole length of the road, and there is time to see it. From low behind Dante, who stands to one side of the picture.
-    if (a?.kind === 'come') { const x = d.x - g.p.x, z = d.z - g.p.z, l = Math.hypot(x, z), up = a.far > 0 ? S((a.t - a.far) / 0.6) : 0; return { az: deg(Math.atan2(x, z)) + lerp(-13, -20, up), el: 2.5, far: lerp(6.4, 6, up), look: mix(v(0, 0.35, 0), v(-x, lerp(3.4, 5, up) - HUB, -z), 0.55), fov: lerp(clamp(28 + (70 - l) * 0.3, 32, 48), 58, up), time: 0.7 }; }
+    // From the height of a knee, close behind Dante, who stands to one side of the picture: what runs before him goes by the glass; he grows; and he goes over Dante and over the lens. Then round, and there he stands, up on his haunches.
+    if (a?.kind === 'come') { const x = d.x - g.p.x, z = d.z - g.p.z, l = Math.hypot(x, z); if (a.side < 2) { const n = S((34 - l) / 26), over = S((15 - l) / 7); return { az: lerp(-20, -12, n), el: lerp(-7, -9, n), far: lerp(3.9, 4.4, n), look: v(lerp(-0.5, -0.2, over), lerp(lerp(0.2, 1.3, n), 3.4, over), lerp(-5, -2, over)), fov: lerp(lerp(50, 62, n), 84, over), time: 0.45, turn: lerp(0.4, 0.2, over) }; } const up = a.far > 0 ? S((a.t - a.far) / 0.6) : 0; return { az: deg(Math.atan2(x, z)) + lerp(24, 16, up), el: lerp(2, -5, up), far: lerp(5.6, 4.9, up), look: mix(v(0, 0.35, 0), v(-x, lerp(3.4, 5.2, up) - HUB, -z), 0.5), fov: lerp(66, 62, up), time: 0.5 }; }
     // He holds the arm that struck him. From the horse's quarter, with the snakes on the arm between them.
     if (a?.kind === 'coil') return by(d, g.yaw, -2.6, 2.9 * a.side, 1.7, mix(breast, g.on(0.6, 0, 5.4), 0.3), 64, 0.4);
     if (a?.kind === 'doom') { const x = d.x - g.p.x, z = d.z - g.p.z; return { az: deg(Math.atan2(x, z)) + 18, el: 3, far: 5.4, look: mix(v(0, 0.3, 0), v(-x, 5 - HUB, -z), 0.55), fov: 70, time: 0.45 }; }
@@ -85,8 +85,8 @@ function staged(g: Cacus, d: V3, r: Rig): Mark | null {
     // Ten. From low beside the head, round him a little at every one, and closer.
     case 'end-blow': { const n = (g.count + 0.4) / 10; return mark(d, near(lerp(7, 6.5, n), lerp(-3.2, -3.9, n), lerp(1.25, 0.8, n)), mix(breast, near(2.1, -3, 0.8), lerp(0.42, 0.36, n)), lerp(57, 49, n), 0.6); }
     // And now to Dante's back, and in, until there is only that; and it goes on.
-    case 'end-on': { const u = S(t / 2.6), b = off(d, g.heading < 0 ? 0.94 : 0.94 + Math.PI, 0, 0, 0); void b; const f = fwd(q - 2.2); return mark(d, v(d.x - f.x * lerp(3.8, 2.5, u) - f.z * 0.8, 1.7, d.z - f.z * lerp(3.8, 2.5, u) + f.x * 0.8), v(d.x + f.x * 0.6, 1.3, d.z + f.z * 0.6), lerp(54, 44, u), 0.85); }
-    case 'after-bite': { const f = fwd(q - 2.2), u = S(t / 0.5); return mark(d, v(d.x - f.x * 3.2 - f.z * lerp(0.8, 2.3, u), 2.1, d.z - f.z * 3.2 + f.x * lerp(0.8, 2.3, u)), mix(breast, near(1.7, -2.4, 1), 0.55), lerp(44, 56, u), 0.5); }
+    case 'end-on': { const u = S(t / 2.6), b = off(d, g.heading < 0 ? 0.94 : 0.94 + Math.PI, 0, 0, 0); void b; const f = fwd(q - 2.2); return mark(d, v(d.x - f.x * lerp(4.2, 3.3, u) - f.z * 1.1, 1.9, d.z - f.z * lerp(4.2, 3.3, u) + f.x * 1.1), v(d.x + f.x * 0.6, 1.3, d.z + f.z * 0.6), lerp(52, 40, u), 0.85); }
+    case 'after-bite': { const f = fwd(q - 2.2), u = S(t / 0.5); return mark(d, v(d.x - f.x * 3.7 - f.z * lerp(1.1, 2.4, u), 2.2, d.z - f.z * 3.7 + f.x * lerp(1.1, 2.4, u)), mix(breast, near(1.7, -2.4, 1), 0.55), lerp(40, 54, u), 0.5); }
     case 'after-burns': return mark(d, near(9.6, -4.4, 1.7), mix(breast, near(0.6, -1, 1.4), 0.5), 58, 0.95);
     case 'after-ash': return mark(d, near(9.4, -5.2, 1.2), mix(breast, near(0.5, -0.8, 0.8), 0.5), 54, 1.1);
     case 'after-again': return mark(d, near(8.9, -6.4, 0.9), mix(breast, near(0.4, 0, 3.6), 0.55), 66, 1.1);
@@ -103,5 +103,6 @@ function hint(g: Cacus, d: V3, r: Rig): CameraHint | null {
   const goal = tells && l > 1.6 ? clamp(w * 7, -5.2, 5.2) : 0; r.spin += (goal - r.spin) * (1 - Math.exp(-DT * 9)); r.bear = angDiff(r.bear + r.spin * DT, 0);
   const b = fwd(r.bear), near = S((15 - l) / 9), m = Math.max(3, Math.min(l, 14)), h = lerp(3.2, 4.6, near), high = g.floor(g.p.z) - g.floor(d.z) + (tells ? dark ? lerp(2.2, h, near) : h : 1.9), look = g.world(v(d.x + b.x * m, d.y + high, d.z + b.z * m));
   /* Between pillars and walls no boom is long enough: in the dark it is always the operator's. */ r.hold = dark || tells && (k === 'pass' && l < 13 || k === 'bolt' && l < 13 || k === 'wheel' || k === 'off' && l < 12 || l < 7.5 || dark || Math.abs(w) > 0.6) ? 0.5 : Math.max(0, r.hold - DT);
-  return { dist: lerp(5.6, dark ? 6.4 : 6.9, near), height: lerp(0.35, -0.2, near), fov: lerp(62, 74, near), look };
+  /* Never long at one height. Under him as he goes up; at the knee when he comes at a gallop; from over Dante's shoulder at the fire on the ground; close in, and low, where he stands open. Far off he is drawn near by the glass. */ const far = S((l - 14) / 14), low = dark ? 0 : k === 'rear' ? 1 : k === 'pass' ? 0.85 : k === 'cry' ? 0.7 : k === 'cleave' || k === 'swat' ? 0.55 : k === 'pant' || k === 'stumble' ? 0.6 : k === 'gout' ? -0.3 : 0, open = !dark && (k === 'pant' || k === 'stumble');
+  return { dist: lerp(dark ? 5.6 : 4.9, dark ? 6.4 : open ? 5.6 : k === 'rear' ? 5.8 : 5.9, near), height: lerp(0.35, -0.2, near) - low * 0.95, fov: lerp(dark ? 62 : lerp(60, 47, far), k === 'rear' ? 78 : 74, near), look };
 }

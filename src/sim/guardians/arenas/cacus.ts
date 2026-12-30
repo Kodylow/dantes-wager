@@ -8,7 +8,7 @@ for (const s of [1, -1]) { k.slab(0, 0, s * (L + 11), 30, 22, 6); for (const x o
 k.go('run', 0, 0, L + 12); k.go('run', 0, 0, L + 1); k.go('run', 0, 0, -L - 8);
 export default level(k, {
   id: 'arena-cacus', title: 'Cacus', canto: 'Canto XXV', killY: -60, spawn: at(0, 0, L + 14), yaw: 0,
-  mood: { sky: 0x170c0b, fog: 0x1d1412, fogDensity: 0.0105, key: 0xc9b8a4, keyDir: v(-0.62, 0.6, 0.38), ambient: 0x3f3a42, accent: 0xff6a22, weather: 'ash', sun: 3.2 },
+  mood: { sky: 0x04070e, fog: 0x0b1422, fogDensity: 0.0125, key: 0x8ea8d0, keyDir: v(-0.62, 0.55, 0.42), ambient: 0x26324a, accent: 0xff6a22, weather: 'ash', sun: 2.5 },
   guardians: [{ kind: 'cacus', id: 'cacus', wake: 'dike', p: at(0, 0, 0), yaw: 0 }],
   triggers: [
     { id: 'dike', zone: zone(0, 1, L - 20, 16, 6, 8), actions: [{ do: 'checkpoint' }] },

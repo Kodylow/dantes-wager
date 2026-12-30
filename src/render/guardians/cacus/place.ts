@@ -7,7 +7,7 @@ import type { Sim } from '../../../sim/sim.ts';
 import { mx_noise_float } from '../../noise.ts';
 import type { CacusPart } from '../cacus.ts';
 import { man, put, T, wob, type Q } from '../nimrod/place-stuff.ts';
-import { inDitch, type Spot } from './serpents.ts';
+import { inDitch, type Spot, Van } from './serpents.ts';
 import { BONE, BREAK, CHOKE, clock, cut, glow, HALL, hang, loft, MUD, Quarry, ROAD, ROCK, ROOF, since, stone, STAYS, TIMBER, tip, way } from './stone.ts';
 
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), { abs, dot, float, mix, normalize, positionWorld, smoothstep, uniform, varyingProperty, vec2, vec3, vec4 } = T, n3 = mx_noise_float as unknown as (p: Q) => Q, sm = (u: number) => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); }, lerp = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -66,7 +66,7 @@ function lake(): { mesh: Mesh; rings: Vector3[] } {
 function broods(): { mid: Mesh; ends: [Mesh, Mesh]; gates: Mesh } {
   const R = rng(1300), spot = (x: number, y: number, z: number, long: number, r: number): Spot => { const a = R() * 6.28; return { p: V(x, y, z), n: V((R() - 0.5) * 0.4, 1, (R() - 0.5) * 0.4).normalize(), t: V(Math.cos(a), 0, Math.sin(a)), long, r }; }, bed = (n: number, a: number, b: number) => Array.from({ length: n }, () => { const s = R() < 0.5 ? -1 : 1, near = R() < 0.6; return spot(s * (near ? 8.7 + R() * 3.6 : 11 + R() * 10), -DEEP + 0.05 + R() ** 2 * 0.45, lerp(a, b, R()), 1.8 + R() * 2.2, 0.085 + R() * 0.075); });
   const heap: Spot[] = []; for (const s of [-1, 1]) for (let i = 0; i < 130; i++) { const x = (R() * 2 - 1) * 6.7, d = R(); heap.push(spot(x, 0.05 + 1.35 * Math.sin(d * 3) * (0.55 + 0.45 * Math.cos(x * 0.33)) * R(), s * (A.road.long - 0.9 + d * 3.6), 1.6 + R() * 1.7, 0.075 + R() * 0.06)); }
-  return { mid: inDitch(bed(260, -25, 24)), ends: [inDitch(bed(210, -66, -25)), inDitch(bed(210, 24, 66))], gates: inDitch(heap, 18, 6) };
+  return { mid: inDitch(bed(260, -25, 24)), ends: [inDitch(bed(210, -66, -25)), inDitch(bed(210, 24, 66))], gates: inDitch(heap) };
 }
 /** "And when he was thus scattered on the ground, / The ashes drew together" (24.103-104): all of him, as high as a knee. */
 function ashes(): { mesh: Mesh; k: Q; hot: Q } {
@@ -75,9 +75,9 @@ function ashes(): { mesh: Mesh; k: Q; hot: Q } {
   const o = new Mesh(new PlaneGeometry(9, 7, 64, 48).rotateX(-Math.PI / 2), m); o.receiveShadow = true; o.frustumCulled = false; return { mesh: o, k, hot };
 }
 export class CacusPlace implements CacusPart {
-  readonly root = new Group(); private g: Cacus; private fixed = new Group(); private under = new Group(); private L = lake(); private B = broods(); private pile = ashes(); private ring = 0; private drop = 0; private warmed = false; private trod = 0; private club: Mesh; private clear = false; /** The roof is over him. */ private shut = true;
+  readonly root = new Group(); private g: Cacus; private fixed = new Group(); private under = new Group(); private L = lake(); private B = broods(); private pile = ashes(); private van = new Van(); private vanguard = 99; private came: unknown = null; private ring = 0; private drop = 0; private warmed = false; private trod = 0; private club: Mesh; private clear = false; /** The roof is over him. */ private shut = true;
   constructor(g: Cacus, _sim: Sim) {
-    this.g = g; since.fill(-1); tip.value = 0; cut.value = 999; way.value = 1; const over = stone({ name: 'dike', over: true }), H = hall(), dyke = put(dike().geometry(), over); this.fixed.add(dyke, this.B.mid, ...this.B.ends, this.B.gates);
+    this.g = g; since.fill(-1); tip.value = 0; cut.value = 999; way.value = 1; const over = stone({ name: 'dike', over: true }), H = hall(), dyke = put(dike().geometry(), over); this.fixed.add(dyke, this.B.mid, ...this.B.ends, this.B.gates, this.van.mesh);
     this.under.add(put(H.still.geometry(), stone({ name: 'hall', thin: true, both: true })), put(H.loose.geometry(), stone({ name: 'loose', thin: true })), this.L.mesh); this.club = this.wood(); this.root.add(this.fixed, this.under, this.club, this.pile.mesh);
   }
   /** Dead olive, that has stood in the rock since he was killed with it. */
@@ -88,6 +88,7 @@ export class CacusPlace implements CacusPart {
   update(sim: Sim, dt: number) {
     const g = this.g, p = sim.player.p; clock.value += dt; man.value.set(p.x, p.y + 1.1, p.z); this.fixed.rotation.y = g.turned ? Math.PI : 0; way.value = g.turned ? -1 : 1; tip.value = g.tip; const below = g.tip > 0 || g.phase === 'cave' || g.phase === 'roof' || g.phase === 'won'; if (!below) since.fill(-1); else { /* What shuts the way behind him has not come down yet. */ const open = g.ride?.id === 'tip' && (g.ride.step < 2 || !g.ride.go || g.ride.t < 0.5); if (open) { this.drop = 0; hang.value = 60; } else if (hang.value > 0) { this.drop += 26 * dt; hang.value = hang.value > 13 ? 13 : Math.max(0, hang.value - this.drop * dt); } this.shut = g.ride?.id === 'tip' ? this.shut || p.y - g.spec.p.y < -12.5 : true; loft.value = this.shut ? 0 : 80; g.pillars.forEach((t, i) => { since[i + 1] = t < 0 ? -1 : Math.max(t, since[i + 1]); }); if (g.phase === 'roof' && since[ROOF] < 0) since[ROOF] = 9; if (g.phase === 'cave' && !g.ride) since[ROOF] = -1; if (g.phase === 'won' || g.ride?.id === 'back' && g.ride.step > 1 || g.ride?.id === 'end' || g.ride?.id === 'after') since[CHOKE] = Math.max(since[CHOKE], 9); else if (g.phase === 'cave') since[CHOKE] = -1; for (let i = 0; i < since.length; i++) if (since[i] >= 0 && (i === 0 || i > 4)) since[i] += dt; }
     cut.value = below && (g.phase === 'cave' || g.phase === 'roof' || g.phase === 'won' || g.tip > 0.98) ? 24 : 999; this.under.visible = below || !this.clear; this.clear = true; const lid = cut.value < 100, far = g.turned ? 0 : 1; this.B.ends[far].visible = !lid; this.B.ends[1 - far].visible = true; glow.value += ((below ? g.breath.k * 1 : 0) - glow.value) * (1 - Math.exp(-dt * 9));
+    { const a = g.act?.kind === 'come' ? g.act.t : -1, W = this.van; this.vanguard = a >= 0 ? a : this.vanguard + dt; W.run.value = this.vanguard; W.mesh.visible = this.vanguard < 9 || !this.warmed; if (a >= 0) { const q = g.mine(p); W.man.value.set(q.x, 0, this.came === g.act ? W.man.value.z : q.z); this.came = g.act; } }
     // Dante's own feet in it, and the rings that go out.
     for (const r of this.L.rings) r.z += dt; const v = sim.player.vel; if (p.y - g.spec.p.y < -12 && Math.hypot(v.x, v.z) > 2 && (this.trod += dt) > 0.32) { this.trod = 0; this.ring = (this.ring + 1) % 10; this.L.rings[this.ring].set(p.x, p.z, 0); }
     { const A = this.pile, on = g.ride?.id === 'after' ? g.ash : 0; A.k.value = on; A.hot.value += ((g.burning > 0.1 ? 1 : 0) - A.hot.value) * (1 - Math.exp(-dt * (g.burning > 0.1 ? 6 : 0.7))); A.mesh.visible = on > 0.01 || !this.warmed; this.warmed = true; const q = g.stood ?? g.p; A.mesh.position.set(q.x, g.floor(q.z) + 0.03, q.z); }
