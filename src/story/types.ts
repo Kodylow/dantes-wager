@@ -14,6 +14,7 @@ export interface Act { at: number; by?: number; to?: V3; pose?: Pose; yaw?: numb
 export interface Line { who: string; text: string; ref?: [number, number, number]; ours?: true; plain?: string }
 export interface Shot { dur: number; from: V3; to?: V3; look: V3; lookTo?: V3; fov?: number; line?: Line; cast?: Cast[];
   /** The line that an earlier shot began is still being said over this one: speaker, listener, speaker again, on one breath. */ on?: true;
+  /** What the props take this shot for, as a number of a shot and a share of it: [3, 3.5] is the first half of their fourth. So one thing that they do, such as a leap, can be seen in several pictures. Left out: the shot itself. */ cue?: [number, number];
   /** Set by `fit` on the shot that begins such a line: the shots together are long enough for it, so none is held for the reading. */ runs?: true }
 export interface Choice { prompt: string; options: { id: string; text: string; ire: number; note: string }[] }
 /** `teach`: what the scene should leave the player understanding, and where that reading comes from. */

@@ -2,10 +2,11 @@ import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three/webgpu';
 import type { Enemy, Sim } from '../sim/sim.ts';
 import { FINISH, HERO, heroMove, type HeroMoveId, type Way } from '../sim/combat/moves.ts';
 import { ARMS } from '../sim/arsenal/weapons.ts';
-import type { SimEvent, Solid, V3 } from '../sim/types.ts';
+import type { Leap, SimEvent, Solid, V3 } from '../sim/types.ts';
 import type { World } from '../sim/world.ts';
 import type { CameraHint } from '../sim/guardians/types.ts';
 import { angDiff, clamp, fwd, inZone, lerp, yawOf } from '../sim/math.ts';
+import { offered, outward } from '../sim/offer.ts';
 import type { Shot } from '../story/types.ts';
 import { frame } from './cine/film.ts';
 import { VEIL } from './body/material.ts';
@@ -22,6 +23,7 @@ const C = {
   run: { dist: 4.3, side: 0.46, up: 0 }, climb: { dist: 6.3, side: 0.12, up: 0.6 }, dive: { dist: 3.5, side: 0, up: 0.35 }, fly: { dist: 6.6, side: 0, up: 0.5 },
   /** Close, low and over the right shoulder. It draws back only for foes who press, and never so far that the fight looks like a board game. */
   fight: { dist: 3.2, side: 0.75, up: -0.14 }, lock: { dist: 3.5, side: 0.66, up: -0.06 }, duel: { dist: 2.7, side: 0.12, up: -0.12 },
+  /** The last of them is down and he has not moved on: it stays with him, and does not draw off as it does behind one who walks. */ won: { dist: 2.6, side: 0.66, up: -0.12, secs: 10 },
   /** Up in the air with a foe: beside the two of them, out over the crowd and a little below, so that the sky is behind them and the ground far down. `turn` is how far round, radians; `down` where it looks as he drives him into the ground. */
   air: { dist: 4.5, side: 0, up: -0.3, turn: 1.05, pitch: 0.16, down: -0.16, quick: 4.6 },
   /** With a foe at arm's length the lens steps out by `side`, from `from` metres on. */ close: { side: 0.8, from: 6, time: 0.16 },
@@ -231,7 +233,7 @@ export class Rail {
     if (Math.hypot(p.x - this.last.x, p.y - this.last.y, p.z - this.last.z) > 4) { this.fresh = true; if (rolling) { this.yaw = P.yaw; this.pitch = 0; this.yawV = this.pitchV = 0; } }
     if (this.fresh) dt = 0; dt = Math.min(dt, 0.1); this.time += dt; this.idle += dt; this.probe.gather(sim, p, dt, Math.max(hint?.dist ?? 0, this.want.x));
     const S = (s: Spring, goal: number, time: number) => { if (this.fresh) { s.set(goal); return goal; } return dt > 0 ? s.to(goal, time, dt) : s.x; };
-    const sp = Math.hypot(P.vel.x, P.vel.z), diving = st === 'dive' && P.move, climbing = st === 'climb' && P.climb, fighting = sim.inCombat && !diving && !climbing;
+    const sp = Math.hypot(P.vel.x, P.vel.z), diving = st === 'dive' && P.move, climbing = st === 'climb' && P.climb, fighting = sim.inCombat && !diving && !climbing; this.fought = fighting ? C.won.secs : sp > 0.5 || st !== 'ground' && st !== 'finish' ? 0 : this.fought - dt; const won = !fighting && this.fought > 0;
     // A finisher first, then the foe that is fixed. Both take the view; the rest only lean on it.
     const quick = st === 'finish' && !!P.fin && (P.fin.rate ?? 1) > 1.3, /* The man is dead, he is only rising from him, and the player's mark has gone on to another: so does the view. */ rising = st === 'finish' && !!P.fin?.killed && !!P.lock && P.lock !== P.fin.foe && P.t > FINISH[P.fin.id].dur - 0.35, pair = st === 'finish' && P.fin && !quick && !rising ? sim.enemies.find(e => e.id === P.fin!.foe) ?? null : null, mark = !pair && P.lock && !diving && !climbing ? sim.enemies.find(e => e.id === P.lock && e.state !== 'dead') ?? null : null; this.held = !!(pair || mark);
     const soar = st === 'air' && (P.sky || P.plunge && this.soaring) ? sim.enemies.find(e => e.id === (P.sky?.foe ?? this.soaring)) ?? null : null; this.soaring = soar?.id ?? null; const aloft = S(this.aloft, soar ? 1 : 0, 0.18);
@@ -265,7 +267,7 @@ export class Rail {
     this.steer(sim, dt, sp, pair, soar, mark, /* A blow on its way from outside the picture is not averaged away by those already in it. */ fighting ? lerp(swingW ? swing / swingW : 0, dueW ? due / dueW : 0, this.alarm) : null, hint, p, dueW ? due / dueW * this.alarm : 0);
 
     const own = st === 'attack' || st === 'dodge' || st === 'hurt' || pair ? 0.25 : 1; // a lunge is not a journey
-    const F = diving ? C.dive : climbing ? C.climb : pair ? C.duel : soar ? C.air : mark ? C.lock : fighting ? C.fight : st === 'fly' ? C.fly : C.run, u = diving ? clamp(P.t / P.move!.dur, 0, 1) : 0;
+    const F = diving ? C.dive : climbing ? C.climb : pair ? C.duel : soar ? C.air : mark ? C.lock : fighting ? C.fight : won ? C.won : st === 'fly' ? C.fly : C.run, u = diving ? clamp(P.t / P.move!.dur, 0, 1) : 0;
     const held = S(this.taking, P.hand && (P.hand.phase === 'take' || P.hand.phase === 'hold') && !pair && F !== C.climb && F !== C.dive && F !== C.fly ? P.hand.element === 'foe' ? 0 : 1 - crowd : sim.warrior.aiming ? 1 : 0, 0.22);
     const near = pair ? clamp(need, F.dist + (pair.spawn.kind === 'brute' ? 1.1 : 0), C.lockMax) : soar ? F.dist : mark ? clamp(Math.max(need, F.dist + Math.max(0, Math.hypot(fx, fz) / 3 - 3) * 0.14, mark.spawn.kind === 'brute' ? 4.3 : 0), F.dist, C.lockMax) : fighting ? clamp(need, F.dist + crowd * C.crowd.dist, C.fightMax - crowd * 0.2) : F.dist + (F === C.run ? sp * 0.09 : 0);
     const weight = this.heft(P.vel, st === 'ground' || st === 'air' ? (1 - held) * hold * (mark ? C.heft.lock : fighting ? C.heft.fight : 1) : 0, calm, dt);
@@ -418,6 +420,7 @@ export class Rail {
     return { shot: { eye, at: { x: P.p.x - tx * 1.4, y: P.p.y - 1.2, z: P.p.z - tz * 1.4 }, fov: 58, cut: 7000 + v.id.charCodeAt(v.id.length - 1), glance: true } };
   }
   private view(sim: Sim) { const q = this.perilous(sim); if (q) return q; const v = sim.level.views?.find(q => inZone(sim.player.p, q.zone) && (!q.after || sim.fired.has(q.after) || sim.seenScenes.has(q.after))); if (!v) return null; const down = this.sheer(sim, v); if (down) return down; this.seen.look = v.at; this.seen.dist = v.dist; this.seen.fov = v.fov; return this.seen; }
+  /** Seconds it stays with him yet after a fight, while he stands where he won it. */ private fought = 0;
   private steer(sim: Sim, dt: number, sp: number, pair: Enemy | null, soar: Enemy | null, mark: Enemy | null, fight: number | null, hint: CameraHint | null, p: V3, due = 0) {
     const P = sim.player; let yaw = 0, pitch = 0, wy = 0, wp = 0; const was = this.toward; this.toward = 0;
     if (sp > 1) this.heading = yawOf(P.vel.x, P.vel.z); if (fight === null) this.hand = 1;
@@ -458,8 +461,11 @@ export class Rail {
       if (d > 1.5 && Math.abs(off) < 1.9) { this.turnTo(off + (hint.dist !== undefined ? this.room(p, this.yaw + off) : 0), clamp(Math.atan2(hint.look.y - p.y - C.height, d + this.len.x) * 0.7, -0.5, 0.45) - this.pitch, 1, 1, dt); return; }
     }
     if (!this.opts.autoAlign && fight === null) { this.yawV = this.pitchV = 0; return; }
+    let brink: Leap | null = null;
     if (P.state === 'dive' && P.dive) { if (this.idle > 0.2) { yaw = angDiff(P.yaw, this.yaw); wy = 1; pitch = C.pitch - this.pitch; wp = 1; } }
-    else if (P.state === 'climb' && P.climb) { if (this.idle > 0.9) { yaw = angDiff(yawOf(-P.climb.nx, -P.climb.nz), this.yaw); wy = 0.8; pitch = -0.1 - this.pitch; wp = 0.8; } }
+    else if (fight === null && P.state === 'ground' && Math.hypot(P.vel.x, P.vel.z) < 2 && (brink = offered(sim))) { // Where a leap of faith can be made he is shown what will catch him: the lens leans over with him.
+      if (this.idle > 0.3) { const o = outward(brink), far = Math.hypot(brink.to.x - p.x, brink.to.z - p.z) + this.len.x; yaw = angDiff(yawOf(o.x - p.x, o.z - p.z), this.yaw); wy = Math.abs(yaw) < 1.3 ? 0.7 : 0; pitch = clamp(Math.atan2(brink.to.y - p.y - C.head, far) + 0.18, -0.95, C.pitch) - this.pitch; wp = 1; }
+    } else if (P.state === 'climb' && P.climb) { if (this.idle > 0.9) { yaw = angDiff(yawOf(-P.climb.nx, -P.climb.nz), this.yaw); wy = 0.8; pitch = -0.1 - this.pitch; wp = 0.8; } }
     else if (fight !== null) { if (this.opts.autoAlign) { const e = this.choose(sim, p, dt); const thick = this.mass.x, over = sim.enemies.some(q => q.wing?.up && q.state !== 'dead' && Math.hypot(q.p.x - p.x, q.p.z - p.z) < 15); yaw = e ? this.slant(sim, e, p, fight) : fight;
       // Those who have gone up to mend: a glance after them when they go, and all the way while he rises.
       const nest = sim.enemies.find(q => q.wing?.up && q.wing.mode === 'nest' && q.state !== 'dead' && (P.state === 'air' || q.wing.t > 0.6 && q.wing.t < 3) && q.p.y > p.y - 2 && Math.hypot(q.p.x - p.x, q.p.z - p.z) < 18); if (nest) yaw = angDiff(yawOf(nest.p.x - p.x, nest.p.z - p.z), this.yaw);

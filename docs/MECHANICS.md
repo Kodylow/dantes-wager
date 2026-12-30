@@ -46,7 +46,7 @@ Build to the *safe* column (exported as `SAFE`; tests prove it). The *measured* 
 | Fall for free | 6 | 6.5 |
 | Fall survived from full health | 13 (costs 55) | 14.2 |
 | Leap **down** for free | 5 | a leap adds its own height, so 8 m down costs about 25 |
-| Deeper than that | a `leaps` dive | any height |
+| Deeper than that | a `leaps` dive, its brink and landing marked by themselves (`docs/WAY.md`) | any height |
 
 - The aimed leap looks 1.8 to 7.4 m ahead, within about 35° of the stick, up to 8 m down. Offer one obvious target, or the player will be sent to the wrong one.
 - `node tools/lab/practice.ts <level>` says how long the walk back from each death is, whether anything can hurt whoever has just risen, and whether each new thing is met alone. See `docs/PRACTICE.md`.

@@ -3,7 +3,7 @@
 
 - **Light.** A key from the side and a rim from behind that only the cast can feel. They are set per shot, on the side the level's own light comes from.
 - **Pace.** A shot lasts `dur`, or as long as its line needs at 2.9 words a second, whichever is longer. Props get `scene.u` for the real length.
-- **Moves.** A move round one subject follows an arc. Heads the top bar would shave get air. A camera inside a visible solid steps out along its own view.
+- **Moves.** A move round one subject follows an arc. There are no black bars: the picture fills the screen, and the words lie over a soft shade in its lowest fifth. Heads the top edge would shave get air (not with `exact`; use `exact` when somebody's head is meant to be out of the picture, or the lens tilts up after it). A camera inside a visible solid steps out along its own view.
 - **Cuts.** Two shots in a row with nearly the same picture, and the same people in the same places, are joined into one long take. Anyone who stands still between shots turns on their feet; walkers are in stride and cloth has settled when the shot begins.
 - **In and out.** Play closes to black and the scene opens. If Dante ends the scene where the player stands, the camera walks back to the shoulder with no cut.
 - **Questions.** The last shot goes on creeping in until the player answers.
@@ -55,9 +55,18 @@ A scene lives on who looks at whom, and when. All of it is in the shot's `cast` 
 
 ## Looking
 - `node src/render/cine/play.mjs heresy.farinata --from 2.1 --secs 10` films a scene as the player sees it. Use this for anything that moves. Photographs restart the scene every time, which makes cloth look as if it shivers.
-- With `--out film.mp4` it makes a film, and `node src/render/cine/sound.mjs film.mp4` gives that its sound. The two bars are cut off. `--dry` writes only what is heard, in seconds, so a sound can be tried without drawing.
+- With `--out film.mp4` it makes a film, and `node src/render/cine/sound.mjs film.mp4` gives that its sound. The whole picture is filmed, without the words. `--dry` writes only what is heard, in seconds, so a sound can be tried without drawing.
 - `node src/render/cine/review.ts <level>` reads every shot against the solids: feet off the ground, speakers behind walls, faces too close, jump cuts. Each line is a thing to look at, not a verdict.
 - `node src/render/cine/sheet.mjs <level> [--scene id] [--u 0.1,0.5,0.9]` photographs every shot on contact sheets, with the player and the level as they are when the scene happens.
 
 ## For the image
 While a scene plays, the director sets, nearest figure first, `post.focus` (`{ dist, amount }`) and `post.figures` (`{ x, y, z, r }[]`) if the image has those fields, and sets them to null afterwards.
+
+## Cutting a scene like film
+The Dark Wood (`src/story/wood.ts`, `src/story/wood/canto2.ts`) is the pattern. `node tools/lab/cuts.ts wood` measures any level: how long its shots are, and how large a head stands in each.
+- A spoken line runs over two or three pictures: who speaks, who hears it, what it is about. `over(line, ...shots)` in `src/story/frame.ts` does it. The middling shot is about three seconds.
+- `face(head, az, { h })` stands a long lens off a head, `h` its share of the height: 0.3 is a close-up. One shot in three or more should be one.
+- `part(from, to, acts)` cuts one movement over several pictures. `cue` tells set dressing which old shot number and moment a new shot stands for.
+- What needs no picture is not a scene. `talk: true` and `{ do: 'talk', id }` say it while he walks; an `interact` trigger makes it something the player asks for.
+- The music follows the lines, not the cuts (`phrased` in `src/audio/score/scenes.ts`): one level in `e` for each line or silent pause.
+- Dress the set from `scene.eye`, never from the last frame's camera, or the first picture after a cut is wrong.

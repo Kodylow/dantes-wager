@@ -27,8 +27,9 @@ import { RIDE_CUTS, SADDLE, type Act } from './ridecuts.ts';
 import { movesOf } from '../../sim/arsenal/keeper.ts';
 import { SHOTS } from '../../sim/rivals/forms.ts';
 import { marksOf, ready, type BodyId } from '../assets/index.ts';
-import { Skin, type Reach } from './skin.ts';
+import { Skin, type Reach, type SkinLook } from './skin.ts';
 import { ampOf } from './wound.ts';
+import type { Wear } from './wear.ts';
 import type { Side } from '../../sim/combat/moves.ts';
 import type { Gait, Walker } from './gait.ts';
 import type { Trip } from './mover.ts';
@@ -37,7 +38,7 @@ import { FALLEN, type Doll } from './doll.ts';
 
 /** Everything that makes one figure itself. Geometry is cached by `id` and shared. */
 export interface Def {
-  id: string; /** The sculpted body it wears when that has been loaded. Without it the one made here stands in. */ skin?: BodyId; build?: Build; scale?: number; glow?: number; sculpt: (g: Geo, k: Skel) => void; /** What it carries besides, drawn here and kept when a sculpted body takes its place. */ gear?: (g: Geo) => void; cloth?: ClothSpec[]; caps?: (k: Skel) => Cap[];
+  id: string; /** The sculpted body it wears when that has been loaded. Without it the one made here stands in. */ skin?: BodyId; /** What is his own among those who wear the same body. */ wear?: Wear; build?: Build; scale?: number; glow?: number; sculpt: (g: Geo, k: Skel) => void; /** What it carries besides, drawn here and kept when a sculpted body takes its place. */ gear?: (g: Geo) => void; cloth?: ClothSpec[]; caps?: (k: Skel) => Cap[];
   stand?: Key; /** Used instead of `stand` whenever the scene asks for these. */ poses?: Partial<Record<PoseName, Key>>;
   /** Metres the body hovers (wind-borne souls) or sinks (souls set in tombs, mire or ice). */ lift?: number;
   wind?: T3; breath?: number; hunch?: number; feet?: boolean; lod?: number;
@@ -102,7 +103,7 @@ export class Actor {
   /** Bowstring: 0 slack, 1 at the cheek. */ draw = 0; /** The arrow has left the string. */ spent = false; private carry = { id: '', x: 0, y: 0, z: 0 }; private sink = 0; private limb = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 0, s: 1, rate: 5 })); private cph = 0;
   /** The sculpted body, if it wears one. */ skin: Skin | null = null; /** Seconds that go on while a body is held at contact, and how long it has been held: the game's own clock stops for it. */ private live = 0; private buzz = 0; private then = 0; private heading = '';
   constructor(d: Def, nth = 0) {
-    this.root.userData.dozes = true; this.def = d; const k = this.k = new Skel(d.build), s = this.w.s = d.scale ?? 1; this.look = look(d.glow ?? 0);
+    this.root.userData.dozes = true; this.def = d; const k = this.k = new Skel(d.build), s = this.w.s = d.scale ?? 1; this.look = look(d.glow ?? 0); if (d.wear) (this.look as SkinLook).wear = d.wear;
     if (d.skin && ready(d.skin)) { const q = this.skin = new Skin(d.skin, k, this.look, d.brute ? s : 1, nth); this.foe.adds = true; this.body = q.mesh; this.inner.add(...k.bones, q.model); this.root.add(this.inner); /* The great one's body is made at its own size. */ this.root.scale.setScalar(this.rs = d.brute ? 1 : s); this.root.userData.glow = this.look.glow; this.root.userData.blade = q.swing; this.caps = new Caps([]); this.cloth = [];
       if (d.gear) { const key = `${d.id}|gear`; let g = geos.get(key); if (!g) { const b = new Geo(k); d.gear(b); geos.set(key, g = b.build()); } const m = new SkinnedMesh(g, bodyMaterial()); m.bind(k.skeleton, m.matrixWorld.identity()); m.castShadow = true; m.userData.look = this.look; m.boundingSphere = new Sphere(new Vector3(0, 1, 0), 3); this.inner.add(m); } return; }
     let g = geos.get(d.id); if (!g) { const b = new Geo(k); b.lod = d.lod ?? 1; d.sculpt(b, k); g = b.build(); geos.set(d.id, g); }
@@ -496,7 +497,7 @@ export class Actor {
     const { dx, dz } = this.begin(dt, up || st === 'down' ? 'air' : 'foe'), now = this.fresh, had = this.cue, cue = this.cue = this.foe.read(e, dt, DUEL.bout); this.deep = false; this.shiver = !!cue?.struck || e.still > 0 && this.foe.since < 0.03; this.clock(dt, e.still > 0); if (now) this.high = e.p.y; if (this.foe.hit && this.skin) this.skin.flash = 1;
     if (dt > 0 && e.still <= 0) this.vel(clamp(dx / dt, -12, 12), clamp(dz / dt, -12, 12), dt); if (now) this.feet.place(this.w, EVEN);
     // What the clip does not say, a loose trunk does: a blow that is shrugged off, or one that lands on a body already falling.
-    if (this.foe.hit && !now && !cue?.id.startsWith('finish/')) { /* A long finisher drew what its blows do; a second answer knocks him off the blade. */ const soft = !cue || !!e.act || st === 'launch' || st === 'down' || st === 'broken'; this.flip = !this.flip; const px = e.p.x - HERO.x, pz = e.p.z - HERO.z; if (this.skin) this.skin.hurt(px, pz, e.pain!.way, (brute ? 0.62 : 1) * ampOf(e.pain!.react, soft), this.w); else this.jolt(px, pz, (brute ? 0.6 : 1) * (soft ? 10 : 3)); if (soft) this.sv -= 1; if (e.pain?.react === 'stagger' && e.pain.side === 'front' && e.still >= T.stop.parry) DUEL.clash = { way: e.pain.way, n: DUEL.clash.n + 1 }; }
+    if (this.foe.hit && !now && !cue?.id.startsWith('finish/')) { /* A long finisher drew what its blows do; a second answer knocks him off the blade. */ const soft = !cue || !!e.act || st === 'launch' || st === 'down' || st === 'broken'; this.flip = !this.flip; const px = e.p.x - HERO.x, pz = e.p.z - HERO.z; if (this.skin) this.skin.hurt(px, pz, e.pain!.way, (brute ? 0.62 : 1) * ampOf(e.pain!.react, soft), this.w, e.pain!.react === 'stagger' && e.hp >= this.hp /* parried: he is not cut */); else this.jolt(px, pz, (brute ? 0.6 : 1) * (soft ? 10 : 3)); if (soft) this.sv -= 1; if (e.pain?.react === 'stagger' && e.pain.side === 'front' && e.still >= T.stop.parry) DUEL.clash = { way: e.pain.way, n: DUEL.clash.n + 1 }; }
     if (cue?.fresh && !now) this.inert.cut(HALF(cue.id)); else if (!cue && had && !now) this.inert.cut(0.12);
     if (!!leap !== this.leapt && !now) { this.inert.cut(leap ? 0.03 : 0.045); if (!leap) { this.sv -= this.drop ? 5 : 2; this.perch = this.drop ? 0.5 : 0; } } this.leapt = !!leap; if (leap) this.drop = !leap.up; this.perch = Math.max(0, this.perch - dt); this.peer += (peer - this.peer) * (1 - Math.exp(-dt * 10));
     this.asleep = st === 'idle'; this.idle = null; if (cue || leap || st === 'dead' || !this.skin) this.gait = null; else this.roam(brute ? 'brute' : 'umbra', 'foe', dt, 0, false, this.perch > 0 || Math.abs(this.peer) > 0.05); this.hand();
