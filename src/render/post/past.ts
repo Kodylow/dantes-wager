@@ -3,7 +3,7 @@
  * That smooths what several samples a pixel cannot (glints on wet stone and mail, leaves, hair, the grain of occlusion), and lets the scene be drawn with fewer pixels than the screen shows.
  * For that every point must say where it stood a frame ago. Whatever holds still is worked out from its depth. Whatever moves writes it down as it is drawn, in a second picture: `moved`.
  */
-import { AddEquation, AdditiveBlending, BlendMode, CustomBlending, Matrix4, Node, NodeBuilder, NodeMaterial, OneFactor, OneMinusSrcAlphaFactor, TextureNode, type Camera, type Object3D, type Texture } from 'three/webgpu';
+import { AddEquation, AdditiveBlending, BlendMode, CustomBlending, Matrix4, Node, NodeBuilder, NodeMaterial, OneFactor, OneMinusSrcAlphaFactor, TextureNode, VelocityNode, type Camera, type Object3D, type Texture } from 'three/webgpu';
 import { Fn, mrt, nodeObject, output, positionLocal, positionPrevious, uniform, velocity } from 'three/tsl';
 import TAAUNode from 'three/addons/tsl/display/TAAUNode.js';
 import { tsl, type N } from './nodes.ts';
@@ -18,6 +18,16 @@ export const tells = (o: Drawn, m: { transparent: boolean }) => !!o.isMesh && !o
 type Built = { object: Drawn; material: NodeMaterial; renderer: { getMRT(): { has(name: string): boolean } | null } };
 const wanted = (b: Built) => !!b.renderer.getMRT()?.has('moved') && !!b.object && !!b.material && tells(b.object, b.material);
 
+/** three.js's `velocity`, with one value handed from corners to pixels and not two: a card takes sixteen in all, and some skins have nearly that many. Where the point stands now is handed over already, for its light. */
+class Stride extends VelocityNode {
+  static get type() { return 'Stride'; }
+  update(f: never): undefined { const me = this as N; me.projectionMatrix = (velocity as N).projectionMatrix; (VelocityNode.prototype as N).update.call(this, f); }
+  setup() {
+    const v = this as N, now = v.currentProjectionMatrix.mul(vec4(tsl.positionView, 1)), was = v.previousProjectionMatrix.mul(v.previousCameraViewMatrix).mul(v.previousModelWorldMatrix).mul(vec4(positionPrevious as N, 1));
+    return now.xy.div(now.w).sub(was.xy.div(was.w));
+  }
+}
+const stride = new Stride() as N;
 /** Red and green: how far this point has come across the picture since the last frame, in clip space; 9 to have it worked out from depth. Alpha: 1 where something solid stands. What is see-through leaves both alone and adds to blue, by how strongly it shows: a spark has no past there, and must not wait for thirty frames to agree with it. */
 class Moved extends Node {
   static get type() { return 'Moved'; }
@@ -25,7 +35,7 @@ class Moved extends Node {
   override setup(b: unknown) {
     const m = (b as Built).material, out = output as N;
     if (m?.transparent) { const a = out.a.clamp(0, 1), light = luma(out.rgb.max(0)).mul(2).clamp(0, 1); return vec4(0, 0, (m.blending === AdditiveBlending ? light.mul(a) : m.blending === CustomBlending ? max(a, light) : a), 0) as never; }
-    return (wanted(b as Built) ? vec4((velocity as N).clamp(-4, 4), 0, 1) : vec4(9, 9, 0, 1)) as never;
+    return (wanted(b as Built) ? vec4(nodeObject(stride).clamp(-4, 4), 0, 1) : vec4(9, 9, 0, 1)) as never;
   }
 }
 /** How a point of `moved` is read. */
@@ -46,10 +56,10 @@ if (!B.isPast) {
   };
 }
 
-// A scan is stored in many sizes, and the card picks one to suit the pixel. Looks gathered over time see finer than one pixel, so it is told to pick a finer one: less by half a step, and by as much as the scene is drawn smaller.
+// A scan is stored in many sizes, and the card picks one to suit the pixel. Looks gathered over time see finer than one pixel, so it is told to pick a finer one: less by most of a step, and by as much as the scene is drawn smaller.
 const FINER = uniform(0) as N;
 /** `share`: how large the scene is drawn beside the finished picture, 0 to 1. */
-export const finer = (share: number) => { FINER.value = Math.log2(Math.max(0.25, share)) - 0.5; };
+export const finer = (share: number) => { FINER.value = Math.log2(Math.max(0.25, share)) - 0.8; };
 const X = TextureNode.prototype as unknown as { generateSnippet(this: { value: Texture; sampler: boolean }, b: Built & { shaderStage: string }, ...a: unknown[]): string; isPast?: true };
 if (!X.isPast) {
   X.isPast = true; const plain = X.generateSnippet; X.generateSnippet = function (b, prop, at, level, bias, depth, compare, grad, gather, ...rest) {
@@ -96,7 +106,7 @@ class Laid extends TAAUNode {
       // Uncovered: something nearer stood here a moment ago. Along an edge both are in reach, and the limits above are enough.
       const then = metres(prior.sample(from).r).toVar(), bare = z0.sub(then).greaterThan(z0.mul(0.04).add(0.35)).and(z1.sub(z0).lessThan(z0.mul(0.04).add(0.35))).select(1, 0).toVar();
       const gone = smoothstep(0.05, 0.4, luma(kept.rgb).sub(luma(held.rgb))).mul(0.25);
-      const w = all.max(0).mul(sharp.x.mul(sharp.y)).mul(mix(0.03, 0.09, run)).max(gone).max(bare.mul(0.4)).max(spark.mul(0.6)).clamp(0, 1), now = mix(fresh, mean, bare.mul(0.5));
+      const w = all.max(0).mul(sharp.x.mul(sharp.y)).mul(mix(0.03, 0.09, run).add(smoothstep(6, 40, pace).mul(0.16))).max(gone).max(bare.mul(0.4)).max(spark.mul(0.6)).clamp(0, 1), now = mix(fresh, mean, bare.mul(0.5));
       return bright(inside.select(mix(held, now, w), fresh));
     })();
   }
