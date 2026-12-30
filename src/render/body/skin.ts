@@ -120,7 +120,7 @@ const mats = new Map<string, MeshStandardNodeMaterial>();
 const FINE = { wool: 52, leather: [80, 63, 80, 44], steel: [33, 26, 33, 17], skin: 40 };
 let fine: DataArrayTexture | null = null;
 /** What the eye looks for at arm's length and no figure of this size can carry: twill, the grain of leather, scratches, pores. Four layers in that order; red and green lean the light, blue is roughness, alpha is what lies deep. Flat until the picture is here. */
-function closeUp(): DataArrayTexture {
+export function closeUp(): DataArrayTexture {
   if (fine) return fine; const N = 512, data = new Uint8Array(N * N * 16); for (let i = 0; i < data.length; i += 4) { data[i] = data[i + 1] = data[i + 2] = 128; data[i + 3] = 255; }
   const t = fine = new DataArrayTexture(data, N, N, 4); t.wrapS = t.wrapT = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.anisotropy = 8; t.generateMipmaps = true; t.needsUpdate = true;
   if (typeof document !== 'undefined') new ImageLoader().loadAsync('assets/skins/close.webp').then(im => {

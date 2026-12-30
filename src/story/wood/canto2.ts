@@ -72,7 +72,7 @@ export const errand: Shot[] = [
     { dur: 3, from: l(0.6, 0.62, 1.5), to: l(0.75, 0.64, 1.35), look: l(2.45, 1.1, -0.65), fov: 34, cue: [5, 5.9], film: { cut: 'cut', focus: FACE, beats: [lit(9)] } },
     { dur: 3.1, ...face(RISEN, 66, { h: 0.34, fov: 18, push: 0.1 }), cue: [6, 6.9], cast: [guide()], film: { focus: 'virgil', beats: [lit(9)] } }),
   ...over(say(B, 70, 72, 'Beatrice am I, who do bid thee go;\nI come from there, where I would fain return;\nLove moved me, which compelleth me to speak.', 'I am Beatrice, who sends you. Love moved me, and love makes me speak.'),
-    { dur: 3.2, from: l(0.4, 1.5, 0.95), to: l(0.6, 1.5, 0.85), look: l(2.45, 1.42, -0.68), fov: 28, cue: [7, 7.9], film: { focus: FACE, beats: [lit(9)] } },
+    { dur: 3.2, from: l(0.85, 1.52, 0.6), to: l(1.0, 1.52, 0.5), look: l(2.5, 1.57, -0.7), fov: 15, cue: [7, 7.9], film: { focus: FACE, beats: [lit(9)] } },
     { dur: 3.3, from: l(1.2, 1.2, 7.6), to: l(1.2, 1.18, 7), look: l(1.2, 1.0, 0), fov: 28, cue: [6, 6.9], cast: [guide(), ...shades], film: { focus: 'virgil', soft: 0.6, beats: [lit(9)] } }),
 ];
 /** Where the three ladies begin in lawn.ts's count. */
@@ -91,9 +91,9 @@ export const ladies: Shot[] = [
     { dur: 3.6, from: v(-0.4, 7.5, 21), to: v(-1.4, 5.8, 20), look: v(-6.5, 0.6, 14), fov: 32, cue: [5, 5.3], cast: [weeping()], film: { cut: 'cut', focus: 'dante', beats: [{ at: 0.3, sound: { name: 'r_breath', p: v(-6.5, 1, 14), db: 0 } }] } },
     { dur: 3.6, from: v(-4.2, 0.9, 15.9), to: v(-4.4, 0.9, 15.75), look: v(-6.3, 1.22, 14), fov: 25, cue: [5.3, 5.5], cast: [weeping()], film: { focus: 'dante', beats: [lamp(-4.9, 1.7, 15), { at: 0.4, sound: { name: 'r_breath', p: v(-6.5, 1, 14), db: 1 } }] } },
     { dur: 3, from: v(-3.9, 0.6, 12.2), to: v(-4, 0.6, 12.3), look: v(-7, 1.32, 14.2), fov: 34, cue: [5.5, 5.7], cast: [weeping()], film: { focus: v(-14, 1.5, 16), soft: 0.5, beats: [{ at: 0.2, sound: { name: 'g_step', p: v(-16, 0, 16), db: 0 } }, { at: 0.5, sound: { name: 'g_growl', p: v(-16, 1, 16), db: 0 } }] } },
-    { dur: 4, from: l(0.4, 1.5, 0.95), to: l(0.7, 1.5, 0.75), look: l(2.45, 1.42, -0.68), fov: 28, cue: [4.95, 4.99], film: { cut: 'cut', focus: FACE, beats: [lit(9)] } }),
+    { dur: 4, from: l(0.85, 1.52, 0.45), to: l(1.1, 1.52, 0.3), look: l(2.5, 1.57, -0.7), fov: 15, cue: [4.95, 4.99], film: { cut: 'cut', focus: FACE, beats: [lit(9)] } }),
   ...over(say(V, 115, 117, 'After she thus had spoken unto me,\nWeeping, her shining eyes she turned away;\nWhereby she made me swifter in my coming;', 'And when she had said this, she turned away her shining eyes, in tears. So I came all the faster.'),
-    { dur: 3.6, from: l(0.45, 1.45, 1.2), to: l(0.6, 1.45, 1.05), look: l(2.45, 1.36, -0.68), fov: 28, cue: [6, 6.99], film: { cut: 'cut', focus: FACE, beats: [lit(9)] } },
+    { dur: 3.6, from: l(1.3, 1.5, 1.0), to: l(1.42, 1.5, 0.86), look: l(2.5, 1.55, -0.7), fov: 17, cue: [6, 6.99], film: { cut: 'cut', focus: FACE, beats: [lit(9)] } },
     foot<Shot>({ dur: 3, ...face(up(-0.3, 65.95), -40, { h: 0.31, fov: 20 }), cue: [7, 7.9], cast: [sage(65.95, 2.4, { eyes: HER_IN_SKY, then: [{ at: 0.7, eyes: on(-0.4, 65, 1.62), yaw: N }] }, -0.3)], film: { cut: 'dip', focus: 'virgil' } }),
     foot<Shot>({ dur: 2.4, ...face(up(-0.4, 65), 40, { h: 0.33, fov: 19, push: 0.08 }), cue: [7, 7.9], cast: [son(65, S, { eyes: on(-0.3, 65.95, 1.62) })], film: { focus: 'dante' } })),
 ];
