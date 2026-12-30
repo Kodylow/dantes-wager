@@ -39,4 +39,4 @@ giant.WHO |= {
     'head': dict(tall=H, at=tuple(-HEAD * H), tris=150000, grain=1000, cell=.0032, inside=[(0, 1, 0), (0, 2, -2), (0, 0, -3), (0, 3, 1)], lid=lambda p: cut(p) < .315),
     'body': dict(tall=TALL, at=AT, tris=170000, grain=1000, cell=.0024, inside=[(x, y, z) for x in (0, 2, 4) for y in (18, 21, 24) for z in (4, -2, -8, -15, -22, -28)], lid=lambda p: (p[:, 1] > 28.2) | (p[:, 2] > 8.4) & (p[:, 1] > 19.6) | beyond(p)),
 }
-if __name__ == '__main__': thinned(); giant.made(*sys.argv[1:]); cropped(sys.argv[3], (lambda p: cut(p) < .318) if sys.argv[1] == 'head' else (lambda p: (p[:, 0] > 9.2) & (p[:, 1] > 19.2) & (p[:, 2] > 1) | (p[:, 0] < -9.6) & (p[:, 1] > 24)))
+if __name__ == '__main__': thinned(); giant.made(*sys.argv[1:]); cropped(sys.argv[3], (lambda p: cut(p) < .318) if sys.argv[1] == 'head' else (lambda p: (p[:, 0] > 9.6) & (p[:, 1] > 21) & (p[:, 2] < -22) | (p[:, 0] > 9.2) & (p[:, 1] > 19.2) & (p[:, 2] > 1) | (p[:, 0] < -9.6) & (p[:, 1] > 24)))
