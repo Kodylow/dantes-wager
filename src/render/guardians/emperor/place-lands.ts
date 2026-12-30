@@ -17,7 +17,7 @@ export async function lands(): Promise<Map<Kind, Piece> | null> { if (!LANDS) re
 export class Fled {
   readonly root = new Group(); private each: Mesh[] = []; private m = new Matrix4(); private x = new Vector3(); private y = new Vector3(); private z = new Vector3(); private a = new Vector3(); private spin = new Quaternion();
   constructor(all: Map<Kind, Piece>, list: readonly Land[]) {
-    this.root.name = 'emperor-lands'; const skins = new Map([...all].map(([k, P]) => { const m = coat(P, { warp: round, frost: ICE[k] ? 0.15 : 0.55, grain: 2.4, bounce: ICE[k] ? 0.45 : 0.25, rub: ICE[k] ? 0.35 : 0.9 }); m.side = DoubleSide; return [k, calm(m)] as const; }));
+    this.root.name = 'emperor-lands'; const skins = new Map([...all].map(([k, P]) => { const m = coat(P, { warp: round, frost: ICE[k] ? 0.15 : 0.55, grain: 2.4, bounce: ICE[k] ? 0.45 : 0.25, rub: ICE[k] ? 0.35 : 0.9, /* One that sweeps past the lens is let through it, grain by grain. */ mask: () => tsl.length(tsl.cameraPosition.sub(tsl.positionWorld)).sub(2.5).div(3.5).greaterThan(tsl.fract(tsl.dot(tsl.screenCoordinate.xy, tsl.vec2(0.06711056, 0.00583715)).fract().mul(52.9829189))) }); m.side = DoubleSide; return [k, calm(m)] as const; }));
     for (const w of list) { const o = mesh(all.get(w.kind)!.geometry, skins.get(w.kind)!, `land${w.id}`, true); o.visible = false; this.each.push(o); this.root.add(o); }
   }
   /** `come`: how far the ball has come together, 0 to 1. `gone`: seconds since it burst, or -1. */

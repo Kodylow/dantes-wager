@@ -31,4 +31,6 @@ export function gather(device: GPUDevice) {
   const make = device.createBuffer.bind(device); device.createBuffer = d => { const b = make(d), end = b.destroy.bind(b); b.destroy = () => { if (letters.some(l => l[0] === b)) post(); return end(); }; return b; };
   return { post, get waiting() { return letters.length; } };
 }
-export function mail(r: WebGPURenderer) { thrift(r); const d = (r.backend as unknown as { device?: GPUDevice | null }).device; if (d?.queue) gather(d); }
+export function mail(r: WebGPURenderer) { thrift(r); const d = (r.backend as unknown as { device?: GPUDevice | null }).device; if (!d?.queue) return; gather(d);
+  // Lost for good: out of memory, a picture that took too long, or a fault in the driver. Everything asked of it afterwards fails with words that say nothing of why.
+  void d.lost.then(i => { if (i.reason !== 'destroyed') console.error(`the graphics card was lost after ${r.info.frame} pictures: ${i.reason} ${i.message}; ${r.info.memory.geometries} shapes, ${r.info.memory.textures} pictures held`); }); }

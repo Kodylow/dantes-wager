@@ -9,6 +9,7 @@ import { fetchCacus } from '../guardians/cacus/bones.ts';
 import { fetchPieces } from '../props/pieces.ts';
 import { loadScans } from '../skins/scans.ts';
 import { loadMud } from '../elements/mud.ts';
+import { Flesh } from './flesh.ts';
 import { Springs } from './springs.ts';
 import { setChain } from '../arsenal/led.ts';
 import { open as openBook, Search, type Pages } from '../body/moves.ts';
@@ -16,7 +17,7 @@ import { open as openBook, Search, type Pages } from '../body/moves.ts';
 /** Everything under public/assets, loaded before a level starts and handed out at once after that. How it is made: tools/assets/README.md. */
 export type BodyId = 'hero' | 'umbra' | 'umbra-skull' | 'umbra-hood' | 'brute';
 /** Bodies that are not fighters. They load only for the levels in CAST that have them. */
-export type CreatureId = 'minotaur-grown' | 'minotaur-cow' | 'minotaur-horn' | 'shade' | 'shade-far' | 'centaur' | 'fiend' | 'fiend-far' | 'minotaur' | 'scourger' | 'leopard' | 'lion' | 'wolf' | 'wings' | 'cherub' | 'cherub-faces' | 'hound' | 'virgil' | 'homer' | 'horace' | 'ovid' | 'lucan' | 'throng' | 'charon' | 'farinata' | 'ciacco' | 'phlegyas' | 'lovers' | 'cavalcante' | 'bertran' | 'bertran-head' | 'horned' | 'boar' | 'dog' | 'archer' | 'shade-mid' | 'shade-dot' | 'robed' | 'penitent' | 'burnt' | 'carried' | 'clasped-a' | 'clasped-b' | 'hurler';
+export type CreatureId = 'minotaur-grown' | 'minotaur-cow' | 'minotaur-horn' | 'shade' | 'shade-far' | 'centaur' | 'fiend' | 'fiend-far' | 'minotaur' | 'scourger' | 'leopard' | 'lion' | 'wolf' | 'wings' | 'cherub' | 'cherub-faces' | 'hound' | 'virgil' | 'homer' | 'horace' | 'ovid' | 'lucan' | 'throng' | 'charon' | 'farinata' | 'ciacco' | 'phlegyas' | 'lovers' | 'cavalcante' | 'bertran' | 'bertran-head' | 'horned' | 'boar' | 'dog' | 'archer' | 'shade-mid' | 'shade-dot' | 'robed' | 'penitent' | 'burnt' | 'carried' | 'clasped-a' | 'clasped-b' | 'hurler' | 'harpy';
 /** The Malebranche, grown for us (tools/assets/grown.py). Where a level brings them, they stand in for its armoured dead. */
 export const DEVILS = ['horned', 'boar', 'dog', 'burnt'] as const satisfies readonly CreatureId[];
 /** Foes in the ditches who are sinners and not their keepers, by the start of their names: Vanni Fucci, the thieves, those cut in two, the falsifiers. They stay men. */
@@ -24,7 +25,7 @@ export const SINNERS = /^(fucci|thief|half|false)\d/;
 /** Which creatures each level brings, and so which files its loading screen waits for. Add yours. */
 export const CAST: Record<string, CreatureId[]> = {
   heresy: ['farinata', 'cavalcante'],
-  violence: ['shade', 'shade-far', 'shade-mid', 'shade-dot', 'centaur', 'fiend', 'fiend-far'],
+  violence: ['harpy', 'wings', 'shade', 'shade-far', 'shade-mid', 'shade-dot', 'centaur', 'fiend', 'fiend-far'],
   slaughter: ['fiend', 'fiend-far', ...DEVILS],
   arena: [...DEVILS],
   wood: ['leopard', 'lion', 'wolf'],
@@ -40,7 +41,7 @@ export const CAST: Record<string, CreatureId[]> = {
 /** Virgil goes with him through all of Hell. */
 const GUIDED = new Set(['wood', 'gate', 'limbo', 'lust', 'gluttony', 'avarice', 'styx', 'dis', 'heresy', 'violence', 'malebolge', 'cocytus']);
 /** Whose clips a creature moves with, where it is not its own name. */
-const MOVES: Partial<Record<CreatureId, string | string[]>> = { shade: ['shade', 'damned'], 'shade-far': ['shade', 'damned'], 'shade-mid': ['shade', 'damned'], 'shade-dot': ['shade', 'damned'], fiend: 'umbra', 'fiend-far': 'umbra', horned: 'umbra', boar: 'umbra', dog: 'umbra', burnt: 'umbra', archer: 'umbra', carried: 'umbra', 'clasped-a': 'umbra', 'clasped-b': 'umbra', hurler: 'brute', scourger: 'umbra', 'minotaur-grown': 'minotaur', 'minotaur-cow': [], 'minotaur-horn': [], virgil: [], homer: [], horace: [], ovid: [], lucan: [], throng: [], charon: [], farinata: [], ciacco: [], phlegyas: [], lovers: [], cavalcante: [], bertran: [], 'bertran-head': [], wings: [], robed: [], penitent: ['damned'], 'cherub-faces': [], cherub: 'umbra' }, movesOf = (ids: CreatureId[]) => [...new Set(ids.flatMap(i => MOVES[i] ?? i))], armsOf = (ids: CreatureId[]) => [...ids.some(i => i.startsWith('fiend') || i === 'scourger' || (DEVILS as readonly string[]).includes(i)) ? ['cleaver'] : [], ...ids.includes('homer') ? ['arming'] : []];
+const MOVES: Partial<Record<CreatureId, string | string[]>> = { 'minotaur-grown': 'minotaur', 'minotaur-cow': [], 'minotaur-horn': [], shade: ['shade', 'damned'], 'shade-far': ['shade', 'damned'], 'shade-mid': ['shade', 'damned'], 'shade-dot': ['shade', 'damned'], fiend: 'umbra', 'fiend-far': 'umbra', horned: 'umbra', boar: 'umbra', dog: 'umbra', burnt: 'umbra', archer: 'umbra', carried: 'umbra', 'clasped-a': 'umbra', 'clasped-b': 'umbra', hurler: 'brute', harpy: 'umbra', scourger: 'umbra', virgil: [], homer: [], horace: [], ovid: [], lucan: [], throng: [], charon: [], farinata: [], ciacco: [], phlegyas: [], lovers: [], cavalcante: [], bertran: [], 'bertran-head': [], wings: [], robed: [], penitent: ['damned'], 'cherub-faces': [], cherub: 'umbra' }, movesOf = (ids: CreatureId[]) => [...new Set(ids.flatMap(i => MOVES[i] ?? i))], armsOf = (ids: CreatureId[]) => [...ids.some(i => i.startsWith('fiend') || i === 'scourger' || (DEVILS as readonly string[]).includes(i)) ? ['cleaver'] : [], ...ids.includes('homer') ? ['arming'] : []];
 /** The damned are not all one man. */
 export const UMBRAS: BodyId[] = ['umbra', 'umbra-skull', 'umbra-hood'];
 /** Dante's suits of armour. Each is one body on the same bones, so every move, weapon and scene fits all of them, and only the one he wears is fetched. `hawk` is Dante the Warrior, whose face Kody chose; `pilgrim` is the first body, in a red robe. */
@@ -48,7 +49,12 @@ export const SUITS = ['hawk', 'pilgrim'] as const; export type SuitId = typeof S
 let suit: SuitId = SUITS.find(s => typeof location !== 'undefined' && new URLSearchParams(location.search).get('suit') === s) ?? 'hawk';
 /** What Dante wears. */ export const wearing = () => suit;
 /** Puts a suit on him. Bodies already standing keep what they had: call it before a level is built, or build him anew when it resolves. */
-export async function wear(id: SuitId): Promise<void> { suit = id; fitted.forEach((_, k) => { if (k.startsWith('hero|')) fitted.delete(k); }); await once(fileOf('hero'), () => load(fileOf('hero'))); }
+export async function wear(id: SuitId): Promise<void> { suit = id; fitted.forEach((_, k) => { if (k.startsWith('hero|')) fitted.delete(k); }); await Promise.all([once(fileOf('hero'), () => load(fileOf('hero'))), ...faces('hero')]); }
+/** Bodies and suits whose head is a face that lives (render/face). `still`: the squares of the body's own picture (u and v from, u and v to) that hold the head and eyes it was built with; what lies in them is left out. One more speaking figure is one more line here. */
+const FACES: Partial<Record<string, { file: string; still: readonly (readonly [number, number, number, number])[] }>> = { hawk: { file: 'face/hawk.glb', still: [[0, 0.5, 0.5, 1.001], [0.7502, 0.5002, 1.001, 0.7498]] } };
+/** The face for a body, if it has one and it is loaded: hang it on with `Face`. */
+export const faceOf = (id: BodyId | CreatureId) => { const f = FACES[id === 'hero' ? suit : id], scene = f && got.get(f.file)?.scene; return scene ? { scene, still: f.still } : null; };
+const faces = (id: string) => { const f = FACES[id === 'hero' ? suit : id]; return f ? [once(f.file, () => load(f.file))] : []; };
 const fileOf = (id: string) => `body/${id === 'hero' ? ((suit as string) === 'pilgrim' ? 'hero' : suit) : id === 'robed' ? 'hero' : id}.glb`;
 export type WeaponId = 'sword' | 'arming' | 'corpse-sword' | 'axe' | 'cleaver';
 /** Seconds in the clip. `root` is the body's path over the ground, x and z, 30 a second. `plant`: when each foot is down. */
@@ -65,7 +71,7 @@ export interface Rig {
 }
 const at = (p: string) => new URL(`assets/${p}`, new URL(import.meta.env.BASE_URL, document.baseURI)).href;
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), got = new Map<string, { scene: Group; animations: AnimationClip[] }>(), clips = new Map<string, AnimationClip>(), marks = new Map<string, Marks>(), fitted = new Map<string, AnimationClip>();
-const BODIES: Record<BodyId, WeaponId> = { hero: 'sword', umbra: 'corpse-sword', 'umbra-skull': 'corpse-sword', 'umbra-hood': 'corpse-sword', brute: 'axe' }, SETS = ['hero', 'combo', 'sword', 'chain', 'umbra', 'brute', 'finish'];
+const BODIES: Record<BodyId, WeaponId> = { hero: 'sword', umbra: 'corpse-sword', 'umbra-skull': 'corpse-sword', 'umbra-hood': 'corpse-sword', brute: 'axe' }, SETS = ['hero', 'combo', 'sword', 'learnt', 'chain', 'umbra', 'brute', 'finish'];
 
 const load = async (p: string) => { const g = await loader.loadAsync(at(p)); g.scene.traverse(o => { if (o.name.startsWith('stub')) o.visible = false; if (o instanceof Mesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } }); got.set(p, { scene: g.scene as Group, animations: g.animations }); };
 /** Runs behind the loading screen, so that whatever builds a level can ask for what it needs without waiting. Safe to call again: it only waits.
@@ -83,7 +89,7 @@ const under = new Map<string, Promise<void>>();
 /** One file, fetched once however many ask. */
 const once = (p: string, how: () => Promise<unknown>): Promise<void> => { let w = under.get(p); if (!w) under.set(p, w = how().then(() => {}, e => { console.warn('asset', p, e); })); return w; };
 async function clipSet(s: string): Promise<void> { const [, m] = await Promise.all([load(`anim/${s}.glb`), fetch(at(`anim/${s}.json`)).then(r => r.json() as Promise<Record<string, Marks>>)]); for (const c of got.get(`anim/${s}.glb`)!.animations) clips.set(c.name, c); for (const [k, v] of Object.entries(m)) marks.set(k, v); }
-const work = (ids: string[], weapons: string[], sets: string[]) => [...ids.map(b => once(fileOf(b), () => load(fileOf(b)))), ...weapons.map(w => once(`weapon/${w}.glb`, () => load(`weapon/${w}.glb`))), ...sets.map(x => once(`anim/${x}`, () => clipSet(x))), ...(sets.includes('hero') ? [once('anim/move', fetchMoves)] : []), ...(sets.includes('chain') ? [once('anim/chain.bin', fetchChain)] : [])];
+const work = (ids: string[], weapons: string[], sets: string[]) => [...ids.map(b => once(fileOf(b), () => load(fileOf(b)))), ...ids.flatMap(faces), ...weapons.map(w => once(`weapon/${w}.glb`, () => load(`weapon/${w}.glb`))), ...sets.map(x => once(`anim/${x}`, () => clipSet(x))), ...(sets.includes('hero') ? [once('anim/move', fetchMoves)] : []), ...(sets.includes('chain') ? [once('anim/chain.bin', fetchChain)] : [])];
 /** Fetches creatures and their clips outside a level's loading screen: for a test page, or a scene that comes late. */
 export const bring = async (ids: CreatureId[]): Promise<void> => { await Promise.all(work(ids, armsOf(ids), movesOf(ids))); };
 async function bodies(level: Level | undefined, progress: (share: number) => void): Promise<void> {
@@ -98,12 +104,12 @@ export function part(id: CreatureId): Group { const src = got.get(fileOf(id)); i
 export function makeRig(id: BodyId | CreatureId): Rig {
   const src = got.get(fileOf(id)); if (!src) throw new Error(`body ${id} is not loaded: await prepare() first`);
   const root = new Group(); root.name = `body-${id}`; root.add(clone(src.scene)); const bones = new Map<string, Object3D>(); root.traverse(o => { if (o.name) bones.set(o.name, o); });
-  const bone = (n: string) => bones.get(n) ?? (() => { throw new Error(`no bone ${n}`); })(), hip = bone('Hips').position.y, held: Partial<Record<string, Object3D>> = {}, springs = new Springs(root);
+  const bone = (n: string) => bones.get(n) ?? (() => { throw new Error(`no bone ${n}`); })(), hip = bone('Hips').position.y, held: Partial<Record<string, Object3D>> = {}, springs = new Springs(root), flesh = new Flesh(root);
   return {
     root, bone,
     hold(side, w) { held[side]?.removeFromParent(); delete held[side]; if (!w) return null; const s = got.get(`weapon/${w}.glb`); if (!s) throw new Error(`weapon ${w} is not loaded`); const o = s.scene.clone(); if (w === 'cleaver' && side === 'Left') o.rotation.z = Math.PI; bone(`${side}Grip`).add(o); return held[side] = o; },
     clip(c) { const key = `${id}|${c}`, had = fitted.get(key); if (had) return had; const raw = clips.get(c); if (!raw) throw new Error(`no clip ${c}`); const f = raw.clone(); f.tracks = f.tracks.map(t => t.name === 'Hips.position' ? new VectorKeyframeTrack(t.name, t.times as never, Array.from(t.values, v => v * hip) as never) : t); fitted.set(key, f); return f; },
-    update: (dt, wind, floor) => springs.update(dt, wind, floor), reset: () => springs.reset(),
+    update: (dt, wind, floor) => { flesh.update(); springs.update(dt, wind, floor); }, reset: () => springs.reset(),
   };
 }
 CAST['arena-asterion'] = ['minotaur-grown', 'minotaur-cow', 'minotaur-horn', 'shade-far'];

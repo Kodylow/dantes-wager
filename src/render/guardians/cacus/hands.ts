@@ -5,7 +5,7 @@ import type { Sim } from '../../../sim/sim.ts';
 import type { V3 } from '../../../sim/types.ts';
 import { SADDLE } from '../../body/ridecuts.ts';
 import type { CacusBody } from './body.ts';
-import { HOLE, TAKEN } from './body.ts';
+import { HOLE, OUT, TAKEN } from './body.ts';
 import { MID, sm, V } from './bones.ts';
 import { cacusCuts, HOME, TURN } from './cuts.ts';
 
@@ -15,7 +15,7 @@ type Spot = [on: string, p: Vector3, beast?: true];
 const S = (on: string, x: number, y: number, z: number, beast?: true): Spot => [on, V(x + (beast ? 0 : MID), y, z), beast];
 const DOCK = { l: S('Tail0', 0.1, 4.12, -2.42), r: S('Tail0', -0.1, 3.72, -2.62) }, ROOTS = { l: S('Barrel', 0.24, 5.12, -1.6), r: S('Barrel', -0.24, 5.12, -1.62) }, MANE = { l: S('Barrel', 0.3, 5.16, -0.3), r: S('Barrel', -0.3, 5.16, -0.62) }, HORN = { l: S('Skull', 0.31, 1.62, 1.82, true), r: S('Skull', -0.37, 1.62, 1.82, true) };
 /** Metres that he is drawn from the seat the rules give him: to his right, up, back. */
-const OFF: Record<string, [number, number, number]> = { 'back-catch': [0, -1.75, 0.5], 'back-horns': [0, 1.15, -0.32], 'back-snakes': [0, 1.15, -0.32], 'back-ahead': [0, 1.15, -0.3], 'back-him': [0, 1.15, -0.3], 'end-reach': [0, 0.35, 0], 'end-sword': [0.1, 0.5, -0.05], 'end-drive': [0.05, 0.95, -0.35], 'end-falter': [0.1, 0.95, -0.3] };
+const OFF: Record<string, [number, number, number]> = { 'back-catch': [0, -1.75, 0.5], 'back-horns': [0, 1.2, 0], 'back-snakes': [0, 1.2, 0.05], 'back-ahead': [0, 1.2, 0.05], 'back-him': [0, 1.2, 0], 'end-reach': [0, 0.35, 0], 'end-sword': [0.1, 0.5, -0.05], 'end-drive': [0.05, 0.95, -0.35], 'end-falter': [0.1, 0.95, -0.3] };
 
 /** What Dante's hands are on while Cacus has him, or he Cacus: tail, serpents, horns, his own sword in another's fist, and an old club. His body asks before it takes a pose, so that all this is said of this tick and not the last. */
 export class Hands {
@@ -26,12 +26,13 @@ export class Hands {
   private out(p: Vector3): Vector3 { const g = this.g, y = g.yaw + Math.PI, c = Math.cos(y), s = Math.sin(y), w = g.world({ x: g.p.x + p.x * c + p.z * s, y: g.p.y + p.y, z: g.p.z - p.x * s + p.z * c }), P = this.sim!.player.p; return p.set(w.x + this.at.x - P.x, w.y + this.at.y - P.y, w.z + this.at.z - P.z); }
   private spot([on, p, beast]: Spot, out: Vector3) { return (beast ? this.body.beast : this.body.F).on(on, p, out); }
   /** Kept in his own frame: a fist that changes hold crosses from one to the other, and does not lag behind a horse at a gallop. */
-  private take(h: 'L' | 'R', to: Spot | Vector3 | null, k: number, dt: number) { const H = this[h], t = to ? to instanceof Vector3 ? to : this.spot(to, this.c) : null; if (t) { if (H.k < 0.02) H.at.copy(t); else H.at.lerp(t, 1 - Math.exp(-dt * 24)); } const want = t ? k : 0; H.k += cl(want - H.k, -dt / 0.09, dt / 0.09); }
+  private take(h: 'L' | 'R', to: Spot | Vector3 | null, k: number, dt: number) { const H = this[h], t = to ? to instanceof Vector3 ? to : this.spot(to, this.c) : null; if (t) { if (H.k < 0.02) H.at.copy(t); else H.at.lerp(t, 1 - Math.exp(-dt * (this.fast ? 110 : 24))); } const want = t ? k : 0; H.k += cl(want - H.k, -dt / 0.09, dt / 0.09); }
   private sit(sim: Sim, dt: number) {
-    const g = this.g, R = g.ride, c = g.carry, Z = SADDLE, G = Z.grab, A = Z.aside, id = c?.id ?? '', go = !!c && !c.waits, t = go ? c!.t : 0, stuck = this.body.stuck, W = this.steel; Z.now = c; Z.step = R?.step ?? 0; Z.n = 0; TURN.n = id === 'end-blow' && go && c!.t >= 0.2 ? Math.max(0, g.count - 1) : g.count; Z.of = 1; Z.duck = id === 'back-duck' && go ? c!.t : -1; Z.slope = id.startsWith('tip-') ? -0.45 * g.tip : 0; Z.horn = !!g.club?.held; Z.free = false; Z.ground = null; Z.rim += ((R?.id === 'back' || R?.id === 'end' && R.step < 5 ? 0.9 : R?.id === 'theft' ? 0.5 : 0) - Z.rim) * (1 - Math.exp(-Math.max(0, dt) * 5));
+    const g = this.g, R = g.ride, c = g.carry, Z = SADDLE, G = Z.grab, A = Z.aside, id = c?.id ?? '', go = !!c && !c.waits, t = go ? c!.t : 0, stuck = this.body.stuck, W = this.steel; Z.now = c; Z.step = R?.step ?? 0; Z.n = 0; TURN.n = id === 'end-blow' && go && c!.t >= 0.2 ? Math.max(0, g.count - 1) : g.count; Z.of = 1; Z.duck = id === 'back-duck' && go ? c!.t : -1; Z.slope = id.startsWith('tip-') ? -0.45 * g.tip : 0; Z.horn = !!g.club?.held; Z.free = false; Z.ground = null; Z.rim += ((R?.id === 'back' || R?.id === 'end' && R.step < 5 ? 0.38 : R?.id === 'theft' ? 0.3 : 0) - Z.rim) * (1 - Math.exp(-Math.max(0, dt) * 5));
     /* It is out of his hands from the moment he lets go till he has it again, and from when it is in him. */ Z.bare = g.phase !== 'won' && (id === 'end-sword' ? t < HOME['end-sword'] : id === 'end-drive' ? t >= HOME['end-drive'] : id === 'theft-let' ? t > 0.1 : id === 'after-gone' ? t < TAKEN : R?.id === 'after' || g.bare || g.lodged); if (g.phase === 'won' || g.phase === 'sleep') Z.bare = false;
     if (dt <= 0) return; const e = 1 - Math.exp(-dt * (id === 'back-horns' ? 9 : 11)); if (!c) { A.x = A.z = 0; A.y = 0; this.L.k = this.R.k = W.k = G.l = G.r = Z.steel.k = 0; this.had = false; return; } if (!this.had) { this.had = true; }
-    { const o = OFF[id], u = id === 'back-catch' ? sm((t - 0.1) / 0.3) : id === 'back-horns' ? go ? sm((t - 0.1) / 0.35) : 0 : id === 'end-drive' ? 1 : 1, x = o ? o[0] * u : 0, y = o ? o[1] * u : 0, z = o ? o[2] * u : 0; let k = e; if (id === 'back-haul') k = go ? 1 - Math.exp(-dt * 6) : 0; const tx = id === 'back-haul' && !go ? A.x : x, ty = id === 'back-haul' && !go ? A.y ?? 0 : y, tz = id === 'back-haul' && !go ? A.z : z; A.x += (tx - A.x) * k; A.y = (A.y ?? 0) + (ty - (A.y ?? 0)) * k; A.z += (tz - A.z) * k; }
+    /* He goes where the hilt goes: thrown about at the end of it, and not beside it. */ const pinned = this.fast = id === 'end-drive' && t >= HOME['end-drive'] - 0.03 || id === 'end-falter'; this.ahead(dt); if (pinned) { const w = this.out(this.hole(0, this.a)), dx = w.x - this.at.x, dz = w.z - this.at.z, cs = Math.cos(this.yaw), sn = Math.sin(this.yaw), k = 1 - Math.exp(-dt * 90); A.x += (cl(dx * cs - dz * sn - 0.03, -1.2, 1.2) - A.x) * k; A.y = (A.y ?? 0) + (cl(w.y - this.at.y - 1.14, 0, 1.5) - (A.y ?? 0)) * k; A.z += (cl(dx * sn + dz * cs + 0.58, -1.5, 1.5) - A.z) * k; }
+    else { const o = OFF[id], u = id === 'back-catch' ? sm((t - 0.1) / 0.3) : id === 'back-horns' ? go ? sm((t - 0.1) / 0.35) : 0 : id === 'end-drive' ? 1 : 1, x = o ? o[0] * u : 0, y = o ? o[1] * u : 0, z = o ? o[2] * u : 0; let k = e; if (id === 'back-haul') k = go ? 1 - Math.exp(-dt * 6) : 0; const tx = id === 'back-haul' && !go ? A.x : x, ty = id === 'back-haul' && !go ? A.y ?? 0 : y, tz = id === 'back-haul' && !go ? A.z : z; A.x += (tx - A.x) * k; A.y = (A.y ?? 0) + (ty - (A.y ?? 0)) * k; A.z += (tz - A.z) * k; }
     let l: Spot | Vector3 | null = null, r: Spot | Vector3 | null = null, kl = 1, kr = 1, reach = 0.35, tip: Vector3 | null = null;
     // --- the sword in his flank, and Dante on the end of it ---
     if (id === 'coil' || R?.id === 'theft' && (R.step < 3 || id === 'theft-let' && (!go || t < 0.1))) {
@@ -58,7 +59,9 @@ export class Hands {
   /** How far forward on the horse he stands. */ private mineZ(sim: Sim) { const g = this.g, m = g.mine(sim.player.p), y = g.yaw + Math.PI, dx = m.x - g.p.x, dz = m.z - g.p.z; return dx * Math.sin(y) + dz * Math.cos(y); }
   /** From the fight's frame to his own. */ private inward(w: Vector3) { const g = this.g, y = g.yaw + Math.PI, c = Math.cos(y), s = Math.sin(y), dx = w.x - g.p.x, dz = w.z - g.p.z; return w.set(dx * c - dz * s, w.y - g.p.y, dx * s + dz * c); }
   /** On the hilt where he holds it, or on the wrist behind it. */ private wrist(along: number, out: Vector3) { const m = this.body.marks; return this.inward(out.copy(m.grip).addScaledVector(m.way, along)); }
-  /** On his own sword where it will stand in the neck, so far along it. */ private hole(along: number, out: Vector3) { return this.body.F.on('Yoke', this.c.copy(HOLE.hilt).addScaledVector(this.b.copy(HOLE.way).normalize(), along), out); }
+  /** On his own sword where it will stand in the neck, so far along it. */ private hole(along: number, out: Vector3) { return this.body.F.on('Yoke', this.c.copy(HOLE.hilt).addScaledVector(this.b.copy(HOLE.way).normalize(), along - OUT(this.g)), out).add(this.lead); }
+  /** Dante is posed before the beast is, in every frame: so that the hilt is in his hands and not where it was, he reaches for where it will be. */ private fast = false; private lead = V(); private lastHole = V();
+  private ahead(dt: number) { const n = this.lead.set(0, 0, 0) && this.hole(0, V()), v = n.clone().sub(this.lastHole); this.lastHole.copy(n); if (dt > 0 && v.length() < 0.6) this.lead.copy(v).clampLength(0, 0.28); }
 
   event(e: GuardianEvent) { if (e.what === 'dropped') this.drops(); }
   private drops() { const m = this.mace; this.fell = { p: m.position.clone(), v: V(0, -0.4, 0), q: m.quaternion.clone(), w: 1.5, done: false }; }

@@ -19,7 +19,7 @@ Each takes `lust,dis` or `all`. In parallel, give each its own `--out` (and `--p
 | masher | the route, with random buttons |
 
 **Broken** fails the checks: an expert run that does not finish, a crash, a bad number, a player inside stone or falling for ten seconds, a run that does not repeat exactly, an error in the browser, an exit to a level that does not exist or that fires long before the route ends, a cutscene that is missing, empty or written twice, a checkpoint the expert cannot play on from after dying there, or fewer runs than it takes to prove a level.
-**To look at** never fails: other players giving up, places where a fifth of all runs (or a third of one kind, except the masher) die or lose five seconds, triggers and enemies nobody meets, views over 300 draw calls or 1.2M triangles, blank pictures, points the camera could not reach.
+**To look at** never fails: other players giving up, places where a fifth of all runs (or a third of one kind, except the masher) die or lose five seconds, triggers and enemies nobody meets, views over 450 draw calls or 4M triangles, blank pictures, points the camera could not reach.
 
 A problem found by a bot carries a command that replays that exact run with a timeline. A level with under five route points is shown as not built. Coordinates are where the player last stood, not where they landed.
 
@@ -34,3 +34,6 @@ A run is "lost" after five minutes outside a fight without a new route point or 
 Pictures are drawn in software, seconds a frame on GitHub, so after `--minutes 25` the remaining cutscene shots are skipped and the report says which. Draw calls are always counted.
 
 Limits: a level the bot cannot see how to play looks broken; frame rate is not measured, because the browser here draws in software; nothing can say it is fun.
+
+## Can every scene be passed over?
+`node tools/lab/skips.mjs [level...]` plays every scene of a level in a real browser and moves it on by key, click, tap and controller: each line at a press, and the whole scene at once. It fails when a prompt is not on the screen or a scene does not give way. Run it after changing `src/ui/input.ts`, the director or a scene. About a minute for five scenes.

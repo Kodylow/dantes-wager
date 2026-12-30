@@ -37,21 +37,21 @@ def face(eyes, y, z, nose, brow, up, low, side, ears, back):
     return M
 HEAD = dict(tris=90000, grain=800, inside=[(0, 10, 0), (0, 0, -3), (0, -24, 0)], lid=lambda p: (p[:, 1] < -28.5) | (p[:, 2] < -9), keep=lambda p: (p[:, 2] > -7) & (p[:, 1] > -36))
 TRUNK = dict(tall=np.array((160, 160, 125), np.float32), at=(0, 14.4, 37), tris=80000, cell=.0026, inside=[(0, 20, 0), (0, 40, 0), (-50, 34, 0), (50, 34, 0)], lid=lambda p: p[:, 1] < -5, keep=lambda p: (p[:, 1] > -3.5) & ((p[:, 1] > 15) | (np.abs(p[:, 0]) < 41)))   # to where the ice has him; his arms are others
-def bald(p, a):
-    """There is a pale bare place high on the leg that was not asked for: it takes the colour of the hair round it."""
-    spot = (a[:, :3].mean(1) > .3) & (p[:, 1] < 15); a = a.copy(); a[spot, :3] = a[~spot & (p[:, 1] < 15), :3].mean(0); return a
-LEG = dict(turn=((0, 0, 1), (0, -1, 0), (1, 0, 0)), tall=148, at=(0, -26, 0), tris=60000, grain=700, inside=[(0, 0, 0), (0, -60, 0), (0, 20, 0)], dye=bald, keep=lambda p: ~((p[:, 1] > 26) & (p[:, 2] > 17)))   # two legs grown as one, a foot to each side: as one leg with one foot, stood on its head (34.90)
-WHO = {'leg': LEG, 'trunk': TRUNK, 'face-red': HEAD | dict(marks=face((-.103, .087), .166, .24, (.076, .354), (.21, .298), (.004, .285), (-.1, .295), (-.083, .076, -.045, .227), (.262, .13, -.07), -.28)), 'face-pale': HEAD | dict(marks=face((-.103, .076), .209, .236, (.12, .354), (.29, .285), (.027, .276), (-.141, .287), (-.076, .079, -.055, .22), (.265, .11, -.07), -.345)), 'face-black': HEAD | dict(marks=face((-.103, .085), .172, .289, (.1, .398), (.24, .329), (.002, .36), (-.132, .345), (-.079, .057, -.06, .29), (.275, .1, -.06), -.37)), 'try': dict(tall=2.1, tris=30000), 'hand': HAND, 'hand-bare': HAND | dict(tris=45000)}   # `marks`: name -> (place on the raw figure, place in the fight); `tris`; `keep(points)`: which of the finished points stay
+LEG = dict(tall=148, at=(0, 0, 0), tris=170000, grain=1000, cell=.0035, inside=[(x, y, 0) for x in (-9, 9) for y in (34, 46, 10, -10, -30, -50)] + [(0, -30, 0), (0, -50, 0)], lid=lambda p: p[:, 1] < -62)   # both of them, up out of the rock to the knee and the soles (34.90)
+WHO = {'legs': LEG, 'trunk': TRUNK, 'face-red': HEAD | dict(marks=face((-.103, .087), .166, .24, (.076, .354), (.21, .298), (.004, .285), (-.1, .295), (-.083, .076, -.045, .227), (.262, .13, -.07), -.28)), 'face-pale': HEAD | dict(marks=face((-.103, .076), .209, .236, (.12, .354), (.29, .285), (.027, .276), (-.141, .287), (-.076, .079, -.055, .22), (.265, .11, -.07), -.345)), 'face-black': HEAD | dict(marks=face((-.103, .085), .172, .289, (.1, .398), (.24, .329), (.002, .36), (-.132, .345), (-.079, .057, -.06, .29), (.275, .1, -.06), -.37)), 'try': dict(tall=2.1, tris=30000), 'hand': HAND, 'hand-bare': HAND | dict(tris=45000)}   # `marks`: name -> (place on the raw figure, place in the fight); `tris`; `keep(points)`: which of the finished points stay
 # The three in his mouths (34.61-67), in the measures of body-mouth.ts: the origin where the lip bears him, +Z out of the mouth. Judas has his head inside and his back up; the others hang by the feet.
 MAN = dict(tris=15000, grain=560, light=1)
 WHO |= {'man-red': MAN | dict(turn=((-1, 0, 0), (0, 0, -1), (0, -1, 0)), tall=1.95, at=(0, .12, -.02)), 'man-pale': MAN | dict(turn=((-1, 0, 0), (0, -1, 0), (0, 0, 1)), tall=1.95, at=(0, -.5, .22)), 'man-black': MAN | dict(turn=((0, .35, -.937), (0, -.937, -.35), (-1, 0, 0)), tall=1.95, at=(-.1, -.48, .4))}
 def fitted(wide, high, long, sink=.25, along=0):
     """A piece of land to the size the rules have it: so wide, so high over the ice and so long, its foot `sink` metres under, moved on `along`."""
-    def put(v): lo, hi = v.min(0), v.max(0); return ((v - lo) / (hi - lo) * (wide, high + sink, long) - (wide / 2, sink, long / 2 - along)).astype(np.float32)
+    def put(v):
+        # Its longest way over the ground is laid along z first: few of them were grown square to the picture.
+        if long > wide * 1.6: c = v[:, [0, 2]] - v[:, [0, 2]].mean(0); w = np.linalg.eigh(c.T @ c)[1][:, 1]; w = w * (1 if w[1] > 0 else -1); v = np.stack([v[:, 0] * w[1] - v[:, 2] * w[0], v[:, 1], v[:, 0] * w[0] + v[:, 2] * w[1]], 1)
+        lo, hi = v.min(0), v.max(0); return ((v - lo) / (hi - lo) * (wide, high + sink, long) - (wide / 2, sink, long / 2 - along)).astype(np.float32)
     return put
 # The land that fled him, caught on the little ball (34.121-126), in the measures of src/sim/guardians/emperor/land.ts. After a bake: node tools/assets/ground.mjs.
-LAND = dict(tall=1, tris=14000, grain=800); ASIDE = ((0, 0, -1), (0, 1, 0), (1, 0, 0)); FROM_ABOVE = ((1, 0, 0), (0, 0, 1), (0, -1, 0))   # its length laid along z; grown from a picture taken from overhead
-WHO |= {'land-back': LAND | dict(turn=ASIDE, mend=fitted(5.2, 1.25, 11.6)), 'land-whirl': LAND | dict(turn=FROM_ABOVE, mend=fitted(9.6, 3.1, 9.6)), 'land-wave': LAND | dict(mend=fitted(10.6, 3.1, 8.4)), 'land-arch': LAND | dict(turn=ASIDE, mend=fitted(4.4, 4.3, 14)), 'land-tor': LAND | dict(turn=FROM_ABOVE, mend=fitted(7, 3, 11.2, along=2.2)), 'land-stack': LAND | dict(mend=fitted(3, 5.6, 3))}
+LAND = dict(tall=1, tris=14000, grain=600, cell=.0055); ASIDE = ((0, 0, -1), (0, 1, 0), (1, 0, 0))   # its length laid along z
+WHO |= {'land-back': LAND | dict(turn=ASIDE, mend=fitted(5.2, 1.25, 11.6)), 'land-whirl': LAND | dict(mend=fitted(9.6, 3.1, 9.6)), 'land-wave': LAND | dict(mend=fitted(10.6, 3.1, 8.4)), 'land-arch': LAND | dict(turn=ASIDE, mend=fitted(4.4, 5, 15)), 'land-tor': LAND | dict(mend=fitted(7, 3, 11.1, along=2.2)), 'land-stack': LAND | dict(mend=fitted(3, 5.6, 3))}
 LONG = 2.1   # grown.py's own tools think in men: whatever comes in is this long while they have it
 
 def read(path, turn=np.eye(3), n=1000):

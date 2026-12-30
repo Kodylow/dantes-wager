@@ -58,7 +58,7 @@ export function elbowOf(f: Frame, h: Hand): V3 {
 export const box = (id: string, c: V3, hx: number, hy: number, hz: number, yaw = 0, climb = false): Solid => ({ id, c: { ...c }, h: v(hx, hy, hz), yaw, climb, skin: 'none', hidden: true });
 
 /** One of his shafts, fallen back "filled with blood". */
-export interface Shaft { p: V3; /** Seconds since he let go. */ t: number; /** When it lands. */ land: number; lean: number; yaw: number; down: boolean; blood: number }
+export interface Shaft { /** Its own number, for as long as it stands. */ n: number; p: V3; /** Seconds since he let go. */ t: number; /** When it lands. */ land: number; lean: number; yaw: number; down: boolean; blood: number }
 /** A run of steps in which Dante is on the giant's body and the player answers each with a button. The picture plays `id` at `t`. */
 export type RideId = 'flay' | 'pierce' | 'pendent' | 'strap' | 'ruin';
 

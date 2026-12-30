@@ -4,6 +4,7 @@ import { loadScans, readScan } from '../../skins/scans.ts';
 import { h11, Mason, T, turn, wob, type Q } from '../nimrod/place-stuff.ts';
 import { mx_noise_float } from '../../noise.ts';
 import { frescoes } from './place-fresco.ts';
+import { clear, thin } from './thin.ts';
 export { h11, Mason, put, T, turn, wob, type Q } from '../nimrod/place-stuff.ts';
 const { abs, attribute, cross, dot, float, floor, Fn, fract, fwidth, max, min, mix, normalize, select, sin, smoothstep, texture, transformNormalToView, uniform, uniformArray, varyingProperty, vec2, vec3, vec4 } = T;
 
@@ -97,6 +98,6 @@ export function stone(move: () => Moved, o: Look): MeshStandardNodeMaterial {
   const flat = scan.g.mul(select(left.greaterThan(0.5).or(metal), float(0.25), select(crag, float(1.75), float(1.35)))).sub(way.mul(round).mul(1.05)).add(dU.mul(one.sub(0.5)).add(dV.mul(fract(one.mul(7.7)).sub(0.5))).mul(laid).mul(0.22)).add(vec3(grit, mx_noise_float(Ps.mul(3.9)), grit.negate()).mul(select(crag.or(rub), float(0.32), float(0.1)))).add(heap).add(vec3(speck, mx_noise_float(Ps.mul(11).add(5)), speck.negate()).mul(bite.mul(0.9).add(0.1))).add(dU.mul(barn).mul(select(is(RED).or(wood), float(0.35), float(0)))), bent = normalize(n.sub(flat.sub(n.mul(dot(flat, n))).mul(0.95))), N = normalize(out(bent)).toVar(), shut = ao.mul(0.8).add(0.2).mul(joint.mul(0.55).oneMinus());
   m.colorNode = c.mul(shut).mul(vL.w.mul(0.74).oneMinus()).mul(o.dim ?? 1); m.aoNode = ao; m.normalNode = transformNormalToView(N); m.metalnessNode = select(metal, float(0.75), float(0)); m.roughnessNode = pick([[metal, float(0.42).add(grit.mul(0.1))], [is(RED, BLACK), float(0.55)], [gyp, mix(float(0.62), scan.r, 0.4)]], mix(float(0.93), scan.r, 0.4)).sub(blood.mul(0.28)).clamp(0.2, 1);
   const li = floor(vL.x), beat = sin(now.mul(9.3).add(li.mul(2.1))).mul(0.06).add(sin(now.mul(23.7).add(li)).mul(0.04)).add(0.95); m.emissiveNode = c.mul(vec3(0.075, 0.145, 0.22)).mul(N.y.mul(0.4).add(0.6)).mul(shut).mul(ao).mul(o.dim ?? 1).add(c.mul(vec3(1, 0.5, 0.17)).mul(fract(vL.x)).mul(7.5).mul(flame.element(li.toInt())).mul(beat).mul(shut)); // first the cold of the evening sky in the shade, then the lamp
-  m.name = `asterion:${o.name}`; return m;
+  if (!o.court) thin(m, clear()); m.name = `asterion:${o.name}`; return m;
 }
 export { turn as rot };

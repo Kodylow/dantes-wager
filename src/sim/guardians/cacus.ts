@@ -105,7 +105,8 @@ export class Cacus extends Being<CacusSpec> {
   private rel(q: V3) { const f = fwd(this.yaw), x = q.x - this.p.x, z = q.z - this.p.z; return { z: x * f.x + z * f.z, x: x * -f.z + z * f.x }; }
 
   // --- a tick ----
-  tick(h: Host, inp: Input) {
+  /** Where he stood a tick ago: only for whoever draws him, and Dante on him, between two ticks. */ readonly past = { p: v(0, 0, -K.coming.from), yaw: Math.PI };
+  tick(h: Host, inp: Input) { this.past.p.x = this.p.x; this.past.p.y = this.p.y; this.past.p.z = this.p.z; this.past.yaw = this.yaw;
     this.pt += DT; h.rouse(); void inp; const P = this.mine(h.player.p); this.vel = v((P.x - this.was.x) / DT, 0, (P.z - this.was.z) / DT); if (Math.hypot(this.vel.x, this.vel.z) > 14) this.vel = v(); this.was = P; const yaw0 = this.yaw;
     if (this.phase === 'sleep') { this.go(h, 'road'); this.begin('come', { dur: 99 }); h.say('objective', SAID.name.text); h.cue('comes', this.world(this.p)); }
     if (!this.sat || h.player.state === 'dead') this.on0 = null; this.sat = false; if (h.player.state === 'dead') this.setting = null; if (this.setting) this.sets(h, this.setting);
