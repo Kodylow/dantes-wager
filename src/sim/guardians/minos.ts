@@ -113,7 +113,7 @@ export class Minos extends Being<MinosSpec> {
     if (this.phase === 'coils') { base = v(0, 15.6 + Math.sin(t * 1.2) * 0.4, 6); const q = Math.atan2(P.x - 0, P.z - 6); yaw = clamp(q, -1.2, 1.2) * 0.55; lean = 2; jaw = 0.5 + 0.3 * Math.sin(t * 3); }
     if (this.phase === 'duel') { /* He keeps his beard off the coil he fights on. */ base = v(Math.sin(t * 0.9) * 1.6, 15.6, -1); lean = 4 + (a?.kind === 'roar' && a.t > K.duel.roar ? 4 : 0); jaw = a?.kind === 'roar' ? (a.t < K.duel.roar ? 0.2 : 1.2) : 0.35; yaw *= 0.6; }
     if (this.ride) { const id = this.ride.id; if (id === 'seam') { base = v(0, 7, 6); lean = B === 'seam-roof' || B === 'seam-slit' ? -4 : 2; jaw = 1; look = v(P.x, Math.min(P.y, 40), P.z); } if (id === 'weigh') { base = v(0, 15.6, 5); lean = B === 'weigh-snuff' || B === 'weigh-loose' ? 7 : 3; jaw = B === 'weigh-snuff' ? 0.5 : 0.2; }
-      if (id === 'gorge') { const r = this.ruin; base = v(0, 15.6 - 5.5 * r * r, -1); lean = B === 'gorge-bite' ? 8 : B === 'gorge-ninth' ? -3 : 6; jaw = this.bitten > 0 ? 0.28 : 1.1; yaw = 0; } }
+      if (id === 'gorge') { const r = this.ruin; base = v(0, 15.6 - 5.5 * r * r + (B === 'gorge-bite' ? 2.4 : 0), -1); lean = B === 'gorge-bite' ? 3 : B === 'gorge-ninth' ? -3 : 6; jaw = this.bitten > 0 ? 0.28 : 1.1; yaw = 0; } }
     // "And judges, and sends according as he girds him" (5.6). He is not killed, and he does not stop: the next one is already before him.
     if (this.phase === 'won') { base = v(0, 10.1, -1); lean = 4 + Math.sin(t * 0.7); jaw = t < 2.6 ? 0.28 : 0.15 + 0.1 * Math.sin(t * 2); yaw = 0.25 * Math.sin(t * 0.4); look = v(-9, 2, 40); }
     F.base.x += (base.x - F.base.x) * k(2.4); F.base.y += (base.y - F.base.y) * k(this.ruin > 0 ? 6 : 2.2); F.base.z += (base.z - F.base.z) * k(a?.kind === 'gavel' ? 5 : 2); F.lean += (lean - F.lean) * k(3.4); F.yaw += (yaw - F.yaw) * k(2.6); F.jaw += (jaw - F.jaw) * k(8); F.gaze = mixV(F.gaze, look, k(5));
@@ -122,9 +122,11 @@ export class Minos extends Being<MinosSpec> {
       const s = side(g), sh = shoulderOf(F, g);
       if (a?.kind === 'gavel' && a.hand === g) { const up = a.t < K.gavel.aim, down = a.t < K.gavel.aim + K.gavel.fall + 0.5; this.limbTo(g, v(a.at.x, up ? 19 : down ? 1.1 : 9, a.at.z - (up ? 4 : 0)), up ? 7 : down ? 36 : 6, { curl: 1, pitch: up ? 0.6 : 0 }); continue; }
       if (a?.kind === 'clap') { const D = K.duel, x = a.t < D.clap - 0.16 ? 13 + 3 * smooth(a.t) : a.t < D.clap + 0.35 ? 1.8 : 12; this.limbTo(g, v(M.knot.c.x + s * x, M.knot.c.y + 1.8, M.knot.c.z), a.t > D.clap - 0.16 && a.t < D.clap + 0.35 ? 34 : 7, { roll: 1.5, curl: 0.1, yaw: -s * 0.35 }); continue; }
-      if (B === 'gorge-claw' && g === 'R') { const u = this.ride!.go ? 1 : clamp(this.ride!.wait / 1, 0, 1); this.limbTo(g, v(P.x - lerp(12, this.ride!.go ? -4 : 1, u ** 3), P.y + 1, P.z + 2), 12, { roll: 1, curl: 0.3 }); continue; }
-      if (B === 'gorge-bite' || B === 'gorge-ninth' || B === 'gorge-away' || B === 'gorge-pit') { const q = headOf(F); this.limbTo(g, v(q.x + s * (6 + Math.sin(t * 9 + s)), q.y - 3 + Math.sin(t * 11 + s), q.z + 5), 9, { pitch: 1.2, curl: 0.6 + 0.4 * Math.sin(t * 8) }); continue; }
+      if (B === 'gorge-claw' && g === 'R') { const u = this.ride!.go ? 1 : clamp(this.ride!.wait / 1, 0, 1); this.limbTo(g, v(P.x - lerp(13, this.ride!.go ? 1.6 : 3, u ** 3), P.y + 0.6, P.z + 0.4), 12, { roll: 1, curl: 0.3 }); continue; }
+      if (B === 'gorge-bite' || B === 'gorge-ninth' || B === 'gorge-away' || B === 'gorge-pit') { const q = headOf(F); this.limbTo(g, v(q.x + s * (8.6 + Math.sin(t * 9 + s)), q.y - 5 + Math.sin(t * 11 + s), q.z + 3), 9, { pitch: 1.2, curl: 0.6 + 0.4 * Math.sin(t * 8) }); continue; }
       if (this.phase === 'judge') { this.limbTo(g, v(sh.x + s * 7, sh.y - 5 + 3 * smooth(this.stage === 'gird' ? this.st : 0), sh.z + 11), 4, { pitch: this.stage === 'gird' ? 1.1 : 0.3, curl: 0.2 }); continue; }
+      // On the coils he lifts an arm out of the way of what he is watching.
+      if (this.phase === 'coils' && P.x * s > -5 && P.y > sh.y - 17) { this.limbTo(g, v(sh.x + s * 1.5, sh.y + 8 + Math.sin(t * 1.1 + s), sh.z + 7), 3.4, { pitch: 1, curl: 0.35 }); continue; }
       this.limbTo(g, v(sh.x + s * 4 + Math.sin(t * 0.8 + s) * 1.5, sh.y - 8 + Math.sin(t * 1.1 + s) * 1, sh.z + 13), 3, { pitch: 0.5, curl: 0.45 });
     }
     // The end of the tail hangs over him and is never still; it is what he sees with.

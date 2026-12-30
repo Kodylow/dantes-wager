@@ -38,18 +38,18 @@ class Hall implements MinosPart {
     const R = rng(511), at: number[] = [], nor: number[] = [], size: number[] = [], H = HALL;
     /** `p` the middle of the face, `n` out of it, `w` along, `h` up, `d` deep; `t` how much of the hall is left when it goes, below 0 never. */
     const lay = (p: Vector3, n: Vector3, w: number, h: number, d: number, t: number, kind: number) => { at.push(p.x, p.y, p.z, t); nor.push(n.x, n.y, n.z, kind); size.push(w * 0.985, h * 0.985, d, R()); };
-    const ragged = (y: number, s: number) => { const top = 7 + 5 * Math.sin(s * 0.31) + 4 * Math.sin(s * 0.83 + 2) + 2.5 * Math.sin(s * 2.1); return y < top ? -1 : 0.03 + 0.62 * Math.min(1, (y - top) / 34) + R() * 0.1; };
+    /** The wall behind him, and the walls beside him, leave no stumps: his coils lie there afterwards. */ const ragged = (y: number, s: number, bare = false) => { if (bare) return 0.46 + R() * 0.09; const top = 7 + 5 * Math.sin(s * 0.31) + 4 * Math.sin(s * 0.83 + 2) + 2.5 * Math.sin(s * 2.1); return y < top ? -1 : 0.03 + 0.62 * Math.min(1, (y - top) / 34) + R() * 0.1; };
     // The long walls. One bay between two pillars: a tall blind arch, and above it a window on the storm.
     const bw = 1.55, bh = 1.06;
     for (const s of [-1, 1]) for (let j = 0; j < 38; j++) for (let i = -1; i < (H.z1 - H.z0) / bw; i++) {
       const y = (j + 0.5) * bh, z = H.z0 + (i + 0.5 + (j % 2) * 0.5) * bw, b = ((z - 34 + 600) % H.bay) - H.bay / 2, a = Math.abs(b); if (z > H.z1) continue; let d = 0, kind = WALL; const spring = 15, w = 3.9, arch = y < spring ? a < w : Math.hypot(b, y - spring) < w, edge = y < spring ? a < w + 0.95 : Math.hypot(b, y - spring) < w + 0.95;
       if (arch) d = -1.5; else if (edge) { d = 0.35; kind = RIB; } if (a > 5.1) { d = 1.1; kind = RIB; } if (y > 24 && y < 32 && (y < 29.6 ? a < 1.7 : Math.hypot(b, y - 29.6) < 1.7)) continue; if (Math.abs(y - 21.7) < 0.6 || Math.abs(y - 33.4) < 0.6) { d = Math.max(d, 0.7); kind = TRIM; } if (y < 1.1) { d = Math.max(d, 0.5); kind = TRIM; }
-      lay(V(s * (H.wall - d + (R() - 0.5) * 0.07), y, z), V(-s, 0, 0), bw, bh, 2.2 + d, ragged(y, z + s * 40), kind);
+      lay(V(s * (H.wall - d + (R() - 0.5) * 0.07), y, z), V(-s, 0, 0), bw, bh, 2.2 + d, ragged(y, z + s * 40, z < 36), kind);
     }
     // Behind him, and over the door.
     for (const [z, n] of [[H.z0 - 0.5, 1], [H.z1 + 0.6, -1]]) for (let j = 0; j < 44; j++) for (let i = -17; i < 17; i++) {
       const y = (j + 0.5) * bh, x = (i + 0.5 + (j % 2) * 0.5) * bw; if (Math.abs(x) > 25.5) continue; const roof = Math.abs(x) < 12.5 ? H.spring + Math.sqrt(Math.max(0, 156 - x * x)) : 37; if (y > roof + 1) continue; const w = n > 0 ? 9.5 : 5.4, sp = n > 0 ? 24 : 9, open = y < sp ? Math.abs(x) < w : Math.hypot(x, y - sp) < w, rim = y < sp ? Math.abs(x) < w + 1.3 : Math.hypot(x, y - sp) < w + 1.3; if (open) continue;
-      lay(V(x, y, z + n * (rim ? 0.8 : 0)), V(0, 0, n), bw, bh, 2.4, ragged(y, x + 90 * n), rim ? RIB : WALL);
+      lay(V(x, y, z + n * (rim ? 0.8 : 0)), V(0, 0, n), bw, bh, 2.4, ragged(y, x + 90 * n, n > 0), rim ? RIB : WALL);
     }
     // The beams the pillars carry, the great barrel over the nave, and one over each aisle.
     for (const s of [-1, 1]) for (let i = 0; i < (H.z1 - H.z0) / 2.4; i++) for (const f of [-1, 1]) for (let j = 0; j < 2; j++) lay(V(s * 12 + f * 1.5, H.spring - 1.6 + j * 1.5, H.z0 + (i + 0.5) * 2.4), V(f, 0, 0), 2.4, 1.5, 1.5, 0.42 + R() * 0.12, TRIM);
@@ -109,7 +109,7 @@ class Hall implements MinosPart {
   /** Under the hall: the throat of the second circle, going down out of sight. And round it, the shelf the hall stands on. */
   private pit(): Mesh {
     const P: number[] = [], I: number[] = [], A = 120, B = 34, H = 80, w = (a: number, y: number) => Math.sin(a * 5 + y * 0.11) * 1.6 + Math.sin(a * 13 - y * 0.23) * 0.9 + Math.sin(a * 29 + y * 0.6) * 0.45 + Math.sin(y * 0.9 + a * 3) * 0.7;
-    for (let j = 0; j < B; j++) for (let i = 0; i <= A; i++) { const a = i / A * Math.PI * 2, k = j / (B - 1), y = j < 5 ? [22, 12, 5, 0.5, -0.4][j] + (j < 3 ? Math.sin(a * 7) * 4 + Math.sin(a * 17) * 3 : 0) : -0.6 - (k - 5 / B) * H, c = Math.cos(a), s = Math.sin(a), sq = 1 / Math.max(Math.abs(c) / 27, Math.abs(s) / 37), r = (j < 5 ? sq + [36, 24, 15, 9, 0.4][j] : sq * (1 - 0.12 * k)) + w(a, y) * (j < 4 ? 1.3 : j === 4 ? 0.1 : 1); P.push(c * r, y, 47 + s * r); }
+    for (let j = 0; j < B; j++) for (let i = 0; i <= A; i++) { const a = i / A * Math.PI * 2, k = j / (B - 1), y = j < 5 ? [22, 12, 5, 0.5, -0.4][j] + (j < 3 ? Math.sin(a * 7) * 4 + Math.sin(a * 17) * 3 : 0) : -0.6 - (k - 5 / B) * H, c = Math.cos(a), s = Math.sin(a), sq = 1 / Math.max(Math.abs(c) / 27, Math.abs(s) / 37), r = (j < 5 ? sq + [36, 24, 15, 9, 0.4][j] : sq * (1 - 0.12 * k)) + w(a, y) * (j < 4 ? 1.3 : j === 4 ? 0.1 : 1); /* Low where his coils will lie. */ const X = c * r, Z = 47 + s * r, near = sm((Math.hypot(X, Z - 6) - 32) / 20); P.push(X, y > -1.5 ? -1.5 + (y + 1.5) * near : y, Z); }
     for (let j = 0; j < B - 1; j++) for (let i = 0; i < A; i++) { const a = j * (A + 1) + i, b = a + A + 1; I.push(a, b, a + 1, a + 1, b, b + 1); }
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(P), 3)); g.setIndex(I); g.computeVertexNormals(); const m = new MeshStandardNodeMaterial({ side: TSL ? 2 : 2 }), p = T.positionGeometry, n = T.normalGeometry, w0 = T.pow(abs(n), vec3(4)), w3 = w0.div(w0.x.add(w0.y).add(w0.z).max(1e-4)), slow = mx_noise_float(p.mul(0.09)).mul(0.5).add(0.5), q = readScan('rock', p, w3, slow, 7), lum = dot(q.c, vec3(0.3, 0.59, 0.11));
     m.colorNode = mix(vec3(0.05, 0.047, 0.055), vec3(0.17, 0.15, 0.145), lum.mul(slow)).mul(smoothstep(-62, 2, p.y).mul(0.92).add(0.08)); m.roughnessNode = float(0.9); m.normalNode = transformNormalToView(normalize(n.sub(q.g.mul(1.1)))); const o = new Mesh(g, m); o.name = 'minos-pit'; o.receiveShadow = true; o.frustumCulled = false; return o;

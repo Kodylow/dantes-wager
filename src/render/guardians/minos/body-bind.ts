@@ -41,8 +41,8 @@ for (const h of ['L', 'R'] as const) {
 }
 
 /** Up to four bones for every point; what `share` hands out is kept if it is among the four greatest. */
-function bound(g: BufferGeometry, share: (p: Vector3, give: (bone: number, w: number) => void) => void) {
-  const P = g.getAttribute('position'), n = P.count, J = new Uint16Array(n * 4), W = new Float32Array(n * 4), p = V(), w = new Float32Array(names.length); for (let i = 0; i < n; i++) {
+export function bound(g: BufferGeometry, share: (p: Vector3, give: (bone: number, w: number) => void) => void, bones = names.length) {
+  const P = g.getAttribute('position'), n = P.count, J = new Uint16Array(n * 4), W = new Float32Array(n * 4), p = V(), w = new Float32Array(bones); for (let i = 0; i < n; i++) {
     w.fill(0); share(p.fromBufferAttribute(P, i), (b, k) => { if (k > 0) w[b] += k; }); let t = 0; for (let q = 0; q < 4; q++) { let m = 0; for (let b = 1; b < w.length; b++) if (w[b] > w[m]) m = b; J[i * 4 + q] = m; t += W[i * 4 + q] = w[m]; w[m] = 0; } for (let q = 0; q < 4; q++) W[i * 4 + q] /= t || 1;
   } g.setAttribute('kJoint', new Uint16BufferAttribute(J, 4)); g.setAttribute('kWeight', new BufferAttribute(W, 4)); return g;
 }
@@ -66,8 +66,9 @@ const hand = (s: number) => { const w = s > 0 ? 'Left' : 'Right', J = JOINT.map(
   let palm = 9; for (const k of knuck) palm = Math.min(palm, near(p, o, k)); palm = Math.min(palm, near(p, o, J[0][0])); const put = (b: number, d: number) => give(b, 1 / (0.02 + d ** 6)); put(B[`${w}Hand`], palm * 0.9); for (let k = 0; k < 5; k++) for (let j = 0; j < 3; j++) put(B[`${w}${FINGER[k]}${j + 1}`], near(p, J[k][j], J[k][j + 1]));
 }; };
 
-async function piece(name: string): Promise<Piece> {
-  const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL(`assets/body/minos-${name}.glb`, new URL(import.meta.env.BASE_URL, document.baseURI)).href); g.scene.updateMatrixWorld(true); let o: Mesh | null = null; g.scene.traverse(q => { if ((q as Mesh).isMesh) o = q as Mesh; });
+/** One closed skin as tools/assets/giant.py leaves it: `file` in public/assets/body. */
+export async function piece(file: string): Promise<Piece> {
+  const g = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(new URL(`assets/body/${file}.glb`, new URL(import.meta.env.BASE_URL, document.baseURI)).href); g.scene.updateMatrixWorld(true); let o: Mesh | null = null; g.scene.traverse(q => { if ((q as Mesh).isMesh) o = q as Mesh; });
   const { geometry: from, matrixWorld, material } = o! as Mesh, m = material as MeshStandardMaterial, geometry = new BufferGeometry(); for (const k of ['position', 'normal', 'uv']) { const a = from.getAttribute(k), n = a.itemSize, f = new Float32Array(a.count * n); for (let i = 0; i < a.count; i++) for (let c = 0; c < n; c++) f[i * n + c] = a.getComponent(i, c); geometry.setAttribute(k, new BufferAttribute(f, n)); }
   geometry.setIndex(from.index); geometry.applyMatrix4(matrixWorld); for (const t of [m.map, m.normalMap, m.roughnessMap]) { t!.anisotropy = 8; t!.wrapS = t!.wrapT = RepeatWrapping; } return { geometry, map: m.map!, normal: m.normalMap!, orm: m.roughnessMap! };
 }
@@ -78,6 +79,6 @@ function mirrored(g: BufferGeometry) { const o = g.clone(); for (const k of ['po
 
 let asked: Promise<Figure> | null = null;
 /** Fetched once. The level's loading screen waits for it. */
-export const fetchMinos = (): Promise<Figure> => asked ??= Promise.all(['king', 'head', 'hand'].map(piece)).then(([k, f, l]) => {
+export const fetchMinos = (): Promise<Figure> => asked ??= Promise.all(['king', 'head', 'hand'].map(n => piece(`minos-${n}`))).then(([k, f, l]) => {
   cuffed(k.geometry); l.geometry.scale(LARGE, LARGE, LARGE); const r = { ...l, geometry: bound(mirrored(l.geometry), hand(-1)) }; bound(k.geometry, king); bound(f.geometry, head); bound(l.geometry, hand(1)); return { names, rest, parent, bind, pieces: { king: k, head: f, handL: l, handR: r } };
 });
