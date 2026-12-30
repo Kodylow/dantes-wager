@@ -7,6 +7,8 @@ const say = (who: string, a: number, b: number, text: string, plain: string): Li
 const W = Math.PI / 2, E = -W, S = Math.PI, N = 0, D = 'Dante', V = 'Virgil', B = 'Beatrice';
 const gy = (z: number) => -9 * (z - 42.4) / 57.6, on = (x: number, z: number, up = 0) => v(x, gy(z) + up, z);
 const son = (z: number, yaw: number, o: Partial<Cast> = {}, x = -0.4): Cast => ({ who: 'dante', p: on(x, z), yaw, ...o }), sage = (z: number, yaw: number, o: Partial<Cast> = {}, x = 0.8): Cast => ({ who: 'virgil', p: on(x, z), yaw, ...o });
+/** The rest of it is told at the foot of the hill, past the boughs, where the ground is level at -9: every place on the hillside goes this much further. What is far off, or under the wood, stays where it is. */
+const FOOT = 36, foot = <T>(x: T): T => { if (Array.isArray(x)) return x.map(foot) as T; if (!x || typeof x !== 'object') return x; const p = x as Record<string, unknown>; if (typeof p.x === 'number' && typeof p.y === 'number' && typeof p.z === 'number') return (p.y < -100 || p.z > 120 ? x : v(p.x, p.y - gy(p.z) + Math.max(-9, gy(p.z + FOOT)), p.z + FOOT)) as T; return Object.fromEntries(Object.entries(p).map(([k, q]) => [k, foot(q)])) as T; };
 /** Down the hill between two moments of a shot. */
 const go = (at: number, by: number, x: number, z: number, yaw?: number): Act => ({ at, by, to: on(x, z), yaw });
 
@@ -60,12 +62,12 @@ export const ladies: Shot[] = [
   // Under her words he is where they left him.
   { dur: 13, from: v(-0.4, 7.5, 21), to: v(-2.4, 2.6, 17.8), look: v(-6.5, 0.4, 14), fov: 42, cast: [{ who: 'dante', p: v(-6.5, 0, 14), yaw: E, pose: 'weep' }], line: say('Lucia', 103, 107, '“Beatrice” said she, “the true praise of God,\nWhy succourest thou not him, who loved thee so,\nFor thee he issued from the vulgar herd?\nDost thou not hear the pity of his plaint?\nDost thou not see the death that combats him', 'Beatrice, why do you not help the man who loved you so much? Do you not hear him weeping? Do you not see the death he is fighting?'), film: { cut: 'cut', focus: 'dante', beats: [{ at: 0.2, sound: { name: 'r_breath', p: v(-6.5, 1, 14), db: 0 } }, { at: 0.5, sound: { name: 'g_step', p: v(-16, 0, 16), db: 0 } }, { at: 0.62, sound: { name: 'r_breath', p: v(-6.5, 1, 14), db: 1 } }, { at: 0.8, sound: { name: 'g_growl', p: v(-16, 1, 16), db: 0 } }] } },
   { dur: 6, from: l(0.55, 1.45, 1.1), to: l(0.75, 1.45, 0.95), look: l(2.45, 1.3, -0.68), fov: 36, film: { cut: 'cut', focus: FACE, beats: [lit(9)] } },
-  { dur: 7, from: on(-1.75, 64.5, 1.35), to: on(-1.6, 64.6, 1.35), look: on(-0.3, 65.8, 1.45), fov: 38, cast: [son(65, S, { eyes: 'virgil' }), sage(65.95, N, { eyes: v(0, 46, 140), yaw: 2.4, then: [{ at: 0.6, yaw: N, eyes: 'dante' }] }, -0.3)], line: say(V, 115, 117, 'After she thus had spoken unto me,\nWeeping, her shining eyes she turned away;\nWhereby she made me swifter in my coming;', 'And when she had said this, she turned away her shining eyes, in tears. So I came all the faster.'), film: { cut: 'dip', focus: 'virgil' } },
+  foot<Shot>({ dur: 7, from: on(-1.75, 64.5, 1.35), to: on(-1.6, 64.6, 1.35), look: on(-0.3, 65.8, 1.45), fov: 38, cast: [son(65, S, { eyes: 'virgil' }), sage(65.95, N, { eyes: v(0, 46, 140), yaw: 2.4, then: [{ at: 0.6, yaw: N, eyes: 'dante' }] }, -0.3)], line: say(V, 115, 117, 'After she thus had spoken unto me,\nWeeping, her shining eyes she turned away;\nWhereby she made me swifter in my coming;', 'And when she had said this, she turned away her shining eyes, in tears. So I came all the faster.'), film: { cut: 'dip', focus: 'virgil' } }),
 ];
 
 /** At his boots, in the cold grass. */
-export const FLOWER = on(-0.75, 65.55);
-export const yes: Shot[] = [
+export const FLOWER = foot(on(-0.75, 65.55));
+export const yes: Shot[] = foot<Shot[]>([
   { dur: 5, from: on(-1.6, 64.3, 1.55), look: on(-0.3, 65.9, 1.42), fov: 34, cast: [son(65, S, { eyes: 'virgil' }), sage(65.95, N, { eyes: 'dante' }, -0.3)], line: say(V, 121, 121, 'What is it, then?  Why, why dost thou delay?', 'So what is it? Why? Why do you wait?'), film: { focus: 'virgil' } },
   { dur: 8, from: on(1.5, 66.9, 1.45), to: on(1.25, 66.8, 1.45), look: on(-0.35, 65.3, 1.42), fov: 40, cast: [son(65, S, { eyes: 'virgil', then: [{ at: 0.62, eyes: v(0, 46, 140) }] }), sage(65.95, N, { eyes: 'dante', then: [{ at: 0.5, pose: 'point', yaw: 2.6, eyes: v(0, 46, 140) }] }, -0.3)], line: say(V, 123, 125, 'Daring and hardihood why hast thou not,\nSeeing that three such Ladies benedight\nAre caring for thee in the court of Heaven,', 'Where is your daring? Where is your freedom, when three such ladies care for you in the court of Heaven?'), film: { focus: 'dante' } },
   // His hands, as when he woke. They are steady.
@@ -77,4 +79,4 @@ export const yes: Shot[] = [
   { dur: 5, from: on(-1.65, 64.4, 1.45), to: on(-1.55, 64.5, 1.45), look: on(-0.35, 65.7, 1.48), fov: 38, cast: [son(65, S, { eyes: 'virgil', pose: 'offer' }), sage(65.95, N, { eyes: 'dante', pose: 'offer' }, -0.36)], line: say(D, 140, 140, 'Thou Leader, and thou Lord, and Master thou.”', 'You are my leader, my lord, my master.'), film: { focus: 'virgil' } },
   // This time it is he who goes first, and Virgil who has to catch up.
   { dur: 9.5, from: on(-1.4, 61.2, 1.9), to: on(-0.6, 59.4, 4.2), look: on(0, 72, 0.6), lookTo: on(0, 82, -0.5), fov: 44, cast: [son(65, S, { eyes: on(0, 96, 1), then: [go(0.06, 1, -0.4, 77, S)] }, -1), sage(66, N, { eyes: 'dante', then: [{ at: 0.24, yaw: S }, go(0.3, 1, 0.9, 75.2, S)] }, 0.3)], line: say(D, 141, 142, 'Thus said I to him; and when he had moved,\nI entered on the deep and savage way.', 'So I said to him. And I set out on the deep and savage road.'), film: { focus: 'dante', soft: 0.3 } },
-];
+]);

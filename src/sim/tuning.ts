@@ -19,6 +19,8 @@ export const T = {
   /** A killing blow leaves him at 1, once in a fight, if he had `least` before it; for `safe` seconds nothing else lands. It comes back after `quiet` seconds of peace, at a checkpoint, or after `kills` more dead in a fight that has no end. */
   last: { least: 25, safe: 1.5, quiet: 2, kills: 30 },
   /** After a death: seconds until any press brings him back, until he comes back by himself, and for which no foe can hurt him then. */
+  /** A peril of the flight: for how long before it lands he can answer, how long it is seen after, how much she gains by a hit, and how near that can bring her. */
+  peril: { ask: 0.42, after: 0.9, gain: 5, near: 4 },
   again: { press: 0.6, wait: 1.6, safe: 1.2 },
   leapMin: 1.8, leapMax: 7.4, leapCone: 0.6, leapUp: 1.1, leapDown: 8,
   vaultMax: 1.25, mantleMax: 2.6, wallrunMax: 3.5,

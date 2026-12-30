@@ -111,7 +111,7 @@ class Wanderer implements Player {
   /** Rejoin at a route point already passed, as a person retraces their steps; each retry goes further back. */
   private back(skip = 0) {
     const s = this.sim, P = s.player.p, i = this.bot.i;
-    const near = s.level.route.map((w, k) => ({ k, d: hdist(w.p, P) + Math.abs(w.p.y - P.y) * 4 })).filter(o => o.k <= i).sort((a, b) => a.d - b.d);
+    const near = s.level.route.map((w, k) => ({ k, d: hdist(w.p, P) + Math.abs(w.p.y - P.y) * 4 + (i - k) * 0.2 /* a way that comes home to where it began is not begun again */ })).filter(o => o.k <= i).sort((a, b) => a.d - b.d);
     this.bot = new Bot(s, EXPERT, ++this.seed).resume(this.bot, near.length ? near[skip % near.length].k : i);
     this.mode = 'route'; this.t = 0; this.until = 4 + this.r() * 6;
   }
