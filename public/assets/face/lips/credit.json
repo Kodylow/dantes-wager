@@ -1,0 +1,4 @@
+{
+ "sources": [ { "title": "Mouths of the spoken lines", "author": "Inferno", "url": "tools/voice/lips.py", "licence": "ours" } ],
+ "changes": "Numbers worked out from our own recordings with Audio2Face-3D v3.0 by NVIDIA (NVIDIA Open Model License, which claims nothing in what the model gives; nothing of the model is passed on), turned into the controls of our own face."
+}
