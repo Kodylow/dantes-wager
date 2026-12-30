@@ -157,10 +157,10 @@ function mark(g: Emperor, d: V3): Mark | null {
     const B = g.ball, k = B.act, side = B.side, az = B.az * 180 / Math.PI + 180, roll = 2 * Math.PI, ahead = (n: number, y: number) => v(side.x * n, y, side.z * n);
     const plain = (): Mark => { if (k?.kind === 'slam') {
       // It hangs over him: down to the ice and up at it. Once it is seen where it falls, back out from under it.
-      const n = spun(B.q, k.n), l = dot(add(n, v(0, 1, 0), -1), side) * B.r, near = S((4.5 - l) / 9) * (k.locked ? 1 : 0.7); return M(az, lerp(k.locked ? 17 : 9, 30, near), lerp(9.4, 13.5, near), ahead(lerp(3.6, 2.4, near), k.hit ? 0.8 : lerp(3.4, 1.6, near)), lerp(74, 70, near), k.hit ? 0.5 : 0.36, { roll });
+      const n = spun(B.q, k.n), l = dot(add(n, v(0, 1, 0), -1), side) * B.r, near = S((4.5 - l) / 9) * (k.locked ? 1 : 0.7); return M(az, lerp(k.locked ? 17 : 9, 30, near), lerp(8.8, 12.5, near), ahead(lerp(3.6, 2.4, near), k.hit ? 0.8 : lerp(3.4, 1.6, near)), lerp(66, 66, near), k.hit ? 0.5 : 0.36, { roll });
     }
-    if (k?.kind === 'rake') return M(az, 23, 9.8, ahead(4, 0.7), 70, 0.42, { roll }); if (k?.kind === 'sweep') return M(az - k.side * 14, 26, 11.5, ahead(3, 0.9), 70, 0.42, { roll });
-    return M(az, 15, 8.6, ahead(3.6, 1.7), 68, 0.55, { roll });
+    if (k?.kind === 'rake') return M(az, 23, 8, ahead(4, 0.7), 64, 0.42, { roll }); if (k?.kind === 'sweep') return M(az - k.side * 14, 26, 9.2, ahead(3, 0.9), 64, 0.42, { roll });
+    return M(az, 15, 6.8, ahead(3.6, 1.7), 62, 0.55, { roll });
     }, m = plain(), r = rigs.get(g);
     // First all of it, from outside and to one side: the little world, him on the top of it, and who comes round it. Nothing falls until the lens is back at his shoulder.
     const whole = 1 - S((B.t - 0.75) / 1.25); if (whole > 0) { m.az = lerp(m.az, az - 62, whole); m.el = lerp(m.el, 17, whole); m.far = lerp(m.far, 36, whole); m.look = mix(m.look, ahead(9, -4), whole); m.fov = lerp(m.fov, 64, whole); m.time = lerp(m.time, 0.42, whole); return m; }
@@ -169,7 +169,7 @@ function mark(g: Emperor, d: V3): Mark | null {
   if (g.phase === 'rise' && g.shaft) {
     // First down past him at the hand and what is left of the ball; then round below him, and there is the one round hole; and out through that beside him.
     const H = g.shaft, f = H.face, az = Math.atan2(-f.x, -f.z) * 180 / Math.PI, down = S((H.t - 0.1) / 0.8), under = H.under, out = S((H.t - RISE.over + 1) / 1.2), grab = H.grab >= 0 ? S(H.grab / 0.6) * (1 - S((H.grab - 1.3) / 0.5)) : 0;
-    return M(out > 0 ? lerp(az, az + angDiff(rad(168), rad(az)) * 180 / Math.PI, out) : az, lerp(lerp(lerp(18, lerp(44, 56, grab), down), -52, under), 7, out), lerp(lerp(lerp(8.6, lerp(8, 9.4, grab), down), 7.2, under), 3.6, out), v(0, lerp(lerp(lerp(0, lerp(-2, -4.4, grab), down), 3, under), 0.2, out), 0), lerp(lerp(70, 74, under), 50, out), 0.42, { roll: 2 * Math.PI });
+    return M(out > 0 ? lerp(az, az + angDiff(rad(168), rad(az)) * 180 / Math.PI, out) : az, lerp(lerp(lerp(18, lerp(44, 56, grab), down), -52, under), 7, out), lerp(lerp(lerp(7, lerp(8, 9.4, grab), down), 7.2, under), 3.6, out), v(0, lerp(lerp(lerp(0, lerp(-2, -4.4, grab), down), 3, under), 0.2, out), 0), lerp(lerp(70, 74, under), 50, out), 0.42, { roll: 2 * Math.PI });
   }
   if (g.phase === 'gales') {
     const over = shelter(g, d); // While the slab before him goes up it would push the boom in on to his neck: for that moment the lens stands by itself, as far off as it was.

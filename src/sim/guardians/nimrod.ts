@@ -190,7 +190,7 @@ export class Nimrod extends Being<NimrodSpec> {
       else if (a.t > S.set + S.go + S.back) this.done();
       return;
     }
-    if (a.kind === 'gale') { const G = K.gale; if (a.t < G.breathe) { if (a.t <= DT * 1.5) h.cue('inhale', this.world(N.mouth)); this.once(h, 'gale', 'His horn. Get behind something, or hold {parry}'); return; } if (a.t < G.breathe + G.blow) { if (!a.hit) { a.hit = true; h.cue('horn', this.world(N.mouth)); } this.blast(h, inp, v(0, 0.02, 1), G.push, G.chip); } else if (a.t > G.breathe + G.blow + 0.8) this.done(); return; }
+    if (a.kind === 'gale') { const G = K.gale; if (a.t < G.breathe) { if (a.t <= DT * 1.5) h.cue('inhale', this.world(N.mouth)); this.once(h, 'gale', 'Get behind stone, or hold {parry}'); return; } if (a.t < G.breathe + G.blow) { if (!a.hit) { a.hit = true; h.cue('horn', this.world(N.mouth)); } this.blast(h, inp, v(0, 0.02, 1), G.push, G.chip); } else if (a.t > G.breathe + G.blow + 0.8) this.done(); return; }
     if (a.kind === 'grab') {
       const G = K.grab;
       if (a.mark === 'held') {
@@ -247,9 +247,9 @@ export class Nimrod extends Being<NimrodSpec> {
       else if (a.t > S.aim + S.pour + 0.5) this.done(); return;
     }
     if (a) { this.deal(h, inp, a); return; } if ((this.lull -= DT) > 0) return; const standing = this.shafts.filter(s => s.down).length;
-    if (this.rage > 0 || this.volley < 2 || !standing || this.mine(h.player.p).z > 48.5 || this.volley < 3 && this.n % 3 === 0) { this.once(h, 'cast', 'He shoots at heaven, and it falls back on him'); this.rage = Math.max(0, this.rage - 1); this.begin('cast', 'L', v()); h.cue('cast-tell', this.world(this.frame.L.p)); }
+    if (this.rage > 0 || this.volley < 2 || !standing || this.mine(h.player.p).z > 48.5 || this.volley < 3 && this.n % 3 === 0) { this.once(h, 'cast', 'His arrows fall back on him'); this.rage = Math.max(0, this.rage - 1); this.begin('cast', 'L', v()); h.cue('cast-tell', this.world(this.frame.L.p)); }
     else if (this.n % 3 === (this.baits ? 0 : 1)) { this.once(h, 'spout', 'Get an arrow between you and the fire'); this.begin('spout', 'R', v()); h.cue('spout-tell', this.world(this.frame.R.p)); }
-    else { this.once(h, 'bait', 'Stand by one of his arrows. When he strikes, dodge'); this.begin('slam', 'L', this.reachable(this.mine(h.player.p))); h.cue('slam-tell', this.world(this.frame.L.p)); }
+    else { this.once(h, 'bait', 'Stand by an arrow. When he strikes, {dodge}'); this.begin('slam', 'L', this.reachable(this.mine(h.player.p))); h.cue('slam-tell', this.world(this.frame.L.p)); }
   }
   private lands(h: Host) {
     for (const s of this.shafts) { if (s.down) { s.blood = Math.min(1, s.blood + DT / 5); continue; } const w = s.t; s.t += DT; if (w < s.land - 1.15 && s.t >= s.land - 1.15) { h.cue('shaft-tell', this.world(s.p)); h.strike(this.world(s.p), K.cast.r, 1.15, K.cast.dmg); }
@@ -302,9 +302,9 @@ export class Nimrod extends Being<NimrodSpec> {
     const H = K.horn, P = this.mine(h.player.p), c = this.crown(); this.hornT += DT; { /* The last turn below the crown still stands: it is the way he will go down. */ const was = this.fallen; this.fallen = Math.max(was, Math.min(TOPPLE.keep, was + DT * 3)); if (Math.floor(this.fallen) !== Math.floor(was)) this.renew(h); }
     if (P.y < c.y - 6) { h.kill(); return; }
     const set = (s: 'breathe' | 'blow' | 'slap' | 'rest') => { this.hornState = s; this.hornT = 0; };
-    if (this.hornState === 'breathe') { if (this.hornT <= DT * 1.5) { h.cue('inhale', this.world(N.mouth)); this.once(h, 'crown', 'Across, behind the far stone. He is drawing breath'); } if (this.hornT > H.breathe) { set('blow'); h.cue('horn', this.world(N.mouth), 1); } }
+    if (this.hornState === 'breathe') { if (this.hornT <= DT * 1.5) { h.cue('inhale', this.world(N.mouth)); this.once(h, 'crown', 'Get behind the far stone'); } if (this.hornT > H.breathe) { set('blow'); h.cue('horn', this.world(N.mouth), 1); } }
     else if (this.hornState === 'blow') { const a = Math.atan2(c.x, c.z); if (this.hornT > 0.25 && this.merlons[0] || this.hornT > 1.7 && this.merlons[1] && this.rounds >= 2) { const k = this.merlons[0] ? 0 : 1; this.merlons[k] = false; h.cue('merlon', this.world(this.onCrown(k ? 3.4 : -3.4, 1.8, 0.4)), k); this.renew(h); } this.blast(h, inp, v(Math.sin(a), 0, Math.cos(a)), 5.5, H.chip); if (this.hornT > H.blow) { this.rounds++; if (this.rounds >= H.rounds) { h.cue('collapse', this.world(c)); h.kill(); return; } set('slap'); this.slapAt = { ...P }; h.cue('slam-tell', this.world(this.slapAt)); } }
-    else if (this.hornState === 'slap') { if (this.hornT < H.slap - 0.45) { this.slapAt = v(P.x, c.y + 1.5, P.z); const k = hdist(P, c); if (k > 5) { this.slapAt.x = c.x + (P.x - c.x) / k * 5; this.slapAt.z = c.z + (P.z - c.z) / k * 5; } } if (this.hornT >= H.slap) { set('rest'); const w = this.world(this.slapAt); h.cue('slam', w, H.r); if (hdist(P, this.slapAt) < H.r && P.y < c.y + 4) h.hurt(H.dmg, w); h.cue('spent', this.world(N.mouth)); this.once(h, 'strap', 'He is spent. Leap for the belt of the horn'); } }
+    else if (this.hornState === 'slap') { if (this.hornT < H.slap - 0.45) { this.slapAt = v(P.x, c.y + 1.5, P.z); const k = hdist(P, c); if (k > 5) { this.slapAt.x = c.x + (P.x - c.x) / k * 5; this.slapAt.z = c.z + (P.z - c.z) / k * 5; } } if (this.hornT >= H.slap) { set('rest'); const w = this.world(this.slapAt); h.cue('slam', w, H.r); if (hdist(P, this.slapAt) < H.r && P.y < c.y + 4) h.hurt(H.dmg, w); h.cue('spent', this.world(N.mouth)); this.once(h, 'strap', '{jump} Leap for his belt'); } }
     else { if ((h.pressed('interact') || h.pressed('jump')) && this.atEdge(h)) { this.topple = 0; this.start(h, 'pendent', 'R'); h.say('objective', 'Down, and take him with you'); return; } if (this.hornT > H.rest) set('breathe'); }
   }
   private atEdge(h: Host) { const P = this.mine(h.player.p), r = Math.hypot(P.x, P.z), c = this.crown(); return hdist(P, c) < 9 && r < N.tower.r - 2.6 && P.y > c.y; }
