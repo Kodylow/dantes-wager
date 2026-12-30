@@ -65,6 +65,7 @@ export class HeroReader {
     else if (st === 'parry') c = { id: 'hero/parry', t: p.t, dur: T.parryDur, hits: NONE };
     else if (st === 'guard') c = p.sinceGuard < 0.3 ? { id: 'hero/guardHit', t: p.sinceGuard, dur: 0.3, hits: NONE } : { id: 'hero/guard', t: p.t, dur: 1, hits: NONE };
     else if (st === 'air' && p.plunge) c = { id: 'hero/hang', t: 0, dur: 1, hits: NONE };
+    else if (st === 'move' && p.move?.kind === 'borne') c = (p.move.cut ?? 9) < 0.34 ? { id: 'hero/borne-cut', t: p.move.cut!, dur: 0.34, hits: NONE } : { id: 'hero/borne', t: 0.5 - 0.5 * Math.cos(p.t * 2.6), dur: 1, hits: NONE };
     else if (this.turned < 0.42) c = { id: 'hero/parry' + this.side, t: this.turned, dur: 0.42, hits: NONE };
     if (!c && p.hand?.element === 'foe' && p.hand.phase === 'throw' && st === 'ground') c = { id: 'hero/hurl', t: p.hand.t, dur: 0.34, hits: NONE };
     if (!c) { this.id = ''; return null; } const fresh = c.id !== this.id || c.t < this.t - 0.02; this.id = c.id; this.t = c.t; return { ...c, fresh, still, struck: false };

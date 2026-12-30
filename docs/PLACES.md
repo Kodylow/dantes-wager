@@ -60,6 +60,7 @@ Roots, trunks, stumps, boulders, and next columns, carts and buttresses: a pictu
 4. **Light from every side.** `around(normal)` reads the place's own capture, so the side away from the sun has a shape too.
 5. **White glare** has three causes: normals of no length (`plain`), mirror shine at a low angle on rough matter (`dull`), and the sun's own spot in water, which clouds would hide.
 6. **Mountains** are real ones: `tools/places/mountain.py` takes survey heights, shapes them into one hill and works out its sun, shadow and open sky once.
+7. **Light thrown from thing to thing** is worked out ahead: `node tools/places/bounce.mjs` opens the level, reads its real shapes, traces rays from a lattice of points (`props/wood/lattice.ts`) and writes `bounce.bin`, in about ten seconds. Run it again whenever a large thing in the first clearing moves, or the sun does.
 
 ## Solved blood, dust and mist
 Kody asked for the elements to be done with compute. What a processor or a browser cannot work out in a sixtieth of a second is worked out once on a rented card and played back.

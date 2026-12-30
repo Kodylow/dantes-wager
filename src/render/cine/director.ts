@@ -63,7 +63,7 @@ export class Director {
   get rolling() { return !!this.s && this.phase !== 'close'; }
   get scene() { return this.s; }
   /** For props that play a part. While a question waits, the last shot stays up, finished. */
-  get onScreen(): OnScreen | null { if (!this.s || !this.rolling) return null; const u = Math.min(1, this.t / this.dur), f = frame(this.shot, u); return { id: this.s.id, shot: this.i, u: this.phase === 'ask' ? 1 : u, eye: f.eye, look: f.look }; }
+  get onScreen(): OnScreen | null { if (!this.s || !this.rolling) return null; const u = Math.min(1, this.t / this.dur), f = frame(this.shot, u), now = this.phase === 'ask' ? 1 : u, c = this.shot.cue, q = c && Math.min(lerp(c[0], c[1], now), Math.ceil(c[1]) - 1e-4); return { id: this.s.id, shot: q === undefined ? this.i : Math.floor(q), u: q === undefined ? now : q % 1, eye: f.eye, look: f.look }; }
   /** Where the picture is about: shadows should be drawn round here. Null when the player is. */
   get centre(): V3 | null {
     if (!this.rolling) return null; const s = this.shot, u = Math.min(1, this.t / this.dur), f = frame(s, u), d = Math.hypot(f.look.x - f.eye.x, f.look.z - f.eye.z), near = s.cast?.map(c => placeOf(c, u)).filter(p => Math.hypot(p.x - f.look.x, p.z - f.look.z) < 40);
@@ -136,7 +136,7 @@ export class Director {
       // Someone who has not moved since the last shot turns on his feet; anyone else was simply already facing that way.
       const stayed = a.seen === i - 1 && Math.hypot(a.p.x - c.p.x, a.p.y - c.p.y, a.p.z - c.p.z) < 0.5; a.from = stayed ? a.yaw : c.yaw; a.turn = stayed && Math.abs(angDiff(c.yaw, a.from)) > 0.06 ? 0 : 9; a.aim = c.yaw; a.seen = i; a.rig.root.visible = true; if (!stayed) this.settle(a.rig, c);
     }
-    if (!this.joined) this.seed = i * 3.7 + s.from.x; const exact = s.film?.exact, fov = s.fov ?? 42, asp = this.rail.cam.aspect; this.lift = exact ? [0, 0, 0] : [headroom(s, 0, fov, asp), headroom(s, 0.5, fov, asp), headroom(s, 1, fov, asp)]; this.step = exact ? 0 : this.clear(s); this.crew.line(s.line ?? null);
+    if (!this.joined) this.seed = i * 3.7 + s.from.x; const exact = s.film?.exact, fov = s.fov ?? 42, asp = this.rail.cam.aspect; this.lift = exact ? [0, 0, 0] : [headroom(s, 0, fov, asp), headroom(s, 0.5, fov, asp), headroom(s, 1, fov, asp)]; this.step = exact ? 0 : this.clear(s); if (!s.on) this.crew.line(s.line ?? null);
   }
   /** Run a figure in before the cut, unseen: cloth hangs, and whoever is walking is already in stride. */
   private settle(rig: Rig, c: Cast, u = 0) {

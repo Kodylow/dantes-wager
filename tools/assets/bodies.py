@@ -103,7 +103,7 @@ def finish(b, J, out, who, skin, hull=0, fists=False, shell=None, mend=None):
         for r in range(rowsn):
             u = (c / (cols - 1) * 2 - 1); n = f'Cape{c}_{r}'; names.append(n); parent[n] = 'Chest' if r == 0 else f'Cape{c}_{r - 1}'
     for q in b.parts:   # a part may bring joints of its own
-        for n, (p, at) in q.get('joints', {}).items(): names.append(n); parent[n] = p; extra[n] = (p, at)
+        for n, (p, at) in q.get('joints', {}).items(): names += [] if n in names else [n]; parent[n] = p; extra[n] = (p, at)
     W = []
     for q in b.parts:
         me = arrays(q['ob'])[0]; pts = np.array([v.co for v in me.vertices]); w = np.zeros((len(pts), len(names)), np.float32); w[:, :len(NAMES)] = nearest(bv, None, bw, pts, 24 if q['tag'] in ('skirt', 'hood', 'rag') else 10, .06 if q['tag'] in ('skirt', 'rag') else .02)

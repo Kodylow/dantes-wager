@@ -3,6 +3,7 @@ import type { Way } from '../../sim/combat/moves.ts';
 import type { Enemy, Sim } from '../../sim/sim.ts';
 import type { Lost, V3 } from '../../sim/types.ts';
 import { Corpses, LYING } from '../body/corpses.ts';
+import { FALLEN } from '../body/doll.ts';
 import { gore, PARTS, Severed, SLOPE, type Gore, type Kept } from '../body/sever.ts';
 import { B } from '../body/skel.ts';
 import type { Env } from '../fx/env.ts';
@@ -62,6 +63,7 @@ export class Carnage {
       if (!dog && (neck || o.lost.includes('head') || W.w > 0 && W.y > top - 0.06)) W.set(0, top - 0.03, -0.09 * s, 0.13 * s); else
       // Cut again, the stain he has is not to leap to the new place: the wound only widens that way.
       if (W.w > 0 && G.soak > 0.12) W.set(W.x + (x - W.x) * 0.3, W.y + (h - W.y) * 0.3, W.z + (z - W.z) * 0.3, Math.min(0.34 * s, Math.max(W.w, more) + 0.03)); else W.set(x, h, z, more);
+      if (!dog && !neck && FALLEN.now /* where they are few, and each is looked at */ && !o.lost.includes('half')) { const T = this.steel, G = this.severed.gash(w.mesh, new Vector3(T?.p.x ?? p.x, T?.p.y ?? p.y, T?.p.z ?? p.z), new Vector3(T?.v.x ?? d.x, T?.v.y ?? d.y, T?.v.z ?? d.z), new Vector3(-out.x, 0, -out.z), Math.min(1, k + (dies ? 0.3 : 0)), way === 'thrust'); /* and there it bleeds from */ if (G) W.set(G.at.x, G.at.y, G.at.z, more); }
       w.gore.hot = 1; this.soaks(w.gore, dies ? 0.38 : 0.2); if (W.y > top - 0.06) w.gore.want = Math.min(0.55, w.gore.want!); w.gore.wet = 1; if (!this.flashed.includes(w.gore)) this.flashed.push(w.gore); }
     this.stain(l < 3.2 ? dies ? 0.05 + 0.03 * k : 0.018 : 0);
   }
@@ -103,7 +105,7 @@ export class Carnage {
   /** Taken off one who still lives, in the middle of a long finisher. */
   sever(o: Enemy, lost: readonly Lost[], push: V3) { this.due.push({ e: o, lost: [...lost], push }); }
   /** One of the many has no body of his own until he is taken in hand: this is the one he is lent, until `release`, which says whether it was so. */
-  adopt(id: string, root: Object3D) { if (this.worn.get(id)) return; this.lent.add(id); const w = this.wear(id, root); if (w) this.worn.set(id, w); else this.lent.delete(id); }
+  adopt(id: string, root: Object3D) { if (this.worn.get(id)) return; /* One of a few is only met late: the body is his own, and what is cut off it stays off. */ if (this.sim.enemies.find(e => e.id === id)?.common !== false) this.lent.add(id); const w = this.wear(id, root); if (w) this.worn.set(id, w); else this.lent.delete(id); }
   release(id: string): boolean { if (!this.lent.delete(id)) return false; const w = this.worn.get(id); this.worn.set(id, null); if (w) { this.opened = this.opened.filter(o => o.mesh !== w.mesh); this.severed.mend(w.mesh, w.blade); w.gore.want = w.gore.soak = 0; w.gore.wound.w = 0; } return true; }
   /** Thrown against stone or a friend. */
   burst(p: V3, n: V3, k: number, floor: number) { this.blood.spray(p, n, 8 + Math.round(12 * k), 3 + 3 * k, 0.8, floor, 1.1, 0.3); }
@@ -158,14 +160,14 @@ export class Carnage {
   }
   /** Once it has stopped moving, and stopped bleeding out, it is set down among the dead, and its own body is put away. */
   private settle(sim: Sim, c: Corpse, dt: number) {
-    const F = sim.player.fin; if (!this.dead.can(c.w.mesh) || !c.w.root.visible || F && (F.foe === c.e.id || F.also === c.e.id) /* still in his hands, however quiet */) return; const b = c.w.mesh.skeleton.bones.find(q => q.name === 'Head'); if (!b) return; v.setFromMatrixPosition(b.matrixWorld); const far = Math.hypot(v.x - c.head.x, v.y - c.head.y, v.z - c.head.z); c.head.x = v.x; c.head.y = v.y; c.head.z = v.z; if (dt > 0) c.calm = far / dt < 0.06 ? c.calm + dt : 0;
+    if (c.w.gore.gash?.length) return; /* an open cut is on his own body only */ const F = sim.player.fin; if (!this.dead.can(c.w.mesh) || !c.w.root.visible || F && (F.foe === c.e.id || F.also === c.e.id) /* still in his hands, however quiet */) return; const b = c.w.mesh.skeleton.bones.find(q => q.name === 'Head'); if (!b) return; v.setFromMatrixPosition(b.matrixWorld); const far = Math.hypot(v.x - c.head.x, v.y - c.head.y, v.z - c.head.z); c.head.x = v.x; c.head.y = v.y; c.head.z = v.z; if (dt > 0) c.calm = far / dt < 0.06 ? c.calm + dt : 0;
     // A siege raises its dead again after two seconds: there it is set down before that, whatever it is doing.
     const again = !!sim.level.sieges?.length, ripe = c.t > 1.95 && c.calm > QUIET && !this.opened.some(o => o.mesh === c.w.mesh); if (!ripe && !(again && c.e.t > 1.88) && c.t < 6) return;
     if (this.dead.lay(c.w.mesh, c.w.blade, c.w.gore, c.e.p, this.severed.ends(c.w.mesh))) { this.gone.add(c.e.id); c.w.root.visible = false; c.sink = 99; }
   }
   /** Who lies here still, in his own body or among the rest, and who goes. */
   private lie(dt: number) {
-    const own = this.corpses.filter(c => c.sink < 0 && c.done && !this.dead.can(c.w.mesh)); if (own.length + this.dead.count > LYING && own.length) { const c = own.reduce((a, b) => this.dead.weight(a.e.p, a.t) > this.dead.weight(b.e.p, b.t) ? a : b); if (c.t > 12) c.sink = this.dead.seen(c.e.p) ? 0 : SINK; }
+    const own = this.corpses.filter(c => c.sink < 0 && c.done && (c.w.gore.gash?.length || !this.dead.can(c.w.mesh))); if (own.length + this.dead.count > LYING && own.length) { const c = own.reduce((a, b) => this.dead.weight(a.e.p, a.t) > this.dead.weight(b.e.p, b.t) ? a : b); if (c.t > 12) c.sink = this.dead.seen(c.e.p) ? 0 : SINK; }
     for (const c of this.corpses) if (c.sink >= 0 && c.sink < 90) { c.sink += dt; const u = Math.min(1, c.sink / SINK); c.w.root.position.y -= 0.9 * u * u; if (u >= 1) { this.gone.add(c.e.id); c.w.root.visible = false; c.sink = 99; } }
     this.corpses = this.corpses.filter(c => c.sink < 90); this.dead.update(dt, own.length); if (this.sim.cutscene) this.dead.hidden = true;
   }

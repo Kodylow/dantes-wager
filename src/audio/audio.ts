@@ -61,6 +61,9 @@ export class Audio {
     const m = this.k?.music, k = this.k; if (!k) return; const l = LINES.get(who + '|' + text); if (l) k.speech.begin(l.s);
     if (l && k.speech.say(l.l, wetOf(who))) k.voices.hush(); else { k.speech.hush(); k.voices.say(who, text, m?.tonic); }
   }
+  /** Somebody is speaking to him as he walks. */ walking = false;
+  /** Whoever was speaking stops. */
+  quiet() { this.walking = false; this.k?.speech.hush(); this.k?.voices.hush(); }
   /** Dante's own voice, over a foe he is ending: a line of content/verdicts.json, or null to stop him. */
   verdict(id: string | null) { const d = this.k?.dante; if (id) d?.say(id); else d?.hush(); }
   /** Keep the film score on the shot that is showing. The clock here is the game's own; `line` puts it right after a skip. */
@@ -87,7 +90,7 @@ export class Audio {
     if (!this.men && s.enemies.some(e => e.rival && e.rival.r.kind !== 'umbra')) { this.men = true; this.bank?.warm(Object.keys(RIVALS)); }
     if (!mix.paused && !s.cutscene) { this.body(s, mix, dt); this.others(s, mix, dt); if (this.bank?.recorded) k.fight.update(s); }
     this.screen(s, music, dt); const w = direct(s); mix.air = w.air; mix.quiet = w.quiet; if (!s.cutscene && !s.done) music.level(w.score, true);
-    if (!s.cutscene) { voices.hush(); k.speech.hush(); } mix.talk = s.cutscene ? ctx.currentTime < k.speech.until ? k.speech.great ? 'hush' : 'speech' : ctx.currentTime < voices.until && 'scene' : k.dante.speaking && (k.dante.low ? 'prayer' : 'verdict'); mix.update(dt); if (!mix.paused) beds.update(s, dt);
+    if (!s.cutscene && !this.walking) { voices.hush(); k.speech.hush(); } mix.talk = s.cutscene || this.walking ? ctx.currentTime < k.speech.until ? k.speech.great ? 'hush' : 'speech' : ctx.currentTime < voices.until && 'scene' : k.dante.speaking && (k.dante.low ? 'prayer' : 'verdict'); mix.update(dt); if (!mix.paused) beds.update(s, dt);
     const tier = P.streak.tier, near = s.enemies.filter(e => e.state !== 'idle' && e.state !== 'dormant' && e.state !== 'dead'), want = Math.min(1, (near.length ? 0.45 + near.length * 0.12 + (near.some(e => e.spawn.kind === 'brute') ? 0.15 : 0) : 0) + (s.strikes.length ? 0.35 : 0) + (s.chases.some(c => c.on) ? 0.75 : 0) + (s.sieges.some(x => x.on) ? 0.3 : 0) + (P.state === 'dive' ? 0.3 : 0) + (near.length && P.hp < 35 ? 0.15 : 0));
     // Among the many the music does not start at the top. It is let off the leash a step at a time, as he earns it, and holds there while the streak holds.
     const wade = near.some(e => e.common) ? Math.min(want, [0.56, 0.72, 0.9, 1][tier]) : want, must = P.streak.n ? [0, 0.6, 0.85, 1][tier] : 0;
@@ -149,7 +152,7 @@ export class Audio {
       case 'rout': at('alert', { ref: 7, rate: 1.7 + Math.random() * 0.3, db: -7 }); break;
       case 'alert': if (Math.abs(mix.ctx.currentTime - this.called) < 0.35) break; this.called = mix.ctx.currentTime; at('alert', { ref: 8 }); break;
       case 'windup': { const f = this.at(s, e.p), K = f?.spawn.kind ?? 'umbra'; at(WINDUP[K] ?? (T.enemy[K].unblockable ? 'warn_doom' : 'warn_steel'), { ref: 9, rate: 1, wet: 0.6 }); /* It is heard to come before it is seen to. */ if (f?.wing?.up) { at('gust', { ref: 9, rate: e.move === 'missile' ? 1.7 : 1.25, db: 1 }); at('cloak', { ref: 8, rate: 0.6, db: 2 }); } break; }
-      case 'warn': at('warn', { ref: 10, rate: 1 / e.dur, wet: 0.7 }); break;
+      case 'warn': if (e.beast) { at('roar', { ref: 12, rate: 1.45 + Math.random() * 0.2, db: -4, wet: 0.9 }); break; } at('warn', { ref: 10, rate: 1 / e.dur, wet: 0.7 }); break;
       case 'strike': if (e.what === 'shaft') { at('collide', { ref: 7, db: -9, rate: r * 1.7, wet: 0.8 }); break; } at(e.what === 'weight' ? 'collide' : 'strike', { ref: 9, db: Math.min(3, (e.r - 2.5) * 1.2), rate: r * Math.min(1.2, Math.max(0.75, 1.2 - e.r * 0.06)), wet: 1.3 }); break;
       case 'gust': me('gust', { bus: 'amb', rate: r * (0.85 + beds.gust * 0.25) }); break;
       case 'death': me('death', { bus: 'sfx', rate: 1, wet: 1.6 }); if (s.cause === 'mire') me('sink', { bus: 'sfx' }); if (s.cause === 'crush') me('collide', { bus: 'sfx' }); if (s.cause === 'burn') me('jet', { bus: 'sfx' }); if (s.cause === 'caught') me('roar', { bus: 'sfx', rate: 0.9 }); mix.stun(1.5); this.streak = 0; break;
@@ -165,7 +168,7 @@ export class Audio {
       case 'verb': me(e.on ? 'verb_on' : 'verb_off', { bus: 'sfx', rate: 1, wet: 1.5 }); break;
       case 'switch': if (s.time > 0.5 && s.level.movers.some(m => m.id === e.id)) me('drum', { bus: 'sfx', db: -8, rate: 0.7 }); break;
       case 'siege': if (e.phase === 'wave') me('drum', { bus: 'sfx', rate: 1, wet: 2 }); else me(e.phase === 'start' ? 'horn' : 'release', { bus: 'sfx', rate: 1, wet: 1.8 }); break;
-      case 'chase': if (e.phase !== 'caught') { if (e.phase === 'escaped') me('release', { bus: 'sfx', rate: 1, wet: 1.6 }); else if (s.level.chases.find(c => c.id === e.id)?.kind === 'beast') at('roar', { ref: 14, rate: 1, wet: 1.6 }); else at('collapse', { ref: 14, rate: 0.6, wet: 1.8 }); } break;
+      case 'chase': if (e.phase !== 'caught') { if (e.phase === 'escaped') me('release', { bus: 'sfx', rate: 1, wet: 1.6 }); else if (s.level.chases.find(c => c.id === e.id)?.kind === 'beast' || e.id.startsWith('wolf')) at('roar', { ref: 14, rate: 1, wet: 1.6 }); else at('collapse', { ref: 14, rate: 0.6, wet: 1.8 }); } break;
     }
   }
   /** Once the world has turned, Lucifer's mill is a thing heard through rock. */

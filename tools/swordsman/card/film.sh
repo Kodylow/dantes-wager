@@ -1,0 +1,3 @@
+# film.sh <tree.tgz> <out folder> <command> ... : the game on a real graphics card, on a rented machine: runs each command (as `node tools/duel.mjs ...`) in the tree and keeps what lands in shots/. Image: mcr.microsoft.com/playwright:v1.66.1-noble
+set -e; mkdir -p /root/g && cd /root/g && tar xzf /mnt/film/$1; o=/mnt/film/$2; mkdir -p $o; shift 2; (apt-get update -qq; apt-get install -y -qq ffmpeg) >/dev/null 2>&1; npm ci --no-audit --no-fund >/dev/null 2>&1; npm i --no-save --no-audit --no-fund playwright@1.66.1 >/dev/null 2>&1; export INFERNO_CARD=1; echo ready
+for c in "$@"; do date +%T; echo "$c"; (time timeout 600 bash -c "$c") 2>&1 | tail -30; cp -r shots/. $o/ 2>/dev/null || true; done
