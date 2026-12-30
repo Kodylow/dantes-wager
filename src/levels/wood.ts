@@ -242,8 +242,9 @@ k.chase('wolf-again', LANE.slice(TURN + 1), { speed: 5.1, lead: 26, slack: 26, r
 
 // --- VII. Dusk: the clearing again, and the deep and savage way ----------------------------------
 // All that the wood taught him, asked for at once, where he woke. They are what she has left of men: "many a one she forces to live wretched" (1.51), and they stand between him and the only way he knows.
+// Two of them are weak and fall to a blow or two, so that he wades in; two must be fought; and the last is alone.
 const FIVE: [string, number, number, string][] = [['x1', 0.4, 5, 'x'], ['x2', -3.6, 3, 'x'], ['x3', 3.4, 2, 'x'], ['x4', -7.5, 9, 'x'], ['x5', 0.6, -1.5, 'xl']];
-for (const [id, x, z, group] of FIVE) umbra(id, group, x, 0, z, 1.57, { dormant: true });
+for (const [id, x, z, group] of FIVE) umbra(id, group, x, 0, z, 1.57, { dormant: true, ...(id === 'x2' || id === 'x4') && { rank: 'common' as const } });
 k.go('run', -18, 0, 11, 2.3); k.go('fight', -4, 0, 6); k.go('fight', -3, 0, 5); k.go('run', -8, 0, 13); k.wait(-8, 0, 13, 'virgil');
 k.thicket(0, 0, 41, 14, 2, 9, 'gate-mouth'); k.put('ground', 0, 0, 35, 14, 15, 5); k.slope(0, 0, 42.4, 0, -5.4, 77.4, 12, 5, 'ground');
 // Where he walks, the way holds. Boughs lie across a drop, three abreast, and only one in each row will bear a man.

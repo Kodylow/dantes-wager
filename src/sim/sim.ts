@@ -899,6 +899,8 @@ export class Sim {
   /** What he has done since the last step of a lesson, and what is asked of him now. */ readonly tally: Record<string, number> = {}; private lastCut: unknown = null;
   /** The step he is at, for the page and the bot: what is to be done, how often, and how often he has. */
   get step1(): { did: string[]; times: number; done: number } | null { const t = this.level.triggers.find(t => t.did && !this.fired.has(t.id)); if (!t) return null; const did = [t.did!].flat(); return { did, times: t.times ?? 1, done: Math.min(t.times ?? 1, did.reduce((n, d) => n + (this.tally[d] ?? 0), 0)) }; }
+  /** In the yard, while a blow of his own is the lesson: nobody turns it aside. One who holds his blade before him does not leave the ground, and the lesson would say what is not so. How a guard is opened is a step of its own. */
+  get shown(): boolean { return !!this.level.yard && !!this.step1?.did[0]!.startsWith('hit:'); }
   private count() {
     const one = (k: string) => { this.tally[k] = (this.tally[k] ?? 0) + 1; }, P = this.player;
     for (const e of this.events) { if (e.t === 'hit' || e.t === 'kill') { if (e.t === 'kill') one('kill'); const m = e.move, act = P.act ?? P.fin; if (m && act && act !== this.lastCut && !(e.t === 'hit' && e.blocked)) { this.lastCut = act; one(`hit:${m}`); } } else if (e.t === 'special') one(`special:${e.phase}`); else if (e.t === 'spear') one(`spear:${e.phase}`); else if (e.t === 'doom') { if (e.phase === 'let') one('doom'); } else one(e.t); }

@@ -71,6 +71,7 @@ class Field {
   /** Throws up what loose ground is made of, leaves and clods, or water where it stands: `k` how much, 0 to 1. Null where the floor gives nothing but dust. */ kick: ((p: V3, speed: number, k: number) => void) | null = null;
   /** The picture of the leaves that lie on such ground, sixteen in the left half of it, four by four: so that what is kicked up is what lay there. */ litter: { value: Texture } | null = null;
   /** Where a place draws its ground a hand above or below the level floor of the rules: how far, and how wet it is there, 0 to 1. Null off the soft ground. Set by whoever builds that ground; it stands until another does. */ soft: ((x: number, z: number, y: number) => { up: number; wet: number } | null) | null = null;
+  /** How far under the flat top of its box a round thing, a fallen trunk, is drawn here: nought or less. What is cut off and comes to rest lies on what is seen. Set and kept as `soft` is. */ round: ((x: number, z: number, y: number) => number) | null = null;
   /** What lies on the floor here: how deep the ash, how much standing water. Null where the place has not said. */
   lies(x: number, z: number): Lie | null { return this.lie?.(x, z) ?? null; }
   /** Marks the ground next time it is stepped. */
