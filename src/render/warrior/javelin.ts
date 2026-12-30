@@ -5,7 +5,7 @@ import { spear } from '../arsenal/spear.ts';
 
 const NONE = new Vector3(), /** The middle of the left fist, seen from the wrist. */ PALM = new Vector3(-0.085, -0.03, 0), W = new Quaternion(), IQ = new Quaternion(), NOT = new Quaternion(), smooth = (x: number) => { const u = Math.min(1, Math.max(0, x)); return u * u * (3 - 2 * u); };
 /** Thrusts with both hands, whose fists close up on the shaft; and those that end in one. */
-const DRIVES = /^(pierce|haft|vault)/, LONE = /^(pelian|skewer)/;
+const DRIVES = /^(pierce|haft|vault)/, LONE = /^(pelian|skewer|hurl)/;
 const V = new Vector3(), Z = new Vector3(0, 0, -1), D = new Vector3(), P = new Vector3(), Q = new Quaternion(), S = new Vector3(), E = new Vector3();
 /** The spear, wherever it is: in his fist, across his back, in the air, or standing in whatever stopped it. */
 export class Javelin {
