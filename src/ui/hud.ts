@@ -8,7 +8,7 @@ import { guiseOf } from '../sim/arsenal/guises.ts';
 import { T } from '../sim/tuning.ts';
 import { clamp } from '../sim/math.ts';
 import type { Choice, Line } from '../story/types.ts';
-import { ACTIONS, type ControlAction } from './input.ts';
+import { ACTION_NAMES, ACTIONS, type ControlAction } from './input.ts';
 import type { V3 } from '../sim/types.ts';
 import { Cues, type Eye } from './cues.ts';
 import { asVerse } from '../story/verse.ts';
@@ -172,7 +172,7 @@ export class Hud {
     this.cues.update(s, this.eye, this.label, dt, this.seat); { const m = momentOf(s); this.guide.update({ ...m, fight: m.fight || t.card > 0, busy: m.busy || t.hint > 0 }, dt); } this.gloss.update(this.guide, scene || dead || fray || !this.cards);
 
     if (dead && this.cards && !this.death.classList.contains('on')) { const [a, b] = DEATH[s.cause] ?? DEATH['']; this.death.replaceChildren(h('p', { class: 'big' }, a), art('rule', rule()), h('p', {}, b), h('p', { class: 'rise' }, this.key('jump', 'Jump'), h('span', {}, 'Rise'))); } this.on(this.death, dead && this.cards);
-    const sk = scene && !this.choosing && t.skip > 0 ? this.label('skip') : ''; if (this.memo.get(this.skip) !== sk) { this.memo.set(this.skip, sk); if (sk) this.skip.replaceChildren(h('kbd', {}, sk), h('span', {}, 'Skip')); } this.on(this.skip, !!sk && sk !== 'Skip scene');
+    const sk = scene && !this.choosing ? this.label('skip') : ''; if (this.memo.get(this.skip) !== sk) { this.memo.set(this.skip, sk); if (sk) this.skip.replaceChildren(h('kbd', {}, sk), h('span', {}, 'Next line'), h('i', {}, 'Hold to skip scene')); } this.on(this.skip, !!sk && sk !== ACTION_NAMES.skip); this.skip.classList.toggle('low', t.skip <= 0 && this.held0 <= 0);
   }
   /** What is held, and how long it will stand it: the ring runs round to the moment it turns on him. */
   private hand(s: Sim, off: boolean) {
@@ -196,11 +196,13 @@ export class Hud {
   }
 
   subtitle(l: Line | null) {
-    this.sub.replaceChildren(); this.sub.classList.remove('verdict'); this.root.classList.toggle('spoken', !!l); if (!l) return; if (l.who) el('who', this.sub).textContent = l.who; const p = plain(l); el('txt', this.sub).append(h('span', {}, p ?? asVerse(l))); if (l.ref) el('ref', this.sub).textContent = cite(l.ref); if (this.t.skip < 0) this.t.skip = 0;
+    this.sub.replaceChildren(); this.sub.classList.remove('verdict'); this.root.classList.toggle('spoken', !!l); if (!l) return; if (l.who) el('who', this.sub).textContent = l.who; const p = plain(l); el('txt', this.sub).append(h('span', {}, p ?? asVerse(l))); if (l.ref) el('ref', this.sub).textContent = cite(l.ref);
   }
   /** The name of a foe met for the first time, written large while the world holds still. */
   meet(m: { name: string; under: string } | null) { if (!m) { this.met?.classList.remove('on'); return; } this.met ??= el('meet', this.root); const [a, ...rest] = m.name; this.met.replaceChildren(h('b', {}, h('i', {}, a), rest.join('')), h('span', {}, m.under)); void this.met.offsetWidth; this.met.classList.add('on'); }
   private met: HTMLElement | null = null;
+  /** How long the skip button has been held, 0 to 1, where 1 ends the scene. */
+  passing(k: number) { if (k === this.held0) return; this.held0 = k; this.skip.style.setProperty('--k', k.toFixed(2)); } private held0 = 0;
   /** What Dante says over a foe: the English, small, and where it is written. */
   verdict(v: { en: string; ref?: [number, number, number]; verse?: string; prayer?: string } | null) { this.sub.replaceChildren(); this.sub.classList.toggle('verdict', !!v); if (!v) return; el('txt', this.sub).append(h('span', {}, asVerse({ who: '', text: v.en, ref: v.ref }))); el('ref', this.sub).textContent = v.ref ? cite(v.ref) : v.verse ?? v.prayer ?? ''; }
   private closePick() { this.leave?.(); this.leave = null; this.pick.replaceChildren(); this.pick.classList.remove('on'); this.choosing = false; }
