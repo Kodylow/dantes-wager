@@ -14,10 +14,10 @@ A face is worth a close-up: `fov` 24 to 30 from about a metre, the light to one 
 `tools/voice/lips.py` (its head says how). A test fails for any recorded line without lips.
 
 ## A face for somebody else
-1. Pictures of him, and a GNM Head v4 fitted to them: a folder like project files `dante/head2` (its README says how), then `visage.py` for the skin.
-2. `python3 tools/assets/face.py <that folder> <visage.npz> out.glb [his body, unpacked]`, then `sh tools/assets/pack.sh out.glb public/assets/face/<name>.glb 2048`, and a `<name>.credit.json`. With his body given, ears and nape are drawn in as they are there.
+1. Pictures of him, and a GNM Head v4 fitted to them: a folder like project files `dante/head2` (its README says how), then `visage.py` for the skin, or `bare.py` for a face without a beard. Project files `dante/living-face/fit` takes one picture to such a folder in a few minutes.
+2. `python3 tools/assets/face.py <that folder> <visage.npz> out.glb [his body, unpacked]`, with `--as <name>`: `LOOKS` at the top says what colour brows, lashes and eyes are, whether he has a beard, and what is on his head (`crown.py`: `crown`, a third of his combed hair and his wreath, always drawn; `locks`, the rest, only from near by). Then `sh tools/assets/pack.sh out.glb public/assets/face/<name>.glb 2048`, and a `<name>.credit.json`. With his body given, ears and nape are drawn in as they are there.
 3. One line in `FACES` (`src/render/assets/index.ts`): the file, and which squares of the body's picture hold the still head it replaces. His body needs the bones Head and Neck1.
-The recorded lips serve every face made this way. The beard, brows and scalp are found in the skin picture by where they are dark; for a woman, look at what `beard()` finds and leave it out.
+The recorded lips serve every face made this way. Brows are found in the skin picture by where they are dark.
 
 ## To look at one
 `node src/render/face/look.mjs wood.virgil:2:0.4 --as rest,wrath,blinkL=1+blinkR=1,say:1.65.66.dante@0.5 --side 35`: close-ups in the light of a real scene.
