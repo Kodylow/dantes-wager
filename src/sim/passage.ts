@@ -21,5 +21,5 @@ export function arrive(level: Level, way: Way | null, make: (l: Level) => Sim = 
 /** A save tells of the way in as well, while he is within, or has not yet come to a checkpoint. Only what has the right shape is believed. */
 export function readWay(x: unknown): Way | null {
   if (!x || typeof x !== 'object') return null; const w = x as Record<string, unknown>, b = w.bears as Record<string, unknown> | undefined;
-  return { ...typeof w.at === 'string' ? { at: w.at } : {}, ...w.held && typeof w.held === 'object' ? { held: w.held } : {}, ...b && typeof b === 'object' ? { bears: { grace: Number(b.grace) || 0, weapon: String(b.weapon), forms: (b.forms && typeof b.forms === 'object' ? b.forms : {}) as Record<string, number>, prayers: Array.isArray(b.prayers) ? b.prayers.filter((p): p is string => typeof p === 'string') : [] } } : {} };
+  return { ...typeof w.at === 'string' ? { at: w.at } : {}, ...w.held && typeof w.held === 'object' ? { held: w.held } : {}, ...b && typeof b === 'object' ? { bears: { grace: Number(b.grace) || 0, weapon: String(b.weapon), forms: (b.forms && typeof b.forms === 'object' ? b.forms : {}) as Record<string, number>, prayers: Array.isArray(b.prayers) ? b.prayers.filter((p): p is string => typeof p === 'string') : [], ways: Array.isArray(b.ways) ? b.ways.filter((q): q is string => typeof q === 'string') : [] } } : {} };
 }

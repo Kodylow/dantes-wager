@@ -13,7 +13,7 @@ export interface Kept {
   viewed: string[]; dead: string[]; slain: number; grace: number; weapon: string; /** How far he has come with each weapon. */ forms: Record<string, number>; /** Prayers he has been given. */ prayers: string[]; /** Ways to move that he has won. */ ways: string[]; guardians: Record<string, object>;
 }
 /** What he has on him wherever he goes. His armour, his gifts and his choices are in the player's book and need no carrying. */
-export interface Bears { grace: number; weapon: string; forms: Record<string, number>; prayers: string[] }
+export interface Bears { grace: number; weapon: string; forms: Record<string, number>; prayers: string[]; ways?: string[] }
 export interface Rest { viewed: string[]; dead: string[]; slain: number; grace: number; weapon: Weapon; guardians: Record<string, unknown> }
 type Weapon = Player['weapon'];
 const cm = (n: number) => Math.round(n * 1000) / 1000;
