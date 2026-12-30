@@ -191,8 +191,12 @@ def body(out):
         o = mesh('teeth', co, F); b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.recalc_face_normals(b, faces=b.faces[:]); bmesh.ops.triangulate(b, faces=b.faces[:]); b.to_mesh(o.data); b.free(); return o
     def tongue():
         b = bmesh.new(); bmesh.ops.create_uvsphere(b, u_segments=20, v_segments=12, radius=1); me = bpy.data.meshes.new('t'); b.to_mesh(me); b.free(); o = bpy.data.objects.new('tongue', me); link(o); q = pts(o) * (.036, .078, .011); q[:, 2] += -.004 * np.exp(-(q[:, 0] / .006) ** 2) + LIP(q[:, 1] - .35) - .014; q[:, 1] -= .35; put(o, q); [setattr(p, 'use_smooth', True) for p in me.polygons]; return o
-    Hs = [raw(f'horn{n}', bend) for n in 'LR']; lows = [bare(h) for h in Hs]
+    def other(o):
+        """His right horn is the left one seen in a glass: grown by itself it came apart when it was made whole."""
+        q = copy(o); put(q, pts(q) * V(-1, 1, 1)); b = bmesh.new(); b.from_mesh(q.data); bmesh.ops.reverse_faces(b, faces=b.faces[:]); b.to_mesh(q.data); b.free(); return q
+    Hs = [raw('hornL', bend)]; lows = [bare(Hs[0])]
     for h in lows: m = h.modifiers.new('r', 'REMESH'); m.mode = 'VOXEL'; m.voxel_size = .004; m.use_smooth_shade = True; settle(h); m = h.modifiers.new('s', 'SMOOTH'); m.factor = .5; m.iterations = 6; settle(h)
+    Hs.append(other(Hs[0])); lows.append(other(lows[0]))
     stubs = [stub(o, s) for o, s in zip(lows, (1, -1))]; [thin(o, 2600) for o in lows]; [thin(o, min(size(o), 1500)) for o in stubs]; obs = lows + stubs + [teeth(), tongue()]; [q.modifiers.clear() for q in obs]; 
     for o in obs: b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.triangulate(b, faces=b.faces[:]); b.to_mesh(o.data); b.free()
     from sculpt import join

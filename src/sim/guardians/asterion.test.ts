@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Input, Level, V3 } from '../types.ts';
 import { NO_INPUT } from '../types.ts';
@@ -8,7 +9,7 @@ import { ARENAS } from './arenas.ts';
 import { GuardedSim } from './index.ts';
 import type { Asterion, BlowKind, Phase } from './asterion.ts';
 import { K, RIDES } from './asterion.ts';
-import { A, alongOf, CLIPS, PIERS, STEPS, WALLS, wayAt, WOUNDS } from './asterion/plan.ts';
+import { A, alongOf, CLIPS, ISLE, ISLES, isleOf, PIERS, SAID, STEPS, toIsle, WALLS, wayAt, WOUNDS } from './asterion/plan.ts';
 import { GuardianBot, trial } from './trial.ts';
 
 const L = ARENAS.asterion, of = (s: GuardedSim) => s.guardians.all[0] as Asterion, FIGHT = ['cow', 'maze', 'horns', 'fists', 'slide'] as const;
@@ -36,12 +37,12 @@ describe('The Minotaur, Asterion', () => {
   });
   it('tells every blow for 0.55 s or more, and lands it on the strike of its clip', () => {
     let blows = 0; for (const [p, seed] of [[undefined, 4], [novice, 4], [novice, 5]] as const) { const s = new GuardedSim(L, seed), b = new GuardianBot(s, p, seed), g = of(s); let was = '', since = 0;
-      while (!s.done && s.time < 400) { const key = g.act ? `${g.act.kind}${g.act.hit}` : ''; s.step(b.think()); const a = g.act; since += 1 / 60; if (s.guardians.events.some(e => e.what.endsWith('-tell') && e.what !== 'rock-tell' && e.what !== 'burst-tell')) since = 0;
+      while (!s.done && s.time < 400) { const key = g.act ? `${g.act.kind}${g.act.hit}` : ''; s.step(b.think()); const a = g.act; since += 1 / 60; if (s.guardians.events.some(e => e.what.endsWith('-tell') && !/^(rock|burst|rift)-tell$/.test(e.what))) since = 0;
         if (a && a.hit && `${a.kind}${a.hit}` !== key && was === `${a.kind}false`) { const C = CLIPS[(a.kind === 'tear' ? 'slam' : a.kind) as BlowKind]; if (C && 'hit' in C && a.kind !== 'feed') { blows++; expect(since, a.kind).toBeGreaterThan(0.54); if (g.clip.id in CLIPS && !a.mark && a.got !== 'parried') expect(Math.abs(g.clip.t - C.hit), a.kind).toBeLessThan(0.03); } } was = a ? `${a.kind}${a.hit}` : ''; } }
     expect(blows).toBeGreaterThan(40); for (const t of [K.charge.tell, K.slide.tell, K.slide.warn, K.cow.creak]) expect(t).toBeGreaterThanOrEqual(0.55);
   });
   it('seldom gives four seconds without a threat or an opening', () => {
-    for (const seed of [1, 5, 9]) { let quiet = 0, long = 0; until((g, s) => { const a = g.act, u = Math.round(alongOf(g.mine(s.player.p))), way = g.phase === 'slide' && [0, 1, 2, 3].some(k => STEPS[u + k]?.gap || STEPS[u + k]?.bar); if (!!g.ride || g.tender || g.won || g.phase === 'sleep' || way || !!a && !['roam', 'skid', 'birth', 'open', 'fury'].includes(a.kind) || s.guardians.events.some(e => e.what === 'rock-tell')) quiet = 0; else { quiet += 1 / 60; if (quiet > 4 && quiet - 1 / 60 <= 4) long++; } return g.won; }, seed); expect(long, `seed ${seed}`).toBeLessThan(2); }
+    for (const seed of [1, 5, 9]) { let quiet = 0, long = 0; until((g, s) => { const a = g.act, u = Math.round(alongOf(g.mine(s.player.p))), way = g.phase === 'slide' && [0, 1, 2, 3].some(k => STEPS[u + k]?.gap || STEPS[u + k]?.bar); if (!!g.ride || g.tender || g.won || g.phase === 'sleep' || way || !!a && !['roam', 'skid', 'birth', 'open', 'fury'].includes(a.kind) || s.guardians.events.some(e => /^(rock|rift)-tell$/.test(e.what))) quiet = 0; else { quiet += 1 / 60; if (quiet > 4 && quiet - 1 / 60 <= 4) long++; } return g.won; }, seed); expect(long, `seed ${seed}`).toBeLessThan(2); }
   });
   it('comes through walls, and takes Dante with him', () => {
     const { s, g } = until(g => g.phase === 'maze' && g.risen === 1 && !g.act); let horned = false; const what = new Set<string>(), whole = [...g.walls.values()].filter(w => !w.broken).length; for (let k = 0; k < 60 * 60 && !s.deaths; k++) { s.step(NO_INPUT); horned ||= g.carry?.id === 'horned'; for (const e of s.guardians.events) what.add(e.what); }
@@ -82,4 +83,32 @@ describe('The Minotaur, Asterion', () => {
   });
   it('makes whoever will not pull at the lip pay, and asks again', () => { const { s, g } = until(g => g.ride?.id === 'taken' && g.ride.step === 1), hp = s.player.hp; run(s, K.answer + 0.3); expect(s.player.hp).toBeLessThan(hp); expect(g.ride?.id).toBe('taken'); expect(g.ride?.step).toBe(1); expect(g.hornL).toBe(true); expect(g.won).toBe(false); });
   it('asks for a button in every ride that he can still win', () => { for (const id of ['neck', 'bout'] as const) expect(RIDES[id].filter(b => b.ask).length).toBeGreaterThan(3); });
+  it('says of him what the poem says, word for word', () => {
+    const poem = JSON.parse(readFileSync('content/poem/longfellow.json', 'utf8')) as Record<string, string[]>, flat = (x: string) => x.toLowerCase().replace(/[^a-z' ]+/g, ' ').replace(/ +/g, ' ').trim(), said = new Set<string>(Object.values(SAID).map(x => x.text)), heard = new Set<string>();
+    for (const { text, ref: [c, a, b] } of Object.values(SAID)) expect(flat(poem[c].slice(a - 1, b).join(' ')), text).toContain(flat(text));
+    const s = new GuardedSim(L, 2), b = new GuardianBot(s, undefined, 2); while (!s.done && s.time < 300) { s.step(b.think()); for (const e of s.events) if (e.t === 'objective' && said.has(e.text)) heard.add(e.text); } expect([...heard].sort()).toEqual([...said].sort());
+  });
+  it('lies along the edge of the chasm, sees Dante, bites himself, and only then goes into the cow', () => {
+    const { s, g, b } = until(g => !!g.act); expect(g.act!.kind).toBe('wake'); expect(g.lies).toBeGreaterThan(0.95); expect(g.within).toBe(false); expect(g.wounds.forearm).toBe(0);
+    let up = -1, bit = -1, into = -1; const t0 = s.time; while (g.act?.kind === 'wake') { const f = g.wounds.forearm; s.step(b.think()); if (up < 0 && g.lies < 0.05) up = s.time - t0; if (f === 0 && g.wounds.forearm > 0) { bit = s.time - t0; expect(g.lies).toBe(0); expect(hdist(g.p, g.mine(s.player.p))).toBeGreaterThan(6); } if (into < 0 && g.into > 0) into = s.time - t0; }
+    expect(g.wounds.forearm).toBe(K.bites[0]); expect(up).toBeGreaterThan(0.8); expect(bit).toBeGreaterThan(up - 0.1); expect(into).toBeGreaterThan(bit + 1); expect(g.within).toBe(true); expect(s.player.hp).toBe(100);
+  });
+  it('gets his death blow and staggers here and there, before the slide takes him', () => {
+    const { s, g, b } = until(g => g.act?.kind === 'mortal'); expect(g.phase).toBe('fists'); expect(g.wounds.shoulder).toBeGreaterThan(0.9); const from = { ...g.p }, way: V3[] = []; let walked = 0, turned = 0, was = g.yaw, stone = false;
+    while (g.act?.kind === 'mortal' && way.length < 60 * 20) { const q = { ...g.p }; s.step(b.think()); walked += hdist(q, g.p); expect(hdist(q, g.p)).toBeLessThan(0.3); turned += Math.abs(angDiff(g.yaw, was)); was = g.yaw; way.push({ ...g.p }); stone ||= s.guardians.events.some(e => e.what === 'pier'); expect(g.phase).toBe('fists'); }
+    expect(way.length / 60).toBeGreaterThan(4); expect(walked).toBeGreaterThan(7); expect(turned).toBeGreaterThan(3); expect(stone).toBe(true); expect(Math.max(...way.map(p => hdist(p, from)))).toBeGreaterThan(3); expect(g.ride?.id).toBe('bout'); while (g.phase === 'fists' && !s.deaths) s.step(b.think()); expect(g.phase).toBe('slide');
+  });
+  it('fights on islands that move: he turns, the next one swings away, and only beaten does he leave it', () => {
+    for (const seed of [1, 4]) { const s = new GuardedSim(L, seed), b = new GuardianBot(s, undefined, seed), g = of(s), fought = new Map<number, number>(); let leaned = 0, off = 0, was = { ...s.player.p }, met = 0;
+      while (!s.done && s.time < 400) { s.step(b.think()); const P = g.mine(s.player.p); if (g.phase !== 'slide') { was = { ...s.player.p }; continue; }
+        // Nothing under him ever throws him: up, down or aside.
+        if (!s.deaths) { expect(Math.hypot(s.player.p.x - was.x, s.player.p.y - was.y, s.player.p.z - was.z), `${seed} ${s.time.toFixed(2)}`).toBeLessThan(0.66); expect(P.y, `${seed} ${s.time.toFixed(2)}`).toBeLessThan(wayAt(alongOf(P)).y + 6); } was = { ...s.player.p };
+        for (const l of g.leans) { leaned = Math.max(leaned, Math.hypot(l.pitch, l.roll)); off = Math.max(off, l.off); }
+        if (g.duel) { fought.set(g.duel.k, Math.max(fought.get(g.duel.k) ?? 0, g.duel.hits)); if (g.duel.t > 2) { expect(g.leans[g.duel.k + 1].off).toBeGreaterThan(0.95); met++; const e = toIsle(ISLES[g.duel.k], g.leans[g.duel.k], g.p); expect(Math.abs(e.f)).toBeLessThan(ISLE.long + 0.1); expect(Math.abs(e.r)).toBeLessThan(ISLE.wide + 0.1); } } }
+      expect(s.done).toBe(true); expect([...fought.keys()]).toEqual(ISLES.filter(i => i.duel).map(i => i.k)); if (!s.deaths) for (const n of fought.values()) expect(n).toBeGreaterThanOrEqual(K.duel.need - 1); expect(met).toBeGreaterThan(60); expect(off).toBeGreaterThan(0.95); expect(leaned).toBeGreaterThan(0.06); expect(leaned).toBeLessThan(0.3); }
+  }, 60000);
+  it('has fire between the islands, and up through their seams, that burns', () => {
+    const { s } = until((g, s) => { const u = alongOf(g.mine(s.player.p)); return g.phase === 'slide' && s.player.state === 'ground' && isleOf(u).k === 1 && u > isleOf(u).a + 1; }), hp = s.player.hp; let seared = false; for (let k = 0; k < 60 * 12 && !s.deaths; k++) { s.step(NO_INPUT); seared ||= s.guardians.events.some(e => e.what === 'burnt' || e.what === 'rift'); } expect(seared).toBe(true); expect(s.deaths || s.player.hp < hp).toBeTruthy();
+    const q = until((g, s) => { const u = alongOf(g.mine(s.player.p)); return g.phase === 'slide' && s.player.state === 'ground' && u > 4 && u < 5; }), to = wayAt(20), P = q.g.mine(q.s.player.p), d = hdist(to, P); let k = 0, fell = false; while (!q.s.deaths && k++ < 600) { q.s.step({ ...NO_INPUT, mx: (to.x - P.x) / d * 0.5, mz: (to.z - P.z) / d * 0.5 }); fell ||= q.s.guardians.events.some(e => e.what === 'burnt'); } expect(q.s.deaths).toBe(1); expect(fell).toBe(true);
+  }, 60000);
 });

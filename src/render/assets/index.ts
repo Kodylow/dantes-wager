@@ -105,4 +105,4 @@ export function makeRig(id: BodyId | CreatureId): Rig {
     update: (dt, wind, floor) => springs.update(dt, wind, floor), reset: () => springs.reset(),
   };
 }
-CAST['arena-asterion'] = ['minotaur', 'shade-far'];
+CAST['arena-asterion'] = ['minotaur-grown', 'minotaur-cow', 'minotaur-horn', 'shade-far'];
