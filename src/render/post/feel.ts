@@ -9,7 +9,7 @@ export class Feel {
   constructor(still = false) { this.still = still; }
   update(s: FeelSource, dt: number) {
     const on = s.level.ire && !s.cutscene, P = s.player, to = (v: number, target: number, up: number, down: number) => v + (target - v) * (1 - Math.exp(-dt * (target > v ? up : down)));
-    this.sullen = to(this.sullen, on && s.band === 'sullen' ? 1 : 0, 2, 3);
+    this.sullen = to(this.sullen, on && s.band === 'sullen' ? 1 : 0, 1.1, 1.2);
     this.righteous = to(this.righteous, on && s.band === 'righteous' ? 1 : 0, 3, 2.5);
     this.wrath = to(this.wrath, on && s.band === 'wrath' ? 1 : 0, 9, 2.5);
     // Hurt is a direct function of time, so the flash lands on the frame of the blow.

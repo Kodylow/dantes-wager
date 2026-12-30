@@ -87,6 +87,7 @@ export default level(PLAN, {
     { id: 'stand', after: 'quiet', delay: 1.8, actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'He has not moved. Go back to him' }] },
     { id: 'cavalcante', zone: zone(-10, 3, -291.5, 10, 4, 6), after: 'stand', interact: 'Answer him', actions: [{ do: 'cutscene', id: 'heresy.cavalcante' }] },
     { id: 'left', after: 'heresy.cavalcante', actions: [{ do: 'switch', id: 'road-left', on: true }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Turn left, away from the wall' }, { do: 'hint', text: 'What is far burns clear. What is near goes dark' }] },
+    { id: 'finger', zone: zone(-27, 4, -283, 6, 5, 22), after: 'heresy.cavalcante', actions: [{ do: 'cutscene', id: 'heresy.finger' }] },
     { id: 'tell', zone: zone(-10, 22, -304.5, 18, 4, 3), after: 'heresy.cavalcante', interact: 'Lean down and tell him', actions: [{ do: 'cutscene', id: 'heresy.guido' }] },
     { id: 'cp-blind', zone: zone(-74, 4, -283, 14, 4, 16), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Find the three stones he named. Each one raises a lid of the road' }, { do: 'verb', verb: 'sense', on: false }] },
     { id: 'cp-field', zone: zone(-74, 4, -258, 44, 4, 34), actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'hint', text: 'You see as they do now: near things tell you nothing. One lies high, one low, one far' }] },
