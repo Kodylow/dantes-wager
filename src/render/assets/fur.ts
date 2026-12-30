@@ -1,7 +1,7 @@
 /** Real hair on a beast: its skin drawn again and again, each time a little further out, with only the hairs that reach so far left standing. One draw for all of the layers.
  *  The body's file brings a thin second skin, `pelt`, whose points say how long the hair is there (`_fur`, in units of the body) and which way it lies (`_comb`). tools/assets/greatbeast.py makes both. */
-import { BufferAttribute, DataTexture, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, MeshStandardNodeMaterial, RepeatWrapping, RGBAFormat, SkinnedMesh, UnsignedByteType, Vector3, Quaternion, type InterleavedBufferAttribute, type MeshStandardMaterial, type Object3D, type Texture } from 'three/webgpu';
-import { attribute, cameraPosition, float, instanceIndex, mix, normalLocal, positionLocal, positionWorld, smoothstep, tangentLocal, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
+import { BufferAttribute, DataTexture, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, MeshStandardNodeMaterial, RepeatWrapping, RGBAFormat, SkinnedMesh, UnsignedByteType, Vector3, Quaternion, type InterleavedBufferAttribute, type MeshStandardMaterial, type Object3D, type Node, type Texture } from 'three/webgpu';
+import { attribute, cameraPosition, dFdx, dFdy, exp2, float, floor, instanceIndex, log2, mix, normalLocal, positionLocal, positionWorld, smoothstep, tangentLocal, texture, transformNormalToView, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 
 /** `layers`: near, `strands`: hairs across one breadth of the body's picture, `lay`: 0 stands off, 1 lies flat, `dark`: how dark it is at the root, `gloss`: how much a hair shines along its length. */
 export interface Coat { layers: number; strands: number; lay: number; dark: number; gloss: number; tip?: number; /** How strongly the eyes burn. */ eyes?: number }
@@ -35,10 +35,15 @@ export function furred(pelt: SkinnedMesh, picture: Texture, c: Coat): Fur {
   const t = float(instanceIndex).add(1).div(count), T = varying(t, 'vFurT'), long = attribute<'float'>('_fur', 'float'), Long = varying(long, 'vFurL');
   const out = normalLocal.normalize(), along = tangentLocal.sub(out.mul(tangentLocal.dot(out))), bend = t.mul(t);   // a hair leaves the skin upright and lies over as it goes
   const m = new MeshStandardNodeMaterial(); m.positionNode = positionLocal.add(out.mul(t.mul(1 - c.lay * 0.55)).add(along.mul(bend.mul(c.lay))).add(blown.mul(bend)).add(vec3(0, -0.16, 0).mul(bend)).mul(long));
-  const at = uv(), k = c.strands / ACROSS, lock = texture(S, at.mul(k)).ba.sub(0.502).mul(2 * 127 / 3 / SIZE), hair = texture(S, at.mul(k).sub(lock.mul(T.mul(T).mul(0.42)))), left = hair.r.sub(T);
+  // A hair is never drawn finer than the screen can show: from afar the same coat is drawn with fewer and thicker ones. Left to blur, all hairs come out one height, and in a low sun she looks shorn.
+  const k = c.strands / ACROSS, at = uv(), wide = at.mul(k * SIZE), step = log2(dFdx(wide).length().max(dFdy(wide).length()).div(2.4)).max(0), few = floor(step), next = smoothstep(0.35, 0.65, step.sub(few));
+  const tuft = (n: Node<'float'>) => { const w = at.mul(k).div(exp2(n)), lock = texture(S, w).level(float(0)).ba.sub(0.502).mul(2 * 127 / 3 / SIZE); return vec4(texture(S, w.sub(lock.mul(T.mul(T).mul(0.42)))).level(float(0)).rg, lock); };
+  const hair = mix(tuft(few), tuft(few.add(1)), next), left = hair.r.sub(T);
   m.maskNode = left.greaterThan(0).and(Long.greaterThan(0.0015));
   const root = smoothstep(0, 0.75, T).mul(1 - c.dark).add(c.dark), own = hair.g.sub(0.5).mul(1.25).add(1).mul(texture(S, at.mul(k * 0.13)).g.mul(0.8).add(0.6)), base = texture(picture, at).rgb, grey = base.dot(vec3(0.3, 0.6, 0.1));
   m.colorNode = vec4(mix(base, vec3(grey), 0.15).mul(root).mul(own).mul(mix(float(1), float(c.tip ?? 1.2), T.mul(T))), 1);
+  // No two hairs face the same way, so light that rakes the coat catches one and misses the next.
+  const over = varying(along, 'vFurA'), up = varying(out, 'vFurU'), across = up.cross(over), lean = hair.g.sub(0.5); m.normalNode = transformNormalToView(up.add(over.mul(lean.mul(1.5))).add(across.mul(hair.b.mul(9).add(lean.mul(hair.a).mul(20))))).normalize();
   m.roughness = 0.95; m.metalness = 0; m.envMapIntensity = 1;
   // Light runs along hair and not across it: brightest where the hair lies square to the light halfway between eye and sun, and through the thin edge against the sky.
   const eye = cameraPosition.sub(positionWorld).normalize(), way = varying(along.normalize(), 'vFurW'), rim = float(1).sub(varying(out, 'vFurN').normalize().dot(eye).abs()).pow(3);
