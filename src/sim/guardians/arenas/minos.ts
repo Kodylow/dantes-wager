@@ -4,7 +4,7 @@ import type {} from '../types.ts';
 import { M } from '../minos/plan.ts';
 /** Proving ground for Minos: the porch of his hall. He brings the hall himself, floor and pillars, and takes it away again. */
 const k = new Kit();
-k.slab(0, 0, 90, 30, 16, 6, { skin: 'masonry' });
+k.slab(0, 0, 88, 30, 20, 6, { skin: 'masonry' });
 for (const s of [-1, 1]) { k.slab(s * (M.wall + 3), 44, 48, 6, 66, 50, { skin: 'none', hidden: true }); k.slab(s * 17, 12, 90, 4, 18, 14, { skin: 'none', hidden: true }); }
 k.slab(0, 12, 100, 40, 4, 14, { skin: 'none', hidden: true });
 k.go('run', 0, 0, 90); k.go('run', 0, 0, 83); k.go('run', 0, 0, 88, 5);

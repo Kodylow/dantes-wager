@@ -10,16 +10,16 @@ import { box, COIL, DRAWN, HANDS, headOf, inHall, LANES, M, PILLARS, round, rowO
 export const K = {
   wake: 4.2, lull: 0.6,
   /** A loop of the tail comes down round Dante and draws shut. */
-  noose: { drop: 0.75, r: 5.8, shut: 1.9, end: 1.5, tube: 1.45, lie: 4.2, dmg: 34 },
-  lash: { set: 1, go: 1.5, back: 0.4, high: 1.5, dmg: 26 }, gavel: { aim: 1, fall: 0.18, up: 0.7, r: 4.6, dmg: 34 }, topple: { tell: 1.1, fall: 0.42, lie: 2.6, back: 0.9, half: 2.7, dmg: 38 },
+  noose: { drop: 0.75, r: 5.8, shut: 1.9, end: 1.5, tube: 1.45, lie: 4.2, dmg: 42 },
+  lash: { set: 1, go: 1.5, back: 0.4, high: 1.5, dmg: 32 }, gavel: { aim: 1, fall: 0.18, up: 0.7, r: 4.6, dmg: 42 }, topple: { tell: 1.1, fall: 0.42, lie: 2.6, back: 0.9, half: 2.7, dmg: 48 },
   /** Blows that open the tail: a light one counts 1, a heavy one 2; and the most one loop gives. */
   open: 13, window: 5, linger: 5,
   gird: 1.7, verdict: 0.9,
-  wind: { push: 8.5, brace: 0.25, turn: 2 }, hail: { every: 0.42, r: 2.1, dur: 0.95, dmg: 15 }, stone: { r: 2, speed: 17, dmg: 28, every: 1.05 }, mire: { drag: 0.45, every: 1.5, r: 2.7, dur: 1.05, dmg: 18 },
-  tomb: { beat: 2.1, tell: 1.15, dps: 60 }, flake: { every: 0.3, r: 1.5, dur: 1, dmg: 12, still: 9 }, ditch: { every: 2.2, tell: 1.15, gone: 1.5, dmg: 22 }, ice: { rime: 2, crack: 5, wear: 5 },
-  road: { sting: 1.9, tell: 0.85, r: 2, dmg: 20, slip: 16, flow: 2.6 },
+  wind: { push: 8.5, brace: 0.25, turn: 2 }, hail: { every: 0.34, r: 2.1, dur: 0.9, dmg: 24 }, stone: { r: 2, speed: 17, dmg: 28, every: 1.05 }, mire: { drag: 0.45, every: 1.5, r: 2.7, dur: 1.05, dmg: 22 },
+  tomb: { beat: 2.1, tell: 1.15, dps: 60 }, flake: { every: 0.3, r: 1.5, dur: 1, dmg: 12, still: 9 }, ditch: { every: 2.2, tell: 1.15, gone: 1.5, dmg: 27 }, ice: { rime: 2, crack: 5, wear: 5 },
+  road: { sting: 1.6, tell: 0.8, r: 2.2, dmg: 34, slip: 16, flow: 2.6 },
   /** On the last coil. */
-  duel: { tell: 0.8, quick: 0.55, r: 2.1, dmg: 24, again: 16, stuck: 2.7, clap: 1.2, clapHigh: 2.2, roar: 1.3, blow: 1.5, push: 6.5, wounds: 13, window: 5 },
+  duel: { tell: 0.8, quick: 0.55, r: 2.1, dmg: 30, again: 16, stuck: 2.7, clap: 1.2, clapHigh: 2.2, roar: 1.3, blow: 1.5, push: 6.5, wounds: 13, window: 5 },
   answer: 2, slip: 12,
 } as const;
 export type Phase = 'sleep' | 'wake' | 'court' | 'judge' | 'coils' | 'duel' | 'won';
@@ -67,7 +67,7 @@ export class Minos extends Being<MinosSpec> {
     if (floor) {
       for (const r of ROWS) if (this.rows[r].k < 2) out.push(box(`row${r}`, v(0, -C.thick / 2, rowZ(r)), M.wall, C.thick / 2, C.d / 2));
       for (const q of PILLARS) if (this.posts[q.i].k === 0 && !(a?.kind === 'topple' && a.n === q.i && a.t > K.topple.tell)) out.push(...round(`post${q.i}`, v(q.x, M.vault / 2, q.z), M.pillar.r, M.vault / 2));
-      if (p !== 'sleep') out.push(box('door', v(0, 2.6, C.z0 + C.d * C.rows + 1.6), M.wall, 2.6, 1.6));
+      if (p === 'court' || p === 'judge') out.push(box('door', v(0, 2.6, C.z0 + C.d * C.rows + 1.6), M.wall, 2.6, 1.6));
       out.push(...round('trunk', v(this.frame.base.x, 5, Math.min(6, this.frame.base.z)), 7, 5));
     }
     if (a?.kind === 'noose' && a.t > K.noose.drop * 0.5) out.push(...this.ring(a));
@@ -88,7 +88,8 @@ export class Minos extends Being<MinosSpec> {
     if (this.ride) this.riding(h);
     else switch (this.phase) {
       case 'sleep': this.go(h, 'wake'); h.say('objective', 'Go up to the judge'); break;
-      case 'wake': if (this.pt > 1.4 && this.pt - DT <= 1.4) h.cue('stir', this.world(v(PILLARS[4].x, 8, PILLARS[4].z))); if (this.pt > 2.9 && this.pt - DT <= 2.9) h.cue('snarl', this.world(headOf(this.frame))); if (this.pt > K.wake) { this.go(h, 'court'); h.say('objective', 'The pillars are his tail. Cut it open'); } break;
+      case 'wake': if (this.pt > 1.4 && this.pt - DT <= 1.4) h.cue('stir', this.world(v(PILLARS[4].x, 8, PILLARS[4].z))); if (this.pt > 2.9 && this.pt - DT <= 2.9) h.cue('snarl', this.world(headOf(this.frame))); if (this.pt > K.wake && this.mine(h.player.p).z < 75) { // The door goes down behind him, not before him.
+        this.go(h, 'court'); h.say('objective', 'The pillars are his tail. Cut it open'); } break;
       case 'court': this.court(h); this.under(h); break;
       case 'judge': this.judge(h, inp); this.under(h); break;
       case 'coils': this.coils(h); break;
@@ -107,7 +108,7 @@ export class Minos extends Being<MinosSpec> {
     const F = this.frame, P = this.mine(h.player.p), a = this.act, B = this.carry?.id ?? '', t = this.pt, k = (r: number) => 1 - Math.exp(-DT * r); let base = v(0, 3, -4), lean = 1 + Math.sin(t * 0.9) * 0.4, jaw = 0.12 + 0.08 * Math.sin(t * 2.1), yaw = clamp(Math.atan2(P.x, Math.max(10, P.z)), -0.5, 0.5) * 0.7, look = v(P.x, P.y + 1.5, P.z);
     // He goes on his tail: towards whoever is before him, and never quite straight.
     if (this.phase === 'wake') { const u = smooth((t - 1.2) / 2.2); base = v(0, lerp(1, 7, u), lerp(-6, 4, u)); lean = lerp(7, 0, u); jaw = t > 2.8 ? 1 : 0.1; look = t < 2.6 ? v(0, 4, 40) : look; }
-    if (this.phase === 'court') { base = v(clamp(P.x * 0.45, -6, 6) + Math.sin(t * 0.7) * 1.5, 6 + Math.sin(t * 1.1) * 0.6, clamp(P.z - 30, -2, 22)); lean = 3; if (a?.kind === 'gavel') { lean = a.t < K.gavel.aim ? 0.5 : 8; base.z = clamp(a.at.z - 16, -2, 38); } if (a?.kind === 'topple') jaw = 0.6; }
+    if (this.phase === 'court') { base = v(clamp(P.x * 0.45, -6, 6) + Math.sin(t * 0.7) * 1.5, 6 + Math.sin(t * 1.1) * 0.6, clamp(P.z - 30, -2, 22)); lean = 3; if (a?.kind === 'gavel') { lean = a.t < K.gavel.aim ? 0.5 : 8; base.z = clamp(a.at.z - 16, -2, 56); } if (a?.kind === 'topple') jaw = 0.6; }
     if (this.phase === 'judge') { const g = this.stage === 'gird'; base = v(Math.sin(t * 0.8) * 2, 6 + this.girds * 1.1, -2); lean = g ? -2 : 5; jaw = g ? 0.9 : 0.25; }
     if (this.phase === 'coils') { base = v(0, 15.6 + Math.sin(t * 1.2) * 0.4, 6); const q = Math.atan2(P.x - 0, P.z - 6); yaw = clamp(q, -1.2, 1.2) * 0.55; lean = 2; jaw = 0.5 + 0.3 * Math.sin(t * 3); }
     if (this.phase === 'duel') { base = v(Math.sin(t * 0.9) * 1.6, 15.6, 5); lean = 4 + (a?.kind === 'roar' && a.t > K.duel.roar ? 4 : 0); jaw = a?.kind === 'roar' ? (a.t < K.duel.roar ? 0.2 : 1.2) : 0.35; yaw *= 0.6; }
@@ -115,7 +116,7 @@ export class Minos extends Being<MinosSpec> {
       if (id === 'gorge') { const r = this.ruin; base = v(0, 15.6 - 5.5 * r * r, 5); lean = B === 'gorge-bite' ? 9 : B === 'gorge-ninth' ? -3 : 6; jaw = this.bitten > 0 ? 0.28 : 1.1; yaw = 0; } }
     // "And judges, and sends according as he girds him" (5.6). He is not killed, and he does not stop: the next one is already before him.
     if (this.phase === 'won') { base = v(0, 10.1, 5); lean = 4 + Math.sin(t * 0.7); jaw = t < 2.6 ? 0.28 : 0.15 + 0.1 * Math.sin(t * 2); yaw = 0.25 * Math.sin(t * 0.4); look = v(-9, 2, 40); }
-    F.base.x += (base.x - F.base.x) * k(2.4); F.base.y += (base.y - F.base.y) * k(this.ruin > 0 ? 6 : 2.2); F.base.z += (base.z - F.base.z) * k(a?.kind === 'gavel' ? 4 : 2); F.lean += (lean - F.lean) * k(3.4); F.yaw += (yaw - F.yaw) * k(2.6); F.jaw += (jaw - F.jaw) * k(8); F.gaze = mixV(F.gaze, look, k(5));
+    F.base.x += (base.x - F.base.x) * k(2.4); F.base.y += (base.y - F.base.y) * k(this.ruin > 0 ? 6 : 2.2); F.base.z += (base.z - F.base.z) * k(a?.kind === 'gavel' ? 5 : 2); F.lean += (lean - F.lean) * k(3.4); F.yaw += (yaw - F.yaw) * k(2.6); F.jaw += (jaw - F.jaw) * k(8); F.gaze = mixV(F.gaze, look, k(5));
     // Hands.
     for (const g of HANDS) {
       const s = side(g), sh = shoulderOf(F, g);
