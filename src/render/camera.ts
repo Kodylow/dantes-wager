@@ -449,7 +449,7 @@ export class Rail {
     let brink: Leap | null = null;
     if (P.state === 'dive' && P.dive) { if (this.idle > 0.2) { yaw = angDiff(P.yaw, this.yaw); wy = 1; pitch = C.pitch - this.pitch; wp = 1; } }
     else if (fight === null && P.state === 'ground' && Math.hypot(P.vel.x, P.vel.z) < 2 && (brink = offered(sim))) { // Where a leap of faith can be made he is shown what will catch him: the lens leans over with him.
-      if (this.idle > 0.3) { const o = outward(brink), far = Math.hypot(brink.to.x - p.x, brink.to.z - p.z) + this.len.x; yaw = angDiff(yawOf(o.x - p.x, o.z - p.z), this.yaw); wy = Math.abs(yaw) < 1.3 ? 0.7 : 0; pitch = clamp(Math.atan2(brink.to.y - p.y - C.head, far) + 0.18, -0.95, C.pitch) - this.pitch; wp = 1; }
+      if (this.idle > 0.3) { const o = outward(brink), far = Math.hypot(brink.to.x - p.x, brink.to.z - p.z) + this.len.x; yaw = angDiff(yawOf(o.x - p.x, o.z - p.z), this.yaw); wy = Math.abs(yaw) < 1.3 ? 0.7 : 0; pitch = clamp(Math.atan2(brink.to.y - p.y - C.head, far) + 0.06, -1.1, C.pitch) - this.pitch; wp = 1; }
     } else if (P.state === 'climb' && P.climb) { if (this.idle > 0.9) { yaw = angDiff(yawOf(-P.climb.nx, -P.climb.nz), this.yaw); wy = 0.8; pitch = -0.1 - this.pitch; wp = 0.8; } }
     else if (fight !== null) { if (this.opts.autoAlign) { const e = this.choose(sim, p, dt); const thick = this.mass.x, over = sim.enemies.some(q => q.wing?.up && q.state !== 'dead' && Math.hypot(q.p.x - p.x, q.p.z - p.z) < 15); yaw = e ? this.slant(sim, e, p, fight) : fight;
       // Those who have gone up to mend: a glance after them when they go, and all the way while he rises.
