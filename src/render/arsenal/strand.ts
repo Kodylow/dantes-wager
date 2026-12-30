@@ -43,7 +43,7 @@ export class Strand {
   }
   /** Thrown out: a line from the hand to where its end has got to, with a wave in it that dies as it draws tight. */
   taut(dt: number, hand: V3, to: V3, floor: (x: number, z: number) => number) {
-    const { p, q, n } = this, x = to.x - hand.x, y = to.y - hand.y, z = to.z - hand.z, d = Math.hypot(x, y, z) || 1e-4, sx = -z / d, sz = x / d; this.seeded = true; this.wave = dt > 0 ? this.wave * Math.exp(-dt * 9) : this.wave; if (d < this.length) this.wave = Math.max(this.wave, 0.02); if (d < 2) this.wave = 0.22; this.length = d; this.out = Math.min(1, d * 1.01 / this.len); this.since = 0;
+    const { p, q, n } = this, x = to.x - hand.x, y = to.y - hand.y, z = to.z - hand.z, d = Math.hypot(x, y, z) || 1e-4, sx = -z / d, sz = x / d; this.seeded = true; this.wave = dt > 0 ? this.wave * Math.exp(-dt * 9) : this.wave; if (d < this.length) this.wave = Math.max(this.wave, 0.02); if (d < 2 && d > this.length) this.wave = 0.22; this.length = d; this.out = Math.min(1, d * 1.01 / this.len); this.since = 0;
     for (let i = 0; i < n; i++) { const u = i / (n - 1), j = i * 3, w = Math.sin(u * 17 - d * 1.6) * this.wave * Math.sin(u * Math.PI); q[j] = p[j]; q[j + 1] = p[j + 1]; q[j + 2] = p[j + 2]; p[j] = hand.x + x * u + sx * w; p[j + 2] = hand.z + z * u + sz * w; p[j + 1] = Math.max(floor(p[j], p[j + 2]) + 0.03, hand.y + y * u + w * 0.6 - Math.sin(u * Math.PI) * 0.015 * d); const h = 0.8; q[j] = p[j] - (p[j] - q[j]) * h * STEP / Math.max(dt, STEP); q[j + 1] = p[j + 1]; q[j + 2] = p[j + 2] - (p[j + 2] - q[j + 2]) * h * STEP / Math.max(dt, STEP); }
   }
   private wave = 0; private length = 0;

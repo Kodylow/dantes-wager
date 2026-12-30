@@ -1,0 +1,11 @@
+{
+ "sources": [
+  {
+   "title": "Spear head",
+   "author": "Inferno",
+   "url": "tools/assets/gear.py",
+   "licence": "ours"
+  }
+ ],
+ "changes": "Drawn from our own words with Z-Image-Turbo and FLUX.2 klein 4B (both Apache-2.0) and made into a figure with TRELLIS.2 (MIT)."
+}

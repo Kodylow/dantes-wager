@@ -8,7 +8,7 @@ let iron: MeshStandardNodeMaterial | null = null, one: BufferGeometry | null = n
 /** Wrought iron that has hung in the wet for thirteen hundred years: worn bright where link rubs on link, rust in between. */
 export function IRON() {
   if (iron) return iron; const m = new MeshStandardNodeMaterial(), p = positionLocal, n = mx_noise_float(p.mul(130)).mul(0.5).add(0.5), rust = smoothstep(0.42, 0.8, mx_noise_float(p.mul(46).add(positionWorld.y.mul(0))).mul(0.5).add(0.5)), worn = smoothstep(0.036, 0.056, p.z.abs());
-  m.colorNode = mix(mix(vec3(0.16, 0.155, 0.15), vec3(0.19, 0.07, 0.03), rust.mul(0.7)), vec3(0.52, 0.5, 0.47), worn.mul(0.75)).mul(n.mul(0.5).add(0.7)); m.metalnessNode = mix(rust.mul(-0.65).add(0.95), rust.mul(0).add(1), worn); m.roughnessNode = mix(n.mul(0.25).add(0.45).add(rust.mul(0.25)), n.mul(0.1).add(0.24), worn); return iron = m;
+  m.colorNode = mix(mix(vec3(0.16, 0.155, 0.15), vec3(0.19, 0.07, 0.03), rust.mul(0.7)), vec3(0.34, 0.32, 0.3), worn.mul(0.75)).mul(n.mul(0.5).add(0.7)); m.metalnessNode = mix(rust.mul(-0.65).add(0.95), rust.mul(0).add(1), worn); m.roughnessNode = mix(n.mul(0.25).add(0.45).add(rust.mul(0.25)), n.mul(0.12).add(0.3), worn); return iron = m;
 }
 /** One link, long along Z: a long ring of round bar, a little uneven. */
 export function link() {
