@@ -6,7 +6,7 @@ export const hash = b => createHash('sha256').update(b).digest('hex');
 /** sha256 to id, out of any text that names both. */
 export const listed = text => { const m = {}; for (const part of text.replace(/\\+"/g, '"').split('"opaque_id"').slice(1)) { const id = /^\s*:\s*"([0-9a-f]{32})"/.exec(part)?.[1], sha = /"sha256"\s*:\s*"([0-9a-f]{64})"/.exec(part)?.[1]; if (id && sha) m[sha] = id; } return m; };
 /** Takes the pictures out of a .glb: gives the .glb that points to them by `name(bytes, type)`, or null if it holds none worth it. */
-export function unpicture(glb, name, least = 16384) {
+export function unpicture(glb, name, least = LEAST) {
   if (glb.readUInt32LE(0) !== 0x46546c67) return null; const n = glb.readUInt32LE(12), g = JSON.parse(glb.subarray(20, 20 + n)), at = 20 + n, bin = at < glb.length ? glb.subarray(at + 8, at + 8 + glb.readUInt32LE(at)) : Buffer.alloc(0), views = g.bufferViews ?? [], gone = new Set();
   for (const im of g.images ?? []) { const v = views[im.bufferView]; if (!v || v.byteLength < least) continue; const b = bin.subarray(v.byteOffset ?? 0, (v.byteOffset ?? 0) + v.byteLength); gone.add(im.bufferView); im.uri = name(b, im.mimeType); delete im.bufferView; }
   if (!gone.size) return null;
@@ -19,8 +19,9 @@ export function unpicture(glb, name, least = 16384) {
   return Buffer.concat([u(0x46546c67, 2, 28 + head.length + body.length, head.length, 0x4e4f534a), head, u(body.length, 0x004e4942), body]);
 }
 /** What may move: pictures that three.js loads, and films. What the game reads as a table of numbers, by its size, stays. */
+/* Below LEAST a picture stays: nine tenths of the weight is in the large ones, and each file moved is one more to upload and to ask for. Lower it if the page runs out of its 512 files. */
 /* the close-up scan and the ash are read off a canvas at their own size; the first picture of a film is named by `poster`, which nothing here watches */
-const MOVES = /^assets\/(places|skins|body|weapon|horde|face|sets|home|in)\/.*\.(webp|jpe?g|png|mp4|webm)$/, STAYS = /(skins\/close|heresy\/tombs-ash)\.webp$|^assets\/home\/.*\.(webp|jpe?g|png)$/, LEAST = 16384, MOST = 32 * 2 ** 20;
+const MOVES = /^assets\/(places|skins|body|weapon|horde|face|sets|home|in)\/.*\.(webp|jpe?g|png|mp4|webm)$/, STAYS = /(skins\/close|heresy\/tombs-ash)\.webp$|^assets\/home\/.*\.(webp|jpe?g|png)$/, LEAST = 128 * 1024, MOST = 32 * 2 ** 20;
 /** Does it to a built folder. Gives name to [id, type]. */
 export function store(out, list, files) {
   const ids = listed(list), made = {}, wait = `${out.replace(/\/$/, '')}-to-store`; rmSync(wait, { recursive: true, force: true });

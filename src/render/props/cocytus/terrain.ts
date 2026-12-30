@@ -9,6 +9,7 @@ import { UNSEEN } from '../../arena/place.ts';
 import { fetchScans } from '../../skins/scans.ts';
 import { ashlar, core, crag, headers, Near } from '../lust/mason.ts';
 import { noise } from './sculpt.ts';
+import { wears } from './crags.ts';
 import { abyss, berg, drift, lake, masonry, rock } from './matter.ts';
 
 const MAT: Record<Matter, Material | null> = { rock, masonry, ice: berg, drift, unseen: null };
@@ -28,11 +29,11 @@ function blade(at: Vector3, wide: number, tall: number, lean: [number, number], 
   const g = new ConvexGeometry(pts), P = g.getAttribute('position'), c = new Float32Array(P.count * 3), uv = new Float32Array(P.count * 2); for (let i = 0; i < P.count; i++) { const k = 0.72 + 0.28 * Math.min(1, P.getY(i) / tall * 1.4); c.fill(k, i * 3, i * 3 + 3); uv[i * 2 + 1] = 1; }
   g.setAttribute('color', new BufferAttribute(c, 3)); g.setAttribute('uv', new BufferAttribute(uv, 2)); return g.translate(at.x, at.y, at.z);
 }
-const wall = (s: Solid) => !s.climb && s.h.y * 2 >= 7.9 && Math.min(s.h.x, s.h.z) < 2;
+const high = (s: Solid) => !s.climb && s.h.y * 2 >= 7.9 && Math.min(s.h.x, s.h.z) < 2;
 /** Blades thrust up along the crown of a wall nobody can climb, and leaning against the foot of every block. */
 function blades(s: Solid): BufferGeometry[] {
   const out: BufferGeometry[] = [], r = rng(Math.abs(Math.round(s.c.x * 31 + s.c.z * 97 + s.h.y * 13)) + 5), cos = Math.cos(s.yaw), sin = Math.sin(s.yaw), { x: hx, y: hy, z: hz } = s.h, put = (lx: number, lz: number) => new Vector3(s.c.x + lx * cos + lz * sin, 0, s.c.z - lx * sin + lz * cos);
-  if (wall(s)) { const long = Math.max(hx, hz), thin = Math.min(hx, hz), n = Math.round(long * 2 / 1.25); for (let i = 0; i < n; i++) { const u = (i + 0.2 + r() * 0.6) / n * 2 * long - long, v = (r() * 2 - 1) * thin * 0.45, p = hx > hz ? put(u, v) : put(v, u), big = r() ** 2; p.y = s.c.y + hy - 2.4; out.push(blade(p, 0.6 + r() * 0.75, 3.2 + big * 5.5, [(r() - 0.5) * 0.35, (r() - 0.5) * 0.35], r)); } }
+  if (high(s)) { const long = Math.max(hx, hz), thin = Math.min(hx, hz), n = Math.round(long * 2 / 1.25); for (let i = 0; i < n; i++) { const u = (i + 0.2 + r() * 0.6) / n * 2 * long - long, v = (r() * 2 - 1) * thin * 0.45, p = hx > hz ? put(u, v) : put(v, u), big = r() ** 2; p.y = s.c.y + hy - 2.4; out.push(blade(p, 0.6 + r() * 0.75, 3.2 + big * 5.5, [(r() - 0.5) * 0.35, (r() - 0.5) * 0.35], r)); } }
   const foot = Math.max(s.c.y - hy, LAKE) - 0.5, H = s.c.y + hy - foot; if (H < 1.2) return out;
   const n = Math.min(12, Math.round((hx + hz) * 0.9)); for (let i = 0; i < n; i++) {
     const side = Math.floor(r() * 4), u = r() * 2 - 1, nx = side === 0 ? 1 : side === 1 ? -1 : 0, nz = side === 2 ? 1 : side === 3 ? -1 : 0, p = put(nx ? nx * (hx - 0.1) : u * hx * 0.92, nz ? nz * (hz - 0.1) : u * hz * 0.92), k = r(); p.y = foot;
@@ -46,7 +47,7 @@ function hew(s: Solid, m: Matter, far: boolean): BufferGeometry {
   if (m === 'masonry') return ashlar(s, { tint: s.climb ? 0xd8dade : 0xb9bec8, course: Math.min(hx, hz) < 0.6 ? 0.5 : hy > 4 ? 0.95 : 0.7, worn: 0.07, far });
   if (m === 'ice') { const g = crag(s, { cell: (s.climb ? 0.5 : 0.62) * k, rough: s.climb ? 0.4 : hy < 1 ? 0.35 : 1.05, taper: hy < 1 || s.climb ? 0 : -0.06, down, tint: 0xffffff, round: 0.3, cut: broken }), q = far ? g : toCreasedNormals(g, 0.42); return grey(q); }
   if (m === 'drift') return grey(crag(s, { cell: 0.5 * k, rough: 0.5, taper: -1.1, down, tint: 0xffffff, round: 1, cut: (x, y, z) => noise(x * 0.5, y * 0.3, z * 0.5) * 0.5 }));
-  const cliff = top >= 9; return crag(s, { cell: (cliff ? 1.5 : Math.max(hx, hz) > 9 ? 1.05 : 0.72) * k, rough: cliff ? 1.9 : hy < 1.3 ? 0.24 : 0.75, taper: s.climb || cliff ? 0 : 0.12, down, tint: cliff ? 0xaeb6c2 : 0xc2c8d2, round: 0.3 });
+  const cliff = top >= 9 || wears(s) === 'sheer'; return crag(s, { cell: (cliff ? 1.5 : Math.max(hx, hz) > 9 ? 1.05 : 0.72) * k, rough: cliff ? 1.9 : hy < 1.3 ? 0.24 : 0.75, taper: s.climb || cliff ? 0 : 0.12, down, tint: cliff ? 0xaeb6c2 : 0xc2c8d2, round: 0.3 });
 }
 const ghost = (() => { const m = new MeshBasicNodeMaterial({ side: DoubleSide }); m.colorWrite = m.depthWrite = m.depthTest = false; m.shadowSide = DoubleSide; return m; })();
 const strip = (g: BufferGeometry) => { const o = (g.index ? g.toNonIndexed() : g.clone()); for (const n of Object.keys(o.attributes)) if (n !== 'position') o.deleteAttribute(n); return o; };
@@ -56,8 +57,8 @@ export function terrain(): Group {
   const G = new Group(), bins = new Map<string, { m: Material; near: BufferGeometry[]; far: BufferGeometry[]; shade: BufferGeometry[]; cast: boolean }>(); G.userData.ready = fetchScans(['ice', 'snow']);
   for (const s of level.solids) {
     const m = matter.get(s.id); if (!m || m === 'unseen') continue; const out = Math.hypot(s.c.x, s.c.z), a = Math.floor(((Math.atan2(-s.c.x, s.c.z) * 180 / Math.PI + 360) % 360) / (out < 45 ? 60 : 24)), k = `${m}:${a}:${s.c.y + s.h.y < -12 ? 0 : 1}:${out > 136 ? 2 : out > 70 ? 1 : 0}`;
-    let b = bins.get(k); if (!b) bins.set(k, b = { m: MAT[m]!, near: [], far: [], shade: [], cast: out <= 136 }); const f = hew(s, m, true); b.near.push(plain(hew(s, m, false))); b.far.push(plain(f)); b.shade.push(m === 'masonry' ? core(s) : f);
-    if (s.climb && m === 'masonry') b.near.push(plain(headers(s, 0xe6e8ea, s.id.length * 77 + Math.round(s.c.z * 9)))); if (m === 'ice') { const q = blades(s); b.near.push(...q); b.far.push(...q); if (wall(s)) b.shade.push(...q); }
+    let b = bins.get(k); if (!b) bins.set(k, b = { m: MAT[m]!, near: [], far: [], shade: [], cast: out <= 136 }); const wall = wears(s) === 'sheer', f = hew(wall ? { ...s, h: { x: s.h.x - 0.9, y: s.h.y - 0.5, z: s.h.z - 0.9 }, c: { ...s.c, y: s.c.y - 0.5 } } : s, m, true); /* What wears scanned panels is only the dark behind them, and what is seen of it from across the well. */ b.near.push(plain(wall ? f.clone() : hew(s, m, false))); b.far.push(plain(f)); b.shade.push(m === 'masonry' ? core(s) : f);
+    if (s.climb && m === 'masonry') b.near.push(plain(headers(s, 0xe6e8ea, s.id.length * 77 + Math.round(s.c.z * 9)))); if (m === 'ice') { const q = blades(s); b.near.push(...q); b.far.push(...q); if (high(s)) b.shade.push(...q); }
   }
   for (const b of bins.values()) {
     const mesh = (q: BufferGeometry[]) => { const o = new Mesh(mergeGeometries(q), b.m); o.receiveShadow = true; return o; }; G.add(new Near(mesh(b.near), mesh(b.far), 30, false));

@@ -14,9 +14,10 @@ import { Asterion } from './asterion.ts';
 import { Emperor } from './emperor.ts';
 import { Minos } from './minos.ts';
 import { Charon } from './charon.ts';
+import { Worm } from './worm.ts';
 export type * from './types.ts';
 
-function make(s: GuardianSpec): Guardian {
+export function make(s: GuardianSpec): Guardian {
   switch (s.kind) {
     case 'cerberus': return new Cerberus(s);
     case 'minotaur': return new Minotaur(s);
@@ -28,6 +29,7 @@ function make(s: GuardianSpec): Guardian {
     case 'emperor': return new Emperor(s);
     case 'minos': return new Minos(s);
     case 'charon': return new Charon(s);
+    case 'worm': return new Worm(s);
   }
 }
 const BTNS = ['jump', 'attack', 'parry', 'dodge', 'interact'] as const;

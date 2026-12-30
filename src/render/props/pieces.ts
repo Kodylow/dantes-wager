@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Group, InstancedMesh, LOD, Matrix4, Mesh, MeshStandardNodeMaterial, SRGBColorSpace, TextureLoader, Vector3, type Camera, type PerspectiveCamera, type Texture } from 'three/webgpu';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { MeshoptSimplifier } from 'three/examples/jsm/libs/meshopt_simplifier.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as TSL from 'three/tsl';
 import { mx_noise_float } from '../noise.ts';
@@ -9,10 +10,12 @@ import { readScan } from '../skins/scans.ts';
 /** Stones, trees and ironwork grown as whole figures from pictures of our own (tools/places/figure.py), one glb and two pictures each, in public/assets/places/<circle>/pieces.
  *  Each comes twice, near and far. A level names what it uses here, and its loading screen waits for them. */
 const SETS: Record<string, string[]> = { lust: ['float-a', 'float-b', 'menhir-a', 'menhir-b', 'menhir-c', 'menhir-d', 'brazier', 'arch', 'buttress', 'corner', 'wall', 'tooth-a', 'tooth-b'], violence: ['cliff-a', 'cliff-b', 'foot', 'nest'], avarice: ['weight'], heresy: ['tomb', 'lid', 'lid-cracked'],
-  /* A name with a stroke in it is another circle's stone, fetched from where that circle keeps it. */ styx: ['boat', 'mooring', 'mud', 'block', 'spikes', 'malebolge/pier1', 'malebolge/pier2', 'malebolge/masonry1', 'malebolge/masonry2', 'malebolge/galley'],
+  /* A name with a stroke in it is another circle's stone, fetched from where that circle keeps it. */ styx: ['boat', 'mooring', 'mud', 'block', 'spikes', 'bow', 'stern', 'hull1', 'hull2', 'ribs1', 'ribs2', 'sail', 'merlon', 'violence/pieces/cliff-a', 'violence/pieces/cliff-b', 'malebolge/pier1', 'malebolge/pier2', 'malebolge/masonry1', 'malebolge/masonry2', 'malebolge/galley'],
   gate: ['relief-a', 'relief-b', 'relief-c', 'frieze-a', 'frieze-b', 'atlas-a', 'atlas-b', 'shade-a', 'shade-b', 'mourner-a', 'mourner-b', 'lust/pieces/tooth-a', 'lust/pieces/tooth-b'],
   gluttony: ['kennel', 'heap-a', 'heap-b', 'bones', 'dead-a', 'dead-b', 'dead-c', 'dead-d', 'dead-e'],
-  'arena-asterion': ['violence/pieces/cliff-a', 'violence/pieces/cliff-b', 'wood/boulder0', 'wood/boulder1', 'wood/boulder2'] };
+  'arena-asterion': ['violence/pieces/cliff-a', 'violence/pieces/cliff-b', 'wood/boulder0', 'wood/boulder1', 'wood/boulder2'],
+  /* The ferryman's ship in mid-river is the one that lay at the Gate. */ 'arena-charon': ['gate/pieces/frieze-a', 'gate/pieces/frieze-b', 'gate/pieces/atlas-a', 'gate/pieces/atlas-b'] };
+let thinner = false; const thin = MeshoptSimplifier.ready.then(() => { thinner = true; });
 interface Piece { near: BufferGeometry; far: BufferGeometry; colour: Texture; relief: Texture }
 const got = new Map<string, Piece>(), asked = new Map<string, Promise<void>>();
 type A = any; const T = TSL as unknown as Record<keyof typeof TSL, A>;
@@ -33,9 +36,14 @@ async function fetchOne(circle: string, name: string) {
 /** Behind the loading screen. One that cannot be had is told of, and `has` then says no: draw what stood there before. */
 export function fetchPieces(circle: string | undefined, progress: (share: number) => void = () => {}): Promise<void> {
   const names = SETS[circle ?? ''] ?? []; let n = 0; if (!names.length) progress(1);
-  return Promise.all(names.map(k => { let p = asked.get(k); if (!p) asked.set(k, p = fetchOne(circle!, k).catch(e => { asked.delete(k); console.warn('piece', k, e); })); return p.then(() => progress(++n / names.length)); })).then(() => {});
+  return Promise.all(names.map(k => { let p = asked.get(k); if (!p) asked.set(k, p = fetchOne(circle!, k).catch(e => { asked.delete(k); console.warn('piece', k, e); })); return p.then(() => progress(++n / names.length)); })).then(() => thin);
 }
 export const has = (...names: string[]) => names.every(n => got.has(n));
+/** A piece's bare shape, to be cut in another material: about so many triangles of it. */
+export function shapeOf(name: string, triangles: number): BufferGeometry {
+  const g = got.get(name)!.near.clone(), p = new Float32Array(g.getAttribute('position').array), i = new Uint32Array(g.index!.array); if (!thinner) return got.get(name)!.far.clone();
+  const [k] = MeshoptSimplifier.simplify(i, p, 3, triangles * 3, 0.05); g.setIndex(new BufferAttribute(k, 1)); return g;
+}
 /** How large the piece was made, in metres. */
 export const sizeOf = (name: string) => got.get(name)!.near.boundingBox!.getSize(new Vector3());
 

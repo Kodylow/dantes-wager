@@ -59,6 +59,8 @@ const TABLE: Record<GuardianKind, Record<string, Beat>> = {
   minos: {},
   /** His is in `charon.ts`. */
   charon: {},
+  /** His is in `worm.ts`. */
+  worm: {},
   minotaur: {
     bite: B('g_snarl', { rate: 0.9 }), paw: B('g_scrape'), charge: B('g_roar', { rate: 1.15, db: -1 }), feint: B('g_scrape', { rate: 1.2 }), step: B('g_hoof'), lower: B('g_ready'), gore: B('swipe_big'), parried: B('g_steel', { stun: 0.3 }), draw: B('g_ready', { rate: 0.8 }), sweep: B('swipe_big', { rate: 0.8, db: 2 }), whiff: B('swipe_big', { db: -4 }), rear: B('g_inhale', { rate: 1.5 }), stamp: B('g_slam', { db: -2 }), tear: B('g_scrape', { rate: 0.6, db: 5 }), hurl: B('swipe_big', { rate: 0.6 }), stone: B('g_shatter', { db: -6, rate: 1.2 }), shove: B('hit_heavy'), throw: B('knock', { near: true }),
     named: B('sigh', { near: true }), bellow: B('g_roar', { wet: 1.5 }), laugh: B('g_jeer', { rate: 0.5, db: 6 }), calmed: B('g_growl', { rate: 0.8 }), trample: B('g_slam', { near: true, stun: 0.4 }), skid: B('g_scrape', { rate: 0.7, db: 4 }), wall: B('g_slam', { also: B('g_growl') }), crack: B('crumble', { db: 5 }), shatter: B('g_shatter', { wet: 1.6, stun: 0.3 }), split: B('g_shatter', { db: -5 }), stagger: B('g_whine', { rate: 0.45, db: 6 }), steady: B('g_growl'), wroth: B('g_roar', { rate: 0.85, wet: 1.6, db: 2 }), plant: B('g_step'),

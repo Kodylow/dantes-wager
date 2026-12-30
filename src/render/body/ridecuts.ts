@@ -6,6 +6,7 @@ import { GUARD } from './herocuts.ts';
 import { BULL_CUTS } from './bullcuts.ts';
 import { EMPEROR_CUTS } from './emperorcuts.ts';
 import { CHARON_CUTS } from './charoncuts.ts';
+import { WORM_CUTS } from './wormcuts.ts';
 import { MINOS_CUTS } from './minoscuts.ts';
 
 /** What Dante does on the body of a giant. Seconds are the sim's own beats, see RIDES in `sim/guardians/nimrod.ts`. The first key of a beat that asks for a button is the wind-up, and is held until it comes. */
@@ -209,6 +210,6 @@ export const RIDE_CUTS: Record<string, Act> = {
     [0.52, { y: 0.93, pr: [0.05, 0, 0.05], ch: [0.2, -0.5, -0.15], hd: [-0.5, 0.3, 0], L: [-0.46, 1.16, -0.32], palm: [1, 0], R: [0.4, 1.92, 0.04], b: [-0.1, -0.6, -0.8], FL: [-0.08, 0.12, 0.1], FR: [0.08, 0.2, 0.06], fp: [1, 1.1], splay: [0.05, 0.05] }]], { deep: true }), loop: 0.52, sway: 0.09 },
   ...BULL_CUTS,
   ...EMPEROR_CUTS,
-  ...CHARON_CUTS,
+  ...CHARON_CUTS, ...WORM_CUTS,
   ...MINOS_CUTS,
 };

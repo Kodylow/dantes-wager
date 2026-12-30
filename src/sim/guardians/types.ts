@@ -70,8 +70,15 @@ export interface CharonSpec extends Base {
   kind: 'charon';
   /** The middle of his ship at the height of her deck. At yaw 0 she lies along Z, he has the bow at -Z, and Dante comes aboard over the stern at z 24. The river is 3.2 m below and its bed 15. */
   p: V3; yaw: number;
+  /** She is under way and Dante stands on her already: her stern is shut, and the shore lies far behind. */ aboard?: true;
 }
-export type GuardianSpec = CharonSpec | MinosSpec | EmperorSpec | AsterionSpec | NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
+/** Cerberus as the ground itself: the hill is his back, and he gets up under the fight (6.13-33, 9.97-99). Rules and measures: `worm/plan.ts`. The hound of the Gluttony level is `cerberus`. */
+export interface WormSpec extends Base {
+  kind: 'worm';
+  /** The middle of the field, at the height of its ground. At yaw 0 Dante comes in from +Z, 44 m out. The field has to be made by him alone, for he takes it up with him; and there must be nothing of the level's for 50 m under it. */
+  p: V3; yaw: number;
+}
+export type GuardianSpec = WormSpec | CharonSpec | MinosSpec | EmperorSpec | AsterionSpec | NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
 export type GuardianKind = GuardianSpec['kind'];
 
 declare module '../types.ts' { interface Level { guardians?: GuardianSpec[] } }
