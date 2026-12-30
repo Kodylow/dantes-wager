@@ -32,16 +32,16 @@ function stone(m: MeshStandardNodeMaterial, S: Skin, tex: (n: string) => Texture
 
 
 export type Pick = (n: string) => Texture;
-const pictures = new Map<string, Promise<Texture>>(), PLAIN: Record<string, number[]> = { c: [90, 85, 80], n: [128, 128, 217], lm: [140, 150, 170], fire: [110, 110, 110] };
+const pictures = new Map<string, Promise<Texture>>(), PLAIN: Record<string, number[]> = { c: [90, 85, 80], n: [128, 128, 217], lm: [140, 150, 170], fire: [110, 110, 110], floor: [128, 128, 0] };
 const picture = (n: string) => { let p = pictures.get(n); if (!p) pictures.set(n, p = new TextureLoader().loadAsync(`${n.startsWith('cliff') ? COURT : DIR}${n}.webp`).catch(e => { console.error(`${n} could not be fetched`, e); return plain(PLAIN[n.split('-')[1]]); }).then(t => { const k = n.split('-')[1]; t.flipY = false; if (k === 'c') t.colorSpace = SRGBColorSpace; if (k.length === 1) { t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; } return t; })); return p; };
 /**
  * Fetches a place and dresses it. `own` paints the groups that are not stone; `ready` settles when it stands. `light(o)` must be called each
  * frame: once the place is up it gives the stone its lamps, which are the key and every point light, but not the sky, since that is baked.
  */
-export function stand(name: string, own: Record<string, (m: MeshStandardNodeMaterial, tex: Pick) => void>, baked: Baked, ground: number, extra: string[] = [], stain?: (base: N, rough: N, w: N) => [N, N], /** Parts to cut into pieces; all of them if left out. */ cut?: string[]) {
+export function stand(name: string, own: Record<string, (m: MeshStandardNodeMaterial, tex: Pick) => void>, baked: Baked, ground: number, extra: string[] = [], stain?: (base: N, rough: N, w: N) => [N, N], /** Parts to cut into pieces; all of them if left out. */ cut?: string[], /** Its ground carries baked light in pictures, and not at its corners. */ mapped = true) {
   const root = new Group(), mats: MeshStandardNodeMaterial[] = [], far: Object3D[] = [], pieces: Mesh[] = [], parts = new Map<string, Mesh>(); let lit = false;
   const ready = (async () => {
-    const names = ['boulder-c', 'boulder-n', 'cliff-c', 'cliff-n', `${name}-lm`, `${name}-fire`, ...extra], [glb, ...pics] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${DIR}${name}.glb`), ...names.map(picture)]), tex: Pick = n => pics[names.indexOf(n)];
+    const names = ['boulder-c', 'boulder-n', 'cliff-c', 'cliff-n', ...mapped ? [`${name}-lm`, `${name}-fire`] : [], ...extra], [glb, ...pics] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${DIR}${name}.glb`), ...names.map(picture)]), tex: Pick = n => pics[names.indexOf(n)];
     glb.scene.updateMatrixWorld(true); glb.scene.traverse(q => {
       const m = q as Mesh; if (!m.isMesh) return; const id = m.name.split(/[._]/)[0]; parts.set(id, m); m.receiveShadow = id !== 'cliff';
       if (id === 'shade') { const g = new MeshBasicNodeMaterial(); g.colorWrite = g.depthWrite = g.depthTest = false; g.shadowSide = DoubleSide; m.material = g; m.layers.set(UNSEEN); m.castShadow = true; m.receiveShadow = false; return; }

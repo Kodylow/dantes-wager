@@ -4,7 +4,7 @@
 import { openGame } from './lab/page.mjs'; import { setUp } from './lab/verdict.mjs';
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; };
 const { page, load, close } = await openGame({ port: +opt('port', 5533), width: 320 }); let bad = 0;
-await load(opt('level', 'arena')); const rows = await page.evaluate(async () => { const { EXECUTIONS } = await import('/src/sim/combat/executions.ts'); return Object.entries(EXECUTIONS).map(([id, x]) => ({ id, on: x.on, element: (x.when ?? []).find(w => ['fire', 'ice', 'earth', 'water', 'wind'].includes(w)), beats: x.beats.filter(b => (b.lost?.length || b.lost2?.length) && !['tear', 'burst', 'slam', 'fall'].includes(b.kind) || ['pierce', 'stab'].includes(b.kind)) })); });
+await load(opt('level', 'arena')); const rows = await page.evaluate(async () => { const { EXECUTIONS } = await import('/src/sim/combat/executions.ts'); return Object.entries(EXECUTIONS).map(([id, x]) => ({ id, on: x.on, element: (x.when ?? []).find(w => ['fire', 'ice', 'earth', 'water', 'wind'].includes(w)), beats: x.beats.filter(b => (b.lost?.length || b.lost2?.length) && !['tear', 'burst', 'slam', 'fall'].includes(b.kind) || ['pierce', 'stab'].includes(b.kind) && !b.on?.startsWith('hero')) })); });
 const ids = a[0] && !a[0].startsWith('--') && a[0] !== 'all' ? a[0].split(',') : rows.map(r => r.id);
 for (const r of rows.filter(r => ids.includes(r.id) && r.beats.length)) {
   await load(opt('level', 'arena')); let out; try {

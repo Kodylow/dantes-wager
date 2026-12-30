@@ -76,9 +76,10 @@ describe('violence', () => {
   });
   it('lets the leaves be gathered in any order', () => { for (const t of level.triggers.filter(q => /^leaf\d$/.test(q.id))) expect(t.after).toBe('hounds'); });
   it('wins the Minotaur and the ride on the way', () => { const s = new Sim(level, 5); expect(play(s, EXPERT, 5).ok).toBe(true); expect(s.guardians.all.map(g => [g.spec.kind, g.won])).toEqual([['minotaur', true], ['geryon', true]]); });
+  it('meets them on the sand in the order of the poem', () => { const s = new Sim(level, 5); expect(play(s, EXPERT, 5).ok).toBe(true); const seen = [...s.seenScenes], at = ['capaneus', 'crete', 'brunetto', 'wheel', 'cord'].map(n => seen.indexOf(`violence.${n}`)); expect(at.every(n => n >= 0)).toBe(true); expect(at).toEqual([...at].sort((a, b) => a - b)); });
   it('has the secret within reach', () => {
-    const s = new Sim({ ...level, spawn: { x: 34, y: -39, z: -446 }, enemies: [], strikes: [], triggers: level.triggers.filter(t => t.id === 'capaneus') });
-    for (let t = 0; t < 25 && s.cutscene !== 'violence.capaneus'; t += DT) { const p = s.player, dx = 44 - p.p.x, dz = -455 - p.p.z, d = Math.hypot(dx, dz) || 1; s.step({ ...NO_INPUT, mx: dx / d, mz: dz / d, sprint: true, jump: p.state === 'ground' && p.p.x > 37.6 && Math.floor(t * 4) % 2 === 0 }); }
-    expect(s.cutscene).toBe('violence.capaneus');
+    const s = new Sim({ ...level, spawn: { x: 34, y: -39, z: -446 }, enemies: [], strikes: [], triggers: level.triggers.filter(t => t.id === 'thebes') });
+    for (let t = 0; t < 25 && s.cutscene !== 'violence.thebes'; t += DT) { const p = s.player, dx = 44 - p.p.x, dz = -455 - p.p.z, d = Math.hypot(dx, dz) || 1; s.step({ ...NO_INPUT, mx: dx / d, mz: dz / d, sprint: true, jump: p.state === 'ground' && p.p.x > 37.6 && Math.floor(t * 4) % 2 === 0 }); }
+    expect(s.cutscene).toBe('violence.thebes');
   });
 });

@@ -15,7 +15,7 @@ import type { N } from './west-kit.ts';
 const { dot, float, luminance, mix, normalMap, positionLocal, positionWorld, sqrt, texture, uv, vec3, vertexColor } = TSL as N;
 /** Stones of this level that were drawn from our own words, made into figures (TRELLIS.2) and thinned by figure.py. Each is one shape in two weights, with its own colour and relief. */
 export const NAMES = ['crag1', 'crag2', 'pier1', 'pier2', 'shelf1', 'shelf2', 'masonry1', 'masonry2', 'parapet', 'wall1', 'wall2', 'boulder1', 'boulder2', 'boulder3', 'shore1', 'shore2', 'crust', 'font'] as const;
-export type Piece = typeof NAMES[number] | 'galley';
+export type Piece = typeof NAMES[number] | 'galley' | 'wing' | 'dragon';
 interface Shape { near: BufferGeometry; far: BufferGeometry; /** Its size in metres, and the height of its trodden top: most of it, not its highest crumb. */ x: number; y: number; z: number; lid: number }
 const DIR = 'assets/places/malebolge/', shapes = new Map<Piece, Shape>(); let asked: Promise<void> | null = null;
 function lid(g: BufferGeometry, x: number, y: number, z: number) {
@@ -107,6 +107,14 @@ const DRESS = (s: Solid, i: number, solids: readonly Solid[]) => { raise(s, i, s
 export const pieces = (solids: readonly Solid[]) => stand(() => { solids.forEach(DRESS); crusted(solids); heights(); });
 /** Round fonts cut in the livid stone (19.13-18), let into the ground to the rim, each `[x, height of the ground, z, turn]`. */
 export const fonts = (list: readonly [number, number, number, number][]) => stand(() => { const q = shapes.get('font')!; for (const [x, y, z, yaw] of list) put('font', x, y + 0.24 - q.y, z, yaw, 1, 1, 1); });
+/** One figure in its own colours, hung on whatever carries it: `hang` puts it where it belongs, knowing its size. It stands on y = 0, its middle on the axis. */
+export function figure(name: 'wing' | 'dragon', hang: (m: Mesh, size: { x: number; y: number; z: number }) => void, copies = 1): Group {
+  const g = new Group(); g.userData.ready = fetchOne(name).then(() => { const s = shapes.get(name)!; for (let i = 0; i < copies; i++) { const m = new Mesh(s.near, hide(name)); m.name = `malebolge:${name}`; m.castShadow = m.receiveShadow = true; g.add(m); hang(m, s); } }).catch(e => console.error(`the ${name} could not be fetched`, e)); return g;
+}
+function hide(name: Piece): MeshStandardNodeMaterial {
+  const old = looks.get(name); if (old) return old; const m = new MeshStandardNodeMaterial({ metalness: 0, side: 2 }), t: N = texture(pic(name + '-n', false), uv()), sl = t.xy.mul(2).sub(1), c: N = texture(pic(name + '-c', true), uv()).rgb, ao = vertexColor().r;
+  m.colorNode = c.mul(ao.mul(0.6).add(0.4)); m.normalNode = normalMap(vec3(sl, sqrt(float(1).sub(dot(sl, sl).min(0.9)))).normalize().mul(0.5).add(0.5)); m.roughnessNode = t.z.clamp(0.25, 1); looks.set(name, m); return m;
+}
 /** The ship of Ulysses: one long open galley, drawn whole wherever she can be seen at all. She lies along x, her keel on y = 0. */
 export function galley(): Group {
   const g = new Group(); g.userData.ready = fetchOne('galley').then(() => { const s = shapes.get('galley')!, m = new Mesh(s.near, look('galley')); m.name = 'malebolge:ship'; m.castShadow = m.receiveShadow = true; g.add(m); }).catch(e => console.error('the ship could not be fetched', e)); return g;

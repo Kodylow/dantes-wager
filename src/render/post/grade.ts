@@ -9,7 +9,7 @@ const grey = (c: Color) => c.r * LUMA[0] + c.g * LUMA[1] + c.b * LUMA[2];
 /** A colour's hue with its brightness divided out, pulled `k` of the way from white. Bounded, so near-black moods stay sane. */
 function tint(c: Color, k: number): Color { const l = Math.max(grey(c), 1e-4), f = (v: number) => 1 + (Math.min(2.2, v / l) - 1) * k, t = new Color(f(c.r), f(c.g), f(c.b)); return t.multiplyScalar(1 / Math.max(0.2, grey(t))); }
 /** A place whose light changes while it is played says so here, and the picture is graded to this and not to the level's own mood. `tint`: how much more of its hue the shadows and lights take. */
-export const MOOD: { now: Mood | null; tint: number; moved: boolean } = { now: null, tint: 0, moved: false };
+export const MOOD: { now: Mood | null; tint: number; moved: boolean; /** How much of the ground's mist lies where he is just now, 1 as the level has it. Whoever sets it puts it back. */ mist: number } = { now: null, tint: 0, moved: false, mist: 1 };
 /** Per-level grade, derived from Level.mood so authors set colours in one place. */
 export class Grade {
   shadow = uniform(new Color(1, 1, 1)); light = uniform(new Color(1, 1, 1)); haze = uniform(new Color(0, 0, 0)); glow = uniform(new Color(0, 0, 0)); beam = uniform(new Color(0, 0, 0)); sun = uniform(new Vector3(0, 1, 0)); density = uniform(0); exposure = uniform(1);
