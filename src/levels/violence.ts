@@ -208,7 +208,7 @@ export default level(k, {
     { id: 'sluiceW', zone: zone(P.sluiceW.x, Y.dike + 1, P.sluiceW.z, 7, 3, 6), interact: 'Open the sluice', actions: [{ do: 'switch', id: 'wall0', on: false }, { do: 'checkpoint' }, { do: 'hint', text: 'The stream runs, and the nearer fire goes out' }] },
     { id: 'sluiceE', zone: zone(P.sluiceE.x, Y.dike + 1, P.sluiceE.z, 7, 3, 6), interact: 'Open the sluice', actions: [{ do: 'switch', id: 'wall1', on: false }, { do: 'checkpoint' }, { do: 'hint', text: 'The stream runs, and the farther fire goes out' }] },
     { id: 'pierSand', zone: zone(13, Y.dike + 1, -462, 26, 3, 24), actions: [{ do: 'checkpoint' }] },
-    { id: 'pierHounds', cleared: 'pier', actions: [{ do: 'spawn', group: 'pier2' }] },
+    { id: 'pierHounds', cleared: 'pier', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'spawn', group: 'pier2' }] },
     { id: 'pierClear', cleared: 'pier2', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Open both sluices to drown the fire that bars the plain. The way on follows the stream' }] },
     { id: 'dike2', zone: zone(P.brook, Y.dike + 1, -488, 12, 3, 8), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Someone below the margin knows you' }] },
     { id: 'brunetto', zone: zone(0, Y.sand + 3, P.brunetto.z, 120, 8, 5), actions: [{ do: 'cutscene', id: 'violence.brunetto' }, { do: 'objective', text: 'Run on. Three more have seen you' }] },
