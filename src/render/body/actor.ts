@@ -146,8 +146,9 @@ export class Actor {
     const fresh = this.wiping < 0; this.wiping = fresh ? 0 : this.wiping + dt; const dur = marksOf('hero/wipe')?.dur ?? 4.2; if (this.wiping >= dur) { this.wiping = -1; this.felled = 0; return null; } this.wet = 0; return { id: 'hero/wipe', t: this.wiping, dur, hits: [], fresh, still: false, struck: false };
   }
   private vow = 0; private wet = 0; private calm = 0;
+  /** Counted down since the floor last carried him along: nobody kneels on one that does. */ private sails = 0;
   private kneels(p: Player, st: string): boolean {
-    this.vow -= this.dt; this.wet -= this.dt; const still = st === 'ground' && Math.hypot(p.vel.x, p.vel.z) < 0.1 && this.fight <= 0 && !p.lock && !p.hand; this.calm = still ? this.calm + this.dt : 0; const down = this.way.kneel; if (HERO.foe.d < 14) { this.vow = 0; return false; } if (down && !still) { this.vow = 0; return false; } return still && (down || this.vow > 0 && this.calm > 0.9);
+    this.vow -= this.dt; this.wet -= this.dt; this.sails -= this.dt; const still = st === 'ground' && Math.hypot(p.vel.x, p.vel.z) < 0.1 && this.fight <= 0 && this.sails <= 0 && !p.lock && !p.hand; this.calm = still ? this.calm + this.dt : 0; const down = this.way.kneel; if (HERO.foe.d < 14) { this.vow = 0; return false; } if (down && !still) { this.vow = 0; return false; } return still && (down || this.vow > 0 && this.calm > 0.9);
   }
   /** How he holds himself. The sword comes up only for a foe within reach of it; otherwise it hangs at his side, and he goes at them walking or running tall, not stepping round them. */
   private kit(p: Player, armed: boolean, held: boolean, sp: number): Trip['kit'] {
@@ -226,7 +227,7 @@ export class Actor {
   /** Holds taken on something that moves go with it. */
   private follow(s: { id: string; c: { x: number; y: number; z: number } } | null | undefined) {
     const c = this.carry; this.ride = 0; if (!s) { c.id = ''; return; }
-    if (c.id === s.id) { const x = s.c.x - c.x, y = s.c.y - c.y, z = s.c.z - c.z; if ((x || y || z) && Math.hypot(x, y, z) < 1.5) { this.ride = y; for (const f of this.feet.f) { f.x += x; f.y += y; f.z += z; f.fx += x; f.fy += y; f.fz += z; } for (const l of this.limb) { l.x += x; l.y += y; l.z += z; l.fx += x; l.fy += y; l.fz += z; } this.cx += x; this.cy += y; this.cz += z; } }
+    if (c.id === s.id) { const x = s.c.x - c.x, y = s.c.y - c.y, z = s.c.z - c.z; if ((x || y || z) && Math.hypot(x, y, z) < 1.5) { this.ride = y; for (const f of this.feet.f) { f.x += x; f.y += y; f.z += z; f.fx += x; f.fy += y; f.fz += z; } for (const l of this.limb) { l.x += x; l.y += y; l.z += z; l.fx += x; l.fy += y; l.fz += z; } this.cx += x; this.cy += y; this.cz += z; this.skin?.borne(x, y, z); if (Math.hypot(x, z) > 1e-4) this.sails = 0.6; } }
     c.id = s.id; c.x = s.c.x; c.y = s.c.y; c.z = s.c.z;
   }
   private vel(x: number, z: number, dt: number) {
