@@ -151,7 +151,7 @@ export class Asterion extends Being<AsterionSpec> {
     else { this.feel(h); if (!this.ride) { if (this.act) this.doing(h, P, this.act); else if ((this.lull -= DT) <= 0) this.choose(h, P); else this.stand(P); } }
     if (this.phase === 'maze' || this.phase === 'horns') this.labyrinth(h);
     { const to = this.phase !== 'fists' || this.ride ? 0 : this.stage > 1 ? this.speed > 1 ? 0.3 : 1 : this.stage ? this.act?.kind === 'open' ? 1 : 0.14 : 0; this.low += clamp(to - this.low, -2.2 * DT, 3.4 * DT); }
-    this.listen(h, P); this.place(h); this.camera = lens(this, h.player.p); void inp;
+    this.listen(h, P); this.place(h); this.camera = lens(this, h.player.p); this.parting = this.won ? this.camera : null; void inp;
   }
   private go(h: Host, p: Phase) {
     this.phase = p; this.to(p); this.pt = 0; this.act = null; this.lull = 0.4; this.wear = this.glance = this.spared = this.again = this.horn = this.stage = this.balked = this.wild = 0; this.stance = p === 'fists' ? 'two' : 'four';

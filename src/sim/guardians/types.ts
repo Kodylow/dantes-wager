@@ -135,7 +135,7 @@ export interface Guardian {
   /** Seconds in `state`. */
   t: number;
   won: boolean;
-  camera: CameraHint | null;
+  camera: CameraHint | null; /** The picture he goes on taking when he is beaten. */ parting?: CameraHint | null;
   /** Set while it carries the player through a staged beat. */
   carry?: Carry | null;
   /** Its body as collision. Skin 'none': the rig draws it. Present even while it sleeps. */

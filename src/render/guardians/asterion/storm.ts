@@ -1,6 +1,6 @@
 import { STAND } from '../../../sim/guardians/asterion/lens.ts';
 import { Arc } from './storm-arc.ts';
-import { type Bone, Color, Group, type Material, type Mesh, type SkinnedMesh, Matrix4, PointLight, Quaternion, Vector3 } from 'three/webgpu';
+import { type Bone, Color, Group, type Material, type Mesh, type SkinnedMesh, Matrix4, type Object3D, PointLight, Quaternion, Vector3 } from 'three/webgpu';
 import { type Asterion, K, RIDES } from '../../../sim/guardians/asterion.ts';
 import { A, alongOf, PASSAGE, PIERS, STEPS, WALLS, wayAt, wayYaw, type Wall } from '../../../sim/guardians/asterion/plan.ts';
 import { clamp, hdist, lerp } from '../../../sim/math.ts';
@@ -9,7 +9,7 @@ import type { GuardianEvent } from '../../../sim/guardians/types.ts';
 import type { V3 } from '../../../sim/types.ts';
 import type { AsterionPart } from '../asterion.ts';
 import HOLDS from '../../assets/minotaur.holds.json';
-import { SADDLE } from '../../body/ridecuts.ts';
+import { GALE, SADDLE } from '../../body/ridecuts.ts';
 import { CONTACT } from '../../body/bullcuts.ts';
 import { QUAKE } from '../../camera.ts';
 import { Shock } from '../../fight/shock.ts';
@@ -19,6 +19,8 @@ import { alight } from './place-stuff.ts';
 import { LIGHTS } from './place-walls.ts';
 import { Bits, BONE, FIRE, GORE, PLASTER, STEAM, STONE, TAU, WOOD, type RGB } from './storm-bits.ts';
 import { Rocks, Shadow, STAIN, Stains, Tread } from './storm-ground.ts';
+
+/** Sparks off the river, and the red steam of it. */ const EMBER: RGB = [3, 0.75, 0.14], REEK: RGB = [0.16, 0.022, 0.012];
 
 const smooth = (u: number) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, HOOF = ['LeftHand', 'RightHand', 'LeftFoot', 'RightFoot'] as const, RIB = new Vector3(0, 0, -0.2), CHIN = new Vector3(0, -0.02, -0.03);
 const hold = (id: string) => { const h = HOLDS.find(q => q.id === id)!; return new Vector3(h.at[0], h.at[1], h.at[2]); }, NAPE = hold('nape'), HORN_L = hold('hornL').add(new Vector3(-0.075, 0.035, -0.03)), HORN_R = hold('hornR').add(new Vector3(0.05, 0.02, -0.02));
@@ -228,7 +230,7 @@ class Storm implements AsterionPart {
     // A lamp of his own, high on the side he is seen from, so that he is read against whatever is behind him.
     { const dx = this.eye.x - P.x, dz = this.eye.z - P.z, d = Math.hypot(dx, dz) || 1, x = dx / d, z = dz / d, body = this.v.set(P.x, P.y, P.z); const last = R?.id === 'bout', wedged = a?.kind === 'stuck' || a?.kind === 'unhorn', play = !last && !wedged && !R && !a?.mark, side = last ? 0 : wedged ? 0.5 : play ? 1.9 : 1.1, near = last ? 2.1 : wedged ? 3.2 : play ? 2.5 : 1.25; /* In play it stands well off him: near by it burned stripes into the folds of his cloak. */ body.x += SADDLE.at.x; body.y += SADDLE.at.y; body.z += SADDLE.at.z; let free = 1; if (play || wedged) { this.v2.x = body.x + x * near - z * side * 0.8; this.v2.y = P.y; this.v2.z = body.z + z * near + x * side * 0.8; free = room(g, g.mine(this.v2)); } /* and nearer him, and lower, where it would burn a hole in a wall or in the bull */ const u = play ? 0.45 + 0.55 * free : 1; this.rim.position.set(body.x + (x * near - z * side * 0.8) * u, body.y + (play ? lerp(1.9, 2.5, free) : 1.7), body.z + (z * near + x * side * 0.8) * u); this.rim.intensity += ((g.phase === 'sleep' || g.phase === 'won' || !this.seen ? 0 : (R?.id === 'bout' ? 27 : wedged ? 24 * (0.25 + 0.75 * free) : R || a?.mark ? 15 : (g.phase === 'maze' ? 60 : g.phase === 'fists' ? 44 : 46) * (0.2 + 0.8 * free) * clamp((Math.hypot(at.x - P.x, at.z - P.z) - 2) / 4, 0.75, 1)) * this.arc.glow) - this.rim.intensity) * Math.min(1, dt * 6); }
     this.arc.update(g, dt, this.eye, P, g.spec.p); this.rim.color.copy(this.arc.lamp); b.light = this.arc.pale; { const L = this.arc.pale; this.air[0] = 0.02 + 0.2 * L[0]; this.air[1] = 0.017 + 0.19 * L[1]; this.air[2] = 0.015 + 0.18 * L[2]; b.dust = this.air; }
-    this.rocks.update(dt); this.stains.update(); this.shock.update(dt, P); b.bits.flush();
+    this.shore(dt, P); this.rocks.update(dt); this.stains.update(); this.shock.update(dt, P); b.bits.flush();
     if (this.warm > 0) { this.warm--; for (const m of this.meshes) m.visible = true; }
   }
   /** The dark under him, gone as he leaves the ground. */
@@ -312,7 +314,15 @@ class Storm implements AsterionPart {
     this.frame.makeRotationFromQuaternion(new Quaternion().setFromUnitVectors(root.sub(tip).normalize(), UP)).multiply(new Matrix4().makeTranslation(-tip.x, -tip.y, -tip.z)); const inv = this.frame.clone().invert();
     [0.62, 0.86, 0.9].forEach((k, j) => { const s = this.grip[j] ?? this.third; let n = 0; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(this.frame); if (Math.abs(v.y - k * far) < far * 0.09) { s.add(v); n++; } } s.multiplyScalar(1 / Math.max(1, n)).applyMatrix4(inv); }); return m;
   }
-  dispose() { SADDLE.now = null; SADDLE.bare = false; QUAKE.hum = 0; QUAKE.kicks.length = 0; for (const m of this.meshes) { m.geometry.dispose(); (m.material as Material).dispose(); } this.flash.dispose(); this.rim.dispose(); this.arc.dispose(); }
+  /** Out over the river there is wind, up off the water and in at him: it has his cloak, and carries steam and sparks past him. */
+  private pit: Object3D[] = [];
+  private shore(dt: number, P: V3) {
+    const g = this.g, k = g.phase === 'won' ? smooth((g.pt - 1.2) / 2) : 0; GALE.x = k * (4.6 + 2.2 * Math.sin(this.clock * 0.9)); GALE.z = k * (5.4 + 2 * Math.sin(this.clock * 0.63 + 1)); /* The wall of the pit goes with the eye wherever it goes, and would stand up through this sky. */ if (!this.pit.length) { let o: Object3D = this.root; while (o.parent) o = o.parent; if (o !== this.root) this.pit = o.children.filter(c => c.userData.common); } for (const o of this.pit) o.visible = !(g.phase === 'won' && g.pt > 1.4 && g.pt < 60); if (k <= 0) return;
+    const b = this.b, R = b.R, m = g.world({ x: PASSAGE.p.x, y: PASSAGE.p.y, z: PASSAGE.p.z - 23.5 }); void P;
+    for (let i = this.many(9, 90 * k, dt); i > 0; i--) { const near = R() < 0.35, s = (R() - 0.5) * (near ? 14 : 70), z = near ? R() * 5 : 6 + R() * 42; b.one(KIND.spark, m.x + s, m.y - (near ? 3 : 11) + R() * 4, m.z - z, 1.2 + R() * 2, 2.2 + R() * 3.4, 0.6 + R() * 1.6, 3 + R() * 2.5, (near ? 0.02 : 0.085) * (0.7 + R()), 0.01, EMBER, 1.5, 0.35, 0.05, 0.02); }
+    for (let i = this.many(10, 6 * k, dt); i > 0; i--) { const s = (R() - 0.5) * 46; b.one(KIND.smoke, m.x + s, m.y - 13, m.z - 4 - R() * 26, 1.4 + R(), 2.6 + R() * 1.8, 0.5 + R() * 0.6, 5 + R() * 2.5, 2.4, 8 + R() * 5, REEK, 0.2, 0.05, 0.08, 0.5); }
+  }
+  dispose() { GALE.x = GALE.z = 0; SADDLE.now = null; SADDLE.bare = false; QUAKE.hum = 0; QUAKE.kicks.length = 0; for (const m of this.meshes) { m.geometry.dispose(); (m.material as Material).dispose(); } this.flash.dispose(); this.rim.dispose(); this.arc.dispose(); }
 }
 const UP = new Vector3(0, 1, 0);
 export function asterionStorm(g: Asterion, sim: Sim): AsterionPart { return new Storm(g, sim); }
