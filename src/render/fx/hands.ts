@@ -6,7 +6,7 @@ import { rng } from '../../sim/math.ts';
 import { drawn, type Env, ramp, strip } from './env.ts';
 
 /** Metres between two prints going up, between two trails side by side, and as many as a level may have. */
-const STEP = 0.5, APART = 2.8, MOST = 14000, SIZE = 96;
+const STEP = 0.62, APART = 5.5, MOST = 14000, SIZE = 96;
 /** An open hand, as white dust leaves it: the heel and ball of the palm, four fingers and a thumb; and round it the soot it pressed aside, so that it shows on pale stone as on dark. Drawn once by measure, 0 to 1. */
 function print(): DataTexture {
   const d = new Uint8Array(SIZE * SIZE * 2), bar = (x: number, y: number, x0: number, y0: number, x1: number, y1: number, r0: number, r1: number) => { const vx = x1 - x0, vy = y1 - y0, t = Math.min(1, Math.max(0, ((x - x0) * vx + (y - y0) * vy) / (vx * vx + vy * vy))); return Math.hypot(x - x0 - vx * t, y - y0 - vy * t) - (r0 + (r1 - r0) * t); };
@@ -25,8 +25,8 @@ export function prints(sim: Sim) {
   for (const { s } of walls) {
     if (rides.has(s.id) || at.length / 4 >= MOST) continue; const first = at.length / 4, c = Math.cos(s.yaw), n = Math.sin(s.yaw), top = s.c.y + s.h.y, foot = s.c.y - s.h.y;
     for (const [lx, lz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
-      const deep = lx ? s.h.x : s.h.z, half = lx ? s.h.z : s.h.x, nx = lx * c + lz * n, nz = lz * c - lx * n, tx = nz, tz = -nx, trails = Math.max(1, Math.min(4, Math.round(half * 2 / APART)));
-      for (let k = 0; k < trails; k++) { const mid = trails > 1 ? (k + 0.5) / trails * 2 - 1 : 0; let left = R() < 0.5; const sway = R() * 9;
+      const deep = lx ? s.h.x : s.h.z, half = lx ? s.h.z : s.h.x, nx = lx * c + lz * n, nz = lz * c - lx * n, tx = nz, tz = -nx, trails = Math.max(1, Math.min(3, Math.round(half * 2 / APART)));
+      for (let k = 0; k < trails; k++) { /* Where one man went up, with bare wall between him and the next: never evenly, or they are a pattern. */ const mid = trails > 1 ? ((k + 0.5 + (R() - 0.5) * 0.5) / trails) * 2 - 1 : (R() - 0.5) * 0.4; let left = R() < 0.5; const sway = R() * 9;
         for (let y = top - 0.24; y > foot + 0.3; y -= STEP * (0.6 + R() * 0.8)) {
           left = !left; if (R() < 0.2 && y < top - 1) continue; const a = mid * (half - 0.35) + Math.sin(y * 0.6 + sway) * 0.16 + (left ? -0.23 : 0.23) + (R() - 0.5) * 0.26, x = s.c.x + nx * deep + tx * a, z = s.c.z + nz * deep + tz * a;
           // Nobody has climbed where there is no room for a body.
@@ -54,14 +54,14 @@ export class Hands {
   }
   update(sim: Sim) { if (this.at && this.n++ % 20 === 0) this.look(sim); }
   private material(E: Env) {
-    const m = new MeshStandardNodeMaterial({ roughness: 1, side: DoubleSide, transparent: true, depthWrite: false }), at = attribute('hAt', 'vec4'), way = attribute('hWay', 'vec4'), near = varying(float(0), 'vHandNear'), seen = varying(float(0), 'vHandSeen'), n = varying(vec3(0, 0, 1), 'vHandN'), rub = varying(float(0), 'vHandRub');
+    const m = new MeshStandardNodeMaterial({ roughness: 1, side: DoubleSide, transparent: true, depthWrite: false }), at = attribute('hAt', 'vec4'), way = attribute('hWay', 'vec4'), near = varying(float(0), 'vHandNear'), seen = varying(float(0), 'vHandSeen'), n = varying(vec3(0, 0, 1), 'vHandN'), rub = varying(float(0), 'vHandRub'), calm = varying(float(1), 'vHandCalm');
     m.positionNode = Fn(() => {
       const nrm = vec3(way.x, 0, way.y), side = vec3(way.y, 0, way.x.negate()), q = positionGeometry, c = way.z.cos(), s = way.z.sin(), size = at.w.abs().mul(2).mul(cameraPosition.distance(at.xyz).div(8).clamp(1, 2)) /* from afar a hand is a speck: it is drawn up to twice as large */, x = q.x.mul(size).mul(at.w.sign()), y = q.y.mul(size), p = at.xyz.add(side.mul(x.mul(c).sub(y.mul(s)))).add(vec3(0, 1, 0).mul(x.mul(s).add(y.mul(c)))).toVar(), eye = cameraPosition.sub(p), d = eye.length();
-      seen.assign(ramp(34, 22, at.xyz.distance(E.eye)).mul(at.w.abs().sign()).mul(ramp(0.02, 0.15, nrm.dot(cameraPosition.sub(at.xyz).normalize()))) /* none on the far side of a brow: it is drawn nearer the eye and would stand over the edge */); near.assign(ramp(2.6, 1.3, at.xyz.distance(E.eye))); n.assign(nrm); rub.assign(way.w);
+      seen.assign(ramp(34, 22, at.xyz.distance(E.eye)).mul(at.w.abs().sign()).mul(ramp(0.02, 0.15, nrm.dot(cameraPosition.sub(at.xyz).normalize()))) /* none on the far side of a brow: it is drawn nearer the eye and would stand over the edge */); near.assign(ramp(2.6, 1.3, at.xyz.distance(E.eye))); n.assign(nrm); rub.assign(way.w); calm.assign(ramp(9, 15, at.xyz.distance(E.eye)).max(ramp(3.6, 2, at.xyz.distance(E.eye))).mul(0.5).add(0.5));
       // Rough stone and bark stand out from the wall that he climbs in truth: the print is drawn so much nearer the eye that it lies on them and not in them, and less so by his own body, or it would lie on him.
       return p.add(eye.div(d).mul(d.mul(0.2).min(mix(0.95, 0.28, ramp(3.4, 2, at.xyz.distance(E.eye))))));
     })();
     m.normalNode = transformNormalToView(normalize(n)); const grit = texture(this.pic!, uv().mul(0.31).add(vec2(rub.mul(3), rub.mul(7)))).r, pic = texture(this.pic!, uv()), k = pic.r, soot = pic.g.mul(0.55).mul(near.oneMinus().mul(0.4).add(0.6));
-    m.colorNode = mix(vec3(0.03, 0.027, 0.025), mix(vec3(0.62, 0.58, 0.5), vec3(0.8, 0.74, 0.62), near), k); m.emissiveNode = vec3(0.6, 0.5, 0.34).mul(near.mul(0.7).add(0.14)).mul(k); m.opacityNode = k.max(soot).mul(seen).mul(mix(rub.mul(0.65).add(0.3), rub.mul(0.25).add(0.75), near)).mul(grit.mul(0.25).oneMinus()).mul(E.clear()); return m;
+    m.colorNode = mix(vec3(0.03, 0.027, 0.025), mix(vec3(0.62, 0.58, 0.5), vec3(0.8, 0.74, 0.62), near), k); m.emissiveNode = vec3(0.6, 0.5, 0.34).mul(near.mul(0.7).add(0.14)).mul(k); /* From afar they call him, within reach they lead his hand; between the two they stand back. */ m.opacityNode = k.max(soot).mul(calm).mul(seen).mul(mix(rub.mul(0.65).add(0.3), rub.mul(0.25).add(0.75), near)).mul(grit.mul(0.25).oneMinus()).mul(E.clear()); return m;
   }
 }
