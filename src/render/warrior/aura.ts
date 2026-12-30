@@ -4,10 +4,10 @@ import type { Sim } from '../../sim/sim.ts';
 import type { SimEvent } from '../../sim/types.ts';
 import { T } from '../../sim/tuning.ts';
 
-/** How hot the sign on his back and breast is, 0 to 1. Iron in a forge: dull gold, then red, then white. */
+/** How hot the sign on his back and breast is, 0 to 1. Iron in a forge: dull red, then orange, then gold. */
 export const HEAT = uniform(0);
 /** What the sign gives off: multiply by its mask and add it to the emissive of whatever wears it. */
-export const signLight = () => { const h = HEAT; return mix(mix(vec3(0.5, 0.09, 0.015), vec3(1.6, 0.5, 0.08), smoothstep(0.1, 0.5, h)), vec3(3.4, 2.5, 1.5), smoothstep(0.5, 1, h)).mul(smoothstep(0, 0.12, h)); };
+export const signLight = () => { const h = HEAT; return mix(mix(vec3(0.16, 0.022, 0.004), vec3(0.42, 0.085, 0.012), smoothstep(0.1, 0.5, h)), vec3(1.5, 0.6, 0.16), smoothstep(0.62, 1, h)) /* embers in the weave; a lamp on his back only at the very top */.mul(smoothstep(0, 0.12, h)); };
 /** Where the heat should stand for a streak of so many: the last step of the streak is white. */
 export const heatOf = (n: number) => { const top = T.streak.tiers[T.streak.tiers.length - 1]!; return Math.min(1, Math.sqrt(n / top)); };
 const MOST = 28, O = new Object3D(); type Spark = { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number };

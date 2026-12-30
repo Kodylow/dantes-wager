@@ -18,6 +18,7 @@ export const SKILLS: Skill[] = [
 export const COACH = { times: 2, gap: 20, fightGap: 9, begin: 5, again: 60 };
 const fresh = (): Seen => ({ walked: 0, fought: 0, swings: 0, kills: 0, bled: 0, great: 0, fell: 0, quiet: 0 });
 
+const FAITHS = ['faith.1', 'faith.2', 'faith.3'];
 /** Decides what help to give and when. Two kinds: how a thing is done, when he could use it and has never done it; and how to get on, when he does not. */
 export class Coach {
   on = true; /** What he has done of himself, or been told often enough. Kept from day to day by the page. */ readonly known: Set<string>;
@@ -26,14 +27,16 @@ export class Coach {
   /** Another level. What he knows, he knows. */ begin() { this.n = fresh(); this.wait = COACH.begin; this.said = 0; this.point = -1; }
   private learn(id: string) { if (!this.known.has(id)) { this.known.add(id); this.learned(); } }
   /** He has opened the map, which the game itself never hears of. */ mapped() { this.learn('map'); }
+  /** Leaps of faith he has made, as far as they matter: one mark each, so that it is kept with the rest. */ get dives() { return FAITHS.filter(k => this.known.has(k)).length; }
   event(e: SimEvent, s: Sim) {
+    if (e.t === 'dive') { const k = FAITHS.find(k => !this.known.has(k)); if (k) this.learn(k); }
     const n = this.n; if (e.t === 'swing') n.swings++; else if (e.t === 'kill') n.kills++;
     else if (e.t === 'hurt' && e.by) { n.bled++; const f = s.enemies.find(x => x.id === e.by); if (f?.spawn.kind === 'brute') n.great++; } else if (e.t === 'death' && s.cause === 'fall') n.fell++;
     for (const k of SKILLS) if (!this.known.has(k.id) && k.did(e, s)) this.learn(k.id);
   }
   /** What to say now, or nothing. `free`: nothing else is being said to him. */
   update(s: Sim, way: Way, free: boolean, dt: number): string {
-    const P = s.player, n = this.n, fight = s.inCombat; this.wait -= dt; this.clock += dt; if (P.state === 'dead' || s.cutscene) return '';
+    const P = s.player, n = this.n, fight = s.inCombat || !!s.guardians.active; this.wait -= dt; this.clock += dt; if (P.state === 'dead' || s.cutscene) return '';
     if (fight) n.fought += dt; else { n.fought = 0; n.quiet += dt; if (P.state === 'ground') { const v = Math.hypot(P.vel.x, P.vel.z); if (v > 1 && v < T.walk + 1) n.walked += dt; } }
     for (const k of SKILLS) if (!this.known.has(k.id) && k.did({ t: 'step', p: P.p }, s)) this.learn(k.id);
     if (way.i !== this.point) { this.point = way.i; this.said = 0; }

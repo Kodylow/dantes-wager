@@ -63,7 +63,7 @@ export class Director {
   get rolling() { return !!this.s && this.phase !== 'close'; }
   get scene() { return this.s; }
   /** For props that play a part. While a question waits, the last shot stays up, finished. */
-  get onScreen(): OnScreen | null { if (!this.s || !this.rolling) return null; const u = Math.min(1, this.t / this.dur), f = frame(this.shot, u); return { id: this.s.id, shot: this.i, u: this.phase === 'ask' ? 1 : u, eye: f.eye, look: f.look }; }
+  get onScreen(): OnScreen | null { if (!this.s || !this.rolling) return null; const u = Math.min(1, this.t / this.dur), f = frame(this.shot, u), now = this.phase === 'ask' ? 1 : u, c = this.shot.cue, q = c && Math.min(lerp(c[0], c[1], now), Math.ceil(c[1]) - 1e-4); return { id: this.s.id, shot: q === undefined ? this.i : Math.floor(q), u: q === undefined ? now : q % 1, eye: f.eye, look: f.look }; }
   /** Where the picture is about: shadows should be drawn round here. Null when the player is. */
   get centre(): V3 | null {
     if (!this.rolling) return null; const s = this.shot, u = Math.min(1, this.t / this.dur), f = frame(s, u), d = Math.hypot(f.look.x - f.eye.x, f.look.z - f.eye.z), near = s.cast?.map(c => placeOf(c, u)).filter(p => Math.hypot(p.x - f.look.x, p.z - f.look.z) < 40);
@@ -75,19 +75,22 @@ export class Director {
   /** How far a shot that begins in the dark has come out of it. */
   private get lit() { const b = this.rolling && this.shot.film?.black; return b ? ease((this.t / this.dur - b[0]) / (b[1] - b[0])) : 1; }
 
-  /** One display frame while the sim holds a cutscene. */
-  play(s: Scene, dt: number, skip: boolean) {
+  /** One display frame while the sim holds a cutscene. `skip` goes on to the next line, over whatever is silent before it; 'scene' goes to the end of it all, where only a question still waits. */
+  play(s: Scene, dt: number, skip: boolean | 'scene') {
     if (this.s?.id !== s.id) this.begin(s, this.sim.tick > 3 && !skip);
+    if (skip === 'scene' && this.phase !== 'ask') return this.pass(s);
     const real = dt; this.rate = this.force.rate(dt); dt *= this.rate; const c = this.phase; this.clock += dt; if (c === 'ask' || c === 'end') this.push += dt;
     if (c === 'close') { this.open = Math.max(0, this.open - dt / T.close); if (this.open <= 0 || skip) this.cut(0); }
     else if (c === 'dip') { this.open = Math.max(0, this.open - dt / T.dip); if (this.open <= 0 || skip) this.cut(this.i + 1); }
     else if (c === 'end') { this.open = Math.max(0, this.open - dt / T.close); if (this.open <= 0 || skip) return this.leave(false); }
     else {
       this.open = Math.min(1, this.open + dt / T.open); if (c === 'roll') { const was = this.t / this.dur; this.t += dt; this.strike(was, this.t / this.dur); }
-      if (c === 'roll' && (this.t >= this.dur || skip)) { const n = s.shots[this.i + 1]; if (!n) { if (skip) this.t = this.dur; this.last(); if (!this.s) return; } else if (n.film?.cut === 'dip' && !skip) this.phase = 'dip'; else this.cut(this.i + 1); }
+      if (c === 'roll' && (this.t >= this.dur || skip)) { const to = skip ? s.shots.findIndex((x, j) => j > this.i && x.line) : this.i + 1, n = s.shots[to]; if (!n) { if (skip) this.t = this.dur; this.last(); if (!this.s) return; } else if (n.film?.cut === 'dip' && !skip) this.phase = 'dip'; else this.cut(to); }
     }
     this.crew.veil(ease(this.open) * this.lit); this.rubble.update(dt); this.shaft.update(dt, this.rail.cam.position); if (this.rolling) this.picture(dt, real);
   }
+  /** The rest of the scene is not wanted. */
+  private pass(s: Scene) { if (!s.choice || this.phase === 'end') return this.leave(false); this.cut(s.shots.length - 1); this.t = this.dur; this.last(); }
   /** After the player has answered, or straight away when nothing was asked. */
   finish() {
     if (!this.s) return; const d = this.troupe.get('dante'), P = this.sim.player.p, cam = this.rail.cam.position, near = Math.hypot(cam.x - P.x, cam.y - P.y - 1.4, cam.z - P.z);
@@ -133,7 +136,7 @@ export class Director {
       // Someone who has not moved since the last shot turns on his feet; anyone else was simply already facing that way.
       const stayed = a.seen === i - 1 && Math.hypot(a.p.x - c.p.x, a.p.y - c.p.y, a.p.z - c.p.z) < 0.5; a.from = stayed ? a.yaw : c.yaw; a.turn = stayed && Math.abs(angDiff(c.yaw, a.from)) > 0.06 ? 0 : 9; a.aim = c.yaw; a.seen = i; a.rig.root.visible = true; if (!stayed) this.settle(a.rig, c);
     }
-    if (!this.joined) this.seed = i * 3.7 + s.from.x; const exact = s.film?.exact, fov = s.fov ?? 42, asp = this.rail.cam.aspect; this.lift = exact ? [0, 0, 0] : [headroom(s, 0, fov, asp), headroom(s, 0.5, fov, asp), headroom(s, 1, fov, asp)]; this.step = exact ? 0 : this.clear(s); this.crew.line(s.line ?? null);
+    if (!this.joined) this.seed = i * 3.7 + s.from.x; const exact = s.film?.exact, fov = s.fov ?? 42, asp = this.rail.cam.aspect; this.lift = exact ? [0, 0, 0] : [headroom(s, 0, fov, asp), headroom(s, 0.5, fov, asp), headroom(s, 1, fov, asp)]; this.step = exact ? 0 : this.clear(s); if (!s.on) this.crew.line(s.line ?? null);
   }
   /** Run a figure in before the cut, unseen: cloth hangs, and whoever is walking is already in stride. */
   private settle(rig: Rig, c: Cast, u = 0) {

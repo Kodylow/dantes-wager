@@ -8,7 +8,7 @@ export function wiring(l: Level, stories = STORIES): string[] {
   const out: string[] = [], scenes = new Set<string>();
   for (const t of l.triggers) for (const a of t.actions) {
     if (a.do === 'next' && a.level !== 'end' && !Object.hasOwn(LEVELS, a.level)) out.push(`trigger ${t.id} leads to "${a.level}", which is not a level`);
-    if (a.do === 'cutscene') scenes.add(a.id);
+    if (a.do === 'cutscene' || a.do === 'talk') scenes.add(a.id);
   }
   for (const s of stories[l.id] ?? []) scenes.add(s.id);
   for (const id of scenes) {
