@@ -1,0 +1,39 @@
+import { Quaternion, Vector3 } from 'three/webgpu';
+import { beforeAll, describe, expect, test } from 'vitest';
+import { Hand, staged } from '../tools/duel/hand.ts';
+import { ASHEN, at, Kit, level } from '../src/levels/kit.ts';
+import { LEVELS } from '../src/levels/index.ts';
+import { bent, GRIP } from '../src/render/body/arm.ts';
+import { joints } from '../src/render/body/man.ts';
+import { Sim } from '../src/sim/sim.ts';
+import { NO_INPUT, type Input } from '../src/sim/types.ts';
+import { onstage, type Seen } from './onstage.ts';
+
+/** What is drawn of Dante while he fights, picture by picture: clips, the blends between them, blows taken, all of it. Wherever a hand on a hilt is bent as no hand bends, or he cowers over his own sword, it says when and in what. */
+let make: Awaited<ReturnType<typeof onstage>>; beforeAll(async () => { make = await onstage(); });
+const WITHIN = { 'wrist bends': GRIP.bends, 'wrist leans': GRIP.leans, 'forearm rolls': GRIP.rolls, 'elbow bends': [-8, 150] } as const, FREE = { 'wrist bends': [-65, 65], 'wrist leans': [-25, 43], 'forearm rolls': [-92, 92], 'elbow bends': [-8, 150] } as const, D = 180 / Math.PI, up = new Vector3(), q = new Quaternion();
+interface Tally { n: number; bad: string[]; easy: number[]; states: Set<string>; stoops: Record<string, number[]> }
+const tally = (): Tally => ({ n: 0, bad: [], easy: [], states: new Set(), stoops: {} });
+function look(t: Tally, s: Sim, v: Seen) {
+  const P = s.player, doing = P.act?.id ?? (P.fin ? `finisher ${P.fin.id}` : P.state); t.n++; t.states.add(P.act?.id ?? P.state); const bears = P.state === 'climb' || P.state === 'move' || !!P.air.wall;
+  for (const j of joints(v.pose)) { const [a, b] = (j.side === 'right' && !bears ? WITHIN : FREE)[j.joint as keyof typeof WITHIN] ?? [-999, 999]; if ((j.at < a - 0.5 || j.at > b + 0.5) && !(bears && j.joint === 'wrist bends')) t.bad.push(`${s.time.toFixed(2)} s, ${doing}: ${j.side} ${j.joint} ${j.at.toFixed(0)}`); }
+  if (!bears) { const a = (n: string) => joints(v.pose).find(j => j.side === 'right' && j.joint === n)!.at, e = bent(a('wrist bends'), a('wrist leans'), GRIP); if (e > 1.02) t.bad.push(`${s.time.toFixed(2)} s, ${doing}: his wrist is bent and leant at once, ${e.toFixed(2)} of what it can`); t.easy.push(e); }
+  v.rig.root.updateMatrixWorld(true); up.set(0, 1, 0).applyQuaternion(v.bone('Chest').getWorldQuaternion(q)); (t.stoops[P.act ? 'blow' : P.state] ??= []).push(Math.atan2(-up.x * Math.sin(P.yaw) - up.z * Math.cos(P.yaw), up.y) * D);
+}
+const chance = (a: number) => () => { a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+/** Someone who presses anything at any time, among six who mean him harm: every blend there is comes up sooner or later. */
+function wild(seed: number, secs: number, t: Tally) {
+  const r = chance(seed), k = new Kit(); k.slab(0, 0, 0, 60, 60, 2); for (let i = 0; i < 6; i++) k.enemy('e' + i, 'umbra', (i % 3 - 1) * 3, 0, -5 - 2 * (i >> 1), 'g'); const s = new Sim(level(k, { id: 'a', title: '', canto: '', mood: ASHEN, spawn: at(0, 0, 0), yaw: 0, killY: -20, triggers: [] }), seed), d = make(); let mx = 0, mz = 0, wait = 0, hold = 0;
+  for (let n = 0; n < 60 * secs; n++) {
+    if (n % 25 === 0) { const a = r() * Math.PI * 2, go = r() < 0.3 ? 0 : r() < 0.5 ? 0.45 : 1; mx = Math.cos(a) * go; mz = Math.sin(a) * go; } const i: Input = { ...NO_INPUT, mx, mz };
+    if (hold-- > 0) i.parry = true; else if (r() < 0.004) hold = 90; else if (--wait < 0) { wait = 6 + r() * 30; const b = r(); i[b < 0.4 ? 'attack' : b < 0.5 ? 'heavy' : b < 0.65 ? 'parry' : b < 0.8 ? 'dodge' : b < 0.9 ? 'jump' : 'lock'] = true; }
+    s.player.hp = Math.max(60, s.player.hp); s.step(i); look(t, s, d.draw(s));
+  }
+}
+describe('Dante as he is drawn in a fight', () => {
+  test('in the one fight in the wood no wrist, forearm or elbow goes past a swordsman\'s', () => { const t = tally(), s = new Sim(staged(LEVELS.wood!), 1), h = new Hand(s), d = make(); for (let n = 0; n < 60 * 60 && !h.over; n++) { s.step(h.think(s.player.yaw)); look(t, s, d.draw(s)); } expect(t.n).toBeGreaterThan(900); expect(t.bad.slice(0, 8)).toEqual([]); });
+  test('nor when every button is pressed at any time, and he stands up straight behind his guard', () => {
+    const t = tally(); for (let seed = 1; seed <= 6; seed++) wild(seed, 40, t); for (const x of ['light1', 'light2', 'light3', 'light4', 'heavy', 'turn', 'rise', 'plunge', 'riposte', 'parry', 'guard', 'hurt', 'ground', 'dodge', 'air']) expect([...t.states], 'the wild hand never came to it').toContain(x);
+    expect(t.bad.slice(0, 8)).toEqual([]); const most = (k: string, share: number) => t.stoops[k].sort((a, b) => a - b)[Math.floor((t.stoops[k].length - 1) * share)]; expect(most('guard', 1), 'stoop on guard').toBeLessThan(20); expect(most('parry', 0.98), 'stoop in a parry').toBeLessThan(30); expect(most('ground', 0.99), 'stoop on his feet').toBeLessThan(42);
+  });
+});
