@@ -294,7 +294,9 @@ export class Sim {
   /** Is there a gap for the hand? The same one a cut would have. */
   private freehand() { const P = this.player, m = P.state === 'attack' && P.act ? heroMove(P.act.id) : null; return (this.can('attack') || this.unarmed) && (this.fight.freed && P.state === 'attack' || P.state === 'ground' || P.state === 'guard' || P.state === 'air' || P.state === 'dodge' && P.t >= T.dodgeCut || !!m && !P.hand && P.act!.t >= m.light); }
   private take(b: Btn) { if (this.buf[b] > 0) { this.buf[b] = 0; return true; } return false; }
-  set(s: PlayerState) { const P = this.player; if (P.sky) { P.sky = null; P.act = null; } P.state = s; P.t = 0; P.air.hand = false; P.air.dash = 0; P.air.wall = null; P.air.soar = ''; if (s !== 'air') { P.air.ready = P.air.leap = true; this.height.land(); } }
+  /** What was pressed while he could not yet do it is still wanted, for so many seconds more. */
+  keeps(secs: number) { for (const b of ['attack', 'heavy'] as const) if (this.buf[b] > 0) this.buf[b] = Math.max(this.buf[b], secs + 3 * DT); }
+  set(s: PlayerState) { const P = this.player; if (P.sky) { P.sky = null; P.act = null; } P.state = s; P.t = 0; this.fight.close.on = null; P.air.hand = false; P.air.dash = 0; P.air.wall = null; P.air.soar = ''; if (s !== 'air') { P.air.ready = P.air.leap = true; this.height.land(); } }
   /** Going through the air too fast to be touched. */
   get dashing() { const P = this.player; return P.state === 'air' && P.air.dash > T.dash.secs - T.dash.safe; }
   /** When the one blow that spares him comes round again. */
@@ -418,11 +420,12 @@ export class Sim {
         P.vel.x = f.x * T.dodgeV; P.vel.z = f.z * T.dodgeV; P.act = null; P.pain = null; this.dodgeTo = P.sinceDodge < T.dodgeRest ? T.iStale : T.iTo; this.set('dodge'); this.at('dodge');
       } else if (P.wrath <= 0 && P.state !== 'guard' && this.take('parry')) { this.grasp.set(); this.tired = this.stale > 0; P.act = null; P.pain = null; const e = this.fight.foe(P.lock) ?? this.fight.target(dx, dz, 5); if (e) P.yaw = yawOf(e.p.x - P.p.x, e.p.z - P.p.z); this.set('parry'); }
     }
-    if ((P.state as PlayerState) === 'ground' || (P.state as PlayerState) === 'guard' || P.state === 'dodge' && P.t >= T.dodgeCut || P.state === 'ask' && P.ask!.t >= asking(P.ask!.id).light || P.state === 'attack' && cut || this.fight.freed) {
+    if ((P.state as PlayerState) === 'ground' && !this.fight.close.on || (P.state as PlayerState) === 'guard' || P.state === 'dodge' && P.t >= T.dodgeCut || P.state === 'ask' && P.ask!.t >= asking(P.ask!.id).light || P.state === 'attack' && cut || this.fight.freed) {
       const late = this.fight.freed ? 0 : this.jarred && cut ? cut.dur - DT * 1.5 : 0, at = this.fight.freed ? 99 : P.act?.t ?? 0, heavy = this.buf.heavy > 0 && (!cut || at >= Math.max(cut.heavy, late)), light = !heavy && this.buf.attack > 0 && (!cut || at >= Math.max(cut.light, late));
       if ((heavy || light) && this.warrior.soon) { const b = heavy ? 'heavy' : 'attack'; this.buf[b] = Math.max(this.buf[b], 2 * DT); } else if (heavy || light) { this.buf.heavy = this.buf.attack = 0; const sneak = P.state === 'ground' ? this.takedown() : null; if (sneak) { if (this.fight.quietly(sneak)) return; this.pounce(sneak); } else if ((P.state === 'guard' || inp.parry && !!cut?.lets) && this.warrior.far(heavy, dx, dz)) return; else this.fight.begin(heavy, dx, dz, inp.sprint); if ((P.state as PlayerState) === 'move') return; }
     }
-    if (P.state === 'ground') {
+    if (P.state === 'ground' && this.fight.close.step(dx, dz)) { /* he is on his way to a man */ }
+    else if (P.state === 'ground') {
       const f = this.surfaceAt(P.p), ice = f?.kind === 'ice', slow = (f ? f.slow ?? (f.kind === 'mire' ? T.mire.slow : f.kind === 'river' ? T.river.slow : 1) : 1) * (1 - P.cold * T.cold.slow) * (1 - P.sink * 0.6) * (P.hand ? T.hand.pace : 1) * (1 - Math.min(0.5, (this.matter.current(P.p)?.deep ?? 0) * 0.7)) * (this.matter.mud(P.p) ? MATTER.mud.hero : 1) * this.rites.arsenal.slow('hero');
       const held = inp.sprint ? undefined : this.fight.foe(P.lock), sp = (inp.sprint ? T.sprint : held ? T.lock.walk : T.walk) * slow, acc = (ice ? dx || dz ? T.ice.accel : T.ice.brake : T.accel) * DT;
       P.vel.x = approach(P.vel.x, dx * sp * mag, acc); P.vel.z = approach(P.vel.z, dz * sp * mag, acc);
@@ -760,7 +763,7 @@ export class Sim {
     if (P.hp <= 0) { if (by && this.rivals.saves()) { this.mercy = 2; return true; } this.kill(cause); this.rivals.slew(by); return true; }
     if (P.state === 'climb') return true;
     // Strong blows of his own carry him through a light one.
-    if (by && (h?.react ?? 'flinch') !== 'down' && this.enemies.find(e => e.id === by)?.common && (P.state === 'attack' || P.streak.tier > 0)) return true; // One of the many does not break his stride.
+    if (by && (h?.react ?? 'flinch') !== 'down' && this.enemies.find(e => e.id === by)?.common && (P.state === 'attack' || this.fight.close.on || P.streak.tier > 0)) return true; // One of the many does not break his stride.
     const armour = P.state === 'attack' && P.act ? heroMove(P.act.id).armour : undefined; if (armour && P.act!.t >= armour.from && P.act!.t <= armour.to && (h?.react ?? 'flinch') === 'flinch') return true;
     if (P.act && heroMove(P.act.id).hits[P.act.n]) this.emit({ t: 'cease', p: { ...P.p }, by: 'hero', move: P.act.id });
     const react: React = h?.react ?? 'flinch', side: Side = from ? sideOf(from, P.p, P.yaw) : 'front'; if (react !== 'flinch') this.grasp.drop(); P.act = null; P.ask = null; P.plunge = false; P.pain = { react, side, way: h?.way ?? 'left', t: 0, dur: react === 'flinch' ? T.hurtDur : react === 'stagger' ? T.hurtLong : T.hurtDown };
@@ -770,7 +773,7 @@ export class Sim {
   }
   kill(cause: DeathCause) { const P = this.player; if (P.state === 'dead') return; P.hp = 0; P.stream = null; P.lean = 0; this.flight.reset(); P.climb = null; P.move = null; P.dive = null; P.act = null; P.ask = null; P.fin = null; P.lock = null; P.on = null; P.vel = v(); this.cause = cause; this.set('dead'); this.deaths++; this.struggle++; this.at('death'); }
   /** The player asks for his last checkpoint: from a corner with no way out, or a fight begun badly. It is a death that nobody counts. The next tick wakes him there. */
-  giveUp() { if (this.cutscene || this.done || this.player.state === 'dead') return; const n = this.events.length, { deaths, struggle } = this; this.kill('fall'); this.events.length = n; this.deaths = deaths; this.struggle = struggle; this.player.t = T.again.wait + 1; }
+  giveUp() { if (this.cutscene || this.done || this.player.state === 'dead') return; const n = this.events.length, { deaths, struggle } = this; this.kill('fall'); this.events.length = n; this.deaths = deaths; this.struggle = struggle; this.player.t = T.again.wait + 1; this.player.still = this.hitstop = 0; /* not even a blow landing holds him */ }
   /** Death undoes everything since the checkpoint, except enemy groups wiped out and cutscenes watched. */
   private respawn() {
     const s = this.snap; this.cpWanted = false; this.clock = s.clock;
@@ -823,8 +826,9 @@ export class Sim {
       if (x.next > 0) continue;
       const up = pool.filter(e => e.state !== 'dead' && e.state !== 'dormant').length; let n = Math.min(S.size, Math.max(1, Math.round(S.max * Math.min(1, this.ease + 0.1))) - up); // fewer at once for whoever keeps falling here
       x.next = S.every; if (n <= 0) continue;
+      const turns = pool.map((_, i) => pool[(i + x.wave * S.size) % pool.length]); /* those who have not come yet come before the fallen come again */ turns.sort((a, b) => +(a.state === 'dead') - +(b.state === 'dead'));
       for (let i = 0; i < pool.length && n > 0; i++) {
-        const e = pool[(i + x.wave * S.size) % pool.length]; if (e.state !== 'dormant' && !(e.state === 'dead' && e.t > 2)) continue;
+        const e = turns[i]; if (e.state !== 'dormant' && !(e.state === 'dead' && e.t > 2)) continue;
         Object.assign(e, this.freshEnemy(e.spawn), { state: 'chase', seen: 1 }); this.emit({ t: 'alert', p: { ...e.p } }); n--;
       }
       x.wave++; this.emit({ t: 'siege', p: { ...P.p }, id: x.id, phase: 'wave' });
