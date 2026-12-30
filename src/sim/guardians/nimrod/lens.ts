@@ -138,7 +138,7 @@ function ride(g: Nimrod, d: V3, face: V3, rig: Rig): Mark {
   }
   if (R.id === 'strap') {
     // From below and outside him, along the belt: his blade, the leather, the beard hanging over them and the mouth over that.
-    if (swat) { const o = F[other].p; return mark(d, by(d, lerp(3.4, 4, near), lerp(0.6, 0, near), 7), mix(breast, o, lerp(0.16, 0.06, near)), lerp(52, 58, near), 0.45); }
+    if (swat) { const o = F[other].p, k = S((near - 0.45) / 0.5); /* From the far side of him, so that the hand is seen hanging in the air, and then coming the breadth of the king at them both. */ return mark(d, by(d, lerp(-1.6, 0.6, k), lerp(2.6, 1.6, k), lerp(9.4, 8.2, k)), mix(breast, o, lerp(0.36, 0.08, k)), lerp(62, 56, k), 0.32); }
     const last = R.step === 3 ? 1 : 0, k = S(go); return mark(d, by(d, lerp(3.2, 2.6, R.step / 3), lerp(0.7, -0.7, last), lerp(5, 4.5, k) + last * 0.7), mix(breast, swayed, lerp(0.05, 0.16, last)), last ? lerp(50, 56, k) : lerp(50, 45, k), 0.55);
   }
   const mouth = on(g, N.mouth);
