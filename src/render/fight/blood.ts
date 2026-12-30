@@ -4,6 +4,7 @@ import { rng } from '../../sim/math.ts';
 import type { V3 } from '../../sim/types.ts';
 import { FIGURE } from '../body/sever.ts';
 import { drawn, Env, noise, ramp, strip } from '../fx/env.ts';
+import { fleeting } from '../post/past.ts';
 
 const JETS = 1500, STAINS = 760, VEILS = 44, J = 20, S = 16, VS = 16;
 /** Nothing red may be nearer the lens than this: it would fill the picture. */
@@ -93,7 +94,7 @@ export class Blood {
   // --- how it looks -------------------------------------------------------------
   /** A strand of liquid: whole as it leaves, then drawn thin between its beads, then a row of drops of every size. Lit as the round, wet thing it is. */
   private air() {
-    const m = new MeshPhysicalNodeMaterial({ side: DoubleSide, metalness: 0 }), at = attribute<'vec4'>('bAt', 'vec4'), from = attribute<'vec4'>('bFrom', 'vec4'), to = attribute<'vec4'>('bTo', 'vec4'), form = attribute<'vec4'>('bForm', 'vec4'), run = attribute<'vec4'>('bFlat', 'vec4');
+    const m = fleeting(new MeshPhysicalNodeMaterial({ side: DoubleSide, metalness: 0 })), at = attribute<'vec4'>('bAt', 'vec4'), from = attribute<'vec4'>('bFrom', 'vec4'), to = attribute<'vec4'>('bTo', 'vec4'), form = attribute<'vec4'>('bForm', 'vec4'), run = attribute<'vec4'>('bFlat', 'vec4');
     const age = this.clock.sub(at.w), s = uv().x, across = varying(positionGeometry.y.mul(2)), along = varying(s), seed = varying(form.w), old = varying(age.sub(s.mul(from.w)).max(0).div(to.w)), floor = varying(form.z), side = varying(vec3(0)), face = varying(vec3(0)), flow = varying(vec3(0)), high = varying(float(0)), len = varying(float(0)), wide = varying(float(0)), flew = varying(age.sub(s.mul(from.w)).max(0));
     const place = (u: ReturnType<typeof float>) => { const t = age.sub(u.mul(from.w)).max(0), v = mix(from.xyz, to.xyz, u); // A strand is never straight: it left a moving wound, and it wavers more the longer it flies.
       const k = t.mul(from.xyz.length()).mul(0.035).min(0.06), q = u.mul(from.w).add(at.w).mul(31).add(form.y.mul(40)); return at.xyz.add(run.xyz.mul(u)).add(v.mul(exp(t.mul(-DRAG)).oneMinus()).div(DRAG)).add(vec3(0, t.mul(t).mul(-G / 2), 0)).add(vec3(q.sin().add(q.mul(2.3).add(1.7).sin().mul(0.5)), q.mul(1.3).add(form.y.mul(9)).cos(), q.mul(0.9).add(2.1).sin().add(q.mul(2.7).cos().mul(0.4))).mul(k)); };
