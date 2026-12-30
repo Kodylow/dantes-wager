@@ -79,6 +79,11 @@ export class Mass {
       this.limb([at(r * 0.6), at(r + l * 0.4), at(r + l, l * 0.35)], 0.2, 0.05, c, seed + i * 7.7 + 1);
     }
   }
+  /** Sets down everything `q` holds, moved by `m`. */
+  lay(q: Mass, m: Matrix4) {
+    const w = this.frame.clone().multiply(m); for (let i = 0; i < q.pos.length; i += 3) { this.a.set(q.pos[i], q.pos[i + 1], q.pos[i + 2]).applyMatrix4(w); this.pos.push(this.a.x, this.a.y, this.a.z); this.a.set(q.nor[i], q.nor[i + 1], q.nor[i + 2]).transformDirection(w); this.nor.push(this.a.x, this.a.y, this.a.z); this.col.push(q.col[i], q.col[i + 1], q.col[i + 2]); }
+    if (this.wooden) this.grain.push(...q.grain); return this;
+  }
   /** Tube through points, radius from `r0` to `r1`. */
   tube(pts: number[][], r0: number, r1: number, sides: number, c: RGB, knot = 0) {
     if (knot) { const fine: number[][] = [], K = 10, V = pts.map(p => new Vector3(...p)); for (let i = 0; i < (V.length - 1) * K; i++) { const s = Math.floor(i / K), t = i % K / K, a = V[Math.max(0, s - 1)], b = V[s], d = V[s + 1], e = V[Math.min(V.length - 1, s + 2)], q = [a, b, d, e].map(v => [v.x, v.y, v.z]); fine.push([0, 1, 2].map(k => 0.5 * (2 * q[1][k] + (q[2][k] - q[0][k]) * t + (2 * q[0][k] - 5 * q[1][k] + 4 * q[2][k] - q[3][k]) * t * t + (3 * q[1][k] - q[0][k] - 3 * q[2][k] + q[3][k]) * t ** 3) + wander(i * 0.13, k * 9, pts[0][0]) * knot * (r0 + (r1 - r0) * i / ((V.length - 1) * K)))); } fine.push(pts.at(-1)!); pts = fine; }

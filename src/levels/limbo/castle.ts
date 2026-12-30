@@ -70,7 +70,7 @@ go('run', 0, 190, 0, 0); go('run', 0, 176, 0, 0);
 // ---------------------------------------------------------------- I. Grammar: climb and run the letters themselves
 const G = [0, 0, 60, 135, 210, 285, 345, 390];
 /** Letter strokes: [left, right, bottom, top] in metres from the letter's left edge. */
-const GLYPH: Record<string, [number, number, number, number][]> = {
+export const GLYPH: Record<string, [number, number, number, number][]> = {
   L: [[0, 2, 0, 8.6], [2, 3.9, 0, 2.6]],
   I: [[0, 2.2, 0, 7.6]],
   T: [[0, 6, 6.6, 8.6], [2, 4, 0, 6.6]],

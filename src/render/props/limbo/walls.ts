@@ -33,7 +33,7 @@ const facing = (): N => cameraViewMatrix.transpose().mul(vec4(normalView, 0)).xy
 /** Air that lies in each court and shows the wall behind it: thick at the foot, thin at the crest. It is what parts one ring from the next when the castle is seen from outside. */
 const haze = (w: N, up: N): N => { const far = smoothstep(18, 150, w.sub(cameraPosition).length()); return mix(vec3(0.006, 0.009, 0.016), vec3(0.03, 0.043, 0.07), ramp(15, 1, up)).mul(far).mul(mx_noise_float(vec3(w.x.mul(0.05), w.y.mul(0.12), w.z.mul(0.05))).mul(0.5).add(0.9)); };
 /** Scanned stone, what open air each corner of it sees, rain that has run down it for ever, and damp climbing from the foot. */
-async function dress(name: string): Promise<MeshStandardNodeMaterial> {
+export async function dress(name: string): Promise<MeshStandardNodeMaterial> {
   const L = LOOKS[name] ?? LOOKS.stone, [c, n] = await pair(L.dir ?? place, L.map), m = new MeshStandardNodeMaterial(); m.name = `limbo:wall:${name}`; const w = positionWorld, up = normalWorldGeometry.y, marks = attribute('color', 'vec4'), open = name === 'ashlar' ? marks.x.mul(0.45).add(0.55) : marks.x.mul(0.9).add(0.1), tone = marks.y;
   // The scan is laid on by where a face looks, begun afresh on every stone.
   const at = positionGeometry, na = normalGeometry.abs(), flat = select(na.y.greaterThan(max(na.x, na.z)), at.xz, select(na.x.greaterThan(na.z), at.zy, at.xy)).toVar(), p = flat.add(vec2(tone.mul(37.7), tone.mul(91.3))).div(L.scale).toVar(), dx = p.dFdx().toVar(), dy = p.dFdy().toVar();

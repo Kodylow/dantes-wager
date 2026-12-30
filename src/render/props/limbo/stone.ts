@@ -9,6 +9,7 @@ import { open } from './view.ts';
 import { movable, pair, summit } from './place.ts';
 import { lamplight } from './gates.ts';
 import { walls } from './walls.ts';
+import { ruins } from './ruins.ts';
 import { verge } from './verge.ts';
 import type { Tick } from '../types.ts';
 import { mx_noise_float } from '../../noise.ts';
@@ -28,9 +29,9 @@ export const stoneMat = (at: typeof positionWorld = positionWorld) => {
   m.colorNode = vertexColor().rgb.mul(far).mul(mix(float(0.55), float(1.15), n)).mul(mix(float(0.78), float(1.12), f)).mul(mix(float(0.7), float(1.05), smoothstep(0.25, 0.6, g)));
   m.outputNode = vec4(output.rgb.mul(mix(float(1), far, open)), output.a); fill(m); return overlay(m, 'masonry', { deep: 0.6, strong: 0.42, dirt: 0.25 });
 };
-const bronzeMat = () => { const m = new MeshStandardNodeMaterial({ roughness: 0.5, metalness: 0.4 }); m.colorNode = vertexColor().rgb.mul(1.25).mul(mx_noise_float(positionWorld.mul(1.7)).mul(0.35).add(0.9)); return overlay(m, 'iron', { deep: 0.6, strong: 0.7 }); };
+export const bronzeMat = () => { const m = new MeshStandardNodeMaterial({ roughness: 0.5, metalness: 0.4 }); m.colorNode = vertexColor().rgb.mul(1.25).mul(mx_noise_float(positionWorld.mul(1.7)).mul(0.35).add(0.9)); return overlay(m, 'iron', { deep: 0.6, strong: 0.7 }); };
 /** Bark whose grain runs with the limb, pale with lichen where the light comes down on it. Its scan is the one every level has. */
-const barkMat = async () => {
+export const barkMat = async () => {
   const [c, n] = await pair('assets/skins/', 'bark'), m = new MeshStandardNodeMaterial(), p = uv().div(1.5), up = normalWorldGeometry.y, slow = mx_noise_float(positionWorld.mul(0.55)), scan = dot(texture(c, p).rgb, vec3(0.3, 0.59, 0.11)).mul(4), t = texture(n, p), s = t.xy.mul(2).sub(1).mul(1.7);
   const grown = smoothstep(0.15, 0.75, up.mul(0.7).add(slow.mul(0.55)).add(scan.sub(1).mul(0.25))), base = mix(vertexColor().rgb.mul(scan.mul(0.8).add(0.2)), vec3(0.15, 0.155, 0.12).mul(scan.mul(0.5).add(0.5)).mul(vertexColor().g.mul(4).clamp(0.4, 1.2)), grown.mul(0.7)).mul(slow.mul(0.4).add(1.05));
   m.name = 'limbo:bark'; m.colorNode = base; m.normalNode = normalMap(vec3(s, sqrt(float(1).sub(dot(s, s).min(0.92)))).normalize().mul(0.5).add(0.5)); m.roughnessNode = t.z.mul(0.3).add(0.7); m.emissiveNode = base.mul(vec3(0.045, 0.06, 0.095).add(lamplight(positionWorld, normalWorldGeometry).fall)); return m;
@@ -109,7 +110,7 @@ export function castle(rand: Rand) {
       case 'under': core(); sides(w => face.ashlar(-w / 2, w / 2, -hy, top - 0.3, 0, 1.7, 0.9, rand, shade(STONE, 0.8))); holds(PALE); lip(shade(PALE, 0.7)); paving(shade(STONE, 0.9)); break;
       case 'lid': { const c = shade(PALE, 0.95); core(shade(c, 0.3)); sides(w => face.box(0, 0, 0, w / 2 - 0.02, hy - 0.02, 0.05, c, 'z')); paving(c, 1.3); for (let i = 0; i < 9; i++) { const q = rand() * 6.28, d = rand() * hx * 0.7; face.at(s.c.x, s.c.y - hy, s.c.z, q); face.box(d, -0.15, 0, 0.3, 0.2 + rand() * 0.3, 0.3, shade(ASH, 0.9)); } break; }
       case 'bench': { const c = shade(STONE, 1.1); core(shade(c, 0.4)); sides(w => { face.ashlar(-w / 2, w / 2, -hy, top - 0.3, 0, 1.5, 0.7, rand, c); }); lip(shade(PALE, 0.9), 0.12, 0.13); paving(shade(PALE, 0.9), 1.5); break; }
-      case 'voice': { core(shade(BRONZE, 0.3)); sides(w => { for (let x = -w / 2 + 0.3; x < w / 2; x += 0.6) face.box(x, 0, 0.04, 0.24, hy - 0.08, 0.06, shade(BRONZE, 1.7 + rand() * 0.5), 'z'); }); lip(BRONZE, 0.08, 0.1); paving(shade(PALE, 0.95), 1.6); break; }
+      case 'voice': { core(shade(BRONZE, 0.3)); sides(w => { for (let x = -w / 2 + 0.3; x < w / 2; x += 0.6) face.box(x, 0, 0.04, 0.24, hy - 0.08, 0.06, shade(BRONZE, 0.85 + rand() * 0.35), 'z'); }); lip(BRONZE, 0.08, 0.1); paving(shade(PALE, 0.95), 1.6); break; }
       case 'dais': {
         core(); sides(w => { face.ashlar(-w / 2, w / 2, -hy, top - 0.7, 0, 1.7, 0.85, rand, shade(PALE, 0.8)); for (let x = -w / 2 + 0.35; x < w / 2; x += 0.7) face.box(x, top - 0.95, 0.08, 0.16, 0.18, 0.1, shade(PALE, 0.7), 'z'); });
         lip(shade(PALE, 1.05), 0.22, 0.22); lip(shade(PALE, 0.8), 0.1, 0.5); paving(PALE, 1.25); break;
@@ -252,10 +253,10 @@ export function castle(rand: Rand) {
   // From below, the great rings are what tells you there is a heaven up there. Under them, by the fire, they would only be bars across the dark.
   const lit = uniform(1), ringMat = bronzeMat(); ringMat.outputNode = vec4(output.rgb.mul(lit), output.a); add(rings, ringMat, false, true);
   // The summit is scanned; its moving parts hang on the same frames as every other thing that moves.
-  const top = summit(), rise = walls(), rock = verge(rand); g.add(top, rise, rock); g.userData.ready = Promise.all([top.userData.ready, rise.userData.ready, rock.userData.ready, bark]).then(() => { for (const [id, l] of scanned) { const m = movable.get(id), p = parts.find(q => q.id === id); if (!m || !p) continue; m.position.set(l.s.c.x, l.s.c.y, l.s.c.z); p.o.add(m); } });
+  const top = summit(), rise = walls(), rock = verge(rand), fallen = ruins(rand); g.add(top, rise, rock, fallen); g.userData.ready = Promise.all([top.userData.ready, rise.userData.ready, rock.userData.ready, fallen.userData.ready, bark]).then(() => { for (const [id, l] of scanned) { const m = movable.get(id), p = parts.find(q => q.id === id); if (!m || !p) continue; m.position.set(l.s.c.x, l.s.c.y, l.s.c.z); p.o.add(m); } });
   // The part of a tick since the last one, recovered from the clocks, so a planet and whoever rides it move as one.
   let last = 0, part = 0; const scale = new Matrix4(), tick: Tick = (now, dt, sim, scene) => {
-    (rise.userData.tick as Tick)(now, dt, sim, scene); (rock.userData.tick as Tick)(now, dt, sim, scene);
+    (rise.userData.tick as Tick)(now, dt, sim, scene); (rock.userData.tick as Tick)(now, dt, sim, scene); (fallen.userData.tick as Tick)(now, dt, sim, scene);
     const P = sim.player.p, d = Math.hypot(P.x, P.z), here = d < 27 && P.y > H[7] - 1 && P.y < H[7] + 11 && !scene; for (const o of below) o.visible = !here; lit.value = scene ? 1 : P.y < H[7] - 1 ? 1 : Math.min(1, Math.max(0, (d - 24) / 16)); top.visible = P.y > 40 && d < 75 || !!scene;
     const gone = sim.time - last; last = sim.time; part = Math.max(0, Math.min(1, part + (dt - gone) * 60)); if (gone < 0) part = 0;
     for (const p of parts) { const m = sim.movers.find(q => q.solid === p.id); p.o.visible = !sim.hidden.has(p.id); if (p.into) { p.grown = p.o.visible ? Math.min(1, p.grown + dt * 2.6) : 0; p.o.matrix.copy(p.into).multiply(scale.makeScale(1, 1, 1 - (1 - p.grown) ** 3 || 0.001)).multiply(p.out!); p.o.matrixWorldNeedsUpdate = true; continue; } const shake = sim.crumbling.get(p.id); if (shake !== undefined) p.o.position.set(Math.sin(now * 71) * 0.05 * shake, -0.05 * shake, Math.sin(now * 61) * 0.05 * shake); else if (!m) p.o.position.set(0, 0, 0); else p.o.position.set(m.prev.x + (m.c.x - m.prev.x) * part - p.x, m.prev.y + (m.c.y - m.prev.y) * part - p.y, m.prev.z + (m.c.z - m.prev.z) * part - p.z); }

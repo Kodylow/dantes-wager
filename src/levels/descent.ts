@@ -4,7 +4,7 @@ import type { Trigger } from '../sim/types.ts';
 import { NEEDS } from '../sim/warrior/calling.ts';
 import type { SpecialId } from '../sim/warrior/specials.ts';
 import { SETS } from '../sim/warrior/sets.ts';
-import { ORDER, PART } from './order.ts';
+import { circle, ORDER } from './order.ts';
 
 /** What he wins, and where: one new thing at a time, and always just before there is somebody to use it on. This table is the only place that says so; `level()` in kit.ts turns it into triggers, and gives every later level all that was won before it.
  *  `when`: any of these will do. The moments are ours; the reasons are the poem's. */
@@ -14,8 +14,8 @@ export const WON: Record<string, Won> = {
   limbo: { weapon: 'blade', form: 2, when: [{ after: 'limbo.poets' }] },
   /** Achilles, who at the last hour combated with Love (5.66). Whoever never finds his island is handed it when the last of the keepers is down. */
   lust: { weapon: 'spear', form: 1, when: [{ cleared: 'achilles', delay: 0.8 }, { after: 'keepers-gone', delay: 0.8 }] },
-  /** Three throats fed: he goes after what he has thrown. */
-  gluttony: { weapon: 'spear', form: 2, when: [{ after: 'cerberus.won', delay: 1 }] },
+  /** Three throats fed: he goes after what he has thrown. `beyond` is the door he comes back by from Cerberus's field. */
+  gluttony: { weapon: 'spear', form: 2, when: [{ after: 'beyond', delay: 1 }] },
   /** Fortune turns her sphere (7.96), and the three triangles have a circle about them. */
   avarice: { weapon: 'blade', form: 3, when: [{ after: 'avarice-fortune' }] },
   /** The gate is shut in their faces. What Cerberus was dragged up by (9.99) lies broken before it. */
@@ -40,7 +40,7 @@ export const GIVEN: Record<string, { power: PowerId; after: string }> = {
 };
 /** Everything won before he comes to this level. At the bottom, in Dis, he has nothing but what he came with. */
 export function carried(id: string): Gifts | undefined {
-  id = PART[id] ?? id; const n = ORDER.indexOf(id); if (n < 0) return undefined; const forms: Partial<Record<WeaponId, number>> = { blade: 1 }; if (id !== 'dis') for (const l of ORDER.slice(0, n)) { const w = WON[l]; if (w) forms[w.weapon] = w.form; }
+  id = circle(id); const n = ORDER.indexOf(id); if (n < 0) return undefined; const forms: Partial<Record<WeaponId, number>> = { blade: 1 }; if (id !== 'dis') for (const l of ORDER.slice(0, n)) { const w = WON[l]; if (w) forms[w.weapon] = w.form; }
   const powers = id === 'dis' ? [] : ORDER.slice(0, n).flatMap(l => GIVEN[l] ? [GIVEN[l]!.power] : []); return { weapons: Object.keys(forms) as WeaponId[], forms, ...powers.length ? { powers } : {}, slots: ['rise', ...ORDER.slice(0, id === 'dis' ? 0 : n).flatMap(l => { const w = WON[l], a = w && (Object.keys(NEEDS) as SpecialId[]).find(s => NEEDS[s]!.weapon === w.weapon && NEEDS[s]!.form === w.form); return [...GIVEN[l] ? [GIVEN[l]!.power] : [], ...a ? [a] : []]; })] };
 }
 /** His armour comes from SETS, the same way: whatever gives it, once. */

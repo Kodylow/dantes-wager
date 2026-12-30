@@ -23,7 +23,7 @@ export const playTo = ([n, stop]) => {
   const g = window.__g, s = g.sim; if (!window.__bot || window.__botSim !== s) { g.ff(0); window.__bot = g.bot; window.__botSim = s; }
   const bot = window.__bot, end = s.tick + 60 * 1800;
   let scene = null;
-  while (bot.i < n && s.tick < end && bot.stuck <= 14 && s.deaths <= 25 && !s.done) { if (s.cutscene) { if (stop) { scene = s.cutscene; break; } s.endCutscene(); continue; } s.step(bot.think()); }
+  while (bot.i < n && s.tick < end && bot.stuck <= 14 && s.deaths <= 25 && (!s.done || g.on(bot))) { if (s.cutscene) { if (stop) { scene = s.cutscene; break; } s.endCutscene(); continue; } s.step(bot.think()); }
   if (stop && s.cutscene) scene = s.cutscene; else while (s.cutscene) s.endCutscene();
   g.ff(0); g.bot = bot; return scene ? { scene } : { ok: bot.i >= n };
 };
