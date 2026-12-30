@@ -14,8 +14,9 @@ export function stage(scene: Scene, run: (n: Now, time: number) => void): { root
     if (live && !g.visible) { let top: Object3D = root; while (top.parent) top = top.parent; hidden = top.children.filter(c => c.visible && !c.frustumCulled && (c.renderOrder <= -6 || c.userData.common)); for (const c of hidden) c.visible = false; }
     if (!live && g.visible) { for (const c of hidden) c.visible = true; hidden = []; }
     g.visible = live; if (!on || !live) return;
-    const q = scene.shots[on.shot], u = on.u, e = u * u * (3 - 2 * u), b = q.to ?? q.from; root.getWorldPosition(at);
-    cam.set(q.from.x + (b.x - q.from.x) * e, q.from.y + (b.y - q.from.y) * e, q.from.z + (b.z - q.from.z) * e).sub(at); run({ i: on.shot, u, t: u * q.dur, cam }, time % 3600);
+    // A number may stand for several pictures, so the camera is asked where it is, and the act how long it lasts.
+    const u = on.u, c = on.eye ?? scene.shots[on.shot]!.from, long = scene.shots.reduce((t, s, i) => t + (Math.floor(s.cue?.[0] ?? i) === on.shot ? s.dur : 0), 0); root.getWorldPosition(at);
+    cam.set(c.x, c.y, c.z).sub(at); run({ i: on.shot, u, t: u * long, cam }, time % 3600);
   };
   root.userData.tick = tick; return { root, g };
 }

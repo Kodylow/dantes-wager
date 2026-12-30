@@ -30,6 +30,9 @@ export const nailed: Cut = {
     foe: act([{ at: 0, clip: 'umbra/cut', map: [[0, 0.7], [0.3, 1.0]] }, { at: 0.34, clip: null, span: 0.1 }]),
   },
   binds: [
+    // The turn brings the steel round at the height of the neck.
+    { do: 'sword', of: 'hero', frame: 'stage', from: 3.42, to: 3.52, in: 0.09, out: 0.14, keys: [[3.42, 0.5, 1.25, -0.4, 0.9, 0, -0.1], [3.45, 0.75, 1.36, -0.95, 0.75, 0.15, -0.65], [3.49, 0.22, 1.44, -1.5, -0.2, 0.27, -0.94], [3.53, -0.5, 1.42, -1.3, -0.95, 0.2, -0.2]] },
+    { do: 'grip', hand: 'hero.R', of: 'hero', from: 3.42, to: 3.52, in: 0.09, out: 0.14 },
     { do: 'reach', limb: 'hero.L', frame: 'foe.RightForeArm', from: 0.24, to: 0.36, in: 0.08, out: 0.1, keys: [[0, 0.1, 0, 0, 0, -1, 0]] },
     { do: 'carry', of: 'foe', by: 'hero.L', from: 1.05, to: 1.36, in: 0.1 },
     { do: 'sword', of: 'foe', frame: 'stage', from: 1.3, to: 99, in: 0.14, keys: [[1.3, -0.4, 1.42, -1.25, 0.25, 0, -1], [1.45, 0, 1.3, -1.68, 0, -0.03, -1], [2.05, 0, 1.3, -1.68, 0, -0.03, -1], [2.12, 0, 1.3, -1.84, 0, -0.03, -1], [9, 0, 1.3, -1.84, 0, -0.03, -1]] },

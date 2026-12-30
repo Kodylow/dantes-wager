@@ -11,7 +11,7 @@ import { MOOD } from '../post/grade.ts';
 import { shineFrom } from '../stage/key.ts';
 import { brink } from './violence/brink.ts';
 import { crete } from './violence/crete.ts';
-import { SCENES as FILM } from '../../story/violence/film.ts';
+import { filmed } from '../../story/violence/film.ts';
 import { Dogs, Pack, harpyGeo, woundGeo } from './violence/beasts.ts';
 import { look, Many, paceOf, type Soul } from './violence/souls.ts';
 import { bark, blood, fall, flame, flat, hide, MATTER, vapour } from './violence/mats.ts';
@@ -141,7 +141,7 @@ const props: PropSet = {
   'violence.cord': () => { const g = new Group(), pts = Array.from({ length: 90 }, (_, i) => { const a = i / 89 * 17, r = 0.2 + 0.05 * Math.sin(a * 0.7); return V(Math.cos(a) * r, i * 0.0025 + Math.sin(a * 2.3) * 0.035, Math.sin(a) * r); }); pts.push(V(-0.02, 0.1, -0.42), V(0.1, -0.05, -0.62)); g.add(new Mesh(new TubeGeometry(new CatmullRomCurve3(pts), 260, 0.026, 6), flat(0xc9b48a, 'cord', 0.35)));
     return actor(g, (n, o, t) => { if (n.id !== 'violence.cord' || n.shot !== 2) return false; const d = n.u * n.u * 46; o.position.set(P.cord.x, Y.verge + 1.6 - d, -573.5 - n.u * 3.5); o.scale.setScalar(2); o.rotation.set(0.7 + t * 1.2, t * 2, 0); return true; }); },
   'violence.geryon': () => { const { body: m, live } = likeness(), o = actor(m, (n, o, t) => {
-      const s = FILM[n.id][n.shot].geryon; if (!s) return false; const to = s.to ?? s.p, k = s.ease ? n.u * n.u * (3 - 2 * n.u) : n.u; o.position.set(s.p.x + (to.x - s.p.x) * k, s.p.y + (to.y - s.p.y) * k, s.p.z + (to.z - s.p.z) * k); o.rotation.set(s.pitch ?? 0, s.yaw, s.roll ?? 0, 'YXZ'); live(t, n.id === 'violence.mount' || n.id === 'violence.flight'); return true;
+      const s = filmed(n.id, n.shot)?.geryon; if (!s) return false; const to = s.to ?? s.p, k = s.ease ? n.u * n.u * (3 - 2 * n.u) : n.u; o.position.set(s.p.x + (to.x - s.p.x) * k, s.p.y + (to.y - s.p.y) * k, s.p.z + (to.z - s.p.z) * k); o.rotation.set(s.pitch ?? 0, s.yaw, s.roll ?? 0, 'YXZ'); live(t, n.id === 'violence.mount' || n.id === 'violence.flight'); return true;
     });
     // In play he is the guardian's own rig. He is not to be seen before he is called (16.121-136), nor twice while a scene shows him.
     const film = o.userData.tick as Tick; o.userData.tick = ((time, dt, sim, n) => { film(time, dt, sim, n); let top: Object3D = o; while (top.parent) top = top.parent; const rig = top.children.find(q => q.name === 'guardian:geryon'); if (rig) { rig.visible = !n && sim.seenScenes.has('violence.cord'); const g = sim.guardians.all.find(q => q instanceof Geryon); rig.children[rig.children.length - 1].visible = !!g && g.state !== 'rest'; /* the ledges of the flight are not seen from the brink */ } }) as Tick; return o; },

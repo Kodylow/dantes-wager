@@ -2,7 +2,7 @@ import { hoist, rocky, SHORES, WRECKS, wrecked } from './sculpt.ts';
 import { CylinderGeometry, Group, InstancedMesh, LatheGeometry, Mesh, Object3D, PlaneGeometry, PointLight, SphereGeometry, TubeGeometry, CatmullRomCurve3, Vector2, type BufferGeometry, type Material } from 'three/webgpu';
 import level, { SEA } from '../../../levels/styx.ts';
 import { ID, noise, Soup, V } from './build.ts';
-import { reekMat, flameMat, ironMat, mistMat, murkMat, spillMat, stoneMat, waterMat, woodMat } from './mats.ts';
+import { bubbleMat, reekMat, flameMat, ironMat, mistMat, murkMat, spillMat, stoneMat, waterMat, woodMat } from './mats.ts';
 import { Many } from '../../assets/crowd.ts';
 import { GLOOM, MIRE, RAGE } from './souls.ts';
 import { rock } from './world.ts';
@@ -71,7 +71,7 @@ export function marsh(r: Rand, cue: Cue): Group {
   const at: [number, number, number, number, number][] = []; for (let i = 0; i < 360; i++) { const x = -20 + r() * 130, z = -30 - r() * 370; if (clearOf(x, z) > 0.6 && clearOf(x, z) < 9) at.push([x, 0, z, 0, 0.05 + r() * 0.13]); }
   for (let i = 0; i < 70; i++) at.push([24.6 + r() * 10.8, -5.07, -109 - r() * 21, 0, 0.05 + r() * 0.12]);
   const reek = new Mesh(new PlaneGeometry(12, 25.4).rotateX(-Math.PI / 2), reekMat); reek.position.set(30, -5.07, -119.8); reek.receiveShadow = true; g.add(reek);   // ankle deep, and it keeps what stops
-  const bub = many(new SphereGeometry(1, 9, 5, 0, 6.3, 0, 1.6), waterMat, at), d = new Object3D(); g.add(bub); let turn = 0;
+  const bub = many(new SphereGeometry(1, 12, 6, 0, 6.3, 0, 1.6), bubbleMat, at), d = new Object3D(); g.add(bub); let turn = 0;
   bub.userData.tick = (t: number) => { for (let i = turn; i < at.length; i += 4) { const q = at[i], u = (t * 0.45 + i * 0.37) % 1.6; d.position.set(q[0], u > 1 ? q[1] - 1 : q[1], q[2]); d.scale.setScalar(q[4] * Math.min(1, u * 1.4) + 0.001); d.updateMatrix(); bub.setMatrixAt(i, d.matrix); } turn = (turn + 1) % 4; bub.instanceMatrix.needsUpdate = true; };
 
   // The two flamelets (8.4) in iron cressets.
