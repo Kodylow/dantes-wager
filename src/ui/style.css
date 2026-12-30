@@ -271,6 +271,7 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
 .sin { top: 2%; padding: 6px 6vw; font-size: 16px; background: none; text-shadow: var(--dark) } .sin .big { font-size: 27px } .sin .rule { display: none }
 @media (min-width: 761px) and (pointer: fine) {
   .wayfinder { zoom: calc(var(--u, 1) * .78) }
+  .wayfinder.on { opacity: .85 } .land canvas.on { opacity: .62 }
   .hint { top: auto; bottom: var(--foot); left: 0; right: 0; margin: auto; translate: none; width: min(34em, 100% - 2 * (var(--edge) + 330px)); font-size: 20px; line-height: 1.35 }
   .lesson, .lesson.now { bottom: var(--foot); left: 0; right: 0; margin: auto; width: min(40em, 100% - 2 * (var(--edge) + 330px)); font-size: 19px } .lesson .do { font-size: 27px } .lesson .do kbd { font-size: 20px } .lesson .why { margin-top: .15em; font-size: 17px }
   .prompt { bottom: 15%; font-size: 21px } .mind { bottom: 15%; font-size: 19px }

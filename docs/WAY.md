@@ -15,6 +15,14 @@ The small map, the great map, the star and the hints all read one thing: `Level.
 - **M**, or the pause page, opens the great map: only ground he has covered, one floor at a time.
 - **Settings, Help**: the map with the way, without it, or off; whether it turns; hints on or off.
 
+## The play screen
+Kody, playing Lucifer: "the text in the middle is annoying", and the map stood in the way. So:
+- **Nothing stands in the middle.** All words of play have one place, at the foot of the picture between the life and the weapons: a level's hint, or a lesson of the fight (which goes before a hint), and what `{interact}` does just above. Under a thumb, on a phone, they stand higher, clear of the hands.
+- **In a fight there is no map, no star and no note on the poem.** `hud.ts` puts the class `fray` on `#ui` while a foe is awake, a guardian is unbeaten or a killing streak runs, and for 1.5 s after; with it `boss` before a guardian. Sight still shows the map in an ordinary fight, for as long as it is held.
+- **The size goes by the height of the picture** (`--u`, set by `hud.ts`): a small window shows what a full screen shows.
+- A hint is one line: about 60 characters. In a fight it stays five seconds at most.
+- `node tools/way/fights.mjs <levels>` photographs fights, lists every mark on the screen and fails if one is in the middle.
+
 ## Rules
 - After 22 seconds without getting on he is told how the next piece is taken; after two deaths on one piece, at once. Never in a fight or before a guardian. A level's own hint always comes first.
 - Each control is taught when he could use it, twice at most, and never again once he has done it.
