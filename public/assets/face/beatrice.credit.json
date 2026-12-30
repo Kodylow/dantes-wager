@@ -1,7 +1,17 @@
 {
  "sources": [
-  { "title": "Beatrice, her living face", "author": "Inferno", "url": "tools/assets/face.py", "licence": "ours" },
-  { "title": "GNM Head v4 (the mesh of her head and the shapes that move it, reshaped)", "author": "Google", "url": "https://github.com/google/GNM", "licence": "Apache-2.0" }
+  {
+   "title": "Beatrice, her living face",
+   "author": "Inferno",
+   "url": "tools/assets/face.py",
+   "licence": "ours"
+  },
+  {
+   "title": "GNM Head v4 (the mesh of her head and the shapes that move it, reshaped)",
+   "author": "Google",
+   "url": "https://github.com/google/GNM",
+   "licence": "Apache-2.0"
+  }
  ],
- "changes": "The head is the GNM mesh drawn onto a woman nobody is, painted from our own pictures, with a finer jaw, neck and nose. 34 controls are put together from its 68; lids, irises, lashes and brows are made by our own code."
+ "changes": "The head is the GNM mesh drawn onto a woman nobody is, painted from our own pictures, with a finer jaw, neck and nose. 34 controls are put together from its 68; lids, irises, lashes and brows are made by our own code. The pores of her skin were drawn finer with FLUX.2 klein (Apache-2.0) from our own picture."
 }

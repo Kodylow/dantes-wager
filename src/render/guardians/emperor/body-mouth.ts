@@ -99,15 +99,16 @@ export function sinners() {
     for (const [A, B] of from) for (let q = 0; q < 2; q++) { const p = V(...mid(A, B, 0.15 + r() * 0.7)), l = 0.12 + r() * 0.24, w = r() * 9, wide = size * (0.018 + r() * 0.03), limbed = A !== M.chest && B !== M.chest, side = (r() - 0.5) * (limbed ? 0.1 : 0.26), own = told_(p); p.x += side; p.z += i ? 0.06 + r() * 0.05 : 0; s.tube((v, to) => { to.copy(p); to.y += 0.03 - v * l; to.x += side * 0.5 * Math.sin(v * 3) + 0.02 * noise(v * 4, w, 1); to.z += 0.03 * noise(v * 4, w, 5); put(to); }, (v, a) => wide * (0.12 + Math.abs(Math.cos(a + v * 1.7))) * (1 - 0.8 * v * v) * (0.8 + 0.5 * noise(v * 7, w, 2)), 5, 6, { aJaw: jaw, aBody: own, aHand: (_u, v) => [0, -0.2 - v] }); }
   }); return s.done();
 }
-export function flesh(j: Jaws) {
-  const m = new MeshStandardNodeMaterial(), P = varying(positionGeometry) as N, B = attribute('aBody', 'vec4') as N, S = varying(B) as N, G0 = attribute('aHand', 'vec2') as N, G = varying(G0) as N;
-  // Judas kicks, leg against leg; Cassius swings, dead weight; Brutus is wrung from the heels down. One hand of each still opens and shuts.
-  const swing = Fn(() => {
+// Judas kicks, leg against leg; Cassius swings, dead weight; Brutus is wrung from the heels down. One hand of each still opens and shuts.
+export const swung = (P: N, B: N, G0: N): N => Fn(() => {
     const w = B.x, h = B.y, k = B.z, t = told.time, jd = ramp(0.5, 0.2, w), br = ramp(1.5, 1.8, w), cs = jd.add(br).oneMinus(), a = t.mul(6.2).add(k.mul(1.57)), hard = sin(t.mul(0.9)).mul(0.35).add(0.65), b = t.mul(2.3).add(h.mul(3.2)), fit = sin(t.mul(0.83)).mul(0.5).add(0.5).pow(2).add(0.35);
     const body = vec3(sin(a.mul(0.5)).mul(0.5), sin(a).mul(1.7), cos(a).mul(0.5)).mul(h.mul(h.add(0.4))).mul(hard).mul(jd).add(vec3(sin(b).mul(1.5), sin(b.mul(0.7).add(k)).mul(0.5).add(h.mul(0.35)), cos(b.mul(1.3)).mul(1.3)).mul(h).mul(fit).mul(br)).add(vec3(sin(t.mul(1.05)), 0, cos(t.mul(0.83)).mul(0.6)).mul(h).mul(0.45).mul(cs));
     const grip = sin(t.mul(mix(float(1.3), float(3.1), jd.add(br))).add(k.mul(1.9))).mul(0.5).add(0.5).mul(mix(float(1), k.mul(0.5).add(0.5), cs)), arm = vec3(sin(t.mul(1.7).add(k)).mul(0.35), grip.mul(0.75), cos(t.mul(1.27).add(k.mul(2))).mul(0.4)).mul(G0.x).mul(mix(float(1), float(0.55), cs)), shut = vec3(k.mul(-0.12), 0.34, -0.3).mul(G0.y.max(0)).mul(grip), rag = vec3(sin(t.mul(2.7).add(P.x)), 0, cos(t.mul(2.1).add(P.y))).mul(G0.y.min(0)).mul(0.13);
     return body.add(arm).add(shut).add(rag);
   })();
+export function flesh(j: Jaws) {
+  const m = new MeshStandardNodeMaterial(), P = varying(positionGeometry) as N, B = attribute('aBody', 'vec4') as N, S = varying(B) as N, G0 = attribute('aHand', 'vec2') as N, G = varying(G0) as N;
+  const swing = swung(P, B, G0);
   m.positionNode = Fn(() => { normalLocal.assign(normalize(spin(j.turn, normalGeometry))); return j.put(positionGeometry).add(swing); })();
   const Q = P.add(vec3(fog(P.xy.mul(0.05)).r, fog(P.yz.mul(0.06)).g, fog(P.zx.mul(0.047)).b).sub(0.5).mul(5)).toVar(), n = fog(Q.xy.mul(0.23).add(Q.zz.mul(vec2(0.17, -0.11)))).toVar(), fine = fog(Q.yz.mul(0.71).add(Q.xx.mul(vec2(0.37, -0.41)))).toVar(), runs = fog(vec2(P.x.add(P.z).mul(0.83), P.y.mul(0.09))).r, judas = ramp(0.5, 0.2, S.x), brutus = ramp(1.5, 1.9, S.x), cassius = judas.add(brutus).oneMinus(), rag = ramp(-0.1, -0.2, G.y);
   // Old hurts lie on them: skin gone in patches with a dark lip, bruises, and what has run down and dried.

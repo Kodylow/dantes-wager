@@ -2,7 +2,7 @@ import { at, zone } from '../kit.ts';
 import { SUMMIT, type Plan } from './plan.ts';
 /** 5 and 6. No wind reaches the summit. Then he falls, and the storm takes him down. */
 export function silence(p: Plan) {
-  const { k, triggers, leaps } = p, { x, y, z } = SUMMIT, land = at(-80, -48, -296);
+  const { k, triggers, leaps } = p, { x, y, z } = SUMMIT, /* Clear of Helen's stone, so that he can see from the brink where he will come down. */ land = at(-80, -48, -262);
   k.go('run', x, y, z); k.go('run', x - 4, y, z);
   triggers.push(
     { id: 'hush', zone: zone(x + 3, y + 1, z + 3, 3.6, 3, 5), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'The wind is silent' }] },
