@@ -8,7 +8,7 @@ const from = (spawn: Level['spawn']): Level => ({ ...avarice, spawn, enemies: []
 describe('the sloping strongroom', () => {
   it('is one straight floor at least 8 m wide and 25 m long, that a stone 1.1 m high can roll on, up or down', () => {
     const { world } = new Sim(avarice, 1); let last: number = SLOPE.from; // its head lies in the corner of the ledge, which stands a little askew
-    for (let s = 3; s < SLOPE.len; s += 0.4) for (const x of [-4.2, 0, 4.2]) {
+    for (let s = 3; s < SLOPE.len; s += 0.35) for (const x of [-4.2, 0, 4.2]) {
       const p = onSlope(s, x), g = world.ground(p.x, p.z, p.y + 0.35, 0.1)!; expect(g.y).toBeCloseTo(p.y, 5); expect(last - g.y).toBeLessThan(0.3); last = g.y;
       const q = { ...p }; world.push(q, 1, 2, 0.3); expect(Math.hypot(q.x - p.x, q.z - p.z), `${s},${x}`).toBeLessThan(0.02);
     }

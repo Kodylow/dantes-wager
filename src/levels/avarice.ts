@@ -156,14 +156,14 @@ face(k, 57.5, sh + 18, 34, 6, 5, 9, 'marble'); goArc(k, 'climb', 57.5, sh + 18, 
 const west = new Path(k, BOWL.ring[1], sh + 21); west.skin = 'marble';
 checkpoint(around(57.5, sh + 18, 34, 6), { do: 'heal' }, { do: 'spawn', group: 'keep' }, { do: 'objective', text: 'Break through the hoarders’ vaults' });
 west.seg(3.5, 5, 34); west.seg(0, 3, 39, { climb: true, d: 8, mode: 'climb' });
-// First strongroom: one long floor that falls away before him in broad worn steps, straight, so that a weight sent down it
+// First strongroom: one long floor that falls away before him in shallow worn steps, straight, so that a weight sent down it
 // keeps its road, goes off the end of it, and takes with it whoever stands in the way. He comes in above them (7.27).
-export const SLOPE = (() => { const len = 28, r = 56.3, half = Math.atan(len / 2 / r) / D, mid = west.a + half; return { len, mid, r, half, from: 35, fall: 0.28, n: 10, d: 13 }; })();
+export const SLOPE = (() => { const len = 28, r = 56.3, half = Math.atan(len / 2 / r) / D, mid = west.a + half; return { len, mid, r, half, from: 35, fall: 0.14, n: 20, d: 13 }; })();
 /** A place on it: `s` metres down from its head, `x` metres out from its middle. */
 export const onSlope = (s: number, x = 0, up = 0): V3 => { const S = SLOPE, p = polar(S.r + x, S.mid), l = s - S.len / 2; return at(p.x + Math.cos(S.mid * D) * l, S.from - S.fall * Math.min(S.n - 1, Math.max(0, Math.floor(s / S.len * S.n))) + up, p.z - Math.sin(S.mid * D) * l); };
 for (let i = 0, w = SLOPE.len / SLOPE.n; i < SLOPE.n; i++) {
   const p = onSlope((i + 0.5) * w), yaw = SLOPE.mid * D; k.slab(p.x, p.y, p.z, w, SLOPE.d, p.y - BOWL.shelf, { yaw, skin: 'marble' });
-  if (i % 2) continue; for (const x of [-1, 1]) { const q = onSlope((i + 1) * w, x * (SLOPE.d / 2 - 0.4)); k.slab(q.x, p.y + 1, q.z, 2 * w, 0.8, 1.4, { yaw, skin: 'masonry' }); }
+  if (i % 4) continue; for (const x of [-1, 1]) { const q = onSlope((i + 2) * w, x * (SLOPE.d / 2 - 0.4)); k.slab(q.x, p.y + 1, q.z, 4 * w, 0.8, 1.4, { yaw, skin: 'masonry' }); }
 }
 // The two kinds together: he who throws all he has away, close under the ledge, and he who will not let go of his, lower down.
 foe('keep', 'umbra', onSlope(6, 0.5), SLOPE.mid * D + Math.PI / 2, { dormant: true, breed: 'squanderer' }); foe('keep', 'brute', onSlope(19, -1), SLOPE.mid * D + Math.PI / 2, { dormant: true, breed: 'roller' });
