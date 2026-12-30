@@ -85,6 +85,7 @@ put('wood', 27, -4.2, -112, 6, 0.8, 1); put('wood', 33.4, -4.2, -127, 5, 0.8, 1)
 go('run', 30, 1.6, -100); go('run', 30, -1.8, -105); go('run', 31.5, -5.2, -110); go('run', 30, -5.2, -119); go('run', 29, -5.2, -129);
 put('wood', 30, 4, -136, 14, 6, 14, true); go('climb', 30, 4, -136);
 k.mire(zone(30, -4.4, -119.8, 12, 3, 22.4), { id: 'reek' });                // the fault itself: whoever stands still goes under
+for (const [x, z] of [[32, -115.4], [28, -121], [31.5, -124]]) foe('sullen', x, -5.2, z, { breed: 'sullen' });   // "beneath the water people are who sigh" (7.118): only bubbles, until he stops. Nothing waits for them
 
 // --- 4. The island of the tearing: the first real test -------------------------------------------------------------
 put('mud', 30, 0.8, -152, 24, 18, 4); put('mud', 30, 0.8, -141.3, 13, 4.4, 4);
@@ -107,6 +108,7 @@ put('wood', 68.5, 3.4, -174, 5, 6, 7, true); put('wood', 86.8, 3.8, -169, 2.4, 2
 foe('ua', 68, 3.4, -174, { yaw: -Math.PI / 2, kind: 'archer' });
 for (const [x, z] of [[79, -169], [77, -173], [83.5, -171]]) foe('u', x, DEEP, z, { yaw: Math.PI / 2, dormant: true, many: true });
 for (const [x, z] of [[84.5, -165.5], [70, -168], [72, -175.4], [85.4, -174.6]]) foe('u2', x, DEEP, z, { yaw: Math.PI / 2, dormant: true, breed: 'tearer' });   // then the naked and the angry, out of the mud on every side
+for (const [x, z] of [[75.5, -170.6], [82, -168.6]]) foe('sullen2', x, DEEP, z, { breed: 'sullen' });                      // and under them all, the ones who will not come up
 k.mire(zone(86, -1.7, -172.5, 46, 2.9, 25), { id: 'marsh' });
 go('run', 69, DEEP, -166); go('fight', 78, DEEP, -170.5); go('climb', 69.5, 3.4, -174); go('interact', 68, 3.4, -174); go('run', 76, DEEP, -171); go('climb', 86.8, 3.8, -169);
 // II. The ship that goes down. Her deck is cut into strakes, each sinking its own distance in the same time, so she lists as she settles.
