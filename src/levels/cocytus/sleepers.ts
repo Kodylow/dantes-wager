@@ -35,7 +35,6 @@ export function sleepers(k: Ring, foe: Foe): { triggers: Trigger[]; leaps: { zon
   k.part(B, -17, -10.5, 167, 174, -1, 9.2, { m: 'rock' });
   k.part(B, -17, -10.5, 163.9, 167.4, 3.4, 6, { m: 'rock' }); // a shelf that forgives a short leap
   k.part(B, 12.4, 15.4, 137, 140, -1, 2.6, { m: 'masonry', climb: true }); k.part(B, -8.6, -4.6, 137.6, 140.6, -1, 1.1, { m: 'masonry' }); k.part(B, 8, 12, 172, 176, -1, 3.6, { m: 'masonry', climb: true });
-  k.part(B, -4.2, 1.2, 169.4, 174.4, 0, 0.4, { m: 'drift' });
 
   // The winds. Whoever stands beside a mouth, behind a stone or behind him is out of them.
   const span = (x0: number, x1: number, r0: number, r1: number, y0: number, y1: number) => { const q = p((x0 + x1) / 2, (r0 + r1) / 2); return zone(q.x, (y0 + y1) / 2, q.z, r1 - r0, y1 - y0 + 0.4, x1 - x0); }; // his frame lies all but square to the world's
@@ -50,14 +49,15 @@ export function sleepers(k: Ring, foe: Foe): { triggers: Trigger[]; leaps: { zon
   go('run', 11, 134.6); go('run', 17, 141.6, 0, 1); go('run', 22.4, 152.4); go('climb', 18.4, 152.5, 6); go('run', 12, 152.5, 3.6); go('run', 7, 152.5, 4.6);  // up his leg
   k.ride(k.movers.find(m => m.id === 'belly')!, 1, 3.4); k.ride(k.movers.find(m => m.id === 'breast')!, 1, 5.4);
   go('run', -13.6, 169, 9.2); go('interact', -12, 172.6, 9.2);
-  const snow = p(-1.5, 171.9, 0.4); k.go('leap', snow.x, snow.y, snow.z); go('fight', 3, 170); go('interact', 2.4, 173.6);        // behind him
+  const snow = p(-1.5, 171.9); k.go('leap', snow.x, snow.y, snow.z); go('fight', 3, 170); go('interact', 2.4, 173.6);        // behind him
   go('run', -4, 166.4); go('run', -20, 165.4); go('run', -31, 157); go('run', -30, 134); go('run', -29.5, 121.5);
   return {
     leaps: [{ zone: box(-13.6, 170.8, 9.2, 6), to: snow }],
     triggers: [
       { id: 'hollow', zone: box(19, 125, 0, 12), actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Open the three clefts. The way on is under ice' }, { do: 'hint', text: 'Three winds made this ice. Let them through and it will break.' }] },
       // Nobody works at a wall with a blade at his back: the one who keeps the second goes first.
-      ...CLEFTS.map((c, i): Trigger => ({ id: `cleft${i + 1}`, ...(i === 1 ? { cleared: 'watch' } : {}), zone: box(c.stand[0], c.stand[1], i === 2 ? 9.2 : 0, 4), interact: 'Break the ice from the cleft', actions: [{ do: 'switch', id: c.id, on: true }, { do: 'switch', id: ice[i], on: false }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'hint', text: 'It takes a sheet of the ice with it. Now it blows here: keep behind stone.' }] })),
+      ...CLEFTS.map((c, i): Trigger => ({ id: `cleft${i + 1}`, ...(i === 1 ? { cleared: 'watch' } : {}), zone: box(c.stand[0], c.stand[1], i === 2 ? 9.2 : 0, 1.6), interact: 'Break the ice from the cleft', actions: [{ do: 'switch', id: c.id, on: true }, { do: 'switch', id: ice[i], on: false }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'hint', text: 'It takes a sheet of the ice with it. Now it blows here: keep behind stone.' }] })),
+      { id: 'thawed', after: CLEFTS.map((_, i) => `cleft${i + 1}`), actions: [{ do: 'objective', text: 'The ice is off the road. Go on past his feet' }, { do: 'hint', text: 'Three winds, and the last sheet is gone. The road is open.' }] },
       { id: 'keeper', zone: box(1, 171, 0, 11), actions: [{ do: 'spawn', group: 'watch' }] },
       { id: 'heel', zone: box(18.4, 152.5, 6, 5), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'He breathes. Let him lift you.' }] },
     ],

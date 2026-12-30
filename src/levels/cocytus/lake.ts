@@ -18,7 +18,7 @@ export function lane(k: Ring): Trigger[] {
   k.mover(s, [at(0, 0, 0), at(q.x - p.x, 0, q.z - p.z)], { id: 'roll', speed: 7, pause: 1.1, hit: { damage: 22, knock: 6 } });
   const go = (x: number, rr: number, e?: number) => { const g = local(a, x, rr); k.go('run', g.x, L, g.z, e); /* the block may sweep him on into the next niche: then he goes round the wall and not at it */ k.route.at(-1)!.past = true; };
   go(15.6, 105.3); for (const x of [8.9, 1.1, -6.7]) { go(x, 105.3, 1.2); go(x, 108.8, 1.1); } go(-15.4, 105.3, 1.2); go(-18, 104);
-  return [{ id: 'lane', zone: near(131, 105, L, 9), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'You cannot outrun it. Follow it, and step aside.' }] }];
+  return [{ id: 'lane', zone: near(131, 105, L, 9), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Cross the ice toward the middle' }, { do: 'hint', text: 'You cannot outrun it. Follow it, and step aside.' }] }];
 }
 
 /** Antenora without the sword. Down on the lake the arm dies in seconds; up on the blocks it comes back. So: warm, drop, strike, climb. */
@@ -60,16 +60,18 @@ export function bridges(k: Ring): Trigger[] {
 /** Under the hanging ice. They come up out of the floor, more than one sword wants; but every step he takes brings the roof down where he is going, and it does not care who stands there. While he fights the cold gets no further with him. */
 export function fangs(k: Ring, foe: Foe): { triggers: Trigger[]; strikes: Strikes[] } {
   const { gate, mid } = FANGS, p = polar(mid.a, mid.r, L); k.spoke(gate, 51, 62.4); k.spoke(gate, 68.6, 80); pane(k, 'gate0', gate, 65.5, 1.4, 6.6, 12); k.solids.find(q => q.id === 'gate0')!.hidden = true; // drawn as a curtain of icicles in props/cocytus/fangs.ts
-  k.arc(334, 72.5, L + 4.6, 4, 4, { m: 'ice', climb: true, h: 5.6 });
+  k.arc(334, 73, L + 13, 4.4, 4.4, { m: 'ice', h: 14 }); // a column up into the roof: cover, and nowhere to stand out of their reach
   // They come up all round him, more each time.
   const rise = (id: string, group: string, n: number) => { for (let i = 0; i < n; i++) { const a = 315.5 + (i * 7.7) % 23, r = 58.5 + (i * 5.3) % 14.5; foe(`${id}${i}`, 'umbra', polar(a, r, L), yawAt(a) + 1.57, group, { dormant: true, rank: 'common' }); } };
-  rise('hang-a', 'fangs', 12); rise('hang-b', 'fangs2', 16); rise('hang-c', 'fangs3', 20);
+  rise('hang-a', 'fangs', 14); rise('hang-b', 'fangs2', 18); rise('hang-c', 'fangs3', 22);
+  // And with the many, one each time who can fight.
+  foe('hung1', 'umbra', polar(337, 63, L), yawAt(337) + 1.57, 'fangs2', { dormant: true }); foe('hung2', 'umbra', polar(338, 68, L), yawAt(338) + 1.57, 'fangs3', { dormant: true });
   k.to('run', 314, 65.5, L); k.to('fight', 324, 65.5, L); { const w = polar(326, 65.5, L); k.wait(w.x, w.y, w.z, 'fanged', 6); } k.to('run', 334, 65.5, L); k.to('run', 340, 65.5, L); k.to('run', 347, 65.5, L);
-  const over = zone(p.x, L + 2, p.z, 42, 6, 38);
+  const over = zone(p.x, L + 5, p.z, 42, 14, 44);
   return {
-    strikes: [{ id: 'fangs', what: 'weight', every: 1.5, warn: 1.1, radius: 3.4, damage: 7, all: true, zone: over }, { id: 'fangs-stray', what: 'weight', every: 2.6, warn: 1.1, radius: 3, damage: 7, all: true, hunts: true, zone: over }],
+    strikes: [{ id: 'fangs', what: 'weight', every: 2.4, warn: 1.1, radius: 3, damage: 11, all: true, zone: over }, { id: 'fangs-stray', what: 'weight', every: 5.5, warn: 1.1, radius: 2.8, damage: 11, all: true, hunts: true, zone: over }],
     triggers: [
-      { id: 'hanging', zone: near(317, 65.5, L, 12), after: 'chamber', actions: [{ do: 'cutscene', id: 'cocytus-fangs' }] },
+      { id: 'hanging', zone: near(320.5, 65.5, L, 14), after: 'chamber', actions: [{ do: 'cutscene', id: 'cocytus-fangs' }] },
       { id: 'fangs', after: 'cocytus-fangs', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'fangs' }, { do: 'switch', id: 'antenora', on: false }, { do: 'strikes', id: 'fangs', on: true }, { do: 'strikes', id: 'fangs-stray', on: true }, { do: 'objective', text: 'Bring the ice down on them' }, { do: 'hint', text: 'It falls where you are going. Lead them under it.' }] },
       { id: 'fangs2', cleared: 'fangs', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'fangs2' }] },
       { id: 'fangs3', cleared: 'fangs2', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'fangs3' }] },

@@ -17,7 +17,7 @@ export class Rams {
   reset() { this.pairs = null; }
   get all(): Pair[] {
     if (this.pairs) return this.pairs; const out: Pair[] = [], of = new Map<string, Enemy>();
-    for (const e of this.s.enemies) if (ram(e)) { const k = `${e.spawn.group} ${e.spawn.pair ?? ''}`, a = of.get(k); if (!a) { of.set(k, e); continue; } of.delete(k); const yaw = a.spawn.yaw, f = fwd(yaw); out.push({ id: a.id, a, b: e, c: { x: a.spawn.p.x + f.x * BREED.ram.half, y: a.spawn.p.y, z: a.spawn.p.z + f.z * BREED.ram.half }, yaw, bound: true, mode: 'turn', t: 0, wait: 1.4, rows: 0, cracks: 0, melt: 0, struck: false, lead: 0, far: 0, way: 1, spite: 2, hate: false, hit: false }); }
+    for (const e of this.s.enemies) if (ram(e)) { const k = `${e.spawn.group} ${e.spawn.pair ?? ''}`, a = of.get(k); if (!a) { of.set(k, e); continue; } of.delete(k); const yaw = a.spawn.yaw, f = fwd(yaw); out.push({ id: a.id, a, b: e, c: { x: a.spawn.p.x + f.x * BREED.ram.half, y: a.spawn.p.y, z: a.spawn.p.z + f.z * BREED.ram.half }, yaw, bound: a.state !== 'dead' && e.state !== 'dead', mode: 'turn', t: 0, wait: 1.4, rows: 0, cracks: 0, melt: 0, struck: false, lead: 0, far: 0, way: 1, spite: 2, hate: false, hit: false }); }
     return this.pairs = out;
   }
   of(e: Enemy) { return ram(e) ? this.all.find(p => p.a === e || p.b === e) ?? null : null; }
