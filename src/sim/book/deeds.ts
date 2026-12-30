@@ -65,9 +65,9 @@ export const DEEDS: Record<string, readonly Deed[]> = Object.fromEntries(Object.
     { id: 'p1', hand: 'poet', by: 'end', of: 1, says: 'Go down to the end of it' },
     { id: 'p2', hand: 'poet', by: 'scene', of: m.road.length, ids: m.road, says: 'Meet everyone on the road' },
     { id: 'p3', hand: 'poet', by: 'scene', of: m.hidden.length, ids: m.hidden, says: 'Find those who are off the road' },
-    { id: 't1', hand: 'teacher', by: 'heard', of: m.road.length, ids: m.road, says: 'Hear them all out, and pass over nothing' },
+    { id: 't1', hand: 'teacher', by: 'heard', of: m.road.length, ids: m.road, says: 'Be there for every scene on the road' },
     { id: 't2', hand: 'teacher', by: 'learn', of: CANTOS[level]!.length, ids: CANTOS[level]!.map(String), says: CANTOS[level]!.length > 1 ? 'Answer what each canto asks' : 'Answer what the canto asks' },
-    fights ? { id: 't3', hand: 'teacher', by: 'spare', of: 3, says: SAYS.spare!(3) } : { id: 't3', hand: 'teacher', by: 'heard', of: m.hidden.length, ids: m.hidden, says: 'Hear those off the road to the end' },
+    fights ? { id: 't3', hand: 'teacher', by: 'spare', of: 3, says: SAYS.spare!(3) } : { id: 't3', hand: 'teacher', by: 'heard', of: m.hidden.length, ids: m.hidden, says: 'Be there for every scene off the road' },
   ];
   return [level, rows];
 }));
