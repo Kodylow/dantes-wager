@@ -82,15 +82,17 @@ export class Director {
     if (this.s?.id !== s.id) this.begin(s, this.sim.tick > 3 && !skip);
     if (skip === 'scene' && this.phase !== 'ask') return this.pass(s);
     const real = dt; this.rate = this.force.rate(dt); dt *= this.rate; const c = this.phase; this.clock += dt; if (c === 'ask' || c === 'end') this.push += dt;
-    if (c === 'close') { this.open = Math.max(0, this.open - dt / T.close); if (this.open <= 0 || skip) this.cut(0); }
-    else if (c === 'dip') { this.open = Math.max(0, this.open - dt / T.dip); if (this.open <= 0 || skip) this.cut(this.i + 1); }
+    if (c === 'close') { this.open = Math.max(0, this.open - dt / T.close); if (this.open <= 0 || skip) this.cut(skip ? this.line(0) : 0); }
+    else if (c === 'dip') { this.open = Math.max(0, this.open - dt / T.dip); if (this.open <= 0 || skip) this.cut(skip ? this.line(this.i + 1) : this.i + 1); }
     else if (c === 'end') { this.open = Math.max(0, this.open - dt / T.close); if (this.open <= 0 || skip) return this.leave(false); }
     else {
       this.open = Math.min(1, this.open + dt / T.open); if (c === 'roll') { const was = this.t / this.dur; this.t += dt; this.strike(was, this.t / this.dur); }
-      if (c === 'roll' && (this.t >= this.dur || skip)) { const to = skip ? s.shots.findIndex((x, j) => j > this.i && x.line) : this.i + 1, n = s.shots[to]; if (!n) { if (skip) this.t = this.dur; this.last(); if (!this.s) return; } else if (n.film?.cut === 'dip' && !skip) this.phase = 'dip'; else this.cut(to); }
+      if (c === 'roll' && (this.t >= this.dur || skip)) { const to = skip ? s.shots.findIndex((x, j) => j > this.i && x.line && !x.on) : this.i + 1, n = s.shots[to]; if (!n) { if (skip) this.t = this.dur; this.last(); if (!this.s) return; } else if (n.film?.cut === 'dip' && !skip) this.phase = 'dip'; else this.cut(to); }
     }
     this.crew.veil(ease(this.open) * this.lit); this.rubble.update(dt); this.shaft.update(dt, this.rail.cam.position); if (this.rolling) this.picture(dt, real);
   }
+  /** The first shot from `i` on that begins a line, or `i` when no more is said. */
+  private line(i: number) { const s = this.s!.shots, k = s.findIndex((x, j) => j >= i && x.line && !x.on); return k < 0 ? i : k; }
   /** The rest of the scene is not wanted. */
   private pass(s: Scene) { if (!s.choice || this.phase === 'end') return this.leave(false); this.cut(s.shots.length - 1); this.t = this.dur; this.last(); }
   /** After the player has answered, or straight away when nothing was asked. */
