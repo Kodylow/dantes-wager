@@ -189,6 +189,19 @@ export const mud = (foot: DataTexture, at: N, tread: (p: N) => N, ripple: (p: N)
   const land: N = T.vec3(gx.negate().add(fine.x), 1, gz.negate().add(fine.y)), water: N = T.vec3(rings.x.mul(0.35).sub(swell.x), 1, rings.y.mul(0.35).sub(swell.y)), slope: N = T.mix(land, water, pool).add(T.vec3(lie.lean.x, 0, lie.lean.y).mul(lie.cover));
   m.normalNode = toView(slope); m.roughnessNode = T.mix(T.mix(T.mix(n1s.z, 0.26, damp.mul(0.85)), 0.13, pool.mul(scum.mul(0.5).oneMinus())), 0.42, lie.cover); m.envMapIntensity = 1.35; return m;
 };
+/** The field where the shades lie: the hall's mud, wider and flatter, with rain standing in it and sleet on what is dry. `y`: how high it lies. */
+export const slough = (y: number) => once('slough', () => {
+  const m = new MeshStandardNodeMaterial(), C = shot('gluttony/mud-c', true), B = shot('gluttony/mud-n', false), size = 4.6, turn = (p: N): N => T.vec2(p.x.mul(0.819).sub(p.y.mul(0.574)), p.x.mul(0.574).add(p.y.mul(0.819))), LEVEL = 0.03;
+  const body = (p: N): N => mx_noise_float(p.mul(0.13)).mul(0.1).add(mx_noise_float(p.mul(0.45)).mul(0.07)).add(T.texture(C, p.div(size)).a.mul(0.6).add(T.texture(C, turn(p).div(size * 2.3)).a.mul(0.55)).sub(0.58).mul(0.17)).add(0.03);
+  m.positionNode = T.Fn(() => { const g: N = T.positionGeometry; return T.vec3(g.x, T.float(y).add(body(g.xz).max(LEVEL)), g.z); })();
+  const p: N = positionWorld.xz, far: N = positionWorld.distance(T.cameraPosition), h: N = body(p).toVar(), e: N = T.max(0.05, far.mul(0.005)).toVar(), gx: N = body(p.add(T.vec2(e, 0))).sub(h).div(e), gz: N = body(p.add(T.vec2(0, e))).sub(h).div(e), a: N = T.texture(B, p.div(size)), b: N = T.texture(B, turn(p).div(1.7)), fine: N = a.xy.mul(2).sub(1).mul(0.9).add(b.xy.mul(2).sub(1).mul(0.5).mul(T.smoothstep(34, 5, far)));
+  const pool: N = T.smoothstep(0.012, -0.012, h.sub(LEVEL)).toVar(), damp: N = T.smoothstep(0.14, 0.01, h), scum: N = T.smoothstep(0.1, 0.4, mx_noise_float(T.vec3(p.mul(0.9), time.mul(0.03))).add(mx_noise_float(p.mul(4.5)).mul(0.4))).mul(pool);
+  const lie = hailed(T.smoothstep(0.2, 0.8, mx_noise_float(p.mul(0.27).add(3)).mul(0.6).add(mx_noise_float(p.mul(1.6)).mul(0.25)).add(h.mul(1.6))).mul(pool.oneMinus()));
+  const dirt: N = T.texture(C, p.div(size)).rgb.mul(0.62).add(T.texture(C, turn(p).div(size * 2.3)).rgb.mul(0.38)).mul(T.mix(T.vec3(0.95, 0.92, 0.82), T.vec3(0.4, 0.37, 0.3), damp)).mul(mx_noise_float(p.mul(0.09)).mul(0.35).add(0.95)), q = p.mul(3.4), sway: N = T.vec2(mx_noise_float(T.vec3(q, time.mul(1.6))), mx_noise_float(T.vec3(q.add(9), time.mul(1.6)))).mul(0.07).mul(T.smoothstep(40, 6, far));
+  m.colorNode = T.mix(T.mix(T.mix(dirt, T.vec3(0.012, 0.013, 0.01), pool.mul(0.85)), T.vec3(0.075, 0.072, 0.045), scum.mul(0.6)), lie.colour, lie.cover);
+  m.normalNode = toView(T.mix(T.vec3(gx.negate().add(fine.x), 1, gz.negate().add(fine.y)), T.vec3(sway.x, 1, sway.y), pool).add(T.vec3(lie.lean.x, 0, lie.lean.y).mul(lie.cover)));
+  m.roughnessNode = T.mix(T.mix(T.mix(a.z, 0.3, damp.mul(0.8)), 0.13, pool.mul(scum.mul(0.5).oneMinus())), 0.42, lie.cover); m.envMapIntensity = 1.35; return m;
+});
 /** The cellar's floor: a season of spilt wine over the same mud, gone to vinegar. */
 export const wine = () => once('wine', () => {
   const m = new MeshStandardNodeMaterial(), p: N = positionWorld.xz, C = shot('gluttony/mud-c', true), a: N = T.texture(C, p.div(3.4)), b: N = T.texture(shot('gluttony/mud-n', false), p.div(3.4)), h: N = a.a.mul(0.5).add(mx_noise_float(p.mul(0.55)).mul(0.45)), pool: N = T.smoothstep(0.27, 0.2, h), sway: N = T.vec2(mx_noise_float(T.vec3(p.mul(2.2), time.mul(0.5))), mx_noise_float(T.vec3(p.mul(2.2).add(9), time.mul(0.5)))).mul(0.05);
