@@ -150,7 +150,7 @@ const scanned = (name: string, tint: [number, number, number], o: { leaf?: boole
 export const KEY = uniform(new Vector3(0, 0.5, -0.8).normalize()), LIT = uniform(new Vector3(1, 1, 1));
 const crown = (() => {
   const m = new MeshLambertNodeMaterial({ side: DoubleSide }), p = pic('crown'), t = p.c.sample(uv()), grey = luminance(t.rgb), slow = mx_noise_float(pw.mul(0.12)); m.colorNode = mix(t.rgb, vec3(grey), 0.55).mul(mix(vec3(0.15, 0.085, 0.045), vec3(0.075, 0.06, 0.04), slow.mul(0.5).add(0.5))).mul(vc.r);
-  /* Edge on, a flat spray is a bright line in the air: it goes before it gets there. */ m.opacityNode = t.a.mul(smoothstep(2.2, 4.5, pw.sub(cameraPosition).length())).mul(smoothstep(0.06, 0.2, TSL.abs(dot(normalize(TSL.cross(TSL.dFdx(pw), TSL.dFdy(pw))), normalize(pw.sub(cameraPosition)))))); m.alphaTest = 0.6; m.emissiveNode = m.colorNode!.mul(LIT).mul(pow(max(dot(normalize(pw.sub(cameraPosition)), KEY), 0), 4).mul(5).add(0.3)) as never; return m;
+  /* Edge on, a flat spray is a bright line in the air: it goes before it gets there. */ m.opacityNode = t.a.mul(smoothstep(2.2, 4.5, pw.sub(cameraPosition).length())).mul(smoothstep(0.12, 0.42, T.abs(dot(normalize(T.cross(T.dFdx(pw), T.dFdy(pw))), normalize(pw.sub(cameraPosition)))))); m.alphaTest = 0.6; m.emissiveNode = m.colorNode!.mul(LIT).mul(pow(max(dot(normalize(pw.sub(cameraPosition)), KEY), 0), 4).mul(5).add(0.3)) as never; return m;
 })();
 /** Whole bare trees as pictures, for those nobody comes near. They turn to the eye. */
 const card = (name: string, foot: number) => {
