@@ -1,4 +1,4 @@
-"""python3 strokes.py <folder of performances> : every single stroke in every clip, from the moment the steel is wound to the moment it has run out, with what a judge of swordsmanship would ask of it. `strokes()` is used by chain.py."""
+"""python3 gauge.py <folder of performances> : every single stroke in every clip, from the moment the steel is wound to the moment it has run out, with what a judge of swordsmanship would ask of it. `strokes()` is used by chain.py."""
 import sys, os, glob, numpy as np, mujoco; H = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [H]
 from figure import mjcf; from scipy.ndimage import gaussian_filter1d as soft; from scipy.signal import find_peaks
 M = mujoco.MjModel.from_xml_string(mjcf()); D = mujoco.MjData(M); QA = {M.joint(i).name: M.jnt_qposadr[i] for i in range(M.njnt)}; B = {M.body(i).name: i for i in range(M.nbody)}
