@@ -27,7 +27,7 @@ function wild(seed: number, secs: number, t: Tally, spear = false) {
   const r = chance(seed), k = new Kit(); k.slab(0, 0, 0, 60, 60, 2); for (let i = 0; i < 6; i++) k.enemy('e' + i, 'umbra', (i % 3 - 1) * 3, 0, -5 - 2 * (i >> 1), 'g'); const s = new Sim(level(k, { id: 'a', title: '', canto: '', mood: ASHEN, spawn: at(0, 0, 0), yaw: 0, killY: -20, triggers: [], ...(spear ? { gifts: { weapons: ['blade', 'spear'], forms: { blade: 3, spear: 3 } } } : {}) }), seed), d = make(); if (spear) s.player.weapon = 'spear'; let mx = 0, mz = 0, wait = 0, hold = 0;
   for (let n = 0; n < 60 * secs; n++) {
     if (n % 25 === 0) { const a = r() * Math.PI * 2, go = r() < 0.3 ? 0 : r() < 0.5 ? 0.45 : 1; mx = Math.cos(a) * go; mz = Math.sin(a) * go; } const i: Input = { ...NO_INPUT, mx, mz };
-    if (hold-- > 0) i.parry = true; else if (r() < 0.004) hold = 90; else if (--wait < 0) { wait = 6 + r() * 30; const b = r(); i[b < 0.4 ? 'attack' : b < 0.5 ? 'heavy' : b < 0.65 ? 'parry' : b < 0.8 ? 'dodge' : b < 0.9 ? 'jump' : 'lock'] = true; }
+    if (hold-- > 0) { i.parry = true; /* from behind the guard he throws it, and calls it home */ if (spear && hold % 40 > 36) i.attack = true; } else if (r() < 0.004) hold = 90; else if (--wait < 0) { wait = 6 + r() * 30; const b = r(); i[b < 0.4 ? 'attack' : b < 0.5 ? 'heavy' : b < 0.65 ? 'parry' : b < 0.8 ? 'dodge' : b < 0.9 ? 'jump' : 'lock'] = true; }
     s.player.hp = Math.max(60, s.player.hp); s.step(i); HERO.spear = s.warrior.armed === 'spear' && !s.player.fin; look(t, s, d.draw(s));
   } HERO.spear = false;
 }

@@ -31,7 +31,7 @@ export const ARMS = {
   /** The whole weight behind the point. This is the blow that wounds, and the blow that heals. */
   pelian: { dur: 1.15, hits: [hit(0.46, 0.56, 'thrust', 36, 40, 'stagger', 1.8, 11, 4.2, 0.3)], go: { from: 0.28, to: 0.5, m: 1.8 }, warp: 2.4, keep: 1.6, light: 0.78, heavy: 0.8, guard: 0.68, wound: 28 },
   /** Thrust, heavy: once round with the whole length of it, for those who have come in past the point. */
-  haft: { dur: 0.86, hits: [hit(0.24, 0.34, 'round', 12, 36, 'stagger', 2.4, 7, 2.4, 1.7)], go: { from: 0.1, to: 0.26, m: 0.2 }, warp: 0.6, keep: 0.85, light: 0.54, heavy: 0.5, guard: 0.44, then: { light: 'pierce1', heavy: 'pelian' } },
+  haft: { dur: 0.86, hits: [hit(0.24, 0.34, 'round', 12, 36, 'stagger', 2.4, 7, 2.9, Math.PI)], go: { from: 0.1, to: 0.26, m: 0.2 }, warp: 0.6, keep: 0.85, light: 0.54, heavy: 0.5, guard: 0.44, then: { light: 'pierce1', heavy: 'pelian' } },
   /** Thrown, along the line that meets the most of them. */
   hurl: { dur: 0.8, hits: [hit(0.28, 0.31, 'thrust', 0, 0, 'flinch', 0, 0, -1, 0)], go: { from: 0.1, to: 0.3, m: 0.5 }, warp: 0, light: 0.46, heavy: 0.46, guard: 0.4, lets: true, wound: 28 },
   /** Called home: an open hand. What it wounded on the way out it can heal on the way back. */
