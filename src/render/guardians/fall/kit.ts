@@ -1,0 +1,31 @@
+/** What the whole fall with Geryon is drawn with: one air for all of it, his painted hide as a cloth without an end, and the small tools of the others. Metres, in the frame that falls with Dante (sim/guardians/fall/plan.ts). */
+import { BufferAttribute, BufferGeometry, Mesh, MeshStandardNodeMaterial, NoColorSpace, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector3, type Material, type Texture } from 'three/webgpu';
+import { cl, dice, fog, mixn, ramp, relief, sides, sm, spin, tri, tsl, V, type N } from '../emperor/body-kit.ts';
+export { cl, dice, fog, mixn, ramp, relief, sides, sm, spin, tri, tsl, V, type N };
+const { abs, cameraPosition, clamp, dot, exp, float, length, max, mix, normalize, output, positionWorld, smoothstep, texture, uniform, vec2, vec3, vec4 } = tsl;
+
+/** Told to everything each frame. */
+export const U = { time: uniform(0), /** Metres fallen, turned back to nought every `TURNS` metres. */ depth: uniform(0), /** 0 rock, 1 it is he. */ wake: uniform(0), /** 0 to 1: how near the fires are. */ heat: uniform(0), fast: uniform(0) };
+/** After so many metres the shaft is the same again. */ export const TURN = 40, TURNS = 240, ROUND = 7;
+const pics = new Map<string, Texture>();
+export const pic = (path: string, colour = false): Texture => { let t = pics.get(path); if (!t) { t = new TextureLoader().load(`assets/${path}.webp`); t.colorSpace = colour ? SRGBColorSpace : NoColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; pics.set(path, t); } return t; };
+/** His back, unrolled: colour; and slope with height in blue. */
+export const hideC = () => pic('body/geryon/hide-c', true), hideN = () => pic('body/geryon/hide-n');
+/** Slope of the hide at a place, by how many metres one square of it is laid over and how high its shields stand. */
+export const slope = (t: N, wide: number, high: number): N => t.rg.sub(0.5).mul(-2 * high * 1024 / 18 / wide);
+
+/** The air: night above, and below the breath of the ten ditches. */
+export const airAt = (d: N): N => { const down = smoothstep(0.35, -0.98, d.y), up = smoothstep(0.1, 1, d.y); return mix(mix(vec3(0.026, 0.03, 0.045), vec3(0.03, 0.045, 0.085), up), mix(vec3(0.085, 0.032, 0.02), vec3(0.62, 0.17, 0.035), U.heat), down.pow(mix(float(2.4), float(1.5), U.heat))); };
+export const THICK = uniform(0.0088);
+export const inAir = (c: N, keep = 1): N => { const v = positionWorld.sub(cameraPosition), l = length(v), k = exp(l.mul(THICK).mul(keep).pow(2).negate()); return mix(airAt(v.div(l)), c, k); };
+export const calm = <M extends MeshStandardNodeMaterial>(m: M, keep = 1): M => { m.fog = false; m.outputNode = vec4(inAir(output.rgb.clamp(0, 4), keep), output.a); return m; };
+export const mesh = (g: BufferGeometry, m: Material, name: string, shadow = false, take = false) => { const o = new Mesh(g, m); o.name = `fall-${name}`; o.castShadow = shadow; o.receiveShadow = take; o.frustumCulled = false; return o; };
+/** The fires under them light whatever looks down, and the cold day above whatever looks up: painted on, for these are too large for lamps. */
+export const lit = (n: N): N => vec3(1, 0.34, 0.09).mul(n.y.negate().mul(0.55).add(0.45).max(0).pow(2)).mul(U.heat.mul(1.5).add(0.22)).add(vec3(0.4, 0.55, 0.85).mul(n.y.mul(0.5).add(0.5).max(0).pow(2)).mul(0.16));
+/** An edge of light round what stands against the dark. */
+export const rim = (n: N, k = 3): N => dot(normalize(n), normalize(cameraPosition.sub(positionWorld))).abs().oneMinus().pow(k);
+export const grid = (nx: number, ny: number, at: (u: number, v: number) => [number, number, number], shut = false): BufferGeometry => {
+  const p = new Float32Array((nx + 1) * (ny + 1) * 3), q = new Float32Array((nx + 1) * (ny + 1) * 2), I = new Uint32Array(nx * ny * 6); let k = 0, n = 0; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const a = at(i / nx, j / ny); p.set(a, k * 3); q[k * 2] = i / nx; q[k * 2 + 1] = j / ny; k++; }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; I.set([a, c, b, b, c, d], n); n += 6; } const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(p, 3)); g.setAttribute('uv', new BufferAttribute(q, 2)); g.setAttribute('normal', new BufferAttribute(new Float32Array(p.length), 3)); g.setIndex(new BufferAttribute(I, 1)); void shut; return g;
+};
+export { abs, clamp, dot, float, max, mix, vec2, vec3, texture, Vector3 };

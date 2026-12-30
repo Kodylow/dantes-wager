@@ -5,6 +5,7 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Level } from '../../sim/types.ts';
 import { fetchPlace } from '../arena/place.ts';
 import { fetchKing } from '../guardians/nimrod/body-rig.ts';
+import { fetchFall } from '../guardians/fall/load.ts';
 import { fetchPieces } from '../props/pieces.ts';
 import { loadScans } from '../skins/scans.ts';
 import { loadMud } from '../elements/mud.ts';
@@ -76,7 +77,7 @@ const load = async (p: string) => { const g = await loader.loadAsync(at(p)); g.s
 /** Runs behind the loading screen, so that whatever builds a level can ask for what it needs without waiting. Safe to call again: it only waits.
  *  Resolves even when a file is missing and says so in the console: ask `ready` before you rely on a body, and leave the code-made one standing. */
 export async function prepare(level?: Level, progress: (share: number) => void = () => {}): Promise<void> {
-  const jobs = [(k: (share: number) => void) => bodies(level, k), loadScans, loadMud, (k: (share: number) => void) => fetchPieces(level?.id, k), ...(level?.place === 'arena' ? [fetchPlace] : []), ...(level?.guardians?.some(g => g.kind === 'nimrod') ? [fetchKing] : [])], done = jobs.map(() => 0);
+  const jobs = [(k: (share: number) => void) => bodies(level, k), loadScans, loadMud, (k: (share: number) => void) => fetchPieces(level?.id, k), ...(level?.place === 'arena' ? [fetchPlace] : []), ...(level?.guardians?.some(g => g.kind === 'nimrod') ? [fetchKing] : []), ...(level?.guardians?.some(g => g.kind === 'geryon-fall') ? [fetchFall] : [])], done = jobs.map(() => 0);
   await Promise.all(jobs.map((job, i) => job(k => { done[i] = k; progress(done.reduce((a, b) => a + b) / jobs.length); }))); progress(1);
 }
 /** How Dante gets about: one book of movement, opened once for his height. */
@@ -111,4 +112,4 @@ export function makeRig(id: BodyId | CreatureId): Rig {
     update: (dt, wind, floor) => { flesh.update(); springs.update(dt, wind, floor); }, reset: () => springs.reset(),
   };
 }
-CAST['arena-asterion'] = ['minotaur-grown', 'minotaur-cow', 'minotaur-horn', 'shade-far'];
+CAST['arena-geryon'] = ['virgil']; CAST['arena-asterion'] = ['minotaur-grown', 'minotaur-cow', 'minotaur-horn', 'shade-far'];

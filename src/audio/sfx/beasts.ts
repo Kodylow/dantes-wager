@@ -50,6 +50,7 @@ export const BEASTS: Record<string, Recipe> = {
 interface Beat { n: string; db?: number; rate?: number; wet?: number; near?: true; stun?: number; also?: Beat }
 const B = (n: string, x: Omit<Beat, 'n'> = {}): Beat => ({ n, ...x });
 const TABLE: Record<GuardianKind, Record<string, Beat>> = {
+  /* geryon-fall.ts has a voice of its own. */ 'geryon-fall': {},
   cerberus: {
     rise: B('g_growl', { db: 6, rate: 0.7 }), roar: B('g_howl', { wet: 1.6, stun: 0.6 }), step: B('g_step'), snuffle: B('g_snuffle'), lead: B('g_growl'), rear: B('g_ready', { rate: 0.8 }), lock: B('g_snarl', { db: -3 }), bite: B('g_bite'), stone: B('g_bite', { also: B('g_shatter', { db: -9, rate: 1.3 }) }), caught: B('g_bite', { db: 4, stun: 0.3 }), wrench: B('g_snarl', { rate: 0.85 }),
     take: B('g_earth', { near: true }), spill: B('g_earth', { near: true, db: 3 }), cast: B('swing_2', { near: true }), throw: B('swing_2', { near: true }), thud: B('g_earth', { db: 6, rate: 0.7 }), steel: B('clang'), gulp: B('g_gulp'), fed: B('g_gulp', { db: 3, also: B('g_whine', { rate: 0.7 }) }), rage: B('g_roar', { wet: 1.5 }), quiet: B('g_whine', { rate: 0.55, db: -3 }),

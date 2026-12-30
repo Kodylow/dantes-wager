@@ -42,7 +42,7 @@ export class GeryonFall extends Being<GeryonFallSpec> {
   /** He who came up out of the pit: painted hide and all. And what was in it. */ a = new Snake(v(0, 3, 40.5), v(0, -0.12, -1)); b = new Snake(v(0, -60, 0), v(0, -1, 0)); /** Seconds since the hide came off him; under 0 while it is on. */ bare = -1;
   /** Where his face looks from the way he is going: across and up, -1 to 1; and how much it smiles. */ gaze = v(); smile = 0; /** Paws drawing the air to him, a turn of the clock; and wide open to throw it. */ stroke = 0; paws = 0;
   virgil = v(0, 0, 3); /** The ones that are cut. */ cut = new Set<number>(); /** The cord to cut now, and how bright it is. */ mark = -1; glow = 0; /** Where his steel is in him: joint and place, 0 to 1 sure. */ steel = { k: 0, p: v() };
-  hang: { n: number; t: number; /** Which side is false: his face looks that way. */ lie: 1 | -1; joint: number; from: V3; move: number; noose: number; cuts: number } | null = null;
+  hang: { n: number; t: number; /** Which side is false: his face looks that way. */ lie: 1 | -1; joint: number; /** Metres to his right that the hold is from the ridge of his back. */ x: number; from: V3; move: number; noose: number; cuts: number } | null = null;
   act: Act | null = null; locusts: Locust[] = []; /** A spur of the cliff on the way up. */ spur: { s: number; x: number; z: number; broke: number } | null = null; private made = 0; private due = 2;
   /** What it heard, and where. */ ear: { p: V3; t: number; e: V3; done: boolean; breath: boolean } | null = null; quiet = 0; bared = -1; wounds = 0;
   /** How far awake the rock is, 0 to 1. */ wake = 0; ring: Ring | null = null; pins = 0; private rung = 0; /** The great fork: from the wall at `from`, for `at`. */ stab: { t: number; from: V3; at: V3; hit: boolean; set: boolean } | null = null; /** Where the coils are nailed: depth and way. */ nails: { s: number; e: V3 }[] = [];
@@ -123,10 +123,10 @@ export class GeryonFall extends Being<GeryonFallSpec> {
   override prompt(h: Host) { return this.phase === 'lie' && !this.ride && hdist(this.mine(h.player.p), F.mount) < 4.2 ? 'Mount him' : null; }
 
   // --- under his back, by the hands ----
-  private underHold(j: number, x = 0): V3 { const q = this.a.at(j, x, back(j) + 0.12); return v(q.x, q.y - 2.02, q.z); }
-  private newHang(h: Host, first = false) { const H = this.hang, n = H?.n ?? 0; this.asked++; this.hang = { n, t: 0, lie: h.rand() < 0.5 ? 1 : -1, joint: H?.joint ?? F.seat, from: { ...this.d }, move: first ? 1 : 1, noose: 0, cuts: 0 }; h.cue('look', this.world(this.a.head)); }
+  underHold(j: number, x = 0): V3 { const q = this.a.at(j, x, back(j) + 0.12); return v(q.x, q.y - 2.02, q.z); }
+  private newHang(h: Host, first = false) { const H = this.hang, n = H?.n ?? 0; this.asked++; this.hang = { n, t: 0, lie: h.rand() < 0.5 ? 1 : -1, joint: H?.joint ?? F.seat, x: H?.x ?? 0, from: { ...this.d }, move: first ? 1 : 1, noose: 0, cuts: 0 }; h.cue('look', this.world(this.a.head)); }
   /** The two holds he may take next: his face looks at the one that is a noose, and the sting points at the other. */
-  holds(): { p: V3; lie: boolean; side: 1 | -1 }[] { const H = this.hang; if (!H) return []; return ([1, -1] as const).map(side => ({ side, lie: side === H.lie, p: this.a.at(H.joint - 1.1, side * 1.5, back(H.joint - 1.1) + 0.1) })); }
+  holds(): { p: V3; x: number; lie: boolean; side: 1 | -1 }[] { const H = this.hang; if (!H) return []; return ([1, -1] as const).map(side => ({ side, lie: side === H.lie, x: H.x * 0.3 + side * 1.2, p: this.a.at(H.joint - 1.1, H.x * 0.3 + side * 1.2, back(H.joint - 1.1) + 0.1) })); }
   private hanging(h: Host, inp: Input) {
     const H = this.hang ?? (this.newHang(h, true), this.hang!), G = K.hang, m = this.stick(inp), r = cross(this.a.upAt(H.joint), this.a.way(H.joint)); H.t += DT; this.v += clamp(9 - this.v, -10 * DT, 10 * DT); this.drift(1); this.a.face = v(0.12 * Math.sin(this.pt * 0.9), -1, 0.1 * Math.cos(this.pt * 0.7));
     this.gaze.x += (H.lie * 0.9 - this.gaze.x) * DT * 5; this.smile = 0.6 + 0.4 * Math.sin(this.pt); this.a.sting = add(this.holds().find(o => !o.lie)?.p ?? this.d, v(0, -4.5, 0)); this.a.reach = Math.min(1, H.t * 1.2) * 0.9; this.once(h, 'hang', '{left}{right} + {interact} The next hold. His face lies');
@@ -134,10 +134,10 @@ export class GeryonFall extends Being<GeryonFallSpec> {
     if (H.noose > 0) { h.wear(G.bite * DT); if (h.pressed('attack')) { H.cuts++; h.cue('noose-cut', this.world(this.d)); if (H.cuts >= G.free) { H.noose = 0; this.newHang(h); } } }
     else if (H.move >= 1) {
       if (H.t > G.see && h.pressed('interact') && Math.hypot(m.x, m.z) > 0.35) { const side = dot(m, r) > 0 ? 1 : -1; if (side === H.lie) { H.noose = 1; H.cuts = 0; h.cue('noose', this.world(this.d)); h.hurt(G.noose, null); this.once(h, 'noose', '{attack} {attack} {attack} Cut the cord'); }
-        else { const from = { ...this.d }, j = H.joint - 1.1; H.n++; h.cue('grip', this.world(this.d), H.n); if (H.n >= G.n) { this.thrown(h); return; } this.newHang(h); this.hang!.joint = j; this.hang!.from = from; this.hang!.move = 0; } }
+        else { const from = { ...this.d }, j = H.joint - 1.1, x = H.x * 0.3 + side * 1.2; H.n++; h.cue('grip', this.world(this.d), H.n); if (H.n >= G.n) { this.thrown(h); return; } this.newHang(h); this.hang!.joint = j; this.hang!.x = x; this.hang!.from = from; this.hang!.move = 0; } }
       else if (H.t > G.most) { h.cue('slip', this.world(this.d)); h.hurt(G.slip, null); this.newHang(h); }
     }
-    const q = this.hang; if (q) { const to = this.underHold(q.joint), u = S(q.move); this.d = q.move < 1 ? add(mix(q.from, to, u), v(0, 0.35 * Math.sin(u * Math.PI), 0)) : to; const t = this.a.way(q.joint); this.yaw = Math.atan2(t.x, t.z); }
+    const q = this.hang; if (q) { const to = this.underHold(q.joint, q.x), u = S(q.move); this.d = q.move < 1 ? add(mix(q.from, to, u), v(0, 0.35 * Math.sin(u * Math.PI), 0)) : to; const t = this.a.way(q.joint); this.yaw = Math.atan2(t.x, t.z); }
   }
   /** A slow round of the shaft, riding on nothing. */
   private drift(k: number) { this.circled += DT * 0.42 * k; const a = this.circled, r = 17; this.a.swim += (0.8 - this.a.swim) * DT; this.stroke += DT * 3.4; this.a.tick(v(Math.sin(a) * r, 2.5 + 1.5 * Math.sin(a * 1.7), Math.cos(a) * r), 11); }
