@@ -410,7 +410,14 @@ export class Rail {
     const x = P.x + fx * on + fz * side * off, z = P.z + fz * on - fx * side * off, g = sim.world.ground(x, z, P.y + 1.5, 0.2), y = Math.min(P.y + 1.8, Math.max(P.y - 2.6, g ? g.y : P.y) + (tree ? 1.7 : 0.4));
     return { shot: { eye: { x, y, z }, at: { x: P.x - fx * 1.5, y: P.y + (tree ? 1.9 : 2.5), z: P.z - fz * 1.5 }, fov: tree ? 46 : 62, cut: n.peril.id.length + n.peril.side * 100, glance: true } };
   }
-  private view(sim: Sim) { const q = this.perilous(sim); if (q) return q; const v = sim.level.views?.find(q => inZone(sim.player.p, q.zone) && (!q.after || sim.fired.has(q.after) || sim.seenScenes.has(q.after))); if (!v) return null; this.seen.look = v.at; this.seen.dist = v.dist; this.seen.fov = v.fov; return this.seen; }
+  /** High on a wall, while the player leaves the view alone: from above him and to one side, down past him to what he would fall on. The stick goes on meaning what it meant. */
+  private sheer(sim: Sim, v: { id: string; zone: { c: V3; h: V3 }; dist?: number }): CameraHint | null {
+    const P = sim.player, c = P.climb; if (!c || P.state !== 'climb' || !v.dist || this.opts.reducedMotion || this.idle < 0.6 || P.p.y < v.zone.c.y - v.zone.h.y + 2.4) return null;
+    const side = v.id.charCodeAt(v.id.length - 1) % 2 ? 1 : -1, tx = -c.nz * side, tz = c.nx * side; let out = 4.6, off = 4.2, up = 5.2, eye = { x: 0, y: 0, z: 0 };
+    for (let i = 0; i < 4; i++, out *= 0.85, off *= 0.8, up *= 0.6) { eye = { x: P.p.x + c.nx * out + tx * off, y: P.p.y + up, z: P.p.z + c.nz * out + tz * off }; if (this.probe.gap(eye.x, eye.y, eye.z) > 0.5) break; if (i === 3) return null; }
+    return { shot: { eye, at: { x: P.p.x - tx * 1.4, y: P.p.y - 1.2, z: P.p.z - tz * 1.4 }, fov: 58, cut: 7000 + v.id.charCodeAt(v.id.length - 1), glance: true } };
+  }
+  private view(sim: Sim) { const q = this.perilous(sim); if (q) return q; const v = sim.level.views?.find(q => inZone(sim.player.p, q.zone) && (!q.after || sim.fired.has(q.after) || sim.seenScenes.has(q.after))); if (!v) return null; const down = this.sheer(sim, v); if (down) return down; this.seen.look = v.at; this.seen.dist = v.dist; this.seen.fov = v.fov; return this.seen; }
   private steer(sim: Sim, dt: number, sp: number, pair: Enemy | null, soar: Enemy | null, mark: Enemy | null, fight: number | null, hint: CameraHint | null, p: V3, due = 0) {
     const P = sim.player; let yaw = 0, pitch = 0, wy = 0, wp = 0; const was = this.toward; this.toward = 0;
     if (sp > 1) this.heading = yawOf(P.vel.x, P.vel.z); if (fight === null) this.hand = 1;
