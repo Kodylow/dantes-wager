@@ -56,6 +56,7 @@ const at = (p: V3) => ROAD.reduce((b, s) => { const d = Math.hypot(p.x - s.p.x, 
 /** Lucifer, who cannot be killed. Five times he says "I will" (Isaiah 14:13-14) and heaves himself out of the ice, and each time the wind of his own wings freezes him back in (34.52). */
 export class Emperor extends Being<EmperorSpec> {
   phase: Phase = 'sleep'; pt = 0;
+  /** Up the shaft, to the stars. */ get flying() { return this.phase === 'rise'; }
   /** How far he has heaved himself out of the lake, metres. */ heave = 0;
   /** Which of him looks and where; jaws of the pale, red and black face, 0 shut. */ gaze = v(0, 6, 200); jaw = { pale: 0.1, red: 0.1, black: 0.1 };
   /** Wings, 0 folded to 1 opened wide, and the wind they make. */ spread = 0; wind = 0; beat: 'still' | 'opening' | 'blow' = 'still'; /** The faces that blow now. */ faces: Face[] = ['pale'];

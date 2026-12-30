@@ -96,7 +96,7 @@ export function observe(level: Level, kind: Kind, seed: number, limit = LIMITS.s
       if (sim.enemies.some(e => !Number.isFinite(e.p.x + e.p.y + e.p.z + e.hp))) { fault('enemy state is not a number'); run.why = 'fault'; break; }
       if (P.hp > T.hp + 1e-6) fault('health above the maximum');
       buried = P.state === 'ground' && sim.world.blocked(P.p.x, P.p.y + T.step + 0.1, P.p.z, 0.1, 1) ? buried + DT : 0; if (buried > 1) fault('player is inside a solid');
-      airborne = P.state === 'air' ? airborne + DT : 0; if (airborne > 10) fault('in the air for ten seconds');
+      /* A flight that a guardian steers has its own end, and may last twice as long. */ airborne = P.state === 'air' ? airborne + (sim.guardians.flying ? DT / 2 : DT) : 0; if (airborne > 10) fault('in the air for ten seconds');
     }
   } catch (e) { fault(`crash: ${e instanceof Error ? e.message : e}`); run.why = 'crash'; }
   if ((drill || kind !== 'expert') && /^(stuck|waited|lost)/.test(run.why)) {
