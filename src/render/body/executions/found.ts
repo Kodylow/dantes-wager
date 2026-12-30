@@ -22,5 +22,7 @@ export const found: Cut = {
     { do: 'grip', hand: 'hero.L', on: 'foe.Neck1', at: [0, 0.05, -0.04], axis: [1, 0, 0], fat: 0.06, from: 0.92, to: 2.5, in: 0.14, out: 0.12 },
     { do: 'sword', of: 'hero', frame: 'foe.Spine2', from: 0.42, to: 2.36, in: 0.12, out: 0.14, keys: [[0.42, 0.04, 0.06, 0.2, -0.04, 0.02, -1], [2.2, 0.04, 0.06, 0.16, -0.04, 0.02, -1], [2.34, 0.04, 0.08, 0.16, -0.2, 0.2, -1]] },
     { do: 'grip', hand: 'hero.R', of: 'hero', from: 0.42, to: 2.36, in: 0.12, out: 0.14 },
+    // Down through its waist.
+    { do: 'shift', hand: 'hero.R', by: [0.08, -0.25, 0], from: 3.05, to: 3.35, in: 0.24, out: 0.3 },
   ],
 };
