@@ -6,6 +6,7 @@ import { Sim } from '../sim/sim.ts';
 import { NO_INPUT, type SimEvent } from '../sim/types.ts';
 import { toneOf } from '../ui/chart.ts';
 import { ACTIONS } from '../ui/input.ts';
+import { T } from '../sim/tuning.ts';
 import { Coach, COACH, SKILLS } from './coach.ts';
 import { LOST, Way } from './way.ts';
 
@@ -32,6 +33,7 @@ describe('what he is told', () => {
   it('is how to get on, once he has stood about for long enough, and not every moment after', () => { const { s, way } = played('wood', LEVELS.wood!.route.findIndex(w => w.mode === 'climb')), said = idle(s, way, LOST.hint + 15).filter(t => !SKILLS.some(k => k.say === t)); expect(said).toHaveLength(1); expect(said[0]).toContain('The way is up'); });
   it('names only keys that there are', () => { const tips = ORDER.flatMap(id => { const s = new Sim(LEVELS[id]!, 1), w = new Way(s.level); return s.level.route.map((r, i) => { w.i = i; s.player.p = { x: r.p.x + 5, y: r.p.y, z: r.p.z }; return w.tip(s); }); }); for (const t of [...tips, ...SKILLS.map(k => k.say)]) { expect(t.length).toBeGreaterThan(10); for (const [, a] of t.matchAll(/\{(\w+)\}/g)) expect(ACTIONS as readonly string[]).toContain(a); } });
   it('is nothing when he wants no hints, or something else is being said', () => { const { s, way } = played('wood', 10), c = new Coach(); c.on = false; expect(idle(s, way, 40, c)).toEqual([]); for (let k = 0; k < 600; k++) { way.update(s, DT); expect(new Coach().update(s, way, false, DT)).toBe(''); } });
+  it('is nothing about the way before a guardian who is not yet beaten', () => { const s = new Sim(LEVELS['arena-asterion']!, 1), way = new Way(s.level), c = new Coach(), bot = new Bot(s, undefined, 1); let faced = 0; for (let k = 0; k < 120 / DT; k++) { if (s.cutscene) s.endCutscene(); s.player.hp = T.hp; for (const e of s.step(bot.think())) c.event(e, s); way.update(s, DT); if (!s.guardians.active) continue; faced++; expect(c.update(s, way, true, DT)).toBe(''); } expect(faced * DT).toBeGreaterThan(35); });
   it('is never what he has shown that he can do', () => {
     let kept = 0; const c = new Coach([], () => { kept++; }), s = new Sim(LEVELS.wood!, 1), tell = (e: Partial<SimEvent> & { t: string }) => c.event({ p: s.player.p, ...e } as SimEvent, s); c.mapped(); tell({ t: 'dash' }); c.mapped(); expect([...c.known]).toEqual(['map', 'dash']); expect(kept).toBe(2);
   });
