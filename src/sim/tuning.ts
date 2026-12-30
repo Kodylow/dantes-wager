@@ -19,6 +19,8 @@ export const T = {
   /** A killing blow leaves him at 1, once in a fight, if he had `least` before it; for `safe` seconds nothing else lands. It comes back after `quiet` seconds of peace, at a checkpoint, or after `kills` more dead in a fight that has no end. */
   last: { least: 25, safe: 1.5, quiet: 2, kills: 30 },
   /** After a death: seconds until any press brings him back, until he comes back by himself, and for which no foe can hurt him then. */
+  /** A peril of the flight: for how long before it lands he can answer, how long it is seen after, how much she gains by a hit, and how near that can bring her. */
+  peril: { ask: 0.42, after: 0.9, gain: 5, near: 4 },
   again: { press: 0.6, wait: 1.6, safe: 1.2 },
   leapMin: 1.8, leapMax: 7.4, leapCone: 0.6, leapUp: 1.1, leapDown: 8,
   vaultMax: 1.25, mantleMax: 2.6, wallrunMax: 3.5,
@@ -102,7 +104,7 @@ export const T = {
   /** From body to body. `range`: how far a press reaches for the next. `warp`: further a blow travels to it. `dash`: beyond this the approach is a rush. `free`: seconds after a killing contact when the next press may cut in. */
   flow: { range: 7.5, warp: 2.2, dash: 3.3, rush: 4, free: 0.07, /** Metres a second at most, within the blow's own step. */ top: 13 },
   /** The way to a man further off than the blow's own step, run on his feet before it begins. `v`, `accel`: how fast. `from`: what the first push gives him. `share`: how much of `v` the step inside a blow keeps up. `least`: nearer than this he never runs. `back`: leaning this far away from the man breaks it off. `most`: seconds. */
-  close: { v: 9, /** How fast he still is when the blow begins, and how hard he slows to that. */ into: 8.5, ease: 45, accel: 60, from: 4, share: 0.85, least: 0.7, back: -0.4, turn: 18, /** How hard he slows while he lifts the blade. */ brake: 30, most: 1.1, /** The first stroke of a blow he has run into has his whole weight behind it. */ weight: 1.5 },
+  close: { v: 9, /** How fast he still is when the blow begins, and how hard he slows to that. */ into: 8.5, ease: 45, accel: 60, from: 4, share: 0.85, least: 0.7, back: -0.4, turn: 18, /** How hard he slows while he lifts the blade. */ brake: 30, most: 1.1, /** The first stroke of a blow he has run into has his whole weight behind it. */ weight: 1.6 },
   /** Kills without a pause. `tiers`: kills for each step. `hold`: seconds allowed between them. `bite`: damage by step. `reach`: metres added. `heal`: health for a kill. `wave`: radius of the shock off a strong blow at the third step. */
   streak: { tiers: [5, 12, 25], hold: 5.5, bite: [1, 1.3, 1.6, 2.2], reach: [0, 0.15, 0.4, 0.7], heal: [0, 1, 2.5, 4], range: [0, 0.5, 1.5, 2.5], wave: 3.6, awe: 5.5 },
   /** Finishers on common bodies: how much faster, how soon after the kill the next press may cut in, and how near another must stand to die on the same blade. */

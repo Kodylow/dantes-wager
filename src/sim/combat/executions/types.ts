@@ -22,8 +22,8 @@ export interface Shot {
   /** One point, or a move from the first to the second. */ eye: P3 | readonly [P3, P3]; look: P3 | readonly [P3, P3]; fov: number | readonly [number, number];
   /** 0 to 1: how the hand holds the camera. */ shake?: number; /** Radians the horizon leans. */ roll?: number; /** How soft the picture is before and behind what is looked at. */ blur?: number;
 }
-/** What the place and the moment must offer. The five elements: what he holds in his hand. `wall`: stone at the foe's back. `ledge`: a drop there. `pair`: a second foe within reach. `behind`: he has its back. `crowd`: three more close about. `last`: none is left standing but this one. `lying`: it is on the ground. `unaware`: it does not know he is there, and a blow would have been a silent kill. */
-export type When = 'fire' | 'ice' | 'earth' | 'water' | 'wind' | 'wall' | 'ledge' | 'pair' | 'behind' | 'last' | 'lying' | 'crowd' | 'unaware';
+/** What the place and the moment must offer. The five elements: what he holds in his hand. `wall`: stone at the foe's back. `ledge`: a drop there. `pair`: a second foe within reach. `behind`: he has its back. `crowd`: three more close about. `last`: none is left standing but this one. `lying`: it is on the ground. `unaware`: it does not know he is there, and a blow would have been a silent kill. `standing`: it is on its feet and gives ground; only what is called by name does that yet. */
+export type When = 'fire' | 'ice' | 'earth' | 'water' | 'wind' | 'wall' | 'ledge' | 'pair' | 'behind' | 'last' | 'lying' | 'crowd' | 'unaware' | 'standing';
 /** What Dante says over it. `says`: lines by their ids in `story/verdicts.ts`. `blow`: the place in `stops` of the blow that ends the sentence, so that its last heavy word lands with it. `after`: it is spoken over the fallen body, so many seconds of the finisher after the kill, or as soon as it is still. */
 export interface Verdict { says: readonly string[]; blow?: number; after?: true | number }
 /** Metres it reaches, metres a second along and up, and what it costs them. */
@@ -39,7 +39,7 @@ export interface Execution {
   /** Kept for the first of its sort that he ever kills (`sim/known.ts`), which then dies no other way if there is room. Afterwards it is one among the rest. */ first?: readonly string[];
   /** Kept for one man, or for one kind of man, by the `name` of the spawn, and never given to another. */ named?: string;
   /** Only for those guilty of one of these. */ sin?: readonly SinId[];
-  on: readonly FoeKind[]; /** Clear floor needed about the foe, in metres. */ room: number; /** All of these, or it is not offered. `behind`, `lying` and `unaware` are never offered to those that do not ask for them. */ when?: readonly When[]; /** The streak must stand at least so high, 0 to 3. */ tier?: number;
+  on: readonly FoeKind[]; /** Clear floor needed about the foe, in metres. */ room: number; /** All of these, or it is not offered. `behind`, `lying`, `unaware` and `standing` are never offered to those that do not ask for them. */ when?: readonly When[]; /** The streak must stand at least so high, 0 to 3. */ tier?: number;
 }
 /** The stops are the beats that have `ticks`, but the world is never held longer than this: a hold of a sixth of a second, five times over, is seen as a picture that sticks. */
 export const HOLD = { kill: 4, else: 2 };

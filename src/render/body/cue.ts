@@ -65,6 +65,7 @@ export class HeroReader {
     else if (st === 'parry') c = { id: 'hero/parry', t: p.t, dur: T.parryDur, hits: NONE };
     else if (st === 'guard') c = p.sinceGuard < 0.3 ? { id: 'hero/guardHit', t: p.sinceGuard, dur: 0.3, hits: NONE } : { id: 'hero/guard', t: p.t, dur: 1, hits: NONE };
     else if (st === 'air' && p.plunge) c = { id: 'hero/hang', t: 0, dur: 1, hits: NONE };
+    else if (st === 'move' && p.move?.kind === 'borne') c = (p.move.cut ?? 9) < 0.34 ? { id: 'hero/borne-cut', t: p.move.cut!, dur: 0.34, hits: NONE } : { id: 'hero/borne', t: 0.5 - 0.5 * Math.cos(p.t * 2.6), dur: 1, hits: NONE };
     else if (this.turned < 0.42) c = { id: 'hero/parry' + this.side, t: this.turned, dur: 0.42, hits: NONE };
     if (!c && p.hand?.element === 'foe' && p.hand.phase === 'throw' && st === 'ground') c = { id: 'hero/hurl', t: p.hand.t, dur: 0.34, hits: NONE };
     if (!c) { this.id = ''; return null; } const fresh = c.id !== this.id || c.t < this.t - 0.02; this.id = c.id; this.t = c.t; return { ...c, fresh, still, struck: false };
@@ -75,6 +76,7 @@ export interface Bout { id: FinishId; foe: string; t: number; /** Another who di
 /** A foe's cue. Wounds run on a clock of their own that stops while the body is held at contact. */
 export class FoeReader {
   private pain: Pain | null = null; private st = ''; private id = ''; private from = ''; /** Seconds in this state, and since the latest wound. */ in = 0; since = 9; private span = 1; private last = 0; private fin: FinishId | null = null; private ran: { t: number; e: number } | null = null; private act = ''; private how = ''; private shy = 0; private tossed = false; private tip: Side = 'front'; /** It lies on its face. */ private face = false; /** Its body adds a light wound to what it is doing, and needs no other motion for it. */ adds = false;
+  /** Dead by a long kill that is not being acted any more. */ get loose() { return this.st === 'dead' && !!this.fin && !!executionOf(this.fin) && !!this.ran; }
   /** Whether a wound came this very frame. */ hit = false; /** Changes hand with every wound, for bodies struck from the front. */ flip = false;
   private two = false; /** Seconds on the wind. */ private air = 0;
   read(e: Enemy, dt: number, bout: Bout | null): Cue | null {

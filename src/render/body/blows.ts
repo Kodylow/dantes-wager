@@ -10,6 +10,8 @@ const steps = (map: [number, number][], span: number): Take => ({ at: 0, clip: '
 const CRASH: [number, number][] = [[0, 2.9], [0.42, 3.32], [0.7, 3.6], [1.05, 3.95], [1.6, 4.5]];
 const chain = (map: [number, number][], span: number, one = ''): Take => ({ at: 0, clip: 'hero/chain' + one, map, flow: true, span });
 
+const WARD: Take = { at: 0, clip: 'hero/beat', map: [[0, 0.12], [0.1, 0.17], ...Array.from({ length: 20 }, (_, i): [number, number] => [1.5 + i * 1.4, i & 1 ? 0.17 : 0.195])], span: 0.09 };
+
 /** What his own blows need that no recording has: the hips that go down into a cut and the shoulders that go on round after it, so that each leaves him wound for the next. The clips are the plain ones and keep their contacts.
  *  Keys are against the move's own clock (moves.ts); the blade has passed when the turn is in its middle. */
 export const BLOW_ACTS: Record<string, Act> = {
@@ -29,6 +31,10 @@ export const BLOW_ACTS: Record<string, Act> = {
   'hero/heavy': { takes: [{ at: 0, clip: 'hero/heavy-cut', map: [[0, 0.53], [0.24, 0.87], [0.4, 1.08], [0.44, 1.13], [0.68, 1.45], [1, 1.83]], flow: true, span: 0.12 }] },
   'hero/riposte': { takes: [{ at: 0, clip: 'hero/riposte-cut', map: [[0, 0.1], [0.2, 0.44], [0.46, 0.95], [0.8, 1.35]], flow: true, span: 0.08 }], go: [[0, 0], [0.18, 4, 0, 0, 0, -12], [0.4, 4, 0, 0, 0, -12], [0.8, 0]] },
   // A man behind him. The turn itself is the game's (22 radians a second), and the clip has just that much taken out of it.
+  // Blade up, and behind it a man who stands: he does not cower from what he means to turn. The same take the beat is of, at the moment before it, and he breathes there for as long as it is held.
+  'hero/parry': { takes: [WARD] }, 'hero/guard': { takes: [WARD] },
+  // Something struck it. The blade gives to the blow, his back foot takes it, and it is up again.
+  'hero/guardHit': { takes: [{ at: 0, clip: 'hero/beat', map: [[0, 0.2], [0.05, 0.27], [0.12, 0.29], [0.3, 0.17]], span: 0.05 }], go: [[0, 0], [0.05, 0, 0, -0.03, 0.05, 7], [0.3, 0]] },
   // The blow is met at the first picture and beaten aside; where that leaves his arm the riposte begins.
   'hero/parryR': { takes: [{ at: 0, clip: 'hero/beat', map: [[0, 0.16], [0.08, 0.28], [0.2, 0.42], [0.42, 0.82]], flow: true, span: 0.05 }] },
   'hero/parryL': { takes: [{ at: 0, clip: 'hero/across', map: [[0, 0.16], [0.08, 0.28], [0.2, 0.42], [0.42, 0.82]], flow: true, span: 0.05 }] },
