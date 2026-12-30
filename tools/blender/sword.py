@@ -134,6 +134,79 @@ LEANS = dict(combo=[(.93, 1.08, 8), (1.46, 1.58, 6), (1.99, 2.14, 13), (3.27, 3.
 # The game's clock against his, as the buttons bring one cut after another (src/render/body/blows.ts).
 WARP = dict(combo=[(0, .70), (.15, 1.0), (.30, 1.29), (.44, 1.55), (.59, 1.88), (.72, 2.09), (.89, 2.45), (1.05, 2.75), (1.36, 3.33), (1.67, 3.85), (2.0, 4.2), (2.4, 4.7)],
             heavy=[(0, .53), (.24, .87), (.4, 1.09), (.68, 1.45), (1, 1.83), (1.5, 2.5)], about=[(0, .25), (.16, .62), (.3, .9), (.66, 1.5), (.9, 1.9)], beat=[(0, .16), (.42, .9), (.8, 1.5)], across=[(0, .16), (.42, .9), (.8, 1.5)], wipe=[(0, 0), (4.2, 4.2)], riposte=[(0, .1), (.2, .5), (.46, .95), (.8, 1.35), (1.2, 1.85)])
+# He is hit. A man who is struck does not fold up over his own sword: what was struck goes first, the rest of him comes after it, a foot goes out under his weight and takes it with the knee, and the trunk is upright over that foot again with the point back between him and the other. Four sides; `reel` is the strong blow, two steps, `wince` the light one, one step.
+# (second, place, how far each foot has got of the whole way and how high it is, pose). `way`: where the blow drives him, right and forward. All begin and end in the low guard.
+def struck(way, rows, blades, sec):
+    way = np.array(way, float); feet = lambda l, r: {k + 'F': (x + way[0] * a, .11 + up, z + way[1] * a) for k, (a, up, *_), (x, z) in (('L', l, (-.17, .17)), ('R', r, (.19, -.17)))} | {'f' + k: (q[2] if len(q) > 2 else 20 if q[1] else 0) for k, q in (('L', l), ('R', r))}
+    return [(t, tuple(way * g), feet(l, r), pose) for t, g, l, r, pose in rows], dict(sec=sec, hit=[blades[2][0]], top=[blades[3][0], blades[4][0]], way=[(-1, 0, 0)], go=(0, 1, 0), free=1, path=[(0, 0, 0), (sec, 0, 0)], keys=[(0, *combo.LOW), *blades, (sec, *combo.LOW)])
+ON = dict(hip=(.0, .92, 0), H=(2, 10, 0), C=(2, 14, 0), N=(2, -8, 0), LH=(-.32, .88, .08)); up = .07
+HURT = dict(
+ # In the breast: it goes back and takes the shoulders with it, the chin goes down, the right foot goes out behind and he sits into that knee; then he comes forward again behind the point.
+ reelF=struck((0, -.78), [
+  (0, 0, (0, 0), (0, 0), ON), (.30, 0, (0, 0), (0, 0), dict(ON, hip=(.0, .90, .02), H=(4, 8, 0), C=(5, 10, 0))),
+  (.40, .28, (0, 0), (.45, up), dict(hip=(.0, .87, .05), H=(-7, 18, 2), C=(-17, 34, 4), N=(16, -14, 0), LH=(-.48, 1.10, .22), eL=(-.9, -.1, -.2))),
+  (.56, .72, (.42, .03), (1.12, 0), dict(hip=(.03, .79, -.03), H=(2, 24, 3), C=(2, 40, 6), N=(8, -26, 0), LH=(-.44, 1.06, .20), eL=(-.8, -.3, -.3))),
+  (.80, .95, (.86, 0), (1.12, 0), dict(hip=(.03, .77, -.05), H=(6, 26, 3), C=(10, 38, 5), N=(3, -30, 0), LH=(-.36, 1.02, .24), eL=(-.8, -.4, -.3))),
+  (1.10, 1, (.92, 0), (1.08, 0), dict(hip=(.02, .85, -.02), H=(4, 18, 1), C=(6, 26, 2), N=(3, -20, 0), LH=(-.34, .96, .18))),
+  (1.55, 1, (1, 0), (1, 0), ON)],
+  [(.30, *combo.LOW), (.40, (.44, 1.02, .16), (.50, .15, .85)), (.56, (.44, 1.00, .16), (.18, .22, .95)), (.80, (.34, 1.02, .26), (-.12, .30, .95)), (1.10, (.34, .98, .22), (.02, .05, 1))], 1.55),
+ # From behind: the small of his back goes first and his head and arms are left behind; two long steps after his own weight, low in the knee, the back straight.
+ reelB=struck((0, .82), [
+  (0, 0, (0, 0), (0, 0), ON), (.30, 0, (0, 0), (0, 0), ON),
+  (.40, .30, (0, .0, 15), (.45, up), dict(hip=(.0, .88, .04), H=(-4, 0, 0), C=(-15, 4, 0), N=(-10, -2, 0), LH=(-.52, 1.06, -.04), eL=(-.8, -.1, -.6))),
+  (.56, .68, (.2, .06, 35), (1.15, 0), dict(hip=(.0, .82, .02), H=(8, -14, 0), C=(4, -14, -2), N=(4, 4, 0), LH=(-.46, 1.04, .20), eL=(-.8, -.2, -.4))),
+  (.80, .94, (1.12, 0), (1.05, 0), dict(hip=(.0, .77, .0), H=(10, 4, 0), C=(12, 6, 0), N=(0, 0, 0), LH=(-.42, 1.00, .26), eL=(-.8, -.3, -.3))),
+  (1.10, 1, (1.05, 0), (1, 0), dict(hip=(.0, .85, .0), H=(5, 10, 0), C=(6, 16, 0), N=(0, -10, 0), LH=(-.36, .94, .16))),
+  (1.55, 1, (1, 0), (1, 0), ON)],
+  [(.30, *combo.LOW), (.40, (.48, 1.02, -.02), (.40, .05, .90)), (.56, (.42, .98, .20), (.25, .05, .97)), (.80, (.34, .98, .30), (.0, .20, .98)), (1.10, (.34, .94, .20), (.10, -.10, .98))], 1.55),
+ # From his left: the ribs shut over the blow, the hips are thrown out to the right and the right foot goes after them; the off arm guards the side that was struck, his eyes stay where it came from.
+ reelL=struck((.76, -.10), [
+  (0, 0, (0, 0), (0, 0), ON), (.30, 0, (0, 0), (0, 0), ON),
+  (.40, .30, (0, 0), (.5, up), dict(hip=(.05, .87, .0), H=(3, 4, -7), C=(5, 2, -17), N=(4, -26, -6), LH=(-.30, 1.02, .16), eL=(-.8, -.6, -.1))),
+  (.56, .70, (.1, .02, 12), (1.22, 0), dict(hip=(.05, .79, .0), H=(5, 6, -3), C=(9, 2, -8), N=(4, -32, -2), LH=(-.26, 1.08, .28), eL=(-.8, -.6, -.1))),
+  (.80, .94, (.80, 0), (1.22, 0), dict(hip=(.03, .78, .0), H=(5, 4, 2), C=(9, -8, 3), N=(3, -24, 0), LH=(-.32, 1.10, .32), eL=(-.8, -.5, -.2))),
+  (1.10, 1, (.92, 0), (1.10, 0), dict(hip=(.01, .85, .0), H=(4, 6, 0), C=(6, 2, 0), N=(3, -14, 0), LH=(-.34, .98, .20))),
+  (1.55, 1, (1, 0), (1, 0), ON)],
+  [(.30, *combo.LOW), (.40, (.52, 1.02, .16), (.55, .20, .80)), (.56, (.46, 1.02, .24), (.10, .30, .95)), (.80, (.28, 1.06, .36), (-.42, .40, .82)), (1.10, (.32, .98, .26), (-.10, .10, .99))], 1.55),
+ # From his right, into the arm that has the sword: the shoulder is knocked round, the left foot catches him, and the blade comes up and across on that side.
+ reelR=struck((-.76, -.10), [
+  (0, 0, (0, 0), (0, 0), ON), (.30, 0, (0, 0), (0, 0), ON),
+  (.40, .30, (.5, up), (0, 0), dict(hip=(-.05, .87, .0), H=(3, 0, 7), C=(5, -8, 17), N=(4, 26, 6), LH=(-.54, 1.10, .10), eL=(-.8, -.1, -.5))),
+  (.56, .70, (1.22, 0), (.1, .02, 12), dict(hip=(-.05, .79, .0), H=(5, -4, 3), C=(9, -10, 8), N=(4, 32, 2), LH=(-.50, 1.04, .16), eL=(-.8, -.2, -.4))),
+  (.80, .94, (1.22, 0), (.80, 0), dict(hip=(-.03, .78, .0), H=(5, 6, -2), C=(9, 18, -2), N=(3, 14, 0), LH=(-.42, 1.02, .22), eL=(-.8, -.3, -.4))),
+  (1.10, 1, (1.10, 0), (.92, 0), dict(hip=(-.01, .85, .0), H=(4, 10, 0), C=(6, 18, 0), N=(3, 2, 0), LH=(-.36, .96, .16))),
+  (1.55, 1, (1, 0), (1, 0), ON)],
+  [(.30, *combo.LOW), (.40, (.30, 1.04, .30), (.20, .35, .90)), (.56, (.34, 1.08, .34), (.30, .55, .78)), (.80, (.42, 1.06, .30), (.42, .45, .78)), (1.10, (.38, .98, .22), (.22, .10, .96))], 1.55),
+ winceF=struck((0, -.48), [
+  (0, 0, (0, 0), (0, 0), ON), (.30, 0, (0, 0), (0, 0), ON),
+  (.38, .35, (0, 0), (.6, up), dict(hip=(.0, .88, .03), H=(-3, 16, 1), C=(-10, 32, 4), N=(10, -20, 0), LH=(-.44, 1.02, .20), eL=(-.8, -.2, -.4))),
+  (.50, .75, (.4, .03), (1.15, 0), dict(hip=(.02, .83, -.03), H=(3, 20, 2), C=(3, 32, 4), N=(5, -24, 0), LH=(-.38, 1.02, .22), eL=(-.8, -.3, -.3))),
+  (.72, 1, (.95, 0), (1.1, 0), dict(hip=(.01, .85, -.02), H=(4, 16, 1), C=(6, 24, 2), N=(3, -18, 0), LH=(-.34, .98, .20))),
+  (1.15, 1, (1, 0), (1, 0), ON)],
+  [(.30, *combo.LOW), (.38, (.42, .98, .14), (.42, .0, .90)), (.50, (.40, .98, .20), (.12, .15, .98)), (.72, (.34, .98, .26), (-.06, .20, .98)), (.95, (.34, .94, .18), (.12, -.15, .97))], 1.15),
+ winceB=struck((0, .50), [
+  (0, 0, (0, 0), (0, 0), ON), (.30, 0, (0, 0), (0, 0), ON),
+  (.38, .35, (0, 0, 15), (.6, up), dict(hip=(.0, .88, .03), H=(-2, 4, 0), C=(-9, 8, 0), N=(-6, -4, 0), LH=(-.46, 1.00, .0), eL=(-.8, -.1, -.6))),
+  (.50, .75, (.1, .03, 25), (1.55, 0), dict(hip=(.0, .84, .02), H=(6, -6, 0), C=(6, -4, 0), N=(2, 0, 0), LH=(-.42, 1.00, .18), eL=(-.8, -.2, -.4))),
+  (.72, 1, (1.0, 0), (1.3, 0), dict(hip=(.0, .83, .0), H=(6, 4, 0), C=(8, 8, 0), N=(0, -4, 0), LH=(-.38, .98, .22))),
+  (1.15, 1, (1, 0), (1, 0), ON)],
+  [(.30, *combo.LOW), (.38, (.44, .98, .02), (.35, -.10, .93)), (.50, (.40, .96, .18), (.20, .0, .98)), (.72, (.34, .96, .26), (.02, .10, .99)), (.95, (.34, .92, .16), (.15, -.25, .95))], 1.15),
+ winceL=struck((.46, -.08), [
+  (0, 0, (0, 0), (0, 0), ON), (.30, 0, (0, 0), (0, 0), ON),
+  (.38, .35, (0, 0), (.6, up), dict(hip=(.03, .88, .0), H=(3, 6, -4), C=(5, 6, -11), N=(3, -24, -3), LH=(-.30, .98, .16), eL=(-.8, -.5, -.2))),
+  (.50, .75, (.1, .02, 12), (1.35, 0), dict(hip=(.03, .83, .0), H=(4, 6, -2), C=(8, 4, -5), N=(3, -26, 0), LH=(-.28, 1.04, .26), eL=(-.8, -.5, -.2))),
+  (.72, 1, (.85, 0), (1.25, 0), dict(hip=(.02, .84, .0), H=(4, 6, 1), C=(7, 0, 1), N=(3, -18, 0), LH=(-.32, 1.02, .26))),
+  (1.15, 1, (1, 0), (1, 0), ON)],
+  [(.30, *combo.LOW), (.38, (.46, .98, .14), (.42, .05, .90)), (.50, (.42, .98, .22), (.08, .18, .98)), (.72, (.32, 1.0, .30), (-.22, .24, .95)), (.95, (.33, .94, .18), (.08, -.15, .98))], 1.15),
+ winceR=struck((-.46, -.08), [
+  (0, 0, (0, 0), (0, 0), ON), (.30, 0, (0, 0), (0, 0), ON),
+  (.38, .35, (.6, up), (0, 0), dict(hip=(-.03, .88, .0), H=(3, 6, 4), C=(5, -2, 11), N=(3, 22, 3), LH=(-.48, 1.04, .08), eL=(-.8, -.1, -.5))),
+  (.50, .75, (1.35, 0), (.1, .02, 12), dict(hip=(-.03, .83, .0), H=(4, 2, 2), C=(8, 0, 5), N=(3, 22, 0), LH=(-.44, 1.00, .14), eL=(-.8, -.2, -.4))),
+  (.72, 1, (1.25, 0), (.85, 0), dict(hip=(-.02, .84, .0), H=(4, 8, -1), C=(7, 16, -1), N=(3, 8, 0), LH=(-.38, .98, .18))),
+  (1.15, 1, (1, 0), (1, 0), ON)],
+  [(.30, *combo.LOW), (.38, (.32, .98, .24), (.25, .15, .93)), (.50, (.36, 1.02, .28), (.30, .35, .88)), (.72, (.40, 1.0, .26), (.32, .25, .90)), (.95, (.36, .94, .16), (.25, -.15, .95))], 1.15),
+)
+for k, (_, M) in HURT.items(): combo.CHAINS[k] = M; WARP[k] = [(0, .30), (M['sec'] - .30, M['sec'])]
 def whole(which, table):
     """The table with the right hand put into it, and what the steel in it asks of that hand. A place is how far he has gone forward, or (right, forward). Where he turns, feet stay written on the ground and the rest against him."""
     M = dict(combo.CHAINS[which]); two = M.get('two', (9, 0)); go = [(x if isinstance(x, tuple) else (0, x)) for _, x, *_ in table]; M.update(path=[(t, *g) for (t, *_), g in zip(table, go)], sec=table[-1][0]); p = path(M); at = lambda t: min(p['n'] - 1, int(round(t * 30))); keys, grips = [], []
@@ -144,3 +217,4 @@ def whole(which, table):
         k.setdefault('eR', (.7, -.5, -.5)); k.setdefault('eL', (-.7, -.4, -.5)); held = any(abs(t - x) < .04 for x in (*M['hit'], *M['top'], 0, table[-1][0])); keys.append((t, k)); grips.append((p['R'][i] if held else None, p['RL'][i] if hold and held else None))
     return Clip(keys=keys, grips=grips, few={t for t, _, feet, _ in table if not any(feet[k] in (20, 25, 15, 5) for k in ('fL', 'fR'))}, head=None, length=None, hits=M['hit'], steel=M['hit'], drag=DRAGS.get(which, []), warp=WARP[which], yaw=YAW.get(which), lean=LEANS.get(which, []))
 CLIPS = dict(combo=whole('combo', COMBO), heavy=whole('heavy', HEAVY), riposte=whole('riposte', RIPOSTE), about=whole('about', ABOUT), beat=whole('beat', BEAT), across=whole('across', ACROSS), wipe=whole('wipe', WIPE))
+CLIPS.update({k: whole(k, t) for k, (t, _) in HURT.items()})
