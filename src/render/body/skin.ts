@@ -14,6 +14,7 @@ import { Felt } from './felt.ts';
 import { clipIds, faceOf, makeRig, marksOf, search, type BodyId, type Marks, type Rig, type WeaponId, wearing } from '../assets/index.ts';
 import { signLight } from '../warrior/aura.ts';
 import type { Cue } from './cue.ts';
+import { sack } from './sack.ts';
 import { ease } from './anim.ts';
 import { PLAIN, type Wear } from './wear.ts';
 import { stepsOn, Wounds, type Jar } from './wound.ts';
@@ -25,7 +26,7 @@ import { STRUCK_ACTS } from './struck.ts';
 import { hang } from './doll.ts';
 import { EXECUTION_ACTS, EXECUTION_CUTS } from './executions/index.ts';
 import { QUICK_ACTS } from './quickcuts.ts';
-import { AIR_ACTS } from './breeds.ts';
+import { AIR_ACTS, MAD_ACTS } from './breeds.ts';
 import { GRAPPLE_ACTS } from './grapple.ts';
 import { mapped, takeAt, wayAt, type Act, type Take } from './takes.ts';
 import type { Way } from '../../sim/combat/moves.ts';
@@ -56,14 +57,14 @@ function scabbard() {
   if (!leather) { leather = new MeshStandardNodeMaterial({ vertexColors: true }); const m = attribute<'float'>('iron', 'float'); leather.metalnessNode = m.max(0.75) /* leather this black throws back less than any dry thing in the sum: else a low sun paints it tan */; leather.roughnessNode = mix(float(0.78), float(0.58), m); }
   return g;
 }
-const DEAD = { id: 'corpse-sword', base: 0.14, tip: 0.885 } as const, SWORD: Record<string, { id: WeaponId; base: number; tip: number }> = { fiend: { id: 'cleaver', base: 0.2, tip: 0.72 }, horned: { id: 'cleaver', base: 0.2, tip: 0.72 }, boar: { id: 'cleaver', base: 0.2, tip: 0.72 }, dog: { id: 'cleaver', base: 0.2, tip: 0.72 }, captain: DEAD, plutus: { id: 'axe', base: 0.95, tip: 1.5 }, 'umbra-skull': DEAD, 'umbra-hood': DEAD, cherub: DEAD, carried: DEAD, 'clasped-a': DEAD, 'clasped-b': DEAD, hurler: { id: 'axe', base: 0.95, tip: 1.5 }, homer: { id: 'arming', base: 0.12, tip: 0.83 }, brute: { id: 'axe', base: 0.95, tip: 1.5 }, hero: { id: 'sword', base: 0.12, tip: 0.83 }, umbra: { id: 'corpse-sword', base: 0.14, tip: 0.885 } };
+const DEAD = { id: 'corpse-sword', base: 0.14, tip: 0.885 } as const, SWORD: Record<string, { id: WeaponId; base: number; tip: number }> = { fiend: { id: 'cleaver', base: 0.2, tip: 0.72 }, horned: { id: 'cleaver', base: 0.2, tip: 0.72 }, boar: { id: 'cleaver', base: 0.2, tip: 0.72 }, dog: { id: 'cleaver', base: 0.2, tip: 0.72 }, captain: DEAD, plutus: { id: 'axe', base: 0.95, tip: 1.5 }, 'umbra-skull': DEAD, 'umbra-hood': DEAD, claw: { id: 'corpse-sword', base: 0.55, tip: 1.2 }, cherub: DEAD, carried: DEAD, 'clasped-a': DEAD, 'clasped-b': DEAD, entombed: DEAD, hurler: { id: 'axe', base: 0.95, tip: 1.5 }, homer: { id: 'arming', base: 0.12, tip: 0.83 }, brute: { id: 'axe', base: 0.95, tip: 1.5 }, hero: { id: 'sword', base: 0.12, tip: 0.83 }, umbra: { id: 'corpse-sword', base: 0.14, tip: 0.885 } };
 /** Between the eyes, and half the distance between them, in the body at rest. */
-const EYES: Record<string, [number, number, number, number] | null> = { hero: null, umbra: [0, 1.722, -0.1, 0.042], 'umbra-skull': [0, 1.765, -0.112, 0.038], 'umbra-hood': [0, 1.77, -0.1, 0.036], cherub: [0, 1.737, -0.122, 0.04], carried: [0, 1.69, -0.1, 0.034], 'clasped-a': [0, 1.775, -0.14, 0.034], 'clasped-b': [0, 1.75, -0.12, 0.034], hurler: [0, 2.33, -0.055, 0.06], harpy: null, brute: [0, 2.17, -0.28, 0.14], horned: [0, 1.85, -0.285, 0.072], boar: [0, 1.765, -0.24, 0.078], dog: [0, 1.905, -0.17, 0.055], captain: [0, 2.14, -0.27, 0.05], plutus: [0, 2.33, -0.4, 0.095], burnt: [0, 1.86, -0.185, 0.056], archer: [0.02, 1.86, -0.16, 0.062], fiend: [0, 1.905, -0.17, 0.055] };
+const EYES: Record<string, [number, number, number, number] | null> = { hero: null, umbra: [0, 1.722, -0.1, 0.042], 'umbra-skull': [0, 1.765, -0.112, 0.038], 'umbra-hood': [0, 1.77, -0.1, 0.036], cherub: [0, 1.737, -0.122, 0.04], carried: [0, 1.69, -0.1, 0.034], 'clasped-a': [0, 1.775, -0.14, 0.034], 'clasped-b': [0, 1.75, -0.12, 0.034], hurler: [0, 2.33, -0.055, 0.06], harpy: null, claw: [0, 1.81, -0.15, 0.032], entombed: null, schicchi: [0, 1.68, -0.25, 0.048], myrrha: null, 'ram-a': null, 'ram-b': null, gorged: null, tearer: null, leaden: null, ruled: null, stung: null, cloven: null, farseer: null, squanderer: [0, 1.69, -0.125, 0.034], brute: [0, 2.17, -0.28, 0.14], horned: [0, 1.85, -0.285, 0.072], boar: [0, 1.765, -0.24, 0.078], dog: [0, 1.905, -0.17, 0.055], captain: [0, 2.14, -0.27, 0.05], plutus: [0, 2.33, -0.4, 0.095], burnt: [0, 1.86, -0.185, 0.056], archer: [0.02, 1.86, -0.16, 0.062], fiend: [0, 1.905, -0.17, 0.055] };
 const X = new Vector3(1, 0, 0), UP = new Vector3(0, 1, 0), FWD = new Vector3(0, 0, 1), CYCLES = new Map<string, Cycle | null>();
 const a1 = new Vector3(), a2 = new Vector3(), a3 = new Vector3(), mid = new Vector3(), end = new Vector3(), pole = new Vector3(), GUST = new Vector3(), q1 = new Quaternion(), q2 = new Quaternion(), m4 = new Matrix4();
 
 /** What several recordings show between them. */
-const ACTS: Record<string, Act> = { ...QUICK_ACTS, ...STRUCK_ACTS, ...DIE_ACTS, ...AWE_ACTS, ...GRAPPLE_ACTS, ...AIR_ACTS, ...BLOW_ACTS, ...EXECUTION_ACTS, ...PRAY_ACTS };
+const ACTS: Record<string, Act> = { ...QUICK_ACTS, ...STRUCK_ACTS, ...DIE_ACTS, ...AWE_ACTS, ...GRAPPLE_ACTS, ...AIR_ACTS, ...MAD_ACTS, ...BLOW_ACTS, ...EXECUTION_ACTS, ...PRAY_ACTS };
 /** Clips that go somewhere they should not after this moment are held here instead. */
 const LAST: Record<string, number> = { 'hero/plunge': 0.78, 'umbra/launch': 0.62 };
 /** How a body dies: the moment of the recording to show at each moment of the game. A killed man there takes half a second to believe it; here the legs go at once. */
@@ -201,7 +202,7 @@ interface Track { bone: number; at: { evaluate(t: number): ArrayLike<number> }; 
 interface Shoe { on: boolean; x: number; z: number; dx: number; dz: number; /** 0 on the ground, or how far through a step. */ sw: number }
 export class Skin {
   /** Whether to draw him in fewer triangles: for one who is some way off. */ coarse: (on: boolean) => void = () => {};
-  readonly model = new Group(); readonly mesh: SkinnedMesh; /** The sword. Its own -Z runs to the point. */ readonly blade = new Group();
+  readonly model = new Group(); readonly mesh: SkinnedMesh; /** The sword. Its own -Z runs to the point. */ readonly blade = new Group(); /** What a squanderer has in his hand. */ sack: Mesh | null = null;
   /** His face, if he has one that lives. */ face: Face | null = null;
   /** Name of the clip on show, or '' when the body follows the procedural pose. */ playing = '';
   private id: BodyId; private rig: Rig; private parts: Part[] = []; private n = new Map<string, number>(); private q: Quaternion[] = []; private shown: Quaternion[] = []; private gp: Vector3[] = []; private gq: Quaternion[] = [];
@@ -217,7 +218,7 @@ export class Skin {
     this.hipsUp = rig.bone('Hips').getWorldPosition(new Vector3()).y; this.len = { up: L('LeftForeArm').length(), low: L('LeftHand').length(), thigh: shin, shin: low, leg: (shin + low) / (k.thigh + k.shin), ankle };
     // Their arms rest straight out, ours half way down.
     this.bindArm = [0, 1].map(i => new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), side(i) * Math.PI / 4).multiply(k.bindQ[B.arm[i]]).invert());
-    const w = rig.hold('Right', SWORD[id]?.id ?? null); if (w) { w.removeFromParent(); this.blade.add(w); if (id === 'hero') { bloodyWeapon(w); w.traverse(o => { o.userData.gore = this.mesh.userData.gore; }); } standIns(w); } this.model.add(this.blade);
+    const w = rig.hold('Right', SWORD[id]?.id ?? null); if (w) { w.removeFromParent(); this.blade.add(w); if (id === 'hero') { bloodyWeapon(w); w.traverse(o => { o.userData.gore = this.mesh.userData.gore; }); } standIns(w); } if ((id as string) === 'squanderer') { this.sack = sack(); this.sack.scale.setScalar(1.1); this.blade.add(this.sack); } this.model.add(this.blade);
     // How a hand closes is taken from one that is holding a sword.
     const any = clipIds().find(c => c === (id === 'hero' ? 'hero/light1' : huge(id) ? 'brute/idle' : 'umbra/cut')); if (any) { this.sample(any, marksOf(any)!.hit[0] ?? 0); FINGERS.forEach(f => SIDES.forEach(s => [1, 2].forEach(j => { const i = this.n.get(`${s}${f}${j}`); if (i !== undefined) this.fist[i].copy(this.q[i]); }))); SIDES.forEach((s, h) => FINGERS.forEach(f => [1, 2].forEach(j => { const i = this.n.get(`${s}${f}${j}`), o = this.n.get(`Right${f}${j}`); if (i !== undefined && o !== undefined && !h) { const q = this.fist[o]; this.fist[i].set(q.x, -q.y, -q.z, q.w); } }))); }
     const sh = k.b.sheath; if (sh) {
@@ -624,7 +625,7 @@ export class Skin {
     // Out of a run he comes into the blow behind his place. He makes that up evenly until the steel lands: hurried, his hips would lurch ahead of his run and then stand.
     if (cut) { const R = this.behind, H = was0; R.for = this.id === 'hero' && !cold && blows && this.pace > 4 && STANDS.test(cue!.id) ? c!.hits[0] : 0; R.x = H.x * w.cos + H.z * w.sin; R.z = -H.x * w.sin + H.z * w.cos; }
     if (this.behind.for > 0) { const R = this.behind, u = on && blows ? c!.t / R.for : 1; if (u >= 1) R.for = 0; else { const H = this.hipsShown, x = R.x * w.cos - R.z * w.sin, z = R.x * w.sin + R.z * w.cos; H.x = x + (H.x - x) * u; H.z = z + (H.z - z) * u; } }
-    this.parts.forEach((p, i) => p.o.quaternion.copy(this.shown[i]));
+    this.parts.forEach((p, i) => p.o.quaternion.copy(this.shown[i])); if ((this.id as string) === 'gorged') this.fill();
     // What was done to it, and the weight it puts into what it does, go on top and leave no trace in the next blend.
     this.dying = this.id !== 'hero' && !!cue && /death|^die/.test(cue.id); if (!this.dying) this.slump = 0; else if (dt > 0) this.slump *= Math.exp(-1.5 * dt);
     const jar = this.wounds.step(live, dt <= 0), bare = this.bare; let hy = 0, hz = 0; if (blows && !huge(this.id)) { const u = c!.t / Math.max(0.05, c!.hits[0]), q = this.heft ? 1 : 0.45; hy = -0.055 * q * Math.sin(Math.PI * Math.min(1, u)); hz = u < 1 ? q * (0.075 * Math.sin(Math.PI * Math.min(1, u * 1.35)) - 0.06 * u * u * u) : -0.06 * q * Math.max(0, 1 - (c!.t - c!.hits[0]) / 0.3); }
@@ -662,6 +663,8 @@ export class Skin {
     // It falls over as a stick does: slow at first, and all at once at the end.
     const s = this.steel; s.u = Math.min(1, s.u + dt / 0.26); s.v -= 9.8 * dt; s.p.y = Math.max(s.low, s.p.y + s.v * dt); q1.copy(s.q).slerp(s.flat, s.u * s.u); up.updateWorldMatrix(true, false); HM.copy(up.matrixWorld).invert().multiply(BM.compose(s.p, q1, HV.set(1, 1, 1))).decompose(b.position, b.quaternion, HV);
   }
+  /** What he has eaten is in his belly: the lower back swells with it, and the chest and all above it keep their size. */
+  private fill() { let o = this.model as Object3D | null; while (o && o.userData.fed === undefined) o = o.parent; const f = (o?.userData.fed as number | undefined) ?? 0, a = this.parts[this.n.get('Spine1')!].o, c = this.parts[this.n.get('Chest')!].o; if (!f && a.scale.x === 1) return; const w = 1 + f * 0.13, d = 1 + f * 0.17, h = 1 + f * 0.015; a.scale.set(w, h, d); c.scale.set(1 / w, 1 / h, 1 / d); }
   private ups: number[] | null = null; private limp = false;
   /** On his feet again. */
   risen() { if (!this.limp) return; this.limp = false; this.mesh.frustumCulled = true; for (const p of this.parts) { p.o.position.copy(p.rest); } this.reset(); }

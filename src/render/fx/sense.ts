@@ -29,7 +29,7 @@ export class Sense {
       this.place.setXYZW(k, c.x, c.y, c.z, s.yaw); this.half.setXYZW(k, (s.h.x + GROW) * here, (s.h.y + GROW * 0.3) * here, (s.h.z + GROW) * here, s.lie ? 1 : 0);
     }
     this.place.needsUpdate = this.half.needsUpdate = true;
-    let i = 0; for (const e of sim.enemies) { if (i >= FOES) break; if (e.state === 'dead' || e.state === 'dormant') continue; this.spots.setXYZW(i++, e.p.x, e.p.y, e.p.z, e.spawn.kind === 'umbra' ? 1 : 1.45); }
+    let i = 0; for (const e of sim.enemies) { if (i >= FOES) break; if (e.state === 'dead' || e.state === 'dormant' || sim.breeds.mad.false(e)) continue; /* A copy of her has no coal in it. */ this.spots.setXYZW(i++, e.p.x, e.p.y, e.p.z, e.spawn.kind === 'umbra' ? 1 : 1.45); }
     this.coals.instanceCount = i; this.foes.visible = i > 0; this.spots.needsUpdate = true;
   }
   /** Lit out to the travelling front, brightest on it. */
@@ -50,11 +50,11 @@ export class Sense {
     return m;
   }
   private foeMaterial() {
-    const E = this.env, m = glaze(), spot = attribute('fSpot', 'vec4'); m.depthTest = false;
+    const E = this.env, m = glaze(), spot = attribute('fSpot', 'vec4'), /* At arm's length he sees them well enough, and the coal would hide them. */ near = varying(ramp(3, 9, spot.xyz.distance(E.eye)).mul(0.8).add(0.2)); m.depthTest = false;
     m.positionNode = Fn(() => spot.xyz.add(camRight().mul(positionGeometry.x.mul(1.5)).add(vec3(0, positionGeometry.y.mul(2.4).add(0.98), 0)).mul(spot.w)))();
     m.colorNode = Fn(() => {
       const p = uv().sub(0.5).mul(2), n = noise().sample(vec2(uv().x.mul(0.3), uv().y.mul(0.3).sub(E.clock.mul(0.12)))).r, body = p.mul(vec2(1.5, 1)).length().add(n.sub(0.5).mul(0.75)), rim = ramp(0.95, 0.6, body), heart = ramp(0.75, 0.1, body);
-      return vec4(vec3(1, 0.22, 0.08).mul(rim.mul(0.12).add(heart.mul(0.34))).mul(this.front()), 0);
+      return vec4(vec3(1, 0.22, 0.08).mul(rim.mul(0.12).add(heart.mul(0.34))).mul(this.front()).mul(near), 0);
     })();
     return m;
   }
