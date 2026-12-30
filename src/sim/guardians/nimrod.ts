@@ -9,19 +9,19 @@ import { box, CHEEK, elbowOf, FLAGS, HANDS, HANG, KEPT, N, PUNCHES, RAFT, RAMP, 
 /** Seconds, metres and wounds. */
 export const K = {
   rise: 6.5,
-  slam: { aim: 1.05, fall: 0.2, stuck: 2.8, up: 0.7, r: 4.7, dmg: 38 },
-  sweep: { set: 1.15, go: 1.25, back: 0.7, high: 2.4, dmg: 30 },
-  gale: { breathe: 1.3, blow: 2.7, push: 10, chip: 5, brace: 0.3 },
+  slam: { aim: 1.15, fall: 0.2, stuck: 2.8, up: 0.7, r: 4.7, dmg: 38 },
+  sweep: { set: 1.15, go: 1.25, back: 0.7, high: 2.4, dmg: 22 },
+  gale: { /** How far round Dante his labourers are thrown by it. */ sweeps: 11, breathe: 1.3, blow: 2.7, push: 10, chip: 5, brace: 0.3 },
   grab: { open: 0.9, seek: 1.5, r: 2.7, speed: 9, hold: 3.2, tugs: 5, dmg: 36 },
   /** Blows it takes to open an arm: a light one counts 1, a heavy one 2. */
   open: 8, /** The most that one opening gives before he tears the hand away. */ window: 5, lull: 0.55, linger: 4.5,
   /** The stump turned on him: kiln fire in a stream that swings after Dante. */
   spout: { aim: 1.1, pour: 2.6, turn: 0.62, half: 0.13, dps: 34 },
-  cast: { wind: 1, air: 2.5, r: 3, dmg: 34, tall: 9 }, bait: 4.2, pinned: 9,
+  cast: { wind: 1, air: 2.5, r: 3, dmg: 28, tall: 9, /** Seconds it holds a man who stands on it. */ bears: 2.2 }, bait: 4.2, pinned: 9,
   fall: { from: 2.5, rate: 2.5, rush: 8, /** While his fist props the wall. */ propped: 0.75 }, fist: { cuts: 6, reach: 4.6 }, punch: { see: 7, tell: 0.95, out: 0.5, reach: 1.7, dmg: 28 },
   horn: { /** How far he hauls himself up to meet Dante on the crown. */ heave: 18, /** And how far he leans over to him. */ lean: 9.5, breathe: 1.4, blow: 2.2, rest: 3.4, chip: 34, /** Rounds after which the crown itself goes. */ rounds: 6, slap: 1.25, r: 3.9, dmg: 30 },
   /** "Never was an earthquake of such might ... as Ephialtes suddenly shook himself" (31.106-108): `first` seconds into a phase, then `every` so many. His chains are heard at once, the first stone lands at `warn`, the others `gap` apart. */
-  shake: { first: 15, every: 24, warn: 1.8, gap: 0.3, stones: 4, r: 2.7, dmg: 20, still: 1.1, over: 3.4 },
+  shake: { first: 15, every: 24, warn: 2.6, gap: 0.3, stones: 4, r: 2.7, dmg: 20, still: 1.1, over: 3.4 },
   /** How long he is given to answer in a ride, and what a slip costs. */
   answer: 1.9, slip: 14, /** The farthest a ride may carry him in one tick: 36 m a second. */ leash: 0.6, /** In the burst: when Dante is struck off him. */ gone: 0.36, /** Seconds in which the tower stands up. */ raise: 4.6, /** His other hand comes for Dante while he works. */ swat: { t: 1.05, dmg: 18 },
 } as const;
@@ -67,7 +67,7 @@ export class Nimrod extends Being<NimrodSpec> {
   shafts: Shaft[] = []; /** How far the tower has risen, 0 to 1; stones of the ramp that have gone, counted from the foot. */ tower = 0; fallen = -8; /** Stones knocked out by his fist. */ holes = new Set<number>(); /** How far the ruin has gone, 0 to 1. */ ruin = 0; /** Seconds since the tower broke, or -1. */ topple = -1; /** The ring of his belt is in Dante's hand. */ trophy = false;
   /** Thrown or let fall: from, to, how high between, and what it costs him to land. */ tumble: { from: V3; to: V3; t: number; dur: number; up: number; dmg: number } | null = null; private aside: V3 | null = null; /** The hand that lies there is solid. */ private shut = false;
   /** Pins so far: from the first he tears himself loose. */ baits = 0; /** Cuts in the fist that blocks the ramp, 0 to 1. */ fist = 0; /** The two stones of the crown that shelter: near, far. */ merlons = [true, true];
-  /** Ephialtes shaking himself: seconds, and the stones of the rim it brings down on the court. */ shake: { t: number; stones: Shaken[] } | null = null; private calm: number = K.shake.first;
+  /** Ephialtes shaking himself: seconds, and the stones of the rim it brings down on the court. */ shake: { t: number; stones: Shaken[] } | null = null; private calm: number = K.shake.first; private perch = 0; private shot = 0;
   private inWindow = 0; private stage = 0; /** Not yet cut, when he last chose a blow. */ private hale = true; /** Volleys he owes, one upon the other. */ private rage = 0; private rounds = 0; private shakes = 0; private ducked = -9; private lull = 1.5; private n = 0; private volley = 0; private best = 0; private lost = 0; private gone = 0; private told = new Set<string>(); private cycle = 0; private sayRide = -1;
   constructor(s: NimrodSpec) { super(s); this.solids = this.build(); }
 
@@ -83,7 +83,7 @@ export class Nimrod extends Being<NimrodSpec> {
   private build(): Solid[] {
     const C = N.court, T = N.tower, out: Solid[] = [];
     for (const f of FLAGS) if (this.flags.get(f.id)!.k < 3) out.push(this.solid(f.id, v(f.p.x, -C.thick / 2, f.p.z), C.w / 2, C.thick / 2, C.d / 2));
-    /* While he is being borne out of the way of a thing it does not yet shut him in. */ this.shafts.forEach((s, i) => { if (s.down && !(this.aside && hdist(s.p, this.aside) < 2.2)) out.push(this.solid(`shaft${i}`, v(s.p.x, K.cast.tall / 2, s.p.z), 1, K.cast.tall / 2, 1, s.yaw, true)); });
+    /* While he is being borne out of the way of a thing it does not yet shut him in. */ this.shafts.forEach(s => { if (s.down && !(this.aside && hdist(s.p, this.aside) < 2.2)) out.push(this.solid(`shaft${s.n}`, v(s.p.x, K.cast.tall / 2, s.p.z), 1, K.cast.tall / 2, 1, s.yaw, true)); });
     if (this.phase === 'babel' || this.phase === 'horn') {
       for (const s of RAMP) { if (s.gap || s.i < this.fallen || this.holes.has(s.i)) continue; out.push(this.solid(`step${s.i}`, v(s.p.x, s.p.y - 1.5, s.p.z), STRIDE / 2 + 0.25, 1.5, T.wide / 2, s.a)); if (s.bar) out.push(this.solid(`bar${s.i}`, v(s.p.x, s.p.y + 0.5, s.p.z), 0.45, 0.5, T.wide / 2, s.a)); }
       for (let i = 0; i < RAMP.length; i += 3) { const s = RAMP[i]; out.push(this.solid(`wall${i}`, v(Math.sin(s.a) * (T.inner - 0.4), s.p.y + 3, Math.cos(s.a) * (T.inner - 0.4)), STRIDE * 1.5, 6, 0.6, s.a)); }
@@ -96,17 +96,25 @@ export class Nimrod extends Being<NimrodSpec> {
   /** The unfinished top of the tower, and a point on it: `o` metres along the way he came, `y` above it, `d` out from the middle. */
   crown(): V3 { const e = RAMP[RAMP.length - 1], a = e.a + 7.6 / N.tower.r; return v(Math.sin(a) * N.tower.r, e.p.y - 1.5, Math.cos(a) * N.tower.r); }
   onCrown(o: number, y: number, d: number): V3 { const c = this.crown(), a = Math.atan2(c.x, c.z); return v(c.x + Math.cos(a) * o - Math.sin(a) * d, c.y + 1.5 + y, c.z - Math.sin(a) * o - Math.cos(a) * d); }
-  private renew(h: Host) { this.solids = this.build(); h.rebuild(); }
+  private renew(h: Host) {
+    this.solids = this.build(); h.rebuild();
+    // Whoever hangs on an arrow hangs on the one that stands now, and falls with one that has gone.
+    const P = h.player, c = P.climb; if (!c?.s.id.startsWith(`${this.spec.id}.shaft`)) return; const s = this.solids.find(s => s.id === c.s.id); if (s) c.s = s; else h.fling(c.nx * 2, 1, c.nz * 2);
+  }
   /** The hand that lies on the court, and as much of the arm behind it as he could walk into. */
-  private lain(): { id: string; c: V3; x: number; y: number; z: number; yaw: number }[] {
-    const a = this.act; if (!a || a.mark !== 'stuck' && a.mark !== 'pinned') return []; const l = this.frame[a.hand], w = wristOf(l), e = elbowOf(this.frame, a.hand), out = [{ id: 'hand', c: v(l.p.x, 1.1, l.p.z), x: 3.8, y: 1.5, z: 3.8, yaw: l.yaw }, { id: 'wrist', c: v(w.x, 1.4, w.z), x: 2, y: 1.9, z: 2.4, yaw: l.yaw }];
+  lain(): { id: string; c: V3; x: number; y: number; z: number; yaw: number }[] {
+    const a = this.act; if (!a || a.mark !== 'stuck' && a.mark !== 'pinned') return []; const l = this.frame[a.hand], w = wristOf(l), e = elbowOf(this.frame, a.hand), high = a.mark === 'pinned' ? 3 : 1.5, /* On the shaft it stands half clenched, twice a man's height: he fights beside it, for on it he would be in it. */ out = [{ id: 'hand', c: v(l.p.x, high - 0.4, l.p.z), x: 3.8, y: high, z: 3.8, yaw: l.yaw }, { id: 'wrist', c: v(w.x, 1.4, w.z), x: 2, y: 1.9, z: 2.4, yaw: l.yaw }];
     for (const k of [0.22, 0.42]) { const q = mixV(w, e, k), top = q.y + skin(k); if (top < 7.5) out.push({ id: `fore${k * 100}`, c: v(q.x, top / 2, q.z), x: 1.9, y: top / 2, z: 1.9, yaw: l.yaw }); } return out;
   }
   /** Whether a man who stands there would be in it. */
   private inside(P: V3, by: number) { return this.lain().some(q => { const c = Math.cos(q.yaw), s = Math.sin(q.yaw), x = P.x - q.c.x, z = P.z - q.c.z; return P.y < q.c.y + q.y && P.y + 1.7 > q.c.y - q.y && Math.abs(x * c - z * s) < q.x + by && Math.abs(x * s + z * c) < q.z + by; }); }
   /** The hand has come down where Dante's dodge left him: it is nothing solid until he is beside it and not in it. */
   private clear(h: Host) {
-    const a = this.act; if (!a || a.mark !== 'stuck' && a.mark !== 'pinned') { this.shut = false; return; } if (this.shut || this.aside) return; const P = this.mine(h.player.p); if (!this.inside(P, 0.45)) { this.shut = true; this.renew(h); return; } if (h.player.state === 'dead' || h.player.state === 'move') return;
+    const a = this.act; if (!a || a.mark !== 'stuck' && a.mark !== 'pinned') { this.shut = false; return; } if (this.aside) return; const P = this.mine(h.player.p); /* Nobody fights from the back of it while it is pinned: it heaves under him and he is down beside it. */ if (a.mark === 'pinned' && !this.ride && h.player.state !== 'dead' && (h.player.state !== 'air' || a.t < DT * 2) && P.y > 4.4 && this.inside({ ...P, y: 3 }, 0.2)) { this.beside(P); const q = this.aside as V3 | null; this.aside = null; if (q) { const l = hdist(q, P) || 1, d = this.dir((q.x - P.x) / l, 0, (q.z - P.z) / l); h.fling(d.x * 8, 1.5, d.z * 8); } return; } if (this.shut) return; if (!this.inside(P, 0.45)) { this.shut = true; this.renew(h); return; } if (h.player.state === 'dead' || h.player.state === 'move') return;
+    this.beside(P);
+  }
+  /** Sends him to the nearest free place on the floor. */
+  private beside(P: V3) {
     for (let r = 0.4; r < 11; r += 0.4) for (let i = 0; i < 24; i++) { const q = v(P.x + Math.cos(i * Math.PI / 12) * r, P.y, P.z + Math.sin(i * Math.PI / 12) * r), f = FLAGS.find(f => Math.abs(f.p.x - q.x) <= 5 && Math.abs(f.p.z - q.z) <= 4.5); if (f && this.flags.get(f.id)!.k < 3 && !this.inside({ ...q, y: 0 }, 0.6) && !this.shafts.some(s => s.down && hdist(s.p, q) < 1.9)) { this.aside = q; return; } }
   }
   /** The wind of it, which takes him there in a few ticks and not in one. */
@@ -180,7 +188,7 @@ export class Nimrod extends Being<NimrodSpec> {
     }
     const k = this.shake; k.t += DT;
     for (const s of k.stones) if (!s.down && k.t >= s.land) {
-      s.down = true; const w = this.world(s.p), P = h.player, d = hdist(w, P.p); h.cue('rubble', w, S.r); h.crush(w, S.r); if (this.ride || this.tumble || d >= S.r || P.p.y - w.y > 3) continue;
+      s.down = true; const w = this.world(s.p), P = h.player, d = hdist(w, P.p); h.cue('rubble', w, S.r); h.crush(w, S.r + 1.5); if (this.ride || this.tumble || d >= S.r || P.p.y - w.y > 3) continue;
       const hp = P.hp; h.hurt(S.dmg, w); if (P.hp < hp && P.hp > 0) h.fling((P.p.x - w.x) / (d || 1) * 6, 4, (P.p.z - w.z) / (d || 1) * 6);
     }
     if (k.t > S.over) this.shake = null;
@@ -222,7 +230,7 @@ export class Nimrod extends Being<NimrodSpec> {
       else if (a.t > S.set + S.go + S.back) this.done();
       return;
     }
-    if (a.kind === 'gale') { const G = K.gale; if (a.t < G.breathe) { if (a.t <= DT * 1.5) h.cue('inhale', this.world(N.mouth)); this.once(h, 'gale', 'Get behind stone, or hold {parry}'); return; } if (a.t < G.breathe + G.blow) { if (!a.hit) { a.hit = true; h.cue('horn', this.world(N.mouth)); } this.blast(h, inp, v(0, 0.02, 1), G.push, G.chip); } else if (a.t > G.breathe + G.blow + 0.8) this.done(); return; }
+    if (a.kind === 'gale') { const G = K.gale; if (a.t < G.breathe) { if (a.t <= DT * 1.5) h.cue('inhale', this.world(N.mouth)); this.once(h, 'gale', 'Get behind stone, or hold {parry}'); return; } if (a.t < G.breathe + G.blow) { if (!a.hit) { a.hit = true; h.cue('horn', this.world(N.mouth)); /* His own people are blown off their feet by it. */ h.crush(this.world(v(P.x, 0, P.z - 5)), G.sweeps); } this.blast(h, inp, v(0, 0.02, 1), G.push, G.chip); } else if (a.t > G.breathe + G.blow + 0.8) this.done(); return; }
     if (a.kind === 'grab') {
       const G = K.grab;
       if (a.mark === 'held') {
@@ -264,7 +272,7 @@ export class Nimrod extends Being<NimrodSpec> {
   private cast(h: Host, a: Act) {
     a.t += DT; const w = K.cast.wind, u = a.t / w; this.limbTo('L', u < 0.45 ? v(16, 2, 12) : v(13, 27 + u * 3, 4), u < 0.45 ? 9 : 14, { pitch: u < 0.45 ? 0 : 1.2, curl: 1 });
       if (!a.hit && a.t >= w) { a.hit = true; const n = Math.min(this.baits ? 5 : 3, 1 + this.volley); this.volley++; const P = this.mine(h.player.p); h.cue('loose', this.world(this.frame.L.p));
-        for (let i = 0; i < n; i++) { const s = i === 0 ? v(P.x + (h.rand() - 0.5) * 3, 0, P.z + (h.rand() - 0.5) * 3) : v(P.x + (h.rand() - 0.5) * 18, 0, P.z + (h.rand() - 0.5) * 14), at = v(clamp(s.x, -17, 17), 0, clamp(s.z, 21, 58)); this.shafts.push({ p: at, t: 0, land: K.cast.air + i * 0.42, lean: 0.12 + h.rand() * 0.16, yaw: h.rand() * 6.28, down: false, blood: 0 }); } }
+        for (let i = 0; i < n; i++) { const s = i === 0 ? v(P.x + (h.rand() - 0.5) * 3, 0, P.z + (h.rand() - 0.5) * 3) : v(P.x + (h.rand() - 0.5) * 18, 0, P.z + (h.rand() - 0.5) * 14), at = v(clamp(s.x, -17, 17), 0, clamp(s.z, 21, 58)); this.shafts.push({ n: ++this.shot, p: at, t: 0, land: K.cast.air + i * 0.42, lean: 0.12 + h.rand() * 0.16, yaw: h.rand() * 6.28, down: false, blood: 0 }); } }
       if (a.t > w + 0.6) { this.act = null; this.lull = this.volley >= 2 ? 2.4 : 1.7; }
   }
 
@@ -285,9 +293,11 @@ export class Nimrod extends Being<NimrodSpec> {
   }
   private lands(h: Host) {
     for (const s of this.shafts) { if (s.down) { s.blood = Math.min(1, s.blood + DT / 5); continue; } const w = s.t; s.t += DT; if (w < s.land - 1.15 && s.t >= s.land - 1.15) { h.cue('shaft-tell', this.world(s.p)); h.strike(this.world(s.p), K.cast.r, 1.15, K.cast.dmg); }
-      if (s.t >= s.land) { s.down = true; const P = this.mine(h.player.p); if (hdist(P, s.p) < 1.5 && P.y < K.cast.tall && !this.ride) { const d = hdist(P, s.p) || 1; this.aside = v(s.p.x + (P.x - s.p.x) / d * 1.9 + (d < 0.1 ? 1.9 : 0), P.y, s.p.z + (P.z - s.p.z) / d * 1.9); } h.crush(this.world(s.p), 3); h.cue('shaft', this.world(s.p)); const f = FLAGS.find(f => Math.abs(f.p.x - s.p.x) <= N.court.w / 2 && Math.abs(f.p.z - s.p.z) <= N.court.d / 2); if (f && this.flags.get(f.id)!.k === 0) this.crack(h, f.id); this.renew(h); } }
+      if (s.t >= s.land) { s.down = true; const P = this.mine(h.player.p); if (hdist(P, s.p) < 1.5 && P.y < K.cast.tall && !this.ride) { const d = hdist(P, s.p) || 1; this.aside = v(s.p.x + (P.x - s.p.x) / d * 1.9 + (d < 0.1 ? 1.9 : 0), P.y, s.p.z + (P.z - s.p.z) / d * 1.9); } h.crush(this.world(s.p), 5); h.cue('shaft', this.world(s.p)); const f = FLAGS.find(f => Math.abs(f.p.x - s.p.x) <= N.court.w / 2 && Math.abs(f.p.z - s.p.z) <= N.court.d / 2); if (f && this.flags.get(f.id)!.k === 0) this.crack(h, f.id); this.renew(h); } }
     // The bank is frozen rock: an arrow that comes down there, out of reach of his hand, breaks on it. Nobody may wait him out behind it.
     const far = this.shafts.findIndex(s => s.down && s.p.z > 47); if (far >= 0) { h.cue('shaft-breaks', this.world(this.shafts.splice(far, 1)[0].p)); this.renew(h); }
+    // An arrow bears a man for a breath or two, no longer; and none while the hand lies pinned below him, which is where the work is.
+    const Q = this.mine(h.player.p), on = this.ride || Q.y < K.cast.tall - 1.5 ? -1 : this.shafts.findIndex(s => s.down && hdist(s.p, Q) < 2.2 && !(this.act?.mark === 'pinned' && hdist(s.p, this.act.at) < 0.1)); this.perch = Q.y < 3 ? 0 : on < 0 ? this.perch : this.perch + DT; /* Hopping from one to the next buys nothing. */ if (on >= 0 && (this.perch > K.cast.bears || this.act?.mark === 'pinned')) { this.perch = K.cast.bears - 0.6; h.cue('shaft-breaks', this.world(this.shafts.splice(on, 1)[0].p)); this.renew(h); }
     // Too many to walk among: the oldest breaks.
     const up = this.shafts.filter(s => s.down); if (up.length > 7) { const s = up[0]; this.shafts.splice(this.shafts.indexOf(s), 1); h.cue('shaft-breaks', this.world(s.p)); this.renew(h); }
   }
@@ -442,7 +452,7 @@ export class Nimrod extends Being<NimrodSpec> {
       const s = this.shafts.find(s => !s.down && s.t > s.land - 1.15 + late && hdist(s.p, P) < K.cast.r + 1.2); if (s) return run(away(s.p));
       if (a?.kind === 'slam') {
         if (a.mark === 'stuck' && this.phase === 'hunt') { const l = this.frame[a.hand], d = hdist(P, l.p); if (this.cuts[a.hand] >= K.open) { if (this.near(h, l)) { inp.interact = n % 20 < 3; return d > 5 ? Object.assign(run(l.p, false), { interact: inp.interact }) : inp; } return run(l.p); } if (d > 5) return run(l.p); run(l.p, false); inp.mx *= 0.3; inp.mz *= 0.3; inp.attack = beat; return inp; }
-        if (a.mark === 'pinned' && this.baits < 2) { const l = this.frame.L; if (hdist(P, l.p) > 5) return run(l.p); run(l.p, false); inp.mx *= 0.3; inp.mz *= 0.3; inp.attack = beat; return inp; }
+        if (a.mark === 'pinned' && this.baits < 2) { const l = this.frame.L; if (hdist(P, l.p) > 5.9) return run(l.p); run(l.p, false); inp.mx *= 0.3; inp.mz *= 0.3; inp.attack = beat; return inp; }
         if (a.mark === 'pinned') { inp.interact = n % 20 < 3; return this.near(h, this.frame.L) ? inp : run(a.at); }
         if (!a.mark && a.t < K.slam.aim + K.slam.fall + 0.05) { if (this.phase === 'heaven') { const t = this.shafts.filter(s => s.down).sort((x, y) => hdist(x.p, P) - hdist(y.p, P))[0]; if (t && a.t < K.slam.aim - 0.28 + late) return hdist(t.p, P) > 2.4 ? run(t.p) : inp; } if (a.t > K.slam.aim - 0.3 + late || this.phase === 'hunt' && a.t > 0.5 + late) { if (hdist(a.at, P) < K.slam.r + 1.5) { run(away(a.at)); inp.dodge = a.t > K.slam.aim + 0.02 + late * 0.3 && n % 4 < 2; return inp; } } return inp; }
         return inp;
