@@ -1,12 +1,13 @@
 import type { V3 } from '../../sim/types.ts';
-import type { Cast, Line, Pose, Shot } from '../types.ts';
+import type { Cast, Line, Pose } from '../types.ts';
 import { v } from '../../sim/math.ts';
 import { P, Y } from '../../levels/violence/places.ts';
 import { crete } from './crete.ts';
+import { brunetto, type Band } from './brunetto.ts';
 
 /** Where Geryon is during a shot. The dressing reads this; the front end ignores it. */
 export interface Beast { p: V3; to?: V3; yaw: number; pitch?: number; roll?: number; ease?: boolean }
-export type FilmShot = Shot & { geryon?: Beast };
+export type FilmShot = Band & { geryon?: Beast };
 const face = (a: V3, b: V3) => Math.atan2(-(b.x - a.x), -(b.z - a.z));
 const say = (who: string, text: string, c: number, a: number, b = a): Line => ({ who, text, ref: [c, a, b] });
 const cast = (who: string, p: V3, yaw: number, pose: Pose = 'stand', to?: V3): Cast => ({ who, p, yaw, pose, to });
@@ -20,7 +21,6 @@ const mino = P.minotaur, dBrow = v(2.2, B, -47), vBrow = v(3.6, B, -48.2);
 const chi = v(P.chiron.x, K, P.chiron.z - 1.5), dBank = v(-14.4, K, -191), vBank = v(-17.1, K, -193.7);
 const tree = v(9.5, K, -332.4), dTree = v(8.1, K, -329.9), vTree = v(6.4, K, -329.3);
 const bush = P.bush, dWood = v(-8.4, K, -349), vWood = v(-7.2, K, -347.9);
-const dDike = v(-19.6, Y.dike, -497.2), vDike = v(-18.6, Y.dike, -499.6), bru = v(-21.7, Y.sand, -498);
 const dVerge = v(26, V, -570.2), vVerge = v(27.6, V, -570.8), SHORE = v(27, V - 0.7, -574.2);
 const dPurse = v(7.8, V, -567.2), cap = P.capaneus, dCap = v(46.6, cap.y, -453.6), vCap = v(47.8, cap.y, -454.2);
 const dMarg = v(-12.7, Y.dike, -408.6), vMarg = v(-11.5, Y.dike, -406.3);
@@ -86,21 +86,7 @@ export const SCENES: Record<string, FilmShot[]> = {
   'violence.leaves': [
     { dur: 9, from: off(bush, 3.6, 1.6, 3.6), to: off(bush, 4.6, 2.1, 4.8), look: off(bush, 0.6, 0.6, 0.4), fov: 38, line: say('dante', 'Because the charity of my native place Constrained me, gathered I the scattered leaves, And gave them back to him, who now was hoarse.', 14, 1, 3), cast: [cast('dante', off(bush, 1.35, 0, 1.1), face(off(bush, 1.35, 0, 1.1), bush), 'kneel'), cast('virgil', off(bush, 3.1, 0, 0.6), face(off(bush, 3.1, 0, 0.6), bush))] },
   ],
-  'violence.brunetto': [
-    { dur: 6, from: v(-25.6, Y.sand + 2.3, -492.4), to: v(-25, Y.sand + 2.1, -493.2), look: v(-20.7, Y.sand + 1.7, -498.2), fov: 42, line: say('dante', 'By some one I was recognised, who seized My garment’s hem, and cried out, “What a marvel!”', 15, 23, 24), cast: [cast('dante', dDike, face(dDike, v(-22, 0, -502))), cast('virgil', vDike, 0), cast('brunetto', bru, face(bru, dDike), 'reach')] },
-    { dur: 5.5, from: off(bru, -1.3, 1.6, 2.1), to: off(bru, -1, 1.55, 1.9), look: off(dDike, 0, 0.9, 0), fov: 40, line: say('dante', 'Are you here, Ser Brunetto?', 15, 30), cast: [cast('dante', dDike, face(dDike, bru), 'kneel'), cast('brunetto', bru, face(bru, dDike), 'reach'), cast('virgil', vDike, 0)] },
-    { dur: 9, from: v(-27.4, Y.sand + 1, -508), to: v(-27.4, Y.sand + 1.1, -511), look: v(-20.8, Y.sand + 1.9, -500), lookTo: v(-20.8, Y.sand + 1.9, -503), fov: 42, line: say('brunetto', 'whoever of this herd A moment stops, lies then a hundred years, Nor fans himself when smiteth him the fire.', 15, 37, 39), cast: [cast('dante', off(dDike, 0, 0, -1), 0, 'stand', off(dDike, 0, 0, -4)), cast('brunetto', off(bru, 0, 0, -1), 0, 'stand', off(bru, 0, 0, -4)), cast('virgil', off(vDike, 0.6, 0, -1), 0, 'stand', off(vDike, 0.6, 0, -4))] },
-    { dur: 6.5, from: v(-24.8, Y.sand + 2.4, -495.5), to: v(-24.8, Y.sand + 2.3, -497), look: v(-20.4, Y.sand + 1.9, -503), fov: 40, line: say('brunetto', 'If thou thy star do follow, Thou canst not fail thee of a glorious port,', 15, 55, 56), cast: [cast('dante', off(dDike, 0, 0, -4), 0, 'stand', off(dDike, 0, 0, -5.5)), cast('brunetto', off(bru, 0, 0, -4), -0.7, 'stand', off(bru, 0, 0, -5.5))] },
-    // What Farinata began, his teacher finishes: Florence will drive him out (10.79-81, 15.61-64). He is shown taking it standing up.
-    { dur: 7.5, from: v(-25.6, Y.sand + 1.2, -506.6), to: v(-25.2, Y.sand + 1.3, -506), look: v(-20.6, Y.sand + 1.9, -503.2), fov: 42, line: say('brunetto', 'That ungrateful and malignant people, Which of old time from Fesole descended,', 15, 61, 62), cast: [cast('dante', off(dDike, 0, 0, -5.6), face(dDike, bru)), cast('brunetto', off(bru, 0, 0, -5.4), face(bru, dDike), 'point')] },
-    { dur: 5.5, from: v(-17.2, V + 1.7, -500.2), to: v(-17.5, V + 1.7, -500.6), look: v(-20.8, V + 0.4, -503), fov: 40, line: say('brunetto', 'Will make itself, for thy good deeds, thy foe;', 15, 64), cast: [cast('dante', off(dDike, 0, 0, -5.6), face(dDike, bru)), cast('brunetto', off(bru, 0, 0, -5.4), face(bru, dDike))] },
-    { dur: 6.5, from: v(-23.6, Y.sand + 2.7, -499.9), to: v(-23.2, Y.sand + 2.8, -500.3), look: v(-19.7, Y.dike + 1.5, -502.9), fov: 34, line: say('dante', 'Provided that my conscience do not chide me, For whatsoever Fortune I am ready.', 15, 92, 93), cast: [cast('dante', off(dDike, 0, 0, -5.6), face(dDike, bru)), cast('brunetto', off(bru, 0, 0, -5.4), face(bru, dDike))] },
-    { dur: 6, from: v(-25.8, Y.sand + 1.5, -507.4), to: v(-25.3, Y.sand + 1.5, -506.8), look: v(-20.2, Y.sand + 1.1, -502.6), fov: 46, line: say('dante', 'For in my mind is fixed, and touches now My heart the dear and good paternal image', 15, 82, 83), cast: [cast('dante', off(dDike, 0, 0, -5.6), face(dDike, bru), 'kneel'), cast('brunetto', off(bru, 0, 0, -5.4), face(bru, dDike))] },
-    { dur: 6, from: v(-17.4, V + 2.1, -505.6), to: v(-17.7, V + 2, -505.2), look: v(-21, V - 0.7, -502.9), fov: 44, line: say('dante', 'Of you, when in the world from hour to hour You taught me how a man becomes eternal;', 15, 84, 85), cast: [cast('dante', off(dDike, 0, 0, -5.6), face(dDike, bru), 'kneel'), cast('brunetto', off(bru, 0, 0, -5.4), face(bru, dDike))] },
-    { dur: 7, from: v(-24.5, Y.sand + 1.7, -500.5), to: v(-24.2, Y.sand + 1.7, -500.9), look: v(-20.5, Y.sand + 2.3, -503.6), fov: 36, line: say('brunetto', 'A people comes with whom I may not be; Commended unto thee be my Tesoro, In which I still live, and no more I ask.', 15, 118, 120), cast: [cast('dante', off(dDike, 0, 0, -5.6), face(dDike, bru), 'kneel'), cast('brunetto', off(bru, 0, 0, -5.4), face(bru, dDike), 'reach')] },
-    { dur: 4, from: v(-19, V + 3, -492), to: v(-19, V + 3.1, -492.6), look: v(-24, Y.sand + 1, -520), fov: 44, line: say('dante', 'Then he turned round,', 15, 121), cast: [cast('dante', off(dDike, 0, 0, -5.6), 0), cast('brunetto', off(bru, -1, 0, -5.4), 0, 'stand', off(bru, -2.4, 0, -8))] },
-    { dur: 9, from: v(-30.5, Y.sand + 1, -497), to: v(-31, Y.sand + 1.3, -520), look: v(-25.5, Y.sand + 0.8, -501), lookTo: v(-25.5, Y.sand + 0.8, -523), fov: 54, line: say('dante', 'and seemed to be among them The one who wins, and not the one who loses.', 15, 123, 124) },
-  ],
+  'violence.brunetto': brunetto,
   'violence.wheel': [
     { dur: 7, from: off(P.wheel, -3, 7.5, 17), to: off(P.wheel, 2, 6.5, 16), look: off(P.wheel, 0, 0.8, 0), fov: 44, line: say('dante', 'Formed of themselves a wheel, all three of them.', 16, 21), cast: wheelers },
     { dur: 8, from: off(P.wheel, 1.5, 0.9, 2.2), to: off(P.wheel, 1.8, 0.95, 2.4), look: off(P.wheel, -8, 1, 1), lookTo: off(P.wheel, -6, 1, -6), fov: 46, line: say('one of the three', 'Let the renown of us thy mind incline To tell us who thou art, who thus securely Thy living feet dost move along through Hell.', 16, 31, 33) },
