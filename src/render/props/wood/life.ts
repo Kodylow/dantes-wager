@@ -78,6 +78,7 @@ export class Life {
     const p = new Group(), at = o.position.clone(); p.position.set(at.x + Math.sin(yaw) * half, at.y - down, at.z + Math.cos(yaw) * half); p.rotation.order = 'YXZ'; p.rotation.y = yaw; this.root.add(p); o.position.set(0, down, -half); o.rotation.set(0, 0, 0); p.add(o); this.topples.push({ o, pivot: p, near, x, z, t: dur, dur, from: 1.35, decor, id, gone: 0, y: at.y - down });
   }
   tick(time: number, dt: number, sim: Sim, scene: OnScreen | null) {
+    if (scene?.eye && scene.look) { this.cam.copy(scene.eye as Vector3); this.fwd.set(scene.look.x - scene.eye.x, scene.look.y - scene.eye.y, scene.look.z - scene.eye.z).normalize(); } // else the first picture after a cut is dressed for the one before it
     this.lawn.tick(time, dt, scene, this.cam);
     this.reflect(); this.shot = scene; const P = !sim.cutscene ? sim.player.p : null, f = P ?? this.cam, jump = this.first || Math.hypot(f.x - this.last.x, f.z - this.last.z) > 12; this.first = false; this.last.set(f.x, f.y, f.z);
     const seen = (s: string) => !!sim.seenScenes.has(`wood.${s}`), on = (s: string) => sim.cutscene === `wood.${s}`, fled = seen('wolf') || on('virgil') || on('road'), met = seen('virgil') || on('places') || on('refusal') || on('errand') || on('ladies') || !!sim.cutscene?.startsWith('wood.answer');
