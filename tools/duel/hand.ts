@@ -15,7 +15,7 @@ export class Hand {
   beat = 'walk'; private since = 0; private quiet = 0; private left = 5; private rest = 0;
   private s: Sim;
   constructor(s: Sim) { this.s = s;
-    while (s.cutscene) s.endCutscene();
+    while (s.cutscene) s.endCutscene(); s.seenScenes.add('waking'); /* the branch that woke him is broken, and out of the way of the lens */
     const hp: Record<string, number> = { first: 40, left: 30, right: 42, behind: 90, last: 90 }; for (const e of s.enemies) { e.common = false; e.hp = Math.min(e.hp, hp[e.id] ?? 40); e.state = e.id === 'behind' ? 'dormant' : 'idle'; }
   }
   private of(id: string) { return this.s.enemies.find(e => e.id === id); }
