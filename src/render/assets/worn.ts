@@ -36,7 +36,7 @@ export function nape(g: BufferGeometry) {
 const M = new Matrix4(), I = new Matrix4(), S = new Matrix4(), V = new Vector3();
 interface Hung { p: Piece; bones: Object3D[]; inv: Matrix4[]; now: Matrix4[]; w: Float32Array; at: Float32Array; drape: Drape; row: number; /** How many of its rows are kept near where his bones have them. */ bound: number }
 export class Worn {
-  readonly mesh: Mesh; private root: Object3D; private hung: Hung[] = []; private sleeves: Rod[] = []; private rods: { a: Object3D; pa: Vector3; b: Object3D; pb: Vector3; rod: Rod }[] = []; private map: Float32Array; private wide: number; private tex: DataTexture; /** Where each point was in the last picture, and the way back to there. */ private last: Float32Array; private back: DataTexture; private stamp = -1; private from = new Vector3(); private wind = new Vector3();
+  readonly mesh: Mesh; private root: Object3D; private hung: Hung[] = []; /** Rods of their own, plain ones: read through another object they made the whole cloth take two and a half times as long. */ private sleeves: { on: Rod; rod: Rod }[] = []; private all: Rod[]; private arms: Rod[]; private rods: { a: Object3D; pa: Vector3; b: Object3D; pb: Vector3; rod: Rod }[] = []; private map: Float32Array; private wide: number; private tex: DataTexture; /** Where each point was in the last picture, and the way back to there. */ private last: Float32Array; private back: DataTexture; private stamp = -1; private from = new Vector3(); private wind = new Vector3();
   constructor(c: Cloth, root: Object3D) {
     this.root = root; const { plan, data } = c, bone = (n: string) => { const o = root.getObjectByName(n); if (!o) throw new Error(`cloth: no bone ${n}`); return o; }, cut = (at: number, n: number) => data.subarray(at, at + n); this.wide = Math.max(...plan.garments.map(g => g.cols)) + 2; let row = 0;
     for (const p of plan.garments) {
@@ -44,7 +44,8 @@ export class Worn {
       this.hung.push({ p, bones: p.bones.map(bone), inv: p.inv.map(e => new Matrix4().fromArray(e)), now: p.bones.map(() => new Matrix4()), w: cut(p.weights, n * p.bones.length), at: spec.at, drape: new Drape(spec), row, bound: spec.leash.reduce((m, l, i) => l < 9 ? Math.floor(i / p.cols) + 1 : m, 0) }); row += p.rows + 2;
     }
     for (const r of plan.rods) this.rods.push({ a: bone(r.a), pa: new Vector3(...r.pa), b: bone(r.b), pb: new Vector3(...r.pb), rod: { ax: 0, ay: 0, az: 0, bx: 0, by: 0, bz: 0, r: /ForeArm$/.test(r.a) ? /* the steel on them, and the cuffs of his gauntlets */ Math.max(r.r, 0.068) : r.r } });
-    /* His mantle lies on the plates of his upper arms, which stand out further before and behind than at the side. */ for (const [i, r] of plan.rods.entries()) if (/^(Left|Right)Arm$/.test(r.a) && r.a === r.b) this.sleeves.push(Object.defineProperty(Object.create(this.rods[i]!.rod) as Rod, 'r', { value: Math.max(r.r, 0.094) }));
+    /* His mantle lies on the plates of his upper arms, which stand out further before and behind than at the side. */ for (const [i, r] of plan.rods.entries()) if (/^(Left|Right)Arm$/.test(r.a) && r.a === r.b) this.sleeves.push({ on: this.rods[i]!.rod, rod: { ...this.rods[i]!.rod, r: Math.max(r.r, 0.094) } });
+    this.all = this.rods.map(r => r.rod); this.arms = this.sleeves.map(s => s.rod);
     this.map = new Float32Array(this.wide * row * 4); this.tex = new DataTexture(this.map, this.wide, row, RGBAFormat, FloatType); this.tex.minFilter = this.tex.magFilter = NearestFilter; this.tex.generateMipmaps = false; this.last = new Float32Array(this.map.length); this.back = new DataTexture(new Float32Array(this.map.length), this.wide, row, RGBAFormat, FloatType); this.back.minFilter = this.back.magFilter = NearestFilter; this.back.generateMipmaps = false;
     this.mesh = new Mesh(c.geometry); this.mesh.name = 'worn'; this.mesh.userData.cloth = { tex: this.tex, back: this.back, /* 1 if the points have moved since the last picture */ moved: () => this.stamp >= 0 && DRAWN.n - this.stamp <= 1 ? 1 : 0 }; this.mesh.castShadow = this.mesh.receiveShadow = true; root.add(this.mesh);
   }
@@ -53,11 +54,12 @@ export class Worn {
   update(dt: number, wind: Vector3, floor = -1e9) {
     const R = this.root; R.getWorldPosition(V); if (V.distanceTo(this.from) > 3) this.reset(); this.from.copy(V); const first = this.stamp < 0; if (this.stamp !== DRAWN.n) { this.last.set(this.map); this.stamp = DRAWN.n; } const s = 1 / R.matrixWorld.getMaxScaleOnAxis(); S.makeScale(s, s, s);
     for (const r of this.rods) { const c = r.rod; V.copy(r.pa).applyMatrix4(r.a.matrixWorld).multiplyScalar(s); c.ax = V.x; c.ay = V.y; c.az = V.z; V.copy(r.pb).applyMatrix4(r.b.matrixWorld).multiplyScalar(s); c.bx = V.x; c.by = V.y; c.bz = V.z; }
+    for (const { on, rod: c } of this.sleeves) { c.ax = on.ax; c.ay = on.ay; c.az = on.az; c.bx = on.bx; c.by = on.by; c.bz = on.bz; }
     I.multiplyMatrices(S, R.matrixWorld).invert(); this.wind.copy(wind).multiplyScalar(s);
     for (const h of this.hung) {
       const B = h.bones.length, { goal, out, p } = h.drape, X = h.p.cols, A = h.at; h.bones.forEach((b, i) => h.now[i]!.multiplyMatrices(M.multiplyMatrices(S, b.matrixWorld), h.inv[i]!)); const E = h.now.map(m => m.elements);
       for (let i = 0; i < h.drape.n; i++) { const q = i * 3, ax = A[q]!, ay = A[q + 1]!, az = A[q + 2]!; let x = 0, y = 0, z = 0; for (let b = 0; b < B; b++) { const w = h.w[i * B + b]!; if (w < 1e-4) continue; const e = E[b]!; x += w * (e[0]! * ax + e[4]! * ay + e[8]! * az + e[12]!); y += w * (e[1]! * ax + e[5]! * ay + e[9]! * az + e[13]!); z += w * (e[2]! * ax + e[6]! * ay + e[10]! * az + e[14]!); } goal[q] = x; goal[q + 1] = y; goal[q + 2] = z; }
-      const free = /* not sewn to him all over, as the hood is */ h.p.behind >= 0.1; this.outward(goal, out, h.bound, X, h.p.flip, free ? 4 : 1); h.drape.update(dt, this.wind, free ? this.rods.map(r => r.rod) : this.sleeves, floor * s, free ? 2 : 1); this.lay(h, p, I.elements);
+      const free = /* not sewn to him all over, as the hood is */ h.p.behind >= 0.1; this.outward(goal, out, h.bound, X, h.p.flip, free ? 4 : 1); h.drape.update(dt, this.wind, free ? this.all : this.arms, floor * s, free ? 2 : 1); this.lay(h, p, I.elements);
     }
     this.tex.needsUpdate = true; if (first) this.last.set(this.map); const o = this.back.image.data as Float32Array; for (let i = 0; i < o.length; i++) o[i] = this.last[i]! - this.map[i]!; this.back.needsUpdate = true;
   }
