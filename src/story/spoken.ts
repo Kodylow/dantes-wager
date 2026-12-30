@@ -8,8 +8,8 @@ const slug = (s: string) => s.toLowerCase().replace(/^(the|a) /, '').replace(/[^
 export const keyOf = (l: Line) => l.ref ? `${l.ref.join('.')}.${slug(l.who)}` : '';
 export const spoken = (l?: Line): number => l ? RECORDED[keyOf(l)] ?? 0 : 0;
 
-/** The verses everything else falls silent for, before and after: the words over the gate, the angel, Ulysses' last, the stars. Any line inside one of these is great. */
-const GREAT: [number, number, number][] = [[3, 1, 9], [5, 103, 107], [5, 138, 138], [9, 91, 99], [10, 46, 48], [26, 112, 120], [26, 136, 142], [33, 73, 75], [34, 139, 139]];
+/** The verses everything else falls silent for, before and after: the words over the gate, the angel, the last of Francesca, Farinata alone, what Brunetto taught, Ulysses' last, the stars. Any line inside one of these is great. */
+const GREAT: [number, number, number][] = [[3, 1, 9], [5, 103, 107], [5, 137, 138], [5, 141, 142], [9, 91, 99], [10, 46, 48], [10, 91, 93], [15, 84, 85], [26, 112, 120], [26, 136, 142], [33, 73, 75], [34, 139, 139]];
 export const great = (l: Line) => !!l.ref && GREAT.some(([c, a, b]) => l.ref![0] === c && l.ref![1] >= a && l.ref![2] <= b);
 /** Seconds after the picture changes before a voice begins, and after it ends before the next picture. */
 export const BREATH = 0.35, REST = 0.5, STILL = 1.3;
