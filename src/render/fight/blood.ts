@@ -4,6 +4,7 @@ import { rng } from '../../sim/math.ts';
 import type { V3 } from '../../sim/types.ts';
 import { FIGURE } from '../body/sever.ts';
 import { drawn, Env, noise, ramp, strip } from '../fx/env.ts';
+import { fleeting } from '../post/past.ts';
 
 const JETS = 1500, STAINS = 760, VEILS = 44, J = 20, S = 16, VS = 16;
 /** Nothing red may be nearer the lens than this: it would fill the picture. */
@@ -93,7 +94,7 @@ export class Blood {
   // --- how it looks -------------------------------------------------------------
   /** A strand of liquid: whole as it leaves, then drawn thin between its beads, then a row of drops of every size. Lit as the round, wet thing it is. */
   private air() {
-    const m = new MeshPhysicalNodeMaterial({ side: DoubleSide, metalness: 0 }), at = attribute<'vec4'>('bAt', 'vec4'), from = attribute<'vec4'>('bFrom', 'vec4'), to = attribute<'vec4'>('bTo', 'vec4'), form = attribute<'vec4'>('bForm', 'vec4'), run = attribute<'vec4'>('bFlat', 'vec4');
+    const m = fleeting(new MeshPhysicalNodeMaterial({ side: DoubleSide, metalness: 0 })), at = attribute<'vec4'>('bAt', 'vec4'), from = attribute<'vec4'>('bFrom', 'vec4'), to = attribute<'vec4'>('bTo', 'vec4'), form = attribute<'vec4'>('bForm', 'vec4'), run = attribute<'vec4'>('bFlat', 'vec4');
     const age = this.clock.sub(at.w), s = uv().x; // A card passes sixteen things from corner to pixel and no more, and light and shadow want most of them: ours are packed.
     const own = varying(vec4(positionGeometry.y.mul(2), s, form.w, age.sub(s.mul(from.w)).max(0).div(to.w))), across = own.x, along = own.y, seed = own.z, old = own.w, more = varying(vec2(form.z, age.sub(s.mul(from.w)).max(0))), floor = more.x, flew = more.y, side = varying(vec3(0)), face = varying(vec3(0)), flow = varying(vec3(0)), built = varying(vec3(0)), high = built.x, len = built.y, wide = built.z;
     const place = (u: ReturnType<typeof float>) => { const t = age.sub(u.mul(from.w)).max(0), v = mix(from.xyz, to.xyz, u); // A strand is never straight: it left a moving wound, and it wavers more the longer it flies.
