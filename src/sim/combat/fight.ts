@@ -50,7 +50,7 @@ export class Fight {
   token = 0; phrase = 0;
   private trick = 0;
   constructor(s: Sim) { this.s = s; this.sky = new Sky(s); this.close = new Close(s); }
-  reset() { this.token = this.phrase = 0; }
+  reset() { this.token = this.phrase = 0; this.ended = -9; }
 
   // --- the slaughter ----------------------------------------------------------
   /** Something has just died by his hand and the next press may cut in at once. */
@@ -491,7 +491,7 @@ export class Fight {
   }
   /** One tick for every foe. */
   foes() {
-    const s = this.s, P = s.player; s.horde.tick(); this.direct(); s.breeds.direct();
+    const s = this.s, P = s.player; if (P.state === 'finish') this.ended = s.time; s.horde.tick(); this.direct(); s.breeds.direct();
     for (const e of s.enemies) {
       if (e.pain) e.pain.t += DT; if (e.still > 0) { e.still--; continue; } if (s.breeds.tick(e)) continue;
       if (e.state === 'dead') { e.t += DT; this.flung(e); if (e.hurled === 2 && e.t < 4) this.aloft(e); continue; } if (e.state === 'dormant' || e.state === 'held') continue; if (e.rival?.friend) { s.rivals.friend(e); continue; }
@@ -584,9 +584,13 @@ export class Fight {
     }
     for (const o of this.live()) if (o !== e) { const q = hdist(o.p, e.p); if (q < 1.4 && q > 0.01) this.nudge(e, (e.p.x - o.p.x) / q * 2.4 * DT, (e.p.z - o.p.z) / q * 2.4 * DT); }
   }
+  /** The last moment he was still ending somebody. */ private ended = -9;
   /** A blow in progress. State and `t` follow it: windup counts down to each hit, strike to the end of the danger, recover to the end. */
   private act(e: Enemy, d: number, to: number, walk: (yaw: number, sp: number) => string) {
-    const s = this.s, A = e.act!, m = actOf(e)!, K = T.enemy[e.spawn.kind]; A.t += DT;
+    const s = this.s, A = e.act!, m = actOf(e)!, K = T.enemy[e.spawn.kind];
+    // One who was already swinging while he ended another keeps it raised until he can answer it: it never lands as he turns from the dead.
+    const due = m.hits[A.n], left = due ? due.from - A.t : 0; if (left > 0 && s.time - this.ended + left < T.rhythm.answer) { e.yaw = turn(e.yaw, to, 7 * DT); e.state = 'windup'; e.t = left; return; }
+    A.t += DT;
     const shots = e.spawn.kind === 'archer' ? SHOTS[A.id] : undefined; if (shots) {
       if (A.t < m.track) e.yaw = turn(e.yaw, to, 6 * DT); while (shots[A.n] && A.t >= shots[A.n].at) s.loose(e, shots[A.n++].off); const next = shots[A.n], last = shots[shots.length - 1].at; if (next) { e.state = 'windup'; e.t = next.at - A.t; } else { e.state = A.t < last + 0.15 ? 'strike' : 'recover'; e.t = m.dur - A.t; }
     } else {
