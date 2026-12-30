@@ -155,7 +155,7 @@ face(k, 57.5, sh + 9, 28, 6, 5, 9); goArc(k, 'climb', 57.5, sh + 9, 28);
 face(k, 57.5, sh + 18, 34, 6, 5, 9, 'marble'); goArc(k, 'climb', 57.5, sh + 18, 34);
 const west = new Path(k, BOWL.ring[1], sh + 21); west.skin = 'marble';
 checkpoint(around(57.5, sh + 18, 34, 6), { do: 'heal' }, { do: 'spawn', group: 'keep' }, { do: 'objective', text: 'Break through the hoarders’ vaults' });
-west.seg(3.5, 5, 34); west.seg(0, 3, 39, { climb: true, d: 8, mode: 'climb' });
+west.seg(3.5, 5, 34); west.seg(0, 3, 39, { climb: true, d: 13, mode: 'climb' });
 // First strongroom: one long floor that falls away before him in shallow worn steps, straight, so that a weight sent down it
 // keeps its road, goes off the end of it, and takes with it whoever stands in the way. He comes in above them (7.27).
 export const SLOPE = (() => { const len = 28, r = 56.3, half = Math.atan(len / 2 / r) / D, mid = west.a + half; return { len, mid, r, half, from: 35, fall: 0.14, n: 20, d: 13 }; })();
@@ -165,8 +165,8 @@ for (let i = 0, w = SLOPE.len / SLOPE.n; i < SLOPE.n; i++) {
   const p = onSlope((i + 0.5) * w), yaw = SLOPE.mid * D; k.slab(p.x, p.y, p.z, w, SLOPE.d, p.y - BOWL.shelf, { yaw, skin: 'marble' });
   if (i % 4) continue; for (const x of [-1, 1]) { const q = onSlope((i + 2) * w, x * (SLOPE.d / 2 - 0.4)); k.slab(q.x, p.y + 1, q.z, 4 * w, 0.8, 1.4, { yaw, skin: 'masonry' }); }
 }
-// The two kinds together: he who throws all he has away, close under the ledge, and he who will not let go of his, lower down.
-foe('keep', 'umbra', onSlope(6, 0.5), SLOPE.mid * D + Math.PI / 2, { dormant: true, breed: 'squanderer' }); foe('keep', 'brute', onSlope(19, -1), SLOPE.mid * D + Math.PI / 2, { dormant: true, breed: 'roller' });
+// Two who will not let go of theirs, one below the other, and both of them below him.
+foe('keep', 'brute', onSlope(12, -2), SLOPE.mid * D + Math.PI / 2, { dormant: true, breed: 'roller' }); foe('keep', 'brute', onSlope(20, 3), SLOPE.mid * D + Math.PI / 2, { dormant: true, breed: 'roller' });
 for (const s of [4, 14, 26.4]) { const p = onSlope(s); k.go('run', p.x, p.y, p.z); }
 west.a = SLOPE.mid + SLOPE.half;
 // Past its end hangs a floor on a rope, with one of their weights at the other end. Cut it, and the weight goes down and he
@@ -203,6 +203,8 @@ west.seg(3, 3, 41);
 const c2 = west.seg(4, 21.5, 40, { d: 13 });                                                        // second strongroom
 arc(k, 51.1, c2.mid, 41, 20.5, 0.8, 1, { skin: 'masonry' });
 foe('vault', 'brute', polar(57, c2.mid + 5, 40), c2.mid * D - Math.PI / 2, { dormant: true });
+// One from the other side has got in to the hoard, and throws it about: what a hoarder hates most (7.30).
+foe('vault', 'umbra', polar(60, c2.mid + 8.5, 40), c2.mid * D - Math.PI / 2, { dormant: true, breed: 'squanderer' });
 checkpoint(around(57, c2.a0 + 7.6, 40, 15), { do: 'heal' }, { do: 'spawn', group: 'vault' }, { do: 'objective', text: 'Bring down the keeper. The last weight waits on him' });
 // The rule turned over: no hold on this wall, and the weight that has been trying to kill you is the only step up.
 {                                                                                                 // it stops a stride short, so nobody is pinned
