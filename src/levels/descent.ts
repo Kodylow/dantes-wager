@@ -53,6 +53,12 @@ export const LEARNT: Record<string, Learnt[]> = {
   gluttony: [{ way: 'hail', after: 'feast-done', delay: 3 }],
   /** Out of the fen where the wrathful smote each other with head and breast and feet (7.112-113), over their heads. Then what Cerberus still bears the mark of (9.99) goes round his arm, and four rings hang over the thousand. */
   styx: [{ way: 'force', after: 'isletB', delay: 1.5 }, { way: 'chain', after: 'siege1', delay: 3 }],
+  /** Out of the loft, and back over two rows of tombs that burn by turns (9.118). */
+  heresy: [{ way: 'flame', after: 'loft-out', delay: 2 }],
+  /** As his guide went down it with him, out of reach of the Malebranche (23.43-45). */
+  malebolge: [{ way: 'slide', after: 'safe2', delay: 3 }],
+  /** The giant has set him down on the frozen lake (32.22-24). */
+  cocytus: [{ way: 'glass', after: 'down', delay: 4 }],
   // Geryon has set him down, and he has felt how it is done (17.115-117).
   violence: [{ way: 'wheel', after: 'down', delay: 2.5 }],
 };

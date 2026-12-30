@@ -25,6 +25,8 @@ const WINGS: Shape = { at: [-0.86, 1.52, 0.1, 0.86, 1.52, 0.1, -0.09, 0.1, 0.3, 
 const REACHES: Shape = { at: [-0.5, 1.12, -0.34, 0.1, 2.02, -0.06, -0.1, 0.34, -0.62, 0.12, 0.2, -0.46], chest: 0.14, head: -0.2, toe: 0.9, curl: 0.45 };
 const TRAILS: Shape = { at: [-0.6, 1.24, 0.24, 0.1, 2.02, -0.06, -0.12, 0.2, 0.44, 0.1, 0.34, 0.2], chest: 0.3, head: 0.3, toe: 1.2, curl: 0.45 };
 const UPWARD: Shape = { at: [-0.24, 0.96, 0.18, 0.1, 2.04, -0.08, -0.07, 0.06, 0.14, 0.09, 0.34, -0.06], chest: 0.2, head: 0.42, toe: 1.3, curl: 0.6 };
+/** Down a slope: on the bent right leg, the left one out ahead of him with its heel in the rubble, his left hand forward for his balance and the right behind him, with the sword trailing. */
+const SLED: Shape = { at: [-0.56, 1.0, -0.5, 0.62, 0.62, 0.42, -0.1, 0.1, -0.88, 0.17, 0.07, -0.3], chest: 0.06, head: -0.34, toe: -0.35, curl: 0.35 };
 /** The leap of faith: the arms swept back as he drives off the lip, a cross in the air, folded to go over, flung out on his back in the heap, and up on one hand. */
 const DRIVE: Shape = { at: [-0.42, 0.98, 0.5, 0.42, 0.98, 0.5, -0.09, 0.4, -0.16, 0.1, -0.02, 0.3], chest: 0.12, head: 0.3, toe: 1.0, curl: 0.35 };
 const SWAN: Shape = { at: [-0.87, 1.5, 0.12, 0.87, 1.5, 0.12, -0.05, 0.0, 0.2, 0.08, 0.02, 0.15], chest: 0.38, head: 0.42, toe: 1.35, curl: 0.04 };
@@ -44,6 +46,23 @@ export class Aloft {
     write(o, REST); o[P.ch] = T(s => s.chest); o[P.hd] = T(s => s.head); o[P.ch + 2] = -0.16; o[P.curl[0]] = T(s => s.curl); o[P.curl[1]] = 0.95;
     for (let i = 0; i < 12; i++) { const n = Math.floor(i / 3), s = this.limb[i], grip = n === 1, j = i % 3, f = 5.1 + n * 1.3 + j * 0.7, w = T(q => q.at[i]) + (grip ? 0 : Math.sin(this.t * f * 1.7 + i * 2.4) * 0.02 * clamp(sp / 12)); if (cold) s.set(w); else s.to(w, grip ? 26 : 10, 0.6, dt); o[(n < 2 ? P.hand[n] : P.foot[n - 2]) + j] = s.x; }
     for (let i = 0; i < 2; i++) { o[P.fpitch[i]] = T(s => s.toe); o[P.splay[i]] = 0; } o[P.blade] = 0.16; o[P.blade + 1] = -0.98; o[P.blade + 2] = -0.08; attach(k, o, 3, true); this.cold = true; return o;
+  }
+  /** Down a slope of `grade` on his back foot, `lean`ing into a turn; the stone shakes him the more the faster he goes. */
+  slide(k: Skel, o: Pose, A: { grade: number; lean: number; sp: number; t: number }, dt: number) {
+    const cold = this.on === 0; this.on = 1; this.t += dt; const lie = -Math.atan(A.grade) * 0.92, sit = cold ? 0.15 : ease(A.t / 0.2), shake = clamp(A.sp / 14); if (cold) { this.pitch.set(lie * 0.3); this.bank.set(0); }
+    this.pitch.to(lie, 12, 0.8, dt); this.bank.to(-A.lean * 0.42, 9, 0.7, dt); this.q.setFromAxisAngle(Z, this.bank.x).multiply(b.setFromAxisAngle(X, this.pitch.x)); this.low = 0.57 * sit;
+    write(o, REST); const jar = (Math.sin(this.t * 41) * 0.5 + Math.sin(this.t * 67) * 0.5) * 0.014 * shake; o[P.pr] = 0.52 * sit; o[P.pr + 1] = -0.32 * sit; o[P.ch] = SLED.chest + jar; o[P.ch + 1] = 0.2 * sit - A.lean * 0.2; o[P.hd] = SLED.head; o[P.hd + 1] = 0.12 * sit + A.lean * 0.3; o[P.curl[0]] = SLED.curl; o[P.curl[1]] = 0.95;
+    for (let i = 0; i < 12; i++) { const n = Math.floor(i / 3), s = this.limb[i], hand = n < 2, j = i % 3, steer = hand && j === 1 ? A.lean * (n ? 0.22 : -0.22) : 0, gust = hand ? Math.sin(this.t * (6 + n * 1.7 + j) + i * 2.4) * 0.03 * shake : j === 1 ? Math.abs(jar) * 1.4 : 0, w = SLED.at[i] + gust + steer; if (cold) s.set(w); else s.to(w, hand ? 15 : 20, 0.65, dt); o[(hand ? P.hand[n] : P.foot[n - 2]) + j] = s.x; }
+    o[P.fpitch[0]] = SLED.toe; o[P.fpitch[1]] = 0.5; o[P.splay[0]] = o[P.splay[1]] = 0; o[P.blade] = 0.3; o[P.blade + 1] = -0.3; o[P.blade + 2] = 0.9; attach(k, o, 3, true); o[P.pel + 1] = 0.95 - this.low + jar; this.cold = true; return o;
+  }
+  /** Gliding on the ice: low and forward, his weight going from one foot to the other while the free one pushes out behind him and comes home, his arms against his legs. `brake`: turned side on, with the sword in the ice. */
+  skate(k: Skel, o: Pose, A: { sp: number; lean: number; stride: number; brake: number }, dt: number) {
+    const cold = this.on === 0; this.on = 1; this.t += dt; const deep = ease((A.sp - 4) / 5), B = ease(A.brake), go = deep * (1 - B), turn = A.stride / 12.5 * TAU, push = [Math.max(0, Math.sin(turn)), Math.max(0, -Math.sin(turn))], home = [Math.cos(turn) < 0 ? push[0] : 0, Math.cos(turn) > 0 ? push[1] : 0]; if (cold) { this.pitch.set(0); this.bank.set(0); this.shape = [0, 0, 0, 0]; }
+    this.bank.to(-A.lean * 0.5 * (1 - B), 9, 0.7, dt); this.pitch.to(0.24 * B, 10, 0.8, dt); this.q.setFromAxisAngle(Z, this.bank.x).multiply(b.setFromAxisAngle(X, this.pitch.x)); this.low = 0.12 * deep + 0.12 * B;
+    write(o, REST); const over = push[1] - push[0]; o[P.pel] = -over * 0.09 * go; o[P.pr] = -0.42 * go; o[P.pr + 1] = -1.05 * B - over * 0.16 * go; o[P.pr + 2] = over * 0.08 * go; o[P.ch] = -0.26 * go - 0.12 * B; o[P.ch + 1] = over * 0.34 * go + 0.25 * B; o[P.hd] = 0.5 * go; o[P.hd + 1] = 0.75 * B - A.lean * 0.3; o[P.curl[0]] = 0.4; o[P.curl[1]] = 0.95;
+    const at = [0, 1].flatMap(i => { const s = i ? 1 : -1, w = i ? push[0] : push[1]; /* The arm goes forward with the other leg's push. */ return [mix(s * 0.42, i ? 0.42 : -0.5, B), mix(0.98 + 0.16 * w * go, i ? 0.72 : 1.18, B), mix(0.12 - 0.62 * w * go, i ? -0.42 : 0.1, B)]; }).concat([0, 1].flatMap(i => { const s = i ? 1 : -1, u = push[i] * go, h = home[i] * go; return [mix(s * (0.09 + 0.4 * u), i ? 0.3 : -0.26, B), 0.05 + 0.16 * Math.sin(Math.PI * Math.min(1, h)) * (h > 0 ? 1 : 0), mix(-0.12 + 0.7 * u, i ? 0.22 : -0.34, B)]; }));
+    for (let i = 0; i < 12; i++) { const n = Math.floor(i / 3), s = this.limb[i], hand = n < 2; if (cold) s.set(at[i]); else s.to(at[i], hand ? 13 : 26, 0.75, dt); o[(hand ? P.hand[n] : P.foot[n - 2]) + i % 3] = s.x; }
+    for (let i = 0; i < 2; i++) { o[P.fpitch[i]] = 0.5 * push[i] * go; o[P.fyaw[i]] = (i ? -1 : 1) * 0.5 * push[i] * go - 1.1 * B; o[P.splay[i]] = 0; } o[P.blade] = mix(0.16, -0.05, B); o[P.blade + 1] = mix(-0.6, -0.93, B); o[P.blade + 2] = mix(0.78, -0.36, B); attach(k, o, 3, true); o[P.pel + 1] = 0.95 - this.low; this.cold = true; return o;
   }
   /** The whole of a leap of faith, on time to the tick, since where and when he lands is known. */
   faith(k: Skel, o: Pose, F: Faith, dt: number) {

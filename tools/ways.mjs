@@ -4,7 +4,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'; import { spawn, spawnSync } from 'node:child_process'; import { openGame } from './lab/page.mjs';
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }, dry = a.includes('--dry'), fps = +opt('fps', 30), out = opt('out', 'shots/ways'), want = a[0] && !a[0].startsWith('--') ? a[0].split(',') : ['storm'];
 const { page, errors, load, close } = await openGame({ port: +opt('port', 5495), width: +opt('w', 960), webgpu: !!process.env.INFERNO_CARD }); mkdirSync(out, { recursive: true });
-const LEVEL = { storm: 'lust', walls: 'lust', leap: 'wood', dash: 'wood', verge: 'wood', chain: 'styx', rout: 'styx', hail: 'styx', heads: 'styx', wheel: 'malebolge' };
+const LEVEL = { storm: 'lust', walls: 'lust', leap: 'wood', dash: 'wood', verge: 'wood', chain: 'styx', rout: 'styx', hail: 'styx', heads: 'styx', wheel: 'malebolge', flame: 'heresy', slide: 'malebolge', glass: 'cocytus' };
 for (const id of want) {
   if (!await load(LEVEL[id])) break;
   if (opt('tune')) await page.evaluate(t => { window.__tune = t; }, JSON.parse(opt('tune')));
@@ -66,6 +66,35 @@ for (const id of want) {
         on = false; if (P.state === 'ground') return { ...go, sprint: true, jump: l < 9 }; if (n >= order.length) return hail && hit < 0 ? { ...go, attack: P.vel.y < 0 && Math.round(t * 60) % 6 < 2 } : { ...go, attack: P.vel.y < 0 && Math.round(t * 60) % 6 < 2 }; return { ...go, sprint: true, jump: P.t < 0.25, hand: P.t > 0.3 && s.swing.at === to };
       };
     }
+    if (id === 'glass') { // Over the lake in two long curves, a stop on the sword, on again, through the ice, and up under four of them.
+      const T = window.__tune ?? {}; s.ways.add('glass'); s.arsenal.grace.have = 0; for (const t of s.level.triggers) s.fired.add(t.id); for (const e of s.enemies) { e.state = 'dead'; e.hp = 0; e.p.y -= 90; } const a = (T.a ?? 270) * rad, f = { x: -Math.sin(a), z: -Math.cos(a) }, O = { x: T.x ?? -45, z: T.z ?? 90 }, spot = (m, w) => ({ x: O.x + f.x * m - f.z * w, y: -34, z: O.z + f.z * m + f.x * w }); let bot = null, gone = false, been = false;
+      s.enemies.filter(e => e.spawn.kind === 'umbra' && !e.common).slice(0, 5).forEach((e, i) => { e.state = 'idle'; e.hp = 60; e.p = spot(T.far ?? 56, 0); const [m, w] = [[0, 0], [1.3, 0.8], [0.7, -1.3], [5.5, 2.5], [6, -2]][i]; e.p = spot((T.far ?? 56) + m, w); e.yaw = a; e.spawn = { ...e.spawn, group: 'lake', p: { ...e.p }, dormant: false }; });
+      put(spot(0, 0), a); g.rail.snap(P.p, P.yaw);
+      window.__hands = () => {
+        const t = s.time - window.__t0; if (t < 0.6) return { ...NO }; if (bot) return bot.think(); const m = (P.p.x - O.x) * f.x + (P.p.z - O.z) * f.z, w = -(P.p.x - O.x) * f.z + (P.p.z - O.z) * f.x, to = (T.far ?? 56) - m, sway = t < 4.2 ? Math.sin((t - 0.6) * 1.9) * 0.9 : -w * 0.35, l = Math.hypot(1, sway), go = { ...NO, mx: (f.x - f.z * sway) / l, mz: (f.z + f.x * sway) / l, sprint: true };
+        if (P.air.under) { been = true; return { ...go, jump: to < 0.4 }; } if (been && P.state === 'ground') { bot = new Bot(s, EXPERT, 3); return bot.think(); } if (been) return { ...NO, attack: P.vel.y < -2 && s.tick % 6 < 2 };
+        return { ...go, dodge: P.skate && to < 14.2 && s.tick % 6 < 2 };
+      };
+    }
+    if (id === 'slide') { // Down the ruin that sidelong slopes (23.137), through those who come up it, and off it by a leap.
+      s.ways.add('slide'); s.arsenal.grace.have = 0; for (const t of s.level.triggers) s.fired.add(t.id); for (const e of s.enemies) { e.state = 'dead'; e.hp = 0; e.p.y -= 90; } for (const m of s.movers) if (/^ruin/.test(m.id ?? m.m?.id ?? '')) { s.off.add(m.id ?? m.m.id); s.world.enable(m.solid ?? m.m.solid, false); m.on = false; m.c.y = m.prev.y = -900; }
+      const R = window.__ruin = s.level.solids.filter(q => Math.abs(q.c.z + 241.5) < 0.1 && Math.abs(q.h.x - 0.6) < 1e-6).sort((a, b) => a.c.x - b.c.x), top = R[0], foot = R.at(-1), y = q => q.c.y + q.h.y; let bot = null;
+      s.enemies.filter(e => e.spawn.kind === 'umbra' && !e.common && !e.id.startsWith('fawn')).slice(0, 5).forEach((e, i) => { const q = R[Math.min(R.length - 1, 7 + i * 3)]; e.state = 'idle'; e.hp = 60; e.p = { x: q.c.x, y: y(q), z: -241.5 + [-0.4, 0.7, -0.9, 0.3, 0][i] }; e.yaw = -90 * rad; e.spawn = { ...e.spawn, group: 'ruin', p: { ...e.p }, dormant: false }; });
+      put({ x: top.c.x - 5, y: y(top) + 0.2, z: -241.8 }, -90 * rad); g.rail.snap(P.p, P.yaw); let went = false;
+      window.__hands = () => { const t = s.time - window.__t0; if (t < 0.8) return { ...NO }; if (bot) return bot.think(); const go = { ...NO, mx: 1, mz: 0.12 * Math.sin(t * 2.2) }; if (P.air.slide) { went = true; const e = s.enemies.filter(q => q.state !== 'dead' && q.state !== 'down' && !P.air.slide.cut.includes(q.id) && q.p.x > P.p.x + 0.8 && q.p.x < P.p.x + 9 && Math.abs(q.p.z - P.p.z) < 3.5).sort((a, b) => a.p.x - b.p.x)[0]; if (e) { const x = e.p.x - P.p.x, z = e.p.z - P.p.z, l = Math.hypot(x, z); go.mx = x / l; go.mz = z / l; } return { ...go, jump: P.p.x > foot.c.x - 2.5 }; } if (went && P.state === 'ground') { bot = new Bot(s, EXPERT, 3); return bot.think(); } return { ...go, sprint: true, dodge: P.state === 'ground' && P.p.x > top.c.x - 1.6 && s.tick % 6 < 2 }; };
+    }
+    if (id === 'flame') { // Down the row of lids that burn by turns, and never when they are dark; then to whoever keeps the end of it.
+      const T = window.__tune ?? {}, { at } = await import('/src/levels/kit.ts'); for (const w of ['flame']) s.ways.add(w); for (const t of s.level.triggers) s.fired.add(t.id); for (const e of s.enemies) { e.state = 'dead'; e.hp = 0; e.p.y -= 90; }
+      const L = [[36.6, 18.3, -206], [29.6, 18.1, -214], [22.6, 17.9, -206], [15.8, 17.7, -213.5], [8, 17.8, -217], [-9, 17, -217]], burns = l => s.hazards.find(h => Math.abs(h.hazard.zone.c.x - l[0]) < 1.5 && Math.abs(h.hazard.zone.c.z - l[2]) < 1.5); let n = 0, bot = null, held = 0, go3 = false; s.arsenal.grace.have = 0;
+      put({ x: 65, y: 19.5, z: -206 }, 90 * rad); for (let i = 0; i < 600 && !(burns(L[0]).phase === 'warn' && burns(L[0]).left > 0.75); i++) s.step(NO_INPUT); put({ x: 44.6, y: 18.5, z: -215.2 }, 41 * rad); P.hp = 100; g.rail.snap(P.p, P.yaw); // The fire he means to go through goes up as the picture does.
+s.enemies.filter(e => e.spawn.kind === 'umbra').slice(0, 5).forEach((e, i) => { e.state = 'idle'; e.hp = 60; e.p = { x: -9 - i % 3 * 2.4, y: 17, z: -213.5 - i * 1.8 }; e.yaw = -90 * rad; e.spawn = { ...e.spawn, group: 'lids', p: { ...e.p }, dormant: false }; });
+      window.__hands = () => {
+        const t = s.time - window.__t0; if (t < (T.t0 ?? 0.6)) return { ...NO }; if (bot) return bot.think(); if (s.flame.proof > held + 0.3 && n < L.length - 1 && P.state === 'air') n++; held = s.flame.proof; const l = L[n], x = l[0] - P.p.x, z = l[2] - P.p.z, d = Math.hypot(x, z), h = burns(l), go = { ...NO, mx: x / d, mz: z / d, sprint: true };
+        if (d < 1.3 && P.state === 'ground') { if (++n >= L.length) { bot = new Bot(s, EXPERT, 3); return bot.think(); } return go; }
+        if (P.state === 'ground') { const open = m => { const q = s.world.ground(P.p.x + x / d * m, P.p.z + z / d * m, P.p.y + 0.4); return !q || q.y < P.p.y - 2; }; if (n === 3 && !(go3 ||= h.phase === 'on' && h.left > 0.7 || h.phase === 'warn' && h.left < 0.3) && open(1.7)) return { ...NO }; return open(n < 5 ? 0.5 : 1) ? { ...go, jump: true } : go; }
+        if (P.state === 'air') return { ...go, jump: P.vel.y > 0 || !P.air.dash && P.vel.y < 0 && P.t > 0.1 && P.p.y < l[1] + 2.4 && d > 5 && s.tick % 8 < 4, dodge: P.air.ready && !(P.air.dash > 0) && !!h && h.phase === 'on' && Math.hypot(Math.max(0, Math.abs(x) - 1.8), Math.max(0, Math.abs(z) - 2.7)) < (T.d ?? 1.5) && P.p.y < l[1] + 3.2 }; return go;
+      };
+    }
     if (id === 'heads') { // Over the thousand on their own heads, and never down till he likes.
       const R = s.level.rings, C = R.reduce((q, r) => ({ x: q.x + r.p.x / 4, z: q.z + r.p.z / 4 }), { x: 0, z: 0 }), T = window.__tune ?? {}; for (const w of ['force', 'hail']) s.ways.add(w); for (const t of s.level.triggers) s.fired.add(t.id); s.seenScenes.add('styx.refused'); s.fired.delete('furies'); for (const e of s.enemies) if (!e.common) { e.state = 'dead'; e.hp = 0; e.p.y -= 90; }
       put({ x: C.x - 7, y: 3, z: C.z + 15 }, 0); g.rail.snap(P.p, P.yaw); let n = 0, was = 9, bot = null; const most = T.n ?? 5;
@@ -93,7 +122,7 @@ for (const id of want) {
       };
     }
     window.__t0 = s.time; const read = g.ctl.read.bind(g.ctl); g.ctl.read = () => window.__hands(); void read; void wind;
-    window.__tell = () => `${(s.time - window.__t0).toFixed(2)} ${P.state}${s.hail.from ? `+hail${s.hail.from.toFixed(1)}` : ''}${P.air.fling > 0 ? '+fling' : ''}${P.air.stoop ? '+stoop' : ''} ${P.stream ?? ''} at ${P.p.x.toFixed(1)},${P.p.y.toFixed(1)},${P.p.z.toFixed(1)} v ${Math.hypot(P.vel.x, P.vel.y, P.vel.z).toFixed(1)} cam ${g.rail.cam.position.distanceTo({ x: P.p.x, y: P.p.y + 1, z: P.p.z }).toFixed(1)} fov ${g.rail.cam.fov.toFixed(0)} hp ${P.hp.toFixed(0)} foes ${s.enemies.filter(e => e.state === "launch").length} up, ${s.enemies.filter(e => e.state !== "dead" && e.state !== "dormant" && Math.hypot(e.p.x - P.p.x, e.p.z - P.p.z) < 20).map(e => e.id + ':' + e.state + ':' + e.hp.toFixed(0)).join(' ')}`;
+    window.__tell = () => `${(s.time - window.__t0).toFixed(2)} ${P.state}${s.hail.from ? `+hail${s.hail.from.toFixed(1)}` : ''}${P.air.fling > 0 ? '+fling' : ''}${P.air.stoop ? '+stoop' : ''} ${P.stream ?? ''} at ${P.p.x.toFixed(1)},${P.p.y.toFixed(1)},${P.p.z.toFixed(1)} v ${Math.hypot(P.vel.x, P.vel.y, P.vel.z).toFixed(1)} cam ${g.rail.cam.position.distanceTo({ x: P.p.x, y: P.p.y + 1, z: P.p.z }).toFixed(1)} fov ${g.rail.cam.fov.toFixed(0)} ${s.flame.proof > 0 ? 'ablaze ' : ''}${s.arsenal.edge ? 'lit ' : ''}hp ${P.hp.toFixed(0)} foes ${s.enemies.filter(e => e.state === "launch").length} up, ${s.enemies.filter(e => e.state !== "dead" && e.state !== "dormant" && Math.hypot(e.p.x - P.p.x, e.p.z - P.p.z) < 20).map(e => e.id + ':' + e.state + ':' + e.hp.toFixed(0)).join(' ')}`;
     if (!window.__calm) { window.__calm = true; g.r.setAnimationLoop?.(null); }
   }, id);
   const f = `${out}/${id}.mp4`, n = Math.round(+opt('secs', 13) * fps), ticks = []; const ff = dry ? null : spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-movflags', '+faststart', f], { stdio: ['pipe', 'inherit', 'inherit'] });
