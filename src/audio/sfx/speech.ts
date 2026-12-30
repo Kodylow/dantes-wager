@@ -2,12 +2,21 @@ import { before, great, keyOf, RECORDED, STILL } from '../../story/spoken.ts';
 import type { Line, Scene } from '../../story/types.ts';
 import type { Mixer } from './mixer.ts';
 
+/** In the preview the lines of one canto are one file (tools/preview.sh), because a preview may hold only 512. Four bytes say how long the table is, then the table (where each line starts and how long it is), then the lines. */
+const packs = new Map<string, Promise<(k: string) => ArrayBuffer>>();
+const bytes = async (path: string) => { const x = await fetch(new URL(`assets/sound/voices/${path}`, document.baseURI)); if (!x.ok) throw new Error(`${x.status}`); return x.arrayBuffer(); };
+function unpack(k: string) {
+  const canto = k.split('.')[0]; let p = packs.get(canto);
+  if (!p) { packs.set(canto, p = bytes(`${canto}.bin`).then(a => { const n = new DataView(a).getUint32(0, true), at = JSON.parse(new TextDecoder().decode(new Uint8Array(a, 4, n))) as Record<string, [number, number]>; return (k: string) => { const [from, len] = at[k]; return a.slice(4 + n + from, 4 + n + from + len); }; })); p.catch(() => packs.delete(canto)); }
+  return p.then(f => f(k));
+}
+
 /** The poem said aloud in the scenes. The files are fetched when a place is entered and opened when a scene begins, for opened speech is large and a level holds many minutes of it. */
 export class Speech {
   private mix: Mixer; private raw = new Map<string, Promise<ArrayBuffer | null>>(); private open = new Map<string, Promise<AudioBuffer | null>>(); private now: { g: GainNode; s: AudioBufferSourceNode | null } | null = null; private scene = '';
   /** While this is ahead of the clock, everything else steps back. */ until = -1; great = false;
   constructor(mix: Mixer) { this.mix = mix; }
-  private fetch(k: string) { let r = this.raw.get(k); if (!r) this.raw.set(k, r = fetch(new URL(`assets/sound/voices/${k}.mp3`, document.baseURI)).then(x => { if (!x.ok) throw new Error(`${x.status}`); return x.arrayBuffer(); }).catch(e => { console.warn('No voice for', k, e); this.raw.delete(k); return null; })); return r; }
+  private fetch(k: string) { let r = this.raw.get(k); if (!r) this.raw.set(k, r = (import.meta.env.VITE_PREVIEW ? unpack(k) : bytes(`${k}.mp3`)).catch(e => { console.warn('No voice for', k, e); this.raw.delete(k); return null; })); return r; }
   private get(k: string) { let b = this.open.get(k); if (!b) this.open.set(k, b = this.fetch(k).then(a => a ? this.mix.ctx.decodeAudioData(a.slice(0)) : null).catch(e => { console.warn('No voice for', k, e); return null; })); return b; }
   private lines = (s: Scene) => s.shots.flatMap(x => x.line && keyOf(x.line) in RECORDED ? [keyOf(x.line)] : []);
   /** The scenes of the place just entered. Those of the last one are let go. */

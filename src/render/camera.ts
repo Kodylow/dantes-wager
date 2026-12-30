@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Quaternion, Vector3 } from 'three/webgpu';
+import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three/webgpu';
 import type { Enemy, Sim } from '../sim/sim.ts';
 import { FINISH, HERO, heroMove, type HeroMoveId, type Way } from '../sim/combat/moves.ts';
 import { ARMS } from '../sim/arsenal/weapons.ts';
@@ -556,13 +556,21 @@ export class Rail {
     const r = 0.0055 * k * fov / 42; this.cam.rotateX(sway(t * 1.1, seed + 3) * r + tilt); this.cam.rotateY(sway(t * 0.95, seed + 4) * r); this.cam.rotateZ(sway(t * 0.6, seed + 5) * r * 0.8);
     this.fresh = true; this.kicks.length = 0; this.home = null;
   }
-  private home: { p: Vector3; q: Quaternion; fov: number; t: number; secs: number } | null = null;
+  private home: { p: Vector3; q: Quaternion; fov: number; t: number; secs: number; rel?: Vector3 } | null = null;
   /** After a scene: travel from the film's last frame to the player's shoulder. Call after `snap`. */
   glide(from: { p: Vector3; q: Quaternion; fov: number }, secs: number) { if (!this.opts.reducedMotion) this.home = { ...from, t: 0, secs }; }
+  /** From near him the way home goes round him, never through him, and what the lens saw of him slides across the picture instead of leaving it. False from far away, where a straight line serves. */
+  private around(h: { p: Vector3; q: Quaternion; rel?: Vector3 }, p: V3, goal: Vector3, k: number): boolean {
+    const mid = new Vector3(p.x, p.y + C.head * 0.8, p.z), a = h.rel ??= h.p.clone().sub(mid), b = goal.clone().sub(mid), ra = Math.hypot(a.x, a.z), rb = Math.hypot(b.x, b.z); if (ra > 9 || ra < 0.3 || rb < 0.3) return false;
+    const ta = Math.atan2(a.x, a.z), d = Math.atan2(b.x, b.z) - ta, t = ta + Math.atan2(Math.sin(d), Math.cos(d)) * k, r = lerp(ra, rb, k), y = lerp(a.y, b.y, k), up = new Vector3(0, 1, 0), m = new Matrix4();
+    /** How the lens is turned away from looking straight at him. */
+    const off = (o: Vector3, q: Quaternion) => new Quaternion().setFromRotationMatrix(m.lookAt(o, new Vector3(), up)).invert().multiply(q), q = off(a, h.q).slerp(off(b, this.cam.quaternion), k), at = new Vector3(Math.sin(t) * r, y, Math.cos(t) * r);
+    this.cam.position.copy(mid).add(at); this.cam.quaternion.setFromRotationMatrix(m.lookAt(at, new Vector3(), up)).multiply(q); return true;
+  }
   private arrive(p: V3, dt: number) {
     const h = this.home; if (!h) return; h.t += dt; if (h.t >= h.secs) { this.home = null; return; }
     // The last stretch is played by the follow camera itself, so it need not be still for this to land softly.
-    const k = smooth(h.t / h.secs), cam = this.cam, goal = cam.position.clone(), fov = cam.fov; cam.position.lerpVectors(h.p, goal, k); cam.quaternion.copy(h.q.clone().slerp(cam.quaternion, k));
+    const k = smooth(h.t / h.secs), cam = this.cam, goal = cam.position.clone(), fov = cam.fov; if (!this.around(h, p, goal, k)) { cam.position.lerpVectors(h.p, goal, k); cam.quaternion.copy(h.q.clone().slerp(cam.quaternion, k)); }
     // Never through a wall on the way, nor through the player.
     const a = { x: p.x, y: p.y + C.head, z: p.z }, d = cam.position.clone().sub(a as Vector3), l = d.length() || 1; d.divideScalar(l); const free = this.probe.hard(a, d, l, C.pad); if (free < l) cam.position.set(a.x + d.x * free, a.y + d.y * free, a.z + d.z * free);
     this.lens(lerp(h.fov, fov, k)); this.fade = Math.max(this.fade * k, smooth((1.1 - Math.min(l, free)) / 0.6));

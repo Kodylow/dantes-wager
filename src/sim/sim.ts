@@ -1,4 +1,5 @@
 import type { Action, Chase, DeathCause, EnemySpawn, EnemyState, Hazard, HazardPhase, Input, IreBand, Level, Lost, MoveKind, PlayerState, Siege, SimEvent, SimpleEvent, Solid, Strikes, Surface, Trigger, V3, Verb, Wind } from './types.ts';
+import { Known } from './known.ts';
 import { World, type Face } from './world.ts';
 import { Guardians } from './guardians/index.ts';
 import { Breeds, type Wing } from './breeds/breeds.ts';
@@ -158,6 +159,8 @@ export class Sim {
   private off = new Set<string>(); private viewed = new Set<string>(); private woken = new Set<string>(); private tracks = new Map<string, { track: Track; m: MoverState }>(); private snap!: Snap; private cpWanted = true; /** Speed of the deck last jumped from: steering in the air is against it, not the shore. */ private deck = v(); /** The weight an aimed leap was reckoned with, kept until it lands. */ private weight = 1; private lastGust = { w: v(), t: -9 }; private scenedBy = '';
   private fallen = new Map<string, number>(); private solidIds = new Set<string>(); private siegeGroups: Set<string>; private bruised = 0; private burnBeat = 0; private bakeBeat = 0; private shot = 0; private shots = 0;
 
+  /** Whom he has met and killed on the way down. The game puts in what the story so far has. */ known = new Known();
+  /** True the first time he meets one of this sort, and never again. */ meet(type: string) { return this.known.meet(type); }
   constructor(level: Level, seed = 1, choices: Record<string, string> = {}, rivals: Rival[] = []) {
     this.choices = { ...choices };
     this.level = level; this.world = new World(level.solids, level.movers.map(m => m.solid)); this.rand = rng(seed); this.ice = level.lake ? new Ice(this, level.lake) : null; this.fight = new Fight(this); this.breeds = new Breeds(this); this.horde = new Horde(this); this.grasp = new Grasp(this); this.rivals = new Rivals(this, rivals);
@@ -276,7 +279,7 @@ export class Sim {
     this.terrain();
     this.anger();
     this.fight.count();
-    this.fight.foes(); this.rites.step(); this.warrior.step(); this.calling.step(); this.rivals.step();
+    this.fight.debts(); this.fight.foes(); this.rites.step(); this.warrior.step(); this.calling.step(); this.rivals.step();
     this.shafts();
     this.ruin();
     this.burn(true);
@@ -746,7 +749,7 @@ export class Sim {
   hurt(dmg: number, from: V3 | null, cause: DeathCause = 'blow', by?: string, h?: Pick<Hit, 'react' | 'way' | 'push' | 'stop'>, mv?: { move: string; n: number }): boolean {
     const P = this.player;
     if (this.untouchable) return false; if (cause !== 'fall') dmg *= this.aid.hurt;
-    if (by) { if (this.mercy > 0) return false; this.mercy = T.mercy; this.fight.shaken(by); if (P.wrath > 0) dmg *= T.band.wrathHurt; dmg = Math.min(P.hp, dmg * this.ease); if (cause === 'blow') dmg = this.boons.soften(dmg); }
+    if (by) { if (this.mercy > 0) return false; this.mercy = T.mercy; this.fight.shaken(by); if (P.wrath > 0) dmg *= T.band.wrathHurt; dmg = Math.min(P.hp, dmg * this.ease); if (cause === 'blow') dmg = this.boons.soften(dmg); if (dmg >= T.grave.dmg) this.mercy = T.grave.mercy; }
     const kept = cause === 'blow' && dmg >= P.hp && P.hp >= T.last.least && !P.last.spent; if (kept) { P.last = { spent: true, quiet: 0, kills: 0 }; dmg = P.hp - 1; }
     P.hp -= dmg; P.sinceHurt = 0; if (this.level.ire) this.addIre(T.ire.hurt); if (h) P.still = h.stop; else this.hitstop = T.stop.hurt; this.emit(by ? { t: 'hurt', p: { ...P.p }, by, dmg, ...mv, ...(h ? { react: h.react, way: h.way, stop: h.stop, side: from ? sideOf(from, P.p, P.yaw) : 'front' as Side } : {}) } : { t: 'hurt', p: { ...P.p } });
     if (kept) { this.mercy = T.last.safe; this.at('last'); }
