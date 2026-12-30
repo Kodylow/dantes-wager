@@ -69,7 +69,8 @@ const vc = attribute('color', 'vec3'), pw = positionWorld, slopes = (t: N, k = 1
 /** Old wet moss, not lawn: olive, and dark. */
 const MOSS = vec3(0.34, 0.2, 0.62);
 /** The light that comes from all round, brighter from where the sky is open: the wood as Dante sees it on waking, blurred to nothing but light and dark. It is what gives a trunk its shape on the side the sun does not reach. */
-const around = (W: N) => pmremTexture(mirror.texture, W, float(1)).rgb.mul(2.4);
+/** How much of it: little where the bounced light is known point by point. */ export const ROUND = uniform(2.4);
+const around = (W: N, k: N = float(2.4)) => pmremTexture(mirror.texture, W, float(1)).rgb.mul(k);
 /** Slow patches over many metres. */
 const patch = (at: number, scale: number, oct = 3) => mx_fractal_noise_float(vec3(pw.xz.mul(scale).add(at), at * 0.37), oct);
 /** Moss over whatever lies open to the sky: colour, relief and roughness, and how much of it there is. */
