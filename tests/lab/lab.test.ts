@@ -135,7 +135,7 @@ describe('pictures', () => {
   const ok = observe(LEVELS.gym, 'expert', 1), view = { name: 'point-1', calls: 10, tris: 10, reached: true, spread: 30 };
   const both = [ok, observe(LEVELS.gym, 'novice', 1)]; /* as the lab does it: one player alone may end a fight before the last man has seen him */
   const report = (v: object, errors: string[] = []) => says(LEVELS.gym, both, { level: 'gym', views: [{ ...view, ...v }], errors });
-  it('a view on the budget passes and one over it is named', () => { expect(report({ calls: 300 })).toBe(''); expect(report({ calls: 301 })).toContain('point-1 with 301'); expect(report({ tris: 1_300_000 })).toContain('1.30M'); });
+  it('a view on the budget passes and one over it is named', () => { expect(report({ calls: 450 })).toBe(''); expect(report({ calls: 451 })).toContain('point-1 with 451'); expect(report({ tris: 4_100_000 })).toContain('4.10M'); });
   it('shots skipped for time are admitted', () => expect(says(LEVELS.gym, [ok], { level: 'gym', views: [view], errors: [], skipped: ['a 1'] })).toContain('no time to photograph 1 cutscene shots: a 1'));
   it('blank pictures, missed points and page errors are reported', () => { expect(report({ spread: 0.5 })).toContain('almost blank'); expect(report({ reached: false })).toContain('no picture'); expect(report({}, ['TypeError'])).toContain('broken: the page reported: TypeError'); });
 });

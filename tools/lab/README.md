@@ -20,7 +20,7 @@ Each takes `lust,dis` or `all`. In parallel, give each its own `--out` (and `--p
 | leaper | only with `--kind leaper`: strays at a run, over edges and walls, with every leap he has learnt |
 
 **Broken** fails the checks: an expert run that does not finish, a crash, a bad number, a player inside stone or falling for ten seconds, a run that does not repeat exactly, an error in the browser, an exit to a level that does not exist or that fires long before the route ends, a cutscene that is missing, empty or written twice, a checkpoint the expert cannot play on from after dying there, or fewer runs than it takes to prove a level.
-**To look at** never fails: other players giving up, places where a fifth of all runs (or a third of one kind, except the masher) die or lose five seconds, triggers and enemies nobody meets, views over 300 draw calls or 1.2M triangles, blank pictures, points the camera could not reach.
+**To look at** never fails: other players giving up, places where a fifth of all runs (or a third of one kind, except the masher) die or lose five seconds, triggers and enemies nobody meets, views over 450 draw calls or 4M triangles, blank pictures, points the camera could not reach.
 
 A problem found by a bot carries a command that replays that exact run with a timeline. A level with under five route points is shown as not built. Coordinates are where the player last stood, not where they landed.
 
