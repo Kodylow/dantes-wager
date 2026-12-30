@@ -6,7 +6,7 @@ import { AmbientLight, Color, CubeCamera, DirectionalLight, FogExp2, Group, Hemi
 import type { Sim } from '../../../sim/sim.ts';
 import WOODS, { TRUST, WOOD } from '../../../levels/wood.ts';
 import { MOOD } from '../../post/grade.ts';
-import { DUSK, LOW, PLACES, RAKE, type PlaceId } from './lattice.ts';
+import { DEEP, DUSK, LOW, PLACES, RAKE, type PlaceId } from './lattice.ts';
 import type { Mood } from '../../../sim/types.ts';
 import { beast, type FourFooted, type Gait } from '../../assets/beasts.ts';
 import { leopard, lion, wolf } from './beast.ts';
@@ -36,8 +36,8 @@ const AIR: [(x: number, y: number, z: number, s: { fled: boolean; met: boolean }
   [(x, _y, z, s) => s.fled && (x < -20 || z > -30), { fog: 0x37303a, d: 0.0065, dawn: 0.12, sun: 3.4, fill: 0.5, thrown: 3, dusk: 1.5, low: 0.02, floor: 4, key: 0xff9a5e, from: DUSK, hot: [0.95, 0.33, 0.12] }],
   [(_x, y, z) => y > 60 && z < -481, { fog: 0x8d9298, d: 0.0032, dawn: 1, sun: 4.4, fill: 2.2, low: 0.01, floor: 60, key: 0xffe2b8 }],
   [(_x, _y, z) => z < -406, { fog: 0x3a424c, d: 0.0024, dawn: 0.85, sun: 4.6, fill: 0.4, thrown: 3, low: 0.02, floor: 14, key: 0xffd9a8, from: RAKE }],
-  [(x, y) => x > 52 && y > 8, { fog: 0x46525a, d: 0.007, dawn: 0.55, sun: 3, fill: 2.2, low: 0.05, floor: -8 }],
-  [x => x > 52, { fog: 0x22363a, d: 0.0085, dawn: 0.25, sun: 2.6, fill: 2, low: 0.04, floor: -8, key: 0xc2dcd8 }],
+  [(x, y) => x > 52 && y > 8, { fog: 0x33424a, d: 0.0062, dawn: 0.6, sun: 4.4, fill: 0.35, thrown: 3.2, low: 0.035, floor: -8, key: 0xffdf9e, from: DEEP, hot: [0.85, 0.6, 0.3] }],
+  [x => x > 52, { fog: 0x1f3334, d: 0.0075, dawn: 0.5, sun: 4.4, fill: 0.35, thrown: 3.4, low: 0.03, floor: -8, key: 0xffdf9e, from: DEEP, hot: [0.62, 0.52, 0.26] }],
   [(_x, y, z) => y > 0.5 && z < -148, { fog: 0x3b4d57, d: 0.0055, dawn: 0.7, sun: 4.6, fill: 0.3, thrown: 3, front: 1.6, low: 0.03, floor: 4, key: 0xffcf9c, from: LOW }],
   /* Where he wakes and first fights the sun stands low behind whoever comes at him, and to one side: it draws steel, hood and shoulders with a warm edge, and the cold air fills the rest. */
   [() => true, { fog: 0x33454e, d: 0.0055, dawn: 0.55, sun: 4.4, fill: 0.25, thrown: 3, front: 2, low: 0.02, key: 0xffc890, from: LOW }],
@@ -117,14 +117,15 @@ export class Life {
     const g = this.scene.fog as FogExp2 | null; if (g) { g.color.lerp(this.col.setHex(a.fog), 1 - Math.exp(-dt * k)); g.density = damp(g.density, a.d, k, dt); }
     if (!this.sun) for (const o of this.scene.children) if (o.userData.common) o.visible = false; // the walls and vault of the pit: the wood stands under the open sky
     // Each place has its own. One gives way to the next where both know the ground he is on, so that nothing jumps.
-    const P = PLACES, inside = (id: PlaceId) => { const q = P[id]; return f.x > q.lo[0] + 4 && f.x < q.hi[0] - 4 && f.z > q.lo[2] + 4 && f.z < q.hi[2] - 4 && f.y > q.lo[1] && f.y < q.hi[1]; }, here: PlaceId | null = s.met ? inside('home') ? 'home' : null : s.fled ? this.lit === 'home' && inside('home') ? 'home' : inside('chase') ? 'chase' : inside('home') ? 'home' : null : inside('woods') ? 'woods' : inside('climb') ? 'climb' : null;
-    if (s.fled) { void this.thrown.ask('chase'); void this.thrown.ask('home'); } else if (f.z < -200) { void this.thrown.ask('climb'); void this.thrown.ask('chase'); }
-    if (here && this.thrown.lay(here)) this.lit = here;
-    { const t = here && here === this.lit ? a.thrown ?? 0 : 0, l = this.thrown.light; l.intensity = damp(l.intensity, t, k, dt); this.scene.environmentIntensity = damp(this.scene.environmentIntensity, t ? 1 : 2.6, k, dt); ROUND.value = damp(ROUND.value, t ? 0.35 : 2.4, k, dt); }
+    const P = PLACES, inside = (id: PlaceId) => { const q = P[id]; return f.x > q.lo[0] + 4 && f.x < q.hi[0] - 4 && f.z > q.lo[2] + 4 && f.z < q.hi[2] - 4 && f.y > q.lo[1] && f.y < q.hi[1]; }, here: PlaceId | null = s.met ? inside('home') ? 'home' : null : s.fled ? this.lit === 'home' && inside('home') ? 'home' : inside('chase') ? 'chase' : inside('home') ? 'home' : null : inside('woods') ? 'woods' : f.z > -406 && inside('ravine') ? 'ravine' : inside('climb') ? 'climb' : null;
+    if (s.fled) { void this.thrown.ask('chase'); void this.thrown.ask('home'); } else if (f.z < -150) { void this.thrown.ask('ravine'); void this.thrown.ask('climb'); void this.thrown.ask('chase'); }
+    // Two that know different suns do not meet: the light sinks for half a second, and rises as the other.
+    const other = !!here && here !== this.lit && P[here].sun !== P[this.lit].sun && dt < 9; if (here && (!other || this.thrown.light.intensity < 0.3) && this.thrown.lay(here)) this.lit = here;
+    let even = a.fill; { const t = here && here === this.lit ? a.thrown ?? 0 : 0, l = this.thrown.light; l.intensity = damp(l.intensity, t, other ? 5 : k, dt); even = a.thrown && !t && !other ? 2 : a.fill; this.scene.environmentIntensity = damp(this.scene.environmentIntensity, t ? 1 : 2.6, k, dt); ROUND.value = damp(ROUND.value, t ? 0.35 : 2.4, k, dt); }
     if (!this.sun) this.scene.traverse(o => { if (o instanceof DirectionalLight) { if (!this.sun) this.sun = o; else this.front ??= o; } if (o instanceof HemisphereLight) this.fill ??= o; }); if (this.sun) { this.sun.intensity = damp(this.sun.intensity, a.sun * 2.5, k, dt); this.sun.color.lerp(this.col.setHex(a.key ?? 0xcfdde8), e); this.from.lerp(this.look.fromArray(a.from ?? HIGH), e).normalize(); shineFrom(this.sun, this.from, f); aimGobo(this.from, 0.35); if (this.front) { const q = this.front, sunward = Math.atan2(this.from.x, this.from.z);
       /* Where the lens looks at the sun, the cold light falls into their faces. Where it turns away there is no low sun to draw an edge, so the cold light goes round behind them, to the side the sun is not on, and draws it instead. */
       const eye = Math.atan2(this.fwd.x, this.fwd.z), off = wrap(sunward - eye), turned = a.front ? smooth(Math.abs(off) / 1.5) : 0, aim = a.front ? eye - Math.sign(off || 1) * (Math.PI - 2.5 * turned) : sunward + Math.PI;
-      this.cold += wrap(aim - this.cold) * (dt > 9 ? 1 : 1 - Math.exp(-dt * 3)); q.intensity = damp(q.intensity, (a.front ?? 0.55) * (1 + 0.9 * turned), k, dt); q.color.lerp(this.col.setHex(a.front ? 0x9db8d2 : 0x63503c), e); q.position.set(Math.sin(this.cold), 0.22 + 0.2 * turned, Math.cos(this.cold)); } KEY.value.copy(this.sun.position).sub(this.sun.target.position).normalize(); LIT.value.set(this.sun.color.r, this.sun.color.g, this.sun.color.b).multiplyScalar(this.sun.intensity * 0.3); } if (this.fill) this.fill.intensity = damp(this.fill.intensity, a.fill * 1.55, k, dt);
+      this.cold += wrap(aim - this.cold) * (dt > 9 ? 1 : 1 - Math.exp(-dt * 3)); q.intensity = damp(q.intensity, (a.front ?? 0.55) * (1 + 0.9 * turned), k, dt); q.color.lerp(this.col.setHex(a.front ? 0x9db8d2 : 0x63503c), e); q.position.set(Math.sin(this.cold), 0.22 + 0.2 * turned, Math.cos(this.cold)); } KEY.value.copy(this.sun.position).sub(this.sun.target.position).normalize(); LIT.value.set(this.sun.color.r, this.sun.color.g, this.sun.color.b).multiplyScalar(this.sun.intensity * 0.3); } if (this.fill) this.fill.intensity = damp(this.fill.intensity, even * 1.55, k, dt);
   }
   private moodFor(a: Air) { let m = this.moodOf.get(a.fog); if (!m) { const [x, y, z] = a.from!; this.moodOf.set(a.fog, m = { ...this.mood, fog: a.fog, key: a.key ?? this.mood.key, keyDir: { x, y, z }, sun: a.sun }); this.moods.add(m); } return m; }
   private beasts(t: number, dt: number, f: { x: number; y: number; z: number }, s: { fled: boolean; met: boolean; on(q: string): boolean; seen(q: string): boolean }, sim: Sim) {
