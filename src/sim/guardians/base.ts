@@ -8,6 +8,7 @@ export abstract class Being<S extends GuardianSpec> implements Guardian {
   state = 'rest'; t = 0; won = false; camera: CameraHint | null = null; solids: Solid[] = []; readonly spec: S;
   constructor(spec: S) { this.spec = spec; }
   protected to(state: string) { this.state = state; this.t = 0; }
+  /** The picture he goes on taking when he is beaten, if the fight has a last one. */ parting: CameraHint | null = null;
   protected win() { this.won = true; this.to('won'); this.camera = null; }
   abstract tick(h: Host, inp: Input): void;
   abstract reset(h: Host): void;

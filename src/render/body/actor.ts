@@ -24,7 +24,7 @@ import { GRAPPLE_CUTS } from './grapple.ts';
 import { GUARD, HERO_CUTS, READY } from './herocuts.ts';
 import { PRAY_CUTS } from './prayers.ts';
 import type { Motion } from './motion.ts';
-import { RIDE_CUTS, SADDLE, type Act } from './ridecuts.ts';
+import { GALE, RIDE_CUTS, SADDLE, type Act } from './ridecuts.ts';
 import { movesOf } from '../../sim/arsenal/keeper.ts';
 import { SHOTS } from '../../sim/rivals/forms.ts';
 import { marksOf, ready, type BodyId } from '../assets/index.ts';
@@ -158,7 +158,7 @@ export class Actor {
   private trip: Trip | null = null; private way: Trip = { st: 'ground', t: 0, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, kit: 'u', held: false, u: 0, kind: '', fell: 0, dash: false, soar: '', side: 0, edge: null };
   private gait: Gait | null = null; private steps: Gait = { who: 'hero', x: 0, z: 0, arms: 0, roll: 0, pitch: 0, gaze: 0, drop: 0, stand: null }; private going = false; private asleep = false; private brake = 0; private dash = 0; private cold = 0;
   private wear(floor: number) {
-    const S = this.skin!, buzz = this.shiver && this.buzz < 0.25 ? (Math.floor(this.buzz * 120) & 1 ? 1 : -1) * 0.012 : 0; if (S.flash > 0) S.flash = Math.max(0, S.flash - this.live * 9); if (this.fresh) S.reset(); const wd = this.def.wind; this.wind.set(0.5 + this.gx + (wd?.[0] ?? 0), 0, 0.25 + this.gz + (wd?.[2] ?? 0));
+    const S = this.skin!, buzz = this.shiver && this.buzz < 0.25 ? (Math.floor(this.buzz * 120) & 1 ? 1 : -1) * 0.012 : 0; if (S.flash > 0) S.flash = Math.max(0, S.flash - this.live * 9); if (this.fresh) S.reset(); const wd = this.def.wind; this.wind.set(0.5 + this.gx + (wd?.[0] ?? 0), 0, 0.25 + this.gz + (wd?.[2] ?? 0)); if (this.def.skin === 'hero') { this.wind.x += GALE.x; this.wind.z += GALE.z; }
     if (this.wet > 0 && this.trip?.st === 'ground' && this.trip.kit === 'a' && S.flick()) this.wet = 0; S.show(this.k, this.o2, this.w, this.cue ?? this.idle, this.dt, this.live, this.wind, floor > -1e5 ? floor : -1e9, buzz, this.far, this.arm.w ? this.arm : this.bear, this.gait, this.trip); this.skip ^= 1;
   }
   private idle: Cue | null = null; private dt = 0; private named = 0; private over1 = 0;
