@@ -2,17 +2,19 @@
   "about": "The silent reel behind the title. `take`: a film under the folder of takes. `at` and `secs` in seconds. `x`: which part of the width is kept when it is cropped, 0 left to 1 right. `flip` turns the picture about, where the subject would stand behind the title. `live` is where the page shows the player's own Dante instead, for that many seconds.",
   "cuts": [
     {"take": "finishers/films/last-kill-dark-wood.mp4", "at": 0.9, "secs": 2.4, "level": "wood"},
-    {"take": "guardians/nimrod/nimrod-second-film.mp4", "at": 5.2, "secs": 3.2, "level": "cocytus"},
-    {"take": "combat/air-fight-slaughter.mp4", "at": 0.6, "secs": 3.0, "level": "dis"},
-    {"take": "cinematics/live/farinata-rises.mp4", "at": 6.4, "secs": 3.0, "level": "heresy"},
-    {"take": "violence/river-of-blood-after-repairs.mp4", "at": 19.0, "secs": 3.8, "level": "violence"},
-    {"take": "guardians/minotaur/minotaur-first-film.mp4", "at": 95.4, "secs": 3.4, "level": "violence"},
-    {"take": "trailer/films/lucifer.mp4", "at": 152.1, "secs": 2.3, "level": "dis"},
+    {"take": "trailer/boss/nimrod-rises.mp4", "at": 5.8, "secs": 3.0, "level": "cocytus"},
+    {"take": "trailer/films/new/finishers/torn.mp4", "at": 0.9, "secs": 2.5, "level": "dis"},
+    {"take": "trailer/films/new/wood/wood-chase-end-1920.mp4", "at": 25.4, "secs": 2.4, "level": "wood"},
+    {"take": "trailer/boss/minos-hall.mp4", "at": 3.6, "secs": 3.0, "level": "lust", "flip": true},
+    {"take": "cinematics/live/farinata-rises.mp4", "at": 6.4, "secs": 2.6, "level": "heresy"},
+    {"take": "trailer/boss/lucifer-the-eye.mp4", "at": 4.3, "secs": 2.5, "level": "dis"},
     {"live": 7},
-    {"take": "cinematics/live/angel-walks-through-hell.mp4", "at": 80.0, "secs": 3.4, "level": "styx"},
-    {"take": "finishers/films/last-kill-dark-wood.mp4", "at": 5.0, "secs": 3.0, "level": "wood"},
-    {"take": "cinematics/live/cerberus-wakes.mp4", "at": 4.4, "secs": 3.0, "level": "gluttony"},
-    {"take": "violence/river-of-blood-after-repairs.mp4", "at": 81.0, "secs": 2.6, "level": "violence"},
-    {"take": "circles/film/lust-ride-the-storm.mp4", "at": 2.2, "secs": 3.2, "level": "lust"}
+    {"take": "trailer/films/new/gate/gate-run-1920.mp4", "at": 5.4, "secs": 2.4, "level": "gate", "flip": true},
+    {"take": "trailer/boss/charon-hand.mp4", "at": 4.2, "secs": 2.6, "level": "gate", "flip": true},
+    {"take": "trailer/boss/cerberus-storm.mp4", "at": 0.0, "secs": 2.6, "level": "gluttony"},
+    {"take": "trailer/boss/minotaur-out-of-the-cow.mp4", "at": 3.6, "secs": 2.4, "level": "violence"},
+    {"take": "trailer/films/new/finishers/gullet.mp4", "at": 2.2, "secs": 2.6, "level": "dis"},
+    {"take": "trailer/boss/lucifer-ball.mp4", "at": 7.2, "secs": 3.0, "level": "dis"},
+    {"take": "trailer/films/new/movement/leap-of-faith-1920.mp4", "at": 0.0, "secs": 2.4, "level": "wood"}
   ]
 }

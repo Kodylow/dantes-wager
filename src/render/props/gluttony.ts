@@ -62,7 +62,7 @@ function world(): Group {
   for (const s of solids) if (s.id.startsWith('wall') && s.h.x === 1 && s.h.z === 8 && s.c.z < -155) ragged(y.in(M.masonry, s.c.z), s, r, u => 6.5 * Math.pow(noise(u * 0.35 + s.c.x, 2, s.c.z), 1.6) - 0.6);
   for (const s of solids) if (s.id.startsWith('wall') && s.c.z === -256.2 && s.c.y + s.h.y === 29.5) ragged(y.in(M.masonry, s.c.z), s, r, u => { const x = s.c.x + u; return (7.2 - Math.abs(x - 1.2) * 0.385) * Math.min(1, 0.35 + noise(x * 0.3, 7, 2) * 1.1); });
   // The hall: ribs of what was eaten, jars, roots down the cliffs.
-  for (const [x, z, yaw, s] of [[9, -99.5, 0.5, 2.6], [15, -55, 2.4, 2.6], [-30, -58, 1.2, 4.4], [24, -160, 0.3, 6.5], [-26, -206, 2.8, 7], [18, -222, 0.9, 5]]) carcass(y.in(M.bone, z), x, -0.5, z, yaw, s, r);
+  for (const [x, z, yaw, s] of [[9, -99.5, 0.5, 2.6], [31, -48.5, 2.4, 2.6], [-30, -58, 1.2, 4.4], [24, -160, 0.3, 6.5], [-26, -206, 2.8, 7], [18, -222, 0.9, 5]]) carcass(y.in(M.bone, z), x, -0.5, z, yaw, s, r);
   for (const [x, z, t, a, s] of [[-17, -52, 0.5, 1, 1], [9, -56, 1.25, 4, 0.8], [15, -98, 0.7, 2.2, 1.5], [-33, -90, 0.35, 5, 1.5], [-22, -112, 1.1, 0.4, 1.2], [15, -112, 0.2, 3, 1.1], [-24, -136, 0.45, 2, 1.5], [28, -146, 0.9, 5.4, 1.8], [17, -204, 0.6, 1.5, 2], [-15, -226, 1.2, 3.6, 1.6]]) jar(y.in(M.marble, z), x, -0.7 * s, z, t, a, s);
   for (let i = 0; i < 34; i++) { const s = i % 2 ? 1 : -1, z = -46 - i * 6.8 - r() * 3, x = s * (31 + r() * 2), h = 9 + r() * 13; if (z < -54 && z > -112) continue; root(y.in(M.wood, z), [x + s * 3, h, z], [x - s * (4 + r() * 5), -0.6, z + (r() - 0.5) * 9], 0.3 + r() * 0.45, r); }
   // The larder: hooks from beams nobody can reach.

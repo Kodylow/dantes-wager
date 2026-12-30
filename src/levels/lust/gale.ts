@@ -28,7 +28,11 @@ export const STREAMS: { id: string; path: V3[]; radius: number; speed: number; l
   /** Down from the top of Helen's tower: whoever steps off its inner side is carried back to the ring. It wakes when nothing keeps her. */
   { id: 'fall', off: true, path: [gale(253, 38.2, 21.2), gale(246, 38.2, 20.2), gale(237, 36, 17.6), gale(228, 33.6, ringY(228) + 0.4)], radius: 2.6, speed: 12 },
   { id: 'heart', off: true, path: [gale(96, 18, 29), gale(74, 18, 31), gale(46, 18.6, 33.4), gale(14, 18, 36.5), gale(340, 18, 40), gale(310, 17, 42), gale(326, 9, 41.5)], land: at(-8.4, 24, -280.4), radius: 2.6, speed: 12 },
+  /** From the stone past the end of the ascent, up into the wind about the keep. */
+  { id: 'after', off: true, path: [at(-8.9, 30.1, -248.2), at(-13, 32.6, -252), at(-17.6, 37.4, -256.6), at(-17, 41.6, -261.4), at(-9, 41.5, -264.5)], land: at(-8.4, 24, -280.4), radius: 2.4, speed: 12 },
 ];
+/** "And more than a thousand / Shades did he name and point out with his finger" (5.67-68). Whoever stays in the ascent until it dies is flung on to this, and it is not empty. Nobody has to come here. */
+export const FLUNG = { x: -5.7, y: 28, z: -242, w: 10, d: 12, yaw: -1.06 };
 /** Teeth of rock standing in the wind: steer. Worn through, so none bears a man's weight and nobody is left stranded on one. Angle, offset across, and which height they reach. */
 export const TEETH: [deg: number, r: number, top: number][] = [[140, 34.6, 21], [68, 31.4, 24], [30, 34.6, 25], [330, 31.4, 24], [283, 34.4, 22], [212, 35.8, 20], [146, 30.2, 31], [6, 21.6, 41], [22, 22.6, 40]];
 export function storm(p: Plan) {
@@ -54,6 +58,10 @@ export function storm(p: Plan) {
   // One keeper after another, in any order: each pair of these waits for the one before.
   for (const [q, name, more] of [[dido, 'Dido', {}], [cleopatra, 'Cleopatra', {}], [helen, 'Helen', { after: 'free-gate' }]] as const) triggers.push({ id: `free-${q.id}`, cleared: q.id, ...more, actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'hint', text: `Nothing keeps ${name} now but the wind` }, ...(q === helen ? [{ do: 'switch', id: 'fall', on: true } as const] : [])] });
   triggers.push({ id: 'free-two', cleared: 'cleopatra', after: 'free-dido', actions: [] }, { id: 'free-gate', cleared: 'gate', actions: [] }, { id: 'free-three', cleared: 'gate', after: 'free-two', actions: [] }, { id: 'keepers-gone', cleared: 'helen', after: 'free-three', delay: 1.5, actions: [{ do: 'switch', id: 'ascent', on: true }, { do: 'switch', id: 'heart', on: true }, { do: 'checkpoint' }, { do: 'objective', text: 'Rise with the storm' }, { do: 'hint', text: 'A new wind climbs inside the ring. Lean right to take it. Before it dies, leap right, to the wind about the keep' }] });
+  { const q = FLUNG, c = Math.cos(q.yaw), n = Math.sin(q.yaw), off = (x: number, z: number, y = 0): V3 => at(q.x + x * c + z * n, q.y + y, q.z - x * n + z * c);
+    k.slab(q.x, q.y, q.z, q.w, q.d, 3, { id: 'isle-flung', yaw: q.yaw }).astray = true; /* What is left of its house: two corners, too low to hide behind and high enough to be thrown against. */ for (const [i, x, z, w, d, h] of [[1, 4.5, 3.4, 0.9, 5, 2.4], [2, 1.6, 5.5, 5, 0.9, 1.5]] as const) { const b = off(x, z); k.slab(b.x, q.y + h, b.z, w, d, h, { id: `flung-wall${i}`, yaw: q.yaw, skin: 'masonry' }).astray = true; }
+    for (const [i, x, z] of [[1, -2, 3.6], [2, 2, 3.6]] as const) enemies.push({ id: `flung${i}`, kind: 'umbra', breed: 'clasped', pair: 'flung', p: off(x, z), yaw: q.yaw, group: 'flung', dormant: true }); enemies.push({ id: 'flung3', kind: 'umbra', breed: 'carried', rank: 'common', p: off(3, -1), yaw: q.yaw, group: 'flung', dormant: true });
+    triggers.push({ id: 'flung', zone: { c: at(q.x, q.y + 1.4, q.z), h: at(5, 2, 5) }, actions: [{ do: 'spawn', group: 'flung' }] }, { id: 'flung-free', cleared: 'flung', actions: [{ do: 'switch', id: 'after', on: true }, { do: 'heal' }, { do: 'ire', to: 100 }, { do: 'hint', text: 'The wind takes hold again. Leap in, and it goes up to the keep' }] }); }
   // The way the bot goes: with the wind, one stone after another.
   const fly = (...d: number[]) => d.forEach(q => go('fly', low(gale(q)), 3.4)), until = (s: Isle, out: number, side = 0, id = s.id) => { const c = on(s, out, side); k.wait(c.x, c.y, c.z, `free-${id}`, 1.4); };
   k.go('run', -5, 12, -283.4, 1); go('fly', low(at(-5.6, 13.9, -293)), 3); fly(158, 122); go('run', on(dido, 2.4)); go('fight', on(dido, 6)); until(dido, 5); go('run', on(dido, 1.6));
