@@ -1,4 +1,4 @@
-import { Color, Group, SkinnedMesh, Sphere, Vector3, type BufferGeometry, type Object3D } from 'three/webgpu';
+import { Color, Group, Matrix4, SkinnedMesh, Sphere, Vector3, type BufferGeometry, type Object3D } from 'three/webgpu';
 import type { Enemy, Player } from '../../sim/sim.ts';
 import type { Carry } from '../../sim/guardians/types.ts';
 import type { Pose as PoseName } from '../../story/types.ts';
@@ -14,7 +14,8 @@ import { executionOf } from '../../sim/combat/executions/index.ts';
 import type { V3 } from '../../sim/types.ts';
 import { bend, FoeReader, HeroReader, type Cue } from './cue.ts';
 import { BOW, BRU, FOE_CUTS, HEFT, PROWL, UMB } from './foecuts.ts';
-import { EXECUTION_CUTS } from './executions/index.ts';
+import { BOWS, EXECUTION_CUTS } from './executions/index.ts';
+import { bowed } from '../fight/shaft.ts';
 import { FINISH_CUTS } from './finishcuts.ts';
 import { QUICK_CUTS } from './quickcuts.ts';
 import { AWE_CUTS } from './deaths.ts';
@@ -222,12 +223,20 @@ export class Actor {
     // Weight carries on when the feet stop, then comes back past the middle.
     this.ux += (clamp(lx, -70, 70) * 2.6 - this.lx * 100 - this.ux * 11) * dt; this.uz += (clamp(lz, -70, 70) * 2.6 - this.lz * 100 - this.uz * 11) * dt; this.lx = clamp(this.lx + this.ux * dt, -1.3, 1.3); this.lz = clamp(this.lz + this.uz * dt, -1.3, 1.3);
   }
+  private slung: [Matrix4, Matrix4] | null = null;
+  /** What it carries is made on the bones worked out here. While a recorded clip moves the body, or it lies limp, those stand still: the quiver then goes with its back and the bow with its hand, as it last lay there. */
+  private load(S: Skin, limp = false) {
+    const b = this.k.bones, back = S.bone('Chest'), hand = S.bone('RightHand'); if (!back || !hand) return; this.root.updateWorldMatrix(true, false); back.updateWorldMatrix(true, false); hand.updateWorldMatrix(true, false); this.inner.updateMatrix(); const I = LM[0].multiplyMatrices(this.root.matrixWorld, this.inner.matrix).invert(), at = [back, hand], mine = [b[B.chest], b[B.prop]];
+    if (!limp && /^(walk|stand|go)?$/.test(S.playing)) { this.slung ??= [new Matrix4().makeTranslation(0, 0.05, -0.1), new Matrix4()]; mine[1].updateMatrix(); this.slung[1].multiplyMatrices(I, hand.matrixWorld).invert().multiply(mine[1].matrix); return; } if (!this.slung) return;
+    mine[1].updateMatrix(); const was = LM[1].copy(mine[1].matrix).invert(); for (const i of [0, 1]) { LM[2].multiplyMatrices(I, at[i].matrixWorld).multiply(this.slung[i]); if (i) was.premultiply(LM[2]); LM[2].decompose(mine[i].position, mine[i].quaternion, LS); mine[i].scale.setScalar(1); }
+    for (let i = B.extra; i < b.length; i++) { b[i].updateMatrix(); LM[2].multiplyMatrices(was, b[i].matrix).decompose(b[i].position, b[i].quaternion, LS); }
+  }
   private finish(dt: number, floor = this.w.y, grounded = true) {
     const o = this.o; if (this.sq || this.sv) { const n = Math.min(4, Math.ceil(dt * 120)); for (let i = 0; i < n; i++) { this.sv += (-this.sq * 190 - this.sv * 17) * dt / n; this.sq += this.sv * dt / n; } this.sq = clamp(this.sq, -0.42, 0.12); }
     this.dt = dt; const r = this.inert.apply(o, this.live), q = this.o2; q.set(r); q[1] += this.sq; if (this.sq < 0) { q[3] += this.sq * 0.5; q[6] += this.sq * 0.7; q[9] -= this.sq * 0.8; } if (this.k.b.sheath) q[P.drawn] = this.drawn; this.rock(q, dt); if (this.shiver && this.buzz < 0.25) { const a = Math.floor(this.buzz * 120) & 1 ? 1 : -1; q[0] += a * 0.012; q[8] += a * 0.02; q[11] -= a * 0.03; } if (floor > -1e5 && !this.deep) this.rest(q); if (grounded) settle(this.k, q);
     const lift = this.def.lift ?? 0; if (lift) { q[1] += lift / this.k.legK; for (const i of [13, 16]) q[i] += lift; for (const i of [19, 22]) q[i] += lift; }
     this.k.solve(q, this.def.extra && (k => this.def.extra!(k, this.time, this)));
-    if (this.skin) { this.wear(floor); this.fresh = false; return; }
+    if (this.skin) { this.wear(floor); if (this.def.gear) this.load(this.skin); this.fresh = false; return; }
     this.skip ^= 1; if (this.cloth.length && !(this.far && this.skip)) { if (this.far) dt *= 2; this.caps.update(this.k, this.w); const wd = this.def.wind; this.wind.copy(NOWIND); if (wd) this.wind.set(wd[0] * this.w.cos + wd[2] * this.w.sin, wd[1], -wd[0] * this.w.sin + wd[2] * this.w.cos); this.wind.x += this.gx; this.wind.z += this.gz; if (this.furl > 0) { this.furl -= dt; for (const c of this.cloth) c.unfurl(this.w, Math.min(0.5, dt * 11)); } for (const c of this.cloth) c.step(this.k, this.w, this.caps, dt, this.wind, floor, this.time); }
     this.fresh = false;
   }
@@ -498,7 +507,7 @@ export class Actor {
     if (cue?.fresh && !now) this.inert.cut(HALF(cue.id)); else if (!cue && had && !now) this.inert.cut(0.12);
     if (!!leap !== this.leapt && !now) { this.inert.cut(leap ? 0.03 : 0.045); if (!leap) { this.sv -= this.drop ? 5 : 2; this.perch = this.drop ? 0.5 : 0; } } this.leapt = !!leap; if (leap) this.drop = !leap.up; this.perch = Math.max(0, this.perch - dt); this.peer += (peer - this.peer) * (1 - Math.exp(-dt * 10));
     this.asleep = st === 'idle'; this.idle = null; if (cue || leap || st === 'dead' || !this.skin) this.gait = null; else this.roam(brute ? 'brute' : 'umbra', 'foe', dt, 0, false, this.perch > 0 || Math.abs(this.peer) > 0.05); this.hand();
-    let glow = 0xff7a1e, pow = 1, heat = 0, edge = 0, grounded = true, jitter = 0; this.draw = 0; this.spent = false;
+    let glow = 0xff7a1e, pow = 1, heat = 0, edge = 0, grounded = true, jitter = 0; this.draw = 0; this.spent = false; const shoots = cue && BOWS[cue.id]; if (shoots) ({ draw: this.draw, spent: this.spent } = bowed(shoots, cue.t));
     let m = cue && (FOE_CUTS[cue.id] ?? FINISH_CUTS[cue.id] ?? QUICK_CUTS[cue.id] ?? AWE_CUTS[cue.id] ?? GRAPPLE_CUTS[cue.id]); if (cue?.id.endsWith('/asleep') && this.fell === '') { this.fell = -((HERO.x - e.p.x) * this.w.sin + (HERO.z - e.p.z) * this.w.cos) > 0 ? 'front' : 'back'; this.held = HERO.thrust > 0 ? HERO.thrust + e.t : 0; } if (st !== 'dead') this.fell = '';
     if (leap) { this.scramble(o, leap, base); grounded = false; this.loose = true; pow = 1.6; edge = 0.3; }
     else if (cue && m) {
@@ -545,7 +554,7 @@ export class Actor {
   private dropped(cue: Cue): boolean { return !DUEL.bout && this.foe.loose && cue.t < cue.dur - 1.1 && this.skin!.up('Chest') - this.w.y > 0.5; }
   /** The dead: his fire goes out, and he is wherever he has fallen to. */
   private lies(dt: number) {
-    const S = this.skin!, d = this.doll!, D = FALLEN.now, k = Math.exp(-dt * 5), l = this.look; l.glow.multiplyScalar(k); l.heat *= k; l.edge *= k; l.low = d.age > 0.9; if (S.flash > 0) S.flash = Math.max(0, S.flash - dt * 9); if (D) S.letGo((i, o) => D.bone(d, i, null, o), dt, NOWIND, this.w.y);
+    const S = this.skin!, d = this.doll!, D = FALLEN.now, k = Math.exp(-dt * 5), l = this.look; l.glow.multiplyScalar(k); l.heat *= k; l.edge *= k; l.low = d.age > 0.9; if (S.flash > 0) S.flash = Math.max(0, S.flash - dt * 9); if (D) { S.letGo((i, o) => D.bone(d, i, null, o), dt, NOWIND, this.w.y); if (this.def.gear) this.load(S, true); }
   }
 
   /** What he looks at, and where he puts his left hand. */
@@ -578,6 +587,7 @@ export class Actor {
     this.finish(dt, this.w.y, ground); L.st = p;
   }
 }
+const LM = [new Matrix4(), new Matrix4(), new Matrix4()], LS = new Vector3();
 /** Deaths that are only a fall. */ const LIMP = /\/death\/(front|back|left|right|thrown|air)|^die\//;
 const r3 = (x: number) => Math.sin(Math.PI * (x % 1));
 const TMP = new Color();
