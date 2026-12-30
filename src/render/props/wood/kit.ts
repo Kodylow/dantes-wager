@@ -18,6 +18,8 @@ const DIR = 'assets/places/wood/';
 const one = (v: number[]) => { const t = new DataTexture(new Uint8Array(v), 1, 1); t.needsUpdate = true; return t; };
 interface Pic { c: N; n: N }
 const pics = new Map<string, Pic>(), pic = (n: string): Pic => { let p = pics.get(n); if (!p) pics.set(n, p = { c: texture(one([90, 84, 76, 255])), n: texture(one([128, 128, 217, 255])) }); return p; };
+/** The fallen leaves of the clearing, cut out. */
+export const LITTER = pic('fall').c as unknown as { value: Texture };
 /** What the wood mirrors: one capture, taken where the player wakes. */
 export const mirror = new CubeRenderTarget(256, { type: HalfFloatType, generateMipmaps: true });
 /** A real mountain: red the sun on it, green the sky it sees, blue its bare rock. */
