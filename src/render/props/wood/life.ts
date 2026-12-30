@@ -13,7 +13,7 @@ import { leopard, lion, wolf } from './beast.ts';
 import { fbm, limb, Mesher, noise, type P3 } from './geo.ts';
 import { bark, flare, hill, ridge, sky, stone, U } from './mat.ts';
 import { makeFigure } from '../../characters.ts';
-import { AIRY, airNode, KEY, LIT, loadKit, matterOf, mirror, ROUND, round } from './kit.ts';
+import { AIRY, airNode, ASIDE, KEY, LIT, loadKit, matterOf, mirror, ROUND, round } from './kit.ts';
 import { bounce } from './bounce.ts';
 import type { Land } from './land.ts';
 import { aimGobo } from '../../stage/gobo.ts';
@@ -94,6 +94,7 @@ export class Life {
     // One star, seen only from above the wood, and again when Virgil says who sent him (2.55).
     const dusk = on('answer') || on('answer-sent') || on('refusal') || (on('errand') || on('ladies')) && this.cam.y > -100; this.star.visible = dusk || !fled && f.x > 50 && f.z < -195 && f.z > -345; this.star.position.set(dusk ? 0 : 99.5, dusk ? 46 : 100, dusk ? 140 : -328); this.star.lookAt(this.cam); this.star.scale.setScalar((dusk ? 0.45 : 0.8) * (1 + 0.07 * Math.sin(time * 1.9)));
     this.grey.root.visible = this.cam.x > 88 && this.cam.y > 18 && Math.hypot(this.cam.x - 111, this.cam.z + 401) < 60;
+    /* In play nothing hides him; where the lens has gone off to look at him from afar, the picture is made and stands. */ ASIDE.at.value.set(sim.player.p.x, sim.player.p.y + 1.15, sim.player.p.z); ASIDE.k.value = scene?.eye || sim.cutscene ? 0 : 1 - smooth((this.cam.distanceTo(ASIDE.at.value) - 7.5) / 2.5);
     this.close(sim, jump ? 99 : dt); this.glade(sim, dt); this.air(f, { fled, met: met || on('virgil') || on('road'), foes: sim.enemies.filter(e => Math.hypot(e.p.x - f.x, e.p.z - f.z) < 40).length, wall: sim.player.state === 'climb' && sim.player.climb ? Math.atan2(sim.player.climb.nx, sim.player.climb.nz) : null }, jump ? 99 : dt); this.beasts(time, dt, f, { fled, met, on, seen }, sim); this.fall(f, dt, fled, jump, sim); this.ruin.update(jump ? 99 : dt, sim, sim.chases.find(q => q.on), this.she.root.position, this.gap < 40); this.lead(time, dt, f, met, seen('answer') ? 111.5 : seen('errand') ? 102.2 : seen('places') ? 70 : 35.5, sim, jump);
   }
   /** What still water mirrors: one picture of the wood from where Dante wakes, taken as soon as the trees stand. */

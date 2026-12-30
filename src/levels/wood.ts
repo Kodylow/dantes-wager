@@ -44,8 +44,12 @@ k.tree(4.5, 0, 9.7, -70.5, 3.6); k.go('run', 4.5, 9.7, -70.5);
 k.tree(0, 0, 9.1, -78, 3.6); k.go('run', 0, 9.1, -78);
 k.tree(-5, -2, 8.4, -85, 4.4); k.go('run', -5, 8.4, -85); k.go('leap', -6, -2, -100, 1.6);
 // Giants off the line: cover, scale, and other ways up.
-for (const [x, z, w] of [[15, 2, 4], [-19, -9, 4.4], [20, -17, 3.4], [-15, -35, 3.2], [13, -36, 3.8], [-22, -61, 4], [14, -59, 3.4], [-15, -78, 3.6], [22, -76, 4.2]]) k.giant(x, 0, z, w);
-k.twisted(-10.5, 0, -20.5); k.twisted(18, 0, -4.5, 0.8); k.snag(13.6, 0, -11.5); k.snag(-15.5, 0, 0.5, 0.8);
+for (const [x, z, w] of [[23.5, 2.5, 4], [-19, -9, 4.4], [20, -17, 3.4], [-15, -35, 3.2], [13, -36, 3.8], [-22, -61, 4], [14, -59, 3.4], [-15, -78, 3.6], [22, -76, 4.2]]) k.giant(x, 0, z, w);
+// A fallen trunk shuts the clearing on the east: a man thrown that way breaks on it, and the fight does not wander off among the roots.
+k.put('log', 15.6, 1.8, 0.5, 2.8, 23, 2.4, { yaw: -0.05 });
+// Their roots spread well past the trunk. Nobody fights, falls or looks out from inside them.
+for (const [x, z, w] of [[23.5, 2.5, 4], [-19, -9, 4.4]]) k.put('hidden', x, 5, z, w * 1.45, w * 1.45, 6);
+k.twisted(-10.5, 0, -20.5); k.twisted(21, 0, -5, 0.8); k.snag(13.6, 0, -11.5); k.snag(-15.5, 0, 0.5, 0.8);
 for (const [x, z, s] of [[-9.6, -12.2, 1.1], [12.2, 9.8, 0.9], [-11.8, 11.8, 0.7], [15.2, -8.4, 0.6]]) k.boulder(x, 0, z, s);
 // The edge of the first clearing: the wood closes in on it by degrees, not at a hedge. All of it stands outside the fight's floor and off the road home.
 for (const [x, z, w] of [[-27, -4, 3], [27.5, 9.5, 3.6], [-24, 23.5, 3.2], [24, 20.5, 3.8], [10.5, 24.5, 2.8], [-11.5, 24.8, 2.6], [27, -9, 2.8]]) k.giant(x, 0, z, w);
@@ -115,15 +119,16 @@ k.put('giant', 68, 40, -270, 7, 7, 50);
   up(R, 1.2, N + 1.6, R, 5, S - 1.6); pad(R, 5.2, S); k.go('run', R, 5.2, S);
   up(R - 1.6, 5.4, S, L + 1.6, 10.4, S); pad(L, 10.6, S); k.go('run', L, 10.6, S);
   k.put('bough', L, 14.2, N + 3, 6, 6, 2.2, { climb: true }); k.go('run', L, 10.6, S - 1); k.go('climb', L, 14.2, N + 3); k.go('interact', L, 14.2, N + 2); k.go('run', 61.4, 14.2, N + 3); k.go('leap', 60, -8, -256, 2.4); }
-// The Breathing Tree: its boughs rise and sink, slowly, as if the wood were asleep.
+// The Breathing Tree: its boughs rise and sink as if the wood were asleep, and dreaming badly: nobody stands long and waits.
+const WAKES = { speed: 4.6, pause: 0.9 };
 k.go('run', 78, -8, -238); k.go('run', 95, -8, -237);
 k.put('trunk', 109, 15, -236, 7, 7, 25);
 k.put('stump', 96.3, -5.6, -236, 2.8, 2.8, 3); k.go('run', 96.3, -5.6, -236, 0.9);
-k.ride(k.bough('breath-1', 100, -4.8, -236, 4.4, 4.4, [at(0, 0, 0), at(0, 5.6, 0)]), 1);   // it never comes low enough to crush
+k.ride(k.bough('breath-1', 100, -4.8, -236, 4.4, 4.4, [at(0, 0, 0), at(0, 5.6, 0)], WAKES), 1);   // it never comes low enough to crush
 k.put('trunk', 100, 0.8, -228.6, 3.6, 3.6, 9); k.go('run', 100, 0.8, -228.6);
-k.ride(k.bough('breath-2', 104.6, 0.8, -228.6, 3.6, 3.6, [at(0, 0, 0), at(6, 5.4, 0)], { phase: 2 }), 1);
+k.ride(k.bough('breath-2', 104.6, 0.8, -228.6, 3.6, 3.6, [at(0, 0, 0), at(6, 5.4, 0)], { phase: 2, ...WAKES }), 1);
 k.put('trunk', 112.4, 6.4, -222.6, 3.6, 3.6, 15); k.go('run', 112.4, 6.4, -222.6);
-k.ride(k.bough('breath-3', 107, 6.4, -222.6, 3.6, 3.6, [at(0, 0, 0), at(0, 8.8, -4.6)], { phase: 1 }), 1);
+k.ride(k.bough('breath-3', 107, 6.4, -222.6, 3.6, 3.6, [at(0, 0, 0), at(0, 8.8, -4.6)], { phase: 1, ...WAKES }), 1);
 k.go('run', 109, 15, -235); k.go('interact', 110, 15, -236); k.go('run', 109, 15, -238.4); k.go('leap', 97, -8, -246, 2.4);
 // Out, where the thorns were.
 k.go('run', 92, -8, -262, 1.6); k.go('run', 87, -8, -276, 1.6); k.go('run', 86.5, -8, -286); k.go('run', 86.5, -8, -298);
@@ -226,6 +231,7 @@ k.put('stump', -81, 11.9, -166.4, 2.8, 2.8, 12); k.go('run', -81, 11.9, -166.4, 
 k.run(-73.6, 10.8, -150.4, -63.5, 9, -138, W); k.go('run', -72, 10.6, -148.4, 2); k.go('run', -64.6, 9.2, -139.3, 2);
 k.run(-58.5, 7, -134.5, -62, 6.4, -100, W); k.go('run', -58.8, 7, -131, 2.3); k.go('run', -61.8, 6.4, -102, 2.3);
 k.rotten(-61.9, -102.5, -61, -79, 6.6, 3, 34, 'fall3'); k.go('run', -61.8, 6.6, -98.6, 1.2); k.go('run', -61.1, 6.6, -82, 1.2);
+for (const x of [-70.3, -52.7]) k.put('bank', x, 10.5, -91, 4, 23, 22);   // the split he crosses on it has walls of its own, and no hill cut off square
 k.run(-61, 6.4, -82, -55, 5.6, -40, W); k.root(-58.5, 6, -64, 13, 0.9, 0.14); k.go('run', -57.3, 5.8, -55, 2.3); k.go('run', -55.2, 5.6, -41, 2.3);
 k.run(-55, 5.6, -40, -45, 5.2, 4, W);
 k.put('slope', -41, 5, 12, 17.6, 18, 8); k.put('bank', -41, 13, 22.6, 20, 4, 14); k.put('bank', -51.5, 13, 12, 4, 20, 14);  // the lip above the clearing
