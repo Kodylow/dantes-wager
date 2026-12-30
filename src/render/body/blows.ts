@@ -3,10 +3,6 @@ import type { Act, Take } from './takes.ts';
 /** Seconds of `hero/combo` at which each cut passes through what it cuts, and between them the moments at which the follow-through of one has become the wind-up of the next. */
 const L1 = 1.0, L2 = 1.51, L5 = 3.29, B1 = 1.27, B2 = 1.85;
 
-/** The same for `hero/cuts`, the four on the ground: the whole man drawn first (tools/blender/sword.py), then acted, so that every cut is a step, off the back foot and through the hips. */
-const S1 = 0.99, S2 = 1.485, S3 = 2.05, S4 = 2.44, S5 = 3.34, W1 = 1.29, W2 = 1.8, W4 = 2.74;
-const steps = (map: [number, number][], span: number): Take => ({ at: 0, clip: 'hero/cuts', map, flow: true, span });
-
 const CRASH: [number, number][] = [[0, 2.9], [0.42, 3.32], [0.7, 3.6], [1.05, 3.95], [1.6, 4.5]];
 const chain = (map: [number, number][], span: number, one = ''): Take => ({ at: 0, clip: 'hero/chain' + one, map, flow: true, span });
 
@@ -27,14 +23,14 @@ export const BLOW_ACTS: Record<string, Act> = {
   'hero/turn': { takes: [{ at: 0, clip: 'hero/turn-cut', map: [[0, 0.25], [0.167, 0.6], [0.2, 0.66], [0.36, 0.95], [0.66, 1.5]], flow: true, span: 0.07 }], go: [[0, 0], [0.14, 12], [0.24, 12], [0.66, 0]] },
   // Off his feet, over his own shoulder, on to a knee and up. From the side he is spun to face it as he goes.
   ...Object.fromEntries((['front', 'back', 'left', 'right'] as const).map((q): [string, Act] => { const b = q === 'back', y = q === 'left' ? 80 : q === 'right' ? -80 : 0; return [`hero/down/${q}`, { takes: [{ at: 0, clip: b ? 'hero/downB' : 'hero/downF', map: b ? [[0, 0.32], [0.18, 0.52], [0.38, 0.76], [0.56, 1.05], [0.74, 1.3], [1.05, 1.75]] : [[0, 0.32], [0.22, 0.64], [0.54, 1.12], [0.74, 1.34], [1.05, 1.8]], flow: true, span: 0.06, loose: true }], ...(y ? { go: [[0, 0], [0.18, y], [0.62, y * 0.9], [1.05, 0]] as const } : {}) }]; })),
-  // The four cuts are one take from end to end (tools/blender/sword.py): the hips begin each, and where one ends the next is already wound. A press goes on along it; without one he slows in the wound pose and comes back to his guard.
-  'hero/light1': { takes: [steps([[0, S1 - 0.33], [0.15, S1], [0.18, S1 + 0.04], [0.3, W1], [0.62, W1 + 0.1]], 0.13)], go: [[0, 0], [0.12, 18], [0.2, 18], [0.62, 0]] },
-  'hero/light2': { takes: [steps([[0, W1], [0.14, S2], [0.17, S2 + 0.04], [0.29, W2], [0.62, W2 + 0.06]], 0.1)] },
-  'hero/light3': { takes: [steps([[0, W2], [0.13, S3], [0.16, S3 + 0.04], [0.3, S4], [0.46, W4], [0.7, W4 + 0.08]], 0.1)], go: [[0, 0], [0.11, 14], [0.32, 14], [0.7, 0]] },
-  'hero/light4': { takes: [steps([[0, W4], [0.31, S5], [0.45, S5 + 0.2], [0.62, S5 + 0.55], [0.95, S5 + 1.1]], 0.1)] },
+  // The four cuts are one unbroken take of a filmed swordsman, put on true joints (tools/swordsman): where one ends the next is already wound. A press goes on along it; without one he slows in the wound pose and comes back to his guard.
+  'hero/light1': { takes: [{ at: 0, clip: 'hero/five', map: [[0, 0.22], [0.15, 0.63], [0.3, 1.09], [0.62, 1.18]], flow: true, span: 0.13 }], go: [[0, 0], [0.12, -10], [0.2, -10], [0.62, 0]] },
+  'hero/light2': { takes: [{ at: 0, clip: 'hero/five', map: [[0, 1.06], [0.14, 1.52], [0.29, 1.98], [0.62, 2.08]], flow: true, span: 0.1 }] },
+  'hero/light3': { takes: [{ at: 0, clip: 'hero/five', map: [[0, 1.98], [0.13, 2.41], [0.3, 3.17], [0.46, 3.59], [0.7, 3.69]], flow: true, span: 0.1 }], go: [[0, 0], [0.11, 22, 0, 0, -0.08], [0.32, 22, 0, 0, -0.08], [0.7, 0]] },
+  'hero/light4': { takes: [{ at: 0, clip: 'hero/five', map: [[0, 3.59], [0.31, 4.53], [0.45, 4.733], [0.95, 4.733]], flow: true, span: 0.1 }, { at: 0.52, clip: 'hero/stance', map: [[0.52, 0], [0.95, 0.12]], span: 0.34 }], go: [[0, 0], [0.25, 8], [0.4, 8], [0.95, 0]] },
   // One recording each, by the same tool: he draws back from where the sword hangs, and the hips bring it round.
   'hero/heavy': { takes: [{ at: 0, clip: 'hero/heavy-cut', map: [[0, 0.53], [0.24, 0.87], [0.4, 1.08], [0.44, 1.13], [0.68, 1.45], [1, 1.83]], flow: true, span: 0.12 }] },
-  'hero/riposte': { takes: [{ at: 0, clip: 'hero/riposte-cut', map: [[0, 0.16], [0.2, 0.45], [0.25, 0.64], [0.33, 0.86], [0.46, 1.08], [0.8, 1.42]], flow: true, span: 0.08 }], go: [[0, 0], [0.19, 0], [0.25, 0, 0, 0, -0.16], [0.33, 0, 0, 0, -0.24], [0.6, 0]] },
+  'hero/riposte': { takes: [{ at: 0, clip: 'hero/riposte-cut', map: [[0, 0.16], [0.2, 0.45], [0.25, 0.6], [0.33, 0.86], [0.46, 1.08], [0.8, 1.42]], flow: true, span: 0.08 }], go: [[0, 0], [0.1, 0], [0.2, 6, -0.05], [0.25, 6, -0.05, 0, -0.16], [0.33, 4, -0.03, 0, -0.24], [0.6, 0]] },
   // A man behind him. The turn itself is the game's (22 radians a second), and the clip has just that much taken out of it.
   // Blade up, and behind it a man who stands: he does not cower from what he means to turn. The same take the beat is of, at the moment before it, and he breathes there for as long as it is held.
   'hero/parry': { takes: [WARD] }, 'hero/guard': { takes: [WARD] },

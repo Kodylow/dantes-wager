@@ -32,7 +32,7 @@ describe('shots', () => {
   });
   it('last as long as their words need', () => { expect(shotLength(shot())).toBe(2); expect(shotLength(shot({ line: { who: 'a', text: 'one '.repeat(29), ours: true } }))).toBeCloseTo(10.9, 5); });
   it('leave air over a head, but not over one left out on purpose', () => {
-    const c = [{ who: 'virgil', p: at(0, 0, 0), yaw: 0 }]; expect(headroom(shot({ from: at(0, 1.3, 1.8), look: at(0, 1.2, 0), cast: c }), 0, 42, 1.78)).toBeGreaterThan(0.01);
+    const c = [{ who: 'virgil', p: at(0, 0, 0), yaw: 0 }]; expect(headroom(shot({ from: at(0, 1.3, 1.8), look: at(0, 1.1, 0), cast: c }), 0, 42, 1.78)).toBeGreaterThan(0.01);
     expect(headroom(shot({ from: at(0, 1.6, 7), cast: c }), 0, 42, 1.78)).toBe(0); expect(headroom(shot({ from: at(0, 1, 2), look: at(0, 0.5, 0), cast: c }), 0, 42, 1.78)).toBe(0);
   });
   it('know a jump cut from a clean one', () => { expect(alike(shot(), shot({ from: at(0.5, 1.6, 5) }))).not.toBeNull(); expect(alike(shot(), shot({ from: at(6, 1.6, 0) }))).toBeNull(); expect(alike(shot(), shot({ from: at(0, 1.6, 2) }))).toBeNull(); });
