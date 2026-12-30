@@ -7,7 +7,7 @@ import type { Enemy, Sim } from '../../src/sim/sim.ts';
 /** Where they wait, ahead of the way he comes in and to its right, in metres. */
 const PLACES: [string, number, number][] = [['first', 9, 0.4], ['left', 11, -3.6], ['right', 12, 3.4], ['last', 15.5, 0.6], ['behind', 5, -7.5]];
 export function staged(L: Level): Level {
-  /* Nearer the middle of the clearing than where he woke: the lens would have the tree of that morning's branch before it. */ const S = { ...L.spawn, z: L.spawn.z - 9 }, f = { x: -Math.sin(L.yaw), z: -Math.cos(L.yaw) };
+  /* Nearer the middle of the clearing than where he woke: the lens would have the tree of that morning's branch before it. */ const S = { ...L.spawn, z: L.spawn.z - 6 }, f = { x: -Math.sin(L.yaw), z: -Math.cos(L.yaw) };
   return { ...L, spawn: S, enemies: PLACES.map(([id, d, r]) => ({ id, kind: 'umbra' as const, group: id === 'last' ? 'last' : 'duel', yaw: L.yaw + Math.PI, p: { x: S.x + f.x * d - f.z * r, y: S.y, z: S.z + f.z * d + f.x * r } })), triggers: [], strikes: [], intro: undefined, opening: undefined, cutscene: undefined } as unknown as Level;
 }
 const alive = (e?: Enemy) => !!e && e.state !== 'dead';
