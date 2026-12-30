@@ -1,6 +1,7 @@
 import type { Mood } from '../sim/types.ts';
 import { at, level, zone } from './kit.ts';
 import { BREATHS, PLAN } from './heresy/plan.ts';
+import { CRYPTS } from './heresy/court.ts';
 import { HERE, stands } from './springs.ts';
 
 /** The Burning Tombs. One rule: the lids keep time. Burn, go dark, breathe, on one clock of four beats.
@@ -14,6 +15,7 @@ import { HERE, stands } from './springs.ts';
  *  Light: a light on each burning lid for as long as it burns. */
 /** One pale, dead light from above and fire from below: the stone stays stone, and orange belongs to the fire alone. */
 const FURNACE: Mood = { sky: 0x07060a, fog: 0x1c0c0a, fogDensity: 0.0075, key: 0x6d83a6, sun: 6.2, keyDir: at(-0.5, 0.72, 0.42), ambient: 0x23262e, accent: 0x9a3a18, weather: 'ash' };
+const entombed = (n: number, group: string) => { const q = CRYPTS[n]!; return { id: `lie${n}`, kind: 'umbra' as const, breed: 'entombed' as const, tomb: q.id, p: q.out, yaw: q.yaw, group, dormant: true }; };
 const umbra = (id: string, x: number, y: number, z: number, yaw: number, group: string, o: object = {}) => ({ id, kind: 'umbra' as const, p: at(x, y, z), yaw, group, ...o });
 
 /** One of the parties that fought over Florence, facing the middle of Farinata's court. */
@@ -30,12 +32,12 @@ export default level(PLAN, {
     { zone: zone(-10, 22, -304.5, 18, 3, 3), to: at(-10, 2, -262), into: 'ash' },
     { zone: zone(-99, 39, -313, 4, 3, 6), to: at(-115.5, 10, -283), into: 'ash' },
   ],
+  tombs: CRYPTS,
   enemies: [
     // One alone, with a ledge above him: here the parry is taught, or not needed at all.
     umbra('w1', -3, 3, -99, 0, 'watch', { patrol: [at(-1, 3, -99), at(-11, 3, -99)] }),
-    umbra('h1', -11, 2.5, -142.5, Math.PI, 'house'), umbra('h2', -1, 2.5, -143.5, Math.PI, 'house'),
-    { id: 'h4', kind: 'brute', p: at(-13, 2.5, -156), yaw: Math.PI, group: 'house2', dormant: true },
-    { id: 'l2', kind: 'brute', p: at(69, 19.5, -210), yaw: 1.57, group: 'loft2', dormant: true }, umbra('l3', 69, 19.5, -200, 1.57, 'loft', { dormant: true }),
+    umbra('h1', -11, 2.5, -142.5, Math.PI, 'house'), { id: 'h4', kind: 'brute', p: at(-1, 2.5, -144.5), yaw: Math.PI, group: 'house' },
+    umbra('l2', 69, 19.5, -210, 1.57, 'loft', { dormant: true }), umbra('l3', 69, 19.5, -200, 1.57, 'loft', { dormant: true }),
     umbra('l1', -14, 17, -217, -1.57, 'lids'),
     // "Two several times I scattered them" / "If they were banished, they returned on all sides, the first time and the second" (10.48-50).
     // Two captains with their men through the gate; then from both flanks, with a bow behind them; then from every side at once, hounds first.
@@ -50,8 +52,9 @@ export default level(PLAN, {
     { id: 'p1', kind: 'brute', p: at(-10, 2, -276), yaw: 0, group: 'pride', dormant: true },
     // Out of the dark, where what is near cannot be seen.
     { id: 'b1', kind: 'hound', p: at(-79, -1, -255), yaw: Math.PI, group: 'blind' }, { id: 'b2', kind: 'hound', p: at(-69, -1, -254), yaw: Math.PI, group: 'blind' }, { id: 'b3', kind: 'archer', p: at(-93, 7.5, -244.2), yaw: Math.PI, group: 'blind' },
-    umbra('c1', -81, -1, -261, -1.57, 'crown', { dormant: true }), umbra('c2', -67, -1, -261, 1.57, 'crown', { dormant: true }),
-    { id: 'd1', kind: 'brute', p: at(-143, -4.4, -255), yaw: -1.57, group: 'cardinal' }, { id: 'd2', kind: 'hound', p: at(-142, -4.4, -262), yaw: -1.57, group: 'cardinal' },
+    // They lie each in his own tomb, and climb out of it until his lid is shut on him: "They all will be closed up" (10.10). From the roof one who sees only what is far (10.100-104).
+    ...[2, 3].map(n => entombed(n, 'crown')), ...[0, 1].map(n => entombed(n, 'crown2')), { id: 'c0', kind: 'archer', breed: 'seer', p: at(-57, 7.5, -257), yaw: 1.57, group: 'eye', dormant: true },
+    umbra('d1', -143, -4.4, -255, -1.57, 'cardinal'), { id: 'd2', kind: 'hound', p: at(-142, -4.4, -262), yaw: -1.57, group: 'cardinal' },
   ],
   triggers: [
     { id: 'open', actions: [{ do: 'cutscene', id: 'heresy.plain' }] },
@@ -60,13 +63,11 @@ export default level(PLAN, {
     { id: 'roofs', zone: zone(0, 10, -66, 9, 4, 8), actions: [{ do: 'objective', text: 'Cross the roofs of the tombs' }, { do: 'hint', text: '{parry} his cut and answer, or fall on him from above' }] },
     { id: 'cp-breath', zone: zone(-6, 4, -106, 16, 4, 5), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'The tombs breathe. {jump} at the edge with the breath behind you' }] },
     { id: 'house', zone: zone(-6, 4, -130, 10, 5, 4), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Pass through the house of Epicurus' }] },
-    { id: 'house2', cleared: 'house', actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'house2' }] },
-    { id: 'house-out', cleared: 'house2', actions: [{ do: 'objective', text: 'Climb out through the broken roof' }, { do: 'heal' }, { do: 'checkpoint' }] },
+    { id: 'house-out', cleared: 'house', actions: [{ do: 'objective', text: 'Climb out through the broken roof' }, { do: 'heal' }, { do: 'checkpoint' }] },
     { id: 'cp-lids', zone: zone(-10, 21, -161, 16, 4, 6), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'The lids are your road' }, { do: 'hint', text: 'It burns, goes dark, breathes. Go as it dies, {jump} on the breath' }] },
     { id: 'cp-lids2', zone: zone(-2, 17, -199, 9, 4, 10), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Run with the fire' }, { do: 'hint', text: 'It goes down the row as fast as you can run. Follow it' }] },
     { id: 'loft', zone: zone(65, 20.5, -205, 5, 4, 18), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'The loft is not empty' }, { do: 'spawn', group: 'loft' }] },
-    { id: 'loft2', cleared: 'loft', actions: [{ do: 'spawn', group: 'loft2' }] },
-    { id: 'loft-out', cleared: 'loft2', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Go back by the two rows' }] },
+    { id: 'loft-out', cleared: 'loft', actions: [{ do: 'switch', id: 'row', on: true }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Go back by the two rows' }] },
     { id: 'rows', zone: zone(50.6, 20, -206, 5.4, 4, 5.4), actions: [{ do: 'objective', text: 'Cross between the two rows' }, { do: 'hint', text: 'Fire runs round the rim. When it closes the ring, the lid burns' }] },
     { id: 'cp-rows', zone: zone(22.6, 18.7, -206, 5.4, 4, 5.4), actions: [{ do: 'checkpoint' }] },
     { id: 'cp-lids3', zone: zone(-10, 18, -221.5, 7, 4, 3), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Climb the tower' }] },
@@ -91,11 +92,15 @@ export default level(PLAN, {
     { id: 'tell', zone: zone(-10, 22, -304.5, 18, 4, 3), after: 'heresy.cavalcante', interact: 'Lean down and tell him', actions: [{ do: 'cutscene', id: 'heresy.guido' }] },
     { id: 'cp-blind', zone: zone(-74, 4, -283, 14, 4, 16), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Find the three stones he named. Each one raises a lid of the road' }, { do: 'verb', verb: 'sense', on: false }] },
     { id: 'cp-field', zone: zone(-74, 4, -258, 44, 4, 34), actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'hint', text: 'You see as they do: what is far. One lies high, one low, one far' }] },
-    { id: 'frederick', zone: zone(-74, 28, -240, 10, 3, 8), interact: 'Read the emperor’s stone', actions: [{ do: 'switch', id: 'lid-frederick', on: true }, { do: 'cutscene', id: 'heresy.frederick' }, { do: 'checkpoint' }, { do: 'objective', text: 'The first lid of the road west has risen' }, { do: 'hint', text: '{jump} from the edge, down into his court' }] },
-    { id: 'crown', after: 'frederick', zone: zone(-74, 3, -258, 24, 12, 16), actions: [{ do: 'spawn', group: 'crown' }] },
-    { id: 'crown-out', cleared: 'crown', actions: [{ do: 'checkpoint' }, { do: 'heal' }] },
-    { id: 'sight', zone: zone(-59, 10, -243.5, 5, 3, 5), interact: 'Borrow his sight', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'The true lids burn far off, and go dark as you come near' }, { do: 'hint', text: 'Look ahead and remember. A dark lid gives way the moment you land' }] },
-    { id: 'nameless', zone: zone(-47, 5, -186, 10, 3, 6), interact: 'Read the last stone', actions: [{ do: 'switch', id: 'lid-nameless', on: true }, { do: 'cutscene', id: 'heresy.nameless' }, { do: 'checkpoint' }, { do: 'objective', text: 'The second lid of the road has risen. Ride home over the field' }] },
+    { id: 'frederick', zone: zone(-74, 28, -240, 10, 3, 8), interact: 'Read the emperor’s stone', actions: [{ do: 'cutscene', id: 'heresy.frederick' }, { do: 'checkpoint' }, { do: 'objective', text: 'His court wakes below. Close the tombs on them' }, { do: 'hint', text: '{jump} from the edge, down into his court' }] },
+    { id: 'crown', after: 'frederick', zone: zone(-74, 3, -258, 44, 12, 34), actions: [{ do: 'spawn', group: 'crown' }] },
+    { id: 'crown2', cleared: 'crown', actions: [{ do: 'checkpoint' }, { do: 'spawn', group: 'crown2' }, { do: 'spawn', group: 'eye' }] },
+    // Whoever comes for the seer's stone without having read the emperor's finds him at his post all the same.
+    { id: 'eye', zone: zone(-61, 6, -246, 9, 5, 7), actions: [{ do: 'spawn', group: 'eye' }] },
+    { id: 'crown-out', cleared: 'crown2', actions: [{ do: 'switch', id: 'lid-frederick', on: true }, { do: 'objective', text: 'The first lid of the road west has risen' }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'hint', text: 'He on the roof sees only what is far. Go up, and stand close' }] },
+    // It is his sight that is borrowed, so he has to be dealt with first.
+    { id: 'sight', cleared: 'eye', zone: zone(-59, 10, -243.5, 5, 3, 5), interact: 'Borrow his sight', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'The true lids burn far off, and go dark as you come near' }, { do: 'hint', text: 'Look ahead and remember. A dark lid gives way the moment you land' }] },
+    { id: 'nameless', after: 'sight', zone: zone(-47, 5, -186, 10, 3, 6), interact: 'Read the last stone', actions: [{ do: 'switch', id: 'lid-nameless', on: true }, { do: 'cutscene', id: 'heresy.nameless' }, { do: 'checkpoint' }, { do: 'objective', text: 'The second lid of the road has risen. Ride home over the field' }] },
     { id: 'epicurus', zone: zone(-26, 5, -197, 6, 3, 8), interact: 'Sit with the first of them', actions: [{ do: 'cutscene', id: 'heresy.epicurus' }, { do: 'heal' }, { do: 'checkpoint' }] },
     { id: 'aboard', after: 'nameless', zone: zone(-60.5, 4.6, -186, 3.4, 2, 4), actions: [{ do: 'switch', id: 'home', on: true }] },
     { id: 'home-over', after: 'nameless', zone: zone(-62, 4, -253, 30, 4, 24), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Three stones, three lids: the road west starts beyond the graves' }] },
@@ -103,7 +108,7 @@ export default level(PLAN, {
     { id: 'cp-low', zone: zone(-98.5, -0.5, -262, 5, 3, 12), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'The ground burns. Keep to the graves' }] },
     { id: 'cp-cell', zone: zone(-136, -3.4, -258, 6, 3, 14), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'His keepers first. Then his stone' }] },
     { id: 'cardinal', zone: zone(-141.5, -3.4, -258, 5, 3, 7), cleared: 'cardinal', interact: 'Read the Cardinal’s stone', actions: [{ do: 'switch', id: 'lid-cardinal', on: true }, { do: 'cutscene', id: 'heresy.cardinal' }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'The last lid of the road has risen. Climb out, and home along the roofs' }] },
-    { id: 'road-open', after: ['frederick', 'nameless', 'cardinal'], zone: zone(-74, 4, -266, 44, 6, 50), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'All three stones are read. The road west stands' }] },
+    { id: 'road-open', after: ['crown-out', 'nameless', 'cardinal'], zone: zone(-74, 4, -266, 44, 6, 50), actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'All three stones are read. The road west stands' }] },
     { id: 'road-1', zone: zone(-88, 5, -287, 6, 3, 5), actions: [{ do: 'objective', text: 'The next lid answers to the nameless man, far over the field' }] },
     { id: 'road-2', zone: zone(-97.5, 6, -283, 7, 3, 5), actions: [{ do: 'objective', text: 'Climb the tower to the last lid. It answers to the Cardinal, low in the trench' }] },
     { id: 'cp-road', zone: zone(-109, 15, -283, 6, 4, 8), actions: [{ do: 'checkpoint' }, { do: 'verb', verb: 'sense', on: true }] },
