@@ -3,6 +3,7 @@ import { T } from '../../sim/tuning.ts';
 /** What bodies know of each other. The hero writes it, then every foe reads it, once a frame. Picture only: the sim never sees it. */
 export const HERO = {
   on: false, x: 0, y: 0, z: 0,
+  /** There is a spear in his hand, and both hands belong on it. */ spear: false,
   /** Seconds until a takedown's blade goes in. */ thrust: 0,
   /** Nearest waking foe, as of the last frame. `d` is Infinity when there is none. */ foe: { x: 0, z: 0, d: Infinity }, next: { x: 0, z: 0, d: Infinity },
 };

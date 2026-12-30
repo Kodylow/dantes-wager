@@ -1,4 +1,4 @@
-import type { EnemyKind, EnemySpawn, Trigger, V3 } from '../../sim/types.ts';
+import type { Leap, EnemyKind, EnemySpawn, Trigger, V3 } from '../../sim/types.ts';
 import { at, zone } from '../kit.ts';
 import { BREATH, local, type Ring, SLEEPER, yawAt, WIND_KILLS } from './plan.ts';
 
@@ -11,7 +11,7 @@ export const CLEFTS = [
 ] as const;
 /** The sleepers. The margin is gone, so the way goes out behind it, past a giant asleep. "Three winds proceeded forth therefrom. / Thereby Cocytus wholly was congealed" (34.51-52): the ice they made has stopped the three clefts they came by,
  *  and hung three sheets across the road. Each cleft that is broken open lets one wind through again; it takes one sheet with it, and from then on it sweeps a part of the hollow in breaths. In any order, and the order is the choice. */
-export function sleepers(k: Ring, foe: Foe): { triggers: Trigger[]; leaps: { zone: ReturnType<typeof zone>; to: V3 }[] } {
+export function sleepers(k: Ring, foe: Foe): { triggers: Trigger[]; leaps: Leap[] } {
   const B = SLEEPER.a, y0 = yawAt(B), p = (x: number, r: number, y = 0) => local(B, x, r, y), box = (x: number, r: number, y: number, w: number, h = 4) => { const q = p(x, r); return zone(q.x, y + h / 2 - 1, q.z, w, h, w); };
   const go = (mode: Parameters<Ring['go']>[0], x: number, r: number, y = 0, rr?: number) => { const q = p(x, r); k.go(mode, q.x, y, q.z, rr); };
   const rise = (y: number) => [at(0, 0, 0), at(0, y, 0)], rock = (x0: number, x1: number, r0: number, r1: number, top: number) => k.part(B, x0, x1, r0, r1, -44, top, { m: 'rock' });
@@ -52,7 +52,7 @@ export function sleepers(k: Ring, foe: Foe): { triggers: Trigger[]; leaps: { zon
   const snow = p(-1.5, 171.9); k.go('leap', snow.x, snow.y, snow.z); go('fight', 3, 170); go('interact', 2.4, 173.6);        // behind him
   go('run', -4, 166.4); go('run', -20, 165.4); go('run', -31, 157); go('run', -30, 134); go('run', -29.5, 121.5);
   return {
-    leaps: [{ zone: box(-13.6, 170.8, 9.2, 6.6), to: snow }],
+    leaps: [{ zone: box(-13.6, 170.8, 9.2, 6.6), to: snow, into: 'snow' }],
     triggers: [
       { id: 'hollow', zone: box(19, 125, 0, 12), actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Open the three clefts. The way on is under ice' }, { do: 'hint', text: 'Three winds made this ice. Let them through and it will break.' }] },
       // Nobody works at a wall with a blade at his back: the one who keeps the second goes first.

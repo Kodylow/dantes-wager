@@ -152,9 +152,9 @@ export default level(k, {
   lake: { sheet: sheet.map(s => s.id), y: L, deep: 5, thin: THIN, firm: FIRM }, horde: SHOAL,
   leaps: [
     ...asleep.leaps,
-    { zone: zone(0, 9.4, 137.6, 40, 3, 4), to: at(-3, 0.9, 131) },
-    { zone: spot(local(E, -6.3, 106, 13.2), 5, 4), to: drift2 },
-    { zone: spot(polar(145.9, 89.8, L + 18.5), 6, 4), to: drift3 },
+    { zone: zone(0, 9.4, 137.6, 40, 3, 4), to: at(-3, 0.9, 131), into: 'snow' },
+    { zone: spot(local(E, -6.3, 106, 13.2), 5, 4), to: drift2, into: 'snow' },
+    { zone: spot(polar(145.9, 89.8, L + 18.5), 6, 4), to: drift3, into: 'snow' },
   ],
   strikes: [
     { id: 'nimrod', every: 4.5, warn: 1.3, radius: 2, damage: 14, zone: zone(0, 1, 121, 40, 8, 30) },
