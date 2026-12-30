@@ -3,11 +3,11 @@ import { NO_INPUT } from '../../types.ts';
 import { angDiff, clamp, DT, lerp, v } from '../../math.ts';
 import type { Host } from '../types.ts';
 import { E } from './plan.ts';
-import { BULK, COMING, over, W as K, WRECKS, type Kind, type Slab as Course, type Wreck } from './wreck.ts';
+import { BULK, COMING, over, LANDS, W as K, type Kind, type Land, type Slab as Course } from './land.ts';
 
 /** The little sphere (34.116) and the way up out of it (34.133-139). All that is heavy has fallen to one point and packed there; Dante runs on it and his hand comes round it after him. The ball turns under Dante as he goes, so that the ground he treads is always the top of it, his own up is the world's, and everything else, stars and giant and all, goes round. */
 
-export type { Kind, Wreck };
+export type { Kind, Land };
 // --- turning things ----
 export interface Turn { x: number; y: number; z: number; w: number }
 export const NONE: Turn = { x: 0, y: 0, z: 0, w: 1 };
@@ -21,7 +21,7 @@ const round = (n: V3, f: V3, a: number) => add(v(n.x * Math.cos(a), n.y * Math.c
 const flat = (f: V3, n: V3) => unit(add(f, n, -dot(f, n)));
 
 export const G = {
-  /** Metres: the ball when it has just packed, and when it is about to go. */ r0: WRECKS ? 25 : 17, r1: WRECKS ? 18.5 : 12.4,
+  /** Metres: the ball when it has just packed, and when it is about to go. */ r0: LANDS ? 25 : 17, r1: LANDS ? 18.5 : 12.4,
   /** Where Dante stands on it, in the frame of the fight. */ floor: E.hip - 4, at: v(78, 0, 6),
   slam: { aim: 1.2, lock: 0.6, fall: 0.17, stay: 0.85, r: 5.2, /** Metres from its middle that it takes up as it lies, and how fast it shoves him out from beside it. */ body: 8, shove: 15, dmg: 24, /** How far he strikes ahead of one who runs. */ lead: 0.92 },
   /** Four nails: how far to the side of the middle each runs, half the breadth of a furrow, metres a second. */
@@ -29,7 +29,7 @@ export const G = {
   sweep: { tell: 1.05, lock: 0.45, from: -30, to: 30, speed: 23, half: 3.4, /** Its finger ends are this far on this side of him. */ tips: 4.6, dmg: 18 },
   /** Ice that runs out in a ring from under his fist, to be leapt. */ wave: { v: 14, half: 0.6, high: 0.45, dmg: 9 },
   slab: { due: 1.55, r: 2.1, dmg: 12, v: 40 },
-  /** What a blow on whole ice takes of the ball, what one on a wound takes, and what the nails take. All of it is 1. */ fresh: WRECKS ? 0.13 : 0.19, deeper: WRECKS ? 0.2 : 0.32, scratch: WRECKS ? 0.03 : 0.035,
+  /** What a blow on whole ice takes of the ball, what one on a wound takes, and what the nails take. All of it is 1. */ fresh: LANDS ? 0.13 : 0.19, deeper: LANDS ? 0.2 : 0.32, scratch: LANDS ? 0.03 : 0.035,
   bowl: { r: 4.4, deep: 0.85, drag: 0.34 }, /** Metres round from Dante at which the hand waits, over the horizon. */ hover: 20.5,
 } as const;
 export type Blow = 'slam' | 'rake' | 'sweep';
@@ -43,37 +43,37 @@ export interface Wound { n: V3; deep: number; want: number; t: number }
 export interface Strike { kind: Blow; t: number; n: V3; f: V3; locked: boolean; hit: boolean; got: boolean; more: number; side: 1 | -1; u: number; run: number }
 
 export class Ball {
-  /** What is left of the fights he has won (`wreck.ts`). Its order never changes. */ wrecks: Wreck[] = (WRECKS ? COMING : []).map((c, id) => { const [deg, far] = FIRST[id] ?? [id * 77, 40], t = deg * Math.PI / 180, f = v(Math.sin(t), 0, Math.cos(t)), n = round(UP, f, far / G.r0), k = id * 2.4 + 0.6, x = flat(v(Math.sin(k), 0.2, Math.cos(k)), n); return { id, kind: c.kind, n, f: x, from: unit(v(Math.sin(k * 1.7) * 0.8, 0.75, Math.cos(k * 1.7) * 0.8)), t: 0, due: K.due, state: id < FIRST.length ? 'lies' : 'waits', fling: UP }; });
+  /** The land that fled from him (`land.ts`). Its order never changes. */ lands: Land[] = (LANDS ? COMING : []).map((c, id) => { const [deg, far] = FIRST[id] ?? [id * 77, 40], t = deg * Math.PI / 180, f = v(Math.sin(t), 0, Math.cos(t)), n = round(UP, f, far / G.r0), k = id * 2.4 + 0.6, x = flat(v(Math.sin(k), 0.2, Math.cos(k)), n); return { id, kind: c.kind, n, f: x, from: unit(v(Math.sin(k * 1.7) * 0.8, 0.75, Math.cos(k * 1.7) * 0.8)), t: 0, due: K.due, state: id < FIRST.length ? 'lies' : 'waits', fling: UP }; });
   /** How high he stands over the ice, on what lies there. */ stand = 0;
   t = 0; /** Its middle, in the frame of the fight. */ c = v(G.at.x, G.floor - G.r0, G.at.z); r: number = G.r0; /** From the ball's own frame to that of the fight. */ q: Turn = NONE; /** Where on it Dante stands, in its own frame. */ up = UP;
   /** 0 whole to 1 split. */ cracks = 0; wounds: Wound[] = []; slabs: Slab[] = []; waves: { n: V3; t: number; hit: boolean }[] = []; furrows: { n: V3; f: V3; t: number; run: number }[] = [];
   /** Palm of his hand in the ball's frame, the way its back looks and its fingers point, and how far it is shut. */ hand = { p: v(0, -G.r0, -G.r0), back: UP, fore: v(0, 0, 1), curl: 0.3 };
   act: Strike | null = null; /** The side it comes from, radians about Dante: 0 is +Z, as the lens counts. */ az = Math.PI; private lull = 1.5; private n = 0; private next = 1.3; private made = 0; private was: V3 | null = null; /** The way he runs, metres a second, over the ground. */ going = v(); blows = 0; /** Blows that got him. */ got = 0;
   /** Set down on it, at the start or after a death; what has been broken stays broken. */
-  begin(P: V3, whole = false) { this.t = 0; this.act = null; this.slabs = []; this.waves = []; this.furrows = []; this.lull = 1.9; this.next = 1.7; this.was = { ...P }; for (const w of this.wrecks) if (w.state === 'falls' || w.state === 'lies' && this.arc(w.n) < K.size[w.kind] + 2) { w.state = w.state === 'falls' ? 'waits' : 'torn'; w.t = w.state === 'torn' ? 9 : 0; } this.stand = 0; if (whole) { this.cracks = 0; this.wounds = []; this.r = G.r0; this.n = 0; } this.r = this.size; this.c = v(P.x, G.floor - this.r, P.z); }
+  begin(P: V3, whole = false) { this.t = 0; this.act = null; this.slabs = []; this.waves = []; this.furrows = []; this.lull = 1.9; this.next = 1.7; this.was = { ...P }; for (const w of this.lands) if (w.state === 'falls' || w.state === 'lies' && this.arc(w.n) < K.size[w.kind] + 2) { w.state = w.state === 'falls' ? 'waits' : 'torn'; w.t = w.state === 'torn' ? 9 : 0; } this.stand = 0; if (whole) { this.cracks = 0; this.wounds = []; this.r = G.r0; this.n = 0; } this.r = this.size; this.c = v(P.x, G.floor - this.r, P.z); }
   private get size() { return lerp(G.r0, G.r1, clamp(this.cracks, 0, 1)); }
   world(p: V3): V3 { return add(this.c, turned(this.q, p)); } mine(p: V3): V3 { return back(this.q, add(p, this.c, -1)); }
   /** Metres over the ground from Dante to a place on it. */ arc(n: V3, m = this.up) { return this.r * Math.acos(clamp(dot(n, m), -1, 1)); }
   /** How deep the ground lies at a place under where it was. */ dig(n: V3) { let d = 0; for (const w of this.wounds) { const u = this.arc(n, w.n) / G.bowl.r; if (u < 1) d += w.deep * G.bowl.deep * (1 - u * u) ** 2; } return Math.min(1.2, d); }
-  /** The ice under him, in the frame of the fight. */ get ice() { return this.c.y + this.r - this.dig(this.up); } /** What he stands on, ice or wreck. */ get floor() { return this.ice + this.stand; }
-  /** A place on the ball in the frame of a wreck: metres to the side and along. Null on the far side. */
-  local(w: Wreck, m = this.up) { const d = dot(m, w.n); return d < 0.45 ? null : { x: this.r * dot(m, cross(w.n, w.f)) / d, z: this.r * dot(m, w.f) / d }; }
+  /** The ice under him, in the frame of the fight. */ get ice() { return this.c.y + this.r - this.dig(this.up); } /** What he stands on, ice or land. */ get floor() { return this.ice + this.stand; }
+  /** A place on the ball in the frame of a piece of land: metres to the side and along. Null on the far side. */
+  local(w: Land, m = this.up) { const d = dot(m, w.n); return d < 0.45 ? null : { x: this.r * dot(m, cross(w.n, w.f)) / d, z: this.r * dot(m, w.f) / d }; }
   /** What stands over a place. */
-  private courses(m: V3): Course[] { const out: Course[] = []; for (const w of this.wrecks) if (w.state === 'lies' && this.arc(w.n, m) < 11) { const q = this.local(w, m); if (q) out.push(...over(w.kind, q.x, q.z)); } return out; }
+  private courses(m: V3): Course[] { const out: Course[] = []; for (const w of this.lands) if (w.state === 'lies' && this.arc(w.n, m) < 11) { const q = this.local(w, m); if (q) out.push(...over(w.kind, q.x, q.z)); } return out; }
   /** Whether something bars him there, with his feet so high over the ice; and else how high the ground is. */
   private ground(m: V3, feet: number): { bars: Course | null; top: number } { let bars: Course | null = null, top = 0; for (const c of this.courses(m)) { if (c.top <= feet + K.step) top = Math.max(top, c.top); else if (c.under < feet + K.tall) bars = !bars || c.top > bars.top ? c : bars; } return { bars, top }; }
   /** So many metres on from where he is, over the ground of the fight. */
   private onward(dx: number, dz: number) { const l = Math.hypot(dx, dz); return l < 1e-7 ? this.up : back(this.q, round(UP, v(dx / l, 0, dz / l), l / this.r)); }
   /** A blow tears off the nearest thing it reaches. It goes with the hand, and out. */
-  private tear(w: Wreck, along: V3, cue: (what: string, p: V3, k?: number) => void) { w.state = 'torn'; w.t = 0; w.fling = unit(add(add(w.n, along, 0.75), cross(w.n, along), 0.3)); this.torn++; cue('wreck-torn', this.world(v(w.n.x * this.r, w.n.y * this.r, w.n.z * this.r)), w.id); }
+  private tear(w: Land, along: V3, cue: (what: string, p: V3, k?: number) => void) { w.state = 'torn'; w.t = 0; w.fling = unit(add(add(w.n, along, 0.75), cross(w.n, along), 0.3)); this.torn++; cue('land-torn', this.world(v(w.n.x * this.r, w.n.y * this.r, w.n.z * this.r)), w.id); }
   /** How many have been torn off. */ torn = 0;
   private limbs: { a: V3; b: V3; r: number }[] = []; private told = -1;
   /** The bulk of what lies near him and of what is coming down, in the ball's frame: for the lens. */
   bulk() {
-    if (this.told === this.t) return this.limbs; this.told = this.t; this.limbs = []; for (const w of this.wrecks) if ((w.state === 'lies' || w.state === 'falls') && this.arc(w.n) < 24) {
+    if (this.told === this.t) return this.limbs; this.told = this.t; this.limbs = []; for (const w of this.lands) if ((w.state === 'lies' || w.state === 'falls') && this.arc(w.n) < 24) {
       const x = cross(w.n, w.f), far = w.state === 'falls' ? (w.due - w.t) * K.v : 0, at = (p: V3) => { const d = unit(add(add(w.n, x, p.x / this.r), w.f, p.z / this.r)), h = this.r + p.y; return add(v(d.x * h, d.y * h, d.z * h), w.from, far); }; for (const l of BULK[w.kind]) this.limbs.push({ a: at(l.a), b: at(l.b), r: l.r }); } return this.limbs;
   }
-  private lying() { return this.wrecks.filter(w => w.state === 'lies'); }
+  private lying() { return this.lands.filter(w => w.state === 'lies'); }
   /** The way it comes from, over the ground, in the frame of the fight. */ get side(): V3 { return v(Math.sin(this.az), 0, Math.cos(this.az)); }
   /** Where Dante will be, in the ball's frame, if he goes on as he goes. */
   private ahead(s: number): V3 { const l = Math.hypot(this.going.x, this.going.z); return l < 0.4 ? this.up : back(this.q, round(UP, v(this.going.x / l, 0, this.going.z / l), l * s / this.r)); }
@@ -86,7 +86,7 @@ export class Ball {
     // What stands on it bars his way as a wall does: he slides along it, or stops.
     if (Math.hypot(dx, dz) > 1e-7 && Math.hypot(dx, dz) < 4) {
       const here = this.ground(this.up, feet).bars, x0 = dx, z0 = dz;
-      if (here) { const o = this.lying().reduce<Wreck | null>((a, b) => !a || this.arc(b.n) < this.arc(a.n) ? b : a, null), q = o ? this.out(o.n) : UP, l = Math.hypot(q.x, q.z) || 1; dx = q.x / l * 5 * DT; dz = q.z / l * 5 * DT; }
+      if (here) { const o = this.lying().reduce<Land | null>((a, b) => !a || this.arc(b.n) < this.arc(a.n) ? b : a, null), q = o ? this.out(o.n) : UP, l = Math.hypot(q.x, q.z) || 1; dx = q.x / l * 5 * DT; dz = q.z / l * 5 * DT; }
       else if (this.ground(this.onward(dx, dz), feet).bars) { let ok = false; for (const a of [0.45, -0.45, 0.9, -0.9, 1.3, -1.3]) { const c = Math.cos(a), s = Math.sin(a), nx = (x0 * c + z0 * s) * c, nz = (z0 * c - x0 * s) * c; if (!this.ground(this.onward(nx, nz), feet).bars) { dx = nx; dz = nz; ok = true; break; } } if (!ok) dx = dz = 0; }
       h.player.p.x += dx - x0; h.player.p.z += dz - z0; P = { x: P.x + dx - x0, y: P.y, z: P.z + dz - z0 };
     }
@@ -102,15 +102,15 @@ export class Ball {
   private out(n: V3): V3 { const o = add(UP, turned(this.q, n), -1); return Math.hypot(o.x, o.z) < 0.01 ? v(-this.side.x, 0, -this.side.z) : v(o.x, 0, o.z); }
   /** The great pieces go on arriving, each at a clear place ahead of him, and where it lands the ground is another. */
   private arrive(h: Host, air: number, cue: (what: string, p: V3, k?: number) => void) {
-    for (const w of this.wrecks) {
+    for (const w of this.lands) {
       if (w.state === 'torn') { w.t += DT; continue; } if (w.state === 'waits') {
-        if (this.cracks >= 1 || this.t < COMING[w.id].at || this.wrecks.some(o => o.state === 'falls')) continue; const a = this.side, l = Math.hypot(this.going.x, this.going.z), g = l > 1 ? v(this.going.x / l, 0, this.going.z / l) : v(a.x, 0, a.z); let best = -1e9;
+        if (this.cracks >= 1 || this.t < COMING[w.id].at || this.lands.some(o => o.state === 'falls')) continue; const a = this.side, l = Math.hypot(this.going.x, this.going.z), g = l > 1 ? v(this.going.x / l, 0, this.going.z / l) : v(a.x, 0, a.z); let best = -1e9;
         for (let i = 0; i < 12; i++) { const t = (h.rand() - 0.5) * 2.6, far = 13 + h.rand() * 9, f = v(g.x * Math.cos(t) + g.z * Math.sin(t), 0, g.z * Math.cos(t) - g.x * Math.sin(t)), n = back(this.q, round(UP, f, far / this.r)); let free = 6; for (const o of this.lying()) free = Math.min(free, this.arc(o.n, n) - K.size[o.kind] - K.size[w.kind]); const k = free - Math.abs(t) * 0.8; if (k > best) { best = k; w.n = n; w.f = flat(back(this.q, v(f.x * Math.cos(1.1 * i) + f.z * Math.sin(1.1 * i), 0, f.z * Math.cos(1.1 * i) - f.x * Math.sin(1.1 * i))), n); } }
         // Along the way he goes lies whatever he can run up on.
-        if (w.kind === 'bridge' || w.kind === 'tower' || w.kind === 'ship') w.f = flat(back(this.q, v(-g.x, 0, -g.z)), w.n);
-        const N = turned(this.q, w.n); w.from = back(this.q, unit(add(add(N, a, 0.55), v(a.z, 0, -a.x), h.rand() - 0.5))); w.t = 0; w.state = 'falls'; cue('wreck-tell', this.world(v(w.n.x * this.r, w.n.y * this.r, w.n.z * this.r)), w.id); continue;
+        if (w.kind === 'arch' || w.kind === 'tor' || w.kind === 'back') w.f = flat(back(this.q, v(-g.x, 0, -g.z)), w.n);
+        const N = turned(this.q, w.n); w.from = back(this.q, unit(add(add(N, a, 0.55), v(a.z, 0, -a.x), h.rand() - 0.5))); w.t = 0; w.state = 'falls'; cue('land-tell', this.world(v(w.n.x * this.r, w.n.y * this.r, w.n.z * this.r)), w.id); continue;
       }
-      if (w.state !== 'falls') continue; w.t += DT; if (w.t < w.due) continue; w.state = 'lies'; w.t = 0; const p = this.world(v(w.n.x * this.r, w.n.y * this.r, w.n.z * this.r)); cue('wreck', p, w.id);
+      if (w.state !== 'falls') continue; w.t += DT; if (w.t < w.due) continue; w.state = 'lies'; w.t = 0; const p = this.world(v(w.n.x * this.r, w.n.y * this.r, w.n.z * this.r)); cue('land', p, w.id);
       for (const o of this.lying()) if (o !== w && this.arc(o.n, w.n) < (K.size[o.kind] + K.size[w.kind]) * 0.62) this.tear(o, flat(add(o.n, w.n, -1), o.n), cue);
       if (this.arc(w.n) < K.size[w.kind] && air < 4 && !h.untouchable) this.hurt(h, K.dmg, this.out(w.n), 8);
     }
@@ -136,7 +136,7 @@ export class Ball {
   private strike(h: Host, air: number, high: number, cue: (what: string, p: V3, k?: number) => void) {
     const a = this.act; if (this.cracks >= 1 && !a) return;
     if (!a) {
-      this.over((WRECKS ? G.hover / this.r * 180 / Math.PI : 62) + 4 * Math.sin(this.t * 1.7), 8.5 + 1.6 * Math.sin(this.t * 2.3), 0.35 + 0.15 * Math.sin(this.t * 3.1), 3.2, 0.25, 5 * Math.sin(this.t * 0.9)); if ((this.lull -= DT) > 0) return;
+      this.over((LANDS ? G.hover / this.r * 180 / Math.PI : 62) + 4 * Math.sin(this.t * 1.7), 8.5 + 1.6 * Math.sin(this.t * 2.3), 0.35 + 0.15 * Math.sin(this.t * 3.1), 3.2, 0.25, 5 * Math.sin(this.t * 0.9)); if ((this.lull -= DT) > 0) return;
       // It comes up over the side he runs to, though it has to go some way round for that.
       if (Math.hypot(this.going.x, this.going.z) > 2.5) this.az += clamp(angDiff(Math.atan2(this.going.x, this.going.z), this.az), -1.1, 1.1);
       const w = ORDER[this.n++ % ORDER.length], kind = w.replace(/\d/, '') as Blow, side = this.n % 2 ? 1 : -1; this.act = { kind, t: 0, n: this.up, f: back(this.q, v(-this.side.x, 0, -this.side.z)), locked: false, hit: false, got: false, more: +(w.match(/\d/)?.[0] ?? 0), side, u: 0, run: 0 }; cue(`orb-${kind}-tell`, this.was!); return;
@@ -191,7 +191,7 @@ export class Ball {
       const t = i * Math.PI / 8, f = v(Math.cos(t), 0, Math.sin(t)), run = i < 0 ? 0 : 7; let k = i < 0 ? 0.6 : 0.25 * Math.abs(angDiff(t, Math.atan2(this.going.z, this.going.x))) * (Math.hypot(this.going.x, this.going.z) > 1 ? 1 : 0); const at = (s: number) => back(this.q, round(UP, f, run * Math.min(s, 1.6) / this.r));
       // The ground on that way, foot by foot: a wall ends it, a low thing is leapt, and what can be run up on is above the ice that runs and above his nails.
       if (i >= 0) { let feet = this.stand; for (let l = 0.25; l < 5.5; l += 0.25) { const o = this.ground(back(this.q, round(UP, f, l / this.r)), feet); if (o.bars) { k += o.bars.top - feet < 1.15 && o.bars.under < 0.3 ? 0.9 : 8 - l; break; } feet = o.top; } if (skill > 0.7) k -= Math.min(3, feet) * 0.5; }
-      for (const w of this.wrecks) if (w.state === 'falls' && w.t > late) k += Math.max(0, K.size[w.kind] + 1.5 - this.arc(w.n, at(w.due - w.t))) * 3;
+      for (const w of this.lands) if (w.state === 'falls' && w.t > late) k += Math.max(0, K.size[w.kind] + 1.5 - this.arc(w.n, at(w.due - w.t))) * 3;
       for (const s of this.slabs) if (!s.hit && s.t > late) { const d = this.arc(s.n, at(s.due - s.t)); k += Math.max(0, G.slab.r * s.size + 1.3 - d) * 5; }
       if (a?.kind === 'slam' && !a.hit && a.t > (a.locked ? G.slam.aim - G.slam.lock + late * 0.7 : 0.4)) { const d = this.arc(a.n, at(G.slam.aim + G.slam.fall - a.t)); k += Math.max(0, G.slam.r + 1.2 - d) * 9; }
       if (a?.kind === 'rake' && a.t > G.rake.tell - G.rake.lock + late) { const m = this.along(a, at(0.45)); if (m.z > a.run - 1) k += 12 * Math.max(0, ...G.rake.lanes.map(l => 1.7 - Math.abs(m.x - l))); }
