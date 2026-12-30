@@ -38,4 +38,12 @@ describe('Dante as he is drawn in a fight', () => {
     for (const x of every) expect([...t.states], 'the wild hand never came to it').toContain(x);
     expect(t.bad.slice(0, 8)).toEqual([]); const most = (k: string, share: number) => t.stoops[k].sort((a, b) => a - b)[Math.floor((t.stoops[k].length - 1) * share)]; expect(most('guard', 1), 'stoop on guard').toBeLessThan(20); expect(most('parry', 0.98), 'stoop in a parry').toBeLessThan(30); expect(most('ground', 0.99), 'stoop on his feet').toBeLessThan(42);
   });
+  // A blow moves the trunk of him, and before the game hands him back he stands over his feet again. He never folds up over his own sword.
+  for (const react of ['stagger', 'flinch'] as const) for (const [side, x, z] of [['front', 0, -2], ['back', 0, 2], ['left', -2, 0], ['right', 2, 0]] as const) test(`he goes with a blow from the ${side} (${react}) and is upright after it`, () => {
+    const k = new Kit(); k.slab(0, 0, 0, 60, 60, 2); const s = new Sim(level(k, { id: 'a', title: '', canto: '', mood: ASHEN, spawn: at(0, 0, 0), yaw: 0, killY: -20, triggers: [] }), 1), d = make(), t = tally(); for (let i = 0; i < 90; i++) { s.step({ ...NO_INPUT, parry: i < 3 }); d.draw(s); }
+    s.hurt(1, { x, y: 0, z }, 'blow', undefined, { react, way: 'left', push: 1.6, stop: 4 }); const lean: [number, number][] = [], dur = s.player.pain!.dur; let n = 0;
+    while (s.player.state === 'hurt' || n < 10) { s.step(NO_INPUT); const v = d.draw(s); look(t, s, v); up.set(0, 1, 0).applyQuaternion(v.bone('Chest').getWorldQuaternion(q)); lean.push([Math.atan2(up.x, up.y) * D, Math.atan2(-up.z, up.y) * D]); if (++n > 90) break; }
+    expect(t.bad).toEqual([]); expect(dur).toBeGreaterThan(0); const [r0, f0] = lean[0]; expect(Math.max(...lean.slice(0, 16).map(([r, f]) => Math.hypot(r - r0, f - f0))), 'it moves his trunk').toBeGreaterThan(6); if (side === 'front') expect(Math.min(...lean.map(([, f]) => f)), 'struck in the breast it goes back').toBeLessThan(-8);
+    expect(Math.max(...lean.map(([, f]) => f)), 'folded forward').toBeLessThan(26); expect(Math.hypot(...lean.at(-1)!), 'upright again').toBeLessThan(14);
+  });
 });
