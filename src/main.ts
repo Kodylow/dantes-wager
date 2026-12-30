@@ -2,7 +2,7 @@ import './ui/style.css';
 import './ui/pages.css';
 import { Game } from './game.ts';
 import { Gauge, type Place, type Verdict, WAYS, written } from './gauge.ts';
-import { LEVELS, ORDER } from './levels/index.ts';
+import { LEVELS, ORDER, PART } from './levels/index.ts';
 import { OPTION_RANGE } from './ui/input.ts';
 import { Lessons } from './teach/lessons.ts';
 import { Coach } from './teach/coach.ts';
@@ -19,7 +19,7 @@ import { loadPrefs, savePrefs, type Prefs } from './ui/prefs.ts';
 
 const q = new URLSearchParams(location.search), test = q.has('test'), ui = document.getElementById('ui')!, view = document.getElementById('view') as HTMLCanvasElement;
 /** A build to try things in: every canto is open, and the training ground is listed. `VITE_PREVIEW=1 npm run build`. */
-const preview = !!import.meta.env.VITE_PREVIEW;
+const preview = !!import.meta.env.VITE_PREVIEW, /** The canto a level goes by in the menus. Only the preview lists the parts by themselves. */ named = (id: string) => preview ? id : PART[id] ?? id;
 const prefs = loadPrefs(), set = (p: Partial<Prefs>) => { Object.assign(prefs, p); savePrefs(prefs); show(); };
 const g = new Game(view, ui, q.has('gl')), hud = g.hud; hud.cover(true); hud.eye = g.rail.cam; hud.label = a => g.ctl.label(a); hud.cards = !test;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, still = () => g.rail.opts?.reducedMotion ?? calm;
@@ -92,14 +92,14 @@ const noting = !test || q.has('notes'), taker = noting ? new Moment(g) : null;
 /** B, or the next one along if the player has given B a use of its own. */
 const noteKey = () => ['KeyB', 'KeyN', 'KeyH', 'KeyY'].find(c => !Object.values(g.ctl.bindings).some(l => l.includes(c))) ?? '';
 const host: Host = {
-  cantos: () => [...ORDER, ...(preview ? ['slaughter', 'lake', 'arena-nimrod', 'arena-asterion', 'arena-minos', 'arena-charon', 'arena-worm', 'yard', 'arena', 'proving', 'elements', 'gym'] : [])].map(id => ({ id, tier: ORDER.indexOf(id), title: id === 'gym' ? 'Training ground' : LEVELS[id].title, canto: LEVELS[id].canto, open: preview || ORDER.indexOf(id) <= Math.max(0, prefs.reached) })), here: () => g.id, objective: () => g.sim.objective, started: () => !g.sim.done && (prefs.reached > 0 || g.sim.tick > 0 || g.resumed), finished: () => prefs.finished, still, settings, rivals: () => g.sim?.rivals.list.length ? roll(g.sim.rivals.list, id => LEVELS[id]?.title ?? id) : null,
+  cantos: () => [...ORDER, ...(preview ? ['slaughter', 'lake', 'arena-nimrod', 'arena-asterion', 'arena-minos', 'arena-charon', 'arena-worm', 'yard', 'arena', 'proving', 'elements', 'gym'] : [])].map(id => ({ id, tier: ORDER.indexOf(id), title: id === 'gym' ? 'Training ground' : LEVELS[id].title, canto: LEVELS[id].canto, open: preview || ORDER.indexOf(id) <= Math.max(0, prefs.reached) })), here: () => named(g.id), objective: () => g.sim.objective, started: () => !g.sim.done && (prefs.reached > 0 || g.sim.tick > 0 || g.resumed), finished: () => prefs.finished, still, settings, rivals: () => g.sim?.rivals.list.length ? roll(g.sim.rivals.list, id => LEVELS[id]?.title ?? id) : null,
   binder: typeof g.ctl.listen === 'function' ? { codes: a => g.ctl.bindings[a], listen: () => g.ctl.listen(), bind: (a, c, r) => g.ctl.bind(a, c, r), unbind: (a, c) => g.ctl.unbind(a, c), reset: () => g.ctl.reset() } : null,
   shelf: { book: g.book, title: id => LEVELS[id]?.title ?? id, canto: id => LEVELS[id]?.canto ?? '', open: id => preview || ORDER.indexOf(id) <= Math.max(0, prefs.reached), rest: () => !g.sim.inCombat || g.sim.done, worn: () => { g.dress(); g.shelve(); }, tried: g.tried, learned: c => { g.book.learn(c); g.shelve(); } },
   note: !noting ? null : { get key() { return codeName(noteKey()); }, open: () => { pad?.open(); }, get waiting() { return post?.waiting.length ?? 0; }, get unfiled() { return post?.unfiled ?? 0; }, save: () => { void saveNotes(); }, watch: f => { if (post) post.onChange = f; } },
   journeys: { list: () => J.list, now: () => J.now.id, full: () => J.full, go: id => { putAway(); return taken(J.go(id, reach())); }, fresh: () => { putAway(); return taken(J.fresh(reach())); }, erase: id => { J.erase(id); }, save: id => { putAway(); const t = J.pack(id, reach()), c = J.list.find(c => c.id === id); if (t) toFile(`dantes-wager-${c?.level || 'wood'}-${new Date().toISOString().slice(0, 10)}.json`, t); }, open: fromFile, told: l => ({ title: LEVELS[l]?.title ?? l, canto: LEVELS[l]?.canto ?? '' }) },
   resume: () => play(), giveUp: () => { g.sim.giveUp(); play(); }, gauge: () => measure(), home: () => behind('Returning', async () => { await upon(whence); menus.title(); }),
   map: (lift, w, h) => { hud.coach.mapped(); return hud.way && !g.sim.done ? hud.chart.great(g.sim, hud.way, lift, w, h) : null; }, mapKey: () => { const c = g.ctl.bindings.map.find(c => !c.startsWith('Pad')); return c ? codeName(c) : ''; },
-  story: () => { const s = readSave(); return s && s.level !== g.id ? s.level : null; }, follow: () => { const s = readSave(); if (s) begin(s.level, s.kept); },
+  story: () => { const s = readSave(); return s && s.level !== g.id ? named(s.level) : null; }, follow: () => { const s = readSave(); if (s) begin(s.level, s.kept); },
   begin: id => begin(id), yard: () => begin('yard'),
   front: { live: on => { g.viewed = on; }, face: on => { g.face(on); }, woke: () => g.audio.start(), hush: on => { hushed = on; } },
   quiver: { slots: () => g.sim.calling.slots, has: id => g.sim.calling.has(id), put: (i, id) => { g.sim.calling.put(i, id); set({ slots: [...g.sim.calling.slots] }); }, title: id => LEVELS[id]?.title ?? id, label: a => g.ctl.label(a) },
