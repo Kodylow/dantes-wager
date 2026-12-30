@@ -31,7 +31,7 @@ export class Dolls {
   /** He dies as he is drawn now. `bones`: sixteen numbers each, in the world. `only`: nothing strikes him, he is only let go. `before`: where his bones were a moment ago, for one who is falling already. */
   fall(e: Enemy, names: string[], parents: number[], bones: Float32Array, only = false, before: { bones: Float32Array; dt: number } | null = null): Doll | null {
     if (!this.ready || !this.fits(names, parents)) return null; const b = only || before ? null : e.blow, k = e.lost.length ? FALL.torn : FALL.force, was = bones.slice(), sp = Math.hypot(e.push.x, e.push.z) || 1, go = e.hurled === 2 ? 0.75 : only ? 0 : Math.min(FALL.push, FALL.swift / sp);
-    const handle = this.wreck!.fall({ bones: was, vel: { x: e.push.x * go, y: Math.max(-14, Math.min(9, e.vy)), z: e.push.z * go }, blow: b ? { ...b, force: Math.min(k[2], k[0] + b.force * k[1]) * (b.way === 'down' ? 0.6 : 1) /* straight down he has the ground against him, and folds up on it */ } : null, lost: e.lost, size: 1, fling: FALL.fling, topple: before ? FALL.topple * 0.4 : FALL.topple, before });
+    const handle = this.wreck!.fall({ bones: was, vel: { x: e.push.x * go, y: Math.max(-14, Math.min(9, e.vy)), z: e.push.z * go }, blow: b ? { ...b, force: Math.min(k[2], k[0] + b.force * k[1]) * (b.way === 'down' ? 0.6 : 1) /* straight down he has the ground against him, and folds up on it */ } : null, lost: e.spawn.breed === 'harpy' ? [...new Set<Lost>([...e.lost, 'armL', 'armR'])] : e.lost /* she has none, and the bones of them would prop her up */, size: 1, fling: FALL.fling, topple: before ? FALL.topple * 0.4 : FALL.topple, before });
     const d: Doll = { handle, was, now: new Float32Array(names.length * 12), lost: [...e.lost], age: 0, at: -1 }; this.all.push(d); this.pose(d); return d;
   }
   /** Whether his breast or his head has come up against something that stands. */
@@ -41,6 +41,7 @@ export class Dolls {
   }
   private pose(d: Doll) { if (d.at === this.tick) return; d.at = this.tick; if (this.wreck!.has(d.handle)) this.wreck!.pose(d.handle, d.now, 0); }
   asleep(d: Doll) { return this.wreck?.asleep(d.handle) ?? true; }
+  drag(d: Doll, to: V3, swift: number) { this.wreck?.drag(d.handle, to, swift); }
   drop(d: Doll) { this.wreck?.drop(d.handle); this.all = this.all.filter(q => q !== d); }
   /** Before anybody is posed for this picture. */
   update(dt: number) {
