@@ -18,7 +18,7 @@ import { Director } from './render/cine/director.ts';
 import { Entrances, type Known, rememberMet } from './render/cine/entrances/index.ts';
 import { GuardianRigs } from './render/guardians/index.ts';
 import type { Level } from './sim/types.ts';
-import { prepare } from './render/assets/index.ts';
+import { prepare, wear, wearing } from './render/assets/index.ts';
 import { Fx } from './render/fx.ts';
 import { Post } from './render/post.ts';
 import { Arms } from './render/arsenal/index.ts';
@@ -80,6 +80,7 @@ class Slow {
 }
 /** How deep and how long time drops as the wrath of God falls: enough to see it, and not so much that what was thrown seems to hang. */
 const SLOWS: Record<DoomKind, Partial<Record<DoomPhase, [number, number]>>> = { wind: { let: [0.42, 0.24] }, fire: { let: [0.4, 0.22] }, water: { let: [0.4, 0.22], burst: [0.35, 0.25] }, earth: { let: [0.4, 0.2], fall: [0.42, 0.2] }, ice: { fall: [0.35, 0.16], burst: [0.2, 0.42] } };
+/** The page's address says what he wears: for tools and trials. */ const DRESSED = typeof location !== 'undefined' && new URLSearchParams(location.search).has('suit');
 /** The book he writes, as it was left. */
 const BOOK = 'inferno.book', shelved = (): string | null => { try { return localStorage.getItem(BOOK); } catch { return null; } };
 /** Owns the loop and joins the systems. Systems never import each other. */
@@ -93,7 +94,12 @@ export class Game {
   /** Given by the page: shows what the canto came to, and goes on from there. Without it the next level opens at once. */ onWritten: ((level: string, was: Record<string, number>, next: string) => void) | null = null;
   /** Cantos whose question has had its one try since he last came into a level. */ readonly tried = new Set<number>();
   private look: Look = (g => ({ get time() { return g.sim.time; }, common: id => !!g.sim.enemies.find(e => e.id === id)?.common, back: id => !!g.sim.enemies.find(e => e.id === id)?.rival }))(this);
-  /** Puts on what he has chosen to wear. */ dress() { if (!this.sim) return; this.sim.boons.wear(this.book.worn); const A = this.sim.warrior.arts; A.clear(); for (const id of this.book.learned) A.add(id); }
+  /** Puts on what he has chosen to wear. */ dress() { if (!this.sim) return; this.sim.boons.wear(this.book.worn); const A = this.sim.warrior.arts; A.clear(); for (const id of this.book.learned) A.add(id); void this.change(); }
+  /** Another suit of armour, in the middle of a level: he is made anew where he stands, and nothing else moves. */
+  private async change() {
+    const id = this.book.dress, me = this.wanted; if (DRESSED || this.opening || id === wearing()) return; await wear(id); if (me !== this.wanted || id !== this.book.dress) return;
+    const old = this.me.root, now = makePlayer(); now.root.position.copy(old.position); now.root.rotation.copy(old.rotation); old.removeFromParent(); this.me = now; this.stage.scene.add(now.root); now.root.traverse(o => o.layers.enable(BY_FIRE)); this.arms.pass(now.root);
+  }
   /** Lines have been written: say so, at the edge of the picture. */ private wrote(l: Won[]) { for (const w of l) this.hud.ink.won(this.book, w); }
   /** Keeps the book. In a slaughter it changes many times a second, so it is not written down oftener than once in one. */
   shelve(dt = 9) { this.dried += dt; if (!this.blot || this.dried < 1) return; this.blot = false; this.dried = 0; try { localStorage.setItem(BOOK, this.book.text()); } catch { /* private mode */ } }
@@ -107,6 +113,7 @@ export class Game {
   /** Fetch what the level needs, then build it. The last one asked for wins. Nothing moves meanwhile. */
   async load(id: string, seed = 1, kept: unknown = null) {
     const l = LEVELS[id] ?? LEVELS.gym, me = ++this.wanted; this.opening = true;
+    if (!DRESSED && this.book.dress !== wearing()) await wear(this.book.dress);
     try { await prepare(l, k => this.hud.progress(k)); } catch (e) { console.error('some of the picture could not be fetched', e); }
     if (me === this.wanted) { this.build(l, seed, kept); if (this.warms) try { await this.warm(); } catch (e) { console.error('the picture could not be readied ahead', e); } if (me === this.wanted) this.opening = false; }
   }
@@ -220,7 +227,6 @@ export class Game {
   }
   /** While the title is up and the game is what is seen behind it: he stands and breathes, the fires burn, and nothing happens. */ private vista: Vista | null = null;
   get viewed() { return !!this.vista; } set viewed(on: boolean) { if (on === !!this.vista) return; this.vista = on ? new Vista() : null; }
-  /** The same, from before him, to see what he has on. */ face(on: boolean) { this.vista = on ? new Vista(true) : null; }
   /** From the title into play, with no cut if he was in the picture. */ enter() { if (!this.vista) return; const c = this.rail.cam; this.rail.glide({ p: c.position.clone(), q: c.quaternion.clone(), fov: c.fov }, 1.3); this.vista = null; }
   /** One display frame. */
   frame(dt: number) {

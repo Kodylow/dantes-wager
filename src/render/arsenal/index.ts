@@ -47,6 +47,8 @@ export class Arms {
     const f = this.hero; this.worn = to; if (!f) return; this.bare(f, to !== 'blade'); f.root.userData.blade = to === 'blade' ? f.sword : to === 'spear' ? { bone: this.spear.body, base: 1.12, tip: SPEAR.tip } : undefined;
   }
   private palm(f: Fist): V3 { f.grip.updateWorldMatrix(true, false); at.setFromMatrixPosition(f.grip.matrixWorld); HAND.x = at.x; HAND.y = at.y; HAND.z = at.z; return HAND; }
+  /** His weapons go over to another body of his. */
+  pass(me: Object3D) { this.hero = fistOf(me); this.worn = 'blade'; this.spear.dispose(); this.spear = new Javelin(this.scene, me); if (this.wound) this.hero?.root.getObjectByName('LeftForeArm')?.add(this.wound); }
   event(e: SimEvent) { this.star.hear(e); this.aura.event(e); }
   update(sim: Sim, dt: number, eye: Object3D | null = null) {
     this.herald?.update(dt, !!sim.cutscene); const P = sim.player, W = sim.warrior, w = W.armed, idle = P.weapon === 'spear' && w === 'blade' && P.state !== 'guard' && P.state !== 'parry' && !P.fin && (!P.act || P.act.id === 'hurl' || P.act.id === 'recall'), held = P.fin ? 'blade' : idle ? 'none' : w; /* Every finisher is the sword's: whatever he fought with, that is what goes in. */ if (held !== this.worn) this.swap(held); /* With the spear away his hand is empty until he strikes or guards. */ const away = !!sim.cutscene, floor = (y: number) => (x: number, z: number) => sim.world.ground(x, z, y + 0.6, 0)?.y ?? y - 6;

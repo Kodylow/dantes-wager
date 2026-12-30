@@ -13,6 +13,10 @@ describe('the cloak', () => {
   it('hangs still when he stands still', () => { const { log } = spin(1, 60, 1.5, 2); expect(log.at(-1)!.fast).toBeLessThan(0.5); expect(log.at(-1)!.strain).toBeLessThan(0.12); });
   it('opens when he turns, is never torn, and comes to rest', () => { const { log } = spin(1, 60, 6), still = log[25]!.far; expect(Math.max(...log.map(l => l.far))).toBeGreaterThan(still + 0.12); expect(Math.max(...log.map(l => l.strain))).toBeLessThan(0.35); expect(log.at(-1)!.fast).toBeLessThan(0.6); });
   it('is not torn on a slow machine, which takes longer steps', () => { const { log } = spin(1, 25, 6); expect(Math.max(...log.map(l => l.strain))).toBeLessThan(0.35); expect(log.at(-1)!.fast).toBeLessThan(0.6); });
+  it('is not flung about by a picture that comes at once after another, as when it is photographed', () => {
+    const hang = (extra: boolean) => { const d = new Drape(cut(1)); for (let i = 0; i < 120; i++) { d.update(1 / 30, CALM, []); if (extra) d.update(0.0001, CALM, []); } return d; }, a = hang(false), b = hang(true);
+    let m = 0; for (let j = 0; j < a.n * 3; j++) m = Math.max(m, Math.abs(a.p[j]! - b.p[j]!)); expect(m).toBeLessThan(0.05);
+  });
   it('moves the same at 60 pictures a second and at 120', () => { const a = spin(1, 60), b = spin(1, 120); let m = 0; for (let i = 0; i < a.d.n * 3; i++) m = Math.max(m, Math.abs(a.d.p[i]! - b.d.p[i]!)); expect(m).toBeLessThan(0.25); });
 });
 describe('the hood', () => { it('goes with his head and does not leave it', () => { const { d } = spin(0, 60, 1.5); let m = 0; for (let j = 0; j < d.n * 3; j += 3) m = Math.max(m, Math.hypot(d.p[j]! - d.goal[j]!, d.p[j + 1]! - d.goal[j + 1]!, d.p[j + 2]! - d.goal[j + 2]!)); expect(m).toBeLessThan(0.14); }); });

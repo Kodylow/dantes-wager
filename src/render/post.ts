@@ -1,4 +1,5 @@
-import { DataTexture, HalfFloatType, NoToneMapping, RenderPipeline, RGBAFormat, Vector2, Vector3, Vector4, Matrix4, type Texture, type Camera, type PerspectiveCamera, type Scene, type WebGPURenderer } from 'three/webgpu';
+import { NoToneMapping, RenderPipeline, Vector2, Vector3, Vector4, Matrix4, type Texture, type Camera, type PerspectiveCamera, type Scene, type WebGPURenderer } from 'three/webgpu';
+import { nought } from './spare.ts';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import type { Sim } from '../sim/sim.ts';
 import type { Mood } from '../sim/types.ts';
@@ -35,7 +36,7 @@ export class Post {
   figures: { x: number; y: number; z: number; r: number }[] | null = null;
   /** Sharp distance in metres and strength 0..1. Null, as in play, costs nothing. */
   focus: { dist: number; amount: number } | null = null;
-  private still = Object.assign(new DataTexture(new Uint16Array(4), 1, 1, RGBAFormat, HalfFloatType), { needsUpdate: true }); private bend = texture(this.still) as N;
+  private still = nought(); private bend = texture(this.still) as N;
   /** Screen bending for heat and shock: a half-float texture whose red and green are offsets as a fraction of the screen, y down. Null: none. */
   get warp(): Texture | null { return this.bend.value === this.still ? null : this.bend.value; } set warp(t: Texture | null) { this.bend.value = t ?? this.still; }
   /** Depth of the scene as a node, for effects drawn after it. Changes when the quality does. */

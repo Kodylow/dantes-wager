@@ -761,7 +761,7 @@
   },
   {
     "file": "solved/blood.bin",
-    "title": "Blood from five kinds of wound",
+    "title": "Blood from six kinds of wound",
     "author": "Inferno",
     "source": "tools/solve",
     "licence": "ours",
@@ -845,7 +845,7 @@
   },
   {
     "file": "solved/blood.bin",
-    "title": "Blood from five kinds of wound",
+    "title": "Blood from six kinds of wound",
     "author": "Inferno",
     "source": "tools/solve",
     "licence": "ours",

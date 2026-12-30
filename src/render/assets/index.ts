@@ -15,6 +15,8 @@ import { Flesh } from './flesh.ts';
 import { Springs } from './springs.ts';
 import { without } from '../without.ts';
 import { fetchCloth, Worn, type Cloth } from './worn.ts';
+import { bodyOf, CLOTHES, SUITS, type SuitId } from './suits.ts';
+import { collar } from './collar.ts';
 import { setChain } from '../arsenal/led.ts';
 import { open as openBook, Search, type Pages } from '../body/moves.ts';
 
@@ -51,18 +53,18 @@ const GUIDED = new Set(['wood', 'gate', 'limbo', 'lust', 'gluttony', 'avarice', 
 const MOVES: Partial<Record<CreatureId, string | string[]>> = { 'minotaur-grown': 'minotaur', 'minotaur-cow': [], shade: ['shade', 'damned'], 'shade-far': ['shade', 'damned'], 'shade-mid': ['shade', 'damned'], 'shade-dot': ['shade', 'damned'], fiend: 'umbra', 'fiend-far': 'umbra', horned: 'umbra', boar: 'umbra', dog: 'umbra', burnt: 'umbra', captain: 'umbra', plutus: 'brute', archer: 'umbra', carried: ['umbra', 'fang', 'sullen'], gorged: ['brute', 'umbra', 'gorge'], tearer: ['umbra', 'fang'], leaden: ['umbra', 'leaden'], ruled: ['umbra', 'ruled', 'locked'], stung: ['umbra', 'stung'], cloven: ['umbra', 'cloven'], thief: 'umbra', serpent: [], 'clasped-a': 'umbra', 'clasped-b': 'umbra', hurler: 'brute', harpy: 'umbra', entombed: 'umbra', roller: ['brute', 'umbra', 'heave'], squanderer: 'umbra', 'ram-a': ['umbra', 'ram'], 'ram-b': ['umbra', 'ram'], schicchi: 'umbra', myrrha: 'umbra', farseer: 'umbra', claw: 'umbra', scourger: 'umbra', virgil: [], homer: [], horace: [], ovid: [], lucan: [], throng: [], charon: [], farinata: [], ciacco: [], phlegyas: [], lovers: [], cavalcante: [], bertran: [], 'bertran-head': [], wings: [], robed: [], penitent: ['damned'], 'cherub-faces': [], cherub: 'umbra' }, movesOf = (ids: CreatureId[]) => [...new Set(ids.flatMap(i => MOVES[i] ?? i))], armsOf = (ids: CreatureId[]) => [...ids.some(i => i.startsWith('fiend') || i === 'scourger' || (DEVILS as readonly string[]).includes(i)) ? ['cleaver'] : [], ...ids.includes('homer') ? ['arming'] : []];
 /** The damned are not all one man. */
 export const UMBRAS: BodyId[] = ['umbra', 'umbra-skull', 'umbra-hood'];
-/** Dante's suits of armour. Each is one body on the same bones, so every move, weapon and scene fits all of them, and only the one he wears is fetched. `hawk` is Dante the Warrior, whose face Kody chose; `pilgrim` is the first body, in a red robe. */
-export const SUITS = ['hawk', 'pilgrim'] as const; export type SuitId = typeof SUITS[number];
 let suit: SuitId = SUITS.find(s => typeof location !== 'undefined' && new URLSearchParams(location.search).get('suit') === s) ?? 'hawk';
 /** What Dante wears. */ export const wearing = () => suit;
 /** Puts a suit on him. Bodies already standing keep what they had: call it before a level is built, or build him anew when it resolves. */
-export async function wear(id: SuitId): Promise<void> { suit = id; fitted.forEach((_, k) => { if (k.startsWith('hero|')) fitted.delete(k); }); await dress(); await hero(); }
+export async function wear(id: SuitId): Promise<void> { suit = id; fitted.forEach((_, k) => { if (k.startsWith('hero|')) fitted.delete(k); }); under.set('cloth', dress()); await under.get('cloth'); await hero(); }
 /** Bodies and suits whose head is a face that lives (render/face). `still`: the squares of the body's own picture (u and v from, u and v to) that hold the head and eyes it was built with; what lies in them is left out. One more speaking figure is one more line here. */
-const FACES: Partial<Record<string, { file: string; still: readonly (readonly [number, number, number, number])[] }>> = { hawk: { file: 'face/hawk.glb', still: [[0, 0.5, 0.5, 1.001], [0.7502, 0.5002, 1.001, 0.7498]] }, virgil: { file: 'face/virgil.glb', still: [] } };
+const HIS = { file: 'face/hawk.glb', still: [[0, 0.5, 0.5, 1.001], [0.8748, 0.7498, 1.001, 0.8752]] } as const; /** The sets were made with no head of their own: nothing of them is left out. */ const BARE = { file: HIS.file, still: [] } as const;
+/** What a suit's body must leave out for his face. */ export const stillOf = (s: SuitId) => s === 'pilgrim' ? undefined : s === 'hawk' ? HIS : BARE;
+const FACES: Partial<Record<string, { file: string; still: readonly (readonly [number, number, number, number])[] }>> = { virgil: { file: 'face/virgil.glb', still: [] } }, headOf = (id: string) => id !== 'hero' ? FACES[id] : stillOf(suit);
 /** The face for a body, if it has one and it is loaded: hang it on with `Face`. */
-export const faceOf = (id: BodyId | CreatureId) => { const f = FACES[id === 'hero' ? suit : id], scene = f && got.get(f.file)?.scene; return scene ? { scene, still: f.still } : null; };
-const faces = (id: string) => { const f = FACES[id === 'hero' ? suit : id]; return f ? [once(f.file, () => load(f.file))] : []; };
-const fileOf = (id: string) => `body/${id === 'hero' ? ((suit as string) === 'pilgrim' ? 'hero' : clad && faceOf('hero') ? `${suit}-bare2` : suit) : id === 'robed' || id === 'thief' /* he has the shape Dante came in */ ? 'hero' : id}.glb`;
+export const faceOf = (id: BodyId | CreatureId) => { const f = headOf(id), scene = f && got.get(f.file)?.scene; return scene ? { scene, still: f.still } : null; };
+const faces = (id: string) => { const f = headOf(id); return f ? [once(f.file, () => load(f.file))] : []; };
+const fileOf = (id: string) => `body/${id === 'hero' ? (suit === 'pilgrim' || clad && faceOf('hero') ? bodyOf(suit) : 'hawk') : id === 'robed' || id === 'thief' /* he has the shape Dante came in */ ? 'hero' : id}.glb`;
 /** His face and clothes come first: without either of them he must not stand there in the body that lacks it. */
 const hero = async () => { await Promise.all(faces('hero')); await once(fileOf('hero'), () => load(fileOf('hero'))); };
 export type WeaponId = 'sword' | 'arming' | 'corpse-sword' | 'axe' | 'cleaver';
@@ -84,8 +86,8 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), got = new Map
 const BODIES: Record<BodyId, WeaponId> = { hero: 'sword', umbra: 'corpse-sword', 'umbra-skull': 'corpse-sword', 'umbra-hood': 'corpse-sword', brute: 'axe' }, SETS = ['hero', 'combo', 'sword', 'learnt', 'man', 'chain', 'spear', 'umbra', 'brute', 'finish'];
 
 /** Hood and cloak, pieces of their own over a body made without them. A suit that is not here still has its cloak on bones. */
-const CLAD: Partial<Record<SuitId, string[]>> = { hawk: ['cloth/hawk', 'cloth/hawk-coat'] }; let clad: Cloth[] | null = null;
-const dress = async () => { const f = without('cloth') ? undefined : CLAD[suit]; clad = null; if (f) await Promise.all(f.map(n => fetchCloth(at(n)))).then(c => { clad = c; }, e => console.warn('cloth', f, e)); };
+let clad: Cloth[] | null = null;
+const dress = async () => { const f = without('cloth') || suit === 'pilgrim' ? undefined : CLOTHES[suit]; clad = null; if (f) await Promise.all(f.map(async g => ({ ...await fetchCloth(at(g.file), g.dye && at('cloth/hawk')), dye: g.dye }))).then(c => { clad = c; }, e => console.warn('cloth', f, e)); };
 const load = async (p: string) => { const g = await loader.loadAsync(at(p)); g.scene.traverse(o => { if (o.name.startsWith('stub')) o.visible = false; if (o instanceof Mesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } }); got.set(p, { scene: g.scene as Group, animations: g.animations }); };
 /** Runs behind the loading screen, so that whatever builds a level can ask for what it needs without waiting. Safe to call again: it only waits.
  *  Resolves even when a file is missing and says so in the console: ask `ready` before you rely on a body, and leave the code-made one standing. */
@@ -117,7 +119,8 @@ export function part(id: CreatureId): Group { const src = got.get(fileOf(id)); i
 export function makeRig(id: BodyId | CreatureId): Rig {
   const src = got.get(fileOf(id)); if (!src) throw new Error(`body ${id} is not loaded: await prepare() first`);
   const root = new Group(); root.name = `body-${id}`; root.add(clone(src.scene)); const bones = new Map<string, Object3D>(); root.traverse(o => { if (o.name) bones.set(o.name, o); });
-  const bone = (n: string) => bones.get(n) ?? (() => { throw new Error(`no bone ${n}`); })(), hip = bone('Hips').position.y, held: Partial<Record<string, Object3D>> = {}, worn = id === 'hero' && clad && faceOf('hero') ? clad.map(cloth => ({ cloth, on: new Worn(cloth, root) })) : [], springs = new Springs(root, worn.length ? /(?!)/ : undefined), flesh = new Flesh(root);
+  const bone = (n: string) => bones.get(n) ?? (() => { throw new Error(`no bone ${n}`); })(), hip = bone('Hips').position.y, held: Partial<Record<string, Object3D>> = {}, worn = id === 'hero' && clad && faceOf('hero') ? clad.map(cloth => ({ cloth, on: new Worn(cloth, root) })) : [], springs = new Springs(root, worn.length ? /^(Skirt)(.*)_0$/ : undefined), flesh = new Flesh(root);
+  const short = worn.length && suit !== 'pilgrim' ? CLOTHES[suit].find(g => g.file === 'cloth/cowl')?.dye : undefined; if (short) collar(root, short);
   return {
     root, bone, worn: worn.map(w => ({ mesh: w.on.mesh, cloth: w.cloth })),
     hold(side, w) { held[side]?.removeFromParent(); delete held[side]; if (!w) return null; const s = got.get(`weapon/${w}.glb`); if (!s) throw new Error(`weapon ${w} is not loaded`); const o = s.scene.clone(); if (w === 'cleaver' && side === 'Left') o.rotation.z = Math.PI; bone(`${side}Grip`).add(o); return held[side] = o; },
