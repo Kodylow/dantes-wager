@@ -146,7 +146,7 @@ He never looks at you. The `dis` level builds all of him: body, collision and lo
 For the rig: read `phase`, `spread` (0 folded, 1 wide), `wind` (0 to 1), `slip` (0 to 1, hands giving way), `rolled` (0 to 1) and `untilWind` from `sim.guardians.all`. Checkpoint: use `after: 'lucifer.turned'` together with a zone on the first ledge above the turn. A player sent back to a checkpoint from before the turn must turn again. Cues: `still`, `opening`, `wind`, `turn`, `heave` and `sink` (with `hold`), `turned`, `torn`. Flags: `.turned`, `.won`.
 
 ## What each costs to draw
-Measured in the proving grounds, shadows counted, one view in the middle of the fight. Take it off the level's 300 calls and 1.2M triangles.
+Measured in the proving grounds, shadows counted, one view in the middle of the fight. Take it off the level's 450 calls and 4M triangles.
 
 | | Draw calls | Triangles |
 |---|---|---|

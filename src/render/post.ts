@@ -28,7 +28,7 @@ const METER = -4.25, DODGE = 0.26, CONTRAST = 0.16;
  * `split` shows the untouched render on the left of that screen fraction, for judging the look: 0 off, 1 all raw. Also `?post=split` and `?post=off`.
  */
 /** Thirty looks laid over each other round off the finest detail. This gives it back, never beyond what stands next to it, so that no bright line is drawn round anything. */
-const CRISP = 0.6;
+const CRISP = 0.85;
 export class Post {
   readonly feel: Feel; readonly mist = new Mist(); private rp: RenderPipeline; private grade = new Grade(); private mood: Mood | null = null; private parts: { dispose(): void }[] = [];
   /** Figures to keep clean of world-fixed ink in place of the player and foes: feet position and radius. Null: the sim's own. At most six are read. */
