@@ -18,7 +18,7 @@ export function edge(k: Kit): { enemies: EnemySpawn[]; triggers: Trigger[] } {
   k.slab(FOOT.x, Y.verge + 10, FOOT.z, 2.2, 8.4, 10, { id: 'clayfoot', skin: 'rock', yaw: FOOT.yaw }).hidden = true;
   const bird = (i: number, group: string, common: boolean): EnemySpawn => ({ id: `harpy${i}`, kind: 'umbra', breed: 'harpy', nests: NESTS, p: at(-10 + i, Y.verge, -560), yaw: 0, group, dormant: true, ...common && { rank: 'common' as const } });
   return {
-    enemies: [bird(1, 'harpies', false), bird(2, 'harpies', true), bird(3, 'harpies', true), bird(4, 'flock', false), bird(5, 'flock', false), bird(6, 'flock', true), bird(7, 'flock', true)],
+    enemies: [bird(1, 'harpies', false), bird(2, 'harpies', true), bird(3, 'harpies', true), bird(4, 'flock', false), bird(5, 'flock', true), bird(6, 'flock', true), bird(7, 'flock', true)],
     triggers: [
       { id: 'harpies-in', after: 'verge', delay: 0.4, actions: [{ do: 'spawn', group: 'harpies' }, { do: 'hint', text: 'They have followed you out of the wood. White you can turn; from red get away' }] },
       { id: 'flock-in', cleared: 'harpies', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'spawn', group: 'flock' }] },
