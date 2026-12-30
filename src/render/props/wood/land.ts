@@ -32,7 +32,7 @@ export class Land {
   private at(mat: Material, x: number, z: number, small = false) { if (this.into) return this.into; const i = Math.round(x / CELL), j = Math.round(z / CELL), k = `${mat.id}:${i}:${j}:${small}`; let c = this.cells.get(k); if (!c) this.cells.set(k, c = { m: new Mesher(), mat, x: i * CELL, z: j * CELL, small }); return c.m; }
   private add(o: Mesh | InstancedMesh, cast: boolean, reach = Infinity) { o.castShadow = cast; o.receiveShadow = true; const s = o instanceof InstancedMesh ? (o.computeBoundingSphere(), o.boundingSphere!) : o.geometry.boundingSphere!; let side = 0; if (!(o instanceof InstancedMesh)) { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox!; side = Math.max(b.min.x, -b.max.x); } this.parts.push({ o, x: s.center.x, z: s.center.z, r: s.radius, reach, side }); this.root.add(o); }
   /** Hide what the fog hides. */
-  private been = false;
+  been = false;
   cull(x: number, z: number, far: number) {
     // On his first way through, between the thorn walls, the wood seems to go on for ever: the rock and ruin of later places, which stand behind those walls, are not drawn. He comes back that way at the end, down from the lip of it, and by then it is there.
     if (z < -150) this.been = true; const walled = !this.been && Math.abs(x) < 32; for (const p of this.parts) p.o.visible = Math.hypot(p.x - x, p.z - z) - p.r < Math.min(far, p.reach) && !(walled && p.side > 28 && p.z > -150);
