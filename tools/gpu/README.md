@@ -27,6 +27,8 @@ pip install -U huggingface_hub; export HF_TOKEN=hf_dummy      # the key is added
 CARD=rtx-pro-6000 LIMIT=15m bash tools/card/run.sh wood1 node tools/duel.mjs --level wood --seed 2 --out shots/wood1
 CARD=rtx-pro-6000 LIMIT=15m bash tools/card/run.sh crowd1 node tools/strip.mjs slaughter --out shots/crowd1 --from "s.time>12" --secs 12 --film
 ```
+Before a build goes to anyone: `LIMIT=20m bash tools/card/run.sh look node tools/card/look.mjs shots/look` photographs three fights and two scenes in all twelve levels and prints what the card refused; with `scenes` before the levels, three moments of every scene.
+
 `tools/duel.mjs` plays the same fight tick for tick each time, so two films, one with `INFERNO_ADDRESS='&without=past'` before `node` (inside `bash -c "..."`), can be laid side by side. Always give a `LIMIT`, use your own `NAME`, and write the cost down. **Trust it for pictures, films and errors. For time, trust it only to compare our own work (the processor's part):** the card is so fast that most shader costs vanish. What a shader costs is timed on GitHub's Mac.
 
 **What do past frames, triangles and draws cost?** `node tools/gpu/past.mjs shots/past wood:2` draws one moment many ways and waits for each picture.
