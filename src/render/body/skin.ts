@@ -143,7 +143,7 @@ function grim(src: MeshStandardMaterial) {
   return { colour: c.mul(mix(mix(float(1), float(0.42), pale), mix(float(0.75), float(0.5), pale), metal)).mul(mix(vec3(1.04, 0.98, 0.9), vec3(0.94, 0.98, 1.04), metal)).mul(mix(float(1), t.w, 0.7)), normal: normalMap(vec3(n.xy.add(t.xy.sub(0.5).mul(mix(float(1), float(0.7), metal))), n.z)), rough: mix(orm.g.mul(0.92).add(rub.mul(0.5)), orm.g.mul(0.62).add(rub.mul(0.5)), metal).clamp(0.2, 1) };
 }
 /** 1 on the outside of him, almost nothing on his lining: the back of any cloth, and whatever within the hood faces inward or is not the hood's own red. No lamp may show it: they shine through cloth, and lit it reads as a pale mask. */
-const FILL = 0.55;
+const FILL = 0.8;
 function lining(g: ReturnType<typeof vec3>, c: ReturnType<typeof vec3>) {
   const inward = smoothstep(-0.25, 0.1, normalGeometry.dot(vec3(g.x, g.y.sub(1.68), g.z.add(0.01)).normalize())), red = smoothstep(1.25, 1.9, c.r.div(c.g.max(0.004)));
   return mix(float(1), inward.mul(red), smoothstep(1.54, 1.6, g.y)).mul(frontFacing.select(float(1), float(0.12))).mul(0.96).add(0.04);

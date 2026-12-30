@@ -30,7 +30,7 @@ const C = {
   /** While something is in the hand: nearer, further out over the shoulder, a longer lens. */ aim: { dist: -0.5, side: 0.25, fov: -3 },
   /** What a full crowd adds, eight or more awake about him: further back, higher so that he stands in the low third with the ring of them above, a wider lens in place of the long one, slower to turn; and seconds of lag in a rush. */
   crowd: { /** A handful is a fight, seen from beside him; from this many on it begins to be a crowd. */ from: 4, full: 9, dist: 1.4, up: 1, side: 0.3, fov: 6, pitch: -0.1, tilt: -0.19, least: 3.45, rush: 0.085, /** Metres he may be ahead of the lens at most. */ tail: 0.9, turn: 0.7, /** With three or more standing before him the lens goes up by this much, and looks down on them by this much. */ over: 0.6, down: -0.11 },
-  /** A quick finisher in a crowd: a step in, a longer lens, a lean. Never a cut. */ push: { dist: 1.15, fov: -6, roll: 0.055 },
+  /** A quick finisher in a crowd: a step in, a longer lens, a lean. Never a cut. */ push: { dist: 1.15, fov: -6, roll: 0.055, /** How much of that a counter gets. */ answer: 0.8 },
   fightMax: 5.8, few: 4.4, lockMax: 4.8, threatR: 13, focus: 1.1,
   /** Added to the player's own field of view: a longer lens gives bodies weight. */
   fovFight: -11, fovDuel: -14,
@@ -246,7 +246,7 @@ export class Rail {
     this.lastState = st; this.fallV = st === 'air' ? Math.max(0, -P.vel.y) : 0; if (dt > 0) this.went += (Math.hypot(p.x - this.last.x, p.y - this.last.y, p.z - this.last.z) / dt - this.went) * Math.min(1, dt * 12); this.last.set(p.x, p.y, p.z);
 
     const many = fighting ? sim.fight.many(C.threatR) : 0, after = smooth(this.close = Math.max(0, this.close - real / 1.5)), crowd = S(this.mass, clamp((many - C.crowd.from) / (C.crowd.full - C.crowd.from), 0, 1), 0.55) * (1 - after) * (1 - aloft); let mx = 0, mz = 0;
-    if (quick && !this.push.x) this.leanTo = -this.leanTo; const push = S(this.push, calm ? 0 : quick ? 1 : st === 'ask' ? 0.8 : 0, quick ? 0.1 : 0.24), bank = S(this.bank, quick && !calm ? this.leanTo * C.push.roll : 0, quick ? 0.11 : 0.26); if (!quick && push < 0.05) this.push.x = 0;
+    if (quick && !this.push.x) this.leanTo = -this.leanTo; /** A man turned aside and answered is looked at from nearer, unless another is about to strike from outside the picture. */ const answer = !calm && P.act?.id === 'riposte' ? C.push.answer * (1 - this.alarm) : 0; const push = S(this.push, calm ? 0 : quick ? 1 : st === 'ask' ? 0.8 : answer, quick ? 0.1 : answer ? 0.14 : 0.24), bank = S(this.bank, quick && !calm ? this.leanTo * C.push.roll : 0, quick ? 0.11 : 0.26); if (!quick && push < 0.05) this.push.x = 0;
 
     let before = 0; if (crowd > 0.05) for (const e of sim.enemies) if (e.state !== 'dead' && e.state !== 'dormant' && Math.abs(e.p.y - p.y) < 2 && Math.hypot(e.p.x - p.x, e.p.z - p.z) < 6 && this.veil(e.p.x, e.p.z) > 0.2) before++; const pack = S(this.press, crowd * clamp(before / 3, 0, 1), 0.5);
     // Who must stay in the picture: everyone awake and close, most of all whoever is about to strike.
@@ -489,6 +489,8 @@ export class Rail {
       // Running at the camera is a choice, so the pull fades out before the view would have to flip.
       yaw = angDiff(this.heading, this.yaw); wy = 1 - smooth((Math.abs(yaw) - 2.1) / 0.7); pitch = C.pitch - this.pitch; wp = 0.6;
     }
+    // The counter has gone in: the lens comes round without haste to where he falls. At its usual speed the wood flies past; held still, Dante hides him.
+    if (fight !== null && P.act?.id === 'riposte' && sim.enemies.some(o => o.id === P.act!.foe && o.state === 'dead')) wy *= lerp(0.5, 1, this.alarm);
     if (this.idle > 0.35 && Math.abs(this.avoid.x) > 0.02) { const k = Math.min(1, Math.abs(this.avoid.x)); yaw = yaw * wy * (1 - k) + this.avoid.x; wy = 1; }
     this.turnTo(yaw, pitch, wy, wp, dt, C.turnFight * (fight === null ? 1 : 1 - (1 - C.crowd.turn) * this.mass.x * (1 - this.alarm)) + (fight === null ? 0 : 1.6 * this.alarm + (P.act ? 1 - this.alarm : 0)), 2.5);
   }
