@@ -6,12 +6,12 @@ import { T } from './tuning.ts';
 /** What the ground under him offers: read by whatever shows him where and when he can leap. Pure, and changes nothing. */
 const inside = (p: V3, z: Zone, more = 0) => Math.abs(p.x - z.c.x) <= z.h.x + more && Math.abs(p.y - z.c.y) <= z.h.y && Math.abs(p.z - z.c.z) <= z.h.z + more;
 /** How far off the line to the landing he may look or lean, as a cosine, and still mean it: nobody dives backwards. Nearer than `near` metres on the flat the landing is under him, and any way will do. */
-export const FAITH = { cone: -0.1, near: 2.5 } as const;
+export const FAITH = { cone: -0.1, near: 2.5, /** Outside the place itself he has to face the leap, or a step down beside it would take him over. */ sure: 0.5 } as const;
 
 /** The way out over the edge. */ export const outward = (l: Leap) => l.by ?? l.to;
 /** The leap of faith that a press of jump would make from `p`, going or else looking along `d`. Of two, the one he faces most. `more`: metres round the zone that still count. */
 export function faith(leaps: readonly Leap[], p: V3, d: { x: number; z: number }, more = 0): Leap | null {
-  let best: Leap | null = null, most: number = FAITH.cone;
+  let best: Leap | null = null, most: number = more ? FAITH.sure : FAITH.cone;
   for (const l of leaps) if (inside(p, l.zone, more)) { const o = outward(l), x = o.x - p.x, z = o.z - p.z, r = Math.hypot(x, z), k = r < FAITH.near ? 1 : (x * d.x + z * d.z) / r; if (k > most) { most = k; best = l; } }
   return best;
 }

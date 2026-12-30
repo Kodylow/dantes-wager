@@ -26,6 +26,11 @@ describe('a leap of faith', () => {
     for (let k = 0; k < Math.floor(T.faith.late * 60) - 4; k++) go(s, { mx: b.dir.x, mz: b.dir.z }); expect(s.brink?.ready).toBe(true); expect(press(s, { mx: b.dir.x, mz: b.dir.z })).toBe(true);
     for (let k = 0; k < 300 && s.player.state === 'dive'; k++) go(s, {}); expect(s.deaths).toBe(0); expect(Math.hypot(s.player.p.x - leap.to.x, s.player.p.z - leap.to.z)).toBeLessThan(4);
   });
+  it('forgives a step too few, but not a wall between, and never takes a step down beside the place for a leap', () => {
+    const { s, b, yaw } = lip(), { c, h } = leap.zone, out = Math.abs(b.dir.z) > Math.abs(b.dir.x) ? { x: b.p.x, z: c.z - Math.sign(b.dir.z) * (h.z + 0.4) } : { x: c.x - Math.sign(b.dir.x) * (h.x + 0.4), z: b.p.z }, at = () => put(s, out.x, b.p.y + 0.02, out.z, yaw);
+    at(); expect(s.player.state).toBe('ground'); expect(s.brink?.ready).toBe(true); at(); s.player.yaw = yaw + Math.PI / 2; go(s, {}); expect(s.brink?.ready ?? false).toBe(false);
+    s.world.add({ id: 'shut', c: { x: out.x + b.dir.x * 0.2, y: b.p.y + 1.5, z: out.z + b.dir.z * 0.2 }, h: { x: 3, y: 1.5, z: 0.05 }, yaw: Math.atan2(b.dir.x, b.dir.z), skin: 'rock' } as never); Object.assign(s.player, { p: { x: out.x - b.dir.x * 0.1, y: b.p.y + 0.02, z: out.z - b.dir.z * 0.1 }, yaw }); go(s, {}); expect(s.brink?.ready ?? false).toBe(false);
+  });
   it('ends in a roll if he is still steering, on his back in the heap if not, and he gets up when he is asked to', () => {
     const fall = (mx: number, mz: number) => { const { s, b, yaw } = lip(); put(s, b.p.x, b.p.y + 0.02, b.p.z, yaw); expect(press(s)).toBe(true); const i = { mx, mz }; for (let k = 0; k < 300 && s.player.move; k++) go(s, i); return s; }, { b } = lip();
     const on = fall(b.dir.x, b.dir.z).player; expect(on.state).toBe('ground'); expect(on.tumble).toBeGreaterThan(0); expect(Math.hypot(on.vel.x, on.vel.z)).toBeGreaterThan(5);

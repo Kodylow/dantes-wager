@@ -661,8 +661,10 @@ export class Sim {
   /** The leap a press would make. It may come a little before he is there, while he runs at it, and a little after he has walked off the edge. */
   private faithful(dx = 0, dz = 0): Leap | null {
     const P = this.player, F = T.faith, d = meant(this, dx, dz), leaps = this.level.leaps; if (!leaps.length) return null; if (P.state === 'air') { const l = this.left < F.late ? this.had : null; if (!l) return null; const o = outward(l), x = o.x - P.p.x, z = o.z - P.p.z; return x * d.x + z * d.z > FAITH.cone * Math.hypot(x, z) ? l : null; }
-    const here = faith(leaps, P.p, d, F.near); if (here) return here; const x = P.p.x + P.vel.x * F.soon, z = P.p.z + P.vel.z * F.soon, g = Math.hypot(P.vel.x, P.vel.z) > 1 ? this.world.ground(x, z, P.p.y + T.step) : null; return g && Math.abs(g.y - P.p.y) < 1 ? faith(leaps, { x, y: g.y, z }, d, F.near) : null;
+    const sure = (l: Leap | null) => l && this.reaches(l) ? l : null, here = faith(leaps, P.p, d) ?? sure(faith(leaps, P.p, d, F.near)); if (here) return here; const x = P.p.x + P.vel.x * F.soon, z = P.p.z + P.vel.z * F.soon, g = Math.hypot(P.vel.x, P.vel.z) > 1 ? this.world.ground(x, z, P.p.y + T.step) : null; return g && Math.abs(g.y - P.p.y) < 1 ? sure(faith(leaps, { x, y: g.y, z }, d, F.near)) : null;
   }
+  /** Nothing stands between him and the place it is made from: what is forgiven him is a step too few, never a gate that is shut. */
+  private reaches(l: Leap): boolean { const P = this.player, { c, h } = l.zone, x = clamp(P.p.x, c.x - h.x, c.x + h.x), z = clamp(P.p.z, c.z - h.z, c.z + h.z), y = P.p.y + 0.9; return this.world.ray({ ...P.p, y }, { x, y, z }, 0.1) >= 1; }
   /** What stands before him, once a tick. */
   private look() {
     const P = this.player, F = T.faith, free = !this.cutscene && P.sink <= 0.3 && this.can('jump'); this.left = P.state === 'ground' ? 0 : P.state === 'air' && !P.air.hand && !P.air.soar && !P.assisted && !(P.air.fling > 0) ? this.left + DT : Infinity; this.brink = null;

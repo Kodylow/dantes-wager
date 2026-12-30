@@ -1,4 +1,4 @@
-/** node tools/ways.mjs storm [--fps 30] [--w 960] [--dry] [--port 5495] [--out shots/ways]
+/** node tools/ways.mjs storm [--fps 30] [--w 960] [--dry] [--from S] [--port 5495] [--out shots/ways]
  *  Films a new way to move where it is won: the real level, the game's own camera, and hands that know what they want. Each scene says where he stands, and then every tick what is pressed. Not a test: tests/air.test.ts and tests/soar.test.ts are.
  *  `--dry` draws nothing and prints where he is, to get the timing right in seconds instead of minutes. */
 import { mkdirSync, writeFileSync } from 'node:fs'; import { spawn, spawnSync } from 'node:child_process'; import { openGame } from './lab/page.mjs';
@@ -61,6 +61,8 @@ for (const id of want) {
   const f = `${out}/${id}.mp4`, n = Math.round(+opt('secs', 13) * fps), ticks = []; const ff = dry ? null : spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-movflags', '+faststart', f], { stdio: ['pipe', 'inherit', 'inherit'] });
   if (dry) await page.evaluate(() => { window.__g.post.render = () => {}; });
   const start = await page.evaluate(() => window.__g.sim.tick);
+  // `--from 3.4`: everything before that runs without being drawn.
+  const skip = Math.round(+opt('from', 0) * fps); await page.evaluate(async ([n, dt]) => { const g = window.__g, was = g.post.render; g.post.render = () => {}; /* Nothing moves while the place is still being put up. */ for (let i = 0; i < 600 && g.stage.loading; i++) { g.frame(dt); await new Promise(r => setTimeout(r, 50)); } for (let i = 0; i < n; i++) { if (g.sim.cutscene) g.sim.endCutscene(); g.paused = false; g.frame(dt); g.paused = true; } g.post.render = was; }, [skip, 1 / fps]);
   for (let i = 0; i < n; i++) {
     const [tick, tell, img] = await page.evaluate(([dt, dry]) => { const g = window.__g, s = g.sim; if (s.cutscene) s.endCutscene(); g.paused = false; g.frame(dt); g.paused = true; return [s.tick, window.__tell(), dry ? '' : g.r.domElement.toDataURL('image/jpeg', 0.93)]; }, [1 / fps, dry]);
     ticks.push(tick); if (dry && i % 6 === 0) console.log(tell); if (ff && !ff.stdin.write(Buffer.from(img.split(',')[1], 'base64'))) await new Promise(r => ff.stdin.once('drain', r)); if (ff && i % 60 === 59) console.log(`${i + 1}/${n}`);
