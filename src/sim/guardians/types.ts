@@ -70,8 +70,15 @@ export interface CharonSpec extends Base {
   kind: 'charon';
   /** The middle of his ship at the height of her deck. At yaw 0 she lies along Z, he has the bow at -Z, and Dante comes aboard over the stern at z 24. The river is 3.2 m below and its bed 15. */
   p: V3; yaw: number;
+  /** She is under way and Dante stands on her already: her stern is shut, and the shore lies far behind. */ aboard?: true;
 }
-export type GuardianSpec = CharonSpec | MinosSpec | EmperorSpec | AsterionSpec | NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
+/** Cerberus as the ground itself: the hill is his back, and he gets up under the fight (6.13-33, 9.97-99). Rules and measures: `worm/plan.ts`. The hound of the Gluttony level is `cerberus`. */
+export interface WormSpec extends Base {
+  kind: 'worm';
+  /** The middle of the field, at the height of its ground. At yaw 0 Dante comes in from +Z, 44 m out. The field has to be made by him alone, for he takes it up with him; and there must be nothing of the level's for 50 m under it. */
+  p: V3; yaw: number;
+}
+export type GuardianSpec = WormSpec | CharonSpec | MinosSpec | EmperorSpec | AsterionSpec | NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
 export type GuardianKind = GuardianSpec['kind'];
 
 declare module '../types.ts' { interface Level { guardians?: GuardianSpec[] } }
@@ -80,7 +87,7 @@ declare module '../types.ts' { interface Level { guardians?: GuardianSpec[] } }
 export interface CameraHint { dist?: number; height?: number; fov?: number; roll?: number; look?: V3;
   /** A staged shot: where the lens is and what it looks at, in the world. While given, it takes the picture from the play camera and gives it back smoothly. `cut`: a new number is a hard cut. `glance`: a look aside in the middle of play, cut in and out; the stick goes on meaning what it meant. */
   /** What the play camera may not go through or see him through: upright posts, metres. */ keep?: { p: V3[]; r: number; h: number; /** 0 to 1: how much lies about on the ground that would hide him, so that he has to be looked down on. */ high?: number };
-  shot?: { eye: V3; at: V3; fov: number; cut?: number; /** The horizon turned over, radians; it is come to slowly. */ roll?: number; glance?: boolean; /** With `glance`: the play camera is left looking the way the shot did. */ turn?: boolean; /** The lens goes with Dante's body as it is drawn, wherever his hands have pulled it. */ rider?: boolean } }
+  shot?: { eye: V3; at: V3; fov: number; cut?: number; /** The horizon turned over, radians; it is come to slowly. */ roll?: number; glance?: boolean; /** With `glance`: the play camera is left looking the way the shot did. */ turn?: boolean; /** The lens goes with Dante's body as it is drawn, wherever his hands have pulled it. */ rider?: boolean ; /** This is play, not a staged shot, and the lens is led all the same: what stands before Dante thins out, and the stick leans the view round him. It goes back by itself, unless `free`: then there is nothing it has to show. */ play?: { free: boolean } } }
 /** What the player's body is doing while a guardian carries it: the id of a beat, seconds into it, how long it runs, and whether it still waits for a button. */
 export interface Carry { id: string; t: number; dur: number; waits: boolean }
 /** Beats for sound, effects and picture. `what` is listed per guardian in docs/GUARDIANS.md. */

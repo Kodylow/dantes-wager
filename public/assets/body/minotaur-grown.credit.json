@@ -1,0 +1,11 @@
+{
+ "sources": [
+  {
+   "title": "The Minotaur",
+   "author": "Inferno",
+   "url": "tools/assets/asterion.py",
+   "licence": "ours"
+  }
+ ],
+ "changes": "Drawn from our own words with Z-Image-Turbo (Apache-2.0), made into a figure with TRELLIS.2 (MIT), then closed, thinned, opened under five wounds, worn and bound to our skeleton by our own code."
+}

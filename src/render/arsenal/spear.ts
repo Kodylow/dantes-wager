@@ -1,12 +1,13 @@
 import { BufferAttribute, BufferGeometry, Group, LatheGeometry, Mesh, MeshStandardNodeMaterial, Vector2 } from 'three/webgpu';
 import { float, mix, positionLocal, smoothstep, vec3 } from 'three/tsl';
 import { mx_noise_float } from '../noise.ts';
+import { forged } from './forged.ts';
 
 /** The spear of Achilles: Chiron cut the ash on Pelion. Origin at the grip, the point along -Z. 2.55 m, butt 0.95 m behind the hand. */
 export const SPEAR = { tip: 1.6, butt: 0.95 } as const;
-let made: Group | null = null;
+let made: Group | null = null, blade: Mesh | null = null;
 export function spear(): Group {
-  if (made) return made.clone();
+  if (made) return whole(made);
   const g = new Group(), rod = (pts: [number, number][], n = 20) => { const q = new LatheGeometry(pts.map(([r, z]) => new Vector2(r, z)), n); q.rotateX(-Math.PI / 2); return q; };
   const p = positionLocal, ash = new MeshStandardNodeMaterial(), grain = mx_noise_float(vec3(p.x.mul(210), p.y.mul(210), p.z.mul(5))).mul(0.5).add(0.5), ring = mx_noise_float(vec3(p.x.mul(60), p.y.mul(60), p.z.mul(1.6))).mul(0.5).add(0.5), grip = smoothstep(0.34, 0.1, p.z.abs());
   ash.colorNode = mix(vec3(0.055, 0.028, 0.013), vec3(0.27, 0.165, 0.085), grain.mul(0.65).add(ring.mul(0.45))).mul(mix(float(1), float(0.45), grip)); ash.roughnessNode = mix(float(0.72), float(0.4), grip).add(grain.mul(0.12));
@@ -19,11 +20,12 @@ export function spear(): Group {
   const add = (q: BufferGeometry, m: MeshStandardNodeMaterial) => { const o = new Mesh(q, m); o.castShadow = o.receiveShadow = true; g.add(o); };
   add(wood, ash);
   add(rod([[0.0165, 1.06], [0.0255, 1.065], [0.0265, 1.08], [0.022, 1.088], [0.0215, 1.12], [0.0245, 1.126], [0.0245, 1.138], [0.02, 1.146], [0.0165, 1.24], [0.013, 1.3]]), bronze);
-  add(rod([[0.0, -0.95], [0.004, -0.945], [0.014, -0.86], [0.02, -0.83], [0.0235, -0.82], [0.0235, -0.8], [0.0175, -0.79], [0.017, -0.76]]), bronze); add(leaf(), bronze);
+  add(rod([[0.0, -0.95], [0.004, -0.945], [0.014, -0.86], [0.02, -0.83], [0.0235, -0.82], [0.0235, -0.8], [0.0175, -0.79], [0.017, -0.76]]), bronze);
   // Cord binding under the socket.
   for (let i = 0; i < 9; i++) add(rod([[0.0165, 0.965 + i * 0.0095], [0.0212, 0.9685 + i * 0.0095], [0.0212, 0.971 + i * 0.0095], [0.0165, 0.9745 + i * 0.0095]], 14), ash);
-  made = g; return g.clone();
+  made = g; blade = new Mesh(leaf(), bronze); blade.castShadow = blade.receiveShadow = true; return whole(g);
 }
+const whole = (g: Group) => { const o = g.clone(); o.add(forged('spearhead', blade!.clone())); return o; };
 /** A leaf blade with a raised midrib and hollow-ground faces: crisp edges, so facets are split. */
 function leaf() {
   const N = 28, v: number[] = [], prof = (u: number) => { const w = 0.05 * Math.pow(Math.sin(Math.PI * Math.pow(u, 0.62)), 0.85) * (1 - 0.15 * u) + 0.0015; return { z: -(1.2 + u * 0.4), w: u >= 1 ? 0.0004 : w, rib: 0.0125 * (1 - u * 0.8) + 0.0004, mid: 0.0042 * (1 - u * 0.75) }; };

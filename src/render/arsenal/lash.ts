@@ -3,6 +3,7 @@ import { attribute, float, mix, smoothstep, vec3 } from 'three/tsl';
 import type { V3 } from '../../sim/types.ts';
 import { Strand, type Crack, type Led } from './strand.ts';
 import { mx_noise_float } from '../noise.ts';
+import { forged } from './forged.ts';
 
 const AROUND = 12, ALONG = 4;
 import { collar, IRON, LINK as ONE, link } from '../warrior/links.ts';
@@ -26,9 +27,9 @@ function material(m: Make) {
 export const LASHES = new Map<string, Lash>();
 /** A rope that is a rope: twisted, simulated, held in loops, and thrown by the sim's own times. */
 export class Lash {
-  root = new Group(); strand: Strand; private geo = new BufferGeometry(); private make: Make; private pos: Float32Array; private nor: Float32Array; private rings: number; private loops: Mesh[] = []; private barbs: Mesh[] = []; private stock: Mesh | null = null; private iron: InstancedMesh | null = null; private end: Mesh | null = null;
+  root = new Group(); strand: Strand; private geo = new BufferGeometry(); private make: Make; private pos: Float32Array; private nor: Float32Array; private rings: number; private loops: Mesh[] = []; private barbs: Mesh[] = []; private stock: Mesh | null = null; private iron: InstancedMesh | null = null; private end: Group | null = null;
   constructor(make: Make = CHAIN) {
-    this.make = make; this.strand = new Strand(make.len, make.rest, 64); if (make.links) { this.rings = 0; this.pos = this.nor = new Float32Array(0); this.iron = new InstancedMesh(link(), IRON(), Math.ceil(make.len / LINK) + 1); this.iron.instanceMatrix.setUsage(DynamicDrawUsage); this.iron.frustumCulled = false; this.iron.castShadow = this.iron.receiveShadow = true; this.end = new Mesh(collar(), IRON()); this.end.scale.setScalar(TEETH); this.end.castShadow = this.end.receiveShadow = true; this.root.add(this.iron, this.end); return; } this.rings = (this.strand.n - 1) * ALONG + 1; const R = this.rings, N = AROUND;
+    this.make = make; this.strand = new Strand(make.len, make.rest, 64); if (make.links) { this.rings = 0; this.pos = this.nor = new Float32Array(0); this.iron = new InstancedMesh(link(), IRON(), Math.ceil(make.len / LINK) + 1); this.iron.instanceMatrix.setUsage(DynamicDrawUsage); this.iron.frustumCulled = false; this.iron.castShadow = this.iron.receiveShadow = true; const teeth = new Mesh(collar(), IRON()); teeth.scale.setScalar(TEETH); teeth.castShadow = teeth.receiveShadow = true; this.end = forged('hook', teeth); this.root.add(this.iron, this.end); return; } this.rings = (this.strand.n - 1) * ALONG + 1; const R = this.rings, N = AROUND;
     this.pos = new Float32Array(R * N * 3); this.nor = new Float32Array(R * N * 3); const lay = new Float32Array(R * N * 3), idx: number[] = [];
     for (let i = 0; i < R; i++) for (let j = 0; j < N; j++) { const s = i / (R - 1) * make.len, k = i * N + j; lay.set([s, j / N, this.ply(s, j)], k * 3); if (i < R - 1) { const b = i * N + (j + 1) % N; idx.push(k, b, k + N, b, b + N, k + N); } }
     const P = new BufferAttribute(this.pos, 3), Q = new BufferAttribute(this.nor, 3); P.setUsage(DynamicDrawUsage); Q.setUsage(DynamicDrawUsage); this.geo.setAttribute('position', P); this.geo.setAttribute('normal', Q); this.geo.setAttribute('lay', new BufferAttribute(lay, 3)); this.geo.setIndex(idx);
@@ -49,9 +50,10 @@ export class Lash {
   taut(dt: number, hand: V3, to: V3, floor: (x: number, z: number) => number) { this.strand.taut(dt, hand, to, floor); this.forge(); }
   /** Every link lies along the line, and each is turned a quarter from the last. */
   private forge() {
-    const { p, n, len, out } = this.strand, I = this.iron!, step = len * out / (n - 1), many = Math.min(I.instanceMatrix.count, Math.max(2, Math.floor(len * out / LINK))); let ux = 1, uy = 0, uz = 0;
+    const { p, n } = this.strand, I = this.iron!, far = (i: number) => Math.hypot(p[i * 3 + 3]! - p[i * 3]!, p[i * 3 + 4]! - p[i * 3 + 1]!, p[i * 3 + 5]! - p[i * 3 + 2]!); let long = 0, a = 0, done = 0, here = far(0), ux = 1, uy = 0, uz = 0; for (let i = 0; i < n - 1; i++) long += far(i);
+    /* Measured along the line as it lies, not as long as it ought to be: a wave in it is longer than the straight way, and there must be no gap between two links. */ const many = Math.min(this.iron!.instanceMatrix.array.length / 16, Math.max(2, Math.round(long / LINK))), step = long / many;
     for (let i = 0; i < many; i++) {
-      const s = (i + 0.5) * LINK / step, a = Math.min(n - 2, Math.floor(s)), u = Math.min(1, s - a), j = a * 3; T.set(p[j + 3] - p[j], p[j + 4] - p[j + 1], p[j + 5] - p[j + 2]); if (T.lengthSq() < 1e-10) T.set(0, -1, 0); T.normalize();
+      const s = (i + 0.5) * step; while (a < n - 2 && done + here < s) { done += here; here = far(++a); } const u = Math.min(1, (s - done) / (here || 1)), j = a * 3; T.set(p[j + 3] - p[j], p[j + 4] - p[j + 1], p[j + 5] - p[j + 2]); if (T.lengthSq() < 1e-10) T.set(0, -1, 0); T.normalize();
       const d = ux * T.x + uy * T.y + uz * T.z; U.set(ux - T.x * d, uy - T.y * d, uz - T.z * d); if (U.lengthSq() < 1e-4) U.set(T.y, -T.x, 0.01); U.normalize(); ux = U.x; uy = U.y; uz = U.z; W.crossVectors(T, U);
       if (i % 2) A.makeBasis(U, W, T); else { V.copy(U).negate(); A.makeBasis(W, V, T); } A.scale(S.setScalar(BIG)); A.setPosition(p[j] + (p[j + 3] - p[j]) * u, p[j + 1] + (p[j + 4] - p[j + 1]) * u, p[j + 2] + (p[j + 5] - p[j + 2]) * u); I.setMatrixAt(i, A);
     }

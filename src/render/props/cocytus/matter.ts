@@ -29,6 +29,12 @@ const snowed = (stone: MeshStandardNodeMaterial, least: number, most: number, di
   const m = stone.clone() as MeshStandardNodeMaterial, s = blown(), k = lying(least, most, bare).toVar(); m.colorNode = mix((stone.colorNode as N).mul(vec3(0.86, 0.95, 1.08).mul(dim)), s.c, k); m.normalNode = (mix(stone.normalNode as N, toView(s.W), k) as N).normalize(); m.roughnessNode = mix(stone.roughnessNode as N, s.r, k); m.aoNode = stone.aoNode; return m;
 };
 export const rock = snowed(worn() as MeshStandardNodeMaterial, 0.62, 1.12, 0.8, 0.62), masonry = snowed(laid() as MeshStandardNodeMaterial, 0.66, 1.16, 0.8, 0.4);
+/** The wood's scanned cliffs, down here: no moss, no warmth, rime in the breaks, and snow on whatever faces up. The panels lie over boxes, so their shapes are read as they stand in the world. */
+export const frozenRock = (from: MeshStandardNodeMaterial) => {
+  const m = from.clone() as MeshStandardNodeMaterial, s = blown(), lum: N = T.luminance(from.colorNode as N).toVar(), rime = smoothstep(0.15, 0.75, n(P, 0.35).add(n(P.mul(vec3(1, 0.3, 1)), 1.3).mul(0.5)).add((flat as N).y.mul(0.6))).mul(0.34), /* rock that breaks through a floor has been swept: snow is left only where it lies lowest */ k = (T.attribute('faceB', 'vec4').w.greaterThan(1.5).select(lying(0.82, 1.3, 0.75), lying(0.3, 0.72, 0.1)) as N).toVar();
+  m.positionNode = from.positionNode; m.colorNode = mix(mix(vec3(0.72, 0.84, 1).mul(lum).mul(1.7), vec3(0.3, 0.35, 0.4).mul(lum.mul(2).add(0.55)), rime), s.c, k); m.normalNode = (mix(from.normalNode as N, toView(s.W), k.mul(0.8)) as N).normalize(); m.roughnessNode = mix(from.roughnessNode as N, s.r, k); m.aoNode = from.aoNode;
+  (m as unknown as { receivedShadowNode: N }).receivedShadowNode = (from as unknown as { receivedShadowNode: N }).receivedShadowNode; return m;
+};
 export const drift = (() => { const m = new MeshStandardNodeMaterial(), s = blown(); m.colorNode = s.c.mul(ao.mul(0.4).add(0.6)); m.normalNode = toView(s.W); m.roughnessNode = s.r; return m; })();
 
 /** Giants are the colour of the cliff they stand in: at a distance they must pass for towers (31.20). Skin and hair are read in their own measure, since they lean and reach, and the snow that lay on them goes with them. */
@@ -61,6 +67,13 @@ export const berg = (() => {
   m.emissiveNode = vec3(0.05, 0.13, 0.155).mul(pow(max(dot(view.negate(), vec3(KEY.x, KEY.y, KEY.z).normalize()), 0), 2.5)).mul(i.b.mul(0.6).add(0.4)).mul(ao).mul(k.oneMinus()).mul(0.9).add(vec3(0.02, 0.045, 0.06).mul(rim).mul(ao).mul(k.oneMinus()));
   return m;
 })();
+/** Ice that hangs is clearer than the ice of the walls and takes the light all through: brightest at its edges, never black, however little falls on it. */
+export const hung = (() => {
+  const m = new MeshStandardNodeMaterial({ roughness: 0.16 }), dim: N = ao.x, edge: N = pow((normalWorld as N).dot(view).abs().clamp(0, 1).oneMinus(), 1.6);
+  m.colorNode = mix(vec3(0.2, 0.31, 0.37), vec3(0.72, 0.82, 0.88), edge.mul(0.7).add((normalWorld as N).y.clamp(0, 1).mul(0.5)).clamp(0, 1)).mul(dim.mul(0.5).add(0.5)); m.emissiveNode = vec3(0.03, 0.075, 0.1).mul(edge.mul(1.6).add(0.45)); return m;
+})();
+/** The same ice on the shapes of a real cliff: a glacier's broken face. */
+export const frozenFace = (from: MeshStandardNodeMaterial) => { const m = berg.clone() as MeshStandardNodeMaterial, s = berg; m.positionNode = from.positionNode; m.side = DoubleSide; for (const k of ['colorNode', 'normalNode', 'roughnessNode', 'aoNode', 'emissiveNode'] as const) (m as unknown as Record<string, unknown>)[k] = s[k]; const deep = (from as unknown as { receivedShadowNode: N }).receivedShadowNode; (m as unknown as { receivedShadowNode: N }).receivedShadowNode = deep; return m; };
 /** The lake: black, and glass where the wind has swept it. Its breaks lie at three depths and slide against each other as you walk, and the dead are under them. Where a fight breaks it (`elements/floes.ts`) its cracks go white, its holes are not drawn, and what forms over them again is grey and new. What walks on it scrapes the snow off. */
 export const lake = (() => {
   const m = new MeshPhysicalNodeMaterial(), v = view, at = (d: number): N => vec3(P.x, 0, P.z).sub(vec3(v.x, 0, v.z).div(max(v.y, 0.14)).mul(d)), up = vec3(0, 1, 0), slow = n(P, 0.05).mul(0.5).add(0.5).toVar(), read = (d: number, size: number) => readScan('ice', at(d), up, slow, size);

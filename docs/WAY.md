@@ -40,7 +40,7 @@ Every wall that can be climbed bears the same sign in every circle: pale prints 
 
 - `src/render/fx/hands.test.ts`: every climb of every way is signed.
 - `node tools/way/climbs.mjs <level> --climb 0,3 --far 12` photographs a climb from so far off, `--gap 0,1` the open gaps between two footings.
-- A leap may say what he comes down in: `into: 'ash'` lays grey ash with live embers and sends flakes of it over the edge. Leaves otherwise.
+- A leap may say what he comes down in: `into: 'ash'` lays grey ash with live embers and sends flakes of it over the edge; `into: 'snow'` lays drifted snow. Leaves otherwise.
 - `node tools/way/leaps.ts <level>` now fails also where the brink of a leap of faith lies outside its zone: there the key and the leap would be gone at the very edge.
 
 ## Rules

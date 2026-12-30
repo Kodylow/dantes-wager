@@ -1,4 +1,5 @@
-import { Color, Group, Matrix4, SkinnedMesh, Sphere, Vector3, type BufferGeometry, type Object3D } from 'three/webgpu';
+import { WristGuard } from './wristguard.ts';
+import { Color, Group, Matrix4, Quaternion, SkinnedMesh, Sphere, Vector3, type BufferGeometry, type Object3D } from 'three/webgpu';
 import type { Enemy, Player } from '../../sim/sim.ts';
 import type { Carry } from '../../sim/guardians/types.ts';
 import type { Mood, Pose as PoseName } from '../../story/types.ts';
@@ -13,7 +14,7 @@ import { away, DUEL, FAR, HERO, near, scale, type Spot } from './scene.ts';
 import { B, P, side, Skel, type Build, type Pose } from './skel.ts';
 import { executionOf } from '../../sim/combat/executions/index.ts';
 import type { V3 } from '../../sim/types.ts';
-import { bend, FoeReader, HeroReader, type Cue } from './cue.ts';
+import { HEAVES, bend, FoeReader, HeroReader, type Cue } from './cue.ts';
 import { BOW, BRU, FOE_CUTS, HEFT, PROWL, UMB } from './foecuts.ts';
 import { BOWS, EXECUTION_CUTS } from './executions/index.ts';
 import { bowed } from '../fight/shaft.ts';
@@ -24,7 +25,7 @@ import { GRAPPLE_CUTS } from './grapple.ts';
 import { GUARD, HERO_CUTS, READY } from './herocuts.ts';
 import { PRAY_CUTS } from './prayers.ts';
 import type { Motion } from './motion.ts';
-import { RIDE_CUTS, SADDLE, type Act } from './ridecuts.ts';
+import { GALE, RIDE_CUTS, SADDLE, type Act } from './ridecuts.ts';
 import { movesOf } from '../../sim/arsenal/keeper.ts';
 import { SHOTS } from '../../sim/rivals/forms.ts';
 import { marksOf, ready, type BodyId } from '../assets/index.ts';
@@ -37,6 +38,7 @@ import type { Trip } from './mover.ts';
 import { Wait } from './wait.ts';
 import { FALLEN, type Doll } from './doll.ts';
 import { LET_GO } from './struck.ts';
+const HANG = new Quaternion();
 
 /** Everything that makes one figure itself. Geometry is cached by `id` and shared. */
 export interface Def {
@@ -159,7 +161,7 @@ export class Actor {
   private trip: Trip | null = null; private way: Trip = { st: 'ground', t: 0, x: 0, y: 0, z: 0, yaw: 0, vx: 0, vy: 0, vz: 0, kit: 'u', held: false, u: 0, kind: '', fell: 0, dash: false, soar: '', side: 0, edge: null };
   private gait: Gait | null = null; private steps: Gait = { who: 'hero', x: 0, z: 0, arms: 0, roll: 0, pitch: 0, gaze: 0, drop: 0, stand: null }; private going = false; private asleep = false; private brake = 0; private dash = 0; private cold = 0;
   private wear(floor: number) {
-    const S = this.skin!, buzz = this.shiver && this.buzz < 0.25 ? (Math.floor(this.buzz * 120) & 1 ? 1 : -1) * 0.012 : 0; if (S.flash > 0) S.flash = Math.max(0, S.flash - this.live * 9); if (this.fresh) S.reset(); const wd = this.def.wind; this.wind.set(0.5 + this.gx + (wd?.[0] ?? 0), 0, 0.25 + this.gz + (wd?.[2] ?? 0));
+    const S = this.skin!, buzz = this.shiver && this.buzz < 0.25 ? (Math.floor(this.buzz * 120) & 1 ? 1 : -1) * 0.012 : 0; if (S.flash > 0) S.flash = Math.max(0, S.flash - this.live * 9); if (this.fresh) S.reset(); const wd = this.def.wind; this.wind.set(0.5 + this.gx + (wd?.[0] ?? 0), 0, 0.25 + this.gz + (wd?.[2] ?? 0)); if (this.def.skin === 'hero') { this.wind.x += GALE.x; this.wind.z += GALE.z; }
     if (this.wet > 0 && this.trip?.st === 'ground' && this.trip.kit === 'a' && S.flick()) this.wet = 0; S.show(this.k, this.o2, this.w, this.cue ?? this.idle, this.dt, this.live, this.wind, floor > -1e5 ? floor : -1e9, buzz, this.far, this.arm.w ? this.arm : this.bear, this.gait, this.trip); this.skip ^= 1;
   }
   private idle: Cue | null = null; private dt = 0; private named = 0; private over1 = 0;
@@ -171,7 +173,13 @@ export class Actor {
   private begin(dt: number, st: string) {
     const r = this.root, p = r.position, yaw = r.rotation.y, L = this.last; let dx = p.x - L.x, dy = p.y - L.y, dz = p.z - L.z; let jump = Math.hypot(dx, dy, dz);
     // Carried on a giant he is put from hold to hold at once: he is seen to throw himself across.
-    if (this.aboard && !this.fresh && jump > 0.7 && jump < 7) { this.ox -= dx * 0.92; this.oy -= dy * 0.92; this.oz -= dz * 0.92; jump = 0; }
+    // Where he is drawn is his seat and what is added to it: only what the two do together is a leap, and the rest is the same place told anew.
+    const S = SADDLE.aside, sn = Math.sin(yaw), cs = Math.cos(yaw), sx = this.aboard ? S.x * cs + S.z * sn : 0, su = this.aboard ? S.y ?? 0 : 0, sz = this.aboard ? S.z * cs - S.x * sn : 0, ax = sx - this.ax, ay = su - this.ay, az = sz - this.az; this.ax = sx; this.ay = su; this.az = sz;
+    if (this.aboard && !this.fresh && Math.max(jump, Math.hypot(ax, ay, az)) > 0.7 && jump < 60) {
+      /* A hand that flings him over the ice goes a metre in a tick: that is no leap of his. */ const x = dx + ax - this.rx, y = dy + ay - this.ry, z = dz + az - this.rz, far = Math.hypot(x, y, z); const k = far > 0.7 && far < 9 && !this.leapt1 ? 0.92 : 0; this.ox -= x * k; this.oy -= y * k; this.oz -= z * k; jump = far < 9 ? 0 : far;
+      const lx = ax * cs - az * sn, lz = ax * sn + az * cs; for (const q of [this.inert.out, this.inert['prev']]) for (const i of [0, 12, 15, 18, 21]) { q[i] += lx; q[i + 1] += ay; q[i + 2] += lz; }
+    }
+    if (dt > 0) { const x = dx + ax, y = dy + ay, z = dz + az, fast = Math.hypot(x - this.rx, y - this.ry, z - this.rz) >= 0.7, own = this.aboard && (!fast || this.leapt1); /* Twice running is no leap, but how fast he is carried. */ this.leapt1 = fast && !own; if (own || !this.aboard) { this.rx = this.aboard ? x : 0; this.ry = this.aboard ? y : 0; this.rz = this.aboard ? z : 0; } }
     // Out of a long finisher he is put down where it took him, turned as it left him. His body is there already: it keeps its place in the world, and goes on from it.
     if (!this.fresh && L.st === 'finish' && st !== L.st && this.skin && this.cue && this.cue.id in EXECUTION_CUTS) { this.skin.keep(); L.x = p.x; L.y = p.y; L.z = p.z; L.yaw = yaw; dx = dy = dz = jump = 0; this.yo = this.ox = this.oy = this.oz = 0; }
     if (this.fresh || jump > (L.st === 'finish' && st !== L.st ? 0.35 : 3) * Math.max(1, this.w.s)) { this.fresh = true; this.yo = this.ox = this.oy = this.oz = this.vx = this.vz = this.lx = this.lz = this.ux = this.uz = this.sq = this.sv = this.tr = 0; dx = dy = dz = 0; this.inert.first = true; for (const c of this.cloth) c.reset(); }
@@ -290,7 +298,7 @@ export class Actor {
   // --- Dante --------------------------------------------------------------------
   player(p: Player, dt: number) {
     const L = this.last, o = this.o, w = this.w, was = L.st, st = p.state, fresh = this.fresh, H = HERO, at = this.root.position;
-    H.on = true; H.x = at.x; H.y = at.y; H.z = at.z; H.thrust = p.move?.kind === 'takedown' ? Math.max(0, p.move.dur * 0.82 - p.t) : 0; const foe = H.next; H.next = H.foe; H.foe = foe; H.next.d = Infinity; if (DUEL.grip.news > 0) DUEL.grip.news--; this.follow(p.climb?.s ?? p.on); this.sink += ((p.sink || 0) * 1.4 - this.sink) * clamp(dt * 8); this.aboard = !!SADDLE.now && (st === 'move' && (p.move?.dur ?? 0) > 1e8 || st === 'air' && SADDLE.now.id === 'flung'); this.begin(dt, st); DUEL.bout = p.fin ? { id: p.fin.id, foe: p.fin.foe, t: p.t, also: p.fin.also } : null; const now = this.fresh, had = this.cue; let cue = this.hero.read(p, dt, DUEL.clash); if (cue && st === 'ground' && cue.id !== 'hero/hurl' && Math.hypot(p.vel.x, p.vel.z) > 1.5) cue = null; cue ??= this.wipes(p, st, dt); this.cue = cue; this.clock(dt, p.still > 0); this.cold = p.cold || 0; this.idle = cue ? null : this.roam('hero', st, dt, p.t, !!p.lock); if (cue) this.gait = null; this.trip = cue ? null : this.onward(p, st); if (this.trip) this.idle = null; this.hand(); this.deep = this.shiver = false; const enter = now || was !== st || p.t < L.t - 1e-4 || (p.move?.kind ?? '') !== L.kind;
+    SADDLE.before?.(at, this.root.rotation.y, dt); H.on = true; H.x = at.x; H.y = at.y; H.z = at.z; H.thrust = p.move?.kind === 'takedown' ? Math.max(0, p.move.dur * 0.82 - p.t) : 0; const foe = H.next; H.next = H.foe; H.foe = foe; H.next.d = Infinity; if (DUEL.grip.news > 0) DUEL.grip.news--; this.follow(p.climb?.s ?? p.on); this.sink += ((p.sink || 0) * 1.4 - this.sink) * clamp(dt * 8); this.aboard = !!SADDLE.now && (st === 'move' && (p.move?.dur ?? 0) > 1e8 || st === 'air' && SADDLE.now.id === 'flung' || SADDLE.free && (st === 'ground' || st === 'guard' || st === 'parry' || st === 'attack')); this.begin(dt, st); DUEL.bout = p.fin ? { id: p.fin.id, foe: p.fin.foe, t: p.t, also: p.fin.also } : null; const now = this.fresh, had = this.cue; let cue = this.hero.read(p, dt, DUEL.clash); if (cue && st === 'ground' && cue.id !== 'hero/hurl' && Math.hypot(p.vel.x, p.vel.z) > 1.5) cue = null; cue ??= this.wipes(p, st, dt); this.cue = cue; this.clock(dt, p.still > 0); this.cold = p.cold || 0; this.idle = cue ? null : this.roam('hero', st, dt, p.t, !!p.lock); if (cue) this.gait = null; this.trip = cue ? null : this.onward(p, st); if (this.trip) this.idle = null; this.hand(); this.deep = this.shiver = false; const enter = now || was !== st || p.t < L.t - 1e-4 || (p.move?.kind ?? '') !== L.kind;
     this.fight = Math.max(0, this.fight - dt * (p.state === 'ground' && Math.hypot(p.vel.x, p.vel.z) > 6 ? 3 : 1)); this.over = Math.max(0, this.over - dt); if (p.hand?.element === 'foe' || st === 'attack' || st === 'parry' || st === 'guard' || st === 'finish' || cue) this.fight = 3.5; /* With his eye on a foe he has the sword out before he needs it. */ else if ((p.lock || st === 'ground' && HERO.foe.d < 12) && !p.hand) this.fight = Math.max(this.fight, 0.5); /* and so has he when they have seen him and are near: he walks in with it bare, low at his side */ if (st === 'climb' || st === 'dive' || st === 'dead' || st === 'move' && p.move?.kind !== 'takedown') this.fight = 0;
     const s = Math.sin(p.yaw), c = Math.cos(p.yaw), lvx = p.vel.x * c - p.vel.z * s, lvz = p.vel.x * s + p.vel.z * c, hsp = Math.hypot(lvx, lvz), moving = st === 'move' || st === 'dive' || st === 'climb'; this.vel(moving ? 0 : p.vel.x, moving ? 0 : p.vel.z, dt);
     if (enter) {
@@ -305,7 +313,7 @@ export class Actor {
     if (cue?.fresh && !now && st === 'hurt' && this.skin && p.pain) { const [x, z] = FROM[p.pain.side], w = this.w; this.skin.hurt(x * w.cos + z * w.sin, -x * w.sin + z * w.cos, p.pain.way, 0.85 * ampOf(p.pain.react, false), w); }
     if (cue?.fresh && !now) this.inert.cut(HALF(cue.id)); else if (!cue && had) this.inert.cut(st === 'dodge' ? 0.045 : 0.1); if (!cue && st !== 'air' && st !== 'move') this.plant();
     this.drawn += ((this.fight > 0 || p.move?.kind === 'takedown' ? 1 : 0) - this.drawn) * clamp(dt * (this.fight > 0 || p.move ? 30 : 9)); if (fresh) this.drawn = this.fight > 0 ? 1 : 0;
-    const seat = this.aboard && SADDLE.now ? this.mount(SADDLE.now, dt) : null; if (seat) { this.fight = 3.5; this.drawn = 1; } if (SADDLE.bare) this.drawn = 0; if (this.skin) this.skin.blade.visible = !SADDLE.bare && !SADDLE.horn;
+    const seat = this.aboard && SADDLE.now ? this.mount(SADDLE.now, dt) : null; if (seat) { this.fight = 3.5; this.drawn = 1; if (SADDLE.free) { this.cue = cue = null; this.idle = null; this.gait = null; } } if (SADDLE.bare) this.drawn = 0; if (this.skin) this.skin.blade.visible = !SADDLE.bare && !SADDLE.horn;
     let floor = w.y, grounded = true; const u = p.move ? clamp(p.t / p.move.dur) : 0;
     const m = cue && (HERO_CUTS[cue.id] ?? FINISH_CUTS[cue.id] ?? QUICK_CUTS[cue.id] ?? GRAPPLE_CUTS[cue.id] ?? PRAY_CUTS[cue.id]);
     if (seat) { this.saddle(o, seat, SADDLE.now!, dt); grounded = !!seat.foot; floor = seat.foot ? w.y : -1e6; }
@@ -330,7 +338,7 @@ export class Actor {
         if (this.sink > 0.1) { const m = clamp(this.sink); o[12] = mix(o[12], -0.55, m); o[13] = mix(o[13], 1.52, m); o[15] = mix(o[15], 0.55, m); o[16] = mix(o[16], 1.56, m); o[6] += Math.sin(this.time * 3.1) * 0.1 * m; } attach(this.k, o);
       }
     }
-    if (!seat) this.beat = ''; const cl = p.climb; this.gx = p.inWind ? 7 : 0; this.gz = 0; if (cl) { this.gx *= cl.nz; } if (seat) { this.gx = clamp(-this.sx * 0.9, -14, 14); this.gz = clamp(-this.sz * 0.9, -14, 14); }
+    if (!seat) { this.beat = ''; this.booted = this.weighed = false; this.wrists.off(); if (this.k.calm) this.k.loosen(); } const cl = p.climb; this.gx = p.inWind ? 7 : 0; this.gz = 0; if (cl) { this.gx *= cl.nz; } if (seat) { this.gx = clamp(-this.sx * 0.9, -14, 14); this.gz = clamp(-this.sz * 0.9, -14, 14); }
     this.left(p, dt); this.finish(dt, floor, grounded); if (seat) { const F = SADDLE.fist, q = this.o2; F.x = q[15]; F.y = q[16]; F.z = q[17]; F.bx = q[30]; F.by = q[31]; F.bz = q[32]; } { const A = SADDLE.at, q = this.o2, W = this.w; if (seat) { A.x = q[0] * W.cos + q[2] * W.sin; A.y = q[1] - 1; A.z = q[2] * W.cos - q[0] * W.sin; } else { const k = Math.exp(-dt * 5); A.x *= k; A.y *= k; A.z *= k; } } L.st = st; L.t = p.t; L.vy = p.vel.y; L.kind = p.move?.kind ?? '';
   }
   // --- on the body of a giant ---
@@ -347,7 +355,7 @@ export class Actor {
   }
   /** His seat has been turned about in one tick: he has not, and comes round in his own time. */
   private about(d: number) {
-    const c = Math.cos(d), s = Math.sin(d); for (const q of [this.inert.out, this.inert['prev']]) { for (const i of [0, 12, 15, 18, 21, 30]) { const x = q[i], z = q[i + 2]; q[i] = x * c - z * s; q[i + 2] = x * s + z * c; } q[4] -= d; q[26] -= d; q[27] -= d; } this.inert.cut(0.09);
+    const c = Math.cos(d), s = Math.sin(d); for (const q of [this.inert.out, this.inert['prev']]) { for (const i of [0, 12, 15, 18, 21, 30]) { const x = q[i], z = q[i + 2]; q[i] = x * c - z * s; q[i + 2] = x * s + z * c; } q[4] -= d; q[26] -= d; q[27] -= d; } this.skin?.turned(d); for (const w of this.weights) for (const p of [w.x, w.v, w.t]) { const x = p[0], z = p[2]; p[0] = x * c - z * s; p[2] = x * s + z * c; } this.booted = false; this.inert.cut(0.09);
   }
   private to = new Vector3(); private from = new Vector3(); private go = new Vector3();
   /** Hands to the places they hold, and the rest of him drawn after them. */
@@ -356,10 +364,39 @@ export class Actor {
     for (let pass = 0; pass < 2; pass++) { for (let i = 0; i < 2; i++) { const k = i ? G.r : G.l; if (k <= 0) continue; const dx = (i ? G.rx : G.lx) - w.x, dz = (i ? G.rz : G.lz) - w.z, t = this.to.set(dx * w.cos - dz * w.sin, (i ? G.ry : G.ly) - w.y, dx * w.sin + dz * w.cos); if (!pass) { this.k.toChest(i ? 0.19 : -0.19, 1.42, 0, this.from); t.sub(this.from); const l = t.length() || 1; go.addScaledVector(t, Math.min(G.reach, Math.max(0, l - 0.53)) / l * k); n++; } else { const h = P.hand[i]; o[h] = mix(o[h], t.x, k); o[h + 1] = mix(o[h + 1], t.y, k); o[h + 2] = mix(o[h + 2], t.z, k); } }
       if (!pass) { go.multiplyScalar(1 / n); for (const i of [0, 12, 15, 18, 21]) { o[i] += go.x; o[i + 1] += go.y; o[i + 2] += go.z; } } }
   }
-  private waited = false; private tug = 9; private tugs = 0; private ducking = false;
+  private wrists = new WristGuard(); private waited = false; private tug = 9; private tugs = 0; private ducking = false;
+  private under = [0, 0, 0]; private trodden = false;
+  /** A hand, a boot and a sword have weight: whatever is asked of them, they gather speed and lose it at a rate that an arm can give. */
+  private weights = [12, 15, 18, 21, 30].map(i => ({ i, x: [0, 0, 0], v: [0, 0, 0], t: [0, 0, 0] })); private weighed = false;
+  private heft(o: Pose, dt: number) {
+    const A = SADDLE.aside, off = [A.x, A.y ?? 0, A.z]; if (dt <= 0) { if (this.weighed) for (const w of this.weights) for (let k = 0; k < 3; k++) o[w.i + k] = w.x[k] + (w.i < 30 ? off[k] : 0); return; }
+    for (const w of this.weights) {
+      const most = w.i === 30 ? 520 : 300; let l = 0; for (let k = 0; k < 3; k++) { const t = o[w.i + k] - (w.i < 30 ? off[k] : 0); if (!this.weighed) { w.x[k] = w.t[k] = t; w.v[k] = 0; } this.e3[k] = t - w.x[k]; this.u3[k] = clamp((t - w.t[k]) / dt, -12, 12); w.t[k] = t; l += this.e3[k] ** 2; }
+      l = Math.sqrt(l); const go = l > 1e-5 ? Math.min(l / dt, Math.sqrt(most * l)) / l : 0; let n = 0; for (let k = 0; k < 3; k++) { /* what it is still behind by, once it has moved as its mark did */ const want = l < 0.03 ? this.e3[k] / dt : this.u3[k] * 0.5 + this.e3[k] * go; this.d3[k] = want - w.v[k]; n += this.d3[k] ** 2; }
+      n = Math.sqrt(n); const f = n > most * dt ? most * dt / n : 1; for (let k = 0; k < 3; k++) { w.v[k] += this.d3[k] * f; w.x[k] += w.v[k] * dt; o[w.i + k] = w.x[k] + (w.i < 30 ? off[k] : 0); }
+    } this.weighed = true;
+  }
+  private e3 = [0, 0, 0]; private u3 = [0, 0, 0]; private d3 = [0, 0, 0];
+  /** A boot that has come to rest stays where it is, however the rest of him is wrenched about, till he has gone so far that it must step. */
+  private boots = [0, 1].map(() => ({ x: 0, y: 0, z: 0, lx: 0, ly: 0, lz: 0, on: false, ex: 0, ey: 0, ez: 0 })); private booted = false;
+  private stay(o: Pose, dt: number) {
+    const A = SADDLE.aside, e = Math.exp(-dt * 13); if (dt <= 0 && this.booted) dt = 1e-4;
+    for (let i = 0; i < 2; i++) {
+      const b = this.boots[i], f = P.foot[i], x = o[f] - A.x, y = o[f + 1] - (A.y ?? 0), z = o[f + 2] - A.z; if (!this.booted) { b.lx = x; b.ly = y; b.lz = z; b.on = false; b.ex = b.ey = b.ez = 0; }
+      const v = Math.hypot(x - b.lx, y - b.ly, z - b.lz) / Math.max(dt, 1e-4); b.lx = x; b.ly = y; b.lz = z;
+      if (b.on && Math.hypot(x - b.x, y - b.y, z - b.z) > 0.2) { b.on = false; b.ex = b.x - x; b.ey = b.y - y; b.ez = b.z - z; } else if (!b.on && v < 1.1) { b.on = true; b.x = x + b.ex; b.y = y + b.ey; b.z = z + b.ez; }
+      if (!b.on) { b.ex *= e; b.ey *= e; b.ez *= e; } o[f] = (b.on ? b.x : x + b.ex) + A.x; o[f + 1] = (b.on ? b.y : y + b.ey) + (A.y ?? 0); o[f + 2] = (b.on ? b.z : z + b.ez) + A.z;
+    } this.booted = true;
+  }
+  /** Boots on what is truly under them: a foot that bears is on it, one that is lifted is as far above it as it was drawn, and the hips go down to where both can reach. */
+  private leapt1 = false; private rx = 0; private ry = 0; private rz = 0; private ax = 0; private ay = 0; private az = 0; private tread(o: Pose, dt: number) {
+    const G = SADDLE.ground, w = this.w, U = this.under; if (!G) { this.trodden = false; return; } const e = this.trodden ? 1 - Math.exp(-dt * 22) : 1, up = SADDLE.aside.y ?? 0; this.trodden = true; let low = 0;
+    for (let i = 0; i < 2; i++) { const f = P.foot[i], x = w.x + o[f] * w.cos + o[f + 2] * w.sin, z = w.z - o[f] * w.sin + o[f + 2] * w.cos, y = clamp(G(x, z, w.y + up) - w.y - up, -0.9, 0.6), a = o[f + 1] - up, flat = Math.abs(o[P.fpitch[i]]) < 0.9; U[i] += (y - U[i]) * e; o[f + 1] = up + U[i] + (a < 0.32 ? 0.08 + (flat ? Math.max(0, a - 0.08) * 0.12 : Math.max(0, a - 0.08) * 0.4) : a - 0.12); if (a < 0.32) low = Math.min(low, U[i]); }
+    U[2] += (low - U[2]) * e; for (const i of [0, 12, 15]) o[i + 1] += U[2] * 0.85;
+  }
   private saddle(o: Pose, a: Act, c: Carry, dt: number) {
     const T = this.time, g = this.tug, far = SADDLE.n / SADDLE.of, pull = c.waits && SADDLE.n > 0 ? clamp(g / 0.09) * (1 - 0.72 * ease(clamp((g - 0.2) / 0.3))) * (0.55 + 0.6 * far) : 0;
-    const t = this.ducking ? Math.min(SADDLE.duck, a.m.dur) : a.loop ? c.t % a.loop : c.waits ? a.slash && SADDLE.n > 0 && g < 0.36 ? 0.06 + g : (a.heave ?? 0) * pull : Math.min(c.t * a.m.dur / Math.max(0.05, c.dur), a.m.dur); a.m.sample(t, o, this.k); this.deep = a.m.deep; this.loose = true; if (a.rise) { const y = mix(a.rise[0], a.rise[1], clamp(t / a.m.dur)); for (const i of [1, 13, 16, 19, 22]) o[i] += y; } { const S = SADDLE.aside; if (S.x || S.z || S.y) for (const i of [0, 12, 15, 18, 21]) { o[i] += S.x; o[i + 1] += S.y ?? 0; o[i + 2] += S.z; } } this.take(o);
+    const t = this.ducking ? Math.min(SADDLE.duck, a.m.dur) : a.loop ? c.t % a.loop : c.waits ? a.slash && SADDLE.n > 0 && g < 0.36 ? 0.06 + g : (a.heave ?? 0) * pull : Math.min(c.t * a.m.dur / Math.max(0.05, c.dur), a.m.dur); /* What it goes into drags at it: he slows to a quarter as it bites, and comes up to speed again as it cuts. */ const bite = a.stick !== undefined && t > a.stick ? t - a.stick : 0; a.m.sample(t - 0.75 * bite * Math.exp(-bite / 0.1), o, this.k); this.deep = a.m.deep; this.loose = true; if (a.rise) { const y = mix(a.rise[0], a.rise[1], clamp(t / a.m.dur)); for (const i of [1, 13, 16, 19, 22]) o[i] += y; } { const S = SADDLE.aside; if (S.x || S.z || S.y) for (const i of [0, 12, 15, 18, 21]) { o[i] += S.x; o[i + 1] += S.y ?? 0; o[i + 2] += S.z; } } this.take(o);
     if (pull > 0 && !a.slash) { const n = (Math.sin(T * 61) + Math.sin(T * 47)) * 0.02 * pull; o[2] += 0.14 * pull; o[1] -= 0.05 * pull; o[3] += 0.2 * pull; o[6] += 0.24 * pull; o[8] += (SADDLE.n % 2 ? 0.2 : -0.2) * pull + n * 2; o[4] += (SADDLE.n % 2 ? 0.16 : -0.16) * pull; o[16] += n; o[13] += n; }
     if (a.run) {
       // Flat out, on the same stride as over any ground; the climb is in the lean.
@@ -371,6 +408,8 @@ export class Actor {
     if (c.waits) { const b = Math.sin(T * 7.5); o[6] += b * 0.03; o[13] += b * 0.012; o[16] += b * 0.012; }
     const e = a.strain; if (e && t >= e[0] && t < e[1]) { const q = e[2] * ease((t - e[0]) / 0.15 + 0.3), n = Math.sin(T * 61) + Math.sin(T * 47); o[16] += n * q; o[13] += n * q; o[8] += n * q * 1.5; o[9] += Math.sin(T * 53) * q * 2; o[1] += n * q * 0.3; }
     if (a.foot) for (const f of [19, 22]) { const up = clamp(SADDLE.slope, -0.7, 0.8) * -o[f + 1]; o[f] += up; }
+    this.stay(o, dt); this.tread(o, dt); { const Z = SADDLE.steel, w = this.w; if (Z.k > 0) { const dx = Z.x - w.x, dz = Z.z - w.z, t = this.to.set(dx * w.cos - dz * w.sin, Z.y - w.y, dx * w.sin + dz * w.cos), h = this.from.set(o[15], o[16], o[17]), d = this.go.copy(t).sub(h), l = d.length() || 1, far = Math.max(0, l - 0.84); d.divideScalar(l); for (let i = 0; i < 3; i++) { o[15 + i] += d.getComponent(i) * far * Z.k; o[30 + i] = mix(o[30 + i], d.getComponent(i), Z.k); } } }
+    this.heft(o, dt); if (SADDLE.now) this.wrists.hold(o, this.k, dt, SADDLE.steel.k > 0.5); this.k.calm = SADDLE.now ? Math.max(dt, 1e-4) : 0;
   }
   /** The left arm, laid over whatever legs and sword are doing: a power held in it, or a palm raised over a soul that kneels. */
   private left(p: Player, dt: number) {
@@ -501,6 +540,7 @@ export class Actor {
     // Out of the scene or beyond sight: nothing is drawn and nothing is worked out.
     const far = away(this.root.position), show = this.root.visible && near(far, this.seen); this.inner.visible = this.seen = show; if (!show) { this.fresh = true; return; }
     this.far = far > FAR.cloth; this.skin?.coarse(far > (this.def.brute ? 6.5 : 5.5) && DUEL.bout?.foe !== e.id && !(DUEL.bout?.also === e.id)); const cast = far < FAR.shadow; if (this.casts !== cast) { this.casts = cast; if (this.skin) this.skin.cast = cast; else this.body.castShadow = cast; for (const c of this.cloth) c.mesh.castShadow = cast; }
+    if (this.skin?.sack) { const b = this.skin.sack; b.visible = (HEAVES.get(e.id) ?? 0) > 0; /* It hangs from his fist by its neck, and is a little behind it. */ b.parent!.getWorldQuaternion(HANG); HANG.invert(); b.quaternion.slerp(HANG, 1 - Math.exp(-14 * dt)); }
     if (this.doll) { if (e.state === 'dead') { this.lies(dt); return; } FALLEN.now?.drop(this.doll); this.doll = null; delete this.skin!.mesh.userData.doll; this.skin!.risen(); this.fresh = true; }
     const awake = e.state !== 'idle' && e.state !== 'dead'; if (awake && far < HERO.next.d) { HERO.next.x = e.p.x; HERO.next.z = e.p.z; HERO.next.d = far; }
     const L = this.last, brute = !!this.def.brute, bow = !!this.def.bow, o = this.o, base = brute ? BRU : bow ? BOW : UMB, rest = brute ? HEFT : PROWL, st = e.state, hung = st === 'held' && DUEL.bout?.foe !== e.id && !(DUEL.bout?.also === e.id && executionOf(DUEL.bout.id)?.second) /* the other of two in one long finisher has a part of his own */, hug = hung && e.common && !!this.skin && e.spawn.kind === 'umbra', { leap, peer } = scale(e), wind = !!e.wing?.up && st !== 'dead', up = !!leap || wind || st === 'launch' || st === 'fall' || hung && !hug || st === 'dead' && e.hurled === 2, soul = e, mercy = e.mercy ?? 0; if (leap?.up) this.climbs(leap); else if (!hung) this.hang(false, dt); if (st === 'kneel' && mercy > this.named) DUEL.plea = { x: e.p.x, z: e.p.z, k: mercy, news: 6 }; this.named = mercy; if (!up) this.high = e.p.y;
@@ -545,7 +585,7 @@ export class Actor {
     } else if (st === 'kneel' || soul.spared && e.t < 0.6) { glow = 0xffd9a0; pow = 0.5 + 1.4 * mercy; edge = 0.4 + mercy; }
     else if (st === 'stagger' || st === 'broken' || st === 'held') { glow = 0x7cc4ff; pow = 1.1 + Math.sin(this.time * 4.2) * 0.4; edge = 0.35; }
     else if (st === 'dead') { this.look.rise = soul.spared ? 1 : 0; const gone = 0.5; pow = Math.max(0, 1 - e.t * 2.5); /* only who is let go leaves as light; the rest lie where they fell */ this.look.dissolve = soul.spared ? ease((e.t - this.held - gone) / 1.6) : 0; glow = soul.spared ? 0xffd9a0 : brute ? 0xff3a10 : 0x9fb6d0; if (this.look.dissolve > 0) pow = 0.5 * (1 - this.look.dissolve); }
-    this.look.low = st === 'dead' && e.t > 0.9; if (st !== 'dead') this.look.dissolve = 0; if (jitter) { o[0] += Math.sin(this.time * 71) * jitter; o[2] += Math.sin(this.time * 83) * jitter; }
+    this.look.low = st === 'dead' && e.t > 0.9; if (st !== 'dead') this.look.dissolve = 0; const thin = (this.root.userData.thin as number | undefined) ?? 0; if (thin > 0) { this.look.dissolve = Math.max(this.look.dissolve, thin); edge = Math.max(edge, 0.9); } if (jitter) { o[0] += Math.sin(this.time * 71) * jitter; o[2] += Math.sin(this.time * 83) * jitter; }
     const f = clamp(dt * 14), c = this.look.glow; TMP.setHex(glow).multiplyScalar(pow); c.r += (TMP.r - c.r) * f; c.g += (TMP.g - c.g) * f; c.b += (TMP.b - c.b) * f; this.look.heat += (heat - this.look.heat) * f; this.look.edge += (edge - this.look.edge) * f; if (now) { c.setRGB(TMP.r, TMP.g, TMP.b); }
     if (wind && !e.act) this.look.edge += (0.55 - this.look.edge) * f;
     if (brute && this.skin) o[P.two] = !cue || e.act ? 1 : 0;

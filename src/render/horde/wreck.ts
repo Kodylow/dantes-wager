@@ -161,6 +161,11 @@ export class Wreck implements Tumbler {
   has(handle: number): boolean { return !!this.doll(handle); }
   asleep(handle: number): boolean { return this.doll(handle)?.held ?? true; }
   drop(handle: number): void { const h = this.doll(handle); if (!h) return; this.dolls[handle % this.most] = null; this.gone(h); }
+  /** Somebody has him by the coat and pulls him along the ground until his middle is at `to`. */
+  drag(handle: number, to: V3, swift: number): void {
+    const h = this.doll(handle); if (!h || h.post) return; const x = to.x - h.now[7]!, z = to.z - h.now[9]!, d = Math.hypot(x, z); if (d < 0.14) return; this.wake(h); const v = Math.min(swift, d * 5) / d;
+    for (const i of [0, 1, 2]) { const b = h.bodies[i]!, q = b.linvel(); b.setLinvel({ x: x * v, y: Math.min(q.y, 0.4), z: z * v }, true); }
+  }
   /** What held him is gone, and he drops. */
   unpin(handle: number): void { const h = this.doll(handle); if (!h?.post) return; this.world.removeRigidBody(h.post); h.post = undefined; this.wake(h); }
   private gone(h: Heap): void { this.measure(h); this.lift(h); if (h.post) this.world.removeRigidBody(h.post); for (const c of h.cols) this.owner.delete(c.handle); for (const b of h.bodies) this.world.removeRigidBody(b); h.bodies = []; }

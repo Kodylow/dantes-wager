@@ -1,5 +1,5 @@
 /** What all of Lucifer's body is made with: his skin, a way to bend stone, and the pieces carved for the Dis level. Metres, his own frame: the ice is y 0, he faces +Z, his right hand is on -X. */
-import { BufferAttribute, BufferGeometry, Color, Matrix4, Mesh, MeshStandardNodeMaterial, NoColorSpace, Quaternion, RepeatWrapping, TextureLoader, Vector3, Vector4, type Material, type Object3D, type Texture } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, Color, Matrix4, Mesh, MeshStandardNodeMaterial, NoColorSpace, Quaternion, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector3, Vector4, type Material, type Object3D, type Texture } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { noiseTexture } from '../../fx/noise.ts';
@@ -18,7 +18,7 @@ export const UP = V(0, 1, 0);
 export const told = { time: uniform(0), /** His strength going through him, -1 to 1. */ strain: uniform(0), /** The air between him and the lens is his own, for he is the one thing in it that must be seen from far. */ air: uniform(new Color(0x1b2229)), thick: uniform(0.004) };
 const DIR = 'assets/places/dis/', pics = new Map<string, Texture>();
 /** One more use of a picture the Dis level is drawn with. */
-export const pic = (name: string): Texture => { let t = pics.get(name); if (!t) { t = new TextureLoader().load(`${DIR}${name}.webp`); t.colorSpace = NoColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; pics.set(name, t); } return t; };
+export const pic = (name: string): Texture => { let t = pics.get(name); if (!t) { t = new TextureLoader().load(/^(pelt|membrane)/.test(name) ? `assets/body/lucifer/${name}.webp` : `${DIR}${name}.webp`); t.colorSpace = name === 'membrane' ? SRGBColorSpace : NoColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; pics.set(name, t); } return t; };
 export const fog = (p: N): N => texture(noiseTexture(), p);
 export const sides = (n: N, k = 6): N => { const w = abs(n).pow(k).toVar(); return w.div(w.x.add(w.y).add(w.z)).toVar(); };
 export const tri = (t: Texture, p: N, w: N): N => texture(t, p.zy).mul(w.x).add(texture(t, p.xz).mul(w.y)).add(texture(t, p.xy).mul(w.z));
@@ -34,7 +34,7 @@ export interface Warp { put(p: N): N; turn: N | null }
 export interface Look { warp?: Warp; /** An attribute with other places to lay the pattern by than where the carving stood; beside it, with an N to its name, which way the hide faces there. */ laid?: string; /** Light baked at the carving: r sky, g key, b hollow. */ baked?: boolean; /** His skin's colour; given the place, returns vec3. */ hue?: (p: N, w: N) => N; /** 0 to 1: how much snow and rime lies on him. */ white?: number; /** Laid over all: takes the colour so far and gives the last word. */ over?: (o: { c: N; rough: N; glow: N; p: N; white: N; w: N }) => void; mask?: (p: N) => N; /** Pattern size. */ size?: number; /** How much of the ice's own light comes up at him from below and before. */ bounce?: number }
 /** Frozen hide: cracked like old stone, black with cold blood, rimed on top. From afar it is what `hideStuff` paints; from a few metres pores, cracks filled with ice and frost crystals come out. */
 export function hide(o: Look = {}): MeshStandardNodeMaterial {
-  const m = new MeshStandardNodeMaterial(), P = varying(o.laid ? attribute(o.laid, 'vec3') : positionGeometry) as N, n0 = normalize(varying(normalGeometry)) as N, B = o.baked ? attribute('color', 'vec4') as N : vec4(0.8, 0.85, 0.5, 1), H = pic('hide'), R = pic('scar'), I = pic('ice'), k = o.size ?? 1, q = o.warp?.turn ? varying(o.warp.turn) as N : null, out = (v: N): N => q ? spin(normalize(q), v) : v;
+  const m = new MeshStandardNodeMaterial(), P = varying(o.laid ? attribute(o.laid, 'vec3') : positionGeometry) as N, n0 = normalize(varying(normalGeometry)) as N, B = o.baked ? attribute('color', 'vec4') as N : vec4(0.8, 0.85, 0.5, 1), H = pic('hide'), R = pic('pelt'), I = pic('ice'), k = o.size ?? 1, q = o.warp?.turn ? varying(o.warp.turn) as N : null, out = (v: N): N => q ? spin(normalize(q), v) : v;
   if (o.warp) m.positionNode = Fn(() => { if (o.warp!.turn) normalLocal.assign(normalize(spin(o.warp!.turn, normalGeometry))); return o.warp!.put(positionGeometry); })();
   const far = length(cameraPosition.sub(positionWorld)).toVar(), close = ramp(26, 5, far).toVar(), w = sides(o.laid ? normalize(varying(attribute(`${o.laid}N`, 'vec3'))) : n0).toVar();
   const look = Fn(() => {
