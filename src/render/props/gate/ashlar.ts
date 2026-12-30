@@ -14,7 +14,7 @@ import { noise } from './shape.ts';
  */
 /** The way to the light. Low from the left and a little behind, so that it rakes over the face of the Gate and every carved thing throws a shadow. */
 export const SUNWARD = (() => { const v = [-0.74, 0.6, 0.3], l = Math.hypot(...v); return v.map(q => q / l) as [number, number, number]; })();
-export interface Lay { /** Course height and block length, metres. */ course: number; long: number; /** How far below its top blocks are still cut one by one; under that they are left larger. */ fine?: number; /** Carried down so far beyond the box, where fog takes it. */ drop?: number; /** Share of blocks that have fallen out. */ gone?: number; /** Leave a face out: 0 +z, 1 -z, 2 +x, 3 -x, 4 top. */ skip?: number[]; /** Leave out what lies here, in the world. */ bare?: (x: number, y: number, z: number) => boolean; /** Heights of the courses from the top down, where something has to sit in them. */ rows?: number[]; /** How far a face is from flat, 1 as quarried. */ rough?: number }
+export interface Lay { /** Course height and block length, metres. */ course: number; long: number; /** How far below its top blocks are still cut one by one; under that they are left larger. */ fine?: number; /** Carried down so far beyond the box, where fog takes it. */ drop?: number; /** Share of blocks that have fallen out. */ gone?: number; /** Leave a face out: 0 +z, 1 -z, 2 +x, 3 -x, 4 top. */ skip?: number[]; /** Leave out what lies here, in the world. */ bare?: (x: number, y: number, z: number) => boolean; /** Heights of the courses from the top down, where something has to sit in them. */ rows?: number[]; /** How far a face is from flat, 1 as quarried. */ rough?: number; /** A ruin: more of its blocks have slipped or stand proud. */ ruined?: boolean }
 const h1 = (n: number) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 
 type Hit = { x: number; y: number; z: number; hx: number; hy: number; hz: number; c: number; s: number };
@@ -75,7 +75,7 @@ export class Mason {
         const big = y > fine ? 2.2 : 1; let a = -half, i = 0, back = -half; const Y = top - y - h / 2; const wall = (from: number, to: number) => { if (to - from > 0.01) this.back([s.c.x + nx * dep + r[0]! * (from + to) / 2, Y, s.c.z + nz * dep + r[2]! * (from + to) / 2], r, u, f, to - from, h + 0.02); };
         while (a < half - 0.01) {
           const seed = seed0 + id * 91 + j * 17.3 + i * 5.9; let w = o.long * big * (0.6 + h1(seed) * 0.9) * (i ? 1 : 0.6 + 0.4 * (j % 2)); if (half - a - w < o.long * 0.4 * big) w = half - a; const m = a + w / 2, x = s.c.x + nx * dep + r[0]! * m, z = s.c.z + nz * dep + r[2]! * m;
-          if (o.bare?.(x, Y, z)) { wall(back, a); back = a + w; } else if (!(h1(seed + 2.2) < (o.gone ?? 0.02) && y > 0.5)) { const out = (h1(seed + 4.4) - 0.62) * 0.09 * Math.min(2, big), H = Math.min(h, 3) - 0.012; this.block([x + nx * out, Y, z + nz * out], r, u, f, w - 0.012, h > 3 ? h - 0.012 : H, seed, o.rough ?? 1, 0.25 + h1(seed + 7.7) * 0.5, /* Cut finely only where the way leads past it. */ y > fine || nz < -0.5 && s.c.z > -20 ? 9 : o.course > 1.6 ? 0.8 : y > 9 ? 1.1 : 0.62); }
+          if (o.bare?.(x, Y, z)) { wall(back, a); back = a + w; } else if (!(h1(seed + 2.2) < (o.gone ?? 0.02) && y > 0.5)) { const out = (h1(seed + 4.4) - 0.62) * 0.09 * Math.min(2, big) + (o.ruined && h1(seed + 6.6) < 0.13 ? 0.1 + h1(seed + 8.8) * 0.2 : 0), H = Math.min(h, 3) - 0.012; this.block([x + nx * out, Y, z + nz * out], r, u, f, w - 0.012, h > 3 ? h - 0.012 : H, seed, o.rough ?? 1, 0.25 + h1(seed + 7.7) * 0.5, /* Cut finely only where the way leads past it. */ y > fine || nz < -0.5 && s.c.z > -20 ? 9 : o.course > 1.6 ? 0.8 : y > 9 ? 1.1 : 0.62); }
           a += w; i++;
         }
         wall(back, half);
@@ -118,6 +118,8 @@ export function ashlar(kind: 'gate' | 'masonry' | 'timber'): Material {
   // Water stands on the flags where they have sunk, and is dark; it runs down from every ledge.
   const wet = T.smoothstep(0.02, 0.2, slow.add(mx_noise_float(p.mul(0.9)).mul(0.12)).sub(0.06)).mul(flat).toVar(), base = kind === 'gate' ? T.vec3(0.142, 0.143, 0.146) : T.vec3(0.128, 0.126, 0.122);
   m.colorNode = base.mul(w.w.mul(0.75).add(0.62)).mul(slow.mul(0.7).add(1)).mul(run.mul(-0.45).add(1)).mul(wet.mul(-0.5).add(1)); m.roughnessNode = T.mix(T.float(0.88).sub(run.mul(0.2)), 0.2, wet); m.aoNode = w.z;
+  // Where a wall stands in Acheron the wood of its water has crept up it, black and green.
+  const slime = T.smoothstep(-45.5, -51, p.y.add(mx_noise_float(p.mul(T.vec3(0.5, 0.12, 0.5))).mul(3))).mul(T.smoothstep(-296, -304, p.z)); if (kind === 'masonry') { m.colorNode = (m.colorNode as N).mul(T.mix(T.vec3(1), T.vec3(0.2, 0.26, 0.2), slime)); m.roughnessNode = T.mix(m.roughnessNode, 0.45, slime); }
   if (kind === 'timber') { // Old black ship's oak, silvered at the edges. It sails, so its grain goes with it.
     m.colorNode = T.vec3(0.046, 0.037, 0.03).mul(w.w.mul(1.1).add(0.45)).mul(slow.mul(0.6).add(1)).mul(run.mul(-0.5).add(1)); overlay(m, 'wood', { shaped: true, travels: true, size: 2.2, deep: 1.2, strong: 0.85, worn: 0.8 }); kept.set(kind, m); return m;
   }
