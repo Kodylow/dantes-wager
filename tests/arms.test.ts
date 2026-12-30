@@ -33,7 +33,7 @@ function wild(seed: number, secs: number, t: Tally) {
 describe('Dante as he is drawn in a fight', () => {
   test('in the one fight in the wood no wrist, forearm or elbow goes past a swordsman\'s', () => { const t = tally(), s = new Sim(staged(LEVELS.wood!), 1), h = new Hand(s), d = make(); for (let n = 0; n < 60 * 60 && !h.over; n++) { s.step(h.think(s.player.yaw)); look(t, s, d.draw(s)); } expect(t.n).toBeGreaterThan(900); expect(t.bad.slice(0, 8)).toEqual([]); });
   test('nor when every button is pressed at any time, and he stands up straight behind his guard', () => {
-    const t = tally(); for (let seed = 1; seed <= 6; seed++) wild(seed, 40, t); for (const x of ['light1', 'light2', 'light3', 'light4', 'heavy', 'turn', 'rise', 'plunge', 'riposte', 'parry', 'guard', 'hurt', 'ground', 'dodge', 'air']) expect([...t.states], 'the wild hand never came to it').toContain(x);
+    const t = tally(); for (let seed = 1; seed <= 9; seed++) wild(seed, 40, t); for (const x of ['light1', 'light2', 'light3', 'light4', 'heavy', 'turn', 'rise', 'plunge', 'riposte', 'parry', 'guard', 'hurt', 'ground', 'dodge', 'air']) expect([...t.states], 'the wild hand never came to it').toContain(x);
     expect(t.bad.slice(0, 8)).toEqual([]); const most = (k: string, share: number) => t.stoops[k].sort((a, b) => a - b)[Math.floor((t.stoops[k].length - 1) * share)]; expect(most('guard', 1), 'stoop on guard').toBeLessThan(20); expect(most('parry', 0.98), 'stoop in a parry').toBeLessThan(30); expect(most('ground', 0.99), 'stoop on his feet').toBeLessThan(42);
   });
 });
