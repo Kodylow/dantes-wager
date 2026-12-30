@@ -1,18 +1,18 @@
-/** node tools/clearing.mjs --out shots/x [--w 1600] [--turn 0,90,180,270] [--at 0.5,2.6] [--film SECONDS] [--foes 5] [--time] [--port 5414]
+/** node tools/clearing.mjs --out shots/x [--w 1600] [--turn 0,90,180,270] [--at 0.5,2.6] [--film SECONDS] [--foes 5] [--z 0: where he stands] [--time] [--port 5414]
  *  The fight in the first clearing of the Dark Wood, seen towards the hill (0), away from it (180) and to each side: a fight turns every way, and no side may be weaker than the rest.
  *  Takes stills at the given seconds,  with --film a clip of each side at 60 a second, and with --time says what a frame costs the card there, held still, with and without the soft sun. Best on a rented card: bash tools/card/run.sh NAME node tools/clearing.mjs ... */
 import { mkdirSync, writeFileSync } from 'node:fs'; import { spawn } from 'node:child_process'; import { openGame } from './lab/page.mjs';
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }, out = opt('out', 'shots/clearing'), at = opt('at', '0.5,2.6').split(',').map(Number), secs = +opt('film', 0); mkdirSync(out, { recursive: true });
 const { page: p, load, close, errors } = await openGame({ port: +opt('port', 5414), width: +opt('w', 1600) }); p.setDefaultTimeout(600000); if (!await load('gym')) { console.log(errors.join('\n')); process.exit(1); }
 for (const turn of opt('turn', '0,180').split(',').map(Number)) {
-  await p.evaluate(async ([T, foes]) => {
-    const g = window.__g, { LEVELS } = await import('/src/levels/index.ts'), { NO_INPUT } = await import('/src/sim/types.ts'); g.r.setAnimationLoop?.(null); g.paused = true; const L = { ...LEVELS.wood, yaw: LEVELS.wood.yaw + T * Math.PI / 180 }, S = L.spawn, f = { x: -Math.sin(L.yaw), z: -Math.cos(L.yaw) };
+  await p.evaluate(async ([T, foes, z]) => {
+    const g = window.__g, { LEVELS } = await import('/src/levels/index.ts'), { NO_INPUT } = await import('/src/sim/types.ts'); g.r.setAnimationLoop?.(null); g.paused = true; const L = { ...LEVELS.wood, yaw: LEVELS.wood.yaw + T * Math.PI / 180, spawn: { ...LEVELS.wood.spawn, z } }, S = L.spawn, f = { x: -Math.sin(L.yaw), z: -Math.cos(L.yaw) };
     LEVELS.duel = { ...L, id: 'wood', enemies: Array.from({ length: foes }, (_, i) => { const u = (i - (foes - 1) / 2) * 2.3, d = 6.5 + (i % 2) * 2.2; return { id: 'd' + i, kind: 'umbra', group: 'duel', yaw: L.yaw + Math.PI, p: { x: S.x + f.x * d - f.z * u, y: S.y, z: S.z + f.z * d + f.x * u } }; }), triggers: [], strikes: [], intro: undefined, opening: undefined, cutscene: undefined };
     if (window.__was) g.post.render = window.__was; await g.load('duel'); const s = g.sim, P = s.player; while (s.cutscene) s.endCutscene(); for (const e of s.enemies) { e.common = false; e.state = 'chase'; e.seen = 1; }
     let n = 0; g.ctl.read = () => { const i = { ...NO_INPUT, look: g.rail.yaw }, e = s.enemies.filter(e => !['dead', 'dormant'].includes(e.state)).sort((a, b) => Math.hypot(a.p.x - P.p.x, a.p.z - P.p.z) - Math.hypot(b.p.x - P.p.x, b.p.z - P.p.z))[0]; if (!e) return i; const x = e.p.x - P.p.x, z = e.p.z - P.p.z, d = Math.hypot(x, z) || 1; n++; if (d > 3.2) { i.mx = x / d; i.mz = z / d; } if (d < 4.5 && n % 9 < 2) i.attack = true; return i; };
     window.__real ??= performance.now.bind(performance); window.__clock ??= performance.now(); performance.now = () => window.__clock; window.__go = (k, keep) => { for (let i = 0; i < k; i++) { P.hp = Math.max(P.hp, 60); window.__clock += 1000 / 60; g.paused = false; g.frame(1 / 60 + 1e-7); g.paused = true; } return keep ? g.r.domElement.toDataURL('image/jpeg', 0.93) : ''; };
     window.__go(1); document.querySelectorAll('#ui, .hud').forEach(e => e.style.opacity = 0);
-  }, [turn, +opt('foes', 5)]);
+  }, [turn, +opt('foes', 5), +opt('z', 0)]);
   await p.waitForFunction(() => !window.__g.stage.loading, null, { polling: 300 });
   const file = u => Buffer.from(u.split(',')[1], 'base64'), end = Math.max(secs, ...at), last = Math.round(end * 60), stills = new Set(at.map(t => Math.round(t * 60))), t0 = Date.now(), ms = [];
   const ff = secs && spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', '60', '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-movflags', '+faststart', `${out}/side${turn}.mp4`], { stdio: ['pipe', 'inherit', 'inherit'] });
