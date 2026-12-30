@@ -130,7 +130,7 @@ WIPE = [
 # The back foot that a lunge leaves behind (polish.py `drag`): which, from, until.
 DRAGS = dict(about=[('L', .66, 1.08)], heavy=[('L', 1.06, 1.72)], riposte=[('L', .75, 1.0)], combo=[('R', 3.55, 3.95)])
 # Where the steel must come lower his trunk leans into it (clip.py `leant`): from, until, degrees. Tilting the whole man would lift his back foot off the ground.
-LEANS = dict(combo=[(.93, 1.08, 8), (1.99, 2.14, 13), (3.27, 3.45, 9)], heavy=[(1.0, 1.18, 9)], about=[(.55, .72, 15)])
+LEANS = dict(combo=[(.93, 1.08, 8), (1.46, 1.58, 6), (1.99, 2.14, 13), (3.27, 3.45, 9)], heavy=[(1.0, 1.18, 9)], about=[(.55, .72, 15)])
 # The game's clock against his, as the buttons bring one cut after another (src/render/body/blows.ts).
 WARP = dict(combo=[(0, .70), (.15, 1.0), (.30, 1.29), (.44, 1.55), (.59, 1.88), (.72, 2.09), (.89, 2.45), (1.05, 2.75), (1.36, 3.33), (1.67, 3.85), (2.0, 4.2), (2.4, 4.7)],
             heavy=[(0, .53), (.24, .87), (.4, 1.09), (.68, 1.45), (1, 1.83), (1.5, 2.5)], about=[(0, .25), (.16, .62), (.3, .9), (.66, 1.5), (.9, 1.9)], beat=[(0, .16), (.42, .9), (.8, 1.5)], across=[(0, .16), (.42, .9), (.8, 1.5)], wipe=[(0, 0), (4.2, 4.2)], riposte=[(0, .1), (.2, .5), (.46, .95), (.8, 1.35), (1.2, 1.85)])
