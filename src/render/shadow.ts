@@ -1,5 +1,6 @@
 import { Matrix4, type DirectionalLight } from 'three/webgpu';
 import { Fn, If, Loop, dot, float, int, interleavedGradientNoise, ivec2, max, min, normalWorldGeometry, pow, screenCoordinate, texture, uniform, vec2, vogelDiskSample } from 'three/tsl';
+import { TURN } from './post/past.ts';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
 /** A frame counter from whoever gathers past frames; the pattern below stands still while it is 0. */
@@ -42,7 +43,7 @@ export function softLamp(lamp: DirectionalLight, deep: number, disc: number): Wi
   (lamp.shadow as unknown as { filterNode: unknown }).filterNode = Fn(({ depthTexture, shadowCoord }: N, builder: N) => {
     const map = texture(depthTexture) as N, size = depthTexture.image.width as number, gl = !!builder.renderer.backend.isWebGLBackend, at = shadowCoord.toVar(), n = normalWorldGeometry as N;
     const tilt = vec2(dot(axes.element(0).xyz, n), dot(axes.element(1).xyz, n).negate()).div(max(dot(axes.element(2).xyz, n), 0.2)).clamp(-4, 4).toVar(), plane = (o: N) => at.z.add(dot(o, tilt).div(deep)), uv = (o: N) => at.xy.add(o.div(wide));
-    const phi = interleavedGradientNoise(screenCoordinate.xy.add(SHADOW_TURN.mul(5.588238))).mul(6.2831853).toVar(), found = float(0).toVar(), far = float(0).toVar(), out = float(1).toVar();
+    const phi = interleavedGradientNoise(screenCoordinate.xy.add(TURN.mul(5.588238))).mul(6.2831853).toVar(), found = float(0).toVar(), far = float(0).toVar(), out = float(1).toVar();
     if (gl) { found.assign(1); far.assign(0.08); } // Only yes or no can be read there: one softness for all.
     else Loop({ start: int(0), end: int(12), type: 'int', condition: '<' }, ({ i }: N) => { const o = vogelDiskSample(i, int(12), phi).mul(disc * near).toVar(), d = plane(o).sub(map.load(ivec2(uv(o).clamp(0, 0.9999).mul(size))).r).toVar(); If(d.greaterThan(0), () => { found.addAssign(1); far.addAssign(d.mul(deep)); }); });
     If(found.greaterThan(0.01), () => {
