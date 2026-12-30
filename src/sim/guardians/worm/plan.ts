@@ -22,9 +22,11 @@ export const linkOf = (p: V3) => { let b = -1, d = 4.6; LINKS.forEach((q, i) => 
 export interface Head { p: V3; d: V3; jaw: number; /** Twist about its own line. */ roll: number; /** Bitten through so often. */ torn: number; /** 1 while it is awake, 0 when it hangs. */ life: number }
 /** What the picture needs. `up`: 0 he is a hill, 1 he stands. `roots`: where each neck leaves him now. */
 export interface Frame { heads: Head[]; roots: V3[]; up: number; /** The end of his tail. */ tail: V3 }
-/** The neck from its root to its skull, bent as one that has weight: `n` points. */
+/** How far a neck is out of the ground, 0 to 1: up with its head, or stretched along the field after it. */
+export function outOf(f: Frame, i: number): number { const h = f.heads[i].p, r = f.roots[i]; return f.up > 0.5 ? 1 : Math.max(clamp((h.y + 6) / 13, 0, 1), h.y > -3 ? clamp((Math.hypot(h.x - r.x, h.z - r.z) - 7) / 6, 0, 1) : 0); }
+/** The neck from its root to its skull, bent as one that has weight: `n` points. While the head is under the ground its neck is drawn in after it. */
 export function neckOf(f: Frame, i: number, n = 14, lift = 1): V3[] {
-  const a = f.roots[i], h = f.heads[i], k = M.neck.skull * 0.42, b = v(h.p.x - h.d.x * k, h.p.y - h.d.y * k, h.p.z - h.d.z * k), l = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), slack = Math.max(0.12, 1 - l / M.neck.l), up = (5 + 20 * slack) * lift, c = v(a.x + (b.x - a.x) * 0.12, a.y + up * 0.9, a.z + (b.z - a.z) * 0.12), e = v(b.x - h.d.x * (4 + 8 * slack), b.y - h.d.y * (4 + 8 * slack) + up * 0.32, b.z - h.d.z * (4 + 8 * slack));
+  const h = f.heads[i], k = M.neck.skull * 0.42, out = outOf(f, i), a = { ...f.roots[i], y: f.roots[i].y - 13 * (1 - out) }, b = v(h.p.x - h.d.x * k, h.p.y - h.d.y * k, h.p.z - h.d.z * k), l = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), slack = Math.max(0.12, 1 - l / M.neck.l), up = (5 + 20 * slack) * lift * out, c = v(a.x + (b.x - a.x) * 0.12, a.y + up * 0.9, a.z + (b.z - a.z) * 0.12), e = v(b.x - h.d.x * (4 + 8 * slack), b.y - h.d.y * (4 + 8 * slack) + up * 0.32, b.z - h.d.z * (4 + 8 * slack));
   return Array.from({ length: n }, (_, j) => { const u = j / (n - 1), w = 1 - u, A = w * w * w, B = 3 * w * w * u, C = 3 * w * u * u, D = u * u * u; return v(a.x * A + c.x * B + e.x * C + b.x * D, a.y * A + c.y * B + e.y * C + b.y * D, a.z * A + c.z * B + e.z * C + b.z * D); });
 }
 /** His tail from the rump to the end of it. */

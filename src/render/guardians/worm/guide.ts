@@ -19,7 +19,7 @@ class Conductor implements WormPart {
   }
   update(_: Sim, dt: number) {
     const g = this.g, R = g.ride, cue = R?.id === 'earth' ? RIDES.earth[R.step].cue : ''; this.life += dt; this.root.visible = cue === 'scoop' || cue === 'first' || cue === 'leap'; if (!this.root.visible || !R) return;
-    const to = g.frame.heads[g.fed], foot = onBack(g.seat0, 2), side = Math.sign(M.shoulders[g.fed].x - foot.x) || 1, t = cue === 'first' ? R.t : cue === 'leap' ? 9 : -1; A.set(foot.x + side * 2.7, M.back.y, Math.min(foot.z + 3.4, M.back.c.z + M.back.l - 1)); const yaw = Math.atan2(-(to.p.x - A.x), -(to.p.z - A.z));
+    const to = g.frame.heads[g.fed], foot = onBack(g.seat0, 2), t = cue === 'first' ? R.t : cue === 'leap' ? 9 : -1; A.set(foot.x + (to.p.x - foot.x) * 0.5, M.back.y, Math.max(foot.z + 1.6, Math.min(foot.z + 4, M.back.c.z - 0.5))); const yaw = Math.atan2(-(to.p.x - A.x), -(to.p.z - A.z));
     if (this.man) {
       // He stoops with Dante, rises on to the throw, and stands with his arms out after it.
       const wind = sm((t + 0.4) / 0.6), cast = sm((t - THROW + 0.2) / 0.24), rest = sm((t - THROW - 0.5) / 0.9), lean = -0.18 * wind * (1 - cast) + 0.32 * cast * (1 - 0.7 * rest); A.z += 0.5 * cast; this.man.root.position.copy(A); this.man.root.rotation.set(-lean, yaw, 0, 'YXZ'); this.man.pose(t < -0.3 ? 'kneel' : cast < 0.4 ? 'hands' : rest < 0.7 ? 'reach' : 'embrace', this.life);

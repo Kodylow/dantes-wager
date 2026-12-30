@@ -44,7 +44,7 @@ class Body implements WormPart {
     const n = normalize(NN), h = hide(p, P, n, 1.1), red = h.base.r.sub(h.base.g.max(h.base.b)), inside = smoothstep(0.1, 0.22, red), hair = smoothstep(0.1, 0.03, red).mul(smoothstep(0.32, 0.12, dot(h.base, vec3(0.33))));
     m.colorNode = h.base.mul(mix(float(1), h.lum.mul(1.4).add(0.45), h.close.mul(0.6))).mul(mix(vec3(1), vec3(0.72, 0.66, 0.6), hair)).mul(J.life.mul(0.35).add(0.65)); m.roughnessNode = mix(mix(h.orm.g.max(0.35), float(0.3), h.wet.mul(0.6)), float(0.2), inside.mul(0.8)); m.metalnessNode = float(0); m.aoNode = h.orm.r.mul(0.8).add(0.2); m.normalNode = T.normalMap(T.texture(p.normal, T.uv()), T.vec2(1.3, 1.3)).mul(T.faceDirection);
     // "Red eyes he has" (6.16).
-    const e = (s: number) => T.length(P.sub(vec3(1.62 * s + 0.02, 1.45, 1.75)).mul(vec3(1, 1.1, 0.7))), eye = smoothstep(1.05, 0.5, e(1).min(e(-1))), glow = smoothstep(0.16, 0.42, red).mul(eye), beat = mx_noise_float(vec3(WORM.time.mul(1.7), i * 7, 0)).mul(0.25).add(0.9); m.emissiveNode = vec3(1, 0.05, 0.018).mul(glow.mul(9).add(eye.mul(0.02))).mul(J.life).mul(beat).add(vec3(0.5, 0.03, 0.02).mul(inside).mul(J.jaw).mul(0.05)); void jw; m.name = `worm:head${i}`; return m;
+    const e = (s: number) => T.length(P.sub(vec3(1.175 * s + 0.227, 0.92, 1.08)).mul(vec3(1, 1.1, 0.7))), eye = smoothstep(0.62, 0.3, e(1).min(e(-1))), glow = smoothstep(0.16, 0.42, red).mul(eye), beat = mx_noise_float(vec3(WORM.time.mul(1.7), i * 7, 0)).mul(0.25).add(0.9); m.emissiveNode = vec3(1, 0.05, 0.018).mul(glow.mul(9).add(eye.mul(0.02))).mul(J.life).mul(beat).add(vec3(0.5, 0.03, 0.02).mul(inside).mul(J.jaw).mul(0.05)); void jw; m.name = `worm:head${i}`; return m;
   }
   private flank(p: Piece): MeshStandardNodeMaterial {
     const m = new MeshStandardNodeMaterial({ side: 2 }), P = varying(T.positionGeometry) as N, NN = varying(T.normalGeometry) as N, W = varying(vec3(0)) as N;
@@ -65,7 +65,7 @@ class Body implements WormPart {
   update(sim: Sim) {
     const g = this.g, F = g.frame, dt = this.last < 0 || sim.time - this.last > 0.25 ? 1 : Math.max(0, sim.time - this.last), t = g.since; this.last = sim.time;
     for (const i of HEADS) {
-      const h = F.heads[i], S = this.S[i], J = this.jaws[i], fast = g.acts.some(a => a.head === i && a.kind !== 'swallow') || !!g.ride, s = this.at[i]; if (dt >= 1) { s.x.set(h.p.x, h.p.y, h.p.z); s.v.set(0, 0, 0); } else s.step(this.to.set(h.p.x, h.p.y, h.p.z), dt, fast ? 6.5 : 1.7, fast ? 0.85 : 0.62);
+      const h = F.heads[i], S = this.S[i], J = this.jaws[i], fast = g.acts.some(a => a.head === i && a.kind !== 'swallow') || !!g.ride || g.phase === 'wake', s = this.at[i]; if (dt >= 1 || h.p.y < -7 && Math.hypot(s.x.x - h.p.x, s.x.z - h.p.z) > 8) { s.x.set(h.p.x, h.p.y, h.p.z); s.v.set(0, 0, 0); } else s.step(this.to.set(h.p.x, h.p.y, h.p.z), dt, fast ? 6.5 : 1.7, fast ? 0.85 : 0.62);
       const nod = this.nod[i]; if (dt < 1) nod.step(this.to.set(0, 0, 0), dt, 1.5, 0.28); const life = h.life > 0.5 ? 1 : 0.15, idle = life * (fast ? 0.25 : 1);
       this.z.set(h.d.x + 0.13 * Math.sin(t * 0.8 + i * 2.3) * idle + nod.x.x * 0.12, h.d.y + 0.09 * Math.sin(t * 1.27 + i) * idle + nod.x.y * 0.12, h.d.z + nod.x.z * 0.06).normalize(); const U = this.up[i];
       // Which way is up for him: the world's, unless he looks straight up or down, and then what it was before.

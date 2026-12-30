@@ -87,7 +87,7 @@ export class Worm extends Being<WormSpec> {
   private rest(i: number, P: V3): V3 { const r = this.frame.roots[i], t = this.since, up = this.frame.up, x = P.x - r.x, z = P.z - r.z, l = Math.hypot(x, z) || 1, out = up > 0.5 ? 9 : Math.min(16, l * 0.55), high = up > 0.5 ? 10 : M.neck.high; return v(r.x + x / l * out + 1.5 * Math.sin(t * 0.7 + i * 2.1), r.y + high + 1.3 * Math.sin(t * 0.9 + i * 1.7), r.z + z / l * out + 1.2 * Math.cos(t * 0.6 + i)); }
   private pose(h: Host) {
     const F = this.frame, P = this.mine(h.player.p), t = this.pt, p = this.phase, B = this.ride ? RIDES[this.ride.id][this.ride.step] : null, u = B && this.ride!.go ? clamp(this.ride!.t / B.dur, 0, 1) : 0;
-    const up = p === 'chain' || p === 'back' ? 1 : p === 'stand' ? smooth((t - 0.6) / 4) : 0; if (p !== 'won') F.up = B?.cue === 'sinks' ? 1 - smooth(u * 1.15 - 0.15) : B?.cue === 'quiet' ? 0 : up; F.roots = M.roots.map((a, i) => mixV(a, M.shoulders[i], F.up));
+    const up = p === 'chain' || p === 'back' ? 1 : p === 'stand' ? smooth((t - 0.6) / 4) : 0; if (p !== 'won') F.up = B?.cue === 'sinks' ? 1 - smooth(u * 1.15 - 0.15) : B?.cue === 'quiet' ? 0 : up; F.roots = M.roots.map((a, i) => mixV(a, M.shoulders[i], F.up)); if (B?.cue === 'shut' || B?.cue === 'open' && u >= 0.36) F.roots[1] = v(this.seat0.x, -26, this.seat0.z - 3);
     const breath = 0.08 + 0.05 * Math.sin(this.since * 2.3), eye = v(P.x, P.y + 1.2, P.z);
     for (const i of HEADS) {
       const q = F.heads[i], a = this.acts.find(a => a.head === i && a.kind !== 'snap' && a.kind !== 'swallow' && a.kind !== 'yank' && a.kind !== 'shake'), r = F.roots[i], rest = this.rest(i, P);
@@ -110,8 +110,9 @@ export class Worm extends Being<WormSpec> {
   /** What the heads do while he is on them or in them. */
   private held(i: number, cue: string, u: number, P: V3): boolean {
     const F = this.frame, S = this.seat0, q = F.heads[i], R = this.ride!, far = this.live().filter(j => j !== this.fed), last = far.includes(1) && far.length === 1 ? 1 : far[0] ?? 2;
-    if (cue === 'open' && i === 1) { this.place(i, v(S.x, lerp(-9, 0.4, smooth(u * 1.25)), S.z), v(0, 1, 0), 1.25, 20); return true; }
-    if (cue === 'shut' && i === 1) { this.place(i, v(S.x, 0.4 + 15 * smooth(u), S.z - 2 * u), unit(v(0, 1, 0.3 * u)), lerp(1.25, 0, smooth(u * 2.4)), 24); return true; }
+    // He draws the middle one in like an eel, and it comes up again under Dante's feet, neck and all.
+    if (cue === 'open' && i === 1) { const r = M.roots[1]; if (u < 0.36) this.place(i, v(r.x, lerp(12, -14, smooth(u * 3.2)), r.z + 1), v(0, 1, 0.1), 0.2, 16); else { if (q.p.z !== S.z) { q.p = v(S.x, -14, S.z); q.d = v(0, 1, 0); } this.place(i, v(S.x, lerp(-14, -3.4, smooth((u - 0.36) * 2.2)), S.z), v(0, 1, 0), 1.25, 26); } return true; }
+    if (cue === 'shut' && i === 1) { this.place(i, v(S.x, -3.4 + 18 * smooth(u), S.z), unit(v(0, 1, 0.3 * u)), lerp(1.25, 0, smooth(u * 2.2 - 0.2)), 24); return true; }
     if (cue === 'down' && i === 1) { this.place(i, v(S.x * 0.8, 16, S.z - 4), unit(v(0, 0.8, 0.5)), 0, 5); return true; }
     if (R.id === 'burst' && i === 1) { if (cue === 'slit') return false; q.life = 0; }
     if (R.id !== 'earth') return false;
@@ -204,7 +205,7 @@ export class Worm extends Being<WormSpec> {
   /** Where Dante is held in a ride, and which way he looks. */
   saddle(): { p: V3; yaw: number } {
     const R = this.ride!, B = RIDES[R.id][R.step], c = B.cue, u = R.go ? clamp(R.t / B.dur, 0, 1) : 0, S = this.seat0, hop = (a: V3, b: V3, up: number) => { const m = mixV(a, b, smooth(u)); m.y += Math.sin(u * Math.PI) * up; return m; };
-    if (R.id === 'gulp') { const T = M.throat; if (c === 'open') return { p: v(lerp(R.from.x, S.x, smooth(u * 2)), 0.05 + 0.5 * smooth(u), lerp(R.from.z, S.z, smooth(u * 2))), yaw: Math.PI }; if (c === 'shut') { const m = this.frame.heads[1].p; return { p: v(m.x, m.y - 0.6 - 2.6 * smooth(u * 1.6 - 0.4), m.z), yaw: Math.PI }; } const w = smooth(u); return { p: v(0.8 * Math.sin(u * 9) * (1 - u), T.y + 0.05 + 1.4 * (1 - u) + 0.6 * Math.abs(Math.sin(u * 7)) * (1 - u), lerp(-4, T.from, w)), yaw: 0 }; }
+    if (R.id === 'gulp') { const T = M.throat; if (c === 'open') return { p: v(lerp(R.from.x, S.x, smooth(u * 2)), 0.05 + 0.45 * smooth(u * 2 - 1), lerp(R.from.z, S.z, smooth(u * 2))), yaw: Math.PI }; if (c === 'shut') { const m = this.frame.heads[1].p; return { p: v(m.x, m.y + lerp(3.9, -1.2, smooth(u * 1.7 - 0.15)), m.z), yaw: Math.PI }; } const w = smooth(u); return { p: v(0.8 * Math.sin(u * 9) * (1 - u), T.y + 0.05 + 1.4 * (1 - u) + 0.6 * Math.abs(Math.sin(u * 7)) * (1 - u), lerp(-4, T.from, w)), yaw: 0 }; }
     if (R.id === 'burst') { const T = M.throat; if (c === 'slit') return { p: v(T.w - 1.1, T.y + 0.05, this.gap), yaw: -Math.PI / 2 }; const a = this.leapFrom; if (c === 'out') { const n = this.frame.heads[1].p; return { p: v(lerp(n.x + 2, 9, u), lerp(12, 2, u) + 5 * Math.sin(u * Math.PI), lerp(n.z - 6, -20, u)), yaw: Math.PI }; } void a; const l = LINKS[2], k = smooth((u - 0.1) / 0.75); return { p: v(lerp(9, l.x, smooth(u * 2.4)), lerp(2, l.y + 0.05, k) + 3 * Math.sin(Math.min(1, u * 2.4) * Math.PI), lerp(-20, l.z, smooth(u * 1.5))), yaw: Math.PI * (1 - smooth(u * 3 - 1.6)) + Math.PI * smooth(u * 3 - 1.6) }; }
     const f = M.back.y, foot = onBack(S, 2), D = this.maw(), W = (a: number, r: number, y: number) => v(D.x + Math.sin(a) * r, y, D.z + Math.cos(a) * r);
     if (c === 'scoop' || c === 'first') return { p: v(foot.x, f + 0.02, foot.z), yaw: Math.PI }; if (c === 'leap') return { p: R.go ? hop(v(foot.x, f + 0.02, foot.z), W(-2.2, 9, D.y + 3), 2.5) : v(foot.x, f + 0.02, foot.z), yaw: Math.PI };

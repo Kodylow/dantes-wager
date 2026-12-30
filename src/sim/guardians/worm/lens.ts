@@ -18,7 +18,7 @@ function hint(g: Worm, d: V3): CameraHint | null {
   const look = (q: V3) => g.world(q), H = g.frame.heads, live = HEADS.filter(i => H[i].life > 0.5);
   switch (g.phase) {
     case 'wake': return { dist: 8.4, height: -0.2, fov: 74, look: look(v(0, 9, 0)) };
-    case 'field': { const a = g.acts.at(-1), q = a && a.kind !== 'dive' ? H[a.head].p : null; return { dist: 9, height: 0.6, fov: 76, look: look(q ? v(lerp(0, q.x, 0.45), lerp(7, q.y, 0.35), lerp(2, q.z, 0.3)) : v(d.x * 0.2, 7, 0)) }; }
+    case 'field': { const up = g.acts.find(a => a.kind === 'dive' && a.hit); if (up) return { dist: 15, height: 2.6, fov: 78, look: look(v(lerp(d.x, up.at.x, 0.8), 7, lerp(d.z, up.at.z, 0.8))) }; const a = g.acts.at(-1), q = a && a.kind !== 'dive' ? H[a.head].p : null; return { dist: 9, height: 0.6, fov: 76, look: look(q ? v(lerp(0, q.x, 0.45), lerp(7, q.y, 0.35), lerp(2, q.z, 0.3)) : v(d.x * 0.2, 7, 0)) }; }
     case 'back': { const a = g.acts.at(-1), q = a && H[a.head].life > 0.5 ? H[a.head].p : H[live[0] ?? 0].p; return { dist: 7.8, height: 1.3, fov: 76, look: look(v(q.x * 0.4, M.back.y + 4.5, M.back.c.z + 11)) }; }
     case 'throat': return { dist: 5.2, height: 0.5, fov: 70, look: look(v(0, M.throat.y + 2, Math.min(4, d.z + 14))) };
   }

@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardNodeMaterial, Vector3, Vector4, type Material } from 'three/webgpu';
 import * as TSL from 'three/tsl';
-import { HEADS, M, tailOf } from '../../../sim/guardians/worm/plan.ts';
+import { HEADS, M, outOf, tailOf } from '../../../sim/guardians/worm/plan.ts';
 import type { Worm } from '../../../sim/guardians/worm.ts';
 import { rng } from '../../../sim/math.ts';
 import { mx_noise_float } from '../../noise.ts';
@@ -53,8 +53,8 @@ class Necks implements WormPart {
   }
   /** Down from the skull as the skull has it, and out of his shoulders upward: what is too long hangs in a bow between. */
   private neck(i: number): Vector3[] {
-    const a = this.g.frame.roots[i], S = this.S[i], b = S.neck, l = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), slack = Math.max(0.08, 1 - l / M.neck.l), up = this.g.frame.up, w = this.g.since; const c = this.t.set(a.x + (b.x - a.x) * 0.1, a.y + 7 + 13 * slack, a.z + (b.z - a.z) * 0.1 + 3 * up).clone(), e = this.o.copy(b).addScaledVector(S.way, 5 + 9 * slack).clone(); e.y += 3 * slack; if (up < 0.5) e.y = Math.max(e.y, 1.5); void HEADS;
-    return Array.from({ length: Q }, (_, j) => { const u = j / (Q - 1), v = 1 - u, A = v * v * v, B = 3 * v * v * u, C = 3 * v * u * u, D = u * u * u, q = V(a.x * A + c.x * B + e.x * C + b.x * D, a.y * A + c.y * B + e.y * C + b.y * D, a.z * A + c.z * B + e.z * C + b.z * D), k = Math.sin(u * Math.PI) * 0.45; q.x += Math.sin(w * 1.1 + u * 5 + i * 2) * k; q.z += Math.cos(w * 0.9 + u * 4 + i) * k; q.y = Math.max(q.y, up < 0.5 && u > 0.5 ? cl(q.y, -3, 99) : -99); return q; });
+    const F = this.g.frame, out = outOf(F, i), r = F.roots[i], a = V(r.x, r.y - 13 * (1 - out), r.z), S = this.S[i], b = S.neck, l = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), slack = Math.max(0.08, 1 - l / M.neck.l), up = F.up, w = this.g.since; const c = this.t.set(a.x + (b.x - a.x) * 0.1, a.y + (7 + 13 * slack) * (0.3 + 0.7 * out), a.z + (b.z - a.z) * 0.1 + 3 * up).clone(), e = this.o.copy(b).addScaledVector(S.way, 5 + 9 * slack).clone(); e.y += 3 * slack * out; if (up < 0.5 && out > 0.9) e.y = Math.max(e.y, 1.5); void HEADS;
+    return Array.from({ length: Q }, (_, j) => { const u = j / (Q - 1), v = 1 - u, A = v * v * v, B = 3 * v * v * u, C = 3 * v * u * u, D = u * u * u, q = V(a.x * A + c.x * B + e.x * C + b.x * D, a.y * A + c.y * B + e.y * C + b.y * D, a.z * A + c.z * B + e.z * C + b.z * D), k = Math.sin(u * Math.PI) * 0.45; q.x += Math.sin(w * 1.1 + u * 5 + i * 2) * k; q.z += Math.cos(w * 0.9 + u * 4 + i) * k; q.y = Math.max(q.y, up < 0.5 && u > 0.5 && out > 0.9 ? cl(q.y, -3, 99) : -99); return q; });
   }
 }
 /** `tube`: which curve, how far along it, the angle round it, how far out along a hair. */
