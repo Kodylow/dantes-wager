@@ -3,7 +3,9 @@ import { rng } from '../../../sim/math.ts';
 import type { V3 } from '../../../sim/types.ts';
 import type { Emperor } from '../../../sim/guardians/emperor.ts';
 import { G, R as RISE } from '../../../sim/guardians/emperor/sphere.ts';
+import { W as LAND } from '../../../sim/guardians/emperor/land.ts';
 import { Arm, Hand } from './body-hand.ts';
+import { Fled, lands } from './place-lands.ts';
 import { h11, ice, Mason, mx_noise_float, now, parted, put, rock, sheet, T, turn, UP, V, wob, X1, type Q } from './place-stuff.ts';
 const { abs, acos, asin, atan, attribute, cos, cross, dot, exp, float, floor, Fn, fract, length, max, min, mix, normalize, select, sin, smoothstep, uniform, uniformArray, varyingProperty, vec2, vec3, vec4 } = T;
 
@@ -144,9 +146,11 @@ const clamp = (x: number) => Math.min(1, Math.max(0, x)), sm = (x: number) => { 
 export class Glass {
   readonly root = new Group(); private ball = new Group(); private pit = new Group(); private glass; private core; private big; private trail; private ruin; private tube; private rush; private heaven; private hand = new Hand(false, 'reach'); private arm = new Arm(); private q = new Quaternion(); private a = new Vector3(); private b = new Vector3(); private m = new Quaternion(); private az = Math.PI; private look = new Quaternion(); private t = 0; private f = new Vector3(); private turn = new Quaternion(); private at = new Vector3(); private since = 0;
   /** Where the hole of stars stands, in the ball's own frame. */ private readonly star = new Vector3(0.42, 0.5, -0.76).normalize();
-  constructor() {
+  constructor(g: Emperor) {
+    this.ready = lands().then(all => { if (all) { this.fled = new Fled(all, g.ball.lands); this.ball.add(this.fled.root); } });
     this.glass = put(floes(), ground()); this.core = core(); this.big = pieces(); this.trail = trails(); this.ruin = ruin(); this.tube = shaft(); this.rush = rushes(); this.heaven = heaven(); this.ball.add(this.glass, this.core, ...litter()); this.pit.add(this.tube); this.root.add(this.ball, this.pit, this.ruin, this.big, this.trail, this.rush, this.heaven, this.hand.root, this.arm.mesh); this.root.name = 'emperor-glass';
   }
+  private fled: Fled | null = null; /** The land that fled him is loaded with the level. */ readonly ready: Promise<void>;
   drown(bodies: BufferGeometry[]) { this.ball.add(...dead(bodies)); }
   /** `under`: the sky and the new earth, which this lends from the way out. Returns how far over him that earth still is, or null. */
   update(g: Emperor, dt: number): number | null {
@@ -155,6 +159,7 @@ export class Glass {
     const drop = up && S ? S.s : 0; this.ball.quaternion.copy(this.q); this.ball.position.set(B.c.x, B.c.y - drop, B.c.z); if (gather) this.ball.position.set(G.at.x, G.floor - G.r0, G.at.z); this.ball.visible = g.phase !== 'won' && drop < 130; this.core.scale.setScalar(B.r * (up ? Math.max(0.001, 1 - S!.t * 2.2) : sm((g.gather - 0.82) / 0.18) || 0.001)); this.core.visible = this.core.scale.x > 0.01;
     // --- the marks on it ----
     for (let i = 0; i < SL; i++) { const s = on ? B.slabs[i] : undefined; if (s) set4(slabs[i], { x: s.n.x * s.size, y: s.n.y * s.size, z: s.n.z * s.size }, clamp(s.t / s.due)); else slabs[i].set(0, 1, 0, -1); }
+    { const w = on ? B.lands.find(q => q.state === 'falls') : undefined, size = w ? LAND.size[w.kind] / G.slab.r : 1; if (w) set4(slabs[SL - 1], { x: w.n.x * size, y: w.n.y * size, z: w.n.z * size }, clamp(w.t / w.due)); } this.fled?.update(g, come.value as number, gone.value as number);
     for (let i = 0; i < WO; i++) { const w = B.wounds[i]; if (w && (on || up)) set4(wounds[i], w.n, w.deep); else wounds[i].set(0, 1, 0, 0); } for (let i = 0; i < WA; i++) { const w = on ? B.waves.at(-1 - i) : undefined; if (w) set4(waves[i], w.n, w.t + 0.001); else waves[i].set(0, 1, 0, 0); }
     for (let i = 0; i < FU; i++) { const f = on ? B.furrows[i] : undefined; if (f) { set4(furN[i], f.n, f.run); set4(furF[i], f.f, f.t + 0.01); } else { furN[i].set(0, 1, 0, 0); furF[i].set(1, 0, 0, 0); } }
     const A = on ? B.act : null; if (A) { set4(aim[0], A.n, A.kind === 'slam' ? 1 : A.kind === 'rake' ? 2 : 3); set4(aim[1], A.f, A.u); aim[2].set(A.locked ? 1 : 0, A.hit ? 1 : 0, A.run, 0); } else { aim[0].set(0, 1, 0, 0); aim[1].set(1, 0, 0, 0); aim[2].set(0, 0, 0, 0); }
