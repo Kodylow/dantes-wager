@@ -5,7 +5,7 @@ import { LEVELS } from '../levels/index.ts';
 import { SCENES } from '../story/index.ts';
 import type { Note } from './score/craft.ts';
 import { ends, heard, scoresOf } from './score/director.ts';
-import { CUES, score } from './score/scenes.ts';
+import { CUES, phrased, score } from './score/scenes.ts';
 import { SCORES } from './score/scores.ts';
 import { beatOf } from './sfx/beasts.ts';
 import { CUTS, RECIPES } from './sfx/bank.ts';
@@ -35,6 +35,7 @@ import type { Mixer, PlayOpt } from './sfx/mixer.ts';
 const fine = (n: Note[], dur: number, id: string) => { for (const x of n) { expect(Number.isFinite(x.t + x.d + x.m + x.v), id).toBe(true); expect(x.m, id).toBeGreaterThanOrEqual(26); expect(x.m, id).toBeLessThanOrEqual(88); expect(x.t, id).toBeGreaterThanOrEqual(0); expect(x.t, id).toBeLessThan(dur + 0.1); } };
 describe('cues', () => {
   it('has playable music for every shot of every scene, the same each time', () => { for (const s of Object.values(SCENES)) for (let i = 0; i <= s.shots.length; i++) { const n = score(s, i, 45); fine(n, s.shots[i]?.dur ?? 60, `${s.id}:${i}`); expect(n).toEqual(score(s, i, 45)); } });
+  it('plays one phrase over a line cut into several shots, and as long as they last', () => { for (const s of Object.values(SCENES)) { const p = phrased(s), sum = (x: typeof s) => x.shots.reduce((a, b) => a + b.dur, 0); expect(sum(p.s), s.id).toBeCloseTo(sum(s), 5); expect(p.at.length).toBe(p.s.shots.length); s.shots.forEach((x, i) => { if (x.on) expect(p.at, `${s.id}:${i}`).not.toContain(i); if (x.line && !x.on) expect(p.at, `${s.id}:${i}`).toContain(i); }); p.s.shots.forEach((x, i) => fine(score(p.s, i, 45), x.dur, `${s.id}:${i}`)); } });
   it('only turns to scores that exist', () => { for (const id of Object.keys(LEVELS)) for (const x of scoresOf(id, ['cerberus', 'minotaur', 'malebranche', 'geryon'])) expect(SCORES[x], x).toBeDefined(); });
   it('voices every beat that docs/GUARDIANS.md lists', () => {
     const quiet = new Set(['awake', 'won', 'still', 'break-', 'hit-', 'rock', 'water', 'fire', 'hold']); // `still` is Lucifer's silence, which is the point

@@ -32,7 +32,7 @@ describe('shots', () => {
   });
   it('last as long as their words need', () => { expect(shotLength(shot())).toBe(2); expect(shotLength(shot({ line: { who: 'a', text: 'one '.repeat(29), ours: true } }))).toBeCloseTo(10.9, 5); });
   it('leave air over a head, but not over one left out on purpose', () => {
-    const c = [{ who: 'virgil', p: at(0, 0, 0), yaw: 0 }]; expect(headroom(shot({ from: at(0, 1.3, 1.8), look: at(0, 1.2, 0), cast: c }), 0, 42, 1.78)).toBeGreaterThan(0.01);
+    const c = [{ who: 'virgil', p: at(0, 0, 0), yaw: 0 }]; expect(headroom(shot({ from: at(0, 1.3, 1.8), look: at(0, 1.1, 0), cast: c }), 0, 42, 1.78)).toBeGreaterThan(0.01);
     expect(headroom(shot({ from: at(0, 1.6, 7), cast: c }), 0, 42, 1.78)).toBe(0); expect(headroom(shot({ from: at(0, 1, 2), look: at(0, 0.5, 0), cast: c }), 0, 42, 1.78)).toBe(0);
   });
   it('know a jump cut from a clean one', () => { expect(alike(shot(), shot({ from: at(0.5, 1.6, 5) }))).not.toBeNull(); expect(alike(shot(), shot({ from: at(6, 1.6, 0) }))).toBeNull(); expect(alike(shot(), shot({ from: at(0, 1.6, 2) }))).toBeNull(); });
@@ -69,6 +69,10 @@ describe('the director', () => {
   it('goes from line to line at a press, over what is silent between them, and ends after the last', () => {
     const say = (t: string) => shot({ dur: 5, line: { who: 'a', text: t, ours: true } }), o = set(), s = film([shot({ dur: 5 }), say('one'), shot({ dur: 5 }), shot({ dur: 5 }), say('two'), shot({ dur: 5 })]), seen: number[] = []; o.sim.cutscene = 'x'; o.d.play(s, 1, false);
     for (let i = 0; i < 3 && o.sim.cutscene; i++) { o.d.play(s, 1 / 30, true); seen.push(o.d.onScreen?.shot ?? -1); } expect(seen).toEqual([1, 4, 4]); for (let t = 0; o.sim.cutscene && t < 1; t += 1 / 30) o.d.play(s, 1 / 30, false); expect(o.sim.cutscene).toBeNull(); expect(o.log.filter(x => x.startsWith('line'))).toEqual(['line one', 'line two']);
+  });
+  it('goes straight to the first line when pressed while the view still closes', () => { const s = film([shot({ dur: 5 }), shot({ dur: 5, line: { who: 'a', text: 'one', ours: true } })]), o = set(); o.sim.cutscene = 'x'; o.d.play(s, 0.01, false); o.d.play(s, 1 / 30, true); expect(o.d.onScreen?.shot).toBe(1); });
+  it('goes past every picture of the same line at one press', () => {
+    const one = { who: 'a', text: 'one', ours: true as const }, s = film([shot({ dur: 5, line: one }), shot({ dur: 5, line: one, on: true }), shot({ dur: 5, line: one, on: true }), shot({ dur: 5, line: { who: 'a', text: 'two', ours: true } })]), o = set(); o.sim.cutscene = 'x'; o.d.play(s, 1, false); expect(o.d.onScreen?.shot).toBe(0); o.d.play(s, 1 / 30, true); expect(o.d.onScreen?.shot).toBe(3);
   });
   it('is passed over whole at once, from any moment, but still waits for an answer', () => {
     const s = film([wide, shot(), wide]); for (const at of [0, 0.2, 1, 3]) { const o = set(); o.run(s, undefined, at); o.d.play(s, 1 / 30, 'scene'); expect(o.sim.cutscene, `${at}`).toBeNull(); expect(o.log.filter(x => x === 'over')).toHaveLength(1); expect(o.d.rolling).toBe(false); expect(o.root.children.filter(c => c.visible)).toHaveLength(0); }

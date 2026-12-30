@@ -1,4 +1,4 @@
-import type { Action, Chase, DeathCause, EnemySpawn, EnemyState, Hazard, HazardPhase, Input, IreBand, Level, Lost, MoveKind, PlayerState, Siege, SimEvent, SimpleEvent, Solid, Strikes, Surface, Trigger, V3, Verb, Wind } from './types.ts';
+import type { Action, Chase, DeathCause, EnemySpawn, EnemyState, Hazard, HazardPhase, Input, IreBand, Leap, Level, Lost, MoveKind, PlayerState, Siege, SimEvent, SimpleEvent, Solid, Strikes, Surface, Trigger, V3, Verb, Wind } from './types.ts';
 import { Known } from './known.ts';
 import { World, type Face } from './world.ts';
 import { Guardians } from './guardians/index.ts';
@@ -25,6 +25,7 @@ import { executionOf } from './combat/executions/index.ts';
 import { heroMove, quickOf, type FinishId, type Hit, type React, type Side } from './combat/moves.ts';
 import { Flight } from './flight.ts';
 import { Perils } from './perils.ts';
+import { clearFall, faith, falling, meant, outward } from './offer.ts';
 import { Soar, type OnWall, type Soaring } from './soar.ts';
 import { Rites } from './arsenal/keeper.ts';
 import { Calling } from './warrior/calling.ts';
@@ -34,7 +35,7 @@ import { Boons } from './book/boons.ts';
 
 export interface Player {
   p: V3; vel: V3; yaw: number; state: PlayerState; t: number; hp: number; ire: number; wrath: number;
-  move: { kind: MoveKind; from: V3; to: V3; dur: number; arc: number; on: Solid | null; /** In her claws: seconds since he cut at her. */ cut?: number } | null;
+  move: { kind: MoveKind; from: V3; to: V3; dur: number; arc: number; on: Solid | null; /** In her claws: seconds since he cut at her. */ cut?: number; /** How a fall of faith bends: see `falling`. */ bend?: number; by?: V3 } | null;
   climb: { s: Solid; nx: number; nz: number } | null;
   combo: number; attackHit: boolean; assisted: boolean; dive: V3 | null; /** The stream of air ridden, and how far leaned across it: -1 to 1. */ stream: string | null; lean: number; sinceHurt: number; inWind: boolean;
   /** In the air: whether he judged this jump by hand and from what height, the speed gained by falling faster than the world does, whether a dash is left, and seconds of the one under way. */
@@ -425,7 +426,10 @@ export class Sim {
       const late = this.fight.freed ? 0 : this.jarred && cut ? cut.dur - DT * 1.5 : 0, at = this.fight.freed ? 99 : P.act?.t ?? 0, heavy = this.buf.heavy > 0 && (!cut || at >= Math.max(cut.heavy, late)), light = !heavy && this.buf.attack > 0 && (!cut || at >= Math.max(cut.light, late));
       if ((heavy || light) && this.warrior.soon) { const b = heavy ? 'heavy' : 'attack'; this.buf[b] = Math.max(this.buf[b], 2 * DT); } else if (heavy || light) { this.buf.heavy = this.buf.attack = 0; const sneak = P.state === 'ground' ? this.takedown() : null; if (sneak) { if (this.fight.quietly(sneak)) return; this.pounce(sneak); } else if ((P.state === 'guard' || inp.parry && !!cut?.lets) && this.warrior.far(heavy, dx, dz)) return; else this.fight.begin(heavy, dx, dz, inp.sprint); if ((P.state as PlayerState) === 'move') return; }
     }
-    if (P.state === 'ground' && this.fight.close.step(dx, dz)) { /* he is on his way to a man */ }
+    if (this.vow && P.state !== 'ground') this.vow = null;
+    if (this.vow) { const v = this.vow, o = outward(v.to), x = o.x - P.p.x, z = o.z - P.p.z; if ((dx || dz) && x * dx + z * dz < -0.3 * Math.hypot(x, z)) this.vow = null; else if (!this.runUp(v.to, v.t)) { this.dive(v.to.to, v.to.by); return; } }
+    if (this.vow) { /* he is on his way to the brink */ }
+    else if (P.state === 'ground' && this.fight.close.step(dx, dz)) { /* he is on his way to a man */ }
     else if (P.state === 'ground') {
       const f = this.surfaceAt(P.p), ice = f?.kind === 'ice', slow = (f ? f.slow ?? (f.kind === 'mire' ? T.mire.slow : f.kind === 'river' ? T.river.slow : 1) : 1) * (1 - P.cold * T.cold.slow) * (1 - P.sink * 0.6) * (P.hand ? T.hand.pace : 1) * (1 - Math.min(0.5, (this.matter.current(P.p)?.deep ?? 0) * 0.7)) * (this.matter.mud(P.p) ? MATTER.mud.hero : 1) * this.rites.arsenal.slow('hero');
       const held = inp.sprint ? undefined : this.fight.foe(P.lock), sp = (inp.sprint ? T.sprint : held ? T.lock.walk : T.walk) * slow, acc = (ice ? dx || dz ? T.ice.accel : T.ice.brake : T.accel) * DT;
@@ -479,6 +483,8 @@ export class Sim {
     }
   }
   private integrate() {
+    // He has just given himself to a leap of faith: the lip he goes from is no longer his ground, and its edge must not turn the leap into a plain fall.
+    if (this.player.state === 'dive') return;
     const P = this.player, grounded = P.state !== 'air', prevY = P.p.y;
     if (grounded) {
       const w = this.windAt(P.p), f = this.surfaceAt(P.p), run = this.matter.current(P.p), flow = f?.kind === 'river' ? f.flow : run ? { x: run.x * Math.min(0.6, run.deep), z: run.z * Math.min(0.6, run.deep) } : undefined; P.inWind = !!(w.x || w.z);
@@ -514,9 +520,8 @@ export class Sim {
 
   private jump(dx: number, dz: number, sprint: boolean) {
     const P = this.player;
-    for (const l of this.level.leaps) if (inZone(P.p, l.zone)) {
-      this.dive(l.to); return;
-    }
+    // He looks for the leap of faith he faces, runs up to the brink of it if he stands back from it, and goes.
+    const l = faith(this.level.leaps, P.p, meant(this, dx, dz)); if (l) { if (P.state === 'ground' && this.runUp(l, 0)) return; this.dive(l.to, l.by); return; }
     if (this.flight.enter(true)) return;
     if ((dx || dz) && this.assist(dx, dz, true)) return;
     const m = P.on && P.state === 'ground' ? this.moverOf(P.on.id) : undefined;
@@ -645,14 +650,21 @@ export class Sim {
     P.p.x = lerp(m.from.x, m.to.x, h); P.p.z = lerp(m.from.z, m.to.z, h); P.p.y = lerp(m.from.y, m.to.y, y) + Math.sin(u * Math.PI) * m.arc;
     if (u >= 1) { P.p = { ...m.to }; P.move = null; P.on = m.on; this.set('ground'); }
   }
-  dive(to: V3) {
+  /** The leap he has said yes to and is running up to. A blow, or a step the other way, and he thinks better of it. */ vow: { to: Leap; t: number } | null = null;
+  /** One stride towards the brink. False: this is the place to go from. */
+  private runUp(l: Leap, t: number): boolean {
+    const P = this.player, o = outward(l), x = o.x - P.p.x, z = o.z - P.p.z, d = Math.hypot(x, z), f = { x: x / (d || 1), z: z / (d || 1) }, g = this.world.ground(P.p.x + f.x * 0.55, P.p.z + f.z * 0.55, P.p.y + T.step, 0.05);
+    if (d < 1.5 || t > T.faith.most || !g || g.y < P.p.y - 0.9 || this.world.face(P.p, f.x, f.z, 0.6) || t > 0.2 && Math.hypot(P.vel.x, P.vel.z) < 1) { this.vow = null; return false; }
+    this.vow = { to: l, t: t + DT }; P.vel.x = approach(P.vel.x, f.x * T.sprint, T.accel * DT); P.vel.z = approach(P.vel.z, f.z * T.sprint, T.accel * DT); P.yaw = turn(P.yaw, yawOf(f.x, f.z), T.turn * DT); return true;
+  }
+  dive(to: V3, by?: V3) {
     const P = this.player; if (P.state === 'dead') return; P.climb = null; P.on = null; P.assisted = false;
-    P.dive = { ...to }; P.move = { kind: 'vault', from: { ...P.p }, to: { ...to }, dur: Math.max(0.9, Math.sqrt(2 * Math.max(1, P.p.y - to.y) / T.gravity) * 1.15), arc: 0, on: null };
-    P.yaw = yawOf(to.x - P.p.x, to.z - P.p.z); this.set('dive'); this.at('dive');
+    P.dive = { ...to }; P.move = { kind: 'vault', from: { ...P.p }, to: { ...to }, dur: Math.max(0.9, Math.sqrt(2 * Math.max(1, P.p.y - to.y) / T.gravity) * 1.15), arc: 0, on: null, by, bend: by ? 1 : clearFall(p => this.world.blocked(p.x, p.y + 0.3, p.z, 0.25, 1.2), P.p, to) }; this.vow = null;
+    P.yaw = yawOf((by ?? to).x - P.p.x, (by ?? to).z - P.p.z); this.set('dive'); this.at('dive');
   }
   private diving() {
     const P = this.player, m = P.move!, u = Math.min(1, P.t / m.dur);
-    P.p.x = lerp(m.from.x, m.to.x, u); P.p.z = lerp(m.from.z, m.to.z, u); P.p.y = lerp(m.from.y, m.to.y, u * u) + Math.sin(Math.min(1, u * 1.6) * Math.PI) * 1.1 * (1 - u);
+    P.p = falling(m.from, m.to, u, m.bend, m.by);
     if (u >= 1) { P.p = { ...m.to }; P.move = null; P.dive = null; P.vel = v(); this.set('ground'); this.at('splash'); }
   }
 
@@ -869,13 +881,15 @@ export class Sim {
     if (P.fin && P.state === 'finish' && executionOf(P.fin.id)) { this.strikes = []; return; } // Nothing falls on him while he ends a man: he cannot step aside.
     for (const s of this.level.strikes) {
       const next = this.strikeOn.get(s.id); if (next === undefined || !inZone(P.p, s.zone) || s.beast && this.perils.busy) continue;
-      if (next > s.every) { this.strikeOn.set(s.id, 0); const p = s.hunts ? this.prey() : this.ahead(s.lead ?? 0.5); if (!p) continue; this.strikes.push({ id: s.id, p, t: 0, dur: s.warn, r: s.radius, dmg: s.damage, what: s.what, all: s.all }); this.emit({ t: 'warn', p, r: s.radius, dur: s.warn, ...(s.beast ? { beast: true as const } : {}) }); }
+      if (next > s.every) { const p = s.hunts ? this.prey() : this.ahead(s.lead ?? 0.5); if (p && s.beast && !this.firm(p)) continue; /* she waits until he is over */ this.strikeOn.set(s.id, 0); if (!p) continue; this.strikes.push({ id: s.id, p, t: 0, dur: s.warn, r: s.radius, dmg: s.damage, what: s.what, all: s.all }); this.emit({ t: 'warn', p, r: s.radius, dur: s.warn, ...(s.beast ? { beast: true as const } : {}) }); }
       else this.strikeOn.set(s.id, next + DT);
     }
     for (const s of this.strikes) { s.t += DT; if (s.t >= s.dur) { this.emit({ t: 'strike', p: s.p, r: s.r, what: s.what }); if (hdist(s.p, P.p) < s.r && Math.abs(P.p.y - s.p.y) < 2.5) this.hurt(s.dmg * this.ease, s.p); if (s.all) this.fight.pierce(s.p, s.r); } }
     this.strikes = this.strikes.filter(s => s.t < s.dur);
     const g = this.level.winds.some(w => inZone(P.p, w.zone) && this.blowing(w)); if (g && !this.gusting) this.at('gust'); this.gusting = g;
   }
+  /** Whether there is ground all the way from him to `p`. Nothing springs at a man who is about to leap, or is in the air over a drop: he has no way aside. */
+  private firm(p: V3) { const P = this.player.p; for (const u of [0, 0.25, 0.5, 0.75, 1]) { const g = this.world.ground(P.x + (p.x - P.x) * u, P.z + (p.z - P.z) * u, P.y + 1, 0.2); if (!g || g.y < P.y - 2.6) return false; } return true; }
   /** Siege groups are endless, so they are never cleared. */
   groupCleared(group: string) { if (this.siegeGroups.has(group)) return false; const g = this.enemies.filter(e => e.spawn.group === group); return g.length > 0 && g.every(e => e.state === 'dead'); }
   /** Trigger waiting on the interact button here, if any: used for the prompt. */

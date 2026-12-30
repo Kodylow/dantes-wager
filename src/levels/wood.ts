@@ -1,4 +1,4 @@
-import type { EnemySpawn, Trigger } from '../sim/types.ts';
+import type { EnemySpawn, Trigger, Peril } from '../sim/types.ts';
 import { at, level, zone } from './kit.ts';
 import { WoodKit } from './wood/build.ts';
 
@@ -47,6 +47,9 @@ k.tree(-5, -2, 8.4, -85, 4.4); k.go('run', -5, 8.4, -85); k.go('leap', -6, -2, -
 for (const [x, z, w] of [[-13, 8, 3.6], [15, 2, 4], [-19, -9, 4.4], [20, -17, 3.4], [-15, -35, 3.2], [13, -36, 3.8], [-22, -61, 4], [14, -59, 3.4], [-15, -78, 3.6], [22, -76, 4.2]]) k.giant(x, 0, z, w);
 k.twisted(-10.5, 0, -20.5); k.twisted(18, 0, -4.5, 0.8); k.snag(13.6, 0, -11.5); k.snag(-15.5, 0, 0.5, 0.8);
 for (const [x, z, s] of [[-9.6, -12.2, 1.1], [12.2, 9.8, 0.9], [-11.8, 11.8, 0.7], [15.2, -8.4, 0.6]]) k.boulder(x, 0, z, s);
+// The edge of the first clearing: the wood closes in on it by degrees, not at a hedge. All of it stands outside the fight's floor and off the road home.
+for (const [x, z, w] of [[-27, -4, 3], [27.5, 9.5, 3.6], [-24, 23.5, 3.2], [24, 20.5, 3.8], [10.5, 24.5, 2.8], [-11.5, 24.8, 2.6], [27, -9, 2.8]]) k.giant(x, 0, z, w);
+k.twisted(18.5, 0, 14.5, 0.9); k.snag(-24.5, 0, 4, 0.9); k.snag(20.5, 0, 9, 0.7); k.boulder(-21.5, 0, -1.5, 1.2); k.boulder(22.5, 0, 14, 1.3); k.boulder(17, 0, 24, 1);
 k.tree(-9, 0, 7, -57.5, 3.2); k.tree(11, 0, 8.6, -80, 3.4);
 umbra('a0', 'z', 9, 0, -80, 1.6, { patrol: [at(-10, 0, -81), at(16, 0, -80)] });   // can be taken from above; the route never needs it
 
@@ -241,7 +244,7 @@ k.chase('wolf-again', LANE.slice(TURN + 1), { speed: 5.1, lead: 26, slack: 26, r
 // All that the wood taught him, asked for at once, where he woke. They are what she has left of men: "many a one she forces to live wretched" (1.51), and they stand between him and the only way he knows.
 const FIVE: [string, number, number, string][] = [['x1', 0.4, 5, 'x'], ['x2', -3.6, 3, 'x'], ['x3', 3.4, 2, 'x'], ['x4', -7.5, 9, 'x'], ['x5', 0.6, -1.5, 'xl']];
 for (const [id, x, z, group] of FIVE) umbra(id, group, x, 0, z, 1.57, { dormant: true });
-k.go('run', -12, 0, 12); k.go('fight', -4, 0, 6); k.go('fight', -3, 0, 5); k.go('run', -8, 0, 13); k.wait(-8, 0, 13, 'virgil');
+k.go('run', -18, 0, 11, 2.3); k.go('fight', -4, 0, 6); k.go('fight', -3, 0, 5); k.go('run', -8, 0, 13); k.wait(-8, 0, 13, 'virgil');
 k.thicket(0, 0, 41, 14, 2, 9, 'gate-mouth'); k.put('ground', 0, 0, 35, 14, 15, 5); k.slope(0, 0, 42.4, 0, -5.4, 77.4, 12, 5, 'ground');
 // Where he walks, the way holds. Boughs lie across a drop, three abreast, and only one in each row will bear a man.
 k.put('cliff', 0, -5.4, 78.4, 13, 2.4, 9, { climb: true }); k.put('floor', 0, -12.6, 88, 13, 20, 3);
@@ -255,7 +258,7 @@ const cp = (id: string, x: number, y: number, z: number, w: number, d: number, a
 const say = (id: string, x: number, y: number, z: number, w: number, d: number, text: string) => triggers.push({ id, zone: zone(x, y + 1.5, z, w, 4, d), actions: [{ do: 'hint', text }] });
 
 triggers.push({ id: 'wake', actions: [{ do: 'cutscene', id: 'wood.waking' }] });
-triggers.push({ id: 'begin', after: 'wood.waking', actions: [{ do: 'objective', text: 'Reach the bright hill' }, { do: 'hint', text: 'Hold {sprint} to run. You will vault what is low and leap what is wide.' }] });
+triggers.push({ id: 'begin', after: 'wood.waking', actions: [{ do: 'objective', text: 'Reach the bright hill' }, { do: 'hint', text: 'Hold {sprint} to run. You will vault what is low and leap what is wide.' }, { do: 'talk', id: 'wood.bitter' }] });
 say('h-cut', 0, 0, -20, 60, 6, 'Keep running. Do not stop at the edge.');
 say('h-dash', 0, 0, -35, 60, 6, 'Past the stumps the water is too wide for a leap. Leap, and in the air press {dodge}.');
 say('h-short', 0, -4.9, -52.6, 60, 6, 'Short. No harm: climb out. In the air, {dodge} throws you further, once until you land.');
@@ -263,10 +266,11 @@ say('h-climb', 0, 0, -57, 60, 5, 'The thorns shut the way. Run at the great tree
 say('h-dive', -5, 8.4, -85, 6, 6, 'Jump here to dive into the leaves far below.');
 cp('cp-canopy', 0, 9, -62.5, 5, 5);
 triggers.push({ id: 'hill', zone: zone(-5, 0, -99, 40, 8, 12), actions: [{ do: 'cutscene', id: 'wood.hill' }] });
+triggers.push({ id: 'hill-after', after: 'wood.hill', actions: [{ do: 'talk', id: 'wood.sea' }] });
 cp('cp-1', -5, -2, -102, 26, 12, undefined, [{ do: 'hint', text: 'Something lean has your scent.' }]);
 cp('cp-shelf', 0, 6, -184, 34, 5, undefined, [{ do: 'hint', text: 'A shade stands on the shelf. It has seen you.' }]);
 triggers.push({ id: 'leopard', zone: zone(0, 14.5, -202, 34, 4, 8), actions: [{ do: 'cutscene', id: 'wood.leopard' }] });
-triggers.push({ id: 'leopard-after', after: 'wood.leopard', actions: [{ do: 'checkpoint' }, ...['eye1', 'eye2', 'eye3', 'eye4'].map(id => ({ do: 'strikes' as const, id, on: true })), { do: 'objective', text: 'Slip past her, to the right' }, { do: 'hint', text: 'She springs where she sees you. Keep moving in the open, and rest only behind a trunk.' }] });
+triggers.push({ id: 'leopard-after', after: 'wood.leopard', actions: [{ do: 'checkpoint' }, ...['eye1', 'eye2', 'eye3', 'eye4'].map(id => ({ do: 'strikes' as const, id, on: true })), { do: 'objective', text: 'Slip past her, to the right' }, { do: 'hint', text: 'She springs where she sees you. Keep moving in the open, and rest only behind a trunk.' }, { do: 'talk', id: 'wood.morning' }] });
 cp('cp-hide1', 29, 13, -185, 5, 4); cp('cp-hide2', 43.4, 13, -183.6, 5, 4.4, undefined, [{ do: 'switch', id: 'leopard-walk', on: true }, { do: 'objective', text: 'Go behind her, over the log' }, { do: 'hint', text: 'She has the log. Let her come, and go behind her: there is a stump beside the way.' }]);
 say('h-dive2', 49.5, 12.2, -204, 5, 6, 'The wood lies below. Jump.');
 cp('cp-sunk', 64, -8, -208, 16, 14, undefined, [{ do: 'objective', text: 'Find another way to the hill' }]);
@@ -277,9 +281,9 @@ const crown = (id: string, x: number, y: number, z: number, text: string) => tri
 crown('stair', 89.4, 15, -265.6, 'Light falls on the thorns, and a wall of them dies. One tree here stands above the rest.');
 crown('king', 62.2, 14.2, -272.8, 'Light falls on the thorns, and a wall of them dies. Jump: the leaves are deep.');
 crown('breath', 109.4, 15, -236, 'Light falls on the thorns, and a wall of them dies. Jump: the leaves are deep.');
-triggers.push({ id: 'star', zone: zone(99.5, 41.5, -266, 6, 4, 6), actions: [{ do: 'cutscene', id: 'wood.star' }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'hint', text: 'Jump, on the side of the hill. The leaves are deep.' }] });
+triggers.push({ id: 'star', zone: zone(99.5, 41.5, -266, 6, 4, 6), actions: [{ do: 'talk', id: 'wood.star' }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'hint', text: 'Jump, on the side of the hill. The leaves are deep.' }] });
 cp('cp-ravine', 87, 10, -308, 30, 6, undefined, [{ do: 'objective', text: 'Up the ravine, to the hill' }]);
-triggers.push({ id: 'hound', zone: zone(109, 26.5, -397, 9, 4, 6), actions: [{ do: 'cutscene', id: 'wood.hound' }, { do: 'heal' }, { do: 'checkpoint' }] });
+triggers.push({ id: 'hound', zone: zone(109, 26.5, -397, 9, 4, 6), actions: [{ do: 'talk', id: 'wood.hound' }, { do: 'heal' }, { do: 'checkpoint' }] });
 say('h-high', 79.3, 23.8, -342.6, 5, 5, 'Up here his breath cannot reach you.');
 say('h-breath', 86, 10, -336, 18, 6, 'Something breathes down the ravine. Leap when it draws in.');
 triggers.push({ id: 'second-shade', cleared: 'd', actions: [{ do: 'spawn', group: 'dd' }] });
@@ -299,26 +303,30 @@ cp('cp-f0', -40, 57.2, -496, 14, 8, 'wood.wolf'); cp('cp-f1', -54, 46, -420, 12,
 for (const r of k.rot) for (const [end, delay] of [['', 2.3], ['-far', 4.1]] as const) triggers.push({ id: `crack-${r.id}${end}`, zone: zone(r.x, r.y + 1, r.z, 7, 4, 5), after: 'wood.wolf', delay, actions: [{ do: 'switch', id: r.id + end, on: false }] });
 triggers.push({ id: 'cut-off', after: 'wolf', zone: zone(-61.2, 30.4, -288, 16, 6, 8), actions: [{ do: 'strikes', id: 'fall', on: false }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Home, while it is quiet' }] });
 triggers.push({ id: 'ahead', after: 'cut-off', zone: zone(-59, 28, -277.5, 18, 7, 9), actions: [{ do: 'cutscene', id: 'wood.ahead' }] });
-triggers.push({ id: 'ahead-after', after: 'wood.ahead', actions: [{ do: 'checkpoint' }, { do: 'switch', id: 'wolf-ahead', on: true }, { do: 'objective', text: 'She is before you. Turn aside' }, { do: 'hint', text: 'A log lies over the drop, to the right.' }] });
+triggers.push({ id: 'ahead-after', after: 'wood.ahead', actions: [{ do: 'checkpoint' }, { do: 'switch', id: 'wolf-ahead', on: true }, { do: 'objective', text: 'She is before you. Turn aside' }, { do: 'hint', text: 'A log lies over the drop, to the right.' }, { do: 'talk', id: 'wood.silent' }] });
 triggers.push({ id: 'hang-back', after: 'wolf-ahead', actions: [{ do: 'switch', id: 'wolf-up', on: true }] });
 triggers.push({ id: 'again', after: 'ahead-after', zone: zone(-77, 27, -259, 9, 5, 12), actions: [{ do: 'switch', id: 'wolf-ahead', on: false }, { do: 'switch', id: 'wolf-up', on: false }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'switch', id: 'wolf-again', on: true }, { do: 'strikes', id: 'fall', on: true }, { do: 'objective', text: 'Run' }] }); cp('cp-f5', -58, 6, -58, 12, 6, 'wood.wolf');
 // He comes out on the lip, and the clearing below him is not empty. The wolf stops there: she has driven him where she wanted him.
-triggers.push({ id: 'home', zone: zone(-39, 6.6, 12, 13, 5, 15), after: 'wood.wolf', actions: [{ do: 'switch', id: 'wolf-again', on: false }, { do: 'strikes', id: 'fall', on: false }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'spawn', group: 'x' }, { do: 'objective', text: 'They stand in the only way back' }] });
+triggers.push({ id: 'home', zone: zone(-22, 2, 12, 17, 5, 30), after: 'wood.wolf', actions: [{ do: 'switch', id: 'wolf-again', on: false }, { do: 'strikes', id: 'fall', on: false }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'spawn', group: 'x' }, { do: 'objective', text: 'They stand in the only way back' }] });
 triggers.push({ id: 'one-left', cleared: 'x', after: 'home', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'spawn', group: 'xl' }] });
 triggers.push({ id: 'alone', cleared: 'xl', after: 'one-left', actions: [{ do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'She has come down' }] });
 triggers.push({ id: 'virgil', after: 'alone', delay: 5, actions: [{ do: 'cutscene', id: 'wood.virgil' }] });
 triggers.push({ id: 'road', after: 'wood.virgil', actions: [{ do: 'cutscene', id: 'wood.road' }] });
-triggers.push({ id: 'virgil-after', after: 'wood.road', actions: [{ do: 'switch', id: 'gate-mouth', on: false }, { do: 'verb', verb: 'sprint', on: false }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Follow him' }, { do: 'talk', id: 'wood.walk' }] });
-triggers.push({ id: 'mouth', zone: zone(0, 1.5, 33, 14, 5, 6), after: 'virgil-after', actions: [{ do: 'cutscene', id: 'wood.places' }] });
-triggers.push({ id: 'refuse', zone: zone(0, -3, 66, 14, 8, 8), after: 'wood.places', actions: [{ do: 'cutscene', id: 'wood.refusal' }] });
+triggers.push({ id: 'virgil-after', after: 'wood.road', actions: [{ do: 'switch', id: 'gate-mouth', on: false }, { do: 'verb', verb: 'sprint', on: false }, { do: 'heal' }, { do: 'checkpoint' }, { do: 'objective', text: 'Follow him' }] });
+// He answers whoever asks, as they walk. Nobody has to stop for it.
+const ask = (id: string, z: number, y: number, d: number, after: string, text: string) => triggers.push({ id: `ask-${id}`, zone: zone(0, y + 1.5, z, 14, 5, d), after, interact: text, actions: [{ do: 'talk', id: `wood.${id}` }] });
+ask('beast', 22, 0, 17, 'virgil-after', 'Ask him about the beast'); ask('mountain', 22, 0, 17, 'ask-beast', 'Ask him about the hill');
+triggers.push({ id: 'dusk', zone: zone(0, 1.5, 36, 14, 5, 8), after: 'virgil-after', actions: [{ do: 'talk', id: 'wood.dusk' }] });
+triggers.push({ id: 'refuse', zone: zone(0, -3, 66, 14, 8, 8), after: 'virgil-after', actions: [{ do: 'cutscene', id: 'wood.refusal' }] });
 for (const a of ['afraid', 'unworthy', 'sent']) triggers.push({ id: `answer-${a}`, after: 'wood.refusal', chose: { scene: 'wood.refusal', option: a }, actions: [{ do: 'cutscene', id: `wood.answer-${a}` }] });
 triggers.push({ id: 'errand', after: 'wood.refusal', actions: [{ do: 'cutscene', id: 'wood.errand' }] });
 // She has sent for him, and that is enough to walk on by; the rest he hears at the far side of the boughs, with the drop behind him.
-triggers.push({ id: 'errand-after', after: 'wood.errand', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Go after him, over the drop' }] });
+triggers.push({ id: 'errand-after', after: 'wood.errand', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Go after him, over the drop' }, { do: 'talk', id: 'wood.boughs' }] });
 triggers.push({ id: 'ladies', zone: zone(0, -7.5, 102.6, 14, 6, 6), after: 'errand-after', actions: [{ do: 'cutscene', id: 'wood.ladies' }] });
 triggers.push({ id: 'answer', after: 'wood.ladies', actions: [{ do: 'cutscene', id: 'wood.answer' }] });
 say('h-trust', 0, -5.4, 77, 12, 4, 'Step where he steps.');
-triggers.push({ id: 'answer-after', after: 'wood.answer', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Enter on the deep and savage way' }] });
+triggers.push({ id: 'answer-after', after: 'wood.answer', actions: [{ do: 'checkpoint' }, { do: 'objective', text: 'Enter on the deep and savage way' }, { do: 'talk', id: 'wood.enter' }] });
+ask('lady', 101, -9, 5, 'answer-after', 'Ask him who she is'); ask('places', 101, -9, 5, 'ask-lady', 'Ask him where the road goes');
 triggers.push({ id: 'exit', zone: zone(0, -7.5, 109, 12, 4, 10), after: 'wood.answer', interact: 'Go down', actions: [{ do: 'verb', verb: 'sprint', on: true }, { do: 'next', level: 'gate' }] });
 
 k.prop('wood.world', 0, 0, 0);
@@ -342,8 +350,10 @@ export default level(k, {
     { foes: 'd', only: ['arrow'] }, { foes: 'r', only: ['arrow'] }, { foes: 'dd', only: ['riposte', 'finish', 'drive'] }, { foes: 'e', only: ['dodge'] }, { foes: 'f', only: ['rise'] }, { foes: 'g', only: ['drive', 'special'] },
   ],
   // Down the flight, one after another, each once: she leaps at his back, or a tree comes down across him.
-  perils: ([['wolf', 0, 0.5, 'trunk', 1], ['wolf', 1, 0.42, 'spring', -1], ['wolf', 2, 0.45, 'spring', 1], ['wolf', 4, 0.4, 'trunk', -1], ['wolf', 5, 0.25, 'spring', 1], ['wolf-again', 7, 0.62, 'spring', -1], ['wolf-again', 8, 0.16, 'trunk', 1], ['wolf-again', 10, 0.35, 'spring', 1], ['wolf-again', 11, 0.58, 'trunk', -1], ['wolf-again', 12, 0.42, 'spring', -1]] as const).map(([chase, i, u, kind, side], n) => {
-    const { a, b } = k.runs[i], at = [0, 1, 2].map(j => a[j] + (b[j] - a[j]) * u); return { id: `peril-${n + 1}`, chase, kind, side, ask: kind === 'spring' ? 'dodge' as const : 'jump' as const, secs: 1.05, damage: 34, zone: zone(at[0], at[1] + 1.5, at[2], 13, 5, 3) }; }),
+  perils: ([['wolf', 0, 0.5, 'trunk', 1], ['wolf', 1, 0.42, 'spring', -1], ['wolf', 2, 0.45, 'spring', 1], ['wolf', 4, 0.4, 'trunk', -1], ['wolf', 5, 0.25, 'spring', 1], ['wolf-again', 7, 0.62, 'spring', -1], ['wolf-again', 8, 0.16, 'trunk', 1], ['wolf-again', 10, 0.35, 'spring', 1], ['wolf-again', 11, 0.58, 'trunk', -1], ['wolf-again', 12, 0.42, 'spring', -1]] as const).map(([chase, i, u, kind, side], n): Peril => {
+    const { a, b } = k.runs[i], at = [0, 1, 2].map(j => a[j] + (b[j] - a[j]) * u); return { id: `peril-${n + 1}`, chase, kind, side, ask: kind === 'spring' ? 'dodge' as const : 'jump' as const, secs: 1.05, damage: 34, zone: zone(at[0], at[1] + 1.5, at[2], 13, 5, 3) }; }).concat(
+    // And the last: the hill ends, five metres over the place he woke in, and her jaws close on the air behind him.
+    [{ id: 'peril-brink', chase: 'wolf-again', kind: 'brink', side: 1, ask: 'jump', yaw: -Math.PI / 2, secs: 1.05, damage: 34, zone: zone(-39.6, 6.6, 12, 2.4, 5, 18) }]),
   strikes: [
     { id: 'eye1', what: 'weight', beast: true, lead: 0.95, every: 1.6, warn: 0.95, radius: 1.8, damage: 14, zone: zone(10.5, 14.5, -201, 11, 4, 9) },
     { id: 'eye2', what: 'weight', beast: true, every: 1.1, warn: 0.95, radius: 1.8, damage: 14, zone: zone(21.6, 14.5, -196, 9.6, 4, 12) },

@@ -4,13 +4,17 @@ import { Ruin } from './ruin.ts';
 import { DANCE, LEAP, SNAG, STEPS, virgil } from '../../../story/wood.ts';
 import { AmbientLight, Color, CubeCamera, DirectionalLight, FogExp2, Group, HemisphereLight, Mesh, PlaneGeometry, SphereGeometry, Vector3, type Camera, type Object3D, type Scene, type WebGPURenderer } from 'three/webgpu';
 import type { Sim } from '../../../sim/sim.ts';
-import { TRUST, WOOD } from '../../../levels/wood.ts';
+import WOODS, { TRUST, WOOD } from '../../../levels/wood.ts';
+import { MOOD } from '../../post/grade.ts';
+import { LOW } from './lattice.ts';
+import type { Mood } from '../../../sim/types.ts';
 import { beast, type FourFooted, type Gait } from '../../assets/beasts.ts';
 import { leopard, lion, wolf } from './beast.ts';
 import { fbm, limb, Mesher, noise, type P3 } from './geo.ts';
 import { bark, flare, hill, sky, stone, U } from './mat.ts';
 import { makeFigure } from '../../characters.ts';
-import { AIRY, airNode, KEY, LIT, loadKit, mirror } from './kit.ts';
+import { AIRY, airNode, KEY, LIT, loadKit, mirror, ROUND } from './kit.ts';
+import { bounce } from './bounce.ts';
 import type { Land } from './land.ts';
 import { aimGobo } from '../../stage/gobo.ts';
 import { shineFrom } from '../../stage/key.ts';
@@ -21,7 +25,7 @@ const ease = (u: number) => { u = Math.max(0, Math.min(1, u)); return u * u * (3
 const LION_H = 1.5;
 /** The light of each region. The first whose test passes wins. */
 const wrap = (a: number) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2)), smooth = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
-interface Air { fog: number; d: number; dawn: number; sun: number; fill: number; dusk?: number; /** Mist that lies: how thick, and from what height. */ low?: number; floor?: number; /** Colour of the key light. */ key?: number; /** Cold light into the face of whoever walks towards the sun, low and without shadow: it finds upright things and leaves the ground alone. */ front?: number; /** Where it comes from, where that is not the level's own. */ from?: readonly [number, number, number] }
+interface Air { fog: number; d: number; dawn: number; sun: number; fill: number; dusk?: number; /** Mist that lies: how thick, and from what height. */ low?: number; floor?: number; /** Colour of the key light. */ key?: number; /** Cold light into the face of whoever walks towards the sun, low and without shadow: it finds upright things and leaves the ground alone. */ front?: number; /** Light thrown from thing to thing, where it has been worked out (`bounce.ts`). It takes the place of most of the even light. */ thrown?: number; /** Where it comes from, where that is not the level's own. */ from?: readonly [number, number, number] }
 /** The level's own `keyDir`. */
 const HIGH: [number, number, number] = [-0.34, 0.6, -0.72];
 const AIR: [(x: number, y: number, z: number, s: { fled: boolean; met: boolean }) => boolean, Air][] = [
@@ -35,7 +39,7 @@ const AIR: [(x: number, y: number, z: number, s: { fled: boolean; met: boolean }
   [x => x > 52, { fog: 0x22363a, d: 0.0085, dawn: 0.25, sun: 2.6, fill: 2, low: 0.04, floor: -8, key: 0xc2dcd8 }],
   [(_x, y, z) => y > 0.5 && z < -148, { fog: 0x55636c, d: 0.0055, dawn: 0.8, sun: 3.8, fill: 2, low: 0.03, floor: 4, key: 0xffe8cc }],
   /* Where he wakes and first fights the sun stands low behind whoever comes at him, and to one side: it draws steel, hood and shoulders with a warm edge, and the cold air fills the rest. */
-  [() => true, { fog: 0x33454e, d: 0.0055, dawn: 0.55, sun: 4.4, fill: 1.7, front: 2, low: 0.02, key: 0xffc890, from: [-0.6, 0.33, -0.73] }],
+  [() => true, { fog: 0x33454e, d: 0.0055, dawn: 0.55, sun: 4.4, fill: 0.25, thrown: 3, front: 2, low: 0.02, key: 0xffc890, from: LOW }],
 ];
 /** Middle of the flight's floor, where the trees come down. */
 const LANE: P3[] = WOOD.lane.slice(2, -1).map(p => [p.x, p.y, p.z]);
@@ -53,10 +57,10 @@ export class Life {
   private lawn: Lawn;
   /** The branch that stops a man walking in his sleep. */ private bar!: Mesh; private stub!: Mesh;
   private leoX = 0; private blow: object | null = null; private spring: { from: Vector3; to: Vector3; t: number; dur: number } | null = null; private gap = 99; private watch = 0; /** Her side of the way, and the spring she is in. */ private side = 1; private shy = 0; private come = 0; private bound: { from: Vector3; to: Vector3; t: number; dur: number; wait: number; high: number } | null = null; private clock = 0; private guideP = new Vector3(0, 0, 36);
-  private land: Land; private shot: OnScreen | null = null;
+  private mood: Mood = { ...WOODS.mood, fog: 0x1b303d, key: 0xf2c79a, keyDir: { x: LOW[0], y: LOW[1], z: LOW[2] }, sun: 4 }; private thrown = bounce(); private land: Land; private shot: OnScreen | null = null;
   constructor(land: Land, rand: () => number) {
     this.land = land;
-    this.dome = new Mesh(new SphereGeometry(480, 32, 20), sky); this.dome.frustumCulled = false; this.dome.renderOrder = -10; this.dome.onBeforeRender = (r, s, c: Camera) => { this.renderer = r as unknown as WebGPURenderer;  if ((c as Camera & { isPerspectiveCamera?: boolean }).isPerspectiveCamera) { this.cam.setFromMatrixPosition(c.matrixWorld); this.fwd.set(0, 0, -1).transformDirection(c.matrixWorld); this.scene = s as Scene; } };
+    this.dome = new Mesh(new SphereGeometry(480, 32, 20), sky); this.dome.frustumCulled = false; this.dome.geometry.addEventListener('dispose', () => { if (MOOD.now === this.mood) { MOOD.now = null; MOOD.moved = true; } }); this.dome.renderOrder = -10; this.dome.onBeforeRender = (r, s, c: Camera) => { this.renderer = r as unknown as WebGPURenderer;  if ((c as Camera & { isPerspectiveCamera?: boolean }).isPerspectiveCamera) { this.cam.setFromMatrixPosition(c.matrixWorld); this.fwd.set(0, 0, -1).transformDirection(c.matrixWorld); this.scene = s as Scene; } };
     this.mount = new Mesh(undefined, hill); this.mount.frustumCulled = false; void loadKit().then(k => { const g = k.shapes.get('mountain'); if (g) this.mount.geometry = g; }); this.mount.renderOrder = -9;
     this.leo.root.scale.setScalar(2.3); this.leon.root.scale.setScalar(4); this.she.root.scale.setScalar(6);
     this.leon.root.position.set(86, 27, -438.6); this.leon.root.rotation.y = Math.PI; this.guide = this.virgil.root; this.guide.visible = false;
@@ -66,7 +70,7 @@ export class Life {
     { const post = new Mesher(), m = new Mesher(), B = SNAG.at, on = (p: P3): P3 => [p[0] - B.x, p[1] - B.y, p[2] - B.z]; post.tube([[2.3, -0.2, 13.7], [2.15, 0.9, 13.75], [2.2, 1.9, 13.7], [1.95, 3.1, 13.55]], t => 0.085 - t * 0.05, 7, 0x2c251f); post.tube([[2.17, 1.45, 13.74], [1.7, 1.48, 13.82], [B.x, B.y, B.z]], t => 0.042 - t * 0.012, 6, 0x2c251f);
       m.tube([[B.x, B.y, B.z], [0.7, 1.33, 14.02], [0, 1.3, 14.0], [-0.7, 1.42, 13.9]].map(p => on(p as P3)), t => 0.03 - t * 0.018, 6, 0x2c251f); limb(m, on([0.9, 1.36, 13.98]), [-0.4, 0.8, -0.5], 0.8, 0.02, rand, 1, 0x2c251f, 4); limb(m, on([-0.1, 1.31, 14]), [-0.6, -0.5, -0.4], 0.8, 0.02, rand, 1, 0x2c251f, 4); limb(post, [2.2, 2, 13.7], [0.6, 0.9, 0.1], 0.8, 0.02, rand, 1, 0x2c251f, 4); limb(post, [2, 2.7, 13.6], [-0.8, 0.6, 0.1], 0.8, 0.02, rand, 1, 0x2c251f, 4);
       this.bar = new Mesh(m.build(), bark); this.stub = new Mesh(post.build(), bark); this.bar.castShadow = this.stub.castShadow = true; this.root.add(this.bar, this.stub); }
-    this.lawn = new Lawn(rand); this.root.add(this.lawn.root, this.grey.root, this.star, this.dome, this.mount, this.leo.root, this.leon.root, this.she.root);
+    this.lawn = new Lawn(rand); this.thrown.light.userData.ready = this.thrown.ready; this.root.add(this.thrown.light, this.lawn.root, this.grey.root, this.star, this.dome, this.mount, this.leo.root, this.leon.root, this.she.root);
     for (const f of WOOD.falls) { const o = land.falling.get(f.id)!, s = WOOD.forms.find(q => q.s.id === f.id)!.s; this.hinge(o, s.yaw, s.h.z, s.h.y, f.near, s.c.x - Math.sin(s.yaw) * s.h.z, s.c.z - Math.cos(s.yaw) * s.h.z, 1.45, false, f.id); }
     // Trees that come down across the banks overhead as the player runs beneath.
     const m = new Mesher(), pts: P3[] = []; for (let i = 0; i <= 8; i++) pts.push([noise(i, 0, 3) * 0.5, noise(i, 5, 3) * 0.3, 15 - i * 4]); m.tube(pts, t => 1.1 - t * 0.65, 10, 0x3b3128); for (let i = 0; i < 8; i++) limb(m, pts[4 + i % 5], [rand() - 0.5, rand() - 0.3, -0.5], 6, 0.3, rand, 2, 0x2c251f, 4); for (let i = 0; i < 9; i++) limb(m, [0, 0, 14.6], [rand() - 0.5, rand() - 0.5, 0.7], 3, 0.28, rand, 1, 0x3a2f26, 4);
@@ -78,9 +82,11 @@ export class Life {
     const p = new Group(), at = o.position.clone(); p.position.set(at.x + Math.sin(yaw) * half, at.y - down, at.z + Math.cos(yaw) * half); p.rotation.order = 'YXZ'; p.rotation.y = yaw; this.root.add(p); o.position.set(0, down, -half); o.rotation.set(0, 0, 0); p.add(o); this.topples.push({ o, pivot: p, near, x, z, t: dur, dur, from: 1.35, decor, id, gone: 0, y: at.y - down });
   }
   tick(time: number, dt: number, sim: Sim, scene: OnScreen | null) {
+    if (scene?.eye && scene.look) { this.cam.copy(scene.eye as Vector3); this.fwd.set(scene.look.x - scene.eye.x, scene.look.y - scene.eye.y, scene.look.z - scene.eye.z).normalize(); } // else the first picture after a cut is dressed for the one before it
     this.lawn.tick(time, dt, scene, this.cam);
     this.reflect(); this.shot = scene; const P = !sim.cutscene ? sim.player.p : null, f = P ?? this.cam, jump = this.first || Math.hypot(f.x - this.last.x, f.z - this.last.z) > 12; this.first = false; this.last.set(f.x, f.y, f.z);
     const seen = (s: string) => !!sim.seenScenes.has(`wood.${s}`), on = (s: string) => sim.cutscene === `wood.${s}`, fled = seen('wolf') || on('virgil') || on('road'), met = seen('virgil') || on('places') || on('refusal') || on('errand') || on('ladies') || !!sim.cutscene?.startsWith('wood.answer');
+    if (fled) this.land.been = true; // also for whoever takes the game up again on the way home
     this.dome.position.copy(this.cam); const near = Math.max(0, Math.min(1, -f.z / 570)), big = 0.95 + near * 0.45; this.mount.scale.set(big * 0.9, big * 0.62, big * 0.9); this.mount.position.set(this.cam.x + 14, this.cam.y - 42 * big, this.cam.z - 470); this.mount.visible = !met;
     // One star, seen only from above the wood, and again when Virgil says who sent him (2.55).
     const dusk = on('answer') || on('answer-sent') || on('refusal') || (on('errand') || on('ladies')) && this.cam.y > -100; this.star.visible = dusk || !fled && f.x > 50 && f.z < -195 && f.z > -345; this.star.position.set(dusk ? 0 : 99.5, dusk ? 46 : 100, dusk ? 140 : -328); this.star.lookAt(this.cam); this.star.scale.setScalar((dusk ? 0.45 : 0.8) * (1 + 0.07 * Math.sin(time * 1.9)));
@@ -88,7 +94,7 @@ export class Life {
     this.close(sim, jump ? 99 : dt); this.glade(sim, dt); this.air(f, { fled, met, foes: sim.enemies.filter(e => Math.hypot(e.p.x - f.x, e.p.z - f.z) < 40).length }, jump ? 99 : dt); this.beasts(time, dt, f, { fled, met, on, seen }, sim); this.fall(f, dt, fled, jump, sim); this.ruin.update(jump ? 99 : dt, sim, sim.chases.find(q => q.on), this.she.root.position, this.gap < 40); this.lead(time, dt, f, met, seen('answer') ? 111.5 : seen('errand') ? 102.2 : seen('places') ? 70 : 35.5, sim, jump);
   }
   /** What still water mirrors: one picture of the wood from where Dante wakes, taken as soon as the trees stand. */
-  private reflect() { if (this.shown || !this.renderer || !this.scene || this.land.beds.empty) return; this.shown = true; this.cube.position.set(0, 1.1, 2); this.land.beds.update(0, 2, 0, -1, 130); this.cube.update(this.renderer as never, this.scene); /* Skin, steel and wool stand in the same light as the trees. */ this.scene.environment = mirror.texture; this.scene.environmentIntensity = 2.6; }
+  private reflect() { if (this.shown || !this.renderer || !this.scene || this.land.beds.empty) return; this.shown = true; this.cube.position.set(0, 1.1, 2); this.land.beds.update(0, 2, 0, -1, 130); this.cube.update(this.renderer as never, this.scene); /* Skin, steel and wool stand in the same light as the trees. */ this.scene.environment = mirror.texture; }
   /** Thorns that shut a way draw down into the ground when it opens. */
   private close(sim: Sim, dt: number) { for (const [id, o] of this.land.gates) { const open = sim.hidden.has(id); if (dt > 9) o.scale.y = open ? 0 : 1; else o.scale.y = open ? Math.max(0, o.scale.y - dt / (id.startsWith('wall') ? 0.45 : 2.6)) : 1; o.visible = o.scale.y > 0.01 && Math.hypot(o.position.x - this.cam.x, o.position.z - this.cam.z) < 130; if (o.scale.y < 0.01) o.scale.y = 0.001; } }
   /** Boughs where the sim has them; each crown's dead bough falls once, and its light stays. */
@@ -104,9 +110,12 @@ export class Life {
     const base = AIR.find(q => q[0](f.x, f.y, f.z, s))![1], k = 0.9, fear = Math.max(0, Math.min(1, (17 - this.gap) / 13)), a = fear ? { ...base, d: base.d + fear * 0.02, sun: base.sun * (1 - fear * 0.6), fill: base.fill * (1 - fear * 0.45) } : base; /* the light goes as she gains */ U.dawn.value = damp(U.dawn.value, a.dawn, k, dt); U.dusk.value = damp(U.dusk.value, a.dusk ?? 0, k, dt); this.land.cull(this.cam.x, this.cam.z, Math.min(170, (f.x > 20 && f.z < -175 && f.z > -440 ? 1.1 : 1.62) / a.d)); this.land.beds.update(this.cam.x, this.cam.z, this.fwd.x, this.fwd.z, 130, (f.x > 52 && f.z > -312 || f.y > 5 && f.z > -92 && f.z < -55 ? 0.62 : 0.84) * (1 - Math.min(4, s.foes) * 0.09)); /* a fight brings its own bodies to draw */
     if (!this.scene) { let top: Object3D = this.root; while (top.parent) top = top.parent; if ((top as Scene).isScene) this.scene = top as Scene; } // before the first picture, so that none is ever drawn in another place's air
     if (!this.scene) return; if (!this.scene.fogNode) this.scene.fogNode = airNode() as never;
+    // The picture's own parts (light standing in the air, the shade where things touch, the grade) must know which sun this is.
+    { const own = !!a.from; AIRY.sun.value.copy(this.from).normalize(); AIRY.seen.value = damp(AIRY.seen.value, own ? 1 : 0, k, dt); if (own !== (MOOD.now === this.mood)) { MOOD.now = own ? this.mood : null; MOOD.moved = true; } }
     const e = 1 - Math.exp(-dt * k), c = this.col.setHex(a.fog); AIRY.cold.value.lerp(this.look.set(c.r, c.g, c.b), e); AIRY.warm.value.lerp(this.look.set(0.95, 0.56, 0.27), e); AIRY.thin.value = damp(AIRY.thin.value, a.d, k, dt); AIRY.low.value = damp(AIRY.low.value, a.low ?? 0.02, k, dt); AIRY.floor.value = damp(AIRY.floor.value, a.floor ?? 0, k, dt); AIRY.dawn.value = U.dawn.value;
     const g = this.scene.fog as FogExp2 | null; if (g) { g.color.lerp(this.col.setHex(a.fog), 1 - Math.exp(-dt * k)); g.density = damp(g.density, a.d, k, dt); }
     if (!this.sun) for (const o of this.scene.children) if (o.userData.common) o.visible = false; // the walls and vault of the pit: the wood stands under the open sky
+    { const t = a.thrown ?? 0, l = this.thrown.light; l.intensity = damp(l.intensity, t, k, dt); this.scene.environmentIntensity = damp(this.scene.environmentIntensity, t ? 1 : 2.6, k, dt); ROUND.value = damp(ROUND.value, t ? 0.35 : 2.4, k, dt); }
     if (!this.sun) this.scene.traverse(o => { if (o instanceof DirectionalLight) { if (!this.sun) this.sun = o; else this.front ??= o; } if (o instanceof HemisphereLight) this.fill ??= o; }); if (this.sun) { this.sun.intensity = damp(this.sun.intensity, a.sun * 2.5, k, dt); this.sun.color.lerp(this.col.setHex(a.key ?? 0xcfdde8), e); this.from.lerp(this.look.fromArray(a.from ?? HIGH), e).normalize(); shineFrom(this.sun, this.from, f); aimGobo(this.from, 0.35); if (this.front) { const q = this.front, sunward = Math.atan2(this.from.x, this.from.z);
       /* Where the lens looks at the sun, the cold light falls into their faces. Where it turns away there is no low sun to draw an edge, so the cold light goes round behind them, to the side the sun is not on, and draws it instead. */
       const eye = Math.atan2(this.fwd.x, this.fwd.z), off = wrap(sunward - eye), turned = a.front ? smooth(Math.abs(off) / 1.5) : 0, aim = a.front ? eye - Math.sign(off || 1) * (Math.PI - 2.5 * turned) : sunward + Math.PI;
@@ -159,6 +168,7 @@ export class Life {
     if (s.met) { r.position.set(-44, 13, 23.2); r.rotation.y = -1.37; r.visible = !s.seen('refusal'); W.update('stand', dt, t, 0, -0.3); return; }
     // Cut off, she stands across the gap; then she is ahead, coming on by degrees (1.59).
     const c = sim.chases.find(q => q.on);
+    if (this.brink(t, dt, sim)) return;
     // She stands on the lip and looks on while the dead of the wood do her work; and when the last is down she comes herself.
     if (!c && sim.fired.has('home')) { this.come = sim.fired.has('alone') ? this.come + dt : 0; const w = Math.min(1, this.come / 5), x = -36 + 9 * w, y = 5 * (1 - ease((w - 0.35) / 0.3)); r.scale.setScalar(4); r.position.set(x, y, 12.5 + w); r.rotation.y = Math.atan2(-(f.x - x), -(f.z - 12.5 - w)); W.update(w > 0 && w < 1 ? w > 0.35 && w < 0.65 ? 'crouch' : 'prowl' : 'stand', dt, t, w > 0 ? 0.5 : 0, -0.2); return; }
     if (!c && sim.fired.has('wolf')) { r.scale.setScalar(4.6); r.position.set(-62, 29.1, -318); r.rotation.y = Math.atan2(-(f.x + 62), -(f.z + 318)); W.update('crouch', dt, t, 0); return; }
@@ -185,12 +195,23 @@ export class Life {
   }
   /** Her part in what comes at him: she drops back, gathers, and goes over his head, or is at his heels as the tree comes down. */
   private perilous(t: number, dt: number, sim: Sim): boolean {
-    const n = sim.perils.now, r = this.she.root; r.rotation.order = 'YXZ'; r.rotation.x = 0; if (!n) { this.after = null; return false; } const at = r.position, P = sim.player.p, fx = -Math.sin(n.yaw), fz = -Math.cos(n.yaw), rx = -fz * n.peril.side, rz = fx * n.peril.side, secs = n.peril.secs, go = secs - 0.44, floor = (x: number, y: number, z: number) => sim.world.ground(x, z, y + 3, 0.3)?.y ?? y;
+    const n = sim.perils.now, r = this.she.root; r.rotation.order = 'YXZ'; r.rotation.x = 0; if (!n || n.peril.kind === 'brink') { this.after = null; return false; } const at = r.position, P = sim.player.p, fx = -Math.sin(n.yaw), fz = -Math.cos(n.yaw), rx = -fz * n.peril.side, rz = fx * n.peril.side, secs = n.peril.secs, go = secs - 0.44, floor = (x: number, y: number, z: number) => sim.world.ground(x, z, y + 3, 0.3)?.y ?? y;
     if (this.after !== n) { this.after = n; this.off.copy(at).sub(P as Vector3); this.bound = null; ASKS.noises.push({ name: 'g_snarl', p: { x: at.x, y: at.y + 3, z: at.z }, db: 5 }); } r.rotation.y = n.yaw;
     if (n.peril.kind === 'trunk' || n.t < go) { const k = ease(Math.min(1, n.t / Math.min(go, 0.6))), b = n.peril.kind === 'trunk' ? 5.8 : 11.5, x = P.x + this.off.x * (1 - k) + (-fx * b + rx * 1.6) * k, z = P.z + this.off.z * (1 - k) + (-fz * b + rz * 1.6) * k; at.set(x, damp(at.y, floor(x, P.y, z), 14, dt), z); this.she.update(n.t < go - 0.1 || n.peril.kind === 'trunk' ? 'run' : 'crouch', dt, t, 1.9, n.peril.kind === 'trunk' ? 0.2 : -0.1); this.leapt.copy(at); return n.t < secs + 0.35 || n.peril.kind !== 'trunk'; }
     // Over him: she leaves the ground behind his back and meets it well in front.
     const u = Math.min(1, (n.t - go) / 0.86), ex = n.p.x + fx * 8.5 - rx * 1.2, ez = n.p.z + fz * 8.5 - rz * 1.2, ey = floor(ex, n.p.y, ez), A = this.leapt; at.set(A.x + (ex - A.x) * u, A.y + (ey - A.y) * u + Math.sin(u * Math.PI) * 0.8, A.z + (ez - A.z) * u); r.rotation.y = Math.atan2(-(ex - A.x), -(ez - A.z)); r.rotation.x = -0.72 * Math.sin(Math.min(1, u * 1.25) * Math.PI) ** 0.7; /* She comes at him head first, not standing up in the air. */ this.she.update('spring', dt, t, u);
     if (u >= 1 && !this.landed) { this.landed = true; const p = { x: ex, y: ey, z: ez }; ASKS.bursts.push({ p, what: 'dust', size: 3.4, n: 12, wide: 2.6 }); ASKS.jolts.push({ k: 0.9, p }); ASKS.noises.push({ name: 'g_slam', p, db: 5 }, { name: 'g_roar', p, db: 5, rate: 1.1 }); } if (u < 1) this.landed = false; return true;
+  }
+  /** The end of the flight: she throws herself after him to the very lip, it breaks under her paws, and she stands over him and roars. There she stays (see `home`). */
+  private brow: { from: Vector3; to: Vector3; yaw: number; t: number; go: number; hit: boolean } | null = null;
+  private brink(t: number, dt: number, sim: Sim): boolean {
+    const n = sim.perils.now, r = this.she.root, at = r.position, P = sim.player.p; r.rotation.order = 'YXZ'; if (P.x < -60 || P.z < -30 || sim.cutscene) { this.brow = null; return false; }
+    if (n?.peril.kind === 'brink' && !this.brow) { const fx = -Math.sin(n.yaw), fz = -Math.cos(n.yaw), L = sim.perils.lip(n), sx = -fz * n.peril.side * -1.8, sz = fx * n.peril.side * -1.8; this.brow = { from: new Vector3(L.x - fx * 18 + sx, L.y, L.z - fz * 18 + sz), to: new Vector3(L.x - fx * 3.6 + sx, L.y, L.z - fz * 3.6 + sz), yaw: n.yaw, t: 0, go: n.peril.secs + 0.2, hit: false }; }
+    const B = this.brow; if (!B) return false; if (dt < 1) B.t += dt; if (B.t > B.go + 4.2) { this.brow = null; return false; } r.visible = true; r.scale.setScalar(5.6 - 1.6 * ease((B.t - B.go - 2.6) / 1.4)); r.rotation.set(0, B.yaw, 0); if (this.front) { this.front.intensity = Math.max(this.front.intensity, 2.6 * (1 - ease((B.t - B.go - 2.4) / 1.5))); this.front.position.set(-Math.sin(B.yaw) - Math.cos(B.yaw) * 0.7, 0.6, -Math.cos(B.yaw) + Math.sin(B.yaw) * 0.7); } // the last light of the clearing on both of them
+    if (B.t < B.go) { const u = B.t / B.go; at.lerpVectors(B.from, B.to, u * 0.42); this.she.update('run', dt, t, 1.9, 0); return true; }
+    const u = Math.min(1, (B.t - B.go) / 0.42); at.lerpVectors(B.from, B.to, 0.42 + 0.58 * u); at.y += Math.sin(u * Math.PI) * 0.9; if (u < 1) { r.rotation.x = -0.6 * Math.sin(u * Math.PI) ** 0.7; this.she.update('spring', dt, t, u); return true; }
+    if (!B.hit) { B.hit = true; const p = { x: B.to.x, y: B.to.y, z: B.to.z }; ASKS.bursts.push({ p, what: 'dust', size: 3.8, n: 16, wide: 3.4 }); ASKS.jolts.push({ k: 1, p }); ASKS.noises.push({ name: 'collapse', p, db: 6 }, { name: 'g_roar', p, db: 9, rate: 0.9 }); this.ruin.brow(p, B.yaw); }
+    const w = B.t - B.go - 0.42; this.she.update(w < 0.3 ? 'crouch' : w < 2.8 ? 'roar' : 'stand', dt, t, 0, 0); return true;
   }
   private after: object | null = null; private off = new Vector3(); private leapt = new Vector3(); private landed = false;
   private harry(t: number, dt: number, sim: Sim, c: Sim['chases'][number]) {

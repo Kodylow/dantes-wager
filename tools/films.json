@@ -1,7 +1,8 @@
 [
-  {"name": "she-wolf-1", "level": "wood", "args": "--from 305.6 --secs 58 --fps 60 --w 1600"},
-  {"name": "she-wolf-2", "level": "wood", "args": "--from 348.5 --secs 66 --fps 60 --w 1600"}
-,
-  {"name": "minos", "level": "arena-minos", "args": "--from 1 --secs 215 --w 1280"},
-  {"name": "charon", "level": "arena-charon", "args": "--from 1 --secs 126 --w 1280"}
+  { "name": "minotaur", "level": "arena-asterion", "args": "--from 1 --secs 185 --w 1280 --fps 30 --seed 7" },
+  { "name": "lucifer", "level": "arena-emperor", "args": "--from 1 --secs 230 --w 1280 --fps 30 --seed 1" },
+  { "name": "bank-of-blood", "level": "violence", "args": "--from 104 --secs 100 --w 1280 --fps 30 --seed 1" },
+  { "name": "slaughter", "level": "slaughter", "args": "--from 1 --secs 70 --w 1280 --fps 30 --seed 2" },
+  { "name": "minos", "level": "arena-minos", "args": "--from 1 --secs 215 --w 1280 --fps 30 --seed 1" },
+  { "name": "charon", "level": "arena-charon", "args": "--from 1 --secs 126 --w 1280 --fps 30 --seed 1" }
 ]
