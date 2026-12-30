@@ -50,7 +50,7 @@ def ease(P, up=2):
     """Thirty pictures a second to sixty, along a smooth way."""
     from scipy.interpolate import CubicSpline as C
     n = len(P); return C(np.arange(n), P, axis=0)(np.linspace(0, n - 1, (n - 1) * up + 1))
-def fit(P, steps=700, dev=None, blade=None, smooth=1., edge=1.5, verbose=True):
+def fit(P, steps=700, dev=None, blade=None, smooth=1., edge=1.5, verbose=True, also=None, first=None):
     """P: (pictures at 60 a second, 77, 3). blade: optional (which pictures weigh how much, direction) the steel should point."""
     dev = dev or ('cuda' if torch.cuda.is_available() else 'cpu'); C = Chain(); n = len(P); W = [(a, T(b).to(dev), T(c).to(dev), w) for a, b, c, w in wants(P)]
     g = lambda x: P[:, AT[x]]; H = frame(g('LeftLeg') - g('RightLeg'), g('Spine2') - g('Hips')); from scipy.spatial.transform import Rotation as Q
@@ -73,6 +73,7 @@ def fit(P, steps=700, dev=None, blade=None, smooth=1., edge=1.5, verbose=True):
         for (nm, a), i in [(k, v) for k, v in C.at.items() if k != 'tilt']:
             if bare(nm) in ('Spine1', 'Spine2', 'Chest', 'Neck1', 'Head', 'Shoulder', 'Foot', 'ToeBase', 'Hand', 'Leg'): X['h'][:, i] = torch.atanh(((0 - mid[i]) / half[i]).clamp(-.95, .95))
         X['h'][:, C.at['tilt']] = torch.atanh((0 - mid[-1]) / half[-1])
+    if first is not None: first(C, X['h'], pose, mid, half)
     opt = torch.optim.Adam(X.values(), lr=.03); sch = torch.optim.lr_scheduler.OneCycleLR(opt, .06, total_steps=steps, pct_start=.2); dd = lambda v: v[2:] - 2 * v[1:-1] + v[:-2]
     for it in range(steps):
         r, t, h, b = pose(); PP, RR = C(r, t, h, b); L = 0
@@ -82,6 +83,7 @@ def fit(P, steps=700, dev=None, blade=None, smooth=1., edge=1.5, verbose=True):
         if it > steps * .3:      # a sword cuts with its edge: the faster the point goes, the less of its way may be across the flat
             h0, d, e = C.blade(PP, RR, h); tip = h0 + d * .8; v = tip[2:] - tip[:-2]; v = v - (v * d[1:-1]).sum(-1, keepdim=True) * d[1:-1]; f = torch.cross(d, e, dim=-1)[1:-1]; g2 = v.norm(dim=-1).detach(); L = L + edge * ((g2 / g2.max()) ** 2 * ((v * f).sum(-1) / (g2 + 1e-3)) ** 2).sum() / (g2 / g2.max()).pow(2).sum()
         if blade is not None: _, d, _ = C.blade(PP, RR, h); L = L + 2.5 * (blade[0].to(dev) * (1 - (d * blade[1].to(dev)).sum(-1))).mean()
+        if also is not None: L = L + also(C, PP, RR, h, it / steps)
         opt.zero_grad(); L.backward(); opt.step(); sch.step()
     with torch.no_grad():
         r, t, h, b = pose(); PP, RR = C(r, t, h, b); miss = {nm: float((PP[nm] + by(RR[nm], pt) - c).norm(dim=-1).mean()) for nm, pt, c, w in W if not pt.any()}

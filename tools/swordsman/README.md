@@ -15,3 +15,5 @@ No recording of a swordsman was bought or copied. Video models know how a man cu
 
 `show.py` draws the bare figure; `give.py` turns a performance into a take for `tools/assets/clips.py`.
 For another weapon change `SWORD`, `GRIP` and `TILT` in `figure.py`, and the length `steel.py` looks for.
+
+The spear of Achilles is made the same way by `spear.py`: the films show where both fists are, and the shaft is laid through them (`also` and `first` of `fit.py`). `python3 spear.py <takes> <fits> [names]`, then `python3 spear.py bake <fits> raw.glb` and `tools/assets/pack.sh`. `tools/blender/spear_sheet.py` draws a take on Dante; `node tools/swings.mjs pierce1,pelian --arm spear` films the blow in the game and `node tools/cuts.mjs pierce1` says whether it goes through the man.

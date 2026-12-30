@@ -86,7 +86,20 @@ def apart(me, pts, w, names, J):
     for s, k in (('Left', 1), ('Right', -1)):
         for x in ('Leg', 'Shin', 'Foot', 'ToeBase'): out[:, names.index(s + x)] *= np.clip(pts[:, 0] * k / .05 + .5, 0, 1)
     s = out.sum(1); bad = s < .3; out /= np.maximum(s, 1e-9)[:, None]; _, j = cKDTree(pts[~bad]).query(pts[bad]); out[bad] = out[~bad][j]; return out / np.maximum(out.sum(1, keepdims=True), 1e-9)
-def finish(b, J, out, who, skin, hull=0, fists=False, shell=None, mend=None):
+def parted(ob, w, kind, most, least):
+    """`kind` says of every point whether it is cloth, arm or foot. Cuts the faces between two kinds that go different ways (an arm and the sleeve round it, a foot and its hem), then every scrap of fewer than `least` faces that this leaves hanging in the air."""
+    bm = bmesh.new(); bm.from_mesh(ob.data); bm.verts.ensure_lookup_table(); far = lambda f: max(np.abs(w[a.index] - w[b.index]).sum() / 2 for a, b in (e.verts for e in f.edges)); cut = {f for f in bm.faces if len({kind[v.index] for v in f.verts}) > 1 and far(f) > most}; seen = set(cut); scraps = []
+    for f in bm.faces:
+        if f in seen: continue
+        island, todo = [], [f]; seen.add(f)
+        while todo:
+            g = todo.pop(); island.append(g)
+            for v in g.verts:
+                for h in v.link_faces:
+                    if h not in seen: seen.add(h); todo.append(h)
+        if len(island) < least: scraps += island
+    bmesh.ops.delete(bm, geom=list(cut) + scraps, context='FACES_ONLY'); bm.to_mesh(ob.data); bm.free(); print('parted', len(cut), 'faces, scraps', len(scraps))
+def finish(b, J, out, who, skin, hull=0, fists=False, shell=None, mend=None, part=None):
     """hull: weights come from a sealed shell of this coarseness, for sculptures made of many loose pieces. fists: the hand stays as it was modelled."""
     rig = armature(J); body = next(q for q in b.parts if q['tag'] == skin)['ob']; low = (shell or body).copy(); low.data = (shell or body).data.copy(); low.modifiers.clear(); bpy.context.scene.collection.objects.link(low)
     if hull and not (shell and shell.name == 'core'): d = low.modifiers.new('d', 'DECIMATE'); d.ratio = min(1, 2600 / len(low.data.polygons)); m = low.modifiers.new('r', 'REMESH'); m.mode = 'VOXEL'; m.voxel_size = hull; settle(low); low.vertex_groups.clear()
@@ -122,6 +135,7 @@ def finish(b, J, out, who, skin, hull=0, fists=False, shell=None, mend=None):
             for c in range(cols):
                 for r in range(rowsn): w[:, names.index(f'Cape{c}_{r}')] = np.clip(1 - np.abs(u - c), 0, 1) * np.clip(1 - np.abs(np.clip(v, 0, rowsn - 1) - r), 0, 1)
             pin = np.clip(1 - (i // nu) / 7, 0, 1); w *= (1 - pin)[:, None]; w[:, names.index('Chest')] += pin
+        if part and q['tag'] == skin: parted(q['ob'], w, mend.kind, *part)
         W.append(w)
     if not extra: names = list(NAMES); W = [w[:, :len(names)] for w in W]
     write(out, b, J, W, names, parent, extra, {'who': who})
