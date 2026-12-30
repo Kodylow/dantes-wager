@@ -70,7 +70,7 @@ export class Head {
     // The relief in the sculpture's own picture, laid on the surface as it now stands.
     const flat = transformNormalToView(vN.normalize()).toVar(), nm = normalMap(texture(G.normal, uv())); m.normalNode = flat.add(nm.sub((TSL.normalViewGeometry as N) ?? flat).mul(1)).normalize();
     const staged = (uniform(0) as N).onRenderUpdate(() => STAGED.k) as N; m.maskNode = smoothstep(2.2, 5.5, (TSL.positionView as N).z.negate()).greaterThan((TSL.interleavedGradientNoise as N)((TSL.screenCoordinate as N).xy).mul(0.98).add(0.01)).or(staged.greaterThan(0.5));
-    this.mesh = new Mesh(G.geometry, m); this.mesh.name = 'nimrod-head'; this.mesh.frustumCulled = false; this.mesh.castShadow = this.mesh.receiveShadow = true;
+    this.mesh = new Mesh(G.geometry, m); this.mesh.name = 'nimrod-head'; this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; /* his shade (body-skin.ts) throws the shadow of this too */
   }
   /** `open`: 0 shut to 1 crying out, as he was grown. */
   update(open: number, x: number, z: number) { this.state.set(HEAD.shut * (1 - Math.min(1.1, Math.max(0, open))), x, z, 0); }

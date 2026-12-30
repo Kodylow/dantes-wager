@@ -53,6 +53,11 @@ function staged(g: Nimrod, d: V3, r: Rig): Mark | null {
     // From the ground, at his back, and up and up. It gives ground as the king takes it.
     const t = g.pt, u = S(t / 4.4), o = flat(d.x, Math.max(6, d.z)), q = lerp(5, 9.5, u); return mark(d, v(d.x + o.x * q + o.z * 1.9, d.y + lerp(1.3, 0.8, u), d.z + o.z * q - o.x * 1.9), v(lerp(d.x * 0.5, 0, u), lerp(5, 17.5, u), 8), lerp(54, 74, S((t - 0.4) / 4)), 0.5);
   }
+  if (g.phase === 'horn') {
+    // Face to face on the crown. Dante has a stone between him and the king, so the lens stands to the open side of it, over his shoulder: the man, the stone, and the great face past them both.
+    const c = g.crown(), o = flat(c.x, c.z), t = { x: o.z, z: -o.x }, k = (d.x - c.x) * t.x + (d.z - c.z) * t.z, s = -clamp(k / 1.6, -1, 1) || 1, st = g.hornState, hit = st === 'slap' ? S(g.hornT / 0.4) : st === 'rest' ? 1 - S(g.hornT / 0.8) : 0, blow = st === 'blow' ? S(g.hornT / 0.3) : 0, e = v(d.x + o.x * (5.6 + 1.6 * hit) + t.x * s * 3.4, d.y + 2.5 + 3.6 * hit - 0.5 * blow, d.z + o.z * (5.6 + 1.6 * hit) + t.z * s * 3.4), r = Math.hypot(e.x, e.z), far = N.tower.r + 7.5; if (r > far) { e.x *= far / r; e.z *= far / r; }
+    return mark(d, e, mix(breast, v(face.x, face.y + 1, face.z), 0.3 + 0.08 * blow), 68 + 6 * hit + 6 * blow, 0.5);
+  }
   if (g.phase === 'babel') {
     if (a?.mark === 'wall' && stepOf(d) > a.tugs - 6) {
       // Three walls, three pictures, and in each the fist, the man at it, and what is coming up behind him. The fist fills the road from the wall to the drop, so the lens is on the lower side of it.
@@ -127,7 +132,7 @@ function ride(g: Nimrod, d: V3, face: V3, rig: Rig): Mark {
   if (R.id === 'pendent') {
     // At his back, above him and out over the drop: the road going over under him, the giant beyond it, and between them all that comes loose.
     const a = Math.atan2(d.x, d.z), t = { x: Math.cos(a), z: -Math.sin(a) }, o = { x: Math.sin(a), z: Math.cos(a) };
-    if (R.step < 2 || !R.go) { roll(-0.2 * S((g.topple - 0.5) / 2)); const k = S(R.age / 1.4), up = S((R.age - 0.9) / 0.6), q = lerp(4, 4.8, k); return mark(d, v(d.x + t.x * q + o.x * 1.6, d.y + lerp(5.6, 2.9, up), d.z + t.z * q + o.z * 1.6), mix(v(d.x - t.x * 3, d.y + 0.8, d.z - t.z * 3), face, lerp(0.12, 0.2, k)), lerp(64, 72, k), 0.36); }
+    if (R.step < 2 || !R.go) { roll(-0.2 * S((g.topple - 0.5) / 2)); const k = S(R.age / 1.4), up = S((R.age - 0.9) / 0.6), q = lerp(4, 4.8, k); const w = lerp(1.6, 4.4, S((R.age - 1.3) / 0.9)); /* the wall comes over with them, so the lens goes out from under it */ return mark(d, v(d.x + t.x * q + o.x * w, d.y + lerp(5.6, 2.9, up), d.z + t.z * q + o.z * w), mix(v(d.x - t.x * 3, d.y + 0.8, d.z - t.z * 3), face, lerp(0.12, 0.2, k)), lerp(64, 72, k), 0.36); }
     // And off it with him, out behind his heels, till the breast fills the picture.
     roll(0); const n = flat(R.from.x - face.x, R.from.z - face.z), k = S(u); return mark(d, v(d.x + n.x * lerp(4.8, 6.4, k) + n.z * 3 * k, d.y + lerp(2.4, 0.2, k), d.z + n.z * lerp(4.8, 6.4, k) - n.x * 3 * k), mix(breast, face, lerp(0.24, 0.12, k)), lerp(72, 58, k), 0.36);
   }
