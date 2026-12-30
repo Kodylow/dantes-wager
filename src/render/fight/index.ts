@@ -81,6 +81,7 @@ export class Fight {
     switch (e.t) {
       case 'kneel': { const o = this.foe(e.target), s = o ? this.size(o) : 1; this.spray.skirt(this.low(p), UP, 10, 1.8, 0.5, 0.9, 0.34, p.y, 0.3); this.spray.ink({ x: p.x, y: p.y + 0.9 * s, z: p.z }, { x: 0, y: -1, z: 0 }, 6, 1.4, 0.8, 0.6, p.y, 0.7, 0.25 * s, 0.22); break; }
       case 'splash': if (this.isEarth) this.turf.drift(p); break;
+      case 'hailed': { const g = this.low(p); this.wave(g, e.r * 1.5); this.crack(g, e.r * 0.8, 13); this.shock.hit({ x: p.x, y: p.y + 0.8, z: p.z }, 0.35 + e.r * 0.07, 0.26); this.spray.skirt(g, UP, 34, 5 + e.r * 1.2, 0.8, 1.3, 0.55, p.y, 0.5); this.spray.chips(g, UP, 30, 6 + e.r * 0.6, 1, p.y, 0.12); break; }
       case 'wrath': this.wave(this.low(p), 6.5); this.shock.hit({ x: p.x, y: p.y + 1.1, z: p.z }, 0.7, 0.26); this.flash({ x: p.x, y: p.y + 1.3, z: p.z }, HOT, 45, 0.3); break;
       case 'spare': { const o = this.foe(e.target); this.gone.push({ p: { ...p }, t: 0, s: o ? this.size(o) : 1, owed: 0 }); if (this.gone.length > 3) this.gone.shift(); break; }
       case 'cast': { const el = e.element === 'arrow' || e.element === 'foe' ? 'wind' : e.element, at = this.hold.cast(S, el, e.size, e.how, this.armed ? this.mine : null, P.p.y), c = HUE[el], m = Math.max(...c); if (el === 'fire' || el === 'light' || el === 'ice') this.flash(at, [c[0] / m, c[1] / m, c[2] / m], (e.how === 'burst' ? 40 : 20) + 6 * e.size, 0.16); break; }
@@ -141,6 +142,15 @@ export class Fight {
       case 'finish': this.spray.puff(this.low(P.p), this.look(), 5, 2, 0.6, 0.4, 0.6, 0.3, P.p.y); break;
       case 'hurt': this.hurt(p, e.by, e.way, e.stop ?? 4); break;
       case 'evade': { const v = P.vel, l = Math.hypot(v.x, v.z) || 1, d = { x: -v.x / l, y: 0.1, z: -v.z / l }; for (const y of [0.5, 1, 1.5]) this.spray.slash({ x: p.x, y: p.y + y, z: p.z }, d, 1.7, 0.02, 0.2, COLD, 0.7); this.spray.puff(this.low(p), d, 8, 3, 0.5, 0.45, 0.6, 0.35, p.y); break; }
+      case 'heavy': { for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; this.spray.slash({ x: p.x + Math.sin(a) * 0.45, y: p.y + 2.1, z: p.z + Math.cos(a) * 0.45 }, { x: 0, y: -1, z: 0 }, 1.8, 0.014, 0.22, PALE, 0.35); } break; }
+      case 'sunder': case 'upburst': { // The ice gives: once under his heels, and once over his head, with what he drags up after him.
+        const up = e.t === 'upburst', S = this.spray, R = S.debris.rand, g = this.low(p), I: RGB = [0.62, 0.78, 0.9]; this.crack(g, up ? 5 : 3, 16); this.wave(g, up ? 6 : 3.4); this.shock.hit({ x: p.x, y: p.y + 0.5, z: p.z }, up ? 0.7 : 0.4, 0.25); this.flash({ x: p.x, y: p.y + 0.6, z: p.z }, COLD, up ? 60 : 24, 0.4); S.chips(g, UP, up ? 90 : 36, up ? 10 : 5, up ? 0.7 : 1.1, p.y, up ? 0.17 : 0.1, I); S.skirt(g, UP, up ? 40 : 18, up ? 6 : 3.4, 0.8, 1.2, 0.5, p.y, 0.5);
+        for (let i = 0; i < (up ? 120 : 40); i++) { const a = R() * 6.283, v = R() * (up ? 3.2 : 4), h = up ? 5 + R() * 9 : 1 + R() * 3; S.mote(i % 3 ? 'water' : 'ice', p.x + Math.cos(a) * 0.4, p.y + 0.1, p.z + Math.sin(a) * 0.4, Math.cos(a) * v, h, Math.sin(a) * v, 0.8, 1.6 + R() * 1.6, p.y); } break;
+      }
+      case 'ablaze': { // It closes behind him like a door, and what he drags out of it goes the way he goes.
+        const S = this.spray, R = S.debris.rand, v = P.vel, l = Math.hypot(v.x, v.z) || 1, f = { x: v.x / l, z: v.z / l }, at = { x: p.x, y: p.y + 1.1, z: p.z }; this.flash(at, HOT, 90, 0.5); S.flare(at, 1.7, 0.2, EMBER, 1.2); this.shock.hit(at, 0.4, 0.2);
+        for (let i = 0; i < 80; i++) { const w = (R() - 0.5) * 7, u = 2 + R() * 9; S.mote('fire', p.x, p.y + 0.2 + R() * 1.7, p.z, f.x * u - f.z * w, (R() - 0.2) * 3.4, f.z * u + f.x * w, 0.6, i % 3 ? 2.6 : 1.5, p.y - 2); } S.coals(at, 26, 0.7, 1.2, 1.1, EMBER, 1.5); break;
+      }
       case 'dash': { const v = P.vel, l = Math.hypot(v.x, v.z) || 1, d = { x: -v.x / l, y: 0.04, z: -v.z / l }, side = { x: -d.z, z: d.x }; for (const [y, w] of [[0.35, 0.2], [0.8, -0.25], [1.2, 0.22], [1.55, -0.1]]) this.spray.slash({ x: p.x + side.x * w, y: p.y + y, z: p.z + side.z * w }, d, 1.7, 0.011, 0.16, PALE, 0.28); this.spray.puff({ x: p.x, y: p.y + 0.5, z: p.z }, d, 10, 4, 0.5, 0.45, 0.45, 0.3, p.y); break; }
       case 'special': {
         const at = { x: p.x, y: p.y + 1.3, z: p.z }; if (e.phase === 'open') { this.flash(at, PALE, 16, 0.12); break; } if (e.phase !== 'answer') break;
@@ -156,6 +166,17 @@ export class Fight {
     this.sim = sim; this.cores.begin(); const quiet = !!sim.cutscene || sim.time <= 0, P = sim.player; this.tells.begin(); this.shine.begin(); this.openings.begin(); this.touch.begin(); this.soil(quiet, dt);
     if (!quiet) { this.armed = this.blades.hero(sim, this.mine); Object.assign(this.bow, this.blades.mid); if (this.armed) this.touch.blade('hero', this.mine, dt, !!P.act || !!P.fin); /* The chain's end rings on whatever it meets, and scores the floor when he drags it. */ if (TAIL_END.on) this.touch.blade('chain', TAIL_END.tip, dt, true); this.heroes(sim, dt); this.hold.update(sim, dt, this.blades, this.armed ? this.mine : null, this.bow, this.shine, P.p.y); this.resting(dt); this.soonest(sim); for (const e of sim.enemies) if (!SHOW.on || !this.theirs(e)) this.watch(sim, e, dt); /* The sparks light the stone from a hand's breadth off it. */ for (const r of this.touch.rang) this.flash({ x: r.x + r.on.x * 0.3, y: r.y + r.on.y * 0.3 + 0.05, z: r.z + r.on.z * 0.3 }, HOT, 3 + 5 * r.k, 0.13, true); }
     { const a = P.act, f = a && sim.enemies.find(q => q.id === (a.struck[0] ?? a.foe)); this.gore.blade(this.armed && a && !P.fin ? this.mine : null, f ? f.p : null, this.armed && !quiet ? this.mine : null); }
+    const sled = quiet ? null : P.state === 'air' ? P.air.slide : null; if (sled && dt > 0) { // Rubble goes before his heel, dust stands up behind him, and the point of the sword writes on the stone.
+      const S = this.spray, R = S.debris.rand, f = { x: -Math.sin(sled.yaw), z: -Math.cos(sled.yaw) }, k = sled.sp / 14, down = sled.grade, on = (m: number, w: number) => ({ x: P.p.x + f.x * m - f.z * w, y: P.p.y - m * down + 0.06, z: P.p.z + f.z * m + f.x * w });
+      for (this.ploughs += dt * 34 * k; this.ploughs >= 1; this.ploughs--) { const h = on(0.85, -0.1 + (R() - 0.5) * 0.3), b = on(-0.2, (R() - 0.5) * 0.5); S.chips(h, { x: f.x * 0.8 - f.z * sled.lean, y: 0.7, z: f.z * 0.8 + f.x * sled.lean }, 2, 3 + 5 * k, 0.9, h.y - 0.4 * down, 0.05 + R() * 0.05); S.puff(b, { x: -f.x * 0.3 + (R() - 0.5), y: 0.7, z: -f.z * 0.3 + (R() - 0.5) }, 1, 1.6, 0.8, 0.9 + R() * 0.7, 1.3, 0.4 + 0.3 * k, b.y - 1); }
+    }
+    const K = quiet ? null : P.skate, U = quiet ? null : P.air.under; if (K && dt > 0) { // Shavings off the blade that pushes, and a wall of them when he brakes.
+      const S = this.spray, R = S.debris.rand, f = { x: -Math.sin(K.yaw), z: -Math.cos(K.yaw) }, side = Math.sin(K.stride / 12.5 * Math.PI * 2) > 0 ? -1 : 1, B = K.brake; for (this.ploughs += dt * (26 * K.sp / 12 + 60 * Math.abs(K.lean) + 190 * B); this.ploughs >= 1; this.ploughs--) { const w = side * 0.35 * (1 - B), v = 1 + R() * (1.6 + 4 * B); S.mote('ice', P.p.x - f.z * w + f.x * (0.35 * B - 0.3 * (1 - B)), P.p.y + 0.04, P.p.z + f.x * w + f.z * (0.35 * B - 0.3 * (1 - B)), f.x * v * (B ? 1.6 : 0.4) - f.z * side * v * (1 - B) + (R() - 0.5) * 1.4, 0.6 + R() * (0.9 + 2.2 * B), f.z * v * (B ? 1.6 : 0.4) + f.x * side * v * (1 - B) + (R() - 0.5) * 1.4, 0.4, 0.8 + R() * 0.7, P.p.y); }
+    }
+    if (U && U.far - this.rent > 1.1) { this.rent = U.far; this.crack(this.low(P.p), 1.5, 9); this.spray.chips(this.low(P.p), UP, 5, 2.4, 0.9, P.p.y, 0.05, [0.62, 0.78, 0.9]); this.flash({ x: P.p.x, y: P.p.y + 0.3, z: P.p.z }, COLD, 14, 0.25); } else if (!U) this.rent = 0;
+    if (sim.flame.proof > 0 && !quiet && dt > 0) { // It has hold of his cloak and can do nothing with it.
+      const S = this.spray, R = S.debris.rand, q = P.p, k = Math.min(1, sim.flame.proof / 0.4); for (this.alight += dt * 330 * k; this.alight >= 1; this.alight--) { const a = R() * 6.283, w = 0.18 + R() * 0.2; S.mote('fire', q.x + Math.cos(a) * w, q.y + 0.15 + R() * 1.5, q.z + Math.sin(a) * w, P.vel.x * 0.35 + (R() - 0.5), 0.4 + R() * 1.6, P.vel.z * 0.35 + (R() - 0.5), 0.5, 2.2 + 1.6 * R(), q.y - 2); }
+    }
     this.gore.blood.near = SHOW.on; SHOW.play(sim);
     this.gore.update(sim, dt, dt > 0 ? Math.max(dt, Math.min(0.05, real) * (SHOW.on ? 0.8 : 0.5)) : 0);
     this.trails.update(dt, k => sim.hitstop > 0 || (k === P.act ? P.still > 0 : sim.enemies.some(e => e.act === k && e.still > 0)));
@@ -164,7 +185,7 @@ export class Fight {
     // The first frames draw every pool once, empty, so that no pipeline is built in the middle of a fight.
     if (this.warm > 0) { this.warm--; for (const m of this.meshes) m.visible = true; }
   }
-  private isEarth = false;
+  private isEarth = false; private alight = 0; private ploughs = 0; private rent = 0;
   /** The wood is the one place with soft ground so far. */
   private soil(quiet: boolean, dt: number) {
     const on = this.sim.level.id === 'wood' && !!field.soft; if (on !== this.isEarth) { this.isEarth = on; this.gore.blood.litter.value = on ? 0.075 : 0; field.kick = on ? (p, v, k) => this.turf.burst(this.low(p), UP, v, k, 0.9) : null; this.spray.damp = on; this.touch.earth = on ? { burst: (p, d, v, k, s) => this.turf.burst(p, d, v, k, s), tear: (a, b, w, k) => this.tread.tear(a, b, w, k) } : null; } this.turf.update(); if (!on) { STIR.off(); return; } this.stir(dt);

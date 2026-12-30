@@ -1,3 +1,4 @@
+import type { WayId } from './ways.ts';
 import type { SetId } from './warrior/sets.ts';
 import type { Voice } from './warrior/canto.ts';
 import type { HordeSpec } from './horde/horde.ts';
@@ -111,6 +112,7 @@ export interface Gravity { id: string; zone: Zone; g: number; off?: boolean }
 /** Wind blows for `on` seconds out of every `period`, inside `zone`. */
 export interface Wind { /** With a name it can be switched, and may begin `off`. */ id?: string; off?: boolean; zone: Zone; dir: V3; strength: number; period: number; on: number; phase: number }
 /** Leap of faith: jump while inside `zone` to dive to `to`. */
+/** A ring he can throw the chain to. `p`: the ring itself. */ export interface Ring { id: string; p: V3 }
 export interface Leap { zone: Zone; to: V3; /** Where something hangs over the landing: he goes out by here, falls clear of it, and is carried back in under it. Only x and z count. */ by?: V3; /** What he comes down in. Leaves, unless it says otherwise. */ into?: 'leaves' | 'snow' | 'water' | 'straw' | 'dust' | 'ash' }
 /** Repeating ground strikes aimed at the player while enabled. */
 export interface Strikes {
@@ -136,7 +138,7 @@ export type Action =
   | { do: 'dive'; to: V3 }
   /** Turns anything with an `id` on or off: solid, mover, hazard, surface, cold, siege or chase. */
   | { do: 'switch'; id: string; on: boolean }
-  | { do: 'verb'; verb: Verb; on: boolean } | { do: 'ire'; to: number } /** He wins a weapon, or its next step. */ | { do: 'win'; weapon: WeaponId; form: number } /** He is given a prayer. */ | { do: 'pray'; power: PowerId } /** What he will wear, for ever. */ | { do: 'wear'; set: SetId } | { do: 'hurt'; damage: number }
+  | { do: 'verb'; verb: Verb; on: boolean } | { do: 'ire'; to: number } /** He wins a weapon, or its next step. */ | { do: 'win'; weapon: WeaponId; form: number } /** He is given a prayer. */ | { do: 'pray'; power: PowerId } /** He learns a new way to move. */ | { do: 'way'; way: WayId } /** What he will wear, for ever. */ | { do: 'wear'; set: SetId } | { do: 'hurt'; damage: number }
   /** The story is over. */
   | { do: 'ending'; id: string };
 /** Fires once when every stated condition holds. `after` names one thing or several that must all be done: a trigger, a finished cutscene, a survived siege or an escaped chase. */
@@ -164,7 +166,8 @@ export interface View { id: string; zone: Zone; /** What there is to see. */ at?
 export interface Level {
   id: string; title: string; canto: string; mood: Mood; /** A place to learn in: grace comes back by itself, and nobody dies of it. */ yard?: boolean; /** What its umbrae, hounds and archers are unless they say otherwise. Default 'elite'. */ foes?: Rank; /** Fought by a crowd that keeps coming. */ horde?: HordeSpec; /** Men he has killed here may come back for him. See docs/RIVALS.md. */ rivals?: RivalSpec; /** Its umbrae take up the fire, water, ice and stone that lie about, as Dante does, and throw them at him. */ turners?: boolean; /** Someone sent from Heaven walks through this fight, once. See arsenal/sent.ts. */ sent?: Passage;
   spawn: V3; yaw: number; killY: number; ire: boolean;
-  /** Here a jump in the air does something: a second leap, a run along or up a wall, and a longer spring up a climb (sim/soar.ts). Only where nothing breaks if he gets 5 m up. */ soar?: boolean;
+  /** Places where the second leap and the wall run fail him, because they would carry him past what locks the way. As small as they can be. */ heavy?: Zone[];
+  /** Here a jump in the air does something: a second leap, a run along or up a wall, and a longer spring up a climb (sim/soar.ts). Unset: only what he has won by then (sim/ways.ts). False: no second leap and no walls here yet, because he could get past what holds the level together; a test says what. */ soar?: boolean;
   solids: Solid[]; props: Prop[]; winds: Wind[]; leaps: Leap[]; strikes: Strikes[]; perils?: Peril[];
   enemies: EnemySpawn[]; triggers: Trigger[]; route: RoutePoint[];
   /** Where he can come in besides the beginning, out of the ground of a guardian that lies within this circle (levels/order.ts, sim/passage.ts). The door's name is then as a trigger that has fired, for others to come `after`. `i`: the point of the route it stands before. `was`: what a save from before there was this door had in its place. */ doors?: Record<string, { p: V3; yaw: number; i: number; was?: string }>;
@@ -172,7 +175,7 @@ export interface Level {
   /** Water that runs, and can be dammed with stones or ice. */ water?: Brook[];
   /** Ice that a fight can break: see sim/ice.ts. */ lake?: LakeSpec;
   /** Ground that burns. A `switch` action on its id sets the spark. */ tinder?: Tinder[];
-  movers: Mover[]; hazards: Hazard[]; surfaces: Surface[]; colds: Cold[]; sieges: Siege[]; chases: Chase[]; gravities?: Gravity[]; views?: View[]; streams?: Stream[];
+  movers: Mover[]; hazards: Hazard[]; surfaces: Surface[]; colds: Cold[]; sieges: Siege[]; chases: Chase[]; gravities?: Gravity[]; views?: View[]; streams?: Stream[]; /** Rings of the gate's iron, for the chain. */ rings?: Ring[];
   /** One lesson to each foe, in this order. */ teaches?: Teaching[];
   /** Elements that are there to be turned, and what he has been given by now. */
   wells?: Well[]; gifts?: Gifts;
@@ -200,11 +203,11 @@ export interface Input {
 export const NO_INPUT: Input = { mx: 0, mz: 0, sprint: false, jump: false, attack: false, parry: false, dodge: false, interact: false, sense: false };
 
 export type PlayerState = 'ground' | 'air' | 'fly' | 'climb' | 'move' | 'dive' | 'dodge' | 'attack' | 'parry' | 'guard' | 'ask' | 'finish' | 'hurt' | 'dead';
-export type MoveKind = /** After his spear, or along his chain. */ 'pursue' | /** In a Harpy's claws. */ 'borne' | 'vault' | 'hop' | 'mantle' | 'wallrun' | 'takedown';
+export type MoveKind = /** After his spear, or along his chain. */ 'pursue' | /** In a Harpy's claws. */ 'borne' | 'vault' | 'hop' | 'mantle' | 'wallrun' | 'takedown' | /** Up out of the heap he leapt into. */ 'emerge';
 export type EnemyState = 'dormant' | 'idle' | 'chase' | 'circle' | 'windup' | 'strike' | 'recover' | 'stagger' | 'launch' | 'down' | 'broken' | 'kneel' | 'held' | 'fall' | 'vault' | 'dead';
 export type IreBand = 'sullen' | 'calm' | 'righteous' | 'wrath';
 
-export type SimpleEvent = 'aim' | 'step' | 'jump' | 'leap' | 'dive' | 'splash' | 'grab' | 'vault' | 'mantle' | 'swing' | 'parry' | 'dodge' | 'hurt' | 'death' | 'respawn' | 'checkpoint' | 'takedown' | 'wrath' | 'gust' | /** He goes up after a foe he has thrown. */ 'soar' | 'alert' | 'windup' | 'shoot' | 'burn' | 'knock' | 'evade' | 'fly' /* a dash in the air; the one blow in a fight that does not kill him */ | 'dash' | 'last' | 'pursue';
+export type SimpleEvent = 'aim' | 'step' | 'jump' | 'leap' | 'dive' | 'splash' | 'emerge' | /** The cloak opens under him, and shuts. */ 'spread' | 'furl' | /** Down a slope on his back foot. */ 'slide' | /** On the ice: he begins to glide, goes through it, and comes up. */ 'skate' | 'sunder' | 'upburst' | /** Through fire, and it has caught on his steel. */ 'ablaze' | /** Off a man's head or chest. */ 'spring' | /** He comes down like a stone. */ 'hail' | /** The chain has a ring, and has let it go. */ 'ring' | 'unhook' | 'grab' | 'vault' | 'mantle' | 'swing' | 'parry' | 'dodge' | 'hurt' | 'death' | 'respawn' | 'checkpoint' | 'takedown' | 'wrath' | 'gust' | /** He goes up after a foe he has thrown. */ 'soar' | /** The air of this place bears no second leap. */ 'heavy' | 'alert' | 'windup' | 'shoot' | 'burn' | 'knock' | 'evade' | 'fly' /* a dash in the air; the one blow in a fight that does not kill him */ | 'dash' | 'last' | 'pursue';
 /** Where a wound came from: a move of the hero's, or: brute: a brute's blow landing on its own side. slam: driven into stone or a friend. ledge: a fall. */
 export type Blow = HeroMoveId | 'arrow' | 'takedown' | 'brute' | 'finish' | 'slam' | 'ledge' | 'cast' | 'burn';
 export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent
@@ -229,7 +232,7 @@ export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent
   /** He asks for something, and is answered or not. A weapon is taken up. The spear closes the wound it made. A frozen body breaks. */
   | { t: 'ask'; power: PowerId; answer: Answer } | { t: 'arm'; weapon: WeaponId } /** One of the ten is called, lands, is answered in time or too soon. */ | { t: 'special'; id: SpecialId; phase: SpecialPhase; n: number } /** He has one more to choose from. `key`: where it went, or -1. */ | { t: 'given'; id: SpecialId; key: number } | { t: 'healed'; target: string; hp: number; move: string } | { t: 'shatter'; target: string }
   /** A weapon is won, or a further step with it. The spear leaves him, stands in something, is called, comes home. The chain has hold of someone. */
-  | { t: 'won'; weapon: WeaponId; form: number } /** He has won a set of armour: the player's book keeps it. */ | { t: 'set'; id: SetId } | { t: 'spear'; phase: 'thrown' | 'stuck' | 'called' | 'caught'; in?: string } | { t: 'hooked'; target: string; draws: boolean }
+  | { t: 'way'; way: WayId } | { t: 'won'; weapon: WeaponId; form: number } /** He has won a set of armour: the player's book keeps it. */ | { t: 'set'; id: SetId } | { t: 'spear'; phase: 'thrown' | 'stuck' | 'called' | 'caught'; in?: string } | { t: 'hooked'; target: string; draws: boolean }
   /** The measure of his blows: a line rhymes; three close a triangle; ten are whole; or it is broken off. `voices`: how many different sounds are in it. `r`: how far it reaches. */
   | { t: 'verse'; kind: 'line' | 'tercet' | 'canto' | 'broken'; n: number; was: number; voice?: Voice; voices: number; r: number }
   /** God's wrath falls on all of them. `let`: it begins. `fall`: the ground comes down, or the frozen one is thrown. `burst`: it breaks. */
@@ -250,6 +253,7 @@ export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent
   /** `blocked`: turned by a guard, so it wants steel and sparks. `move` and `dmg`: what did it, and the health it took. */
   | { t: 'hit'; target: string; heavy: boolean; blocked?: boolean; move?: Blow; n?: number; stop?: number; dmg?: number; react?: React; side?: Side; way?: Way } | { t: 'kill'; target: string; move?: Blow; dmg?: number; react?: React; /** What came off, which way the blade went, and how many he has now killed in one breath. */ lost?: Lost[]; way?: Way; streak?: number }
   /** The lake. `crack`: `n` plates are cracked within `r`. `open`: so many went. `shut`: one has frozen over. `in`, `out`: somebody goes into the water, or climbs out. */ | { t: 'ice'; phase: 'crack' | 'open' | 'shut' | 'in' | 'out'; n: number; r: number; by?: string }
+  /** He is down out of the Hail, and all within `r` are thrown. */ | { t: 'hailed'; r: number }
   /** One of the many goes under water. */ | { t: 'plunge'; by: string }
   /** One of them comes apart altogether. `n`: how many bursts lie between this one and the blow that began it. */ | { t: 'burst'; target: string; n: number }
   /** Thrown on to a stake, and he stays there. `i`: which of the horde's things. */ | { t: 'spit'; target: string; i: number } | /** He went into a brazier, and its fire flies on along `f`. */ { t: 'spill'; target: string; f: { x: number; z: number } }

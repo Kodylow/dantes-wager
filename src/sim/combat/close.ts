@@ -26,6 +26,6 @@ export class Close {
     if (this.gap(C.id, e) <= this.own(C.id) || C.t > T.close.most) { this.on = null; s.fight.play(C.id, e); if (P.act) P.act.ran = true; s.keeps(heroMove(C.id).light); return true; }
     s.keeps(0);
     const f = fwd(yawOf(x, z)), rest = Math.max(0, this.gap(C.id, e) - this.own(C.id)), v = Math.min(T.close.v, Math.sqrt(T.close.into ** 2 + 2 * T.close.ease * rest) /* he gathers himself for the blow as he comes near */, Math.max(T.close.from, P.vel.x * f.x + P.vel.z * f.z) + T.close.accel * DT), k = clamp(DT * 16, 0, 1), side = P.vel.x * f.z - P.vel.z * f.x;
-    P.vel.x = f.x * v + f.z * side * (1 - k); P.vel.z = f.z * v - f.x * side * (1 - k); s.brink(f); return true;
+    P.vel.x = f.x * v + f.z * side * (1 - k); P.vel.z = f.z * v - f.x * side * (1 - k); s.lip(f); return true;
   }
 }

@@ -225,6 +225,7 @@ put('iron', -84, 3, -305, 36, 34, 9); go('run', -86, 3, -291);
 put('iron', -71, 9, -300, 3.5, 3.5, 6, true); put('iron', -97, 9, -308, 3.5, 3.5, 6, true);
 put('iron', -79.5, 4, -299, 5, 0.9, 1); put('iron', -76, 4, -309, 0.9, 5, 1);
 put('iron', -84, 3, -326, 10, 8, 9);
+/* Rings over the court, a leap apart: he swings above the heads of the thousand, and comes down among them where he likes. */ for (const [x, z] of [[-91, -299], [-77, -299], [-77, -311], [-91, -311]] as const) k.ring(x - WEST, 11, z - SEA);
 put('wall', -145.5, 48, -329, 113, 14, 60); put('wall', 83, 48, -329, 324, 14, 60);
 put('wall', -84, 48, -329, 10, 14, 29); put('door', -84, 19, -325.4, 10, 2, 17);
 // Iron holds the causeway until the yard is won. It comes up behind him when the siege begins, and goes down when the Furies have been seen: nobody waits it out beside Virgil.

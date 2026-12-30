@@ -1,4 +1,6 @@
 import { Color, type Mesh, type Scene, type WebGPURenderer } from 'three/webgpu';
+import { Irons } from './fx/irons.ts';
+import { Leaves } from './fx/leaves.ts';
 import type { HazardState, Sim } from '../sim/sim.ts';
 import type { SimEvent, V3 } from '../sim/types.ts';
 import { exposed, fwd } from '../sim/math.ts';
@@ -26,7 +28,7 @@ const GOLD: RGB = [1, 0.66, 0.26], WHITE: RGB = [1, 0.92, 0.78], GRACE: RGB = [1
 /** Sky, weather, telegraph rings and bursts; what blades do is in `fight/`. Reads sim state and events; never writes.
  *  At most 20 draws, all pooled and placed on the GPU. */
 export class Fx {
-  sky: Sky; private env: Env; private bits: Particles; private rings: Rings; private arrows: Arrows; private sense: Sense; private leaps: Leaps; private hands: Hands; private weather: Weather; private fight: Fight; private warm = 3;
+  sky: Sky; private env: Env; private bits: Particles; private rings: Rings; private arrows: Arrows; private sense: Sense; private leaps: Leaps; private hands: Hands; private weather: Weather; private fight: Fight; private warm = 3; private leaves = new Leaves(); private irons: Irons; private hard = 0;
   private hornets: Hornets | null = null; private sim: Sim; private scene: Scene; private meshes: Mesh[]; private fire: RGB; private dust: RGB; private owed = 0; private smoulder: number[];
   /** Fire, snow, water and earth that behave. Needs the renderer, because it paints its own state between frames. */
   elements: Elements | null = null;
@@ -34,8 +36,8 @@ export class Fx {
   constructor(scene: Scene, sim: Sim, r?: WebGPURenderer) {
     this.scene = scene; this.sim = sim; const env = this.env = new Env(sim.level.mood), m = sim.level.mood, a = new Color(m.accent), d = new Color(m.ambient).lerp(new Color(m.key), 0.25);
     this.fire = [a.r * 2.2, a.g * 2.2, a.b * 2.2]; this.dust = [d.r * 1.1 + 0.02, d.g * 1.1 + 0.02, d.b * 1.1 + 0.02]; this.smoulder = sim.hazards.map(() => 0);
-    this.sky = new Sky(scene, env, sim.level); this.weather = new Weather(env, sim); this.bits = new Particles(env); this.rings = new Rings(env); this.arrows = new Arrows(env); this.sense = new Sense(env, sim); this.leaps = new Leaps(env, sim); this.hands = new Hands(env, sim); this.fight = new Fight(scene, env, sim, this.bits, this.dust);
-    this.meshes = [...this.weather.meshes, this.bits.mesh, this.rings.marks, this.rings.columns, this.arrows.mesh, this.sense.walls, this.sense.foes, ...this.leaps.meshes, ...(this.hands.mesh ? [this.hands.mesh] : []), ...this.fight.meshes]; if (sim.level.enemies.some(e => e.breed === 'stung')) { this.hornets = new Hornets(sim); this.meshes.push(this.hornets.mesh); } scene.add(...this.meshes); if (r) { const el = this.elements = new Elements(scene, sim, r); SHOW.ice = p => el.shatter(p, 0.6); }
+    this.sky = new Sky(scene, env, sim.level); this.weather = new Weather(env, sim); this.bits = new Particles(env); this.rings = new Rings(env); this.arrows = new Arrows(env); this.sense = new Sense(env, sim); this.leaps = new Leaps(env, sim); this.hands = new Hands(env, sim); this.irons = new Irons(sim); this.fight = new Fight(scene, env, sim, this.bits, this.dust);
+    this.meshes = [...this.weather.meshes, this.bits.mesh, this.rings.marks, this.rings.columns, this.arrows.mesh, this.sense.walls, this.sense.foes, ...this.leaps.meshes, ...(this.hands.mesh ? [this.hands.mesh] : []), ...this.fight.meshes, this.leaves.mesh, ...this.irons.meshes]; if (sim.level.enemies.some(e => e.breed === 'stung')) { this.hornets = new Hornets(sim); this.meshes.push(this.hornets.mesh); } scene.add(...this.meshes); if (r) { const el = this.elements = new Elements(scene, sim, r); SHOW.ice = p => el.shatter(p, 0.6); }
   }
 
   /** Reduced motion, from the game's own switch. */
@@ -54,8 +56,10 @@ export class Fx {
       case 'land': { const k = Math.min(1, e.speed / 18); this.puffs(p, 6 + Math.round(k * 14), 1.4 + k * 4, 0.45 + k * 0.6, 0.35 + k * 0.25); if (k > 0.55 && !field.kick) this.chips(p, 8, 3); break; }
       case 'vault': case 'mantle': this.puffs(p, 3, 0.8, 0.35, 0.25); break;
       case 'grab': { const f = fwd(P.yaw); this.grit(p.x + f.x * 0.45, p.y + 1.6, p.z + f.z * 0.45); break; }
+      case 'ring': { const r = P.air.swing; if (r) this.sparks(r.p.x, r.p.y, r.p.z, 26, 5, this.fire, 0.5); break; }
       case 'dive': this.puffs(p, 8, 2, 0.6, 0.35); break;
-      case 'splash': this.splash(p); break;
+      case 'splash': { const l = this.heap(p); if (!l || l === 'water') this.splash(p); else { const f = fwd(P.yaw); this.leaves.crash(l, p, { x: f.x * 1.6, z: f.z * 1.6 }, this.hard); this.puffs({ x: p.x, y: p.y + 0.4, z: p.z }, 12, 3.4, 1.3, 0.3); } break; }
+      case 'emerge': { const l = this.heap(p); if (l) this.leaves.rise(l, p, fwd(P.yaw)); break; }
       case 'plunge': if (this.sim.level.horde?.liquid !== 'blood') /* there the many do it themselves: horde/gore.ts */ this.splash({ x: p.x, y: this.sim.level.horde?.water ?? 0, z: p.z }); break;
       case 'death': this.burst(p, 0.9, 22, INK, 2.4, 1.1, 1.8); this.motes(p, 26, this.fire, 1.6); break;
       case 'respawn': this.motes(p, 24, GRACE, 1.4); break;
@@ -93,14 +97,14 @@ export class Fx {
   update(sim: Sim, dt: number, real = dt) {
     const E = this.env, P = sim.player; dt = Math.min(dt, 0.1); E.clock.value += dt; E.sim.value = sim.time; E.beat.value = sim.clock; E.eye.value.set(P.p.x, P.p.y + 1, P.p.z);
     if (!sim.cutscene && sim.time > 0) {
-      this.trail(sim, dt);
+      this.trail(sim, dt); if (P.state === 'dive' && P.move) this.hard = Math.min(45, 2 * Math.abs(P.move.from.y - P.move.to.y) / P.move.dur); else if (P.tumble > 0) { const l = this.heap(P.p, 5); if (l) this.leaves.drag(l, P.p, P.vel, dt, Math.min(1, P.tumble * 2)); }
       for (let i = 0; i < sim.hazards.length; i++) this.burning(sim.hazards[i], i, dt);
     }
-    this.weather.update(sim, dt); this.rings.update(sim); this.arrows.update(sim); this.sense.update(sim, sim.sensing, dt); this.leaps.update(sim, dt); this.hands.update(sim); this.fight.update(sim, dt, real); this.hornets?.update(dt); this.bits.flush(); this.stage.update(dt); if (this.elements) { this.elements.guests = this.stage.hearths; this.elements.lamps = this.stage.lamps; } this.elements?.update(sim, dt);
+    this.weather.update(sim, dt); this.rings.update(sim); this.arrows.update(sim); this.sense.update(sim, sim.sensing, dt); this.leaps.update(sim, dt); this.hands.update(sim); this.fight.update(sim, dt, real); this.hornets?.update(dt); this.leaves.update(dt, this.warm > 0); this.irons.update(sim, dt); this.bits.flush(); this.stage.update(dt); if (this.elements) { this.elements.guests = this.stage.hearths; this.elements.lamps = this.stage.lamps; } this.elements?.update(sim, dt);
     // Drawn once while empty, so that the first splash or arrow does not stop the game to build a shader.
     if (SHOW.on) this.rings.marks.visible = this.rings.columns.visible = false; if (this.warm > 0) { this.warm--; this.bits.mesh.visible = this.rings.marks.visible = this.rings.columns.visible = this.arrows.mesh.visible = true; }
   }
-  dispose() { this.elements?.dispose(); this.sky.dispose(); this.fight.dispose(this.scene); for (const m of this.meshes) { this.scene.remove(m); m.geometry.dispose(); for (const q of Array.isArray(m.material) ? m.material : [m.material]) q.dispose(); } }
+  dispose() { this.leaves.dispose(); this.elements?.dispose(); this.sky.dispose(); this.fight.dispose(this.scene); for (const m of this.meshes) { this.scene.remove(m); m.geometry.dispose(); for (const q of Array.isArray(m.material) ? m.material : [m.material]) q.dispose(); } }
 
   /** What a beat of a cutscene throws into the air, at the size of giants. */
   burstOn(b: Burst) {
@@ -118,10 +122,10 @@ export class Fx {
   // --- continuous: dive streamers and the state of Dante's anger ---
   private trail(sim: Sim, dt: number) { if (field.kick) return; /* Not in the wood, which is lit and weathered as a real place is. */
     const P = sim.player, q = this.bits.p, r = this.bits.rand, falling = P.state === 'air' && P.vel.y < -11, band = sim.level.ire && P.state !== 'dead' ? sim.band : 'calm';
-    this.owed = Math.min(12, this.owed + dt * (P.state === 'dive' ? 95 : falling ? 45 : band === 'wrath' ? 85 : band === 'righteous' ? 7 : band === 'sullen' ? 9 : 0));
+    this.owed = Math.min(12, this.owed + dt * (P.state === 'dive' && P.move ? 95 : falling ? 45 : band === 'wrath' ? 85 : band === 'righteous' ? 7 : band === 'sullen' ? 9 : 0));
     for (; this.owed >= 1; this.owed--) {
       this.reset(); const a = r() * 6.283, c = Math.cos(a), s = Math.sin(a);
-      if (P.state === 'dive' || falling) { const m = P.state === 'dive' && P.move ? P.move : null, k = m ? 1 / m.dur : 0, vx = m ? (m.to.x - m.from.x) * k : P.vel.x, vz = m ? (m.to.z - m.from.z) * k : P.vel.z, vy = m ? (m.to.y - m.from.y) * k * 2 * Math.min(1, P.t * k) : P.vel.y; q.kind = KIND.spark; q.x = P.p.x + c * (0.35 + r() * 0.5) + vx * 0.12; q.y = P.p.y + 0.9 + r() * 0.8 + vy * 0.1; q.z = P.p.z + s * (0.35 + r() * 0.5) + vz * 0.12; q.vx = vx * 0.3; q.vy = vy * 0.3 - 0.5; q.vz = vz * 0.3; q.size = 0.05; q.grow = 0.02; q.stretch = 0.3; q.life = 0.5; this.tint([0.75, 0.82, 0.95], 0.45); }
+      if (P.state === 'dive' && P.move || falling) { const m = P.state === 'dive' && P.move ? P.move : null, k = m ? 1 / m.dur : 0, vx = m ? (m.to.x - m.from.x) * k : P.vel.x, vz = m ? (m.to.z - m.from.z) * k : P.vel.z, vy = m ? (m.to.y - m.from.y) * k * 2 * Math.min(1, P.t * k) : P.vel.y; q.kind = KIND.spark; q.x = P.p.x + c * (0.35 + r() * 0.5) + vx * 0.12; q.y = P.p.y + 0.9 + r() * 0.8 + vy * 0.1; q.z = P.p.z + s * (0.35 + r() * 0.5) + vz * 0.12; q.vx = vx * 0.3; q.vy = vy * 0.3 - 0.5; q.vz = vz * 0.3; q.size = 0.05; q.grow = 0.02; q.stretch = 0.3; q.life = 0.5; this.tint([0.75, 0.82, 0.95], 0.45); }
       else if (band === 'wrath') { // It burns off his shoulders and back and streams away behind him as he moves; embers do most of the work.
         const hot = r() < 0.72, w = 0.16 + r() * 0.16, h = hot ? r() * 1.6 : 0.55 + r() * 0.85; q.kind = hot ? KIND.spark : KIND.flame; q.x = P.p.x + c * w; q.y = P.p.y + h; q.z = P.p.z + s * w; q.vx = c * 0.4 + P.vel.x * 0.35; q.vy = 1.4 + r() * (hot ? 2.6 : 1); q.vz = s * 0.4 + P.vel.z * 0.35; q.drag = 1.6; q.life = hot ? 0.4 + r() * 0.7 : 0.26 + r() * 0.26;
         q.size = hot ? 0.03 : 0.1; q.grow = hot ? 0.012 : 0.2 + r() * 0.16; q.stretch = 0.05; this.tint(this.fire, hot ? 1.6 : 0.8);
@@ -195,6 +199,7 @@ export class Fx {
     for (let i = 0; i < 44; i++) { this.reset(); const a = R() * 6.283, w = Math.sqrt(R()) * r * 0.7; q.kind = KIND.spark; q.x = p.x + Math.cos(a) * w; q.y = p.y + 0.1; q.z = p.z + Math.sin(a) * w; q.vx = Math.cos(a) * 3; q.vy = 6 + R() * 12; q.vz = Math.sin(a) * 3; q.gravity = -16; q.drag = 0.9; q.life = 0.5 + R() * 0.8; q.size = 0.07; q.grow = 0.02; q.stretch = 0.07; this.tint(this.fire, 1.8); this.bits.emit(); }
     for (let i = 0; i < 26; i++) { this.reset(); const a = i / 26 * 6.283 + R() * 0.2, v = r * (2.6 + R() * 1.6); q.x = p.x + Math.cos(a) * r * 0.3; q.y = p.y + 0.35; q.z = p.z + Math.sin(a) * r * 0.3; q.vx = Math.cos(a) * v; q.vy = 1 + R() * 2; q.vz = Math.sin(a) * v; q.drag = 3; q.life = 0.9 + R() * 0.9; q.size = 0.6; q.grow = 2 + R() * 1.4; q.floor = p.y; this.tint(i % 3 ? INK : this.dust, 0.75); this.bits.emit(); }
   }
+  /** What he has come down in here. */ private heap(p: V3, r = 2.5) { for (const l of this.sim.level.leaps) if (Math.hypot(l.to.x - p.x, l.to.z - p.z) < r && Math.abs(l.to.y - p.y) < 2) return l.into ?? 'leaves'; return null; }
   private splash(p: V3) { /* What catches him in the wood is a drift of leaves, and no water: `fight/` throws them up. */ if (field.kick) return;
     const q = this.bits.p, R = this.bits.rand; this.puffs(p, 24, 6.5, 1.7, 0.6); this.chips(p, 18, 6);
     for (let i = 0; i < 26; i++) { this.reset(); const a = i / 26 * 6.283; q.x = p.x + Math.cos(a) * 0.5; q.y = p.y + 0.2; q.z = p.z + Math.sin(a) * 0.5; q.vx = Math.cos(a) * (1.6 + R()); q.vy = 4.5 + R() * 4; q.vz = Math.sin(a) * (1.6 + R()); q.gravity = -11; q.drag = 1; q.life = 0.9 + R() * 0.5; q.size = 0.3; q.grow = 0.95; q.floor = p.y; this.tint(this.dust, 0.65); this.bits.emit(); }

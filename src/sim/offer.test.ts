@@ -12,12 +12,12 @@ function leap(l: Level, n: number, back: number, away = false) {
   const s = bare(l), q = l.leaps[n], b = brink((x, z, y) => s.world.ground(x, z, y), q); if (!b) return null; const x = b.p.x - b.dir.x * back, z = b.p.z - b.dir.z * back, g = s.world.ground(x, z, b.p.y + 0.6), k = away ? -1 : 1;
   if (!g || Math.abs(g.y - b.p.y) > 1 || s.world.blocked(x, g.y, z, 0.3, 1.6)) return null;
   Object.assign(s.player, { p: { x, y: g.y + 0.02, z }, yaw: yawOf(b.dir.x * k, b.dir.z * k), state: 'ground' }); s.step(NO_INPUT); s.step(NO_INPUT); const ready = offered(s); let dived = false, stone = 0;
-  for (let i = 0; i < 480; i++) { for (const e of s.step({ ...NO_INPUT, mx: i < 2 ? b.dir.x * k : 0, mz: i < 2 ? b.dir.z * k : 0, jump: i === 0 })) if (e.t === 'dive') dived = true; const P = s.player; if (P.state === 'dive' && P.t > 0.12 && P.t < P.move!.dur - 0.1 && s.world.blocked(P.p.x, P.p.y + 0.3, P.p.z, 0.2, 1.2)) stone++; if (dived && P.state !== 'dive') break; }
+  for (let i = 0; i < 480; i++) { for (const e of s.step({ ...NO_INPUT, mx: i < 2 ? b.dir.x * k : 0, mz: i < 2 ? b.dir.z * k : 0, jump: i === 0 })) if (e.t === 'dive') dived = true; const P = s.player; if (P.state === 'dive' && P.move && P.t > 0.12 && P.t < P.move.dur - 0.1 && s.world.blocked(P.p.x, P.p.y + 0.3, P.p.z, 0.2, 1.2)) stone++; if (dived && !P.move) break; }
   return { s, ready, dived, stone, off: Math.hypot(s.player.p.x - q.to.x, s.player.p.z - q.to.z) };
 }
 describe('leaps of faith', () => {
   for (const [id, l] of Object.entries(LEVELS)) if (l!.leaps.length) it(`${id}: whoever is shown a leap can make it, from the very lip and from behind it, and falls through nothing`, () => {
-    let tried = 0; l!.leaps.forEach((_, n) => { for (const back of [-0.12, 0, 1.2]) { const r = leap(l!, n, back); if (!r?.ready) continue; tried++; const said = `leap ${n}, ${back} m back`; expect(r.dived, said).toBe(true); expect(r.s.player.state, said).toBe('ground'); expect(r.stone, said).toBeLessThanOrEqual(3); const to = r.ready.to; expect(Math.hypot(r.s.player.p.x - to.x, r.s.player.p.z - to.z), said).toBeLessThan(1); } });
+    let tried = 0; l!.leaps.forEach((_, n) => { for (const back of [-0.12, 0, 1.2]) { const r = leap(l!, n, back); if (!r?.ready) continue; tried++; const said = `leap ${n}, ${back} m back`; expect(r.dived, said).toBe(true); expect(r.s.player.nest, `${said}: he lies in what caught him`).toBeGreaterThan(0); expect(r.stone, said).toBeLessThanOrEqual(3); const to = r.ready.to; expect(Math.hypot(r.s.player.p.x - to.x, r.s.player.p.z - to.z), said).toBeLessThan(1); } });
     expect(tried).toBeGreaterThanOrEqual(l!.leaps.length);
   });
   it('is still offered at the very edge: every brink lies in its zone', () => {

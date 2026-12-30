@@ -57,6 +57,8 @@ export class Arsenal {
     const w = POWERS[id]; for (const c of w.casts) this.casts.let(c, id, 'hero', p, yaw);
     if (w.imbue) { this.lit = w.imbue.secs; this.imbued = id; if (w.imbue.element === 'fire') this.of('hero').warm(); }
   }
+  /** His steel has caught fire by itself: what is on it already stays. */
+  light(secs: number) { if (this.imbued && this.imbued !== 'fire') return; this.lit = Math.max(this.lit, secs); this.imbued = 'fire'; this.of('hero').warm(); }
   /** What the hero's next blow carries besides steel. */
   get edge() { return this.lit > 0 && this.imbued ? POWERS[this.imbued].imbue! : null; }
   foe(cast: Cast, name: string, by: string, p: V3, yaw: number, aim: V3) { this.casts.let(cast, name, by, p, yaw, aim); }

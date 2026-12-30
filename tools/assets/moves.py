@@ -50,6 +50,11 @@ X = {
  'roll': act(['A person does a quick forward combat roll and rises into a run.', 'A person dives into a shoulder roll and comes up running.'], way=[(1.7, 5, 0)], start=5),
  'slide': act(['A person sprinting slides along the ground on one leg and gets up running.'], way=[(2.1, 5.6, 0)], start=5.6, rise=[(.8, .6), (.95, .42), (1.25, .4), (1.4, .55)]),
  'guard-idle': act(['A swordsman stands in a fighting stance with a sword held in both hands, breathing and shifting weight.', 'A knight stands ready with a longsword in guard, weight on the balls of the feet.'], way=[(6, 0, 0)], face=0, seeds=4), 'idle': act(['A person stands relaxed and looks around, shifting weight.', 'A confident warrior stands still with the shoulders back.'], way=[(6, 0, 0)], face=0, seeds=4),
+ # In the air, with no floor: the hips are held high and level, and the game itself carries him.
+ 'fall-over': act(['A skydiver falls feet first, turns over about the waist until his head points down, then lies flat in the air with arms and legs spread and steers.', 'A person falling through the air rolls forward head first and then spreads the arms and legs like a skydiver.', 'A diver jumps, pikes, turns head down and stretches out in the air.'], way=[(3, 0, 0)], face=0, rise=[(0, 2.4), (3, 2.4)], seeds=12),
+ 'fall-tumble': act(['A person falling through the air is hit, tumbles over once with arms and legs flailing, and steadies himself with arms spread.', 'A stuntman thrown through the air does one somersault and recovers with arms out.'], way=[(2, 0, 0)], face=0, rise=[(0, 2.4), (2, 2.4)], seeds=12),
+ 'fly-lie': act(['A skydiver lies face down in the air with arms and legs spread, steering with the hands.', 'A person flies like a bird, body flat and face down, arms wide, leaning left and right.'], way=[(5, 0, 0)], face=0, rise=[(0, 2), (5, 2)], seeds=8),
+ 'fly-flung': act(['A person is thrown high through the air, arms wheeling, legs running in the air, and gets ready to land.', 'A person makes an enormous leap from a height, arms spread wide, one knee up.'], way=[(2, 5, 0)], start=5, face=0, rise=arc(0, 1.9, 2.4, 1.2), seeds=10),
 }
 X.update({
  # Up: the second leap, walls run along and up, and what he throws himself into.

@@ -4,15 +4,21 @@ import { fwd } from './math.ts';
 import { T } from './tuning.ts';
 
 /** What the ground under him offers: read by whatever shows him where and when he can leap. Pure, and changes nothing. */
-const inside = (p: V3, z: Zone) => Math.abs(p.x - z.c.x) <= z.h.x && Math.abs(p.y - z.c.y) <= z.h.y && Math.abs(p.z - z.c.z) <= z.h.z;
+const inside = (p: V3, z: Zone, more = 0) => Math.abs(p.x - z.c.x) <= z.h.x + more && Math.abs(p.y - z.c.y) <= z.h.y && Math.abs(p.z - z.c.z) <= z.h.z + more;
 /** How far off the line to the landing he may look or lean, as a cosine, and still mean it: nobody dives backwards. Nearer than `near` metres on the flat the landing is under him, and any way will do. */
-export const FAITH = { cone: -0.1, near: 2.5 } as const;
+export const FAITH = { cone: -0.1, near: 2.5, /** Outside the place itself he has to face the leap, or a step down beside it would take him over. */ sure: 0.5 } as const;
 
 /** The way out over the edge. */ export const outward = (l: Leap) => l.by ?? l.to;
-/** The leap of faith that a press of jump would make from `p`, going or else looking along `d`. Of two, the one he faces most. */
-export function faith(leaps: readonly Leap[], p: V3, d: { x: number; z: number }): Leap | null {
-  let best: Leap | null = null, most: number = FAITH.cone;
-  for (const l of leaps) if (inside(p, l.zone)) { const o = outward(l), x = o.x - p.x, z = o.z - p.z, r = Math.hypot(x, z), k = r < FAITH.near ? 1 : (x * d.x + z * d.z) / r; if (k > most) { most = k; best = l; } }
+/** The leap of faith that a press of jump would make from `p`, going or else looking along `d`. Of two, the one he faces most. `more`: metres round the zone that still count. */
+export function faith(leaps: readonly Leap[], p: V3, d: { x: number; z: number }, more = 0): Leap | null {
+  let best: Leap | null = null, most: number = more ? FAITH.sure : FAITH.cone;
+  for (const l of leaps) if (inside(p, l.zone, more)) { const o = outward(l), x = o.x - p.x, z = o.z - p.z, r = Math.hypot(x, z), k = r < FAITH.near ? 1 : (x * d.x + z * d.z) / r; if (k > most) { most = k; best = l; } }
+  return best;
+}
+/** The leap he is coming up to, within `far` metres of its zone and facing it, and how far off it is. */
+export function reached(leaps: readonly Leap[], p: V3, d: { x: number; z: number }, far: number): { leap: Leap; d: number } | null {
+  let best: { leap: Leap; d: number } | null = null;
+  for (const l of leaps) { const { c, h } = l.zone; if (Math.abs(p.y - c.y) > h.y + 0.5) continue; const x = Math.max(0, Math.abs(p.x - c.x) - h.x), z = Math.max(0, Math.abs(p.z - c.z) - h.z), at = Math.hypot(x, z); if (at < (best?.d ?? far) && ((c.x - p.x) * d.x + (c.z - p.z) * d.z > 0 || at < 0.7)) best = { leap: l, d: at }; }
   return best;
 }
 /** Which way he means to go: the stick, or else where he looks. */
@@ -38,10 +44,8 @@ export function clearFall(blocked: (p: V3) => boolean, a: V3, b: V3): number {
   let best = 1, least = Infinity; for (const bend of [1, 1.4, 1.9, 2.6, 3.6]) { let hits = 0; for (let i = 2; i < 38; i++) if (blocked(falling(a, b, i / 40, bend))) hits++; if (hits < least) { least = hits; best = bend; } if (!hits) break; } return best;
 }
 
-/** The leap of faith he would make if jump were pressed now: he stands on firm ground, looks out over the drop and has his mind free. What lights the brink, leans him over it and shows the key all ask this. */
-export function offered(s: Sim): Leap | null {
-  const P = s.player; if (s.cutscene || P.state !== 'ground' || P.sink > 0.3 || !s.can('jump')) return null; return faith(s.level.leaps, P.p, meant(s));
-}
+/** The leap of faith he would make if jump were pressed now. What lights the brink, leans him over it and shows the key all ask this. */
+export const offered = (s: Sim): Leap | null => s.player.state === 'ground' && s.brink?.ready ? s.brink.leap : null;
 
 /** Where the sure leap across a gap would set him down, if he stands before one and looks over it: the same question that `assist` asks when he goes. Null where he would not be carried. */
 export function across(s: Sim): V3 | null {

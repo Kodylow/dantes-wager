@@ -152,7 +152,7 @@ const fire = (id: string, every: number, warn: number, radius: number, z0: numbe
 k.solids.push(...stands('violence')); k.prop('braziers:violence', 0, 0, 0);
 export default level(k, {
   springs: HERE.violence,
-  id: 'violence', rivals: NOW_AND_THEN, title: 'Blood, Thorn and Fire', canto: 'Cantos XII–XVII', mood: MOOD, spawn: at(0, 0, 5), yaw: 0, killY: -190,
+  id: 'violence', heavy: [{ c: at(47, -44, -549), h: at(16, 14, 9) }], rivals: NOW_AND_THEN, title: 'Blood, Thorn and Fire', canto: 'Cantos XII–XVII', mood: MOOD, spawn: at(0, 0, 5), yaw: 0, killY: -190,
   guardians: GUARDIANS,
   turners: true, horde: { group: 'risen', start: BANK.start, most: BANK.most, grow: BANK.grow, after: 'bankWave', until: 'violence.chiron', ebb: 'bankClear', climb: true, endless: true, water: Y.blood, liquid: 'blood', within: { x: 31, z: 15.8, c: { x: 0, z: -184 } },
     // Those "who dealt in bloodshed and in pillaging" (12.105) are the great ones among them.

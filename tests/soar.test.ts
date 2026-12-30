@@ -18,4 +18,11 @@ describe('height', () => {
   });
   test('he runs up a wall to a lip four and a half metres high', () => { const s = yard(k => { k.slab(0, 4.5, -10, 10, 6, 4.5); }), P = s.player, go = { mz: -1, sprint: true }; play(s, 0.4, go); let up = false; for (let n = 0; n < 300 && P.p.y < 4.4; n++) { const near = P.p.z < -5.2; play(s, 1 / 60, { ...go, jump: near && n % 6 < 2 }); up ||= !!P.air.wall; } expect(up).toBe(true); play(s, 0.5); expect(P.p.y).toBeCloseTo(4.5); expect(P.state).toBe('ground'); });
   test('a wall lets go of him when he lets go of the stick, and cannot be run twice in one flight', () => { const s = yard(k => { k.wall(1.1, 0, -14, 0.5, 40, 12); }), P = s.player, go = { mz: -1, sprint: true }; play(s, 0.6, go); press(s, go); play(s, 0.15, { ...go, jump: true }); press(s, go); expect(P.air.wall).not.toBeNull(); play(s, 0.05); expect(P.air.wall).toBeNull(); press(s, { ...go, mx: 0.3 }); expect(P.air.wall).toBeNull(); });
+  /** Along a row of stones beside his way, this wide and this far apart: how long he runs before the wall ends for him, and how many times he can take it in one flight. */
+  const row = (wide: number, gap: number, bend = 0) => {
+    const s = yard(k => { for (let n = 0; n < 24; n++) k.wall(1.1 - bend * n * n * 0.01, 0, 2 - n * (wide + gap), 0.5, wide, 14); }), P = s.player, go = { mz: -1, sprint: true }; play(s, 0.6, go); press(s, go); play(s, 0.15, { ...go, jump: true }); press(s, go); const z = P.p.z; let far = 0, was = false, times = 0;
+    for (let n = 0; n < 200 && P.state === 'air'; n++) { const on = !!P.air.wall; if (on && !was) times++; if (on && times === 1) far = z - P.p.z; was = on; play(s, 1 / 60, { ...go, jump: !on && n % 6 < 2 }); } return { far, times };
+  };
+  test('one run goes on from stone to stone, along a bend, and over gaps no wider than a stride', () => { for (const r of [row(2, 0), row(2, 0, 0.6), row(1.3, 0.85), row(2, 1.2)]) expect(r.far).toBeGreaterThan(6); expect(row(1.6, 3).far).toBeLessThan(3); });
+  test('the next stone of a wall is no new wall', () => { expect(row(2, 0).times).toBeLessThanOrEqual(2); });
 });

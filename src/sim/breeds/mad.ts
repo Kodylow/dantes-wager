@@ -51,7 +51,7 @@ export class Mad {
   tick(e: Enemy): boolean {
     const s = this.s, P = s.player, C = BREED.mad; if (e.state === 'dormant') return false; if (!RUNS.has(e.state) || e.state === 'recover' && !e.act || s.arsenal.held(e.id)) { const q = this.runs.get(e); if (q) { q.t = 0; q.past = false; q.yaw = e.yaw; } if (e.state !== 'dead') this.run(e); return false; }
     const r = this.run(e), d = hdist(e.p, P.p), to = yawOf(P.p.x - e.p.x, P.p.z - e.p.z); if (e.state === 'idle') { if (d > 22 || Math.abs(e.p.y - P.p.y) > 4) return false; e.state = 'chase'; e.seen = 1; } e.calm += DT; r.t += DT;
-    if (r.drag > 0) { r.drag -= DT; if (P.state === 'hurt') { const f = fwd(r.yaw); P.vel.x = f.x * C.drags; P.vel.z = f.z * C.drags; s.brink(f); } else r.drag = 0; }
+    if (r.drag > 0) { r.drag -= DT; if (P.state === 'hurt') { const f = fwd(r.yaw); P.vel.x = f.x * C.drags; P.vel.z = f.z * C.drags; s.lip(f); } else r.drag = 0; }
     if (P.state === 'dead') { e.act = null; e.state = 'chase'; }
     if (e.act) return this.bite(e, r, d, to);
     e.state = 'chase'; const off = angDiff(to, r.yaw);

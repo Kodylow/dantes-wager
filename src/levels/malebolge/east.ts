@@ -107,6 +107,8 @@ export function east(k: Build) {
   broke(1, 8.5, fl + 2.6, -112, null, { cleared: 'simony2' });
   // The drowned font: "the flame of unctuous things" (19.28) lies on the floor. Two stones sink almost into it and come up.
   k.slab(29.2, fl + 0.9, -110, 1.6, 2.8, 1.4); k.slab(31, fl + 1.8, -110, 2, 2.8, 2.2); k.go('run', 29, fl + 0.9, -110); k.go('run', 30.8, fl + 1.8, -110); k.sand(zone(46, fl + 0.4, -110, 24, 1.2, 25), { id: 'oil', dps: 22 });
+  // What burns there sends its heat up: far over the head of whoever walks, and enough to bear a spread cloak back to the height of the bridge.
+  k.winds.push({ zone: zone(46, fl + 25, -109, 22, 34, 22), dir: at(0, 1, 0), strength: 13, period: 8, on: 8, phase: 0 });
   const l1 = k.lift(35.6, fl + 1.3, -110, 3.4, 3.4, 2, { h: 1.6, speed: 1.5, pause: 1.3, climb: true }), l2 = k.lift(47, fl + 1.3, -110, 3.4, 3.4, 2.2, { h: 1.6, speed: 1.5, pause: 1.3, phase: 0.5, climb: true });
   k.ride(l1, 1); k.slab(41.2, fl + 2.4, -106.5, 2.8, 2.8, 2.4); k.go('run', 41.2, fl + 2.4, -106.5); k.ride(l2, 1);
   k.slab(54, fl + 2.6, -112, 6.4, 6.4, 2.6); broke(2, 54, fl + 2.6, -112, FONTS[2], {}, ['oil']);

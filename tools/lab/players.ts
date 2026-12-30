@@ -5,13 +5,15 @@ import { NO_INPUT, type Input, type V3 } from '../../src/sim/types.ts';
 import { DT, hdist, rng } from '../../src/sim/math.ts';
 
 export const KINDS = ['expert', 'novice', 'sprinter', 'wanderer', 'masher'] as const;
-export type Kind = typeof KINDS[number];
+/** Asked for by name only (`--kind leaper`): the first question for a level when Dante learns a new way to move. */ export const EXTRA = ['leaper'] as const;
+export type Kind = typeof KINDS[number] | typeof EXTRA[number];
 export const ABOUT: Record<Kind, string> = {
   expert: 'plays the route cleanly; must always finish',
   novice: 'misses half its parries and notices a coming blow 0.15 s late',
   sprinter: 'runs past every fight, and goes back only for one that locks the way',
   wanderer: 'strays from the route, drops off ledges, stands still to look',
   masher: 'follows the route while pressing random buttons',
+  leaper: 'strays like the wanderer, but at a run, over edges and walls, with every leap he has learnt',
 };
 export interface Player { bot: Bot; think(): Input }
 
@@ -86,7 +88,7 @@ class Sprinter implements Player {
   }
 }
 class Wanderer implements Player {
-  bot: Bot; private sim: Sim; private seed: number; private r: () => number; private t = 0; private until = 5; private mode: 'route' | 'stray' | 'rest' = 'route'; private dx = 0; private dz = 0; private retries = 0; private far = 0;
+  bot: Bot; protected sim: Sim; private seed: number; protected r: () => number; private t = 0; private until = 5; private mode: 'route' | 'stray' | 'rest' = 'route'; private dx = 0; private dz = 0; private retries = 0; private far = 0;
   constructor(sim: Sim, seed: number) { this.sim = sim; this.seed = seed; this.r = rng(seed * 7919 + 1); this.bot = new Bot(sim, EXPERT, seed); }
   think(): Input {
     const s = this.sim, P = s.player; this.t += DT;
@@ -103,18 +105,28 @@ class Wanderer implements Player {
     }
     // On a wall it strayed onto, the bot knows whether to climb on or let go.
     if (this.t > this.until && (P.state === 'ground' || P.state === 'climb')) { this.back(); return this.bot.think(); }
+    if (this.mode === 'stray' && this.leaps) return this.vault(this.dx, this.dz);
     if (this.mode === 'rest' || P.state !== 'ground') return NO_INPUT;
     // A curious person looks before stepping off: drops under 4 m only.
     const g = s.world.ground(P.p.x + this.dx, P.p.z + this.dz, P.p.y + 0.5);
     if (!g || g.y < P.p.y - 4) { this.t = this.until; return NO_INPUT; }
     return { ...NO_INPUT, mx: this.dx, mz: this.dz };
   }
+  protected leaps = false; protected vault(_x: number, _z: number): Input { return NO_INPUT; }
   /** Rejoin at a route point already passed, as a person retraces their steps; each retry goes further back. */
   private back(skip = 0) {
     const s = this.sim, P = s.player.p, i = this.bot.i;
     const near = s.level.route.map((w, k) => ({ k, d: hdist(w.p, P) + Math.abs(w.p.y - P.y) * 4 + (i - k) * 0.2 /* a way that comes home to where it began is not begun again */ })).filter(o => o.k <= i).sort((a, b) => a.d - b.d);
     this.bot = new Bot(s, EXPERT, ++this.seed).resume(this.bot, near.length ? near[skip % near.length].k : i);
     this.mode = 'route'; this.t = 0; this.until = 4 + this.r() * 6;
+  }
+}
+/** Wherever it strays it goes at a sprint and jumps, jumps again at the top of the leap, and holds on to any wall it meets: over railings, round gates and up on to what nobody was meant to stand on. */
+class Leaper extends Wanderer {
+  protected override leaps = true; private n = 0;
+  protected override vault(x: number, z: number): Input {
+    const P = this.sim.player, k = this.n++; if (P.state === 'climb') return { ...NO_INPUT, mx: x, mz: z, jump: k % 50 < 2 };
+    return { ...NO_INPUT, mx: x, mz: z, sprint: true, jump: P.state === 'ground' ? k % 24 < 3 : P.air.wall ? P.t > 0.5 && k % 6 < 2 : !!P.air.wheel || P.vel.y < -3 && this.sim.has('wheel') || P.vel.y < 1.5 && P.air.leap && k % 6 < 2 };
   }
 }
 const BUTTONS = (Object.keys(NO_INPUT) as (keyof Input)[]).filter(k => typeof NO_INPUT[k] === 'boolean' && k !== 'sprint');
@@ -129,4 +141,4 @@ class Masher implements Player {
     return out;
   }
 }
-export const PLAYERS: Record<Kind, new (sim: Sim, seed: number) => Player> = { expert: Expert, novice: Novice, sprinter: Sprinter, wanderer: Wanderer, masher: Masher };
+export const PLAYERS: Record<Kind, new (sim: Sim, seed: number) => Player> = { expert: Expert, novice: Novice, sprinter: Sprinter, wanderer: Wanderer, masher: Masher, leaper: Leaper };

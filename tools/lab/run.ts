@@ -5,12 +5,12 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { Worker } from 'node:worker_threads';
 import { LEVELS } from '../../src/levels/index.ts';
-import { KINDS, type Kind } from './players.ts';
+import { EXTRA, KINDS, type Kind } from './players.ts';
 import { LIMITS, observe, type Run } from './observe.ts';
 import { flag, has, levelsFrom, whole } from './args.ts';
 
 const ids = levelsFrom(process.argv[2]), kinds = (flag('kind', KINDS.join(',')).split(',')) as Kind[], limit = whole('limit', LIMITS.seconds), out = flag('out', 'shots/lab');
-for (const k of kinds) if (!KINDS.includes(k)) { console.error(`unknown kind ${k}; choose from ${KINDS.join(', ')}`); process.exit(1); }
+for (const k of kinds) if (![...KINDS, ...EXTRA].includes(k)) { console.error(`unknown kind ${k}; choose from ${[...KINDS, ...EXTRA].join(', ')}`); process.exit(1); }
 const one = has('seed') ? whole('seed', 1) : null;
 if (has('trace')) { for (const id of ids) for (const k of kinds) { console.log(`${id} ${k} seed ${one ?? 1}`); observe(LEVELS[id], k, one ?? 1, limit, s => console.log(s), has('drill')); } process.exit(0); }
 

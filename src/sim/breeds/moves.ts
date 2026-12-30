@@ -135,7 +135,8 @@ export const BREED = {
   /** The Sullen, metres and seconds. `deep`, `up`, `out`: his feet under the floor of the mire while he lies in wait, while an arm is out, and hauled up to the waist. `wakes`, `swims`, `near`: how he comes. `reach`, `shuts`, `grips`: from where a hand comes up, how long it takes, and how near Dante must still be. `arm`: how far before him his hand is. `holds`, `dmg`: and then. `cut`: a stroke of his that meets the hand. `lies`: in the air. `rests`, `every`: before that one, and before any, tries again. */
   sullen: { hp: 90, deep: 2.6, up: 1.62, arm: 0.46, out: 0.85, wakes: 8, swims: 1.5, near: 0.55, reach: 0.95, shuts: 0.62, grips: 1.05, holds: 1.9, dmg: 6, cut: 1.7, lies: 3.2, rests: 4, every: 3.5 },
   ram: { half: 0.27, v: 1.5, turn: 1.9, near: 2.4, from: 0.9, to: 8, every: [1.8, 3], goes: 0.8, ends: 1.4, rush: 13, whirls: [0.74, 1.2], butts: 1.6, seam: 0.62, ice: 0.2, cracks: 4, thaws: 26, gives: 0.3, tears: 14, reels: 1.5, spite: 3, hates: 8.5, dashed: 26, stuns: 1.9, between: 24, run: 5.4, gores: [0.7, 1.5] },
-  hurler: { /** So much longer between two dives while the giant is about: he is enough to watch. */ awe: 1.3, every: [4.2, 6], near: 5, far: 24, reach: 16, take: 0.4, loose: 1.15 },
+  /** `hand`: his own blows against a brute's: he is a thrower. */
+  hurler: { hand: 0.5, /** So much longer between two dives while the giant is about: he is enough to watch. */ awe: 1.3, every: [4.2, 6], near: 5, far: 24, reach: 16, take: 0.4, loose: 1.15 },
   /** What the storm does to a body thrown up into it: taken after so many metres. */
   storm: { side: 0.8, up: 0.95, top: 12, take: 8 },
 } as const;

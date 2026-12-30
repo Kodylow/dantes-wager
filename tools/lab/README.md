@@ -17,6 +17,7 @@ Each takes `lust,dis` or `all`. In parallel, give each its own `--out` (and `--p
 | sprinter | runs past every fight unless there is nowhere to run (a boat, a place it must hold), and goes back only for one that locks the way |
 | wanderer | strays, drops off ledges under 4 m, stands still to look |
 | masher | the route, with random buttons |
+| leaper | only with `--kind leaper`: strays at a run, over edges and walls, with every leap he has learnt |
 
 **Broken** fails the checks: an expert run that does not finish, a crash, a bad number, a player inside stone or falling for ten seconds, a run that does not repeat exactly, an error in the browser, an exit to a level that does not exist or that fires long before the route ends, a cutscene that is missing, empty or written twice, a checkpoint the expert cannot play on from after dying there, or fewer runs than it takes to prove a level.
 **To look at** never fails: other players giving up, places where a fifth of all runs (or a third of one kind, except the masher) die or lose five seconds, triggers and enemies nobody meets, views over 450 draw calls or 4M triangles, blank pictures, points the camera could not reach.

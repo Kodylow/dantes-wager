@@ -78,7 +78,7 @@ export class Rolls {
         const to = this.before(e, w.r); this.move(w, to.x - w.p.x, to.z - w.p.z); w.p.y = e.p.y; const short = Math.hypot(to.x - w.p.x, to.z - w.p.z);
         // Stone stops his stone, and so him; and if it does not come free he leaves it and comes without.
         if (short > 0.06) { const f = fwd(e.yaw); s.fight.nudge(e, -f.x * Math.min(short, 5 * DT), -f.z * Math.min(short, 5 * DT), false, 0.3); w.jams += DT; if (w.jams > C.jams) { w.jams = 0; e.act = null; if (e.state !== 'chase') e.state = 'chase'; this.loose(w, f, 0, 'foe'); w.by = null; this.rest.set(e, C.fists); continue; } } else w.jams = Math.max(0, w.jams - DT * 0.5);
-        if (w.shook > 0) { w.shook -= DT; const f = fwd(e.yaw); if (hdist(w.p, P.p) < w.r + 1.3 && P.state !== 'dodge' && P.state !== 'finish') { P.act = null; if (P.state === 'attack') s.set('ground'); P.vel.x = f.x * C.off; P.vel.z = f.z * C.off; s.brink(f); } } w.v = { x: 0, z: 0 }; this.meet(w, false); continue;
+        if (w.shook > 0) { w.shook -= DT; const f = fwd(e.yaw); if (hdist(w.p, P.p) < w.r + 1.3 && P.state !== 'dodge' && P.state !== 'finish') { P.act = null; if (P.state === 'attack') s.set('ground'); P.vel.x = f.x * C.off; P.vel.z = f.z * C.off; s.lip(f); } } w.v = { x: 0, z: 0 }; this.meet(w, false); continue;
       }
       const sp = Math.hypot(w.v.x, w.v.z), g = s.world.ground(w.p.x, w.p.z, w.p.y + 0.35, 0.1), low = g ? g.y : -Infinity;
       if (w.p.y > low + 0.02) { w.vy -= T.gravity * DT; w.p.y = Math.max(low, w.p.y + w.vy * DT); if (w.p.y === low) { if (w.vy < -5) this.say(w, 'fall'); w.vy = 0; } } else { w.p.y = low; w.vy = 0; }
