@@ -45,8 +45,8 @@ export class Pace {
   private sum = 0; private n = 0; private trial: { from: number; ms: number } | null = null; private rest = 0; private easy = 0; private top = 1; private hold = 0; private skip = 0;
   /** Device pixels to draw for each CSS pixel. */
   ratio(w: number, h: number, dpr: number, q: Quality) { return Math.min(dpr, 2, Math.sqrt(PIXELS[q] / Math.max(1, w * h))) * this.scale; }
-  /** The same for the finished picture, never fewer than are drawn. Falling behind does not change it: only the scene is drawn smaller. */
-  screen(w: number, h: number, dpr: number, q: Quality) { return Math.max(this.ratio(w, h, dpr, q), Math.min(dpr, 2, Math.sqrt(SCREEN[q] / Math.max(1, w * h)))); }
+  /** The same for the finished picture, never fewer than are drawn. Scales gently when the card falls behind so full-screen post passes also get relief. */
+  screen(w: number, h: number, dpr: number, q: Quality) { return Math.max(this.ratio(w, h, dpr, q), Math.min(dpr, 2, Math.sqrt(SCREEN[q] / Math.max(1, w * h))) * Math.sqrt(this.scale)); }
   /** One frame took `ms`. True when `scale` has changed and the picture must be sized again. */
   frame(ms: number): boolean {
     if (ms > 250 || ms <= 0) return false; // loading, or a tab that was away
