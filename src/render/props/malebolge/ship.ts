@@ -2,48 +2,21 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, Cylinde
 import * as TSL from 'three/tsl';
 import { A, B, clock, crowd, flameLook, geo, join, lick, num, once, pool, teardrop, tint, type N } from './west-kit.ts';
 import { overlay } from '../../skins/scans.ts';
+import { galley } from './pieces.ts';
 import { dikeTop, ditch, SHIP } from '../../../levels/malebolge/layout.ts';
 import level from '../../../levels/malebolge.ts';
 import type { Tick } from '../types.ts';
 const { attribute, positionLocal, sin, uniform, smoothstep, vec3 } = TSL as N;
 
-/** Half her length, and her lines from stern (-1) to bow (1). Between them she has to hold the whole of the deck he stands on. */
-const L = 10.6, beam = (t: number) => 3.5 * Math.max(0, 1 - Math.abs(t) ** 4.4) ** 0.6, sheer = (t: number) => 0.24 + 2.5 * Math.abs(t) ** 4.5, keel = (t: number) => -2.7 + 3.1 * t ** 6;
-/** How far out her side stands at s, from the rail (0) to the keel (1). */
-const belly = (s: number) => (1 - s ** 2.6) ** 0.62 * (1 + 0.1 * Math.sin(s * Math.PI));
+/** Half her length and half her beam where she rides the water, for the fires along it. */
+const L = 10.6, beam = (t: number) => 3.5 * Math.max(0, 1 - Math.abs(t) ** 4.4) ** 0.6;
 type P3 = [number, number, number];
-const quads = (list: P3[][]): BufferGeometry => {
-  const p: number[] = []; for (const [a, b, c, d] of list) p.push(...a, ...b, ...c, ...a, ...c, ...d);
-  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(p.length / 3 * 2), 2)); g.computeVertexNormals(); return g;
-};
 const rope = (pts: P3[], r: number, seg = 20, rad = 7) => new TubeGeometry(new CatmullRomCurve3(pts.map(p => new Vector3(...p))), seg, r, rad);
 const DARK = 0x2a2019, WORN = 0x4c3b2c, CHAR = 0x120e0c;
 
-/** Her body: lapped strakes, ribs, rails, boards, curled ends and a mast that carries what is left of the sail. Nothing stands on the boards he fights on. */
-function hull(rand: () => number): BufferGeometry {
-  const parts: BufferGeometry[] = [], N = 9, M = 40;
-  for (const o of [-1, 1]) for (let j = 0; j < N; j++) {
-    const list: P3[][] = [], at = (i: number, s: number, out: number): P3 => { const t = i / M * 2 - 1; return [t * L, sheer(t) + (keel(t) - sheer(t)) * s, o * (beam(t) * belly(s) + out)]; };
-    // Each strake laps over the one below, and the lip of it takes the light. Two are stove in.
-    for (let i = 0; i < M; i++) {
-      if (j > 2 && (i * 7 + j * 13 + (o > 0 ? 5 : 0)) % 41 === 0) continue; const a = j / N, b = (j + 1) / N, flip = (q: P3[]) => o > 0 ? q : [...q].reverse();
-      list.push(flip([at(i, b, 0.09), at(i + 1, b, 0.09), at(i + 1, a, 0.02), at(i, a, 0.02)]), flip([at(i, b, 0), at(i + 1, b, 0), at(i + 1, b, 0.09), at(i, b, 0.09)]), flip([at(i, a, -0.06), at(i + 1, a, -0.06), at(i + 1, b, -0.06), at(i, b, -0.06)]));
-    }
-    parts.push(tint(quads(list), j > 5 ? CHAR : j % 3 ? DARK : WORN));
-  }
-  for (const o of [-1, 1]) {
-    parts.push(tint(rope(Array.from({ length: 21 }, (_, i): P3 => { const t = i / 10 - 1; return [t * L, sheer(t) + 0.03, o * beam(t)]; }), 0.13, 70, 7), WORN));
-    for (let x = -8; x <= 8; x += 1.15) { const t = x / L, h = 0.36 + rand() * 0.14; parts.push(tint(new BoxGeometry(0.2, h, 0.17).translate(x, sheer(t) - 0.08, o * (beam(t) - 0.1)), DARK)); }
-  }
-  // Boards, end to end in three lengths, each a little out of true.
-  for (let i = 0; i < 13; i++) {
-    // Each runs as far as her side lets it.
-    const z = (i - 6) * 0.5; let end = 0; while (end < 8.7 && beam((end + 0.1) / L) > Math.abs(z) + 0.2) end += 0.1;
-    for (let a = -end; a < end - 0.3;) { let b = Math.min(end, a + 3 + rand() * 3.5); if (end - b < 1) b = end; parts.push(tint(new BoxGeometry(b - a - 0.05, 0.12, 0.46).rotateX((rand() - 0.5) * 0.03).translate((a + b) / 2, -0.06 + (rand() - 0.5) * 0.025, z), [DARK, WORN, 0x3b2d22][Math.floor(rand() * 3)])); a = b; }
-  }
-  for (let x = -7; x <= 7; x += 2) parts.push(tint(new BoxGeometry(0.24, 0.3, 5.9).translate(x, -0.3, 0), CHAR));
-  // Stern and stem run up and curl over, as the old ships did.
-  parts.push(tint(rope([[-9.6, -1.9, 0], [-10.6, 0.8, 0], [-11.4, 3.2, 0], [-11, 5.4, 0], [-9.6, 6.2, 0], [-8.8, 5.4, 0], [-9.4, 4.7, 0]], 0.3, 44, 9), DARK), tint(rope([[9.6, -1.9, 0], [10.7, 0.8, 0], [11.7, 2.9, 0], [12.1, 4.9, 0], [11.4, 6.1, 0], [10.4, 5.8, 0], [10.6, 5, 0]], 0.28, 44, 9), DARK), tint(rope([[9.2, -2.2, 0], [11, -1.7, 0], [13, -1.3, 0]], 0.34, 12, 8), CHAR));
+/** What still stands on her: a mast that carries what is left of the sail. Nothing is in the way of a fight. */
+function rig(): BufferGeometry {
+  const parts: BufferGeometry[] = [];
   // The mast stands far aft, raked, its yard hanging by one end.
   const mast: P3[] = [[-7.9, -0.4, 0], [-8.1, 4, 0.05], [-8.5, 9.6, 0.2]]; parts.push(tint(rope(mast, 0.21, 16, 9), DARK), tint(rope([[-8.2, 7.2, -4.2], [-8.3, 8.4, 0.1], [-8.1, 9, 3.6]], 0.13, 14, 7), DARK));
   for (const [z, x] of [[-3, -5.6], [3, -5.6], [-2.6, -9.2], [2.6, -9.2]]) parts.push(tint(rope([[-8.5, 9.3, 0.2], [(x - 8.5) / 2, 4.7, z * 0.52], [x, 0.5, z]], 0.035, 10, 5), CHAR));
@@ -55,13 +28,15 @@ function rags(rand: () => number): BufferGeometry {
 }
 const oars = (o: number): BufferGeometry => join(Array.from({ length: 7 }, (_, i) => i).filter(i => i !== (o > 0 ? 2 : 5)).flatMap(i => { const x = -5.4 + i * 1.8; return [tint(new CylinderGeometry(0.06, 0.075, 5.6, 6).rotateX(Math.PI / 2).translate(x, 0, o * 2.55), WORN), tint(new BoxGeometry(0.34, 0.05, 1.5).translate(x, 0, o * 5.9), DARK)]; }));
 
+/** How high her boards lie above her keel, in metres. */
+const BOARDS = 4.12;
 /** The ship of Ulysses: "of the oars made wings for our mad flight" (26.125). She rides on the deck the game moves, blended like any other moving stone. */
 export function madShip(rand: () => number): Object3D {
   const wood = once('ship-wood', () => { const m = new MeshStandardNodeMaterial({ roughness: 0.82 }), p: N = positionLocal, low = smoothstep(0.4, -2.8, p.y); m.colorNode = attribute('color', 'vec3').mul(1.55);
     // Fire from the valley under her gets up between the strakes.
     m.emissiveNode = vec3(1, 0.24, 0.04).mul(low.pow(2)).mul(sin(clock.mul(2.3).add(p.x.mul(1.7))).mul(0.18).add(0.42)); return overlay(m, 'wood', { travels: true, size: 1.7, deep: 1.4, strong: 0.95 }); });
   const cloth = once('ship-sail', () => { const m = new MeshStandardNodeMaterial({ side: 2, roughness: 0.95 }), h = smoothstep(7.8, 4, geo.y); m.colorNode = attribute('color', 'vec3').mul(TSL.mx_noise_float(geo.mul(vec3(1, 1.4, 5))).mul(0.45).add(TSL.mx_noise_float(geo.mul(vec3(3, 26, 30))).mul(0.25)).add(0.75)).mul(smoothstep(3.8, 7, geo.y).mul(0.85).add(0.15)); m.alphaTest = 0.5; m.opacityNode = smoothstep(-0.42, -0.38, TSL.mx_noise_float(geo.mul(vec3(1, 0.9, 1.6)).add(3.7)).add(smoothstep(4, 7.5, geo.y).mul(0.35))); m.positionNode = geo.add(vec3(sin(clock.mul(2.1).add(geo.y.mul(1.3)).add(geo.z.mul(2))).mul(0.34).mul(h), 0, sin(clock.mul(1.7).add(geo.y)).mul(0.1).mul(h))); return m; });
-  const root = new Group(), ship = new Group(), wide = new Group(), body = new Mesh(hull(rand), wood), sail = new Mesh(rags(rand), cloth); body.castShadow = body.receiveShadow = sail.castShadow = true; body.name = 'malebolge:ship'; wide.scale.set(SHIP.long / 14, 1, SHIP.wide / 6.4); wide.add(body, sail); ship.add(wide);
+  const root = new Group(), ship = new Group(), wide = new Group(), body = new Mesh(rig(), wood), hull = galley(), sail = new Mesh(rags(rand), cloth); body.castShadow = body.receiveShadow = sail.castShadow = true; body.name = 'malebolge:ship'; wide.scale.set(SHIP.long / 14, 1, SHIP.wide / 6.4); wide.add(body, sail); ship.add(wide, hull); hull.position.y = -BOARDS;
   const row = [-1, 1].map(o => { const m = new Mesh(oars(o), wood); m.position.set(0, 0.5, o * 3.55); wide.add(m); return m; });
   // Flames stand along her waterline, a lamp of the same at the stern. A = [x, y, z, phase], B.x = size.
   const a: number[][] = [], b: number[][] = []; for (let i = 0; i < 34; i++) { const t = -0.94 + 1.88 * rand(), o = i % 2 ? 1 : -1; a.push([t * L, -2.9 + rand() * 0.6, o * (beam(t) * 1.02 + 0.75), rand() * 6.28]); b.push([0.7 + rand() * 0.6, 0, 0, 0]); } a.push([-9.3, 4.9, 0, 1]); b.push([0.55, 0, 0, 0]);
