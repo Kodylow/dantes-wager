@@ -1,6 +1,7 @@
 import type { Sim } from './sim.ts';
 import type { Leap, V3, Zone } from './types.ts';
 import { fwd } from './math.ts';
+import { T } from './tuning.ts';
 
 /** What the ground under him offers: read by whatever shows him where and when he can leap. Pure, and changes nothing. */
 const inside = (p: V3, z: Zone, more = 0) => Math.abs(p.x - z.c.x) <= z.h.x + more && Math.abs(p.y - z.c.y) <= z.h.y && Math.abs(p.z - z.c.z) <= z.h.z + more;
@@ -45,3 +46,10 @@ export function clearFall(blocked: (p: V3) => boolean, a: V3, b: V3): number {
 
 /** The leap of faith he would make if jump were pressed now. What lights the brink, leans him over it and shows the key all ask this. */
 export const offered = (s: Sim): Leap | null => s.player.state === 'ground' && s.brink?.ready ? s.brink.leap : null;
+
+/** Where the sure leap across a gap would set him down, if he stands before one and looks over it: the same question that `assist` asks when he goes. Null where he would not be carried. */
+export function across(s: Sim): V3 | null {
+  const P = s.player; if (s.cutscene || P.state !== 'ground' || !s.can('jump') || !s.can('assist')) return null; const f = fwd(P.yaw), ahead = s.world.ground(P.p.x + f.x * 1.7, P.p.z + f.z * 1.7, P.p.y + T.step, 0.05); if (ahead && ahead.y > P.p.y - 0.9) return null;
+  const g = s.gravity, far = 1 / Math.sqrt(g), v = T.jumpV, G = T.gravity * g, rise = v * v / (2 * T.gravity);
+  return s.landing(f.x, f.z, { min: T.leapMin, max: T.leapMax * far, up: T.leapUp + rise * (1 / g - 1) * 0.8, down: T.leapDown, cone: T.leapCone, ideal: 4 * far, time: dy => (v + Math.sqrt(Math.max(0, v * v - 2 * G * dy))) / G })?.to ?? null;
+}

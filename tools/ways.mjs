@@ -55,7 +55,7 @@ for (const id of want) {
       };
     }
     window.__t0 = s.time; const read = g.ctl.read.bind(g.ctl); g.ctl.read = () => window.__hands(); void read; void wind;
-    window.__tell = () => `${(s.time - window.__t0).toFixed(2)} ${P.state}${P.air.fling > 0 ? '+fling' : ''}${P.air.stoop ? '+stoop' : ''} ${P.stream ?? ''} at ${P.p.x.toFixed(1)},${P.p.y.toFixed(1)},${P.p.z.toFixed(1)} v ${Math.hypot(P.vel.x, P.vel.y, P.vel.z).toFixed(1)} hp ${P.hp.toFixed(0)} foes ${s.enemies.filter(e => e.state !== 'dead' && Math.hypot(e.p.x - P.p.x, e.p.z - P.p.z) < 20).map(e => e.id + ':' + e.state + ':' + e.hp.toFixed(0)).join(' ')}`;
+    window.__tell = () => `${(s.time - window.__t0).toFixed(2)} ${P.state}${P.air.fling > 0 ? '+fling' : ''}${P.air.stoop ? '+stoop' : ''} ${P.stream ?? ''} at ${P.p.x.toFixed(1)},${P.p.y.toFixed(1)},${P.p.z.toFixed(1)} v ${Math.hypot(P.vel.x, P.vel.y, P.vel.z).toFixed(1)} cam ${g.rail.cam.position.distanceTo({ x: P.p.x, y: P.p.y + 1, z: P.p.z }).toFixed(1)} fov ${g.rail.cam.fov.toFixed(0)} hp ${P.hp.toFixed(0)} foes ${s.enemies.filter(e => e.state !== 'dead' && Math.hypot(e.p.x - P.p.x, e.p.z - P.p.z) < 20).map(e => e.id + ':' + e.state + ':' + e.hp.toFixed(0)).join(' ')}`;
     if (!window.__calm) { window.__calm = true; g.r.setAnimationLoop?.(null); }
   }, id);
   const f = `${out}/${id}.mp4`, n = Math.round(+opt('secs', 13) * fps), ticks = []; const ff = dry ? null : spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-movflags', '+faststart', f], { stdio: ['pipe', 'inherit', 'inherit'] });
