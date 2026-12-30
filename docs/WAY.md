@@ -23,6 +23,8 @@ Kody, playing Lucifer: "the text in the middle is annoying", and the map stood i
 - A hint is one line: about 60 characters. In a fight it stays five seconds at most.
 - `node tools/way/fights.mjs <levels>` photographs fights, lists every mark on the screen and fails if one is in the middle.
 
+- **On a phone** the thumbs own the right side up to 256 px from the foot. `node tools/way/phone.mjs <level>` photographs two phones held sideways and one upright, and fails if anything lies over a button. Whoever adds a mark to the play screen runs it.
+
 ## Leaps of faith
 Kody could not tell where and when one could be made (30 December). So the world says it, in every level alike, from the level's `leaps` list; a level adds nothing.
 - **Where:** a drift of leaves at the brink, leaves running to it and going over, falling along the very line on which he will fall, and below a heap of them, seen from above ("the leaves fall off, first one and then another", Inf. 3.112-116). `src/render/fx/leaps.ts`, two draws a level.
