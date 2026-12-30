@@ -9,7 +9,7 @@ export function bounce() {
   const deep = nz + 2, data = new Uint16Array(nx * ny * deep * 7 * 4), t = new Data3DTexture(data, nx, ny, deep * 7); t.format = RGBAFormat; t.type = HalfFloatType; t.minFilter = t.magFilter = LinearFilter; t.needsUpdate = true;
   g.dispose(); g.texture = t; // The one it made for itself is for baking in place.
   const bodies = new Map<PlaceId, Uint16Array>(), asked = new Map<PlaceId, Promise<void>>(); let laid: PlaceId | null = null;
-  const ask = (id: PlaceId) => { let p = asked.get(id); if (!p) asked.set(id, p = fetch(`/assets/places/wood/bounce-${id}.bin`).then(r => { if (!r.ok) throw new Error(`bounce-${id}.bin: ${r.status}`); return r.arrayBuffer(); }).then(b => {
+  const ask = (id: PlaceId) => { let p = asked.get(id); if (!p) asked.set(id, p = fetch(new URL(`assets/places/wood/bounce-${id}.bin`, new URL(import.meta.env.BASE_URL, document.baseURI)).href).then(r => { if (!r.ok) throw new Error(`bounce-${id}.bin: ${r.status}`); return r.arrayBuffer(); }).then(b => {
     const { lo, hi } = PLACES[id], said = new Float32Array(b, 0, 10), body = new Uint16Array(b, 40); if ([...lo, ...hi, ...N].some((v, i) => v !== said[i]) || body.length !== nx * ny * nz * 27) throw new Error(`bounce-${id}.bin was made for another lattice: run tools/places/bounce.mjs`);
     bodies.set(id, body); })); return p; };
   /** Lays the light of this place over it. False while its file is still on the way. */

@@ -32,7 +32,7 @@ const AIR: [(x: number, y: number, z: number, s: { fled: boolean; met: boolean }
   // Limbo, where she came down: no wind, no hour, and one grey.
   [(_x, y) => y < -200, { fog: 0x26292b, d: 0.03, dawn: 0, sun: 0.35, fill: 1.5, low: 0, floor: -330, key: 0xb9c4cc }],
   // The last of that sun, when Virgil has come: it lies between the trunks in pools, red, and the rest is already night.
-  [(_x, _y, _z, s) => s.met, { fog: 0x241f2a, d: 0.009, dawn: 0.05, sun: 3.2, fill: 0.7, thrown: 3, dusk: 1.2, low: 0.03, floor: -9, key: 0xff7f42, from: DUSK, hot: [0.8, 0.22, 0.07] }],
+  [(_x, _y, _z, s) => s.met, { fog: 0x15121b, d: 0.0065, dawn: 0.05, sun: 3.6, fill: 0.5, thrown: 3, dusk: 1.2, low: 0.012, floor: -9, key: 0xff7f42, from: DUSK, hot: [0.8, 0.22, 0.07] }],
   [(x, _y, z, s) => s.fled && (x < -20 || z > -30), { fog: 0x37303a, d: 0.0065, dawn: 0.12, sun: 3.4, fill: 0.5, thrown: 3, dusk: 1.5, low: 0.02, floor: 4, key: 0xff9a5e, from: DUSK, hot: [0.95, 0.33, 0.12] }],
   [(_x, y, z) => y > 60 && z < -481, { fog: 0x8d9298, d: 0.0032, dawn: 1, sun: 4.4, fill: 2.2, low: 0.01, floor: 60, key: 0xffe2b8 }],
   [(_x, _y, z) => z < -406, { fog: 0x3a424c, d: 0.0024, dawn: 0.85, sun: 4.6, fill: 0.4, thrown: 3, low: 0.02, floor: 14, key: 0xffd9a8, from: RAKE }],
