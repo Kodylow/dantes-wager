@@ -1,4 +1,4 @@
-import { type DirectionalLight, Group, HemisphereLight, type Light, Mesh, MeshStandardNodeMaterial, PointLight, TetrahedronGeometry, Vector2, Vector3, type BufferGeometry, type Camera, type Object3D } from 'three/webgpu';
+import { BoxGeometry, type DirectionalLight, Group, HemisphereLight, type Light, Mesh, MeshStandardNodeMaterial, PointLight, TetrahedronGeometry, Vector2, Vector3, type BufferGeometry, type Camera, type Object3D } from 'three/webgpu';
 import { float, positionGeometry, sin, step, vec3 } from 'three/tsl';
 import type { PropSet, Tick } from './types.ts';
 import type { Sim } from '../../sim/sim.ts';
@@ -18,6 +18,7 @@ import { land, lid } from './gate/land.ts';
 import { ashlar, ground, Mason, Shade, shadows } from './gate/ashlar.ts';
 import { basin, cliffs, crags } from './gate/cliff.ts';
 import { hooded } from './gate/bodies.ts';
+import { Copies, has, stood } from './pieces.ts';
 
 const H = PLAN.boat, smooth = (x: number, a: number, b: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const AFLOAT = new Set(gate.movers.filter(m => m.id.startsWith('sail')).map(m => m.solid)), HUNG = new Map([...gate.movers.filter(m => !AFLOAT.has(m.solid) && !m.id.startsWith('hulk')).map(m => [m.solid, m.id] as const), [YARDS.lashed, 'lashed'], [YARDS.stub, 'stub'], [YARDS.ladder, 'ladder']]);
@@ -40,7 +41,7 @@ const FAST = gate.solids.filter(s => !s.id.startsWith('ward') && !HUNG.has(s.id)
 const stretch = (s: { c: { x: number; z: number } }) => s.c.z > 40 ? 'a' : s.c.z > -20 ? 'b' : s.c.x < -178 ? 'g' : s.c.z < -400 ? 'f' : s.c.z < -195 ? 'e' : s.c.x > 38 ? 'c' : 'd';
 /** Solids, merged by look and by stretch of the level so what is behind you is culled. */
 function masonry(rand: () => number): { shore: Group; boat: Group; rock: ReturnType<typeof crags> } {
-  const shore = new Group(), boat = new Group(), bins = new Map<string, BufferGeometry[]>();
+  const shore = new Group(), boat = new Group(), bins = new Map<string, BufferGeometry[]>(), boards = new Mason(new Shade([]));
   // The road and the Gate are laid stone by stone (ashlar.ts), in three stretches.
   const shade = new Shade(FAST.filter(s => !(s.id.startsWith('rock') && s.c.z > -20))), laid = new Map<string, Mason>(), mason = (k: string) => { let m = laid.get(k); if (!m) laid.set(k, m = new Mason(shade)); return m; };
   for (const s of gate.solids) {
@@ -50,13 +51,17 @@ function masonry(rand: () => number): { shore: Group; boat: Group; rock: ReturnT
       m.lay(s, words ? { course: 2.38, long: 7.6, rough: 0.35, gone: 0, rows: [0.56, 0.98, ...Array.from({ length: 10 }, () => 2.38)] } : own ? { course: 2.1, long: 3.4, fine: 60, gone: 0.006 } : { course: 0.95, long: 1.9, fine: s.c.z > 40 || s.c.z < -20 ? 14 : 24, drop: s.c.z > -20 && (wide || s.c.z > 40 && s.h.y > 3.5) ? 40 : 0, gone: s.climb ? 0 : 0.03 });
       if (s.climb && !own) for (const h of holds(s, rand)) m.take(h); continue;
     }
+    const wood = s.id.startsWith('hull') && s.h.y > 0.9 && s.h.y * 2 !== 6; if (wood) boards.lay(s, { course: 0.42, long: 3.6, rough: 0.3, gone: 0.004, fine: 60, skip: [4] });
     const look = s.id.split('.')[0], hull = look === 'hull', big = look === 'rock' && s.h.x > 30, k = hull ? 'boat' : stretch(s);
     const add = (n: string, g: BufferGeometry) => { const q = `${k}|${n}`; if (!bins.has(q)) bins.set(q, []); bins.get(q)!.push(g); };
-    add(look, stone(s, look, { drop: k === 'a' && s.h.y * 2 > 7 ? 48 : k === 'b' && look === 'masonry' && s.h.x > 20 && s.h.z > 5 ? 48 : 0, inward: big && s.c.z > -20 ? 9 : 0, inset: look === 'rock' ? 0.8 : 0 }));
+    add(look, stone(s, look, { drop: k === 'a' && s.h.y * 2 > 7 ? 48 : k === 'b' && look === 'masonry' && s.h.x > 20 && s.h.z > 5 ? 48 : 0, inward: big && s.c.z > -20 ? 9 : 0, inset: look === 'rock' ? 0.8 : wood ? 0.3 : 0 }));
+    // What binds a mast that is built of many timbers.
+    if (wood && s.h.x < 3 && s.h.y > 3) for (let y = s.c.y - s.h.y + 1.1; y < s.c.y + s.h.y - 0.3; y += 2.3) { const b = new BoxGeometry(s.h.x * 2 + 0.3, 0.24, s.h.z * 2 + 0.3); b.rotateY(s.yaw); b.translate(s.c.x, y, s.c.z); add('iron', finish(b)); }
     if (s.climb && look !== 'gate' && look !== 'rock') for (const h of holds(s, rand)) add(look === 'hull' ? 'iron' : look, h);
   }
   for (const [k, gs] of bins) { const [bin, look] = k.split('|'), m = new Mesh(merge(gs), look === 'rock' || look === 'road' ? ground(look) : matter(look)); m.castShadow = m.receiveShadow = true; m.name = `${look}|${bin}`; (bin === 'boat' ? boat : shore).add(m); }
-  for (const [k, m] of laid) { const o = new Mesh(m.build(), ashlar(k.startsWith('gate') ? 'gate' : 'masonry')); o.receiveShadow = true; o.name = k; shore.add(o); if (location.search.includes('count')) console.warn('laid', k, m.triangles); }
+  for (const [k, m] of laid) for (const far of [false, true]) { const o = new Mesh(m.build(far), ashlar(k.startsWith('gate') ? 'gate' : 'masonry')); o.receiveShadow = true; o.name = far ? k + '|far' : k; o.geometry.computeBoundingBox(); shore.add(o); if (!far && location.search.includes('count')) console.warn('laid', k, m.triangles); }
+  const oak = new Mesh(boards.build(), ashlar('timber')); oak.receiveShadow = true; oak.name = 'timber'; boat.add(oak);
   shore.add(shadows(FAST.filter(s => !s.id.startsWith('road') && !(s.id.startsWith('rock') && s.c.z > -20 && s.h.x > 30))));
   const rocks = FAST.filter(s => s.id.startsWith('rock') && !(s.h.x > 30 && s.c.z > -20)), rock = crags(rocks, FAST); shore.add(rock.g);
   return { shore, boat, rock };
@@ -76,7 +81,9 @@ const world = (rand: () => number): Object3D => {
   const flag = banner(), wasps = hornets(1500, rand), run = runners(7000, rand); const lost = runners(900, rand, 'lost'), wheelOut = runners(2300, rand, 'out'), into = runners(960, rand, 'in'); plain.add(...run.o, ...lost.o, ...wheelOut.o, ...into.o, wasps, flag.g);
 
   const spots: [number, number, number, number, number][] = [], b = PLAN.bank, clear = (x: number, z: number) => x > -75 && x < -45 && z < -272;
-  for (let i = 0; i < 900; i++) { const x = b.x0 + 4 + rand() * (b.x1 - b.x0 - 8), z = b.z0 + 0.8 + rand() ** 1.7 * 40; if (!clear(x, z) && !inBay(x, z)) spots.push([x, b.y, z, (rand() - 0.5) * 1.6, -1]); }
+  // They stand in knots, thick at the water and thin behind, every one of them turned to it (3.70-78).
+  const knots = Array.from({ length: 34 }, () => [b.x0 + 6 + rand() * (b.x1 - b.x0 - 12), 2 + rand() ** 1.5 * 27, 3 + rand() * 6] as const); for (const [x, z, r] of [[-12, 27, 5], [-30, 22, 4], [-3, 14, 6], [18, 24, 7], [-84, 26, 5], [-97, 33, 4], [-118, 24, 6]] as const) knots.push([x, z, r], [x, z, r]);
+  for (let i = 0; i < 2300; i++) { const [kx, kz, kr] = knots[Math.floor(rand() * knots.length)]!, a = rand() * 6.283, q = kr * Math.sqrt(rand()), press = i % 5 < 2, x = press ? b.x0 + 4 + rand() * (b.x1 - b.x0 - 8) : kx + Math.cos(a) * q * 1.5, z = b.z0 + Math.max(0.7, press ? 0.7 + rand() ** 2 * 9 : kz + Math.sin(a) * q); if (x > b.x0 + 3 && x < b.x1 - 3 && !clear(x, z) && !inBay(x, z)) spots.push([x, b.y, z, (rand() - 0.5) * 1.1, -1]); }
   for (let i = 0; i < 260; i++) { const x = b.x0 + 4 + rand() * (b.x1 - b.x0 - 8); if (!clear(x, -300) && !inBay(x, -300)) spots.push([x, b.y, b.z0 + 0.4, (rand() - 0.5) * 0.4, rand()]); }
   for (let i = 0; i < 26; i++) spots.push([-25 + rand() * 18, -42.5, -249.5 + rand() * 4, (rand() - 0.5) * 2, -1]);
   const crowd = waiting(spots, rand), eddy = bay(rand); root.add(eddy.g); plain.add(...crowd.o);
@@ -87,12 +94,13 @@ const world = (rand: () => number): Object3D => {
   const taut = GYRE.held.map(([a, r, y], i) => { const p = polar(a, r, y), n = gate.solids.find(s => s.id === gate.movers.find(m => m.id === `net${i + 1}`)!.solid)!, top = new Vector3(n.c.x, n.c.y + n.h.y + 34, n.c.z), post = new Mesh(merge([tube([[p.x, p.y - 0.3, p.z, 0.42], [p.x, p.y + 1.4, p.z, 0.3], [p.x, p.y + 3, p.z, 0.36], [p.x, p.y + 3.2, p.z, 0.1]], 8), tube([[p.x - 0.9, p.y + 1.2, p.z, 0.1], [p.x + 0.9, p.y + 1.2, p.z, 0.1]], 5)]), matter('iron')), m = new Mesh(merge(chain(new Vector3(p.x, p.y + 2.7, p.z), top, 0.3)), matter('iron')); post.castShadow = true; plain.add(post, m); return { id: `chain${i + 1}`, m }; });
   // What holds the barge to the bridge, until it is loosed.
   const snag = (['chainW', 'chainE'] as const).map((id, i) => { const s = i ? 1 : -1, z = -351.5 + STOPS[1], top = i ? new Vector3(-31, BRIDGE.pillar[2] + 0.4, z) : new Vector3(-86, BRIDGE.tower[2] + 0.4, z), m = new Mesh(merge(chain(top, new Vector3(H.x + s * (H.half + 0.6), H.deck + 0.4, z + 5), 0.26)), matter('iron')); root.add(m); return { id, m }; });
-  // He who made the great refusal: seated, back turned, unnamed.
-  { const c = hooded({ bow: 1.5, seed: 21, arms: false }); c.scale(1.45, 1.3, 1.6); const s = new Mesh(c, matter('bone')); s.castShadow = true; s.position.set(-53, -10.02, -138); s.rotation.y = 1.1; plain.add(s); }
+  // He who made the great refusal: bowed, back turned, unnamed.
+  const carved = (name: string, at: [number, number, number], h: number, yaw: number) => plain.add(new Copies(name, [stood(name, at, [h * 0.46, h, h * 0.38], yaw)], { tint: [0.74, 0.78, 0.84], grey: 0.7, grain: 2.4 }, 26));
+  const grown = has('shade-a', 'shade-b', 'mourner-a', 'mourner-b'); if (grown) carved('shade-b', [-53, -10.02, -138], 2.25, 1.1 + Math.PI); else { const c = hooded({ bow: 1.5, seed: 21, arms: false }); c.scale(1.45, 1.3, 1.6); const s = new Mesh(c, matter('bone')); s.castShadow = true; s.position.set(-53, -10.02, -138); s.rotation.y = 1.1; plain.add(s); }
   // And one that runs with the crowd, a head and shoulders over it, its wings folded round it like a coat: seen once, as he is named.
   const folded = hooded({ bow: 0.7, seed: 44, arms: false }); folded.scale(1.9, 3.5, 1.9); const coat = new Mesh(folded, matter('bone')); coat.visible = false; plain.add(coat);
   // Angels who took no side: three, backs turned, on the pinnacle over the wheel.
-  for (const i of [-1, 0, 1]) { const c = hooded({ bow: 0.35 + Math.abs(i) * 0.2, seed: 40 + i, arms: false }), s = new Mesh(c, matter('bone')), p = polar(93, 88.4, -18); c.scale(1.5, i ? 2.3 : 2.7, 1.5); s.castShadow = true; s.position.set(p.x + i * 1.5, p.y, p.z); s.rotation.y = Math.PI + i * 0.2; plain.add(s); }
+  for (const i of [-1, 0, 1]) { if (grown) { const p = polar(93, 88.4, -18); carved(['mourner-a', 'shade-b', 'mourner-b'][i + 1]!, [p.x + i * 1.6, p.y - 0.04, p.z], i ? 2.9 : 3.4, i * 0.2); continue; } const c = hooded({ bow: 0.35 + Math.abs(i) * 0.2, seed: 40 + i, arms: false }), s = new Mesh(c, matter('bone')), p = polar(93, 88.4, -18); c.scale(1.5, i ? 2.3 : 2.7, 1.5); s.castShadow = true; s.position.set(p.x + i * 1.5, p.y, p.z); s.rotation.y = Math.PI + i * 0.2; plain.add(s); }
   const dome = lid(U.time, RU.flash, gate.mood.fog); root.add(dome); const back = new PointLight(0xff5a30, 2100, 110, 1.5); back.position.set(0, 20, -30); above.add(back); const verm = new HemisphereLight(0xff3010, 0x5a0a04, 0); root.add(verm);
 
   // Wasps settling where the player will be if they do not move: one swarm for each strike the sim has called.
@@ -126,7 +134,7 @@ const world = (rand: () => number): Object3D => {
     // The bodies in the jambs are all on the outer face.
     for (const o of jambs) o.visible = eye.z > 2;
     // What lies past the Gate is not seen from before it, nor the road from below.
-    for (const o of built.children) { const k = o.name.split('|')[1]; if (k) o.visible = k === 'a' || k === 'b' ? eye.z > -262 : eye.z < 24; }
+    for (const o of built.children) { const k = o.name.split('|')[1]; if (!k) continue; o.visible = k === 'a' || k === 'b' ? eye.z > -262 : eye.z < 24 && (k !== 'c' && k !== 'd' && k !== 'g' || eye.z > -345); const g = (o as Mesh).geometry.boundingBox; if (g && /^(gate|masonry)/.test(o.name)) o.visible &&= g.distanceToPoint(eye) > 42 === o.name.endsWith('|far'); }
     hollow.g.visible = eye.z < 6; if (hollow.g.visible) hollow.share(eye.x, eye.z, flat.set(dir.x, dir.z).normalize(), 0.35);
     if (shore.visible) rock.share(eye.x, eye.z, flat.set(dir.x, dir.z).normalize(), 0.35);
     above.visible = eye.z > -262; if (above.visible) walls.share(eye.x, eye.y, eye.z, flat.set(dir.x, dir.z).normalize(), 0.35); plain.visible = eye.z < 70 && eye.y < 40 && shore.visible; if (eye.z < -190 && shore.visible) crowd.tick(eye, dir); else for (const o of crowd.o) o.visible = false; if (eye.z < -200) crew.tick(local.copy(eye).setZ(eye.z - ferry.position.z), dir); if (eye.z < -120 && eye.z > -300) lost.tick(eye, dir); else for (const o of lost.o) o.visible = false; const ringing = wasps.visible = flag.g.visible = eye.z > -300 && eye.z < 8; if (ringing) run.tick(eye, dir); else for (const o of run.o) o.visible = false; for (const w of [wheelOut, into]) if (ringing && eye.x < -95) w.tick(eye, dir); else for (const o of w.o) o.visible = false; sea.visible = eye.z < 8; rocks.visible = eye.z < -170;

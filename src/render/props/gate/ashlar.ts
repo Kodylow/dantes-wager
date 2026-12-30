@@ -41,6 +41,8 @@ export class Shade {
 /** Gathers blocks. */
 export class Mason {
   private p: number[] = []; private n: number[] = []; private w: number[] = []; private lit: number[] = []; private ix: number[] = [];
+  /** The same stone for a far eye: every block one flat face. */
+  private o = { p: [] as number[], n: [] as number[], w: [] as number[], lit: [] as number[], ix: [] as number[] };
   private shade: Shade; constructor(shade: Shade) { this.shade = shade; }
   get triangles() { return this.ix.length / 3; }
   /** One block's face: `o` its middle, `r` the way along it, `u` up it, `f` out of it. The rim falls back into the joint. */
@@ -51,13 +53,14 @@ export class Mason {
     const sky = this.shade.sky(o[0]! + f[0]! * 0.4, o[1]! + f[1]! * 0.4, o[2]! + f[2]! * 0.4, f[0]!, f[1]!, f[2]!), shut: number[] = [], edge: number[] = [];
     for (let j = 0; j < V; j++) for (let i = 0; i < U; i++) {
       let a = us[i]!, b = vs[j]!; const ring = Math.min(i, j, U - 1 - i, V - 1 - j), x = o[0]! + r[0]! * a + u[0]! * b, y = o[1]! + r[1]! * a + u[1]! * b, z = o[2]! + r[2]! * a + u[2]! * b, q = noise(x * 1.3 + seed, y * 1.3, z * 1.3), q2 = noise(x * 3.7, y * 3.7 + seed, z * 3.7);
-      let d = ring === 0 ? (f[1]! > 0.9 ? -0.05 : -0.16) : (q * 0.05 + q2 * 0.018) * rough * (ring === 1 ? 0.45 : 1); const k = (a > 0 ? 1 : 0) + (b > 0 ? 2 : 0), c = chip[k]!, off = c - (W / 2 - Math.abs(a)) - (H / 2 - Math.abs(b)); if (off > 0 && ring) d -= Math.min(0.2, off * 0.75 + q2 * 0.03);
+      let d = ring === 0 ? (f[1]! > 0.9 ? -0.05 : rough < 0.32 ? -0.06 : -0.16) : (q * 0.05 + q2 * 0.018) * rough * (ring === 1 ? 0.45 : 1); const k = (a > 0 ? 1 : 0) + (b > 0 ? 2 : 0), c = chip[k]!, off = c - (W / 2 - Math.abs(a)) - (H / 2 - Math.abs(b)); if (off > 0 && ring) d -= Math.min(0.2, off * 0.75 + q2 * 0.03);
       if (!ring) { a += q2 * 0.006; b += q * 0.006; } P.push([o[0]! + r[0]! * a + u[0]! * b + f[0]! * d, o[1]! + r[1]! * a + u[1]! * b + f[1]! * d, o[2]! + r[2]! * a + u[2]! * b + f[2]! * d]); shut.push(ring === 0 ? 1 : 0); edge.push(ring === 1 || off > 0 && off < 0.12 ? 0.9 : 0);
     }
     const N = P.map(() => [0, 0, 0]), add = (a: number, b: number, c: number) => { const A = P[a]!, B = P[b]!, C = P[c]!, e = [0, 1, 2].map(k => B[k]! - A[k]!), g = [0, 1, 2].map(k => C[k]! - A[k]!), m = [e[1]! * g[2]! - e[2]! * g[1]!, e[2]! * g[0]! - e[0]! * g[2]!, e[0]! * g[1]! - e[1]! * g[0]!]; for (const v of [a, b, c]) for (let k = 0; k < 3; k++) N[v]![k]! += m[k]!; this.ix.push(base + a, base + b, base + c); };
     for (let j = 0; j < V - 1; j++) for (let i = 0; i < U - 1; i++) { const a = j * U + i, b = a + 1, c = a + U, d = c + 1; if (j === 0 || j === V - 2 || i === 0 || i === U - 2 ? (i < U / 2) === (j < V / 2) : (i + j) % 2) { add(a, b, d); add(a, d, c); } else { add(a, b, c); add(b, d, c); } }
     const each = W * H > 5; let one = each ? 0 : this.shade.sun(o[0]! + f[0]! * 0.2, o[1]! + f[1]! * 0.2, o[2]! + f[2]! * 0.2);
     P.forEach((q, i) => { const m = N[i]!, l = Math.hypot(m[0]!, m[1]!, m[2]!) || 1; if (each) one = this.shade.sun(q[0]! + f[0]! * 0.3, q[1]! + f[1]! * 0.3, q[2]! + f[2]! * 0.3); this.p.push(q[0]!, q[1]!, q[2]!); this.n.push(m[0]! / l, m[1]! / l, m[2]! / l); this.w.push(edge[i]! * 255, shut[i]! * 255, (1 - shut[i]! * 0.85) * sky * 255, tint * 255); this.lit.push(one * 255); });
+    const e = this.o, b0 = e.p.length / 3; for (const [a, c] of [[0, 0], [1, 0], [1, 1], [0, 1]] as const) { const i = (c ? V - 1 : 0) * U + (a ? U - 1 : 0), q = P[i]!; e.p.push(...[0, 1, 2].map(k => o[k]! + r[k]! * (a - 0.5) * W + u[k]! * (c - 0.5) * H)); e.n.push(f[0]!, f[1]!, f[2]!); e.w.push(0, 30, sky * 0.86 * 255, tint * 255); e.lit.push((each ? this.shade.sun(q[0]! + f[0]! * 0.3, q[1]! + f[1]! * 0.3, q[2]! + f[2]! * 0.3) : one) * 255); } e.ix.push(b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3);
   }
   /** The dark behind the joints. */
   private back(o: number[], r: number[], u: number[], f: number[], W: number, H: number) { const b = this.p.length / 3; for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { this.p.push(...[0, 1, 2].map(k => o[k]! + r[k]! * a! * W / 2 + u[k]! * c! * H / 2 - f[k]! * 0.24)); this.n.push(f[0]!, f[1]!, f[2]!); this.w.push(0, 255, 20, 90); this.lit.push(0); } this.ix.push(b, b + 1, b + 2, b, b + 2, b + 3); }
@@ -85,8 +88,8 @@ export class Mason {
   }
   /** Something else of the same stone, already in its place. */
   take(g: BufferGeometry, tint = 0.6) { const f = g, P = f.getAttribute('position'), M = f.getAttribute('normal'), b = this.p.length / 3; let l = 0; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), n = [M.getX(i), M.getY(i), M.getZ(i)]; if (i % 6 === 0) { if (i % 60 === 0) this.shade.about(x, y, z, 45); l = this.shade.sun(x + n[0]! * 0.4, y + n[1]! * 0.4, z + n[2]! * 0.4); } this.p.push(x, y, z); this.n.push(...n); this.w.push(110, 0, 215, tint * 255); this.lit.push(l * 255); } if (f.index) for (let i = 0; i < f.index.count; i++) this.ix.push(b + f.index.getX(i)); else for (let i = 0; i < P.count; i++) this.ix.push(b + i); }
-  build(): BufferGeometry {
-    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(this.p), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(this.n), 3)); g.setAttribute('wear', new BufferAttribute(Uint8Array.from(this.w, v => Math.max(0, Math.min(255, Math.round(v)))), 4, true)); g.setAttribute('lit', new BufferAttribute(Uint8Array.from(this.lit), 1, true)); g.setIndex(this.ix); g.computeBoundingSphere(); return g;
+  build(plain = false): BufferGeometry {
+    const { p, n, w, lit, ix } = plain ? this.o : { p: this.p, n: this.n, w: this.w, lit: this.lit, ix: this.ix }, g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(n), 3)); g.setAttribute('wear', new BufferAttribute(Uint8Array.from(w, v => Math.max(0, Math.min(255, Math.round(v)))), 4, true)); g.setAttribute('lit', new BufferAttribute(Uint8Array.from(lit), 1, true)); g.setIndex(ix); g.computeBoundingSphere(); return g;
   }
 }
 
@@ -108,11 +111,14 @@ export function ground(kind: 'road' | 'rock'): Material {
   overlay(m, kind === 'road' ? 'earth' : 'rock', { size: kind === 'road' ? 2.6 : 3.3, deep: 1.35, strong: 0.95 }); const dry = m.colorNode as N, N0 = m.normalNode as N, r0 = m.roughnessNode as N; m.colorNode = T.mix(dry, dry.mul(0.55), pool); m.roughnessNode = T.mix(r0, 0.07, pool); m.normalNode = T.mix(N0, T.normalView, pool.mul(0.92)).normalize(); kept.set(key, m); return m;
 }
 /** The stone of the Gate and its road: one grey country rock, each block a little its own, soaked where water lies. */
-export function ashlar(kind: 'gate' | 'masonry'): Material {
+export function ashlar(kind: 'gate' | 'masonry' | 'timber'): Material {
   const had = kept.get(kind); if (had) return had; const m = new MeshStandardNodeMaterial(), p = T.positionGeometry, w = T.attribute('wear', 'vec4'), n = T.normalGeometry;
   const slow = mx_fractal_noise_float(p.mul(0.13), 3).toVar(), run = T.smoothstep(0, 0.45, mx_noise_float(p.mul(T.vec3(0.9, 0.07, 0.9)))).mul(T.smoothstep(0.6, 0.2, n.y.abs())), flat = T.smoothstep(0.75, 0.95, n.y);
   // Water stands on the flags where they have sunk, and is dark; it runs down from every ledge.
   const wet = T.smoothstep(0.02, 0.2, slow.add(mx_noise_float(p.mul(0.9)).mul(0.12)).sub(0.06)).mul(flat).toVar(), base = kind === 'gate' ? T.vec3(0.142, 0.143, 0.146) : T.vec3(0.128, 0.126, 0.122);
   m.colorNode = base.mul(w.w.mul(0.75).add(0.62)).mul(slow.mul(0.7).add(1)).mul(run.mul(-0.45).add(1)).mul(wet.mul(-0.5).add(1)); m.roughnessNode = T.mix(T.float(0.88).sub(run.mul(0.2)), 0.2, wet); m.aoNode = w.z;
+  if (kind === 'timber') { // Old black ship's oak, silvered at the edges. It sails, so its grain goes with it.
+    m.colorNode = T.vec3(0.046, 0.037, 0.03).mul(w.w.mul(1.1).add(0.45)).mul(slow.mul(0.6).add(1)).mul(run.mul(-0.5).add(1)); overlay(m, 'wood', { shaped: true, travels: true, size: 2.2, deep: 1.2, strong: 0.85, worn: 0.8 }); kept.set(kind, m); return m;
+  }
   overlay(m, 'rock', { shaped: true, size: kind === 'gate' ? 5.2 : 3.1, deep: 1.15, strong: 0.9, worn: 0.75 }); const rough = m.roughnessNode as N; m.roughnessNode = T.mix(rough, 0.16, wet.mul(0.85)); farShade(m, T.attribute('lit', 'float')); kept.set(kind, m); return m;
 }

@@ -75,8 +75,8 @@ const inst = (src: BufferGeometry, n: number, data: Float32Array, more: Record<s
 };
 /** Skin as it was sculpted and painted, no two men quite alike, with the blood that the wasps draw running down them (3.67). */
 const flesh = (o: ReturnType<typeof filmed>, seed: N, up: N, plain = false): N => {
-  const tone: N = mix(vec3(1.3, 1.5, 1.75), vec3(0.62, 0.62, 0.66), fract(seed.w.mul(13.3))), skin: N = (o.look.map ? texture(o.look.map, uv()).rgb : vec3(...BARE)).mul(tone).mul(smoothstep(-0.1, 0.9, up).mul(0.65).add(0.35)); if (plain) return skin;
-const at: N = varying(positionGeometry), wound = (k: number): N => mx_noise_float(vec3(at.x.mul(k), at.y.mul(k * 0.7), at.z.mul(k * 0.4)).add(seed.w.mul(50))), hurt: N = smoothstep(0.05, 0.5, wound(3.2).add(wound(13).mul(0.55))).mul(smoothstep(0.35, 0.8, fract(seed.w.mul(7.7)))).mul(smoothstep(0.4, 1.4, up)); return mix(skin, vec3(0.09, 0.006, 0.004), hurt.mul(0.8));
+  const tone: N = mix(vec3(0.8, 0.89, 1), vec3(0.36, 0.36, 0.38), fract(seed.w.mul(13.3))), skin: N = (o.look.map ? texture(o.look.map, uv()).rgb : vec3(...BARE)).mul(tone).mul(smoothstep(-0.1, 0.9, up).mul(0.7).add(0.3)); if (plain) return skin;
+const at: N = varying(positionGeometry), wound = (k: number): N => mx_noise_float(vec3(at.x.mul(k), at.y.mul(k * 0.7), at.z.mul(k * 0.4)).add(seed.w.mul(50))), hurt: N = smoothstep(0.05, 0.5, wound(3.2).add(wound(13).mul(0.55))).mul(smoothstep(0.35, 0.8, fract(seed.w.mul(7.7)))).mul(smoothstep(0.4, 1.4, up)); const dirt: N = smoothstep(-0.15, 0.5, wound(2.1).add(wound(9).mul(0.5)).add(0.1)); return mix(skin.mul(dirt.mul(-0.55).add(1)), vec3(0.085, 0.005, 0.003), hurt.mul(0.85));
 };
 /** Which clip is his, by a number from 0 to 1. */
 const pick = (list: number[], r: N): N => list.slice(1).reduce((v: N, x, i) => select(r.greaterThan((i + 1) / list.length), float(x), v), float(list[0]) as N);
@@ -94,13 +94,13 @@ const WAYS: Record<Way['now'], Way> = {
   out: wheel(GYRE.outer, 1), in: wheel(GYRE.inner, -1),
 };
 export function runners(n: number, rand: () => number, on: Way['now'] = 'run'): { o: Mesh[]; tick: (eye: Vector3, dir: Vector3) => void } {
-  const d = new Float32Array(n * 4), way = WAYS[on], fine = on === 'out' || on === 'in' ? 26 : 38, close = on === 'out' || on === 'in' ? 8 : 12, near = on === 'lost' ? 48 : on === 'run' ? 90 : 24, m = men(RUN), p = new Vector3();
+  const d = new Float32Array(n * 4), way = WAYS[on], fine = on === 'out' || on === 'in' ? 24 : 27, close = on === 'out' || on === 'in' ? 8 : 12, near = on === 'lost' ? 40 : on === 'run' ? 56 : 24, m = men(RUN), p = new Vector3();
   for (let i = 0; i < n; i++) d.set([...way.seed(rand), rand(), rand()], i * 4); if (!m.length) return { o: [], tick() {} };
   const [a, b, c] = m.map((x, i) => runner(x, i ? n : near, i, way)) as [Mesh, Mesh, Mesh];
   const ga = a.geometry as InstancedBufferGeometry, gb = b.geometry as InstancedBufferGeometry, gc = c.geometry as InstancedBufferGeometry, C4 = gc.getAttribute('seed') as InstancedBufferAttribute, A4 = ga.getAttribute('seed') as InstancedBufferAttribute, B4 = gb.getAttribute('seed') as InstancedBufferAttribute;
   let ring1 = close; return { o: [a, b, c], tick: (eye, dir) => {
     let i1 = 0, i2 = 0, i3 = 0; for (let i = 0; i < n; i++) {
-      way.js(d[i * 4] + (U[on].value as number), d[i * 4 + 1], p); p.x -= eye.x; p.y -= eye.y; p.z -= eye.z; const l = p.length(); if (l > 420 || l > 14 && p.dot(dir) < l * 0.42 || l > 110 && i % 5 < 2 || l > 150 && i % 5 < 3 || on === 'run' && eye.x < -190 && i % 2) continue; // half lost in the murk already
+      way.js(d[i * 4] + (U[on].value as number), d[i * 4 + 1], p); p.x -= eye.x; p.y -= eye.y; p.z -= eye.z; const l = p.length(); if (l > 420 || l > 14 && p.dot(dir) < l * 0.42 || l > 62 && i % 4 < 1 || l > 105 && i % 4 < 2 || l > 150 && i % 4 < 3 || on === 'run' && eye.x < -190 && i % 2) continue; // half lost in the murk already
       if (l < ring1 && i1 < near) { for (let k = 0; k < 4; k++) (A4.array as Float32Array)[i1 * 4 + k] = d[i * 4 + k]; i1++; } else if (l > fine) { for (let k = 0; k < 4; k++) (C4.array as Float32Array)[i3 * 4 + k] = d[i * 4 + k]; i3++; } else { for (let k = 0; k < 4; k++) (B4.array as Float32Array)[i2 * 4 + k] = d[i * 4 + k]; i2++; }
     }
     ring1 = i1 > near * 0.92 ? ring1 * 0.9 : Math.min(close, ring1 * 1.02 + 0.02); // the finest bodies go to the nearest, never to whoever comes first in the list
@@ -120,9 +120,9 @@ function runner(man: ReturnType<typeof filmed>, n: number, lod: number, way: Way
 /** Those who wait: huddled, swaying, some throwing themselves down "one by one". `spots`: x, y, z, yaw; jump < 0 stays. */
 export function waiting(spots: [number, number, number, number, number][], rand: () => number): { o: Mesh[]; tick: (eye: Vector3, dir: Vector3) => void } {
   const n = spots.length, a = new Float32Array(n * 4), b = new Float32Array(n * 4); spots.forEach((s, i) => { a.set([s[3], s[4], rand(), rand()], i * 4); b.set([s[0], s[1], s[2], rand()], i * 4); });
-  const m = men(WAIT); if (!m.length) return { o: [], tick() {} }; const most = [Math.min(n, 44), Math.min(n, 300), n], lod = m.map((x, i) => waiter(x, most[i], i)), at = lod.map(m => ['seed', 'spot'].map(k => m.geometry.getAttribute(k) as InstancedBufferAttribute)), p = new Vector3(), away = new Float32Array(n), order = spots.map((_, i) => i);
+  const m = men(WAIT); if (!m.length) return { o: [], tick() {} }; const most = [Math.min(n, 44), Math.min(n, 230), n], lod = m.map((x, i) => waiter(x, most[i], i)), at = lod.map(m => ['seed', 'spot'].map(k => m.geometry.getAttribute(k) as InstancedBufferAttribute)), p = new Vector3(), away = new Float32Array(n), order = spots.map((_, i) => i);
   return { o: lod, tick: (eye, dir) => {
-    for (let i = 0; i < n; i++) { p.set(b[i * 4], b[i * 4 + 1], b[i * 4 + 2]).sub(eye); const l = p.length(); away[i] = l > 260 || l > 6 && p.dot(dir) < l * 0.42 ? 1e9 : l; } order.sort((i, j) => away[i] - away[j]);
+    for (let i = 0; i < n; i++) { p.set(b[i * 4], b[i * 4 + 1], b[i * 4 + 2]).sub(eye); const l = p.length(); away[i] = l > 260 || l > 110 && i % 3 > 0 || l > 60 && i % 3 > 1 || l > 6 && p.dot(dir) < l * 0.42 ? 1e9 : l; } order.sort((i, j) => away[i] - away[j]);
     const c = [0, 0, 0]; for (const i of order) { const l = away[i]; if (l > 1e8) break; const k = l < 14 && c[0] < most[0] ? 0 : l < 44 && c[1] < most[1] ? 1 : 2, j = c[k]++ * 4; for (let q = 0; q < 4; q++) { (at[k][0].array as Float32Array)[j + q] = a[i * 4 + q]; (at[k][1].array as Float32Array)[j + q] = b[i * 4 + q]; } }
     lod.forEach((m, k) => { (m.geometry as InstancedBufferGeometry).instanceCount = c[k]; m.visible = c[k] > 0; for (const t of at[k]) t.needsUpdate = true; });
   } };
