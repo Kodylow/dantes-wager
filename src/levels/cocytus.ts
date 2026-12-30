@@ -132,7 +132,7 @@ k.part(CAUSE.a, -10, 10, -8, 9.5, L - 2, L + 40); for (const s of [-1, 1]) k.par
 
 // The cold lies in the bottom of the well like water: it takes the sprint in Caina and the sword arm in Antenora, and anywhere high enough gives them back.
 const low = zone(0, L + 0.8, 0, 236, 3.6, 236);
-k.cold(low, [], { id: 'caina', secs: 15, max: 0.5, off: true }); /* Fighting on the ice keeps it from taking anything, but he carries it on into Antenora. */ k.cold(low, [], { id: 'shoal', secs: 15, max: 0.28, off: true }); /* It is worst at the first lock, just through the gap in the wall: there it takes the sword arm. */ k.cold(zone(-2, L + 0.8, -73, 24, 3.6, 24), [], { id: 'gap', secs: 27, max: 0.79, off: true });
+k.cold(low, [], { id: 'caina', secs: 15, max: 0.5, off: true }); /* Fighting on the ice keeps it from taking anything, but he carries it on into Antenora. */ k.cold(low, [], { id: 'shoal', secs: 15, max: 0.28, off: true }); /* It is worst at the first lock, just through the gap in the wall: there it takes the sword arm. */ k.cold(zone(-2, L + 0.8, -73, 24, 3.6, 24), [], { id: 'gap', secs: 32, max: 0.79, off: true });
 k.cold(low, [], { id: 'antenora', secs: 50, max: 0.79, off: true });
 const out = polar(275, 1), gust = polar(284, 33);
 const MOOD: Mood = { sky: 0x070b10, fog: 0x121a22, fogDensity: 0.0105, key: 0xd6e6f8, keyDir: KEY, ambient: 0x4a5a6a, accent: 0x10202c, weather: 'snow', sun: 5 };
