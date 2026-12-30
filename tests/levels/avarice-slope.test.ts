@@ -23,4 +23,9 @@ describe('the sloping strongroom', () => {
     s.step({ ...NO_INPUT, interact: true }); let high = 0, back = 0; for (let i = 0; i < 1200; i++) { s.step(NO_INPUT); if (s.player.p.y > top - 0.1) high++; if (high && s.player.p.y < HOIST.low + 0.1) back++; }
     expect(high / 60).toBeGreaterThan(3); expect(back / 60).toBeGreaterThan(3); expect(s.deaths).toBe(0);
   });
+  it.each([['down', 6], ['up', -6]])('takes a weight sent %s it, as slowly as he ever sends one, over the end of it', (_, v) => {
+    const f = avarice.enemies.find(e => e.breed === 'roller' && e.group === 'keep')!, s = new Sim({ ...avarice, spawn: polar(HOIST.r, HOIST.a, HOIST.low), enemies: [{ ...f, dormant: false }] }, 1); for (let i = 0; i < 30; i++) s.step(NO_INPUT);
+    const w = s.breeds.rolls.all[0]!, a = onSlope(0), b = onSlope(SLOPE.len), l = Math.hypot(b.x - a.x, b.z - a.z); Object.assign(w, { mode: 'loose', by: null, v: { x: (b.x - a.x) / l * v, z: (b.z - a.z) / l * v } }); s.enemies[0]!.state = 'dead';
+    let low = w.p.y; for (let i = 0; i < 1200; i++) { s.step(NO_INPUT); low = Math.min(low, w.p.y); } expect(low).toBeLessThan(0); expect(s.deaths).toBe(0);
+  });
 });

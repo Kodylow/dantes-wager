@@ -154,7 +154,7 @@ arc(k, 50.5, t2.a1 - 0.5, 21.8, 0.8, 22.4, 4.8, { skin: 'masonry' });           
 face(k, 57.5, sh + 9, 28, 6, 5, 9); goArc(k, 'climb', 57.5, sh + 9, 28);
 face(k, 57.5, sh + 18, 34, 6, 5, 9, 'marble'); goArc(k, 'climb', 57.5, sh + 18, 34);
 const west = new Path(k, BOWL.ring[1], sh + 21); west.skin = 'marble';
-checkpoint(around(57.5, sh + 18, 34, 6), { do: 'heal' }, { do: 'objective', text: 'Break through the hoarders’ vaults' });
+checkpoint(around(57.5, sh + 18, 34, 6), { do: 'heal' }, { do: 'spawn', group: 'keep' }, { do: 'objective', text: 'Break through the hoarders’ vaults' });
 west.seg(3.5, 5, 34); west.seg(0, 3, 39, { climb: true, d: 8, mode: 'climb' });
 // First strongroom: one long floor that falls away before him in broad worn steps, straight, so that a weight sent down it
 // keeps its road, goes off the end of it, and takes with it whoever stands in the way. He comes in above them (7.27).
@@ -165,7 +165,8 @@ for (let i = 0, w = SLOPE.len / SLOPE.n; i < SLOPE.n; i++) {
   const p = onSlope((i + 0.5) * w), yaw = SLOPE.mid * D; k.slab(p.x, p.y, p.z, w, SLOPE.d, p.y - BOWL.shelf, { yaw, skin: 'marble' });
   if (i % 2) continue; for (const x of [-1, 1]) { const q = onSlope((i + 1) * w, x * (SLOPE.d / 2 - 0.4)); k.slab(q.x, p.y + 1, q.z, 2 * w, 0.8, 1.4, { yaw, skin: 'masonry' }); }
 }
-foe('keep', 'umbra', onSlope(4.5, 0.5), 0, { name: 'miser' }); foe('keep', 'umbra', onSlope(17, 2), SLOPE.mid * D + Math.PI / 2, { name: 'miser' });
+// The two kinds together: he who throws all he has away, close under the ledge, and he who will not let go of his, lower down.
+foe('keep', 'umbra', onSlope(6, 0.5), SLOPE.mid * D + Math.PI / 2, { dormant: true, breed: 'squanderer' }); foe('keep', 'brute', onSlope(19, -1), SLOPE.mid * D + Math.PI / 2, { dormant: true, breed: 'roller' });
 for (const s of [4, 14, 26.4]) { const p = onSlope(s); k.go('run', p.x, p.y, p.z); }
 west.a = SLOPE.mid + SLOPE.half;
 // Past its end hangs a floor on a rope, with one of their weights at the other end. Cut it, and the weight goes down and he
