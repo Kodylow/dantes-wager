@@ -9,7 +9,7 @@ const { attribute, cos, float, max, mix, normalize, select, sin, smoothstep, uni
 
 /** Things that never move: `iA` is place and turn, `iB` size, a number of its own, how it leans. */
 export function still(name: string, deep?: number, dim?: number) {
-  return burnt(() => { const A = attribute('iA', 'vec4'), B = attribute('iB', 'vec4'), pos = attribute('position', 'vec3').mul(vec3(B.x, B.y, B.x)), a = A.w, up = vec3(0, 1, 0), lean = vec3(cos(B.z.mul(40)), 0, sin(B.z.mul(40))), f = (v: Q) => turn(turn(v, up, a), lean, B.w); return { pos: f(pos).add(A.xyz), X: f(vec3(1, 0, 0)), Y: f(up), P: pos, seed: B.z }; }, { name, deep, dim });
+  return burnt(() => { const A = attribute('iA', 'vec4'), B = attribute('iB', 'vec4'), pos = attribute('position', 'vec3').mul(vec3(B.x, B.y, B.x)), a = A.w, up = vec3(0, 1, 0), lean = vec3(cos(B.z.mul(40)), 0, sin(B.z.mul(40))), f = (v: Q) => turn(turn(v, up, a), lean, B.w); return { pos: f(pos).add(A.xyz), X: f(vec3(1, 0, 0)), Y: f(up), P: pos, seed: B.z }; }, { name, deep, dim, thin: true });
 }
 /** Cuts a rectangle into the cells of scattered points. */
 function cells(w: number, d: number, pts: number[][]) {
