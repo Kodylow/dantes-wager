@@ -45,6 +45,7 @@ export const BEDS: Record<string, Bed> = {
 };
 
 /** Clips this place will want soon. */
+BEDS.lake = BEDS.cocytus!;
 export const bedNames = (id: string) => (BEDS[id] ?? BEDS.gym).now.map(n => n.name);
 const FIRE = /fire|flame|torch|brazier|pyre|ember|burn|candle|lamp/, WATER = /waterfall|cascade|spring|fountain|river|stream/;
 interface Source { key: object; p: V3; loop: LoopName; db: number; ref: number; reach: number; rate: number; cut: number }

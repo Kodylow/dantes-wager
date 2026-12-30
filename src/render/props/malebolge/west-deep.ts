@@ -88,9 +88,9 @@ export function sick(rand: () => number): Object3D {
   const pile = (k: number) => { const l: Lump[] = []; for (let i = 0; i < 6; i++) { const a = i * 2.4 + k, r = i < 4 ? 0.95 : 0.3; l.push(...shift(i % 3 ? flat : bent, Math.cos(a) * r, i < 4 ? 0 : 0.42, Math.sin(a) * r, a * 1.7 + k)); } return join([shroud(l, 4.4, 40, col[k], 2.1, k * 3), hand(1.72, 0.05, 0.5, -1.4 + k, 1.25), hand(-1.1, 0.05, -1.62, 0.3 - k, 1.25)]); };
   const one = (l: Lump[], k: number) => join([shroud(l, 2.4, 24, col[k], 2, k * 5), hand(0.5, 0.05, -0.62, -0.5, 1.2)]);
   const lay = (key: string, geo: () => BufferGeometry, at: number[][]) => { const m = new InstancedMesh(once(key, geo), cloth(), at.length); at.forEach(([x, y, z, s], i) => m.setMatrixAt(i, M.compose(new Vector3(x, y, z), q.setFromAxisAngle(up, rand() * 6.283), new Vector3(s, s * (0.85 + rand() * 0.35), s)))); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); g.add(m); };
-  const heaps: number[][][] = [[[-18, 1.2, 3, 0.85], [-34, 0, 2, 1.3], [34, 0, -6, 1.3], [2, 0, 11.5, 1]], [[10, 1.2, -7, 0.85], [30, 0, 7, 1.25], [-12, 0, 11.4, 1]], [[-22, 1.2, -7, 0.85], [14, 1.2, 6.2, 0.8], [-10, 0, -11.4, 1], [-37, 0, -4, 1.2]]];
+  const heaps: number[][][] = [[[-32, 1.2, 3, 0.85], [-40, 0, 2, 1.3], [35, 0, -8, 1.3], [8, 0, -11.5, 1]], [[3, 1.2, -8, 0.85], [35, 0, 6, 1.25], [-12, 0, 11.4, 1]], [[-34, 1.2, -7, 0.85], [25, 0, 13, 0.8], [20, 0, -11.4, 1], [-45, 0, -4, 1.2]]];
   heaps.forEach((h, k) => lay('pile' + k, () => pile(k), h)); const lone: number[][][] = [[], []];
-  for (let i = 0; i < 30; i++) lone[i % 2].push([(rand() < 0.5 ? -1 : 1) * (20 + rand() * 20), 0, (rand() < 0.5 ? -1 : 1) * (4 + rand() * 9), 0.95 + rand() * 0.2]);
+  for (let i = 0; i < 30; i++) lone[i % 2].push([rand() < 0.5 ? -32 - rand() * 14 : 20 + rand() * 16, 0, (rand() < 0.5 ? -1 : 1) * (10.5 + rand() * 3), 0.95 + rand() * 0.2]);
   lay('lone0', () => one(bent, 0), lone[0]); lay('lone1', () => one(flat, 2), lone[1]); return g;
 }
 const coinLit = () => once('coin-lit', () => { const k = new MeshStandardNodeMaterial({ side: DoubleSide, vertexColors: true, roughness: 0.6 }); k.emissiveNode = attribute('color', 'vec3').mul(vec3(1, 0.72, 0.34)).mul(smoothstep(1.5, 0, geo.y)).mul(0.3); return k; });

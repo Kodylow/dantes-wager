@@ -5,8 +5,11 @@ import type { Take } from './ridetakes.ts';
 import { GUARD } from './herocuts.ts';
 import { BULL_CUTS } from './bullcuts.ts';
 import { EMPEROR_CUTS } from './emperorcuts.ts';
+import { CHARON_CUTS } from './charoncuts.ts';
+import { MINOS_CUTS } from './minoscuts.ts';
 
 /** What Dante does on the body of a giant. Seconds are the sim's own beats, see RIDES in `sim/guardians/nimrod.ts`. The first key of a beat that asks for a button is the wind-up, and is held until it comes. */
+/** Wind on Dante's cloak from what a guardian's place is like, metres a second; whoever sets it sets it back. */ export const GALE = { x: 0, z: 0 };
 export const SADDLE: { /** Set every frame by the picture of the guardian that carries him; null when nothing does. */ now: Carry | null; /** Rise per metre of what he stands on, ahead of him. */ slope: number; /** Which step of the ride it is, and how many of the presses it takes have been given. */ step: number; n: number; of: number; /** Seconds since he threw himself out of the way of the other hand, or under 0. */ duck: number;
   /** 0 to 1: he has the hilt the other way up in his fist, to drive the point down. */ flip: number;
   /** Where the point of his sword is held, in the world, and how surely (`k`, 0 to 1): it is in something, and hands and blade work about it. */ steel: { k: number; x: number; y: number; z: number };
@@ -206,4 +209,6 @@ export const RIDE_CUTS: Record<string, Act> = {
     [0.52, { y: 0.93, pr: [0.05, 0, 0.05], ch: [0.2, -0.5, -0.15], hd: [-0.5, 0.3, 0], L: [-0.46, 1.16, -0.32], palm: [1, 0], R: [0.4, 1.92, 0.04], b: [-0.1, -0.6, -0.8], FL: [-0.08, 0.12, 0.1], FR: [0.08, 0.2, 0.06], fp: [1, 1.1], splay: [0.05, 0.05] }]], { deep: true }), loop: 0.52, sway: 0.09 },
   ...BULL_CUTS,
   ...EMPEROR_CUTS,
+  ...CHARON_CUTS,
+  ...MINOS_CUTS,
 };

@@ -4,7 +4,7 @@ import { World } from './world.ts';
 import { Track } from './movers.ts';
 
 /** Flags a guardian raises besides `awake` and `won`: see docs/GUARDIANS.md. */
-const GUARDIAN_FLAGS: Record<GuardianKind, string[]> = { cerberus: ['fed1', 'fed2'], minotaur: ['bar1', 'bar2', 'bar3'], malebranche: ['betrayed', 'grappled', 'bank'], geryon: ['mounted'], 'geryon-fall': ['lie', 'seat', 'hang', 'fall', 'skin', 'blind', 'pale', 'walls', 'neck', 'end'], lucifer: ['turned'], emperor: ['mill', 'gales', 'eyes', 'bone', 'healed', 'lift', 'beast', 'jaws', 'wound', 'disarmed', 'descent', 'sphere', 'rise', 'turn'], nimrod: ['rise', 'hunt', 'flay', 'flayedL', 'flayedR', 'heaven', 'pierce', 'babel', 'horn', 'strap', 'ruin'], asterion: ['cow', 'maze', 'horns', 'neck', 'fists', 'bout', 'slide', 'taken'] };
+const GUARDIAN_FLAGS: Record<GuardianKind, string[]> = { cerberus: ['fed1', 'fed2'], minotaur: ['bar1', 'bar2', 'bar3'], malebranche: ['betrayed', 'grappled', 'bank'], geryon: ['mounted'], 'geryon-fall': ['lie', 'seat', 'hang', 'fall', 'skin', 'blind', 'pale', 'walls', 'neck', 'end'], lucifer: ['turned'], emperor: ['mill', 'gales', 'eyes', 'bone', 'healed', 'lift', 'beast', 'jaws', 'wound', 'disarmed', 'descent', 'sphere', 'rise', 'turn'], nimrod: ['rise', 'hunt', 'flay', 'flayedL', 'flayedR', 'heaven', 'pierce', 'babel', 'horn', 'strap', 'ruin'], minos: ['wake', 'court', 'seam', 'judge', 'grade3', 'grade6', 'weigh', 'coils', 'duel', 'gorge'], charon: ['wake', 'deck', 'rise', 'hull', 'stave', 'halves', 'over', 'keel', 'vex', 'raise', 'lower', 'word', 'quiet', 'quake', 'sleep'], asterion: ['cow', 'maze', 'horns', 'neck', 'fists', 'bout', 'slide', 'taken'] };
 
 /** Mistakes in level data that would otherwise show up as a stuck bot or a silent nothing. Empty means none found. */
 export function lint(l: Level): string[] {
@@ -33,7 +33,7 @@ export function lint(l: Level): string[] {
   for (const s of l.streams ?? []) if (s.path.length < 2 || !((s.radius ?? 3) > 0.5) || !((s.speed ?? 11) > 0)) say(`stream "${s.id}" needs two path points, a radius and a speed`);
   for (const s of l.sieges) { const g = l.enemies.filter(e => e.group === s.group); if (!g.length || g.some(e => !e.dormant)) say(`siege "${s.id}" needs a group of dormant enemies`); }
   for (const c of l.chases) if (c.path.length < 2 || !(c.speed > 0)) say(`chase "${c.id}" needs two path points and a speed`);
-  for (const q of l.perils ?? []) if (!l.chases.some(c => c.id === q.chase)) say(`peril "${q.id}" belongs to no chase`);
+  for (const q of l.perils ?? []) if (q.chase ? !l.chases.some(c => c.id === q.chase) : q.kind !== 'trunk' && q.kind !== 'boulder') say(`peril "${q.id}" belongs to no chase`); // only what falls can fall unprompted
   for (const s of [...l.sieges, ...l.chases]) if (!acts.some(({ a }) => a.do === 'switch' && a.id === s.id && a.on)) say(`nothing switches on "${s.id}"`);
 
   for (const t of l.triggers) {

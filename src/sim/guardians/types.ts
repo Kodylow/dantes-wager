@@ -65,7 +65,19 @@ export interface GeryonFallSpec extends Base {
   /** The middle of the shaft at the height of the brink. At yaw 0 Dante comes in from +Z, and the river falls on his right. */
   p: V3; yaw: number;
 }
-export type GuardianSpec = GeryonFallSpec | EmperorSpec | AsterionSpec | NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
+/** The judge of Hell, whose tail is the pillars of his hall (5.4-24). Rules and measures: `minos/plan.ts`. */
+export interface MinosSpec extends Base {
+  kind: 'minos';
+  /** Under his seat, on the floor of the hall, and the way he faces: at yaw 0 he looks to +Z, and Dante comes in at z 88. */
+  p: V3; yaw: number;
+}
+/** The ferryman, who breaks his own ship in two with Dante aboard, and is stopped by a word (3.82-136). Rules and measures: `charon/plan.ts`. */
+export interface CharonSpec extends Base {
+  kind: 'charon';
+  /** The middle of his ship at the height of her deck. At yaw 0 she lies along Z, he has the bow at -Z, and Dante comes aboard over the stern at z 24. The river is 3.2 m below and its bed 15. */
+  p: V3; yaw: number;
+}
+export type GuardianSpec = GeryonFallSpec | CharonSpec | MinosSpec | EmperorSpec | AsterionSpec | NimrodSpec | CerberusSpec | MinotaurSpec | MalebrancheSpec | GeryonSpec | LuciferSpec;
 export type GuardianKind = GuardianSpec['kind'];
 
 declare module '../types.ts' { interface Level { guardians?: GuardianSpec[] } }
@@ -74,7 +86,7 @@ declare module '../types.ts' { interface Level { guardians?: GuardianSpec[] } }
 export interface CameraHint { dist?: number; height?: number; fov?: number; roll?: number; look?: V3;
   /** A staged shot: where the lens is and what it looks at, in the world. While given, it takes the picture from the play camera and gives it back smoothly. `cut`: a new number is a hard cut. `glance`: a look aside in the middle of play, cut in and out; the stick goes on meaning what it meant. */
   /** What the play camera may not go through or see him through: upright posts, metres. */ keep?: { p: V3[]; r: number; h: number; /** 0 to 1: how much lies about on the ground that would hide him, so that he has to be looked down on. */ high?: number };
-  shot?: { eye: V3; at: V3; fov: number; cut?: number; /** The horizon turned over, radians; it is come to slowly. */ roll?: number; glance?: boolean; /** With `glance`: the play camera is left looking the way the shot did. */ turn?: boolean; /** The lens goes with Dante's body as it is drawn, wherever his hands have pulled it. */ rider?: boolean } }
+  shot?: { eye: V3; at: V3; fov: number; cut?: number; /** The horizon turned over, radians; it is come to slowly. */ roll?: number; glance?: boolean; /** With `glance`: the play camera is left looking the way the shot did. */ turn?: boolean; /** The lens goes with Dante's body as it is drawn, wherever his hands have pulled it. */ rider?: boolean ; /** This is play, not a staged shot, and the lens is led all the same: what stands before Dante thins out, and the stick leans the view round him. It goes back by itself, unless `free`: then there is nothing it has to show. */ play?: { free: boolean } } }
 /** What the player's body is doing while a guardian carries it: the id of a beat, seconds into it, how long it runs, and whether it still waits for a button. */
 export interface Carry { id: string; t: number; dur: number; waits: boolean }
 /** Beats for sound, effects and picture. `what` is listed per guardian in docs/GUARDIANS.md. */
@@ -114,7 +126,7 @@ export interface Host {
   /** Call after adding to or removing from `solids`. `move` does it itself. */
   rebuild(): void;
   /** Ring telegraph, then the blow lands: hurts the player inside unless they dodge. */
-  strike(p: V3, r: number, dur: number, dmg: number): void;
+  strike(p: V3, r: number, dur: number, dmg: number, /** What lands: fire if nothing is said. */ what?: 'fire' | 'weight' | 'shaft'): void;
   /** Kills whoever of the level's foes stands within `r`: a guardian's weight spares nobody. */
   crush(p: V3, r: number): void;
   /** Calls up as many of a sleeping group as there are places, and sets them there. */

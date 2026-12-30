@@ -13,6 +13,7 @@ import { loadPoem } from './story/verse.ts';
 import type { Scene as Story } from './story/types.ts';
 import { Stage } from './render/stage.ts';
 import { Rail } from './render/camera.ts';
+import { Vista } from './render/vista.ts';
 import { Director } from './render/cine/director.ts';
 import { Entrances, type Known, rememberMet } from './render/cine/entrances/index.ts';
 import { GuardianRigs } from './render/guardians/index.ts';
@@ -24,17 +25,20 @@ import { Arms } from './render/arsenal/index.ts';
 import type { DoomKind, DoomPhase } from './sim/arsenal/index.ts';
 import { LAMPS } from './render/lamps.ts';
 import { mail } from './render/mail.ts';
+import { press } from './render/press.ts';
 import { dozing, shorten } from './render/walk.ts';
 import { BY_FIRE } from './render/arena/place.ts';
 import { SUB, trail } from './render/body/sub.ts';
 import { foeNow, heroNow, NOW } from './render/body/flow.ts';
 import { SHOW } from './render/fight/execution.ts';
 import { Legion } from './render/horde/legion.ts';
-import { Dolls, FALLEN } from './render/body/doll.ts';
+import { Dolls, FALLEN, type Doll } from './render/body/doll.ts';
 import { RivalRigs } from './render/rivals/index.ts';
 import { recall as remembered, type Rival } from './sim/rivals/record.ts';
 import type { RivalPhase } from './sim/rivals/rivals.ts';
 import { NAMES } from './sim/rivals/words.ts';
+import { thinOf } from './render/body/breeds.ts';
+import { HEAVES, HUNGRY, RAMS } from './render/body/cue.ts';
 import { foretell, makeEnemy, makePlayer, type Rig } from './render/characters.ts';
 import { Steady } from './render/steady.ts';
 import { Audio } from './audio/audio.ts';
@@ -57,6 +61,8 @@ const rivals = (): Rival[] => { try { return remembered(JSON.parse(localStorage.
 const HELD: Record<string, [number, number]> = { 'horn-breaks': [0.15, 0.35], 'neck-home': [0.22, 0.45], 'bout-entry': [0.04, 0.5], 'end-three': [0.3, 0.45] };
 /** How time drops for each thing they do. */
 const MEN: Partial<Record<RivalPhase, [number, number]>> = { stand: [0.22, 0.45], deny: [0.18, 0.4], blind: [0.35, 0.2], unforeseen: [0.3, 0.3], saves: [0.25, 0.8], final: [0.15, 0.7] };
+/** How much goes into one bunch of what is drawn behind the cover: triangles, each thing counting as `each` of them besides, for a draw has its own price. */
+const BUNCH = { most: 1.5e6, each: 5000 };
 /** The picture flows when `run` frames in a row took under `fine` milliseconds each. The cover lifts after `most` in any case. */
 const SETTLE = { run: 10, fine: 40, most: 5000 };
 /** Real seconds of ordinary time between two of the slow moments that a crowd brings on often. */
@@ -91,10 +97,11 @@ export class Game {
   /** Lines have been written: say so, at the edge of the picture. */ private wrote(l: Won[]) { for (const w of l) this.hud.ink.won(this.book, w); }
   /** Keeps the book. In a slaughter it changes many times a second, so it is not written down oftener than once in one. */
   shelve(dt = 9) { this.dried += dt; if (!this.blot || this.dried < 1) return; this.blot = false; this.dried = 0; try { localStorage.setItem(BOOK, this.book.text()); } catch { /* private mode */ } }
+  /** Another journey now lies under the browser keys: its book, and whom it has met. The rest is read when a canto is loaded. */ turn() { this.book.take(shelved()); this.blot = false; this.known = rememberMet(); }
   /** How many pixels are drawn, so that the game keeps up. The page's own loop tells it how long frames take; tools that call `frame` themselves do not. */ readonly pace = new Pace(); /** How long each picture stands. */ readonly beat = new Beat(); /** What the last finished picture took, from the start of our work to the end of the card's, in ms. 0: not known. */ busy = 0; private began = 0; private asked = false;
   /** Asks the card to say when the picture just handed over is done. */
   clock() { const q = (this.r.backend as unknown as { device?: GPUDevice }).device?.queue; if (!q || this.asked) return; const t = this.began; this.asked = true; void q.onSubmittedWorkDone().then(() => { this.asked = false; this.busy = performance.now() - t; }, () => { this.asked = false; }); }
-  async init() { void loadPoem(); await this.r.init(); mail(this.r); this.resize(); addEventListener('resize', () => this.resize()); addEventListener('pagehide', () => this.shelve()); }
+  async init() { void loadPoem(); await this.r.init(); mail(this.r); press(this.r); this.resize(); addEventListener('resize', () => this.resize()); addEventListener('pagehide', () => this.shelve()); }
   resize() { const q = this.post?.quality ?? readQuality(), drawn = this.pace.ratio(innerWidth, innerHeight, devicePixelRatio, q), shown = Post.steady ? this.pace.screen(innerWidth, innerHeight, devicePixelRatio, q) : drawn; this.r.setPixelRatio(shown); if (this.post) this.post.share = drawn / shown; this.r.setSize(innerWidth, innerHeight, false); this.rail.cam.aspect = innerWidth / innerHeight; this.rail.cam.updateProjectionMatrix(); }
   private wanted = 0;
   /** Fetch what the level needs, then build it. The last one asked for wins. Nothing moves meanwhile. */
@@ -119,8 +126,8 @@ export class Game {
     pipes.getForRender = function (o, p) {
       // WebGPU takes eight lists for each point. With one thing that has more in it, the whole frame is thrown away. WebGL takes sixteen, so say it there too.
       const n = o.getVertexBuffers().length; if (n > 8) console.error(`WebGPU cannot draw ${o.object.name || o.object.type}: it has ${n} lists for each point, and eight is the most`);
-      return plain.call(this, o, p ?? (o.scene === scene ? asked : null)); }; try { still(); this.whole(); } finally { pipes.getForRender = plain; } await Promise.all(asked); if (me !== this.wanted) return;
-    still(); this.whole(); await this.drawn(); if (me === this.wanted) { this.hud.rehearse(true); try { await this.settle(me, still); } finally { this.hud.rehearse(false); } }
+      return plain.call(this, o, p ?? (o.scene === scene ? asked : null)); }; try { still(); await this.whole(me); } finally { pipes.getForRender = plain; } await Promise.all(asked); if (me !== this.wanted) return;
+    still(); await this.whole(me); if (me === this.wanted) { this.hud.rehearse(true); try { await this.settle(me, still); } finally { this.hud.rehearse(false); } }
   }
   /** Milliseconds each frame took behind the cover, from asking for it to the card being done with it. */ readonly settled: number[] = [];
   /** Whether a slow machine starts with fewer pixels. Off for tools that weigh the whole picture. */ fits = true;
@@ -131,7 +138,7 @@ export class Game {
     const frame = async (all: boolean) => {
       // A page that is not being looked at is given no frames.
       await new Promise<void>(r => { const t = setTimeout(r, 100); requestAnimationFrame(() => { clearTimeout(t); r(); }); }); if (me !== this.wanted) return 0;
-      const t = performance.now(); still(1 / 60); if (all) this.whole(); await this.drawn(); return performance.now() - t;
+      const t = performance.now(); still(1 / 60); if (all) await this.whole(me); else await this.drawn(); return performance.now() - t;
     };
     while (good < SETTLE.run && performance.now() < end) { const all = took.length % 4 === 1, ms = await frame(all); if (me !== this.wanted) return; took.push(ms); if (!all) good = ms < SETTLE.fine ? good + 1 : 0; }
     const last = took.filter((_, i) => i % 4 !== 1).slice(-SETTLE.run).sort((a, b) => a - b); if (this.fits && last.length && this.pace.open(last[last.length >> 1]!)) {
@@ -145,20 +152,26 @@ export class Game {
     if (b.device) await b.device.queue.onSubmittedWorkDone();
     else if (b.gl) { const gl = b.gl, f = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, f); }
   }
-  /** Draws one frame with everything in the level showing. Lights stay as they are: which ones shine is part of every shader. */
-  private whole() {
-    const s = this.sim, scene = this.stage.scene;
+  /** Draws everything in the level once, whether it shows or not: a bunch at a time, each waited for. All of Malebolge in one picture is ten million triangles in some two thousand draws,
+   *  and a small Mac's card was lost over it, which ends the game. Every bunch is a whole picture, so nothing can tell the difference but the card. */
+  private async whole(me: number) { for (let k = 0, n = 1; k < n && me === this.wanted; k++) { n = this.bunch(k); await this.drawn(); } }
+  /** Draws the bunch of that number and says how many there are. Lights stay as they are: which ones shine is part of every shader. */
+  private bunch(k: number): number {
+    const s = this.sim, scene = this.stage.scene; let load = 0;
     // What there is none of yet, an effect or the dead, is drawn as one. Otherwise only its shader is made, and many cards put off the last of that work until something is drawn with it: a second's stop at the first death.
     const undo: (() => void)[] = [], put = <T extends object, K extends keyof T>(o: T, k: K, v: T[K]) => { const was = o[k]; if (was !== v) { o[k] = v; undo.push(() => { o[k] = was; }); } };
     const visit = (o: Object3D, seen: boolean) => {
       if ((o as LOD).isLOD) put(o as LOD, 'autoUpdate', false); const lamp = (o as Light).isLight ? (o as PointLight).shadow : undefined; if (lamp && !lamp.autoUpdate) lamp.needsUpdate = true; const many = o as InstancedMesh, q = (o as Mesh).geometry as InstancedBufferGeometry | undefined;
       if (many.isInstancedMesh && many.count === 0 && many.instanceMatrix.count > 0) put(many, 'count', 1); if (q?.isInstancedBufferGeometry && (q.instanceCount === 0 || q.instanceCount === Infinity)) put(q, 'instanceCount', 1); if (q?.drawRange.count === 0) put(q.drawRange, 'count', 3);
-      seen &&= o.visible; put(o, 'visible', (o as { isLight?: boolean }).isLight ? seen : true); put(o, 'frustumCulled', false); for (const c of o.children) visit(c, seen);
+      seen &&= o.visible; put(o, 'visible', (o as { isLight?: boolean }).isLight ? seen : true); put(o, 'frustumCulled', false);
+      const g = (o as Mesh).geometry; if (g) { if (Math.floor(load / BUNCH.most) !== k) put(o.layers, 'mask', 0); const n = Math.min(g.drawRange.count, g.index?.count ?? g.attributes.position?.count ?? 0) / 3; load += BUNCH.each + n * (many.isInstancedMesh ? many.count : q?.isInstancedBufferGeometry ? q.instanceCount : 1); }
+      for (const c of o.children) visit(c, seen);
     // A lamp that draws its shadows only when told is told to now. Else the crowd's shadow by firelight has its shader built in the first moment of the fight.
     }; visit(scene, true);
     // three.js draws the scene once per screen refresh however often it is asked, so say that a new one has begun.
     (this.r as unknown as { _nodes: { nodeFrame: { update(): void } } })._nodes.nodeFrame.update();
     try { LAMPS.all = true; this.steady.during(() => this.post.render(s, 0)); } finally { LAMPS.all = false; for (const f of undo.reverse()) f(); }
+    return Math.max(1, Math.ceil(load / BUNCH.most));
   }
   /** Whether the story is written down as it goes. Off for tools and tests. */ saves = false; /** A checkpoint has been passed and is not written down yet. */ private owed = false; /** The level was taken up from a save. */ resumed = false;
   /** Writes down where the story stands, if it can be told now: not in the middle of a scene or of some fights. */
@@ -205,6 +218,10 @@ export class Game {
     const k = MEN[what]; if (k) this.slow.begin(k[0], k[1]); if (what === 'stand') { const e: SimEvent = { t: 'slam', p, target: '', on: 'floor', speed: 26 }; this.fx.event(e); this.audio.event(e); this.ctl.rumble(this.rail.feel(e, this.sim) * this.rail.opts.shake); } if (what === 'stand' || what === 'deny') this.audio.event({ t: 'surge', p, n: 9 });
     if (what !== 'enter' && what !== 'stand' && what !== 'foresee') try { localStorage.setItem('inferno.rivals', JSON.stringify(this.sim.rivals.list)); } catch { /* private mode */ }
   }
+  /** While the title is up and the game is what is seen behind it: he stands and breathes, the fires burn, and nothing happens. */ private vista: Vista | null = null;
+  get viewed() { return !!this.vista; } set viewed(on: boolean) { if (on === !!this.vista) return; this.vista = on ? new Vista() : null; }
+  /** The same, from before him, to see what he has on. */ face(on: boolean) { this.vista = on ? new Vista(true) : null; }
+  /** From the title into play, with no cut if he was in the picture. */ enter() { if (!this.vista) return; const c = this.rail.cam; this.rail.glide({ p: c.position.clone(), q: c.quaternion.clone(), fov: c.fov }, 1.3); this.vista = null; }
   /** One display frame. */
   frame(dt: number) {
     if (this.opening || !this.sim) return; this.began = performance.now();
@@ -214,7 +231,7 @@ export class Game {
       if (s.cutscene) { this.play(dt); run = dt * film.rate; }
       else {
         this.director.idle(dt); this.rail.look(this.ctl.lookX, this.ctl.lookY); this.ctl.lookX = this.ctl.lookY = 0; this.calm += ((s.inCombat || s.guardians.active ? this.want.pace : 1) - this.calm) * Math.min(1, dt * 4); this.poise += ((s.warrior.aiming ? T.far.aim.slow : 1) - this.poise) * Math.min(1, dt * (s.warrior.aiming ? 14 : 22)); run = dt * this.breath(dt) * Math.min(this.slow.rate(dt, s.hitstop > 0), s.hitstop > 0 ? 1 : this.poise) * SHOW.rate(s) * this.calm * (this.learn += (this.hud.lessons.slow - this.learn) * Math.min(1, dt * 26)); if (this.passes(dt)) run = HURRY.ticks * DT; this.acc += run; this.ctl.fixed = !!s.player.lock && s.player.state !== 'finish';
-        const inp = this.bot ? null : { ...this.ctl.read(this.rail.yaw, run, dt, s.inCombat && !s.player.lock ? this.rail.turned : null), look: this.rail.yaw };
+        const inp = this.bot ? null : { ...this.ctl.read(this.rail.squared(s.player), run, dt, s.inCombat && !s.player.lock ? this.rail.turned : null), look: this.rail.yaw };
         if (inp) this.hud.lessons.press(inp);
         while (this.acc >= DT && !s.cutscene) { if (this.hurry && !this.killing(s)) { this.acc = 0; this.hurry = false; break; } this.acc -= DT; this.mark(); const free = s.hitstop <= 0, long = SHOW.rows(s); for (const e of s.step(inp ?? this.bot!.think())) this.tell(e);
           if (long && !s.player.fin) this.mark(); // he stands where it took him, all at once
@@ -227,9 +244,14 @@ export class Game {
     const k = clamp(this.acc / DT, 0, 1), p = new Vector3().copy(this.prev).lerp(s.player.p as Vector3, s.cutscene ? 1 : k);
     const fin = s.player.fin; if (fin?.far) p.copy(fin.to as Vector3); /* the recording itself walks him */ this.me.root.position.copy(p); this.me.root.rotation.y = s.cutscene ? s.player.yaw : this.prevYaw + angDiff(s.player.yaw, this.prevYaw) * k;
     // A body held at contact stays in the very pose the blow found it in, or left it in.
-    const held = this.paused || !s.cutscene && s.hitstop > 0; NOW.tick = s.tick; NOW.on = s.cutscene ? 0 : this.acc; NOW.held = held; NOW.k = s.cutscene ? 1 : k; const him = heroNow(s.player); SUB.t = him.t - s.player.t; if (!this.paused) trail(s.player, dt); this.me.player?.(him, held || s.player.still > 0 ? 0 : run); this.me.root.visible = !film.rolling && this.rail.fade < 0.9;
-    foretell(s.fight.omen); FALLEN.now?.update(this.paused ? 0 : run);
-    for (const e of s.enemies) { const g = this.foes.get(e.id)!; g.root.visible = !film.rolling && e.state !== 'dormant' && !(e.state === 'dead' && (e.p.y < s.level.killY - 40 || e.spared ? e.t > 4 : this.fx.buried(e.id))); 
+    const held = this.paused && !this.vista || !s.cutscene && s.hitstop > 0; NOW.tick = s.tick; NOW.on = s.cutscene ? 0 : this.acc; NOW.held = held; NOW.k = s.cutscene ? 1 : k; const him = heroNow(s.player); SUB.t = him.t - s.player.t; if (!this.paused) trail(s.player, dt); this.me.player?.(him, held || s.player.still > 0 ? 0 : run); this.me.root.visible = !film.rolling && this.rail.fade < 0.9;
+    foretell(s.fight.omen); FALLEN.now?.update(this.paused && !this.vista ? 0 : run);
+    RAMS.clear(); for (const p of s.breeds.rams.all) { RAMS.set(p.a.id, { p, first: true }); RAMS.set(p.b.id, { p, first: false }); }
+    HUNGRY.clear(); for (const e of s.enemies) if (e.state !== 'dormant') { const B = s.breeds; if (e.spawn.breed === 'gorged') { const b = B.gorge.of(e), o = b.meal !== null && (b.mode === 'kneel' || b.mode === 'eat') ? (this.foes.get(b.meal) as { doll?: Doll | null } | undefined)?.doll : null; if (o && !this.paused) FALLEN.now?.drag(o, { x: e.p.x - Math.sin(e.yaw) * 0.5, y: e.p.y, z: e.p.z - Math.cos(e.yaw) * 0.5 }, 1.6); HUNGRY.set(e.id, { at: b.ripe !== null ? 'ripe' : b.mode === 'full' ? 'go' : b.mode === 'hunt' ? 'go' : b.mode, t: b.t, far: b.far }); this.foes.get(e.id)!.root.userData.fed = b.done ? 0 : b.had + (b.mode === 'swell' ? Math.min(1, b.t / 0.8) - 1 : 0) + (b.ripe !== null ? 0.7 * (1 - b.ripe) + 0.12 * Math.sin(s.time * 40) : 0); }
+      else if (e.spawn.breed === 'tearer') { const w = B.tears.with(e); HUNGRY.set(e.id, { at: w?.hold ? 'grip' : 'go', t: (w?.t ?? 0) + (w?.b === e ? 0.75 : 0), far: B.tears.gone(e) }); } else if (e.spawn.breed === 'cur') { const g = B.curs.of(e); HUNGRY.set(e.id, { at: g.mode === 'run' ? 'go' : g.mode, t: g.t, far: g.gait }); } }
+    HEAVES.clear(); for (const w of s.breeds.rolls.all) if (w.mode === 'held') HEAVES.set(w.who, w.spin * w.r);
+    for (const e of s.enemies) if (s.breeds.purses.grubs(e)) HEAVES.set(e.id, -1); else if (e.spawn.breed === 'squanderer' && e.state !== 'dormant') HEAVES.set(e.id, e.act?.id === 'fling' && e.act.n ? 0 : s.breeds.purses.left(e));
+    for (const e of s.enemies) { const g = this.foes.get(e.id)!; if (e.spawn.breed) g.root.userData.thin = thinOf(s, e); g.root.visible = !film.rolling && e.state !== 'dormant' && !s.breeds.curs.hidden(e) && !(e.state === 'dead' && (e.p.y < s.level.killY - 40 || e.spared ? e.t > 4 : this.fx.buried(e.id))); 
       // Between ticks, unless it has been put somewhere else outright.
       const w = this.were.get(e.id), u = !w || s.cutscene || Math.hypot(e.p.x - w.x, e.p.y - w.y, e.p.z - w.z) > 2 ? 1 : k, a = u < 1 ? w! : e.p; g.root.position.set(lerp(a.x, e.p.x, u), lerp(a.y, e.p.y, u), lerp(a.z, e.p.z, u)); g.root.rotation.y = u < 1 ? w!.yaw + angDiff(e.yaw, w!.yaw) * u : e.yaw;
       const star = this.meets.double(e, film.onScreen); if (star) { g.root.visible = true; g.root.position.set(star.p.x, star.p.y, star.p.z); g.root.rotation.y = star.yaw; }
@@ -238,11 +260,14 @@ export class Game {
     this.arms.update(s, this.paused ? 0 : run, this.rail.cam); this.legion?.update(this.paused ? 0 : run, this.rail.cam.position, film.rolling);
     if (!s.cutscene) this.rail.follow(s, p, dt); this.legion?.draw(this.paused ? 0 : run, this.rail.cam.position, film.rolling); if (this.legion && !this.paused) { for (const b of this.legion.bursts) { this.fx.smash(b); this.audio.smash(b); } for (const k of this.legion.knocks) if (k.on === 'world') this.audio.thud(k); this.fx.fell(this.legion.knocks, this.legion.drags); this.fx.alight(this.legion.flames); }
     // A man who waits further off than this is a dozen pixels high, yet would be drawn whole, twice, through every wall between.
+    // Wings five metres wide are not to stand between him and the lens.
+    if (!s.cutscene) for (const e of s.enemies) if (e.wing && e.state !== 'dormant') { const g = this.foes.get(e.id)!, w = (g.root.userData.wings as { root: Object3D }[] | undefined)?.[0]?.root; if (!w) continue; const c = this.rail.cam.position, near = Math.hypot(e.p.x - c.x, e.p.y + 1.3 - c.y, e.p.z - c.z); w.visible = e.state === 'dead' || near > (w.visible ? 2.9 : 3.5) || near > Math.hypot(p.x - c.x, p.y + 1 - c.y, p.z - c.z) + 0.4; }
     if (!s.cutscene) for (const e of s.enemies) if (e.state === 'idle') { const g = this.foes.get(e.id)!; if (g.root.position.distanceToSquared(this.rail.cam.position) > 130 * 130) g.root.visible = false; }
     const stands = s.cutscene ? null : SHOW.crowd(s); if (stands) for (const e of s.enemies) { const g = this.foes.get(e.id)!; if (!e.common && g.root.visible && !SHOW.owns(s, e.id) && e.state !== 'held' && (e.state !== 'dead' || e.t < 2) && SHOW.away(e.id, stands(e.p))) g.root.visible = false; } // whoever would stand before the lens of a long finisher
     else if (s.level.horde && !s.cutscene) { const c = this.rail.cam.position, dx = p.x - c.x, dz = p.z - c.z, l = Math.hypot(dx, dz) || 1; for (const e of s.enemies) { if (e.common || e.state === 'held' || s.player.lock === e.id) continue; const x = e.p.x - c.x, z = e.p.z - c.z, u = (x * dx + z * dz) / l; if (u > -0.6 && u < Math.min(2.4, l - 0.7) && Math.abs(x * dz - z * dx) / l < 0.9) this.foes.get(e.id)!.root.visible = false; } } // and a great one with his back to it
     // Whoever is seen through is seen through with all he carries: an axe left hanging in the air is worse than none.
     if (!s.cutscene) for (const e of s.enemies) { const w = (this.foes.get(e.id)?.root.userData.blade as { bone: Object3D } | undefined)?.bone; if (w) { const off = e.state !== 'dead' && !stands && this.rail.veil(e.p.x, e.p.z) > 0.35; for (const o of w.children) if (off && o.visible) { o.visible = false; o.userData.veiled = true; } else if (!off && o.userData.veiled) { o.visible = true; o.userData.veiled = false; } } }
+    if (this.vista && !s.cutscene) this.vista.frame(this.rail.cam, p, s.player.yaw, dt, (a, b) => s.world.ray(a, b, 0.2));
     this.rail.cam.updateMatrixWorld(); // the marks drawn over foes read it before the picture does
     this.stage.update(film.centre ?? s.player.p, s.level, performance.now() / 1000, s.cutscene ? run : dt, s, film.onScreen);
     this.guardians.update(s, s.cutscene || this.paused ? 0 : dt, film.centre ?? s.player.p, film.onScreen, run);

@@ -9,4 +9,6 @@ import nimrod from './arenas/nimrod.ts';
 import asterion from './arenas/asterion.ts';
 import emperor from './arenas/emperor.ts';
 import fall from './arenas/geryon-fall.ts';
-export const ARENAS: Record<GuardianKind, Level> = { cerberus, minotaur, malebranche, geryon, lucifer, nimrod, asterion, emperor, 'geryon-fall': fall };
+import minos from './arenas/minos.ts';
+import charon from './arenas/charon.ts';
+export const ARENAS: Record<GuardianKind, Level> = { cerberus, minotaur, malebranche, geryon, lucifer, nimrod, asterion, emperor, minos, charon, 'geryon-fall': fall };

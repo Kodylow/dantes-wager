@@ -1,36 +1,54 @@
-import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshPhysicalNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, PointLight, Quaternion, TorusGeometry, Vector3, type BufferGeometry } from 'three/webgpu';
-import { abs, float, max, mix, positionWorld, smoothstep, uniform, vec3 } from 'three/tsl';
-import { PLAN } from '../../../levels/gate.ts';
-import { bump, matter } from './matter.ts';
+import { Copies, has, stood } from '../pieces.ts';
+import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardNodeMaterial, type Object3D, PointLight, Quaternion, TorusGeometry, Vector2, Vector3, type BufferGeometry } from 'three/webgpu';
+import * as TSL from 'three/tsl';
+import gate, { PLAN } from '../../../levels/gate.ts';
+import { BRIDGE } from '../../../levels/gate/barge.ts';
+import { acheron, lie, lies, round, type Foot } from './acheron.ts';
+import { waiting } from './crowd.ts';
+import { matter } from './matter.ts';
 import { finish, merge, noise, sheet, tube } from './shape.ts';
-import { mx_fractal_noise_float, mx_noise_float } from '../../noise.ts';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type N = any;
+const { abs, exp, float, length, max, min, smoothstep, uniform, vec2, vec3 } = TSL as unknown as Record<string, N>;
 const H = PLAN.boat, W = PLAN.water;
-export const RU = { /** How far along -Z the barge lies, and how hard it is moving, 0 to 1. */ ship: uniform(0), way: uniform(0), time: uniform(0), flash: uniform(0) };
+export const RU = { /** Where the barge is drawn, which in a scene is not where it lies; and what the water is centred on. */ hull: uniform(0), eye: uniform(new Vector2()), /** How far along -Z the barge lies, and how hard it is moving, 0 to 1. */ ship: uniform(0), way: uniform(0), time: uniform(0), flash: uniform(0) };
 
-/** Acheron, "the livid fen": thick black water, with a wash and a wake where the barge is under way. */
-export function water(): Mesh {
-  const g = new PlaneGeometry(760, 900, 1, 1); g.rotateX(-Math.PI / 2); g.translate(H.x, W, -300 - 450);
-  const m = new MeshPhysicalNodeMaterial({ roughness: 0.18, metalness: 0, specularIntensity: 0.1 }), P: N = positionWorld, q: N = vec3(P.x, RU.time.mul(0.35), P.z), slow: N = mx_fractal_noise_float(q.mul(vec3(0.09, 0.5, 0.05)), 3), fine: N = mx_noise_float(q.mul(vec3(0.9, 1.4, 0.45)));
-  // Wash along the hull, and a wake that widens behind it.
-  const under: N = RU.way, dx: N = abs(P.x.sub(H.x)), aft: N = P.z.sub(RU.ship).sub(H.z0), wake: N = smoothstep(3.5, 0, abs(dx.sub(H.half + 1.4).sub(max(0, aft.sub(30)).mul(0.22)))).mul(smoothstep(-6, 8, aft)).mul(smoothstep(170, 40, aft)).mul(under), foam: N = wake.mul(smoothstep(-0.1, 0.5, mx_noise_float(q.mul(vec3(1.1, 1, 0.7))).add(0.15)));
-  m.colorNode = mix(mix(vec3(0.006, 0.009, 0.010), vec3(0.028, 0.040, 0.034), smoothstep(-0.2, 0.6, slow)), vec3(0.30, 0.32, 0.29), foam.mul(0.55)) as N;
-  m.normalNode = bump(slow.mul(1.1).add(fine.mul(0.16)).add(foam.mul(0.2)), 0.7) as N; m.roughnessNode = float(0.3).add(foam.mul(0.7)) as N;
-  const lit: N = smoothstep(-0.1, 0.8, slow.add(fine.mul(0.4)));
-  // The far fire lies along the water in a broken path.
-  const path: N = smoothstep(150, 0, abs(P.x.sub(H.x).add(slow.mul(60)))).mul(smoothstep(-360, -640, P.z.sub(RU.ship))).mul(lit);
-  m.emissiveNode = vec3(0.35, 0.025, 0.008).mul(RU.flash).mul(lit).add(vec3(0.13, 0.03, 0.011).mul(path)) as N;
-  return new Mesh(g, m);
+/** Where the water lies, and what stands in it: the shore, the lamps, the drowned bridge, the teeth. */
+const MAP = { x0: -250, z0: -970, w: 340, h: 676 };
+export function water(teeth: Foot[]): Mesh {
+  const carried = new Set(gate.movers.map(m => m.solid)), feet: Foot[] = gate.solids.filter(s => !carried.has(s.id) && !s.id.startsWith('hull') && s.c.z - s.h.z < -285 && s.c.y + s.h.y > W && s.c.y - s.h.y < W).map(s => ({ x: s.c.x, z: s.c.z, r: s.h.x, rz: s.h.z })), map = lie(MAP.x0, MAP.z0, MAP.w, MAP.h, [...feet, ...teeth]);
+  // The barge is not on the map, for it moves: the current heaps against her weather side and tears behind her, and she drags her own wake into it.
+  const hull = (q: N): { side: N; lee: N; wake: N } => {
+    const X: N = q.x.sub(H.x), Z: N = q.y.sub(RU.hull), taper: N = smoothstep(H.z0 - 22, H.z0 - 4, Z).mul(0.35).add(0.65), dx: N = abs(X).sub(taper.mul(H.half + 1.3)), dz: N = max(float(H.z0 - 17).sub(Z), Z.sub(H.z1 + 4)), side: N = length(max(vec2(dx, dz), 0)).add(min(max(dx, dz), 0));
+    const down: N = X.sub(H.half).div(46), lee: N = exp(max(dz, 0).mul(-0.5)).mul(smoothstep(0, 0.03, down)).mul(smoothstep(1, 0.05, down)).mul(0.62), aft: N = Z.sub(H.z1), wide: N = abs(X.sub(max(0, aft).mul(0.25))).sub(max(0, aft).mul(0.12).add(H.half - 1)), wake: N = smoothstep(4.5, 0, abs(wide)).mul(smoothstep(-34, 6, aft)).mul(smoothstep(130, 10, aft)).mul(RU.way);
+    return { side, lee, wake };
+  };
+  const bay = (q: N): N => smoothstep(-118, -100, q.x).mul(0.7).add(0.3), m = acheron({
+    time: RU.time, level: W, about: RU.eye, heave: bay, hold: p => vec3(p.x, p.y, min(p.z, -299)),
+    near: q => { const l = lies(map, q), h = hull(q); return { near: min(l.near, h.side.max(0)), torn: max(l.torn, max(h.lee, h.wake)) }; },
+    lift: q => { const h = hull(q); return exp(h.side.max(0).mul(-0.42)).mul(smoothstep(6, -14, q.x.sub(H.x))).mul(0.45).add(h.wake.mul(0.3)); },
+    glow: (q, n) => { const lit: N = smoothstep(-0.05, 0.25, n.x.add(n.z)), path: N = smoothstep(90, 0, abs(q.x.sub(H.x).add(n.x.mul(160)))).mul(smoothstep(-400, -700, q.y.sub(RU.ship))).mul(lit); return vec3(0.35, 0.025, 0.008).mul(RU.flash).mul(lit).add(vec3(0.13, 0.027, 0.009).mul(path)); },
+  });
+  const o = new Mesh(round(), m); o.name = 'acheron'; o.frustumCulled = false; o.receiveShadow = true; return o;
+}
+/** Those he has beaten overboard (3.111): they go by on the current, and hold on to whatever stands in it. */
+export function swimmers(rand: () => number): { o: Mesh[]; tick: (eye: Vector3, dir: Vector3) => void } {
+  const spots: [number, number, number, number, number][] = [], B = BRIDGE, hold = (x: number, z: number, yaw: number, dip = 0) => spots.push([x, W - 0.75 - dip - rand() * 0.6, z, yaw + (rand() - 0.5) * 0.7, 0]);
+  for (const [x0, x1] of [[B.west[0], B.west[1]], [B.east[0], B.east[1]], [B.pillar[0], B.pillar[1]]] as const) { for (let i = 0; i < 9; i++) { hold(x0 + rand() * (x1 - x0), B.z1 + 0.35, 0); hold(x0 + rand() * (x1 - x0), B.z0 - 0.35, Math.PI); } }
+  for (let i = 0; i < 30; i++) hold(-44 + rand() * 80, -302.4, 0);
+  for (let i = 0; i < 420; i++) { let z = -308 - rand() ** 1.3 * 320; if (z < B.z1 + 4 && z > B.z0 - 4) z -= 20; spots.push([-160 + rand() * 200, W - 0.55 - rand() * 0.75, z, rand() * 6.28, 0.7 + rand() * 0.45]); }
+  return waiting(spots, rand, { x0: -160, x1: 40 });
 }
 /** Teeth of rock and drowned pillars that come out of the dark as the barge goes by. */
-export function drift(rand: () => number): InstancedMesh {
+export function drift(rand: () => number): { o: Object3D; feet: Foot[] } {
+  const feet: Foot[] = [];
   const geo = merge([tube([[0, -8, 0, 3.6], [0.5, 2, 0.3, 2.7], [-0.3, 9, 0, 1.9], [0.6, 17, 0.4, 1.0], [0.2, 23, 0, 0.12]], 9), tube([[3, -8, 1.5, 2.2], [3.4, 1, 1.7, 1.3], [3.9, 7, 1.4, 0.15]], 7)]);
   { const p = geo.getAttribute('position'), v = new Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = noise(v.x * 0.8, v.y * 0.5, v.z * 0.8) * 0.9; p.setXYZ(i, v.x + n, v.y, v.z - n); } geo.computeVertexNormals(); }
   const n = 44, o = new InstancedMesh(geo, matter('rock'), n), M = new Matrix4(), Q = new Quaternion(), up = new Vector3(0, 1, 0);
   // Close enough to feel the crossing by, never in the barge's lane, and none where the drowned bridge stands.
-  for (let i = 0; i < n; i++) { const s = i % 2 ? -1 : 1, z = -412 - i / n * 520, k = 0.5 + rand() * 1.1, x = H.x + s * (24 + 5 * k + rand() ** 1.6 * 90); Q.setFromAxisAngle(up, rand() * 6); M.compose(new Vector3(x, W - (Math.abs(z + 447) < 22 ? 40 : rand() * 5), z), Q, new Vector3(k, k * 1.1, k)); o.setMatrixAt(i, M); }
-  o.frustumCulled = false; o.castShadow = false; return o;
+  for (let i = 0; i < n; i++) { const s = i % 2 ? -1 : 1, z = -412 - i / n * 520, k = 0.5 + rand() * 1.1, x = H.x + s * (24 + 5 * k + rand() ** 1.6 * 90); Q.setFromAxisAngle(up, rand() * 6); M.compose(new Vector3(x, W - (Math.abs(z + 447) < 22 ? 40 : rand() * 5), z), Q, new Vector3(k, k * 1.1, k)); o.setMatrixAt(i, M); if (Math.abs(z + 447) >= 22) feet.push({ x, z, r: 3.1 * k }); }
+  if (has('tooth-a', 'tooth-b')) { const g = new Group(), p = new Vector3(), s = new Vector3(), q = new Quaternion(), at: [Matrix4[], Matrix4[]] = [[], []]; for (let i = 0; i < n; i++) { o.getMatrixAt(i, M); M.decompose(p, q, s); at[i % 3 ? 0 : 1].push(stood(i % 3 ? 'tooth-a' : 'tooth-b', [p.x, p.y - 8, p.z], [9 * s.x, 30 * s.y, 7.5 * s.z], i * 1.7, true, [Math.PI + ((i * 7) % 5 - 2) * 0.04, ((i * 3) % 5 - 2) * 0.05])); } at.forEach((l, i) => g.add(new Copies(i ? 'tooth-b' : 'tooth-a', l, { tint: [0.5, 0.54, 0.58], grey: 0.85, rough: 0.7 }, 14, false))); return { o: g, feet }; }
+  o.frustumCulled = false; o.castShadow = false; return { o, feet };
 }
 /** The barge below and around the deck the player stands on: ribbed like something that was once alive. */
 export function barge(rand: () => number): Group {

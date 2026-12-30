@@ -1,6 +1,6 @@
 /** The people of the first circle. None of them ever turns to look at you. */
 import type { Group } from 'three/webgpu';
-import { APART, H, LAST, SEAT, DAIS, looks, pol, STAIR } from '../../../levels/limbo/castle.ts';
+import { APART, H, LAST, looks, pol, STAIR } from '../../../levels/limbo/castle.ts';
 import { ORPHEUS } from '../../../levels/limbo/descent.ts';
 import type { Rand } from './mass.ts';
 import { throng, type Stance } from '../../assets/throng.ts';
@@ -21,13 +21,6 @@ export function souls(rand: Rand): Group {
     if (ring === 5 && Math.abs(((a - 346) % 360 + 540) % 360 - 180) < 30) continue;
     const yaw = a * Math.PI / 180 + (rand() - 0.5) * 1.5; put(p.x, H[ring], p.z, yaw); if (rand() < 0.6) { const q = pol(a, r, 1.05); put(q.x, H[ring], q.z, yaw + 0.5, rand() < 0.4 ? 'bowed' : 'stand'); }
   }
-  // The meadow: four companies, each on its dais, and between them others in slow groups.
-  const S = H[7], place = (c: keyof typeof DAIS, out: number, t: number, turn: number, kind: Kind = 'stand', size = 1, up = 0) => { const p = pol(DAIS[c], SEAT.r + out, t); put(p.x, SEAT.y + up, p.z, DAIS[c] * Math.PI / 180 + turn, kind, size); };
-  place('heroes', 1.1, 0.1, 0.2, 'stand', 1.02); place('heroes', 1, -1.1, -0.5, 'stand', 1.1); place('heroes', 1.3, 1.2, 0.7, 'stand', 1.08); place('heroes', 0.4, -1.9, 0.1, 'stand', 1.1);
-  place('others', 1.6, 0, 0, 'seated', 1.05); place('others', 1.6, 1.05, 0.15, 'seated', 0.92); place('others', 1.5, -1.6, -0.5, 'stand', 1.08); place('others', 0.6, -2, 0.4, 'stand', 1.04);
-  place('makers', 1.4, -1.1, -1.2); place('makers', 1.5, 1.1, 1.3); place('makers', 0.5, -1.7, -0.9, 'bowed'); place('makers', 0.6, 1.9, 1.1); place('makers', 2.1, 0.3, 2.9);
-  place('family', 1.5, 0, 0, 'seated', 1.12, 0.26); place('family', 0.9, -1.35, -2.1); place('family', 0.9, 1.35, 2.1); place('family', 1.2, -2.5, -1.9, 'seated'); place('family', 1.2, 2.6, 1.2, 'stand'); place('family', -0.1, -2.7, -2.4, 'seated');
-  for (const [a, r, n] of [[20, 7.5, 4], [84, 21.8, 3], [112, 22, 3], [160, 22, 3], [235, 14, 4], [282, 8, 3], [346, 21.8, 3], [100, 7.5, 3]]) for (let i = 0; i < n; i++) { const q = i / n * Math.PI * 2 + rand(), p = pol(a, r), x = p.x + Math.sin(q) * (0.9 + rand() * 0.4), z = p.z + Math.cos(q) * (0.9 + rand() * 0.4); put(x, S, z, q, rand() < 0.75 ? 'stand' : 'seated'); }
   { const p = pol(ORPHEUS.a, ORPHEUS.r + 0.4, -0.3); put(p.x, ORPHEUS.y, p.z, ORPHEUS.a * Math.PI / 180 + Math.PI, 'seated', 1.05); }
   { const p = pol(APART.a, APART.r + 1.9, -0.9); put(p.x, APART.y, p.z, APART.a * Math.PI / 180 + Math.PI, 'seated', 1.05); } void LAST;
   return throng(spots.map(s => { const how = HOW[s.k]; return { x: s.x, y: s.y - 0.02, z: s.z, yaw: s.yaw, size: s.s, pose: how[Math.floor(rand() * how.length)] }; }), { cloth: 0xc4c8d6, dark: 0x8d8c98, glow: 1.6 });

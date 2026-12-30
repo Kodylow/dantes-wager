@@ -28,7 +28,7 @@ export class Souls {
   dispose() { this.mesh.geometry.dispose(); (this.mesh.material as MeshStandardNodeMaterial).dispose(); }
   private row(clip: string, sec: number, hold = false) { const r = this.F.row.get(`shade/${clip}`)!, u = hold ? cl(sec / r.dur, 0, 0.999) : ((sec / r.dur) % 1 + 1) % 1; return r.at + u * r.n; }
   update(time: number, dt: number) {
-    const S = this.g.souls; this.mesh.visible = S.length > 0; if (!S.length) return; void time; this.lower = 0;
+    const S = this.g.souls; this.mesh.visible = S.length > 0 && this.g.phase !== 'slide' && this.g.phase !== 'won'; this.mesh.castShadow = this.g.phase === 'maze'; if (!this.mesh.visible) return; void time; this.lower = 0;
     for (let i = 0; i < COUNT; i++) {
       const s = S[i]; if (!s) { this.set(i, 0, 0, 0, 0, 0, null); continue; } const seed = hash(i + 3), W = this.was[i];
       if (s.dead < 0) { const v = Math.hypot(s.p.x - W.x, s.p.z - W.z), run = v > 0.001 && dt > 0; W.set(s.p.x, 0, s.p.z); this.phase[i] += run ? Math.min(v, 0.4) : 0; this.fell[i] = -1; const fast = i % 3 !== 0, stride = fast ? 2.191 / 1.467 : 1.548 / 0.8; a.set(s.p.x, s.p.y, s.p.z); q.setFromAxisAngle(UP, s.yaw); M.compose(a, q, k.set(0.86, 0.94 + seed * 0.14, 0.86)); const f = this.row(fast ? 'flee' : 'run', this.phase[i] / stride + seed); this.set(i, f, f, 0, 0, 0.12 * seed, M); continue; }
