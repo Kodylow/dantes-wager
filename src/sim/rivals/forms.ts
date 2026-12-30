@@ -67,7 +67,7 @@ FORMS.armR = FORMS.armL;
 
 /** When an archer lets go, by blow: seconds into it, and how far to the side of Dante in radians. */
 export const SHOTS: Record<string, readonly { at: number; off: number }[]> = {
-  shot: [{ at: 0.95, off: 0 }], volley: [{ at: 0.95, off: 0 }, { at: 1.4, off: 0 }, { at: 1.85, off: 0 }], fan: [-0.15, 0, 0.15].map(off => ({ at: 1.05, off })),
+  shot: [{ at: 0.95, off: 0 }], volley: [{ at: 0.95, off: 0 }, { at: 1.4, off: 0 }, { at: 1.85, off: 0 }], foretold: [{ at: 0.95, off: 0 }, { at: 1.3, off: 0 }, { at: 1.65, off: 0 }], fan: [-0.15, 0, 0.15].map(off => ({ at: 1.05, off })),
 };
 /** A head sent on before him: when it leaves, how fast, how high it starts and is thrown, seconds it rolls, and what it does to whoever it meets. `tell` as for any blow. */
 export interface Thrown { at: number; speed: number; from: number; up: number; roll: number; r: number; hit: Hit }
