@@ -1,4 +1,5 @@
 // The body he wears: grown from a figure (tools/assets/asterion.py). It keeps the left horn until the last ride tears it off.
+import { standIn } from '../../../body/shade.ts';
 import { BufferAttribute, BufferGeometry, Group, Matrix4, Mesh, MeshStandardNodeMaterial, Quaternion, SkinnedMesh, Vector3, type MeshStandardMaterial, type Object3D } from 'three/webgpu';
 import type { Sim } from '../../../../sim/sim.ts';
 import type { Asterion } from '../../../../sim/guardians/asterion.ts';
@@ -36,6 +37,7 @@ class Body {
     const back = skin.bindMatrix.clone().multiply(P.still.get('skin')!.clone().invert()); for (const b of ['Chest', 'Head', 'Jaw', 'Hips', 'LeftForeArm', 'RightShoulder', 'RightArm', 'Spine2']) this.seats.set(b, skin.skeleton.boneInverses[P.ix.get(b)!].clone().multiply(back)); this.toHip = this.seats.get('Hips')!;
     for (const [name, m] of P.meshes) this.shave(m, P.still.get(name)!); this.comb(skin, skin.material as MeshStandardMaterial, P.still.get('skin')!);
     for (const [name, m] of P.meshes) { const part: Part = /^(horn|stub)/.test(name) ? 'horn' : name as Part, old = m.material as MeshStandardMaterial; m.material = dress(part, old, P.still.get(name)!, this.T); m.castShadow = part === 'skin' || part === 'horn'; m.receiveShadow = true; m.frustumCulled = false; }
+    for (const [, m] of P.meshes) if (m.castShadow) standIn(m).frustumCulled = false;
     this.gauge(); P.rig.root.scale.setScalar(S); this.holder.add(P.rig.root); this.group.add(this.holder); this.group.name = 'asterion-body';
     this.horn = this.loose(); this.cow = this.shell(); this.cow.caul = this.sheets; this.souls = new Souls(g); this.prize = part('minotaur-horn'); this.prize.name = 'asterion-trophy'; this.prize.matrixAutoUpdate = false; this.prize.traverse(o => { o.frustumCulled = false; o.castShadow = true; }); this.group.add(this.prize, this.horn, this.cow.mesh, this.souls.mesh, this.tail.mesh, this.drops.mesh, this.sheets.mesh, this.reek.mesh);
     try { const w = makeRig('hero').hold('Right', 'sword'); if (w) { w.removeFromParent(); this.sword = this.stab(w); } } catch { /* a test page without the hero */ }
@@ -121,7 +123,7 @@ class Body {
     this.bleed(dt); if (!show) return;
 
     const vis = this.P.meshes, warm = this.warm > 0; if (warm) this.warm--; vis.get('hornR')!.visible = g.hornR || warm; vis.get('stubR')!.visible = !g.hornR || warm; vis.get('hornL')!.visible = g.hornL || warm; vis.get('stubL')!.visible = !g.hornL || warm; vis.get('flesh')!.visible = warm || WOUNDS.some(w => g.wounds[w] > 0); H.visible = g.phase !== 'won' || warm; if (this.sword) this.sword.visible = warm || g.bare || R?.id === 'neck' && R.step === 5 && R.go && R.t > 0.3; this.tail.mesh.visible = H.visible && !inside || warm;
-    { const w = g.world(g.p), far = Math.hypot(w.x - sim.player.p.x, w.z - sim.player.p.z) > 14 && !warm; this.hair.forEach((m, i) => { m.visible = i % 2 === 0 || !far; }); } /* From across the court half his hair is as good as all of it. */ this.where(sim, warm); this.cow.jolt.copy(this.tipV).applyAxisAngle(UP, -g.yaw).multiplyScalar(0.8); this.cow.update(this.time, dt, this.leapt, (i, m) => m.multiplyMatrices(this.root, P.bones[i].matrixWorld), this.bossV); this.leapt = false; if (warm) this.cow.mesh.visible = true; this.souls.update(this.time, dt); if (warm) this.souls.mesh.visible = true; const land = (x: number, z: number) => this.floor(x, z); this.drops.update(dt, land); this.sheets.update(dt, land); this.reek.mesh.visible = this.reek.update(dt, this.breath, inside ? 0.6 + (act?.kind === 'roll' ? 0.4 : 0) : 0, (k, at, out) => this.cow.seam(k, at, out)) || warm;
+    { const w = g.world(g.p), far = Math.hypot(w.x - sim.player.p.x, w.z - sim.player.p.z) > (g.phase === 'cow' && !g.ride ? 0 : 8.2) && !warm; this.hair.forEach((m, i) => { m.visible = i % 2 === 0 || !far; }); } /* From a little way off half his hair is as good as all of it. */ this.where(sim, warm); this.cow.jolt.copy(this.tipV).applyAxisAngle(UP, -g.yaw).multiplyScalar(0.8); this.cow.update(this.time, dt, this.leapt, (i, m) => m.multiplyMatrices(this.root, P.bones[i].matrixWorld), this.bossV); this.leapt = false; if (warm) this.cow.mesh.visible = true; this.souls.update(this.time, dt); if (warm) this.souls.mesh.visible = true; const land = (x: number, z: number) => this.floor(x, z); this.drops.update(dt, land); this.sheets.update(dt, land); this.reek.mesh.visible = this.reek.update(dt, this.breath, inside ? 0.6 + (act?.kind === 'roll' ? 0.4 : 0) : 0, (k, at, out) => this.cow.seam(k, at, out)) || warm;
   }
 
   // --- how the whole of him lies ----
@@ -213,7 +215,7 @@ class Body {
   }
   private hang(dt: number, gap: boolean) {
     const P = this.P, g = this.g, hump = b.setFromMatrixPosition(P.bone('Neck1').matrixWorld).applyMatrix4(this.root); if (gap || dt <= 0) { this.tip.copy(hump); this.wayL.set(0, 0, 0); this.tipV.set(0, 0, 0); } else { a.copy(hump).sub(this.tip).divideScalar(dt); if (a.length() > 40) a.set(0, 0, 0); c.copy(a).sub(this.wayL).divideScalar(dt).clampLength(0, 160); this.tipV.lerp(c, 1 - Math.exp(-dt * 25)); this.wayL.copy(a); this.tip.copy(hump); this.lag.v.addScaledVector(c.applyAxisAngle(UP, -g.yaw), -dt / S * 0.55); }
-    const L = this.lag.step(c.set(0, 0, 0), dt); L.clampLength(0, 0.075); this.T.lag.value.copy(L); this.tufts(); { const want = g.camera?.shot ? 0.9 : 3.4; this.T.veil.value += (want - this.T.veil.value) * Math.min(1, dt * 8); }
+    const L = this.lag.step(c.set(0, 0, 0), dt); L.clampLength(0, 0.075); this.T.lag.value.copy(L); this.tufts(); { const q = g.camera?.shot, want = q && !q.play ? 0.9 : 3.6; this.T.veil.value += (want - this.T.veil.value) * Math.min(1, dt * 8); }
     const tail = a.copy(FIG.tail).applyMatrix4(this.toHip).applyMatrix4(P.bone('Hips').matrixWorld).applyMatrix4(this.root), out = b.set(0, mix(0.1, -1.1, this.four), 1).normalize().transformDirection(P.bone('Hips').matrixWorld).transformDirection(this.root); this.tail.update(tail, out, this.time, dt, 0.25 + this.rage + cl(g.speed / 14) * 0.6, this.floor(tail.x, tail.z));
   }
   /** Drops from what is open, more when he is thrown about; and lather from his jaws. */

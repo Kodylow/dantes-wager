@@ -13,7 +13,7 @@ const ACTS: Record<string, Act> = {
   // A night without a moon: slate and steel, and the only warm things in it are the red cow and his cloak.
   cow: { sky: 0x141c2a, fog: 0x1c2838, thick: 0.0125, key: 0x8fb4ea, sun: 3.4, dir: [-0.8, 0.42, 0.3], fill: 0x3d5270, much: 1.15, rim: 0xbcd6ff, edge: 2.2, lamp: 0xff8a66, glow: 1.5, shaft: 0 },
   // The Labyrinth burns its own oil.
-  maze: { sky: 0x2b1805, fog: 0x4a2e0c, thick: 0.0125, key: 0xffb648, sun: 4.4, dir: [-0.74, 0.5, 0.36], fill: 0x6b4c22, much: 1.2, rim: 0xffa030, edge: 2, lamp: 0xff8c5c, glow: 1, shaft: 0 },
+  maze: { sky: 0x2b1805, fog: 0x4a2e0c, thick: 0.0062, key: 0xffb648, sun: 4.4, dir: [-0.74, 0.5, 0.36], fill: 0x6b4c22, much: 1.2, rim: 0xffa030, edge: 2, lamp: 0xff8c5c, glow: 1, shaft: 0 },
   // The sun on the edge of the pit, through all he has broken.
   horns: { sky: 0x6e1c0a, fog: 0x4c2e26, thick: 0.0165, key: 0xff9460, sun: 4.4, dir: [-0.88, 0.27, 0.3], fill: 0x54484e, much: 1.7, rim: 0xa9c8ff, edge: 2, lamp: 0xffa88c, glow: 1.9, shaft: 0 },
   // It has gone down. One hole in the smoke, over the two of them.
