@@ -166,6 +166,8 @@ export class Land {
     // Thin trees crowd each broken trunk, so that it is one of many and not a post.
     for (const { s, form } of WOOD.forms) if (form === 'trunk' && s.c.z > -120) for (const e of [-1, 1]) for (let i = 0; i < 2; i++) { const x = s.c.x + e * (s.h.x + 1 + r() * 2.4), z = s.c.z - 1 + w(3), y = s.c.y - s.h.y; pole[Math.floor(r() * 4)].push({ x, y: y - 0.2, z, s: 14 + r() * 7, yaw: 0 }); if (i) bramble[Math.floor(r() * 4)].push({ x, y: y - 0.1, z: z + 1, s: 1.8 + r(), yaw: 0 }); }
     // Behind him as he wakes a lane runs into the dark, shut by thorns until the end: undergrowth hides the raw ends of its banks.
+    // Behind the thorns of the first clearing the wood goes on, tall, and shuts out the rock of the ravine beyond.
+    for (const e of [-1, 1]) for (let z = 28; z > -86; z -= 1.9) far[Math.floor(r() * 4)].push({ x: e * (34 + r() * 11), y: -0.3, z: z + w(2), s: 17 + r() * 8, yaw: 0 });
     for (const e of [-1, 1]) for (let i = 0; i < 9; i++) { const x = e * (6.9 + i * 1.15 + r() * 0.6), z = 26.1 + w(0.9); bramble[i % 4].push({ x, y: -0.1, z, s: i < 5 ? 4 + r() * 1.6 : 2.8 + r() * 1.6, yaw: 0 }); if (i % 2 === 0) far[(i / 2) % 4].push({ x, y: -0.3, z: z - 0.5, s: 11 + r() * 7, yaw: 0 }); pole[i % 4].push({ x: x + w(1), y: -0.3, z: z + 0.6, s: 13 + r() * 8, yaw: 0 }); }
     const brakes = [0, 1].flatMap(i => [[`thorn${i}-near`, 34, 5, 9, true], [`thorn${i}-far`, 24, 3, 4, false]] as const).map(([n, a, b, c, d]) => { const m = new Mesher(); brake(m, r, a, b, c, d); return [n, m.build()] as const; });
     const leaves = [0, 1, 2, 3].map(() => sprays(r, 190)), gaps = [0, 1, 2, 3].map(() => sprays(r, 44)); this.root.add(this.beds.root);
