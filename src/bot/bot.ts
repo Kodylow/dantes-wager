@@ -31,8 +31,8 @@ export class Bot {
   private pushed = 0; private about = 1; private walled = -1; private was = { x: 0, z: 0 };
   /** A jump judged by hand is held to the top, as a person would who wants all of it. */
   think(): Input { const inp = this.decide(), P = this.sim.player; if (P.state === 'air' && P.air.hand && P.vel.y > 0) inp.jump = true;
-    // Once he has learnt to leap again or run on walls, a press in the air is no longer nothing, and the way round for bots uses neither: there he presses only for the wind.
-    if (P.state === 'air' && inp.jump && !this.held && (this.sim.has('leap') || this.sim.has('walls')) && !this.sim.flight.reach({ x: P.p.x, y: P.p.y + 0.9, z: P.p.z }, T.fly.reach)) inp.jump = false; this.held = !!inp.jump; return inp; }
+    // Once he has learnt to leap again or run on walls, a press in the air is no longer nothing, and the way round for bots uses neither: there he presses only for the wind (guardians still advise their own climbs).
+    if (P.state === 'air' && inp.jump && !this.held && !this.sim.guardians.active && (this.sim.has('leap') || this.sim.has('walls')) && !this.sim.flight.reach({ x: P.p.x, y: P.p.y + 0.9, z: P.p.z }, T.fly.reach)) inp.jump = false; this.held = !!inp.jump; return inp; }
   private held = false;
   private decide(): Input {
     const s = this.sim, P = s.player, inp = { ...NO_INPUT }; this.n++;

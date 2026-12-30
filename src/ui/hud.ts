@@ -89,7 +89,7 @@ export class Hud {
   set still(v: boolean) { this.flame.still = v; this.root.classList.toggle('still', v); }
 
   event(e: SimEvent) {
-    this.arms.event(e);
+    this.arms.event(e, a => this.label(a));
     this.rivals.event(e, this.sim); if (this.sim) { this.coach.event(e, this.sim); this.lessons.event(e, this.sim); } this.slots.event(e, this.sim); if (e.t === 'given') this.arms.show(newCard(e.id, e.key, a => this.label(a)), 7);
     switch (e.t) {
       case 'hint': this.recall = e.text; this.tell(e.text); break;

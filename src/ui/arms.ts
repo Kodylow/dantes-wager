@@ -7,6 +7,8 @@ import { ORDER } from '../sim/warrior/index.ts';
 import { SETS } from '../sim/warrior/sets.ts';
 import type { Voice } from '../sim/warrior/canto.ts';
 import { art, h } from './dom.ts';
+import type { ControlAction } from './input.ts';
+import { keyed } from './specials.ts';
 
 /** The corners of the measure, as on the ground about him: three to a triangle, each triangle turned forty degrees on. */
 const corner = (k: number, i: number, r: number) => { const a = (i % 3) * 2 * Math.PI / 3 + k * 2 * Math.PI / 9; return `${(Math.sin(a) * r).toFixed(2)} ${(-Math.cos(a) * r).toFixed(2)}`; };
@@ -26,11 +28,11 @@ export class ArmsUi {
   constructor() { this.star = art('measure', `<svg viewBox="-50 -50 100 100"><circle class="bed" r="40"/><circle class="whole" r="40" pathLength="1"/>${SIDES}</svg>`); this.sides = [...this.star.querySelectorAll('path')]; this.ring = this.star.querySelector('.whole')!; this.root.append(this.star, this.row); void this.ring; }
   /** Something won, told on the same card. One that comes while another is read waits for it. */
   show(what: HTMLElement[], secs: number) { if (this.left > 0.5) { this.next.push([what, secs]); return; } this.card.replaceChildren(...what); this.left = secs; } private next: [HTMLElement[], number][] = [];
-  event(e: SimEvent) {
+  event(e: SimEvent, label?: (a: ControlAction) => string) {
     if (e.t === 'verse') { const c = e.kind === 'broken' ? 'lost' : e.kind; this.star.classList.remove('lost', 'line', 'tercet', 'canto'); void this.star.offsetWidth; this.star.classList.add(c); }
-    if (e.t === 'set') { const S = SETS.find(q => q.id === e.id)!; this.card.replaceChildren(h('p', { class: 'big' }, S.name), h('p', { class: 'how' }, S.says)); this.left = 6; }
-    if (e.t === 'way') { const W = WAYS[e.way]; this.card.replaceChildren(h('p', { class: 'big' }, W.name), h('p', { class: 'verse' }, W.line), h('p', { class: 'ref' }, `Inferno ${W.ref[0]}.${W.ref[1]}`), h('p', { class: 'how' }, W.how)); this.left = 7; }
-    if (e.t === 'won') { const W = WEAPONS[e.weapon], S = STEPS[e.weapon]![e.form - 1]!; this.card.replaceChildren(art('figure', `<svg viewBox="-12 -12 24 24">${FIGURE[e.weapon]}</svg>`), h('p', { class: 'big' }, e.form > 1 ? S[0] : W.name), h('p', { class: 'verse' }, W.source.line), h('p', { class: 'ref' }, `Inferno ${W.source.ref}`), h('p', { class: 'how' }, S[1])); this.left = 7; }
+    if (e.t === 'set') { const S = SETS.find(q => q.id === e.id)!; this.show([h('p', { class: 'big' }, S.name), h('p', { class: 'how' }, S.says)], 6); }
+    if (e.t === 'way') { const W = WAYS[e.way]; this.show([h('p', { class: 'big' }, W.name), h('p', { class: 'verse' }, W.line), h('p', { class: 'ref' }, `Inferno ${W.ref[0]}.${W.ref[1]}`), h('p', { class: 'how' }, ...(label ? keyed(W.how, label) : [W.how]))], 7); }
+    if (e.t === 'won') { const W = WEAPONS[e.weapon], S = STEPS[e.weapon]![e.form - 1]!; this.show([art('figure', `<svg viewBox="-12 -12 24 24">${FIGURE[e.weapon]}</svg>`), h('p', { class: 'big' }, e.form > 1 ? S[0] : W.name), h('p', { class: 'verse' }, W.source.line), h('p', { class: 'ref' }, `Inferno ${W.source.ref}`), h('p', { class: 'how' }, S[1])], 7); }
   }
   update(s: Sim, dt: number, off: boolean) {
     const W = s.warrior, F = W.forms, L = W.canto.lines, many = W.arms.length > 1, on = !off && (many || F.blade > 1); if (this.root.classList.contains('on') !== on) this.root.classList.toggle('on', on); this.left -= dt; if (this.left < -0.8 && this.next.length) { const [w, n] = this.next.shift()!; this.card.replaceChildren(...w); this.left = n; } const show = this.left > 0 && !off; if (this.card.classList.contains('on') !== show) this.card.classList.toggle('on', show); if (!on) return;
