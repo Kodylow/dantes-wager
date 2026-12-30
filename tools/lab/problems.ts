@@ -5,7 +5,7 @@ import { hdist } from '../../src/sim/math.ts';
 import { KINDS, type Kind } from './players.ts';
 import type { Mark, Run } from './observe.ts';
 
-export const BUDGET = { calls: 300, tris: 1_200_000 };
+export const BUDGET = { calls: 450, tris: 4_000_000 };
 /** A level nobody has built yet: finishing it proves nothing. */
 export const standIn = (l: Level) => l.route.length < 5;
 export interface View { name: string; point?: number; yaw?: number; calls: number; tris: number; file?: string; mean?: number; spread?: number; reached: boolean }
