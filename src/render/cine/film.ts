@@ -40,7 +40,7 @@ export const travel = (u: number) => lerp(u, u * u * u * (u * (u * 6 - 15) + 10)
 /** Words a second that can be read, or heard, without hurry, and the breath left after them. */
 const PACE = { words: 2.9, breath: 0.9 };
 /** A shot lasts as long as its author said, or as long as its line needs if that is longer. */
-export const shotLength = (s: Shot) => s.line ? Math.max(s.dur, s.line.text.trim().split(/\s+/).length / PACE.words + PACE.breath) : s.dur;
+export const shotLength = (s: Shot) => s.line && !s.runs ? Math.max(s.dur, s.line.text.trim().split(/\s+/).length / PACE.words + PACE.breath) : s.dur;
 export const sceneLength = (s: Scene) => s.shots.reduce((n, x) => n + shotLength(x), 0);
 
 export interface Frame { eye: V3; look: V3 }
@@ -71,7 +71,7 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 /** Top of the head and its middle, above the feet; null for a figure with no head to speak of. */
 export function headOf(c: Cast): number | null {
   const h = HEAD[c.who.toLowerCase()] ?? 1.62; if (!h) return null;
-  switch (c.pose) { case 'kneel': return h * 0.7; case 'weep': return h * (same(c.who, 'dante') ? 0.92 : 0.62); case 'sit': return h * 0.7; case 'fallen': case 'wake': case 'frozen': return null; default: return h; }
+  switch (c.pose) { case 'kneel': return h * 0.7; case 'beg': return h * 0.8; case 'crawl': return h * 0.45; case 'weep': return h * (same(c.who, 'dante') ? 0.92 : 0.62); case 'sit': return h * 0.7; case 'fallen': case 'wake': case 'frozen': return null; default: return h; }
 }
 /** Gets going, goes, and stops: a man does not start at full pace. */
 const pace = (u: number, soft: number) => { u = clamp(u, 0, 1); const v = 1 / (1 - soft); return u < soft ? v * u * u / (2 * soft) : u > 1 - soft ? 1 - v * (1 - u) * (1 - u) / (2 * soft) : v * (u - soft / 2); };
@@ -80,7 +80,7 @@ export const walks = (c: Cast) => !!c.to || !!c.then?.some(a => a.to);
 /** What he is doing at `u`. */
 export function doing(c: Cast, u: number) {
   let pose: Pose = c.pose ?? 'stand', yaw = c.yaw, eyes: string | V3 | null | undefined = c.eyes, hand: V3 | null | undefined = c.hand;
-  for (const a of c.then ?? []) { if (u < a.at) break; if (a.pose) pose = a.pose; if (a.eyes !== undefined) eyes = a.eyes; if (a.hand !== undefined) hand = a.hand; if (a.yaw !== undefined) yaw = a.yaw; else if (a.to) { const p = placeOf(c, a.at); if (Math.hypot(a.to.x - p.x, a.to.z - p.z) > 0.3) yaw = Math.atan2(p.x - a.to.x, p.z - a.to.z); } }
+  for (const a of c.then ?? []) { if (u < a.at) break; if (a.pose) pose = a.pose; if (a.eyes !== undefined) eyes = a.eyes; if (a.hand !== undefined) hand = a.hand && hand && a.by !== undefined ? mixV(hand, a.hand, pace((u - a.at) / (a.by - a.at), 0.4)) : a.hand; if (a.yaw !== undefined) yaw = a.yaw; else if (a.to) { const p = placeOf(c, a.at); if (Math.hypot(a.to.x - p.x, a.to.z - p.z) > 0.3) yaw = Math.atan2(p.x - a.to.x, p.z - a.to.z); } }
   return { pose, yaw, eyes, hand };
 }
 /** The point somebody looks at: another's eyes, or the place itself. */
@@ -92,9 +92,9 @@ export function project(f: Frame, fov: number, aspect: number, p: V3) {
   const n = len(f.eye, f.look) || 1, fx = (f.look.x - f.eye.x) / n, fy = (f.look.y - f.eye.y) / n, fz = (f.look.z - f.eye.z) / n, h = Math.hypot(fx, fz) || 1e-6, rx = -fz / h, rz = fx / h, ux = -rz * fy, uy = rz * fx - rx * fz, uz = rx * fy;
   const dx = p.x - f.eye.x, dy = p.y - f.eye.y, dz = p.z - f.eye.z, z = dx * fx + dy * fy + dz * fz, t = Math.tan(fov * Math.PI / 360); return { x: (dx * rx + dz * rz) / (z * t * aspect), y: (dx * ux + dy * uy + dz * uz) / (z * t), z };
 }
-/** The black bars, as the page draws them: the picture lies between these heights. */
-export const PAGE = { top: 1 - 2 * 0.09, bottom: -1 + 2 * 0.24 };
-/** Radians to tilt up (positive) so that heads which the top bar would shave have air above them. A head well out of the picture was left out on purpose. */
+/** The part of the picture where heads belong: under a little air, and over the words. */
+export const PAGE = { top: 1 - 2 * 0.03, bottom: -1 + 2 * 0.2 };
+/** Radians to tilt up (positive) so that heads which the edge would shave have air above them. A head well out of the picture was left out on purpose. */
 export function headroom(s: Shot, u: number, fov: number, aspect: number) {
   const f = frame(s, u), t = Math.tan(fov * Math.PI / 360); let need = 0;
   for (const c of s.cast ?? []) {

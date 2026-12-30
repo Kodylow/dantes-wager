@@ -113,7 +113,7 @@ export function city(): Object3D {
     switch (look) {
       case 'lid': if (b.h < 3) { bag.add(MATTER.slab, block(b.w, b.h, b.d, 0.1), b.x, b.top - b.h / 2, b.z); rim(bag, b, 0.2); for (const e of [-1, 1]) if (b.d > 10) bag.add(MATTER.tomb, block(b.w + 0.5, 0.5, 0.6, 0.08), b.x, b.top - b.h - 0.2, b.z + e * b.d * 0.3); } else tomb(bag, b, r); break;
       case 'stack': rampart(bag, b, r); break;
-      case 'unseen': break;
+      case 'unseen': case 'court': break; // court.ts draws those
       case 'plinth': bag.add(MATTER.slab, block(b.w, b.h, b.d, 0.15), b.x, b.top - b.h / 2, b.z); bag.add(MATTER.slab, block(b.w + 0.4, 0.4, b.d + 0.4, 0.1), b.x, b.top - b.h + 0.3, b.z); break;
       case 'tomb': if (s.climb) { rampart(bag, { ...b, top: b.top - 0.4, h: b.h - 0.4 }, r); bag.add(MATTER.road, block(b.w + 0.3, 0.4, b.d + 0.3, 0.08), b.x, b.top - 0.2, b.z); rim(bag, b); } else chest(bag, b, r); break;
       case 'grave': chest(bag, b, r); break;

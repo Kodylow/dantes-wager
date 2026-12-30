@@ -1,7 +1,7 @@
 import { db, seeded } from './sfx/dsp.ts';
 import { hall, sample, want } from './score/instruments.ts';
 import { LAYERS, type Layer, type Line, type Note, type Score } from './score/craft.ts';
-import { score as filmed, softly, sting, type Sting } from './score/scenes.ts';
+import { phrased, score as filmed, softly, sting, type Sting } from './score/scenes.ts';
 import { compose, scoreOf } from './score/scores.ts';
 import type { Scene } from '../story/types.ts';
 
@@ -38,7 +38,7 @@ export class Music {
   get tonic() { return this.rigs.at(-1)?.s.tonic ?? 38; }
   /** Have these ready before they are needed: other scores the level may turn to, then its scenes, then the stings. */
   warm(scores: string[], scenes: Scene[], tonic: number) {
-    void this.ready.then(() => { for (const k of ['danger', 'won', 'secret', 'guardian'] as const) for (const x of sting(k, tonic, 'aeolian')) void want(x.i, x.m); for (const s of scenes) for (let i = 0; i <= s.shots.length; i++) if (i < s.shots.length || s.choice) for (const x of filmed(s, i, tonic)) void want(x.i, x.m); for (const id of scores) for (let n = 0; n < 3; n++) for (const x of compose(id, n).notes) void want(x.i, x.m); });
+    void this.ready.then(() => { for (const k of ['danger', 'won', 'secret', 'guardian'] as const) for (const x of sting(k, tonic, 'aeolian')) void want(x.i, x.m); for (const { s } of scenes.map(phrased)) for (let i = 0; i <= s.shots.length; i++) if (i < s.shots.length || s.choice) for (const x of filmed(s, i, tonic)) void want(x.i, x.m); for (const id of scores) for (let n = 0; n < 3; n++) for (const x of compose(id, n).notes) void want(x.i, x.m); });
   }
 
   /** Begin a score, crossfading from the last. Also takes 'ascend' (or 'end') for the way out. Asking again for what is already playing changes nothing. `quick` is for a turn within a level: the old one lets go at once, and coming back to a score takes it up a line further on. */
@@ -52,7 +52,8 @@ export class Music {
   }
 
   /** Follow a cutscene to shot `i`, `late` seconds in. One past the last shot is the wait while a choice is read. Null when it is over: the level's score then starts a fresh line. */
-  scene(s: Scene | null, i = 0, late = 0) {
+  scene(told: Scene | null, shot = 0, late = 0) {
+    const p = told && phrased(told), s = p && p.s, i = !p || shot >= told.shots.length ? p ? p.s.shots.length : 0 : p.at.indexOf(shot); if (i < 0) return; // the same phrase goes on over the cut
     const f = this.film, now = this.ctx.currentTime; if (!s && !f) return; if (f && s && f.s === s && f.i === i) return;
     if (f?.take) { const t = f.take, cutShort = t.end > now + 0.3 || !s; if (cutShort) for (const { gain: g } of [t.out, t.wet]) { g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(0, now + (s ? 0.5 : 1.4)); } }
     if (!s) { this.film = null; for (const r of this.rigs) if (r.end === Infinity && !isNaN(r.t0)) { r.n++; r.line = r.next; r.next = compose(r.id, r.n + 1); r.at = 0; r.t0 = now + 0.6; for (const x of r.next.notes) void want(x.i, x.m); } return; }

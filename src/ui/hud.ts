@@ -1,4 +1,5 @@
 import { SINS } from '../sim/arsenal/sins.ts';
+import { offered } from '../sim/offer.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { DeathCause, SimEvent, Verb } from '../sim/types.ts';
 import { DOOM, DOOMS } from '../sim/arsenal/doom.ts';
@@ -34,6 +35,7 @@ const DEATH: Record<DeathCause, [string, string]> = {
   '': ['You fell', ''], script: ['You fell', ''], fall: ['The fall took you', 'Hold sprint to leap far. If you fall short, dodge in the air.'], blow: ['Struck down', 'Parry as the pale ring closes, or hold to guard. Dodge the red.'], crush: ['Crushed', 'Watch which way the weight rolls.'],
   burn: ['Burned', 'The fire gives warning before it comes.'], mire: ['The mire closed over you', 'Never stand still in it.'], gaze: ['You were seen', 'Keep stone between you and those eyes.'], caught: ['Overtaken', 'Do not look back. Run.'],
 };
+/** The key for a leap of faith is shown for so many leaps, and after that only to one who stands at the brink so many seconds and does not go. */ const LEAPS = { shown: 3, slow: 2.5 };
 const LOST: Record<Verb, [string, string]> = { sprint: ['You can no longer run.', 'You can run again.'], attack: ['Your sword arm is taken from you.', 'You can strike again.'], assist: ['Your sure leap is gone. Judge the gap yourself.', 'Your leap is sure again.'], jump: ['You can no longer jump.', 'You can jump again.'], parry: ['You can no longer parry.', 'You can parry again.'], dodge: ['You can no longer dodge.', 'You can dodge again.'], climb: ['Your hands will not hold.', 'You can climb again.'], sense: ['Your sight is clouded.', 'Your sight is clear again.'] };
 /** What can be held, drawn small and named. */
 const HELD: Record<string, [string, string]> = {
@@ -60,6 +62,7 @@ export class Hud {
   /** Given by the game: where a foe is drawn, between ticks. */ seat: (id: string) => V3 | null = () => null;
   /** Title, death and checkpoint cards. Off for automated photographs. */
   cards = true; always = false; /** A menu is over the game: nothing here counts down. */ halted = false; choosing = false;
+  /** How long he has stood where a leap of faith would take him. */ private poised = 0;
   private flame = new Flame(); private cues = new Cues(); private status; private life; /** The one blow in a fight that will not kill him: lit while he has it. */ private last: HTMLElement; private state; private obj; private objText; private objNote = h('span', { class: 'count1' }); private hint; private prompt; private ward; private sub; private skip; private pick; private card; private death; private saved; private curtain; private say; private held; private heldPath: SVGElement; private heldName: HTMLElement; private sin; private gifts; private grace: HTMLElement; private bars: HTMLElement[] = []; private toll; private count: HTMLElement; private blood: HTMLElement; private vein: HTMLElement; private shade: HTMLElement; private flash: HTMLElement; private drip: HTMLElement; private word: HTMLElement; private lesson; private taught = { seize: 0, use: 0 }; private near = ''; private won = 0;
   private named = new Set<string>(); private rivals = new RivalUi(); /** Lines of the poem as he writes them. */ readonly ink = new Ink();
   /** What there is to learn, said when it is quiet. */ readonly guide = new Guide(SCENES); private gloss = new Gloss();
@@ -160,8 +163,8 @@ export class Hud {
     if (run && this.cards) { const say = this.coach.update(s, way, t.hint <= 0 && t.card <= 0 && !this.lesson.classList.contains('on') && !this.guide.now && !this.wantCard, run); if (say && ![...say.matchAll(/\{(\w+)\}/g)].some(m => !this.label(m[1] as ControlAction))) this.tell(say, 6.5); /* nothing is bound to it on this device */ }
 
     // What you may do here. A lie seen through is struck out.
-    const p = dead || scene ? null : s.prompt(), lie = p || dead || scene ? null : s.falsePrompt(), key = p ? `${this.label('interact')}|${p.interact}` : lie ? `lie|${lie.interact}` : '';
-    if (this.memo.get(this.prompt) !== key) { this.memo.set(this.prompt, key); if (key) this.prompt.replaceChildren(...(p ? [this.key('interact', 'Use'), h('span', {}, p.interact!)] : [h('s', {}, lie!.interact!), h('em', {}, 'a lie')])); } this.on(this.prompt, !!key);
+    const p = dead || scene ? null : s.prompt(), lie = p || dead || scene ? null : s.falsePrompt(), leap = !p && !lie && !dead && !fray && this.coach.on ? offered(s) : null; this.poised = leap ? this.poised + dt : 0; const faith = !!leap && this.poised > (this.coach.dives < LEAPS.shown ? 0.15 : LEAPS.slow), key = p ? `${this.label('interact')}|${p.interact}` : lie ? `lie|${lie.interact}` : faith ? `${this.label('jump')}|leap` : '';
+    if (this.memo.get(this.prompt) !== key) { this.memo.set(this.prompt, key); if (key) this.prompt.replaceChildren(...(faith ? [this.key('jump', 'Jump'), h('span', {}, 'Leap')] : p ? [this.key('interact', 'Use'), h('span', {}, p.interact!)] : [h('s', {}, lie!.interact!), h('em', {}, 'a lie')])); } this.prompt.classList.toggle('foot', faith); this.on(this.prompt, !!key);
 
     if (fight || P.hp < T.hp - 0.5 || s.sensing || P.cold > 0.05 || P.sink > 0.05 || (ire && P.wrath > 0)) t.idle = HOLD.idle; this.on(this.status, (t.idle > 0 || this.always) && !dead);
     this.status.classList.toggle('plain', !ire); { const v = Math.max(0, P.hp / T.hp).toFixed(3); if (this.memo.get(this.life) !== v) { this.memo.set(this.life, v); this.life.style.setProperty('--v', v); } } this.life.classList.toggle('low', P.hp < 35); this.last.classList.toggle('spent', P.last.spent); if (ire && (t.idle > -1 || this.always)) this.flame.update(P.ire, s.band, P.wrath, fight, s.sensing, dt);
