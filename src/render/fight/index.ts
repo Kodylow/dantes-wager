@@ -40,6 +40,8 @@ import { Touch } from './touch.ts';
 import { Tread, Turf } from './turf.ts';
 import { Trails, type Paint } from './trails.ts';
 
+/** The gilding, and the lead under it. */
+const GILT: RGB = [1.1, 0.62, 0.16], DULL: RGB = [0.075, 0.078, 0.085];
 const UP: V3 = { x: 0, y: 1, z: 0 }, HOT: RGB = [1, 0.72, 0.4], COLD: RGB = [0.8, 0.88, 1];
 /** How far each cut is rolled out of level, so that a chain does not lie in one plane. */
 const LEAN: Record<string, number> = { light1: 0.42, light2: 0.3, light3: 0.5, light4: 0.35, heavy: -0.3, gathered: 0.2, rise: 0.3, dash: -0.28, turn: 0.24, cut: 0.4, pair: 0.3, high: 0.15, swipes: 0.18 };
@@ -119,6 +121,13 @@ export class Fight {
         const y = p.y - 1, at = { x: p.x, y: p.y + 0.15, z: p.z }, k = 1 + e.had * 0.22, low = this.low({ ...p, y }); S.puff(at, { x: 0, y: 0.35, z: 0 }, 34, 3.4 * k, 2.4, 0.9, 2.1 * k, 0.75, y, [0.15, 0.008, 0.006]); B.pool({ x: p.x, y, z: p.z }, 1.9 * k, 1.1); for (let i = 0; i < 5; i++) { const a = i * 1.257 + p.z * 3; S.chips(at, { x: Math.cos(a) * 0.8, y: 1.1, z: Math.sin(a) * 0.8 }, 5, 5 * k, 0.7, y, 0.15, [0.16, 0.02, 0.016]); } this.shock.hit(at, 0.8 * k); this.crack(low, 1.6, 9); this.wave(low, 3 * k);
         for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + p.x * 5, d = { x: Math.cos(a), y: 0.5 + 0.5 * (i % 3), z: Math.sin(a) }; S.chips(at, d, 9, 6 * k, 0.6, y, 0.075, [0.13, 0.012, 0.01]); B.splash(at, d, 12, 6.5 * k, 0.5, y, 1.5); B.marks(at, { x: d.x, y: 0.1, z: d.z }, 6, 5 * k, 0.5, 1.6); if (i % 3 === 0) B.sheet(at, d, d, 6 * k, 0.4, y); } break;
       }
+      case 'lead': { // Gilt goes in bright flakes; under it, dull metal, and the floor feels the whole of it.
+        const S = this.spray, y = p.y - (e.as === 'ring' ? 1.2 : 0.3), f = this.look(), at = e.as === 'ring' ? this.between(this.foe(e.id), 1.25) : { ...p }; if (e.as === 'ring') { this.steel(at, { x: -f.x, y: 0.4, z: -f.z }, 0.6, y); S.chips(at, { x: -f.x, y: 0.7, z: -f.z }, 6, 3, 0.8, y, 0.02, GILT); break; }
+        if (e.as === 'topple') { S.skirt(this.low({ ...p, y }), UP, 8, 2.4, 0.5, 0.8, 0.35, y, 0.3); break; }
+        const n = e.as === 'split' ? 5 : e.as === 'crack' ? 2 : 1; for (let i = 0; i < n * 2; i++) { const a = i * 2.4 + p.x * 5, d = { x: Math.cos(a) * 0.8, y: 0.9, z: Math.sin(a) * 0.8 }; S.chips(at, d, 5, 2.6 + n * 0.7, 0.7, y, 0.05 + n * 0.012, DULL); S.chips(at, d, 6, 3.4 + n * 0.7, 0.8, y, 0.028, GILT); } S.sparks(at, UP, 14 * n, 6 + n, 1.6, 0.4, SHED, y);
+        if (e.as !== 'crack') { const g = { x: p.x - Math.sin(e.yaw) * 0.8, y, z: p.z - Math.cos(e.yaw) * 0.8 }; S.skirt(this.low(g), UP, 18, 4.6, 0.6, 1.1, 0.5, y, 0.4); this.shock.hit({ ...g, y: y + 0.3 }, 0.5); this.crack(this.low(g), e.as === 'split' ? 1.2 : 1.5, 8); } break;
+      }
+      case 'cleft': { const o = this.foe(e.id), y = o ? o.p.y : p.y - 1.25, B = this.gore.blood; if (e.as === 'torn') { B.gush(p, UP, 0.9, y); B.spray(p, { x: -this.look().x, y: 0.8, z: -this.look().z }, 34, 4, 0.8, y, 1.3, 0.4); B.marks(p, UP, 8, 2.6, 1.2, 1.4); } else if (e.as === 'walk') B.marks(p, UP, 4, 1.2, 1, 1); else B.spray(p, UP, 5, 1.2, 0.8, y, 0.8, 0.3); break; }
       case 'tear': { const o = this.foe(e.id), up = o ? o.p.y : p.y, at = { x: p.x, y: up + 1.42, z: p.z }; if (e.as === 'bite') { this.gore.blood.spray(at, { x: Math.sin(p.x * 9), y: 0.7, z: Math.cos(p.x * 9) }, 26, 3.4, 0.7, up, 1.2, 0.35); this.gore.blood.gush(at, UP, 0.6, up); } else if (e.as === 'clawed') this.gore.blood.spray(at, this.look(), 18, 3.4, 0.6, up, 1.1, 0.3); else this.spray.skirt(this.low({ ...p, y: up }), UP, 8, 2.4, 0.5, 0.8, 0.35, up, 0.3); break; }
       case 'topple': { // The foot cracks and lets its dust go; then it lies, and the floor jumps along all of it.
         const S = this.spray, f = e.f, at = (l: number, y = 0) => ({ x: p.x + f.x * l, y: p.y + y, z: p.z + f.z * l }); if (!e.down) { S.skirt(this.low(p), UP, 14, 2.4, 0.5, 1, 0.45, p.y, 0.3); S.chips(at(0, 0.5), UP, 16, 4, 0.9, p.y, 0.05); break; }

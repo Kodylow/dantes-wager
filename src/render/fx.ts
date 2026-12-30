@@ -12,6 +12,7 @@ import { SHOW } from './fight/execution.ts';
 import { Sense } from './fx/sense.ts';
 import { Weather } from './fx/weather.ts';
 import { Fight } from './fight/index.ts';
+import { Hornets } from './fight/hornets.ts';
 import type { Matter } from './fight/hand.ts';
 import type { Knock } from './horde/limp.ts';
 import { Sky } from './sky.ts';
@@ -26,7 +27,7 @@ const GOLD: RGB = [1, 0.66, 0.26], WHITE: RGB = [1, 0.92, 0.78], GRACE: RGB = [1
  *  At most 20 draws, all pooled and placed on the GPU. */
 export class Fx {
   sky: Sky; private env: Env; private bits: Particles; private rings: Rings; private arrows: Arrows; private sense: Sense; private leaps: Leaps; private hands: Hands; private weather: Weather; private fight: Fight; private warm = 3;
-  private sim: Sim; private scene: Scene; private meshes: Mesh[]; private fire: RGB; private dust: RGB; private owed = 0; private smoulder: number[];
+  private hornets: Hornets | null = null; private sim: Sim; private scene: Scene; private meshes: Mesh[]; private fire: RGB; private dust: RGB; private owed = 0; private smoulder: number[];
   /** Fire, snow, water and earth that behave. Needs the renderer, because it paints its own state between frames. */
   elements: Elements | null = null;
   /** The great fires of a cutscene. */ readonly stage = new Flames();
@@ -34,7 +35,7 @@ export class Fx {
     this.scene = scene; this.sim = sim; const env = this.env = new Env(sim.level.mood), m = sim.level.mood, a = new Color(m.accent), d = new Color(m.ambient).lerp(new Color(m.key), 0.25);
     this.fire = [a.r * 2.2, a.g * 2.2, a.b * 2.2]; this.dust = [d.r * 1.1 + 0.02, d.g * 1.1 + 0.02, d.b * 1.1 + 0.02]; this.smoulder = sim.hazards.map(() => 0);
     this.sky = new Sky(scene, env, sim.level); this.weather = new Weather(env, sim); this.bits = new Particles(env); this.rings = new Rings(env); this.arrows = new Arrows(env); this.sense = new Sense(env, sim); this.leaps = new Leaps(env, sim); this.hands = new Hands(env, sim); this.fight = new Fight(scene, env, sim, this.bits, this.dust);
-    this.meshes = [...this.weather.meshes, this.bits.mesh, this.rings.marks, this.rings.columns, this.arrows.mesh, this.sense.walls, this.sense.foes, ...this.leaps.meshes, ...(this.hands.mesh ? [this.hands.mesh] : []), ...this.fight.meshes]; scene.add(...this.meshes); if (r) { const el = this.elements = new Elements(scene, sim, r); SHOW.ice = p => el.shatter(p, 0.6); }
+    this.meshes = [...this.weather.meshes, this.bits.mesh, this.rings.marks, this.rings.columns, this.arrows.mesh, this.sense.walls, this.sense.foes, ...this.leaps.meshes, ...(this.hands.mesh ? [this.hands.mesh] : []), ...this.fight.meshes]; if (sim.level.enemies.some(e => e.breed === 'stung')) { this.hornets = new Hornets(sim); this.meshes.push(this.hornets.mesh); } scene.add(...this.meshes); if (r) { const el = this.elements = new Elements(scene, sim, r); SHOW.ice = p => el.shatter(p, 0.6); }
   }
 
   /** Reduced motion, from the game's own switch. */
@@ -72,6 +73,7 @@ export class Fx {
       case 'ram': this.frozen(e.as, p); break;
       case 'purse': if (e.as === 'burst' || e.as === 'home') { this.sparks(p.x, p.y + 0.15, p.z, e.as === 'home' ? 70 : 34, e.as === 'home' ? 8 : 5, GOLD, 0.8); this.puffs(p, 8, 2.4, 0.5, 0.4); } else if (e.as === 'back') this.sparks(p.x, p.y, p.z, 24, 7, GOLD, 0.6); break;
       case 'cur': if (e.as !== 'howl') this.mired(p, e.as); break;
+      case 'swarm': this.puffs(p, e.as === 'loose' ? 5 : 2, 1.2, 0.3, 0.25); break;
       case 'roll': this.weight(e.as, p, e.speed); break;
     }
   }
@@ -90,7 +92,7 @@ export class Fx {
       this.trail(sim, dt);
       for (let i = 0; i < sim.hazards.length; i++) this.burning(sim.hazards[i], i, dt);
     }
-    this.weather.update(sim, dt); this.rings.update(sim); this.arrows.update(sim); this.sense.update(sim, sim.sensing, dt); this.leaps.update(sim, dt); this.hands.update(sim); this.fight.update(sim, dt, real); this.bits.flush(); this.stage.update(dt); if (this.elements) { this.elements.guests = this.stage.hearths; this.elements.lamps = this.stage.lamps; } this.elements?.update(sim, dt);
+    this.weather.update(sim, dt); this.rings.update(sim); this.arrows.update(sim); this.sense.update(sim, sim.sensing, dt); this.leaps.update(sim, dt); this.hands.update(sim); this.fight.update(sim, dt, real); this.hornets?.update(dt); this.bits.flush(); this.stage.update(dt); if (this.elements) { this.elements.guests = this.stage.hearths; this.elements.lamps = this.stage.lamps; } this.elements?.update(sim, dt);
     // Drawn once while empty, so that the first splash or arrow does not stop the game to build a shader.
     if (SHOW.on) this.rings.marks.visible = this.rings.columns.visible = false; if (this.warm > 0) { this.warm--; this.bits.mesh.visible = this.rings.marks.visible = this.rings.columns.visible = this.arrows.mesh.visible = true; }
   }

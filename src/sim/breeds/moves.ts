@@ -2,9 +2,9 @@ import type { CastMove } from '../arsenal/types.ts';
 import type { Hit } from '../combat/moves.ts';
 
 /** What each circle has that no other has. See docs/CIRCLES.md. */
-export type BreedId = 'carried' | 'clasped' | 'hurler' | 'claw' | 'harpy' | 'entombed' | 'seer' | 'schicchi' | 'myrrha' | 'roller' | 'squanderer' | 'ram' | 'gorged' | 'tearer' | 'cur';
+export type BreedId = 'carried' | 'clasped' | 'hurler' | 'claw' | 'harpy' | 'entombed' | 'seer' | 'schicchi' | 'myrrha' | 'roller' | 'squanderer' | 'ram' | 'gorged' | 'tearer' | 'cur' | 'leaden' | 'cloven' | 'stung';
 /** Whoever has no blade in his hand: he turns nobody's with it, and never answers with one. */
-export const UNARMED: readonly (BreedId | undefined)[] = ['schicchi', 'myrrha', 'squanderer', 'ram', 'gorged', 'tearer', 'cur'];
+export const UNARMED: readonly (BreedId | undefined)[] = ['schicchi', 'myrrha', 'squanderer', 'ram', 'gorged', 'tearer', 'cur', 'leaden', 'stung'];
 const hit = (from: number, to: number, way: Hit['way'], dmg: number, poise: number, react: Hit['react'], push: number, stop: number, reach: number, arc: number): Hit => ({ from, to, way, dmg, poise, react, push, stop, reach, arc });
 const still = { from: 0, to: 0, m: 0 }, own = { near: 0, far: 0, go: still, warp: 0, weight: 0 };
 /** Weight 0: the ring on the ground never picks these. The breed begins them itself and moves the body through them. */
@@ -64,6 +64,14 @@ export const BREED_MOVES: Record<BreedId, Record<string, CastMove>> = {
     maul: { tell: 'red', near: 0, far: 0, dur: 1.7, hits: [hit(0.7, 0.84, 'thrust', 28, 50, 'down', 1.5, 8, 1.5, 0.9)], go: { from: 0.5, to: 0.76, m: 1.75 }, warp: 0.8, track: 0.48, open: 0.92, weight: 0 },
   },
   cur: { leap: { tell: 'white', near: 0, far: 0, dur: 1.25, hits: [hit(0.54, 0.72, 'thrust', 14, 24, 'stagger', 2.4, 5, 1.5, 1.1)], go: { from: 0.38, to: 0.82, m: 2.75 }, warp: 0.9, track: 0.36, open: 0.76, weight: 0 } },
+  /** All of the lead at once: round him, or down with him under it. */
+  leaden: {
+    sweep: { ...own, tell: 'white', dur: 2.4, hits: [hit(0.92, 1.14, 'round', 24, 50, 'down', 3.5, 7, 2.3, 2)], track: 0.7, open: 1.3 },
+    drop: { ...own, tell: 'red', dur: 1.6, hits: [hit(0.94, 1.08, 'down', 38, 70, 'down', 2, 10, 2.2, 0.7)], go: { from: 0.8, to: 1.06, m: 0.86 }, track: 0.7, open: 1.1 },
+  },
+  cloven: {},
+  /** Both arms, at whatever is before him. */
+  stung: { lash: { tell: 'white', near: 0, far: 0, dur: 1.2, hits: [hit(0.44, 0.58, 'left', 15, 22, 'stagger', 1.6, 4, 1.7, 1)], go: { from: 0.24, to: 0.7, m: 2.1 }, warp: 0.6, track: 0.32, open: 0.66, weight: 0 } },
   hurler: { heave: { ...own, tell: 'white', dur: 2.2, hits: [], track: 1.1, open: 1.3 } },
 };
 export const BREED = {
@@ -91,6 +99,12 @@ export const BREED = {
   tearer: { every: [5, 8], near: 7, holds: [2.6, 4.2], apart: 0.92, bite: 9, astray: 14, spares: 14, run: 5.6, again: [1.2, 2.2] },
   /** The Curs. `hp`; `r`, `v`, `turn`: how they go round him; `leaps`: from how far; `every`: seconds between two. `deep`: metres under; `swims`, `up`: how fast and to how near he comes there; `wakes`: how far off he feels Dante; `rises`, `dives`, `stays`, `howls`: seconds; `mourns`: seconds before they howl again. */
   cur: { hp: 90, r: 4.6, v: 6.6, turn: 6, leaps: [2.4, 5.6], every: [1.1, 2], deep: 1.7, swims: 4.4, up: 3.2, wakes: 13, rises: 1.2, dives: 0.8, stays: 0.6, howls: 1.9, mourns: 6 },
+  /** The Leaden. `sways`: seconds into a blow of his from which it can be turned against him; `behind`: how far round he can't see. `heavy`, `light`: what blows do to him as he lies; `splits`: the share of a man's life at which the cloak goes. `crush`: whoever he falls on. `falls`, `topples`, `lies`, `rises`: seconds. `drops`: how often he throws himself down. */
+  leaden: { v: 1.15, turn: 1.5, reach: 2.3, every: [1.3, 2.3], sways: 0.5, behind: 1.9, heavy: 1.5, light: 0.8, splits: 0.28, crush: 60, falls: 1.1, topples: 0.9, lies: 3.4, rises: 1.8, drops: 0.45 },
+  /** The Cloven. `least`: life that must stand open before he goes; `waits`: seconds since the last cut. `v`, `round`, `wide`: how he walks. `shuts`, `closes`: when it closes, and when he is about again. `torn`: seconds it stays open; `more`: what a cut on his walk costs him over again. */
+  cloven: { least: 30, waits: 1.7, v: 1.75, round: 2.9, wide: 6.5, shuts: 0.7, closes: 1.1, torn: 7, more: 0.8 },
+  /** The Stung. `v`, `turn`, `by`, `wide`: how he runs, and past; `eased`: slower without them. `lash`, `again`: from how far he strikes and how often anybody does. The hornets: `lives`, `flies`, `smells`; `keeps`: metres nearer another must be; `loses`: seconds before they find one again who has got away; `every`, `dmg`, `bites`, `flinch`: their sting, in him and in the dead; `sweeps`, `beats`: a stroke through them. */
+  stung: { v: 5.6, turn: 3, by: 0.9, wide: 8, eased: 0.72, lash: [1.6, 3.8], again: [1.1, 1.9], lives: 9, flies: 5, smells: 16, keeps: 0.8, loses: 2.2, every: 0.75, dmg: 4, bites: 11, flinch: 0.55, sweeps: 2.3, beats: 5 },
   ram: { half: 0.27, v: 1.5, turn: 1.9, near: 2.4, from: 0.9, to: 8, every: [1.8, 3], goes: 0.8, ends: 1.4, rush: 13, whirls: [0.74, 1.2], butts: 1.6, seam: 0.62, ice: 0.2, cracks: 4, thaws: 26, gives: 0.3, tears: 14, reels: 1.5, spite: 3, hates: 8.5, dashed: 26, stuns: 1.9, between: 24, run: 5.4, gores: [0.7, 1.5] },
   hurler: { /** So much longer between two dives while the giant is about: he is enough to watch. */ awe: 1.3, every: [4.2, 6], near: 5, far: 24, reach: 16, take: 0.4, loose: 1.15 },
   /** What the storm does to a body thrown up into it: taken after so many metres. */
