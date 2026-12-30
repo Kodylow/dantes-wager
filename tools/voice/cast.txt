@@ -9,7 +9,8 @@
 2|elder|1.25-27|così l'animo mio, ch'ancor fuggiva, si volse a retro a rimirar lo passo che non lasciò già mai persona viva.
 3|elder|1.32-33|una lonza leggera e presta molto, che di pel macolato era coverta;
 3|elder|1.34|e non mi si partia dinanzi al volto.
-3|elder|1.37-40|Temp'era dal principio del mattino, e 'l sol montava 'n su con quelle stelle ch'eran con lui, quando l'amor divino mosse di prima quelle cose belle;
+3|elder|1.37-38|Temp'era dal principio del mattino, e 'l sol montava 'n su con quelle stelle ch'eran con lui,
+3|elder|1.39-40|quando l'amor divino mosse di prima quelle cose belle;
 3|elder|1.41-43|sì ch'a bene sperar m'era cagione di quella fiera a la gaetta pelle l'ora del tempo e la dolce stagione;
 4|elder|1.44-45|ma non sì, che paura non mi desse la vista che m'apparve d'un leone.
 4|elder|1.46-47|Questi parea che contra me venisse con la test'alta e con rabbiosa fame,
@@ -90,9 +91,7 @@ s|beatrice|2.72|Amor mi mosse, che mi fa parlare.
 11|elder|3.28-30|Facevano un tumulto, il qual s'aggira sempre in quell'aura sanza tempo tinta, come la rena quando turbo spira.
 11|young|3.32-33|Maestro, che è quel ch'i' odo? E che gent'è, che par nel duol sì vinta?
 11|virgil|3.34-36|Questo misero modo tegnon l'anime triste di coloro che visser sanza infamia e sanza lodo.
-11|virgil|3.37-38|Mischiate sono a quel cattivo coro de li angeli che non furon ribelli,
 11|virgil|3.37-39|Mischiate sono a quel cattivo coro de li angeli che non furon ribelli, né fur fedeli a Dio, ma per sé fuoro.
-11|virgil|3.39|né fur fedeli a Dio, ma per sé fuoro.
 11|young|3.43-44|Maestro, che è tanto greve a lor, che lamentar li fa sì forte?
 11|virgil|3.46-48|Questi non hanno speranza di morte, e la lor cieca vita è tanto bassa, che invidiosi son d'ogne altra sorte.
 11|virgil|3.51|Non ragioniam di lor, ma guarda e passa.

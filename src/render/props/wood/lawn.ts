@@ -12,10 +12,11 @@ const LIGHT = { at: uniform(new Vector3()), wide: uniform(0), power: uniform(1),
 /** A woman under a long veil (beatrice.glb), seen only as the light she is made of: she is brightest at the breast, and the folds are what is left of shape. Her face is under the veil, and nobody sees it. */
 function lady() {
   const TALL = 1.75, g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(9, 3)); g.setAttribute('normal', new Float32BufferAttribute(9, 3)); g.setAttribute('fold', new Float32BufferAttribute(3, 1)); // One empty triangle, until she is fetched.
-  const m = new MeshBasicNodeMaterial({ fog: false }), h = positionLocal.y.div(TALL), sway = float(1).sub(h).pow(2), to = cameraPosition.sub(positionWorld).normalize(), face = normalWorld.dot(to).abs(), fo = attribute<'float'>('fold', 'float');
+  const form = uniform(1), m = new MeshBasicNodeMaterial({ fog: false, transparent: true }), h = positionLocal.y.div(TALL), sway = float(1).sub(h).pow(2), to = cameraPosition.sub(positionWorld).normalize(), face = normalWorld.dot(to).abs(), fo = attribute<'float'>('fold', 'float');
   m.positionNode = positionLocal.add(vec3(sin(time.mul(0.9).add(positionLocal.y.mul(3)).add(positionLocal.z.mul(4))).mul(0.03), 0, sin(time.mul(0.7).add(positionLocal.x.mul(5))).mul(0.03)).mul(sway));
   const heart = smoothstep(0.62, 0, h.sub(0.78).abs()), shape = normalWorld.y.mul(0.22).add(normalWorld.x.mul(0.2)).add(0.62).add(fo.mul(0.42));
-  m.colorNode = mix(color(0xffc98a), color(0xfff3dc), heart).mul(shape.clamp(0.12, 1.4)).mul(heart.mul(1.15).add(0.5)).mul(mix(float(1.25), float(0.85), face)).mul(LIGHT.power); return new Mesh(g, m);
+  m.colorNode = mix(color(0xffc98a), color(0xfff3dc), heart).mul(shape.clamp(0.12, 1.4)).mul(heart.mul(1.15).add(0.5)).mul(mix(float(1.25), float(0.85), face)).mul(LIGHT.power);
+  /* The hem is lost in the grass, and all of her can be lost in the light. */ m.opacityNode = smoothstep(0.02, 0.2, h).mul(form); const o = new Mesh(g, m); o.userData.form = form; return o;
 }
 /** How far each point of the cloth stands out of its neighbours or lies in behind them, from -1 to 1: the depth of a fold, which no lamp is there to show. */
 function folds(g: BufferGeometry) {
@@ -61,8 +62,8 @@ export class Lawn {
   tick(t: number, dt: number, scene: OnScreen | null, cam: Vector3) {
     const n = (scene?.shot ?? 0) + (scene?.id === 'wood.ladies' ? LADIES : 0), on = (scene?.id === 'wood.errand' || scene?.id === 'wood.ladies') && n !== 13 && n !== 15, u = scene?.u ?? 0, two = on && n === 12; for (const o of [this.field, this.she, this.airs[0], this.airs[1]]) o.visible = on; this.second.visible = this.airs[2].visible = two;
     this.bloom.visible = scene?.id === 'wood.answer' && n > 1; LIGHT.open.value = n < 3 ? 0 : n > 3 ? 1 : ease((u - 0.25) / 0.5); if (!on) return;
-    const come = n ? 1 : ease((u - 0.42) / 0.4), weeps = n === 14 ? ease((u - 0.2) / 0.35) : 0, x = LAWN.x + HER.x, y = LAWN.y + (1 - come) * 7, z = LAWN.z + HER.z; LIGHT.power.value = come * (1 + 0.04 * Math.sin(t * 1.7) + weeps * 0.16 * Math.sin(t * 9) * Math.sin(t * 5.3)); LIGHT.at.value.set(x, 0, z); LIGHT.wide.value = n ? 3.6 + Math.min(n, 8) * 0.5 : come * 3.6;
-    const want = Math.PI / 2 - 0.27 + weeps * 1.9; this.turn = dt > 0 && dt < 0.2 && weeps ? this.turn + (want - this.turn) * (1 - Math.exp(-dt * 4)) : want; this.she.position.set(x, y, z); this.she.rotation.set(weeps * 0.0, this.turn, 0); this.she.visible = come > 0.01;
-    this.airs[0].position.set(x, y + 1.2, z); this.airs[1].position.set(x, y + 1.45, z); const v = two ? ease(u / 0.35) : 0; this.second.position.set(x + 1.3, LAWN.y + (1 - v) * 9, z - 1.1); this.second.rotation.y = 1.9; this.airs[2].position.copy(this.second.position).y += 1.3; for (const a of this.airs) a.lookAt(cam);
+    const come = n ? 1 : ease((u - 0.42) / 0.4), weeps = n === 14 ? ease((u - 0.2) / 0.35) : 0, x = LAWN.x + HER.x, y = LAWN.y, fall = (1 - come) * 7, z = LAWN.z + HER.z; LIGHT.power.value = come * (1 + 0.04 * Math.sin(t * 1.7) + weeps * 0.16 * Math.sin(t * 9) * Math.sin(t * 5.3)); LIGHT.at.value.set(x, 0, z); LIGHT.wide.value = n ? 3.6 + Math.min(n, 8) * 0.5 : come * 3.6;
+    const want = Math.PI / 2 - 0.27 + weeps * 1.9; this.turn = dt > 0 && dt < 0.2 && weeps ? this.turn + (want - this.turn) * (1 - Math.exp(-dt * 4)) : want; this.she.position.set(x, y, z); this.she.rotation.set(weeps * 0.0, this.turn, 0); this.she.userData.form.value = ease((come - 0.8) / 0.2); this.she.visible = come > 0.8; // A light comes down, and then somebody is standing in it.
+    this.airs[0].position.set(x, y + 1.2 + fall, z); this.airs[1].position.set(x, y + 1.45 + fall, z); const v = two ? ease(u / 0.35) : 0; this.second.position.set(x + 1.3, LAWN.y, z - 1.1); this.second.userData.form.value = ease((v - 0.8) / 0.2); if (v <= 0.8) this.second.visible = false; this.second.rotation.y = 1.9; this.airs[2].position.copy(this.second.position).y += 1.3 + (1 - v) * 9; for (const a of this.airs) a.lookAt(cam);
   }
 }

@@ -117,7 +117,7 @@ export const soil = (() => {
   c = mix(side.rgb.mul(vec3(0.55, 0.52, 0.5)), c, top); r = mix(sideN.z, r, top); const slow = patch(83, 0.07, 2).mul(0.5).add(1), shade = vc.r;
   const bump = vec3(s.x, 0, s.y.negate()).mul(top).add(vec3(sideN.x.sub(0.5), sideN.y.sub(0.5), 0).mul(top.oneMinus())), W = normalize(nw.add(bump));
   /* The sun is behind cloud and hill: standing water shows the sky, and never a hard white spot. */ dull(m, float(0.12), float(1).sub(damp).max(0.04)); m.colorNode = c.mul(slow).mul(shade); m.normalNode = normalize(toView(W)); m.roughnessNode = clamp(r, 0.34, 1); m.aoNode = shade; m.envNode = vec3(0);
-  const E = normalize(pw.sub(cameraPosition)), f = pow(float(1).sub(max(dot(W, E.negate()), 0)), 5).mul(0.96).add(0.035); m.emissiveNode = pmremTexture(mirror.texture, reflect(E, W), r).rgb.mul(f).mul(mix(damp.mul(0.05).add(0.01), 1, glass)).mul(shade); return m;
+  const E = normalize(pw.sub(cameraPosition)), f = pow(float(1).sub(max(dot(W, E.negate()), 0)), 5).mul(0.96).add(0.035); m.emissiveNode = pmremTexture(mirror.texture, reflect(E, W), r).rgb.mul(f).mul(mix(damp.mul(0.05).add(0.01), 0.62, glass)).mul(shade); return m;
 })();
 /** Living rock: a scanned face at two sizes, dark where rain runs down it, mossed on every shelf, and under leaves and earth wherever it lies flat. */
 export const rock = (() => {
