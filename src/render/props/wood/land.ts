@@ -288,7 +288,7 @@ export class Land {
       };
       const gate = WOOD.forms.find(f => f.s.id === id)!.s, foot = [gate.c.x, gate.c.y - gate.h.y + 2, gate.c.z], top = [x + (x - foot[0]!) * 0.5, y + (y - foot[1]!) * 0.5 + 5, z + (z - foot[2]!) * 0.5], beam = ray2(top, foot, 1.6, 3.4);
       // Until it is broken, a thread of light slips past the bough and down the tree: that is how you know which three.
-      const d = Math.hypot(86 - x, -252 - z), leak = ray2([x, y + 22, z], [x + (86 - x) / d * 7, -8, z + (-252 - z) / d * 7], 0.7, 1.7); this.root.add(leak);
+      const d = Math.hypot(86 - x, -252 - z), [ox, oz] = id === 'light-king' ? /* The tree itself stands between this one and the glade: down past its side, or its boughs cut the light into plates. */ [-0.8, 0.6] : [(86 - x) / d, (-252 - z) / d], off = id === 'light-king' ? 3.5 : 0, leak = ray2([x + ox * off, y + 22, z + oz * off], [x + ox * (7 + off), -8, z + oz * (7 + off)], 0.7, 1.7); this.root.add(leak);
       beam.visible = false; this.root.add(beam); this.crowns.push({ id, dead, beam, leak });
     }
   }
