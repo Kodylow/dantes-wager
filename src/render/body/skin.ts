@@ -203,12 +203,12 @@ export class Skin {
     const sh = k.b.sheath; if (sh) {
       this.slung = this.sling(sh.d);
       const g = scabbard();
-      const s = new Mesh(g, leather!), h = rig.bone('Hips'); s.castShadow = true; h.add(s); this.scabbard = { o: s, at: new Vector3(...sh.p).sub(k.bindP[B.pelvis]), d: sh.d }; this.sling(sh.d);
+      const s = new Mesh(g, leather!), h = rig.bone('Hips'); s.castShadow = s.receiveShadow = true; h.add(s); this.scabbard = { o: s, at: new Vector3(...sh.p).sub(k.bindP[B.pelvis]), d: sh.d }; this.sling(sh.d);
     }
   }
   private scabbard: { o: Object3D; at: Vector3; d: readonly number[] } | null = null; private slung = '';
   /** Which way the scabbard hangs from the hip. It swings to lie along a man who lies down, and back behind one who kneels, or it would stand in the air or in the ground. */
-  private sling(d: readonly number[]) { const s = this.scabbard; a1.set(d[0], d[1], d[2]).normalize(); a2.copy(a1).negate(); a3.copy(UP).cross(a2).normalize(); this.sheathQ.setFromRotationMatrix(m4.makeBasis(a3, new Vector3().crossVectors(a2, a3), a2)); if (s) { s.o.quaternion.copy(this.sheathQ); s.o.position.copy(s.at).addScaledVector(a1, 0.42); } return d.join(); }
+  private sling(d: readonly number[]) { const s = this.scabbard; a1.set(d[0], d[1], d[2]).normalize(); a2.copy(a1).negate(); a3.copy(UP).cross(a2).normalize(); this.sheathQ.setFromRotationMatrix(m4.makeBasis(a3, new Vector3().crossVectors(a2, a3), a2)); if (s) { s.o.quaternion.copy(this.sheathQ); s.o.position.copy(s.at).addScaledVector(a1, 0.05 + 0.37 * s.o.scale.z); } return d.join(); }
   get swing() { return { bone: this.blade as Object3D, base: SWORD[this.id]?.base ?? 0, tip: SWORD[this.id]?.tip ?? 0 }; }
   has(id: string) { return this.find(id) !== null; }
   private names = new Map<string, string | null>();
@@ -594,6 +594,8 @@ export class Skin {
     const held = this.id === 'hero' ? this.hands(k, live, hip.position) : 0; if (this.arms6) for (const a of this.arms6) this.parts[a.j].o.quaternion.copy(this.shown[a.j]); 
     if (this.id === 'hero') { const hangs = trip && !cue && (trip.st === 'climb' || trip.st === 'move' || trip.st === 'wall') || !!cue && /climb|vault|getup|down|grapple|saddle/.test(cue.id), how = hangs || this.rite > 0 ? [LEANT, /* knocked down, he still has hold of it */ cue && /getup|down/.test(cue.id) && this.blade.visible ? GRIP : LEANT] : [FREE, this.blade.visible ? GRIP : FREE]; const folds = hangs || long || !!cue && /roll|dodge|dash|plunge|hang|death|down|launch|kneel/.test(cue.id + on) || trip && !cue && (trip.st === 'dodge' || trip.st === 'air') || this.rite > 0; this.stands(hip.position, folds ? 95 : cue && c!.hits.length ? 48 : 36, live); this.able(hip.position, how, false); this.temper(live, !!cue, cold); this.able(hip.position, how, true, cold ? 360 : 2600 * live); }
     if (this.scabbard) { const d = SLUNG[on] ?? this.scabbard.d, n = d.join(); if (n !== this.slung) this.slung = this.sling(d); }
+    // An empty scabbard as long as the sword reads as a second blade in every outline. Without the sword it is a third shorter.
+    if (this.scabbard) { const z = 1 - 0.32 * ease(((on && !RESTS.test(on) ? 1 : o[P.drawn]) - 0.35) / 0.6), s = this.scabbard.o; if (Math.abs(z - s.scale.z) > 0.002) { s.scale.z = z; this.slung = this.sling(SLUNG[on] ?? this.scabbard.d); } }
     // The sword is in the hand, or on its way to the hip.
     this.fk(this.shown, hip.position); const rh = this.n.get('RightHand')!, g = this.grip[1]; this.blade.position.copy(g.p).applyQuaternion(this.gq[rh]).add(this.gp[rh]); this.blade.quaternion.copy(this.gq[rh]); if (this.arms) this.blade.quaternion.multiply(this.arms[1].a.slip); this.blade.quaternion.multiply(g.q);
     const sh = k.b.sheath, d = on && !RESTS.test(on) ? 1 : o[P.drawn]; if (sh && d < 0.999) { const h = this.n.get('Hips')!; a1.set(...sh.p).sub(k.bindP[B.pelvis]).applyQuaternion(this.gq[h]).add(this.gp[h]); this.blade.position.lerp(a1, 1 - d); this.blade.quaternion.slerp(q1.copy(this.gq[h]).multiply(this.sheathQ), 1 - d); } if (held > 0) { this.blade.position.lerp(this.cross.p, held); this.blade.quaternion.slerp(this.cross.q, held); } for (const [j, q] of this.held6) this.shown[j].copy(q); if (this.id === 'hero') for (const [j, q] of this.eased) this.shown[j].copy(q); if (this.arms6) { for (const a of this.arms6) this.shown[a.j].copy(a.q); this.arms6 = null; }
