@@ -14,6 +14,7 @@ const SHOTS = {
   aura: { arm: 'blade', men: RING, streak: 25, keys: [[0.1, 0.16, 'attack'], [0.5, 0.56, 'attack'], [0.9, 0.96, 'heavy']], at: [0.3, 1, 1.6], side: 0.1, len: 2 },
   follow: { arm: 'spear', men: [[9, 0, 'big']], keys: [[0, 0.6, 'parry'], [0.2, 0.3, 'attack'], [0.9, 1.5, 'parry'], [1.1, 1.2, 'heavy']], at: [0.6, 1, 1.14, 1.2, 1.28, 1.36, 1.5, 1.7], side: 0.9, len: 2.6 },
   pierce: { arm: 'spear', men: LINE, keys: [[0.1, 0.16, 'attack'], [0.5, 0.56, 'attack'], [0.95, 1, 'heavy']], at: [0.2, 0.34, 0.5, 0.65, 0.8, 1.2, 1.4], side: 1.1, len: 2.4 },
+  phalanx: { arm: 'spear', frail: true, men: HORDE, combo: ['attack', 'attack', 'heavy', 'attack', 'heavy', 'attack', 'attack', 'heavy'], at: [0.6, 1.2, 1.8, 2.4, 3, 3.6, 4.2, 4.8, 5.4, 6], side: 0.7, len: 7 }, // --level slaughter
   chiron: { arm: 'spear', men: CROWD, combo: ['attack', 'attack', 'heavy', 'heavy', 'attack', 'heavy'], at: Array.from({ length: 48 }, (_, i) => i / 10), side: 1.1, len: 4.8 },
   hook: { arm: 'chain', men: [[8, 0], [9, 1], [9, -1.1]], keys: [[0, 0.6, 'parry'], [0.2, 0.3, 'attack'], [1, 1.06, 'heavy']], at: [0.3, 0.44, 0.56, 0.7, 0.85, 1.1, 1.6], side: 1.1, len: 3 },
   mill: { arm: 'chain', men: RING, keys: [[0.1, 0.16, 'attack'], [0.55, 0.6, 'attack'], [1, 1.06, 'heavy']], at: [0.35, 0.55, 0.85, 1.4, 1.6, 1.75, 2, 2.15, 2.4], side: 0.6, len: 3.4 },
