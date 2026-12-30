@@ -6,21 +6,21 @@ export interface Cut {
   /** How strongly it is drawn to where his bones would carry it, 0 to 1 a hundredth of a second. 1 is sewn fast. */ hold: Float32Array;
   /** How far it may be from there, in metres, and how far behind it, towards his body. With `behind` of 1 or more the leash only keeps it from lifting: that part lies under other cloth. */ leash: Float32Array; behind: number;
   /** Lengths in the pattern: along each row (rows * (cols - 1)), down each column ((rows - 1) * cols), and both ways across each square. */ along: Float32Array; down: Float32Array; cross: Float32Array; back: Float32Array;
-  /** 0 to 1: how much it minds being folded. */ stiff: number; /** How hard the air takes hold of it. */ air: number;
+  /** 0 to 1: how much it minds being folded. */ stiff: number; /** How hard the air takes hold of it. */ air: number; /** What is sewn to him nearly everywhere needs only half the steps. */ calm?: boolean; /** What is sewn on as a stiff patch, as [first row, last row, first column, last column]: folds go round it. */ patch?: readonly (readonly number[])[];
 }
 /** Part of him that cloth may not enter: a rod with round ends, in the world. */
 export interface Rod { ax: number; ay: number; az: number; bx: number; by: number; bz: number; r: number }
-const G = 9.8, STEP = /* The same at 60 pictures a second and at 120. */ 1 / 240;
+const G = 9.8, BEAT = /* The same at 60 pictures a second and at 120. */ 1 / 240;
 export class Drape {
   readonly cut: Cut; readonly n: number; /** Where it is, x y z. */ readonly p: Float64Array; private o: Float64Array; private v: Float64Array; private u: Float64Array; /** Where his bones would have it now, which way is out there, and where that was a frame ago. */ readonly goal: Float64Array; readonly out: Float64Array; private was: Float64Array;
-  private a: Int32Array; private b: Int32Array; private l: Float64Array; private pull: Float64Array; private push: Float64Array; /** How much of each thread's correction falls to either end: none to one that is sewn fast. */ private wa: Float64Array; private wb: Float64Array; private hold: Float64Array; private reach: Float64Array; private top: Int32Array; private fresh = true; private t = 0;
+  private a: Int32Array; private b: Int32Array; private l: Float64Array; private pull: Float64Array; private push: Float64Array; /** How much of each thread's correction falls to either end: none to one that is sewn fast. */ private wa: Float64Array; private wb: Float64Array; private hold: Float64Array; private reach: Float64Array; private top: Int32Array; private fresh = true; private beat: number; private t = 0;
   constructor(cut: Cut) {
-    this.cut = cut; const { rows: R, cols: C } = cut, n = this.n = R * C; this.p = new Float64Array(n * 3); this.o = new Float64Array(n * 3); this.v = new Float64Array(n * 3); this.u = new Float64Array(n * 3); this.goal = Float64Array.from(cut.at); this.out = new Float64Array(n * 3); this.was = new Float64Array(n * 3); this.hold = Float64Array.from(cut.hold, h => h >= 1 ? 1 : 1 - (1 - h) ** (STEP * 100));
-    const a: number[] = [], b: number[] = [], l: number[] = [], u: number[] = [], w: number[] = [], add = (i: number, j: number, d: number, pull: number, push: number) => { if (cut.hold[i]! >= 1 && cut.hold[j]! >= 1) return; a.push(i); b.push(j); l.push(d); u.push(pull); w.push(push); }, F = cut.stiff;
+    this.cut = cut; const STEP = this.beat = cut.calm ? 2 * BEAT : BEAT, { rows: R, cols: C } = cut, n = this.n = R * C; this.p = new Float64Array(n * 3); this.o = new Float64Array(n * 3); this.v = new Float64Array(n * 3); this.u = new Float64Array(n * 3); this.goal = Float64Array.from(cut.at); this.out = new Float64Array(n * 3); this.was = new Float64Array(n * 3); this.hold = Float64Array.from(cut.hold, h => h >= 1 ? 1 : 1 - (1 - h) ** (STEP * 100));
+    const a: number[] = [], b: number[] = [], l: number[] = [], u: number[] = [], w: number[] = [], add = (i: number, j: number, d: number, pull: number, push: number) => { if (cut.hold[i]! >= 1 && cut.hold[j]! >= 1) return; a.push(i); b.push(j); l.push(d); u.push(pull); w.push(push); }, bend = (r: number, c: number, r2: number, c2: number) => cut.patch?.some(([a, b, d, e]) => Math.min(r, r2) >= a! && Math.max(r, r2) <= b! && Math.min(c, c2) >= d! && Math.max(c, c2) <= e!) ? 0.9 : cut.stiff;
     // From the top down, so that what holds a row up is settled before the row is.
     for (let r = 0; r < R; r++) {
-      for (let c = 0; c < C; c++) { const i = r * C + c; if (r) add(i - C, i, cut.down[(r - 1) * C + c]!, 1, 0.8); if (r > 1) add(i - 2 * C, i, cut.down[(r - 1) * C + c]! + cut.down[(r - 2) * C + c]!, 0, F); }
-      for (let c = 0; c < C - 1; c++) { const i = r * C + c; add(i, i + 1, cut.along[r * (C - 1) + c]!, 1, 0.8); if (c) add(i - 1, i + 1, cut.along[r * (C - 1) + c]! + cut.along[r * (C - 1) + c - 1]!, 0, F); if (r) { add(i - C, i + 1, cut.cross[(r - 1) * (C - 1) + c]!, 0.25, 0.12); add(i + 1 - C, i, cut.back[(r - 1) * (C - 1) + c]!, 0.25, 0.12); } }
+      for (let c = 0; c < C; c++) { const i = r * C + c; if (r) add(i - C, i, cut.down[(r - 1) * C + c]!, 1, 0.8); if (r > 1) add(i - 2 * C, i, cut.down[(r - 1) * C + c]! + cut.down[(r - 2) * C + c]!, 0, bend(r - 2, c, r, c)); }
+      for (let c = 0; c < C - 1; c++) { const i = r * C + c; add(i, i + 1, cut.along[r * (C - 1) + c]!, 1, 0.8); if (c) add(i - 1, i + 1, cut.along[r * (C - 1) + c]! + cut.along[r * (C - 1) + c - 1]!, 0, bend(r, c - 1, r, c + 1)); if (r) { add(i - C, i + 1, cut.cross[(r - 1) * (C - 1) + c]!, 0.25, 0.12); add(i + 1 - C, i, cut.back[(r - 1) * (C - 1) + c]!, 0.25, 0.12); } }
     }
     this.a = Int32Array.from(a); this.b = Int32Array.from(b); this.l = Float64Array.from(l); this.pull = Float64Array.from(u); this.push = Float64Array.from(w); const loose = (i: number) => cut.hold[i]! >= 1 ? 0 : 1; this.wa = Float64Array.from(a, (i, k) => loose(i) / (loose(i) + loose(b[k]!))); this.wb = Float64Array.from(this.wa, x => 1 - x);
     // However hard it is flung, no point gets further from where it is sewn on than its own length of cloth.
@@ -29,9 +29,9 @@ export class Drape {
   /** After a teleport, or when he appears. */
   reset() { this.fresh = true; }
   /** `goal` must be set, for where he is at the end of `dt`. */
-  update(dt: number, wind: { x: number; y: number; z: number }, rods: readonly Rod[], floor = -1e9, its = 4) {
-    const { p, o, v, goal, was, n } = this; if (this.fresh) { this.fresh = false; p.set(goal); v.fill(0); was.set(goal); for (let i = 0; i < 60; i++) this.step(STEP, 1, wind, rods, floor, its); }
-    if (dt <= 0) return; const k = Math.max(1, Math.min(10, Math.ceil(dt / STEP - 0.01))), h = Math.min(dt, 10 * STEP) / k; for (let i = 1; i <= k; i++) this.step(h, i / k, wind, rods, floor, its); was.set(goal); void o; void n;
+  update(dt: number, wind: { x: number; y: number; z: number }, rods: readonly Rod[], floor = -1e9, its = 2) {
+    const { p, o, v, goal, was, n } = this; if (this.fresh) { this.fresh = false; p.set(goal); v.fill(0); was.set(goal); for (let i = 0; i < 60; i++) this.step(this.beat, 1, wind, rods, floor, its); }
+    if (dt <= 0) return; /* A slow machine takes longer steps, not more of them, or the cloth would make it slower still. */ const most = this.cut.calm ? 2 : 4, k = Math.max(1, Math.min(most, Math.ceil(dt / this.beat - 0.01))), h = Math.min(dt, 1 / 24) / k; for (let i = 1; i <= k; i++) this.step(h, i / k, wind, rods, floor, its); was.set(goal); void o; void n;
   }
   /** How it is moving, and its lie, for tests: the most any thread is stretched past its length. */
   strain(): number { let m = 0; for (let k = 0; k < this.a.length; k++) if (this.pull[k] === 1) { const i = this.a[k]! * 3, j = this.b[k]! * 3, p = this.p; m = Math.max(m, Math.hypot(p[i]! - p[j]!, p[i + 1]! - p[j + 1]!, p[i + 2]! - p[j + 2]!) / this.l[k]! - 1); } return m; }

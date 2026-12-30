@@ -10,6 +10,7 @@ import { loadScans } from '../skins/scans.ts';
 import { loadMud } from '../elements/mud.ts';
 import { Flesh } from './flesh.ts';
 import { Springs } from './springs.ts';
+import { without } from '../without.ts';
 import { fetchCloth, Worn, type Cloth } from './worn.ts';
 import { setChain } from '../arsenal/led.ts';
 import { open as openBook, Search, type Pages } from '../body/moves.ts';
@@ -78,7 +79,7 @@ const BODIES: Record<BodyId, WeaponId> = { hero: 'sword', umbra: 'corpse-sword',
 
 /** Hood and cloak, pieces of their own over a body made without them. A suit that is not here still has its cloak on bones. */
 const CLAD: Partial<Record<SuitId, string[]>> = { hawk: ['cloth/hawk', 'cloth/hawk-coat'] }; let clad: Cloth[] | null = null;
-const dress = async () => { const f = CLAD[suit]; clad = null; if (f) await Promise.all(f.map(n => fetchCloth(at(n)))).then(c => { clad = c; }, e => console.warn('cloth', f, e)); };
+const dress = async () => { const f = without('cloth') ? undefined : CLAD[suit]; clad = null; if (f) await Promise.all(f.map(n => fetchCloth(at(n)))).then(c => { clad = c; }, e => console.warn('cloth', f, e)); };
 const load = async (p: string) => { const g = await loader.loadAsync(at(p)); g.scene.traverse(o => { if (o.name.startsWith('stub')) o.visible = false; if (o instanceof Mesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; } }); got.set(p, { scene: g.scene as Group, animations: g.animations }); };
 /** Runs behind the loading screen, so that whatever builds a level can ask for what it needs without waiting. Safe to call again: it only waits.
  *  Resolves even when a file is missing and says so in the console: ask `ready` before you rely on a body, and leave the code-made one standing. */
