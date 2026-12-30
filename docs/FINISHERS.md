@@ -61,6 +61,10 @@ What the most admired finishers of other games have in common, and ours are held
 - `first: ['brute']` in a row keeps it for the first of that sort he ever kills (`typeOf` in `src/sim/known.ts`: a name, a guise, `throng` for one of the many, or the kind). The blow that would have killed holds the foe on its feet instead (`Fight.due`), and the finisher begins a tick later. No room, off the ground or out of reach: it dies as usual, and the debt stands. Who has been met and killed is kept beside the save.
 - Every finisher asked for by name runs at its own pace, also on one of the many. Before, those ran at 1.9 times the speed.
 
+## The end of a fight
+- `last` ends a fight on open ground: `when: ['standing']`, so the game never picks it; whoever stages the fight calls `s.fight.finish(foe, 'last')`. The foe is on his feet, 2.2 to 2.8 m before Dante, facing him, with 4 m free behind him. 6.3 s, one lens.
+- See it where it belongs: `node tools/execution.mjs last --level wood --spot 0,0,3,0 --film`.
+
 ## Drawn in Blender
 - Two bodies in one room: `tools/blender/pair.py` shows key poses, or takes, of Dante and the foe together, with the sword in his hand (it needs `stage.py`, `pose.py` and `act.py` of the Blender studio beside it). `felled_hero.py` and `felled_foe.py` are such key poses. The motion model acts between them, and `finishers.py` locks hands, steel and boots.
 - `node tools/steel.mjs <id|all> --log`: is the edge in the body at each cut, and where does it pass? Run it on every finisher that is touched.

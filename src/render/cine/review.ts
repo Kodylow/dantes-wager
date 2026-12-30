@@ -11,7 +11,7 @@ const FLOAT = new Set(['francesca', 'paolo', 'geryon', 'semiramis', 'lucifer', '
 export function review(l: Level, scenes: Scene[]): Note[] {
   const w = new World(l.solids), out: Note[] = [], asp = 16 / 9;
   const inside = (p: V3) => l.solids.find(q => { if (!w.present(q.id)) return false; const x = p.x - q.c.x, z = p.z - q.c.z, c = Math.cos(q.yaw), n = Math.sin(q.yaw); return Math.abs(p.y - q.c.y) < q.h.y && Math.abs(x * c - z * n) < q.h.x && Math.abs(x * n + z * c) < q.h.z; });
-  for (const s of scenes) s.shots.forEach((x, i) => {
+  for (const s of scenes) if (!s.talk) s.shots.forEach((x, i) => {
     const say = (what: string) => out.push({ scene: s.id, shot: i, what }), fov = x.fov ?? 42, mid = frame(x, 0.5);
     for (const u of [0, 0.5, 1]) { const q = inside(frame(x, u).eye); if (q) { say(`camera inside ${q.hidden ? 'hidden ' : ''}solid ${q.id} at ${u}${q.hidden ? '' : '; the director steps it out'}`); break; } }
     if (x.line && shotLength(x) > x.dur + 0.3) say(`line needs ${shotLength(x).toFixed(1)} s, shot has ${x.dur}; the director holds it longer`);

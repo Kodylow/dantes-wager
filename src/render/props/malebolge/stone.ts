@@ -10,7 +10,7 @@ import { cliff, crags, face, pendent } from './stone-cliff.ts';
 import { CORE, courses } from './stone-climb.ts';
 import { bend, vista } from './stone-vista.ts';
 import { airAmong, type Air } from './stone-air.ts';
-import { pieces, sort } from './pieces.ts';
+import { ghost, pieces, riders, sort } from './pieces.ts';
 
 /** Iron, not brown: "wholly of stone and of an iron colour" (18.2). */
 const TINT: Record<string, readonly number[]> = { rock: [0.125, 0.128, 0.142], masonry: [0.165, 0.16, 0.158], marble: [0.33, 0.325, 0.315], earth: [0.078, 0.074, 0.072], iron: [0.09, 0.095, 0.105] };
@@ -101,8 +101,8 @@ function chunk(near: Cut, far: Cut, air: Air) {
   const g = near.map(q => q.build(air)), l = new LOD(), box = new Box3(); for (const q of g) if (q.index!.count) { q.computeBoundingBox(); box.union(q.boundingBox!); }
   const c = box.getCenter(new Vector3()), r = box.getSize(new Vector3()).length() / 2; l.position.copy(c);
   const set = (gs: BufferGeometry[], cast: boolean) => { const all = new Group(); gs.forEach((q, i) => { if (q.index!.count) all.add(mesh(q, cast, i === 1)); }); return all; };
-  const all = set(g, true), f = far.map(q => q.build(air));
-  for (const [m, d] of [[all, 0], [set(f, true), r + 4], [mesh(f.length > 1 && f.every(q => q.index!.count) ? mergeGeometries(f)! : f.find(q => q.index!.count) ?? f[0], false), r + 34]] as const) { m.position.copy(c).negate(); l.addLevel(m, d); } l.addLevel(new Group(), r + 330); return l;
+  const all = set(g, false), f = far.map(q => q.build(air)), whole = f.length > 1 && f.every(q => q.index!.count) ? mergeGeometries(f)! : f.find(q => q.index!.count) ?? f[0], dark = mesh(whole, true); (dark as Mesh).material = ghost; dark.receiveShadow = false; if (whole.index!.count) all.add(dark); // up close the coarse cut throws the shadow of the fine one
+  for (const [m, d] of [[all, 0], [set(f, true), r + 4], [mesh(whole, false), r + 34]] as const) { m.position.copy(c).negate(); l.addLevel(m, d); } l.addLevel(new Group(), r + 330); return l;
 }
 /** Living rock, and laid blocks. */
 type Cut = [Soup, Soup]; const cut = (): Cut => [new Soup(), new Soup()];
@@ -117,7 +117,7 @@ export const stone: PropSet = {
     if (dull.length) g.add(plain(dull));
     // Stones the thieves move: cut like the lie that shares their place, so that nothing changes to the eye.
     for (const [id, x, top, z, w, d] of STOLEN) { const m = plain([[x, top, z, w, d]], false); m.userData.tick = (_t: number, _dt: number, sim: Parameters<Tick>[2]) => { m.visible = !sim.hidden.has(id); }; g.add(m); }
-    g.add(moved(), pieces(STONES));
+    g.add(moved(), pieces(STONES), riders());
     if (sure.length) { const m = new Mesh(even(sure.map(s => [s.c.x, s.c.y + s.h.y, s.c.z, s.h.x * 2, s.h.z * 2, s.h.y * 2])), lieMaterial(true)); m.castShadow = m.receiveShadow = true; g.add(m); }
         return g;
   },

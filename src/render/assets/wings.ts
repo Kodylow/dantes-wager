@@ -5,7 +5,7 @@ import { part } from './index.ts';
 import { mx_noise_float } from '../noise.ts';
 
 /** black: burnt, blue where the light grazes them, and their ends still alight. white: their own light, too bright to read. */
-export type Plumage = 'black' | 'white';
+/* kite: a carrion bird's, brown and filthy. */ export type Plumage = 'black' | 'white' | 'kite';
 const D = Math.PI / 180, NP = 10, NS = 12, NT = 3, X = new Vector3(), QA = new Quaternion(), QB = new Quaternion(), Z = new Vector3(0, 0, 1), clamp = (v: number) => v < 0 ? 0 : v > 1 ? 1 : v, mixN = (a: number, b: number, t: number) => a + (b - a) * t;
 /** How the rest pose in tools/assets/wings.py has each feather pointing: degrees above straight out from the body. */
 const REST = { T: (i: number) => -Math.atan2(1, -0.1 + 0.05 * i) / D, S: (i: number) => -Math.atan2(1, 0.02 + 0.006 * i) / D, P: (i: number) => -84 + 92 * ((i + 0.5) / NP) ** 0.92 };
@@ -19,11 +19,13 @@ function plumage(p: Plumage, src: MeshStandardMaterial) {
   if (p === 'black') {
     m.colorNode = vec4(mix(color(0x020203), color(0x3a373d), tone.mul(tone)).add(color(0x101a33).mul(rim.pow(3)).mul(0.5)), t.a);
     const coal = mx_noise_float(vec3(uv().mul(vec3(34, 46, 0).xy), time.mul(0.35))).add(0.5), lit = smoothstep(0.86, 1.02, end.add(coal.sub(0.5).mul(0.2))).mul(smoothstep(0.5, 0.95, coal)).mul(uv().x.lessThan(0.5).select(1, 0)); m.emissiveNode = mix(color(0x8a1402), color(0xff7a1c), lit).mul(lit).mul(heat).mul(55);
+  } else if (p === 'kite') {
+    const broad = smoothstep(0.55, 0.95, end), dirt = mx_noise_float(vec3(uv().mul(vec3(21, 33, 0).xy), 3)).mul(0.5).add(0.6).clamp(0.25, 1); m.colorNode = vec4(mix(mix(color(0x1c120c), color(0x6d4a30), tone.mul(tone)), color(0x8f857a), broad.mul(tone).mul(0.45)).mul(dirt), t.a);
   } else {
     // His own light and not the place's: under the red of Dis they stay white. Shade lies between the feathers so that they can still be read.
     const side = normalWorld.dot(vec3(-0.45, 0.75, 0.48)).mul(0.5).add(0.5), vane = tone.mul(end.mul(0.35).add(0.75)).clamp(0, 1); own = mix(color(0x9a8a6c), color(0xfff6e4), vane).mul(side.mul(side).mul(0.7).add(0.85)).add(color(0xfff0d2).mul(rim.pow(3)).mul(0.5)).mul(heat.mul(1.5).add(0.75)); m.colorNode = vec4(color(0x8d877c), t.a);
   }
-  /* Any surface throws back a twentieth of a lamp, and a lamp close by then turns black feathers brown. Soot does not. */ m.outputNode = vec4(own ? own.add(output.rgb.mul(0.05)) : output.rgb.mul(0.24), FIGURE); if (p === 'white') m.maskNode = interleavedGradientNoise(screenCoordinate.xy).lessThan(here.mul(1.02)); const out = { m, heat, here }; made.set(p, out); return out;
+  /* Any surface throws back a twentieth of a lamp, and a lamp close by then turns black feathers brown. Soot does not. */ m.outputNode = vec4(own ? own.add(output.rgb.mul(0.05)) : output.rgb.mul(p === 'kite' ? 0.9 : 0.24), FIGURE); if (p === 'white') m.maskNode = interleavedGradientNoise(screenCoordinate.xy).lessThan(here.mul(1.02)); const out = { m, heat, here }; made.set(p, out); return out;
 }
 let raw: BufferGeometry | null = null, wet: MeshStandardNodeMaterial | null = null;
 /** Where a wing came away: torn meat with the knuckle of the bone in it, along -X from the origin, in arms' lengths. */
@@ -50,7 +52,7 @@ export class Wings {
   private sides: Side[] = []; private now = { open: 0, lift: 0, sweep: 0, beat: 0 }; private t = Math.random() * 9; private phase = 0; private heat: { value: number }; private here!: { value: number };
   constructor(on: Object3D | null, look: Plumage, reach = 1.5, at: [number, number, number] = [0, 0.12, 0.1]) {
     const g = part('wings'), b = (n: string) => g.getObjectByName(n)!; this.root.add(g); this.root.scale.setScalar(reach); this.root.position.set(...at); on?.add(this.root);
-    let heat!: { value: number }; g.traverse(o => { const m = o as SkinnedMesh; if (m.isSkinnedMesh) { const p = plumage(look, m.material as MeshStandardMaterial); m.material = p.m; heat = p.heat; this.here = p.here; m.castShadow = look === 'black'; m.frustumCulled = false; } }); this.heat = heat;
+    let heat!: { value: number }; g.traverse(o => { const m = o as SkinnedMesh; if (m.isSkinnedMesh) { const p = plumage(look, m.material as MeshStandardMaterial); m.material = p.m; heat = p.heat; this.here = p.here; m.castShadow = look !== 'white'; m.frustumCulled = false; } }); this.heat = heat;
     for (const [s, k] of [['L', -1], ['R', 1]] as const) {
       const v = (n: string, i: number, rest: number, shut: number, open: number, soft: number, arm: 0 | 1 | 2): Vane => ({ o: b(`${s}${n}${i}`), rest, shut, open, soft, arm, bend: 0, vel: 0, seed: Math.random() * 7 });
       this.sides.push({ k, was: 0, arm: [b(`${s}Up`), b(`${s}Fore`), b(`${s}Hand`)], vanes: [
