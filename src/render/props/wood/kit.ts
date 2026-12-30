@@ -124,10 +124,10 @@ export const soil = (() => {
 export const rock = (() => {
   const m = new MeshStandardNodeMaterial({ side: DoubleSide }), nw = normalWorldGeometry, k = nw.abs().pow(4), w = k.div(k.x.add(k.y).add(k.z).max(1e-4)), slow = mx_fractal_noise_float(pw.mul(0.21), 3), q = readScan('rock', pw, w, slow.mul(0.8).add(0.5), 4.2), d = readScan('rock', pw.add(3.7), w, slow.oneMinus(), 1.15);
   const run = smoothstep(0.02, 0.4, mx_noise_float(pw.mul(vec3(0.9, 0.07, 0.9)))).mul(smoothstep(0.75, 0.4, nw.y)), lum = luminance(q.c), rel = q.g.add(d.g.mul(0.5)), W0 = normalize(nw.add(rel.sub(nw.mul(dot(rel, nw))).mul(1.15)));
-  let c = vc.mul(mix(q.c, vec3(lum), 0.4)).mul(luminance(d.c).mul(0.5).add(0.5)).mul(slow.mul(0.45).add(0.95)).mul(mix(1, 0.42, run)), r = q.r.mul(mix(0.95, 0.66, run));
+  let c = vc.mul(mix(q.c, vec3(lum), 0.4)).mul(luminance(d.c).mul(0.5).add(0.5)).mul(slow.mul(0.45).add(0.95)).mul(mix(1, 0.42, run)), r = q.r.mul(mix(0.95, 0.8, run));
   const ms = mossOn(W0, slow.mul(0.5).sub(0.02), lum.oneMinus().mul(0.6)); c = mix(c, ms.c, ms.k); r = mix(r, 0.95, ms.k);
   const l = lain(float(0.15), float(-0.3)), lie = smoothstep(0.8, 0.95, nw.y).mul(smoothstep(-0.02, 0.2, patch(17, 0.16, 4).add(0.17).sub(lum.sub(0.8).mul(0.3)))), W1 = normalize(nw.add(vec3(l.s.x, 0, l.s.y.negate())));
-  m.colorNode = mix(c, l.c.mul(0.8), lie); m.normalNode = normalize(toView(normalize(mix(W0, W1, lie)))); m.roughnessNode = clamp(mix(r, l.r, lie), 0.2, 1); return m;
+  m.colorNode = mix(c, l.c.mul(0.8), lie); m.normalNode = normalize(toView(normalize(mix(W0, W1, lie)))); m.roughnessNode = clamp(mix(r, l.r, lie), 0.5, 1); return m;
 })();
 /** Still black water. */
 export const water = (() => {
@@ -156,7 +156,7 @@ const crown = (() => {
 /** Whole bare trees as pictures, for those nobody comes near. They turn to the eye. */
 const card = (name: string, foot: number) => {
   const m = new MeshBasicNodeMaterial({ side: DoubleSide }), t = pic(name).c.sample(uv()), E = normalize(cameraPosition.sub(pw)), up = uv().y.mul(foot).fract();
-  m.colorNode = t.rgb.mul(around(normalize(E.add(vec3(0, 0.4, 0)))).mul(1.6).add(LIT.mul(max(dot(E, KEY), 0).mul(0.5).add(0.03)))).mul(up.mul(0.5).add(0.6)).mul(mx_noise_float(pw.xz.mul(0.09)).mul(0.5).add(1)); m.opacityNode = t.a; m.alphaTest = 0.48; return m;
+  m.colorNode = t.rgb.mul(around(normalize(E.add(vec3(0, 0.4, 0)))).mul(1.6).add(LIT.mul(max(dot(E, KEY), 0).mul(0.15).add(0.03)))).mul(up.mul(0.5).add(0.6)).mul(mx_noise_float(pw.xz.mul(0.09)).mul(0.5).add(1)); m.opacityNode = t.a; m.alphaTest = 0.48; return m;
 };
 /** Each picture on its sheet, a metre high (brambles: two wide), foot at the origin. */
 export const bares = () => ([['bare', 0, 0.5, 0.5, 0.5], ['bare', 0.5, 0.5, 0.5, 0.5], ['bare', 0, 0, 0.5, 0.5], ['bare', 0.5, 0, 0.5, 0.5], ...[0, 1, 2, 3].map(i => ['edge-b', i % 2 / 2, i < 2 ? 0.75 : 0.5, 0.5, 0.25] as const), ...[0, 1, 2, 3].map(i => ['edge-p', i / 4, 0, 0.25, 0.5] as const)] as const).map(([n, x, y, w, h], i) => { const g = new BufferGeometry(), e = w / h / 2; g.setAttribute('position', new BufferAttribute(new Float32Array([-e, 0, 0, e, 0, 0, e, 1, 0, -e, 1, 0]), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array([x + 0.002, y + 0.002, x + w - 0.002, y + 0.002, x + w - 0.002, y + h - 0.002, x + 0.002, y + h - 0.002]), 2)); g.setIndex([0, 1, 2, 0, 2, 3]); return [`${n}${i % 4}`, g] as const; });
