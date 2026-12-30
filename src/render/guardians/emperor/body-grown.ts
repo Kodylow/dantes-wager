@@ -139,7 +139,7 @@ export function wearLegs(flank: Flank, P: Piece) {
 export async function handCopy(name = 'hand-far'): Promise<Hand> { const h = new Hand(false, name); wearHand(h, await sculpture('hand'), null); return h; }
 
 /** What is baked and joined. The carved piece stays where a name is empty: when its .glb is there, name it here. `face-black` comes third among the faces; then `trunk`, `leg`, and the men `man-red`, `man-pale`, `man-black`. */
-const IN = { hand: 'hand', bare: 'hand-bare', faces: ['face-red', 'face-pale', 'face-black'], trunk: 'trunk', leg: 'legs', men: ['man-red', 'man-pale', 'man-black'] };
+const IN = { hand: 'hand', bare: 'hand-bare', faces: ['face-red', 'face-pale', 'face-black'], trunk: '', leg: 'legs', men: ['man-red', 'man-pale', 'man-black'] };
 /** All of him that is grown. Load it with the rest of him (`await grown()`), then put it on once: nothing is made in the fight. */
 export async function grown() { const one = (n: string) => n ? sculpture(n) : null, [hand, bare, trunk, leg, faces, men] = await Promise.all([sculpture(IN.hand), sculpture(IN.bare), one(IN.trunk), one(IN.leg), Promise.all(IN.faces.map(sculpture)), Promise.all(IN.men.map(sculpture))]); return { hand, bare, trunk, leg, faces, men }; }
 export function wear(body: { heads: Heads; hand: Hand; laid: { hand: Hand }; trunk: Mesh | null; flank: Flank }, G: Awaited<ReturnType<typeof grown>>) { wearHand(body.hand, G.hand, G.bare); wearHand(body.laid.hand, G.hand, null); wearFaces(body.heads, G.faces); if (G.men.length) wearMen(body.heads, G.men); if (body.trunk && G.trunk) wearTrunk(body.trunk, G.trunk); if (G.leg) wearLegs(body.flank, G.leg); }
