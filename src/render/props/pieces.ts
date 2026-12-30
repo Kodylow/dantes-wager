@@ -14,7 +14,7 @@ const SETS: Record<string, string[]> = { lust: ['float-a', 'float-b', 'menhir-a'
   gate: ['relief-a', 'relief-b', 'relief-c', 'frieze-a', 'frieze-b', 'atlas-a', 'atlas-b', 'shade-a', 'shade-b', 'mourner-a', 'mourner-b', 'lust/pieces/tooth-a', 'lust/pieces/tooth-b'],
   gluttony: ['kennel', 'heap-a', 'heap-b', 'bones', 'dead-a', 'dead-b', 'dead-c', 'dead-d', 'dead-e'],
   'arena-asterion': ['violence/pieces/cliff-a', 'violence/pieces/cliff-b', 'wood/boulder0', 'wood/boulder1', 'wood/boulder2'],
-  /* The ferryman's ship in mid-river is the one that lay at the Gate. */ 'arena-charon': ['gate/pieces/frieze-a', 'gate/pieces/frieze-b', 'gate/pieces/atlas-a', 'gate/pieces/atlas-b'] };
+  /* The ferryman's ship in mid-river is the one that lay at the Gate. */ 'arena-charon': ['gate/pieces/frieze-a', 'gate/pieces/frieze-b', 'gate/pieces/atlas-a', 'gate/pieces/atlas-b'], 'arena-geryon': ['violence/pieces/cliff-a', 'violence/pieces/cliff-b', 'wood/boulder0', 'wood/boulder1', 'wood/boulder2'] };
 let thinner = false; const thin = MeshoptSimplifier.ready.then(() => { thinner = true; });
 interface Piece { near: BufferGeometry; far: BufferGeometry; colour: Texture; relief: Texture }
 const got = new Map<string, Piece>(), asked = new Map<string, Promise<void>>();

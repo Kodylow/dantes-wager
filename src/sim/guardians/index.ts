@@ -12,6 +12,7 @@ import { Lucifer } from './lucifer.ts';
 import { Nimrod } from './nimrod.ts';
 import { Asterion } from './asterion.ts';
 import { Emperor } from './emperor.ts';
+import { GeryonFall } from './geryon-fall.ts';
 import { Minos } from './minos.ts';
 import { Charon } from './charon.ts';
 import { Worm } from './worm.ts';
@@ -27,6 +28,7 @@ export function make(s: GuardianSpec): Guardian {
     case 'nimrod': return new Nimrod(s);
     case 'asterion': return new Asterion(s);
     case 'emperor': return new Emperor(s);
+    case 'geryon-fall': return new GeryonFall(s);
     case 'minos': return new Minos(s);
     case 'charon': return new Charon(s);
     case 'worm': return new Worm(s);
