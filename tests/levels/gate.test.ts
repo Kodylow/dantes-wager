@@ -58,8 +58,8 @@ describe('gate', () => {
   });
   it('fights the hall over the pit in the hall, every wave of it, whoever walks in and however', () => {
     for (const who of [EXPERT, NOVICE]) {
-      const s = new Sim(gate, 1), b = new Bot(s, who, 1), met = new Set<string>(); while (!s.done && s.time < 400 && s.player.p.z > -200) { if (s.cutscene) s.endCutscene(); s.step(b.think()); const p = s.player.p; if (p.y > -47 && p.z < -127 && p.z > -163) for (const e of s.enemies) if (e.id[0] === 'm' && e.state === 'dead') met.add(e.id); }
-      expect([...met].sort()).toEqual(gate.enemies.filter(e => e.id[0] === 'm').map(e => e.id).sort());
+      const s = new Sim(gate, 1), b = new Bot(s, who, 1), met = new Set<string>(); while (!s.done && s.time < 400 && s.player.p.z > -200) { if (s.cutscene) s.endCutscene(); s.step(b.think()); const p = s.player.p; if (p.y > -47 && p.z < -127 && p.z > -163) for (const e of s.enemies) if (/^[ms]\d/.test(e.id) && e.state === 'dead') met.add(e.id); }
+      expect([...met].sort()).toEqual(gate.enemies.filter(e => /^[ms]\d/.test(e.id)).map(e => e.id).sort());
     }
   });
   it('has a secret that can be climbed to', () => { const e = SECRET[SECRET.length - 1]; expect(play(new Sim(stretch([-10, -44, -140], Math.PI / 2, SECRET, e)), EXPERT, 1, 60).ok).toBe(true); });
