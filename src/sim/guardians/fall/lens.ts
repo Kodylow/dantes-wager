@@ -35,7 +35,7 @@ function ask(g: GeryonFall, d: V3): Mark | null {
   if (R?.id === 'end') {
     const c = RIDES.end[R.step].cue, e = v(-f.z, 0, f.x), T = R.t; const at = (s: number, h: number, a: number): V3 => add(add(add(d, e, s), v(0, 1, 0), h), f, a);
     if (c === 'turn') return mark(d, at(-2.7, 1.5, -3.3), at(0, 1.2, 0), 62, 0.6); if (c === 'throat') return mark(d, at(-3.8, 2, -4.6), at(lerp(0, 4, S(T / 1.2)), 1.4, 0), 66, 0.5);
-    if (c === 'three') return mark(d, at(lerp(1, 5, S(T / 2)), 3, -9), at(5.5, 1, 0), 66, 0.8, { turn: 0.6 }); if (c === 'groan') return mark(d, at(-1.6, -0.6, -6), at(3, 4.2, 2), 74, 1.0); if (c === 'fold') return mark(d, at(-5, 5, -8.5), at(1.5, -1, 0), 64, 1.1);
+    if (c === 'three') return mark(d, at(lerp(1, 5, S(T / 2)), 2.6, -7.6), at(5.5, 1, 0), 66, 0.8, { turn: 0.6 }); if (c === 'groan') return mark(d, at(-1, -0.4, -6.2), at(3, 4.2, 2), 74, 1.0); if (c === 'fold') return mark(d, at(-5, 5, -8.5), at(1.5, -1, 0), 64, 1.1);
     if (c === 'bear' || c === 'set') { const w = g.a.way(F.seat), r = cross(v(0, 1, 0), w), k = c === 'set' ? 1 : S((T - 1) / 5), q = (s: number, h: number, b: number) => add(add(add(d, r, s), v(0, 1, 0), h), w, b); if (c === 'set' && T > 1.4) return mark(d, v(d.x + 5.5, d.y + 1.7, d.z + 7.5), v(2, d.y + 1.6, 0), 60, 0.8); return mark(d, q(lerp(-6, -8, k), lerp(4.6, 3.2, k), lerp(5.4, -3, k)), q(0, 0.2, -2), 58, 1.0); }
     return mark(d, v(d.x + 3.6, d.y + 1.3, d.z + 6.2), c === 'away' ? v(-2, lerp(2, 8.2, S((T - 0.5) / 0.8)), -6) : v(d.x - 1.6, d.y + 1.9, d.z - 3), c === 'away' ? 66 : 60, c === 'away' ? 0.5 : 1.4);
   }
