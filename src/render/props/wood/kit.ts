@@ -1,5 +1,7 @@
 import { BufferAttribute, BufferGeometry, CubeRenderTarget, DataTexture, DoubleSide, DynamicDrawUsage, Euler, Group, HalfFloatType, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshLambertNodeMaterial, MeshStandardNodeMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector2, Vector3, type Material, type Texture } from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+// @ts-expect-error three ships no types for this one
+import { MeshoptSimplifier } from 'three/addons/libs/meshopt_simplifier.module.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as TSL from 'three/tsl';
 import { readScan } from '../../skins/scans.ts';
@@ -55,11 +57,11 @@ export function loadKit(): Promise<Kit> {
 /** What of a shape reaches over a height. */
 function above(g: BufferGeometry, y: number) { const p = g.getAttribute('position'), i = g.index!, keep: number[] = []; for (let k = 0; k < i.count; k += 3) { const a = i.getX(k), b = i.getX(k + 1), c = i.getX(k + 2); if (Math.max(p.getY(a), p.getY(b), p.getY(c)) > y) keep.push(a, b, c); } const o = g.clone(); o.setIndex(keep); return o; }
 /** Packed numbers back to floats, with the mesh's own place in them, so that shapes can be drawn by the hundred. */
-function plain(m: Mesh) {
+export function plain(m: Mesh) {
   const g = new BufferGeometry(), q = m.geometry; for (const [n, size] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]] as const) { const a = q.getAttribute(n); if (!a) continue; const f = new Float32Array(a.count * size); for (let i = 0; i < a.count; i++) { f[i * size] = a.getX(i); f[i * size + 1] = a.getY(i); if (size > 2) f[i * size + 2] = a.getZ(i); } g.setAttribute(n, new BufferAttribute(f, size)); }
   // Where a thin fold leaves no direction, up will do: a normal of no length is a white glare on the card.
   const n = g.getAttribute('normal'); if (n) for (let i = 0; i < n.count; i++) if (Math.hypot(n.getX(i), n.getY(i), n.getZ(i)) < 0.2 || !Number.isFinite(n.getX(i))) n.setXYZ(i, 0, 1, 0);
-  g.setIndex(q.index); g.applyMatrix4(m.matrixWorld); g.computeBoundingSphere(); return g;
+  g.setIndex(q.index); g.applyMatrix4(m.matrixWorld); g.computeBoundingSphere(); g.name = q.name || m.name; return g;
 }
 
 // ---- matter ----
@@ -73,7 +75,7 @@ const around = (W: N) => pmremTexture(mirror.texture, W, float(1)).rgb.mul(2.4);
 /** Slow patches over many metres. */
 const patch = (at: number, scale: number, oct = 3) => mx_fractal_noise_float(vec3(pw.xz.mul(scale).add(at), at * 0.37), oct);
 /** Moss over whatever lies open to the sky: colour, relief and roughness, and how much of it there is. */
-const mossOn = (nw: N, amount: N, grain: N) => { const m = pic('moss'), p = pw.xz.div(0.9), c = m.c.sample(p), n = m.n.sample(p), k = smoothstep(0.6, 0.92, nw.y.mul(0.55).add(amount).add(grain.mul(0.35)).add(c.a.mul(0.25))); return { c: c.rgb.mul(MOSS), n: slopes(n, 1.2), k }; };
+export const mossOn = (nw: N, amount: N, grain: N) => { const m = pic('moss'), p = pw.xz.div(0.9), c = m.c.sample(p), n = m.n.sample(p), k = smoothstep(0.6, 0.92, nw.y.mul(0.55).add(amount).add(grain.mul(0.35)).add(c.a.mul(0.25))); return { c: c.rgb.mul(MOSS), n: slopes(n, 1.2), k }; };
 /** Bark: the shared scan, its grain following each limb, darker where rain runs and green where it lies. `kit`: vertex colour is baked shadow; otherwise it is a tone. */
 function barked(kit: boolean) {
   const m = new MeshStandardNodeMaterial({ side: kit ? 0 : DoubleSide }), b = pic('bark'), q = uv(), q2 = q.mul(vec2(1, 0.61)).add(vec2(0.37, 0.13)), part = smoothstep(-0.12, 0.12, mx_noise_float(pw.mul(0.8))), c = mix(b.c.sample(q).rgb, b.c.sample(q2).rgb, part).mul(4), n = mix(b.n.sample(q), b.n.sample(q2), part), f = b.n.sample(q.mul(3.7)), tone = kit ? vc.r.mul(vc.r) : clamp(luminance(vc).mul(17), 0.12, 1.5);
@@ -85,7 +87,7 @@ function barked(kit: boolean) {
 }
 export const bark = barked(false), barkKit = barked(true);
 /** Loose earth, leaves and bark throw no hard shine back at a low sun, however wet: the hollows between them swallow it. `k`: how much of the usual shine is left. */
-function dull(m: MeshStandardNodeMaterial, k: N, all: N = float(1)) { const was = m.setupSpecular.bind(m); m.setupSpecular = () => { was(); T.specularF90.assign(float(k).mul(all)); T.specularColor.mulAssign(float(k).mul(0.6).add(0.4).mul(all)); T.specularColorBlended.mulAssign(float(k).mul(0.6).add(0.4).mul(all)); }; }
+export function dull(m: MeshStandardNodeMaterial, k: N, all: N = float(1)) { const was = m.setupSpecular.bind(m); m.setupSpecular = () => { was(); T.specularF90.assign(float(k).mul(all)); T.specularColor.mulAssign(float(k).mul(0.6).add(0.4).mul(all)); T.specularColorBlended.mulAssign(float(k).mul(0.6).add(0.4).mul(all)); }; }
 /** The floor of the wood. Vertex colour carries shadow (r), wet (g) and moss (b). */
 const lain = (wetIn: N, greenIn: N) => {
   // Each picture is read only where some of it shows: most of the floor is one thing or the other. `mat3` carries the three answers out together: colour; slope and roughness; height.
@@ -165,13 +167,19 @@ const ghost = (() => { const m = new MeshBasicNodeMaterial(); m.colorWrite = m.d
 const fallen = (c: N) => { const k = vc.g, old = smoothstep(0.35, 0.95, k); return mix(c, vec3(luminance(c)), old.mul(0.35)).mul(mix(1, 0.5, old)).mul(fract(k.mul(7.3)).mul(0.5).add(0.72)); };
 /** Sculpted on a rented card and baked down by tools/places/figure.py: each has a shape file and a picture of its own. */
 const figure = (n: string, k: number, moss?: number): [RegExp, Material, string] => [new RegExp(`^${n}-`), scanned(n, [k, k * 0.9, k * 0.8], { moss, figure: true }), n];
-const MATTER: [RegExp, Material, string?][] = [figure('oakfoot', 1), figure('twisted', 1), figure('oakstump', 1), figure('snag', 1), figure('oaklog', 1), figure('boulder0', 1), figure('boulder1', 1), figure('boulder2', 1), [/^fall/, scanned('fall', [0.36, 0.25, 0.155], { leaf: true, own: fallen, glow: 0.12 })], [/^grass/, scanned('grass', [0.36, 0.36, 0.22], { leaf: true })], [/^sprout/, scanned('sprout', [0.36, 0.42, 0.28], { leaf: true })], [/^bare/, card('bare', 2)], [/^edge-b/, card('edge', 4)], [/^edge-p/, card('edge', 2)], [/^tree/, barkKit], [/^thorn/, bark], [/^fern/, scanned('fern', [0.34, 0.4, 0.26], { leaf: true })], [/^weed/, scanned('weed', [0.42, 0.4, 0.3], { leaf: true })], [/^rock/, scanned('rock', [0.42, 0.42, 0.42], { moss: 0.12 })], [/^trunk/, scanned('trunk', [0.4, 0.38, 0.35], { moss: 0.02 })], [/^branch/, scanned('branch', [0.42, 0.4, 0.38])]];
+const MATTER: [RegExp, Material, string?][] = [figure('oakfoot', 1), figure('twisted', 1), figure('oakstump', 1), figure('snag', 1), figure('oaklog', 1), figure('boulder0', 1), figure('boulder1', 1), figure('boulder2', 1), [/^fall/, scanned('fall', [0.36, 0.25, 0.155], { leaf: true, own: fallen, glow: 0.12 })], [/^grass/, scanned('grass', [0.36, 0.36, 0.22], { leaf: true })], [/^sprout/, scanned('sprout', [0.36, 0.42, 0.28], { leaf: true })], [/^bare/, card('bare', 2)], [/^edge-b/, card('edge', 4)], [/^edge-p/, card('edge', 2)], [/^tree/, barkKit], [/^thorn/, bark], [/^fern/, scanned('fern', [0.34, 0.4, 0.26], { leaf: true })], [/^weed/, scanned('weed', [0.42, 0.4, 0.3], { leaf: true })], [/^rock/, scanned('rock', [0.27, 0.26, 0.245], { moss: 0.12 })], [/^trunk/, scanned('trunk', [0.4, 0.38, 0.35], { moss: 0.02 })], [/^branch/, scanned('branch', [0.42, 0.4, 0.38])]];
 
+export const cutter = MeshoptSimplifier as { ready: Promise<void>; simplify(index: Uint32Array, at: Float32Array, stride: number, count: number, error: number, flags?: string[]): [Uint32Array, number] };
+/** The same shape in a share `k` of its faces, for when it is far off. */
+export function coarse(g: BufferGeometry, k: number) {
+  const p = g.attributes.position, at = new Float32Array(p.count * 3), v = new Vector3(), was = Uint32Array.from(g.index!.array); for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).toArray(at, i * 3);
+  const o = g.clone(); o.setIndex([...cutter.simplify(was, at, 3, Math.round(was.length * k / 3) * 3, 1, ['Prune'])[0]]); return o;
+}
 // ---- planting ----
 /** One plant: where it stands, how large, which way. */
 export interface Plant { /** Stands bare. */ bare?: boolean; x: number; y: number; z: number; s: number; yaw: number; tilt?: number; roll?: number; /** Drawn out taller than it is, so many times. */ tall?: number }
 /** How far each thing is drawn, in metres, and whether it throws a shadow. */
-interface Sort { near: string; far?: string; swap?: number; dim?: string; fade?: number; reach: number; shade?: 'self' | 'far'; /** So small and so many that what lies behind the eye is never drawn. */ low?: boolean; /** A picture: turned to the eye. */ face?: boolean }
+interface Sort { near: string; far?: string; swap?: number; dim?: string; fade?: number; reach: number; shade?: 'self' | 'far'; /** So small and so many that what lies behind the eye is never drawn. */ low?: boolean; /** The lesser it is, the sooner it is drawn simply, and not at all. `swap` and `reach` are for one a metre across. */ bySize?: boolean; /** A picture: turned to the eye. */ face?: boolean }
 const dir = new Vector3(), flat = new Vector2();
 /** Many of one thing. Only those in front of the eye and near enough are drawn, the near ones in full. */
 class Bed {
@@ -187,20 +195,22 @@ class Bed {
   share(x: number, z: number, look: Vector2, cos: number, far: number, near: number) {
     const { sort } = this, /* What shuts the view, the far wood, stays however much is fought before it: it costs next to nothing, and to see it go is worse. */ reach = sort.reach * (sort.face || sort.dim ? 1 : near), swap = (sort.swap ?? 999) * near, fade = (sort.fade ?? 999) * near, most = Math.min(reach, far); let a = 0, b = 0, c = 0, d = 0, e = 0, f = 0;
     for (let i = 0; i < this.list.length; i++) {
-      const p = this.list[i], dx = p.x - x, dz = p.z - z, l = Math.hypot(dx, dz); if (l > most) continue; const seen = l < (sort.low ? 2.5 : 14) || dx * look.x + dz * look.y > l * cos - (sort.low ? 1.5 : 9);
-      if (this.dark && l < 34 * near) { this.dark.setMatrixAt(c++, this.at[i]); if (this.roof && !p.bare) this.roof.setMatrixAt(f++, this.at[i]); } if (this.tops && !p.bare && (seen || l < 30)) this.tops.setMatrixAt(d++, this.at[i]); if (!seen) continue; if (sort.face) this.at[i].makeRotationY(Math.atan2(-dx, -dz)).scale(dir.set(i % 2 ? p.s : -p.s, p.s, p.s)).setPosition(p.x, p.y, p.z); if (l < swap || !this.far) this.near.setMatrixAt(a++, this.at[i]); else if (l < fade || !this.dim) this.far.setMatrixAt(b++, this.at[i]); else this.dim.setMatrixAt(e++, this.at[i]);
+      const p = this.list[i], dx = p.x - x, dz = p.z - z, l = Math.hypot(dx, dz); if (l > most || sort.bySize && l > 7 + 60 * p.s) continue; const seen = l < (sort.low ? 2.5 : 14) || dx * look.x + dz * look.y > l * cos - (sort.low ? 1.5 : 9);
+      if (this.dark && l < 34 * near) { this.dark.setMatrixAt(c++, this.at[i]); if (this.roof && !p.bare) this.roof.setMatrixAt(f++, this.at[i]); } if (this.tops && !p.bare && (seen || l < 30)) this.tops.setMatrixAt(d++, this.at[i]); if (!seen) continue; if (sort.face) this.at[i].makeRotationY(Math.atan2(-dx, -dz)).scale(dir.set(i % 2 ? p.s : -p.s, p.s, p.s)).setPosition(p.x, p.y, p.z); if (l < (sort.bySize ? Math.min(swap, 1.6 + swap * p.s) : swap) || !this.far) this.near.setMatrixAt(a++, this.at[i]); else if (l < fade || !this.dim) this.far.setMatrixAt(b++, this.at[i]); else this.dim.setMatrixAt(e++, this.at[i]);
     }
     for (const [o, n] of [[this.near, a], [this.far, b], [this.dim, e], [this.dark, c], [this.roof, f], [this.tops, d]] as const) if (o) { o.count = n; o.visible = n > 0; o.instanceMatrix.needsUpdate = true; }
   }
 }
 /** Everything the wood repeats. Filled once the kit is here; until then it is empty. */
+interface Shares { share(x: number, z: number, look: Vector2, cos: number, far: number, near: number): void }
 export class Beds {
+  /** Whatever else shares itself out as the beds do. */ also: Shares[] = [];
   root = new Group(); private beds: Bed[] = []; private last = [1e9, 0, 0, 0];
   plant(list: Plant[], sort: Sort, shapes: Map<string, BufferGeometry>, leaves?: BufferGeometry, gaps?: BufferGeometry) { if (list.length) this.beds.push(new Bed(this.root, list, sort, shapes, leaves, gaps)); }
   /** `near` under 1 draws things in as from further off: for places where much else has to be drawn. */
   update(x: number, z: number, lx: number, lz: number, far: number, near = 1) {
     const L = this.last; flat.set(lx, lz); if (flat.lengthSq() < 0.01) flat.set(0, -1); flat.normalize(); if (Math.hypot(x - L[0], z - L[1]) < 1.5 && flat.x * L[2] + flat.y * L[3] > 0.995) return; this.last = [x, z, flat.x, flat.y];
-    for (const b of this.beds) b.share(x, z, flat, 0.35, far, near);
+    for (const b of [...this.beds, ...this.also]) b.share(x, z, flat, 0.35, far, near);
   }
   get empty() { return !this.beds.length; }
 }
