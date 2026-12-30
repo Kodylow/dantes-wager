@@ -410,7 +410,10 @@ export class Rail {
   private seen: CameraHint = {};
   /** While a peril of the flight waits for his answer the lens stands in front of him, low, and looks back: there he is, and there she is over him. */
   private perilous(sim: Sim): CameraHint | null {
-    const n = sim.perils.now; if (!n || this.opts.reducedMotion || sim.perils.left > 0.78 || sim.perils.left < -0.24) return null; const P = sim.player.p, fx = -Math.sin(n.yaw), fz = -Math.cos(n.yaw), side = n.peril.side, tree = n.peril.kind === 'trunk', on = tree ? 9 : 5.6, off = tree ? 1.8 : 2.2;
+    const n = sim.perils.now; if (!n || this.opts.reducedMotion || sim.perils.left > 0.78 || sim.perils.left < (n.peril.kind === 'brink' ? -1 : -0.24)) return null; const P = sim.player.p, fx = -Math.sin(n.yaw), fz = -Math.cos(n.yaw), side = n.peril.side, tree = n.peril.kind === 'trunk', on = tree ? 9 : 5.6, off = tree ? 1.8 : 2.2;
+    // At the brink: from out over the drop, level with the lip. He comes off it into the picture, and behind him so does she.
+    if (n.peril.kind === 'brink') { const A = this.lip; if (A.of !== n) { const L = sim.perils.lip(n); A.of = n; A.x = L.x + fx * 5.6 + fz * side * 2.3; A.y = L.y + 0.6; A.z = L.z + fz * 5.6 - fx * side * 2.3; A.lx = L.x - fx; A.lz = L.z - fz; }
+      return { shot: { eye: { x: A.x, y: A.y, z: A.z }, at: { x: P.x * 0.45 + A.lx * 0.55, y: P.y * 0.12 + n.from.y * 0.88 + 1.9, z: P.z * 0.45 + A.lz * 0.55 }, fov: 62, cut: 999, glance: true } }; }
     const x = P.x + fx * on + fz * side * off, z = P.z + fz * on - fx * side * off, g = sim.world.ground(x, z, P.y + 1.5, 0.2), y = Math.min(P.y + 1.8, Math.max(P.y - 2.6, g ? g.y : P.y) + (tree ? 1.7 : 0.4));
     return { shot: { eye: { x, y, z }, at: { x: P.x - fx * 1.5, y: P.y + (tree ? 1.9 : 2.5), z: P.z - fz * 1.5 }, fov: tree ? 46 : 62, cut: n.peril.id.length + n.peril.side * 100, glance: true } };
   }
@@ -421,6 +424,7 @@ export class Rail {
     for (let i = 0; i < 4; i++, out *= 0.85, off *= 0.8, up *= 0.6) { eye = { x: P.p.x + c.nx * out + tx * off, y: P.p.y + up, z: P.p.z + c.nz * out + tz * off }; if (this.probe.gap(eye.x, eye.y, eye.z) > 0.5) break; if (i === 3) return null; }
     return { shot: { eye, at: { x: P.p.x - tx * 1.4, y: P.p.y - 1.2, z: P.p.z - tz * 1.4 }, fov: 58, cut: 7000 + v.id.charCodeAt(v.id.length - 1), glance: true } };
   }
+  private lip = { of: null as object | null, x: 0, y: 0, z: 0, lx: 0, lz: 0 };
   private view(sim: Sim) { const q = this.perilous(sim); if (q) return q; const v = sim.level.views?.find(q => inZone(sim.player.p, q.zone) && (!q.after || sim.fired.has(q.after) || sim.seenScenes.has(q.after))); if (!v) return null; const down = this.sheer(sim, v); if (down) return down; this.seen.look = v.at; this.seen.dist = v.dist; this.seen.fov = v.fov; return this.seen; }
   /** Seconds it stays with him yet after a fight, while he stands where he won it. */ private fought = 0;
   private steer(sim: Sim, dt: number, sp: number, pair: Enemy | null, soar: Enemy | null, mark: Enemy | null, fight: number | null, hint: CameraHint | null, p: V3, due = 0) {
@@ -466,7 +470,7 @@ export class Rail {
     let brink: Leap | null = null;
     if (P.state === 'dive' && P.dive) { if (this.idle > 0.2) { yaw = angDiff(P.yaw, this.yaw); wy = 1; pitch = C.pitch - this.pitch; wp = 1; } }
     else if (fight === null && P.state === 'ground' && Math.hypot(P.vel.x, P.vel.z) < 2 && (brink = offered(sim))) { // Where a leap of faith can be made he is shown what will catch him: the lens leans over with him.
-      if (this.idle > 0.3) { const o = outward(brink), far = Math.hypot(brink.to.x - p.x, brink.to.z - p.z) + this.len.x; yaw = angDiff(yawOf(o.x - p.x, o.z - p.z), this.yaw); wy = Math.abs(yaw) < 1.3 ? 0.7 : 0; pitch = clamp(Math.atan2(brink.to.y - p.y - C.head, far) + 0.18, -0.95, C.pitch) - this.pitch; wp = 1; }
+      if (this.idle > 0.3) { const o = outward(brink), far = Math.hypot(brink.to.x - p.x, brink.to.z - p.z) + this.len.x; yaw = angDiff(yawOf(o.x - p.x, o.z - p.z), this.yaw); wy = Math.abs(yaw) < 1.3 ? 0.7 : 0; pitch = clamp(Math.atan2(brink.to.y - p.y - C.head, far) + 0.06, -1.1, C.pitch) - this.pitch; wp = 1; }
     } else if (P.state === 'climb' && P.climb) { if (this.idle > 0.9) { yaw = angDiff(yawOf(-P.climb.nx, -P.climb.nz), this.yaw); wy = 0.8; pitch = -0.1 - this.pitch; wp = 0.8; } }
     else if (fight !== null) { if (this.opts.autoAlign) { const e = this.choose(sim, p, dt); const thick = this.mass.x, over = sim.enemies.some(q => q.wing?.up && q.state !== 'dead' && Math.hypot(q.p.x - p.x, q.p.z - p.z) < 15); yaw = e ? this.slant(sim, e, p, fight) : fight;
       // Those who have gone up to mend: a glance after them when they go, and all the way while he rises.

@@ -1,0 +1,7 @@
+{
+ "sources": [
+  { "title": "Dante the hawk, his living face", "author": "Inferno", "url": "tools/assets/face.py", "licence": "ours" },
+  { "title": "GNM Head v4 (the mesh of his head and the shapes that move it, reshaped)", "author": "Google", "url": "https://github.com/google/GNM", "licence": "Apache-2.0" }
+ ],
+ "changes": "The head is the GNM mesh drawn onto our figure and painted from our own pictures. 34 controls are put together from its 68; shut lids, scalp and the shadow of the beard are painted, and lashes, brows and beard grown, by our own code."
+}
