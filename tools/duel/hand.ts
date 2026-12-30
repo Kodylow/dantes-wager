@@ -7,15 +7,15 @@ import type { Enemy, Sim } from '../../src/sim/sim.ts';
 /** Where they wait, ahead of the way he comes in and to its right, in metres. */
 const PLACES: [string, number, number][] = [['first', 9, 0.4], ['left', 11, -3.6], ['right', 12, 3.4], ['last', 15.5, 0.6], ['behind', 5, -7.5]];
 export function staged(L: Level): Level {
-  const S = L.spawn, f = { x: -Math.sin(L.yaw), z: -Math.cos(L.yaw) };
-  return { ...L, enemies: PLACES.map(([id, d, r]) => ({ id, kind: 'umbra' as const, group: id === 'last' ? 'last' : 'duel', yaw: L.yaw + Math.PI, p: { x: S.x + f.x * d - f.z * r, y: S.y, z: S.z + f.z * d + f.x * r } })), triggers: [], strikes: [], intro: undefined, opening: undefined, cutscene: undefined } as unknown as Level;
+  /* Nearer the middle of the clearing than where he woke: the lens would have the tree of that morning's branch before it. */ const S = { ...L.spawn, z: L.spawn.z - 9 }, f = { x: -Math.sin(L.yaw), z: -Math.cos(L.yaw) };
+  return { ...L, spawn: S, enemies: PLACES.map(([id, d, r]) => ({ id, kind: 'umbra' as const, group: id === 'last' ? 'last' : 'duel', yaw: L.yaw + Math.PI, p: { x: S.x + f.x * d - f.z * r, y: S.y, z: S.z + f.z * d + f.x * r } })), triggers: [], strikes: [], intro: undefined, opening: undefined, cutscene: undefined } as unknown as Level;
 }
 const alive = (e?: Enemy) => !!e && e.state !== 'dead';
 export class Hand {
   beat = 'walk'; private since = 0; private quiet = 0; private left = 5; private rest = 0;
   private s: Sim;
   constructor(s: Sim) { this.s = s;
-    while (s.cutscene) s.endCutscene(); s.seenScenes.add('waking'); /* the branch that woke him is broken, and out of the way of the lens */
+    while (s.cutscene) s.endCutscene();
     const hp: Record<string, number> = { first: 40, left: 30, right: 42, behind: 90, last: 90 }; for (const e of s.enemies) { e.common = false; e.hp = Math.min(e.hp, hp[e.id] ?? 40); e.state = e.id === 'behind' ? 'dormant' : 'idle'; }
   }
   private of(id: string) { return this.s.enemies.find(e => e.id === id); }
