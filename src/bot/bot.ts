@@ -54,7 +54,7 @@ export class Bot {
   private holds: { id: string; p: V3; by: number } | null = null; private tried = '';
   private advance() { this.i++; this.best = Infinity; this.stuck = this.waited = 0; }
   private steer(inp: Input) {
-    if (this.sim.breeds.talons.load) return this.hung(inp); if (this.wing(inp)) return;
+    if (this.sim.breeds.talons.load) return this.hung(inp); if (this.wing(inp)) return; if (this.lid(inp)) return;
     if (this.sim.player.state === 'air') { const n = this.sim.enemies.find(e => e.wing?.up && e.wing.mode === 'nest' && LIVE(e)); if (n && this.sim.player.p.y > n.p.y - 4) return this.rise(inp, n.p); }
     const s = this.sim, P = s.player; let wp = s.level.route[this.i]; const hunted = s.chases.some(c => c.on);
     if (s.events.some(e => e.t === 'kill')) { this.best = Infinity; this.stuck = 0; } // a fight moves him off his way
@@ -218,6 +218,13 @@ export class Bot {
     const hx = h > 0.05 ? now.t.x / h : -Math.sin(P.yaw), hz = h > 0.05 ? now.t.z / h : -Math.cos(P.yaw); inp.mx = now.r.x * gx + hx * gy; inp.mz = now.r.z * gx + hz * gy; return true;
   }
   /** In a Harpy's claws. Whoever has the wit cuts at her, and lets her come down where she took him; whoever has not is let fall where she nests. */
+  /** One of the Entombed has fallen: to his tomb and shut it, unless somebody is about to strike or it is not on this floor. */
+  private lid(inp: Input): boolean {
+    const s = this.sim, P = s.player; if (!s.level.tombs || P.state === 'dead') return false;
+    const g = s.breeds.tombs.all.filter(g => g.who && !g.closing && (g.mode === 'ash' || g.mode === 'stir' || g.mode === 'climb') && Math.abs(g.tomb.c.y - P.p.y) < 2.5).sort((a, b) => hdist(a.tomb.c, P.p) - hdist(b.tomb.c, P.p))[0];
+    if (!g || s.fight.live().some(e => (e.act || e.state === 'chase' || e.state === 'circle') && e.state !== 'vault' && hdist(e.p, P.p) < 3.5 && Math.abs(e.p.y - P.p.y) < 2)) return false;
+    const dx = g.tomb.c.x - P.p.x, dz = g.tomb.c.z - P.p.z, d = Math.hypot(dx, dz) || 1; inp.mx = dx / d; inp.mz = dz / d; inp.sprint = d > 5; if (s.breeds.tombs.near() && P.state === 'ground') { inp.sprint = false; inp.interact = this.n % 14 < 2; } this.stuck = 0; return true;
+  }
   private hung(inp: Input) { const L = this.sim.breeds.talons.load!; this.stuck = 0; if (!L.broken && L.t > 0.5 && this.will(`hung${L.id}${Math.round(this.sim.time - L.t)}`)) inp.attack = this.n % 8 < 2; }
   private sway(inp: Input) { inp.mx = this.n % 90 < 45 ? 1 : -1; this.waited += DT; if (this.waited < 300) this.stuck = 0; }
   /** Parry an arrow about to land, whatever else is going on. */

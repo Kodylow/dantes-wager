@@ -65,6 +65,9 @@ export class Fx {
       case 'burn': this.sparks(p.x, p.y + 0.5, p.z, 8, 3, this.fire, 0.5); this.burst(p, 0.5, 3, INK, 0.8, 0.5, 0.8); break;
       case 'knock': this.puffs(p, 12, 4, 0.7, 0.45); this.chips(p, 8, 4); break;
       case 'crumble': this.crumble(e.id, p, e.gone); break;
+      // Dust that had her shape: it goes up as a column and hangs a moment.
+      case 'mad': if (e.as === 'burst' || e.as === 'change' || e.as === 'stand') { this.pillar(p, e.as === 'stand' ? 10 : 26, e.as === 'burst' ? 1.6 : 0.7); if (e.as !== 'stand') this.motes(p, 12, GRACE, 0.9); } else if (e.as === 'through') this.pillar(p, 8, 2.2); break;
+      case 'tomb': this.grave(e.as, p); break;
     }
   }
 
@@ -133,6 +136,19 @@ export class Fx {
       this.bits.emit();
     }
     this.smoulder[i] = owe;
+  }
+  /** Pale dust the height of a woman. */
+  private pillar(p: V3, n: number, speed: number) {
+    const q = this.bits.p, R = this.bits.rand;
+    for (let i = 0; i < n; i++) { this.reset(); const t = R() * 6.283, w = 0.1 + R() * 0.2, v = speed * (0.3 + R() * 0.8); q.x = p.x + Math.cos(t) * w; q.y = p.y + 0.1 + i / n * 1.7; q.z = p.z + Math.sin(t) * w; q.vx = Math.cos(t) * v; q.vz = Math.sin(t) * v; q.vy = 0.15 + R() * 0.5; q.drag = 2.4; q.life = 0.8 + R(); q.size = 0.42; q.grow = 1.1; q.floor = p.y; this.tint(this.dust, 0.13); this.bits.emit(); }
+  }
+  /** What the fire of an open tomb does as its man goes into it and comes out of it. */
+  private grave(as: string, p: V3) {
+    if (as === 'ash') { this.motes(p, 40, this.fire, 1.8); this.kindle(p, 12); } else if (as === 'stir') { this.sparks(p.x, p.y + 1.2, p.z, 30, 5, this.fire, 1); this.burst(p, 1.4, 8, INK, 1.4, 0.8, 1.5); }
+    else if (as === 'climb' || as === 'beaten') { this.kindle({ ...p, y: p.y + 0.9 }, 26); this.sparks(p.x, p.y + 1.3, p.z, 44, 7, this.fire, 1.1); }
+    else if (as === 'shut' || as === 'crush') { this.puffs({ ...p, y: p.y + 0.9 }, 26, 6, 1.1, 0.5); this.chips({ ...p, y: p.y + 1 }, 20, 5); this.sparks(p.x, p.y + 1.1, p.z, 60, 8, this.fire, 0.8); }
+    else if (as === 'blast') { this.kindle({ ...p, y: p.y + 0.8 }, 40); this.sparks(p.x, p.y + 1.2, p.z, 80, 12, this.fire, 1.2); this.flare(p.x, p.y + 1.4, p.z, KIND.flare, 4, 0.25, this.fire, 1.6); }
+    else if (as === 'push' || as === 'shove') this.puffs({ ...p, y: p.y + 1 }, 10, 2.2, 0.6, 0.4); else if (as === 'foreseen') this.pillar(p, 6, 1.4);
   }
   /** A false ledge sheds grit when it takes weight, then goes all at once. */
   private crumble(id: string, p: V3, gone: boolean) {
