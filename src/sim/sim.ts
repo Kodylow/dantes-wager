@@ -11,6 +11,7 @@ export type { MoverState } from './movers.ts';
 import { angDiff, clamp, DT, fwd, hdist, exposed, inZone, lerp, rng, turn, v, yawOf } from './math.ts';
 import { T } from './tuning.ts';
 import { WEAPONS } from './arsenal/weapons.ts';
+import { circle } from '../levels/order.ts';
 import { pack, unpack, type Bears, type Kept } from './keep.ts';
 import { Fight, sideOf, type FoeAct, type HeroAct, type Pain } from './combat/fight.ts';
 import { Ice } from './ice.ts';
@@ -204,7 +205,7 @@ export class Sim {
     this.snap = snap; this.cp = { p: { ...snap.p }, yaw: snap.yaw }; this.viewed = new Set(rest.viewed); if (rest.weapon in WEAPONS) this.player.weapon = rest.weapon; this.arsenal.grace.have = rest.grace; this.horde.dead = rest.slain;
     // Whoever had fallen lies out of sight: nobody saw it happen today.
     const dead = new Set(rest.dead); for (const e of this.enemies) if (dead.has(e.id)) { e.state = 'dead'; e.hp = 0; e.t = 99; e.p = { ...e.p, y: this.level.killY - 60 }; }
-    this.respawn(); this.guardians.restore(rest.guardians); this.events = []; this.mercy = 2;
+    this.breeds.tombs.reset(); /* whoever is gone for good lies under his lid, or his group would count as living */ this.respawn(); this.guardians.restore(rest.guardians); this.events = []; this.mercy = 2;
     // The level may have been rebuilt since. If there is nothing under his feet, or something about his ears, the save is worth nothing.
     const under = this.world.ground(snap.p.x, snap.p.z, snap.p.y + 0.5); return !!under && under.y > snap.p.y - 3 && !this.world.blocked(snap.p.x, snap.p.y + T.step + 0.1, snap.p.z, 0.2, 1);
   }
@@ -233,7 +234,7 @@ export class Sim {
     const { ire, wrath } = this.player;
     return wrath > 0 ? 'wrath' : ire < T.ire.sullen ? 'sullen' : ire >= T.ire.low ? 'righteous' : 'calm';
   }
-  get inCombat() { return this.enemies.some(e => e.state !== 'idle' && e.state !== 'dormant' && e.state !== 'dead'); }
+  get inCombat() { return this.breeds.tombs.restless || this.enemies.some(e => e.state !== 'idle' && e.state !== 'dormant' && e.state !== 'dead'); }
   /** At a brink, with a following wind about to rise: a jump pressed a moment early waits for it. */
   private gathering(dx: number, dz: number) {
     const P = this.player; if (!dx && !dz || this.world.ground(P.p.x + dx * 1.7, P.p.z + dz * 1.7, P.p.y + T.step, 0.05)) return false;
@@ -737,17 +738,17 @@ export class Sim {
   }
   /** Archers keep their distance and shoot when they have a clear line. */
   aim(e: Enemy, d: number, to: number, walk: (yaw: number, sp: number) => unknown) {
-    const P = this.player, K = T.enemy.archer, dy = Math.abs(e.p.y - P.p.y);
+    const P = this.player, K = T.enemy.archer, dy = Math.abs(e.p.y - P.p.y); if (this.breeds.seers.grope(e, d, walk)) return;
     if (this.horde.still) return; // before the one who is sent, the archer on his wall fights no more than the rest
     if (!this.siegeGroups.has(e.spawn.group) && (d > 36 || dy > 16)) { e.state = 'idle'; e.seen = 0; return; }
     if (P.state === 'finish') this.shot = Math.max(this.shot, 1.2); // no arrow meets him as he turns from the dead: he could not have seen it
     const clear = d < K.reach + 2 && this.world.ray({ ...e.p, y: e.p.y + 1.4 }, { ...P.p, y: P.p.y + 1.1 }) >= 1;
     const seen = this.shot < -T.rhythm.behind || Math.abs(angDiff(to + Math.PI, this.gaze)) < T.rhythm.view;
-    e.state = 'chase'; const kick = d < 2 && dy < 1.2 && this.shot < 0.6; const blade = this.shot > -2 && this.enemies.some(o => o !== e && o.spawn.kind !== 'archer' && o.state === 'windup'); /* archers let a friend's blow go first */ if (kick || clear && this.shot <= 0 && !this.horde.still && seen && !blade) { this.fight.start(e, kick ? 'kick' : e.rival ? Object.keys(e.rival.moves).find(k => k in SHOTS)! : 'shot'); const L = SHOTS[e.act!.id]; this.shot = 1.4 + this.rand() * 0.8 + (L ? L[L.length - 1]!.at - L[0]!.at : 0); }
+    e.state = 'chase'; const kick = d < 2 && dy < 1.2 && this.shot < 0.6; const blade = this.shot > -2 && this.enemies.some(o => o !== e && o.spawn.kind !== 'archer' && o.state === 'windup'); /* archers let a friend's blow go first */ if (kick || clear && this.shot <= 0 && !this.horde.still && seen && !blade) { this.fight.start(e, kick ? 'kick' : e.rival ? Object.keys(e.rival.moves).find(k => k in SHOTS)! : e.spawn.breed === 'seer' ? 'foretold' : 'shot'); const L = SHOTS[e.act!.id]; this.shot = 1.4 + this.rand() * 0.8 + (L ? L[L.length - 1]!.at - L[0]!.at : 0); }
     else if (d > K.reach || !clear) this.approach(e, d, to, K.speed, walk); /* round whatever is in the way */ else if (d < 6) { const b = fwd(to + Math.PI), g = this.world.ground(e.p.x + b.x * 0.6, e.p.z + b.z * 0.6, e.p.y + T.step, 0.1); if (g && g.y > e.p.y - 0.6) walk(to + Math.PI, 2.4); } // gives ground, but not off its own ledge
   }
   loose(e: Enemy, off = 0) {
-    const P = this.player, p = { ...e.p, y: e.p.y + 1.4 }, k = hdist(e.p, P.p) / T.arrow.speed * 0.5, moving = P.state === 'climb' ? v() : P.vel;
+    const P = this.player, p = { ...e.p, y: e.p.y + 1.4 }, k = hdist(e.p, P.p) / T.arrow.speed * (e.spawn.breed === 'seer' ? 0.95 : 0.5), moving = P.state === 'climb' ? v() : P.vel;
     const x = P.p.x + moving.x * k - p.x, y = P.p.y + 1.1 - p.y, z = P.p.z + moving.z * k - p.z, l = Math.hypot(x, y, z) || 1, s = T.arrow.speed / l;
     this.arrows.push({ id: this.shots++, p, vel: v((x * Math.cos(off) - z * Math.sin(off)) * s, y * s, (x * Math.sin(off) + z * Math.cos(off)) * s), from: { ...e.p }, shooter: e.id, dmg: T.enemy.archer.dmg, t: 0, returned: false }); this.emit({ t: 'shoot', p: { ...p } });
   }
@@ -758,7 +759,7 @@ export class Sim {
       if (a.t > T.arrow.life || this.world.ray(a.p, to) < 1) return false;
       const near = (q: V3, r: number = T.arrow.r) => { const ex = to.x - a.p.x, ez = to.z - a.p.z, u = clamp(((q.x - a.p.x) * ex + (q.z - a.p.z) * ez) / (ex * ex + ez * ez || 1), 0, 1), y = a.p.y + (to.y - a.p.y) * u; return Math.hypot(a.p.x + ex * u - q.x, a.p.z + ez * u - q.z) < r && y > q.y - 0.1 && y < q.y + T.height; };
       if (a.returned) {
-        const e = this.fight.live().find(o => near(o.p)); a.p = to; if (!e) return true; if (this.rivals.catches(e)) { const x = P.p.x - to.x, y = P.p.y + 1.1 - to.y, z = P.p.z - to.z, k = T.arrow.speed / (Math.hypot(x, y, z) || 1); a.returned = false; a.t = 0; a.vel = v(x * k, y * k, z * k); a.from = { ...e.p }; a.shooter = e.id; return true; }
+        const e = this.fight.live().find(o => near(o.p)); a.p = to; if (this.breeds.rolls.stops(to)) return false; if (!e || this.breeds.seers.foresees(e, a.vel.x, a.vel.z) || this.breeds.mad.burst(e)) return true; if (this.rivals.catches(e)) { const x = P.p.x - to.x, y = P.p.y + 1.1 - to.y, z = P.p.z - to.z, k = T.arrow.speed / (Math.hypot(x, y, z) || 1); a.returned = false; a.t = 0; a.vel = v(x * k, y * k, z * k); a.from = { ...e.p }; a.shooter = e.id; return true; }
         const dmg = Math.min(e.hp, T.arrow.returned); e.hp -= dmg; e.seen = 1; if (e.hp <= 0) this.fight.slay(e, 'arrow', dmg); else { this.emit({ t: 'hit', p: { ...e.p }, target: e.id, heavy: true, move: 'arrow', dmg }); e.act = null; e.state = 'stagger'; e.t = T.stagger; } return false;
       }
       const hit = near(P.p, T.arrowR); a.p = to; if (!hit || P.state === 'dead' || P.state === 'move' || P.state === 'dive' || P.state === 'finish' || P.state === 'ask' && P.ask?.id === 'wrath' || P.state === 'dodge' && P.t > T.iFrom && P.t < this.dodgeTo || this.dashing) return true;
@@ -814,6 +815,7 @@ export class Sim {
       if (this.groupCleared(e.spawn.group) || this.level.horde?.group === e.spawn.group && e.state === 'dead') return e;
       const n = this.freshEnemy(e.spawn); if (e.spawn.dormant && this.woken.has(e.spawn.group)) { n.state = 'chase'; n.seen = 1; } return n; // a group once called is still coming
     });
+    this.breeds.tombs.reset(); this.breeds.rolls.reset(); this.breeds.purses.reset(); this.breeds.rams.reset(); this.breeds.gorge.reset(); this.breeds.tears.reset(); this.breeds.curs.reset();
     this.sieges.forEach((x, i) => { [x.t, x.wave] = s.sieges[i]; x.on = this.isOn(x.id); x.next = 1.5; });
     for (const c of this.chases) { c.on = this.isOn(c.id); if (c.on) this.hunt(c); }
     this.ground.load(s.ground); this.matter.load(s.matter); this.burn(false); this.at('respawn');
@@ -906,9 +908,9 @@ export class Sim {
   /** Whether there is ground all the way from him to `p`. Nothing springs at a man who is about to leap, or is in the air over a drop: he has no way aside. */
   private firm(p: V3) { const P = this.player.p; for (const u of [0, 0.25, 0.5, 0.75, 1]) { const g = this.world.ground(P.x + (p.x - P.x) * u, P.z + (p.z - P.z) * u, P.y + 1, 0.2); if (!g || g.y < P.y - 2.6) return false; } return true; }
   /** Siege groups are endless, so they are never cleared. */
-  groupCleared(group: string) { if (this.siegeGroups.has(group)) return false; const g = this.enemies.filter(e => e.spawn.group === group); return g.length > 0 && g.every(e => e.state === 'dead'); }
+  groupCleared(group: string) { if (this.siegeGroups.has(group)) return false; const g = this.enemies.filter(e => e.spawn.group === group); return g.length > 0 && g.every(e => e.state === 'dead' && !this.breeds.tombs.unburied(e)); }
   /** Trigger waiting on the interact button here, if any: used for the prompt. */
-  prompt(): Trigger | null { return this.guardians.prompt() ?? this.level.triggers.find(t => t.interact && this.ready(t)) ?? null; }
+  prompt(): Trigger | null { return this.guardians.prompt() ?? this.breeds.tombs.prompt() ?? this.level.triggers.find(t => t.interact && this.ready(t)) ?? null; }
   /** A false prompt here that sense has seen through. `prompt` skips it; draw it as a lie if you like. */
   falsePrompt(): Trigger | null { return this.sensing ? this.level.triggers.find(t => t.lie && t.interact && !this.fired.has(t.id) && (!t.zone || inZone(this.player.p, t.zone))) ?? null : null; }
   /** What he has done since the last step of a lesson, and what is asked of him now. */ readonly tally: Record<string, number> = {}; private lastCut: unknown = null;
@@ -927,6 +929,7 @@ export class Sim {
   }
   private get teaches() { return this.level.yard; }
   private triggers() {
+    if (this.buf.interact > 0 && this.breeds.tombs.near() && this.breeds.tombs.shove()) this.buf.interact = 0;
     for (const t of this.level.triggers) {
       if (this.cutscene || this.done || this.player.state === 'dead') return;
       if (this.armed.has(t.id)) { if (this.armed.get(t.id)! > 0) continue; this.armed.delete(t.id); }
@@ -956,7 +959,7 @@ export class Sim {
       case 'hurt': this.hurt(a.damage, null, 'script'); break;
       // The front end already knows 'next' to 'end' as the way out.
       case 'ending': this.done = true; this.ending = a.id; this.emit({ t: 'ending', p: { ...P.p }, id: a.id }); this.emit({ t: 'next', p: { ...P.p }, level: 'end' }); break;
-      case 'next': this.done = true; this.going = { level: a.level, ...a.at ? { at: a.at } : {} }; this.emit({ t: 'next', p: { ...P.p }, level: a.level }); break;
+      case 'next': this.done = true; this.going = { level: a.level, ...a.at ? { at: a.at } : {} }; this.emit({ t: 'next', p: { ...P.p }, level: a.level, ...circle(a.level) === circle(this.level.id) ? { on: true } : {} }); break;
     }
   }
   /** Compact fingerprint for replay determinism tests. */

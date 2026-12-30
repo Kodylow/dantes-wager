@@ -1,4 +1,4 @@
-import { circle, WITHIN } from '../levels/order.ts';
+import { circle, PART } from '../levels/order.ts';
 import type { Bears } from './keep.ts';
 import { Sim } from './sim.ts';
 import type { Level } from './types.ts';
@@ -10,7 +10,7 @@ export interface Way { /** The door he comes in by; none is the beginning. */ at
 /** What goes with him as he leaves `s`, and null where a new circle begins and nothing does but what `carried` gives him there. `came`: how he came in here. */
 export function leave(s: Sim, came: Way | null = null): Way | null {
   const to = s.going; if (!to || circle(to.level) !== circle(s.level.id)) return null;
-  const held = s.level.id in WITHIN ? came?.held : s.leave(), bears = s.bears();
+  const held = s.level.id in PART ? came?.held : s.leave(), bears = s.bears();
   return { ...to.at ? { at: to.at } : {}, ...held ? { held } : {}, bears };
 }
 /** The next place, with him in it. What was kept may no longer fit a level that has been rebuilt: he then comes in by the same door, and only what lay behind him is as new. */

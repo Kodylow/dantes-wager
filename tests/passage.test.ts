@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Bot, EXPERT, play } from '../src/bot/bot.ts';
 import { LEVELS, ORDER } from '../src/levels/index.ts';
 import { ASHEN, at, Kit, level, zone } from '../src/levels/kit.ts';
-import { circle, told, WITHIN } from '../src/levels/order.ts';
+import { circle, told, PART } from '../src/levels/order.ts';
 import { parseSave } from '../src/save.ts';
 import { lint } from '../src/sim/lint.ts';
 import { arrive, leave, type Way } from '../src/sim/passage.ts';
@@ -20,8 +20,8 @@ const circleOf = (door = true): Level => {
 const ground = (): Level => { const k = new Kit(); k.slab(0, 0, 0, 12, 24, 2); k.go('run', 0, 0, -9); return level(k, { id: 'arena-test', title: 'Ground', canto: '', mood: ASHEN, spawn: at(0, 0, 9), yaw: 0, triggers: [{ id: 'cp', zone: zone(0, 1, 5, 12, 3, 3), actions: [{ do: 'checkpoint' }] }, { id: 'won', zone: zone(0, 1, -9, 12, 3, 3), actions: [{ do: 'win', weapon: 'chain', form: 1 }, { do: 'next', level: 'wood', at: 'beyond' }] }] }); };
 const walk = (s: Sim, until = () => false) => { const b = new Bot(s), door = s.fired.has('beyond') && s.level.doors?.beyond, out: unknown[] = []; let owed = false; if (door) b.at(door.i); while (!s.done && s.time < 120 && !until()) { if (s.step(b.think()).some(e => e.t === 'checkpoint')) owed = true; const k = owed && s.keep(); if (k) { owed = false; out.push(k); } } return out; };
 const real = LEVELS.wood!;
-beforeAll(() => { WITHIN['arena-test'] = 'wood'; LEVELS['arena-test'] = ground(); LEVELS.wood = circleOf(); });
-afterAll(() => { delete WITHIN['arena-test']; delete LEVELS['arena-test']; LEVELS.wood = real; });
+beforeAll(() => { PART['arena-test'] = 'wood'; LEVELS['arena-test'] = ground(); LEVELS.wood = circleOf(); });
+afterAll(() => { delete PART['arena-test']; delete LEVELS['arena-test']; LEVELS.wood = real; });
 
 describe('a guardian with ground of his own', () => {
   const into = () => { const a = new Sim(LEVELS.wood!, 1); walk(a); expect(a.going).toEqual({ level: 'arena-test' }); a.arsenal.grace.have = 63; a.player.weapon = 'spear'; const way = JSON.parse(JSON.stringify(leave(a))) as Way; return { a, way, b: arrive(LEVELS['arena-test']!, way) }; };
@@ -46,7 +46,7 @@ describe('a guardian with ground of his own', () => {
   it('has a door that can be stood in', () => { expect(lint(LEVELS.wood!)).toEqual([]); const l = circleOf(); l.doors!.beyond!.p = at(0, 0, -20); expect(lint(l).join()).toContain('door "beyond"'); });
 });
 describe('the places within the circles', () => it('are entered from their circle, and lead back to a door of it or on to the next', () => {
-  for (const [id, home] of Object.entries(WITHIN)) {
+  for (const [id, home] of Object.entries(PART)) {
     if (id === 'arena-test') continue; expect(ORDER, id).toContain(home); expect(ORDER).not.toContain(id); expect(told(id)).toBe(true); const acts = (l: Level) => l.triggers.flatMap(t => t.actions).flatMap(a => a.do === 'next' ? [a] : []), l = home === 'wood' ? real : LEVELS[home]!;
     expect(acts(l).some(a => a.level === id), `${home} leads into ${id}`).toBe(true); for (const a of acts(LEVELS[id]!)) if (a.level === home) expect(l.doors, `${id} leads to ${a.at}`).toHaveProperty(a.at!); else expect(a.level).toBe(ORDER[ORDER.indexOf(home) + 1]);
   }
