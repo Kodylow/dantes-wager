@@ -22,6 +22,7 @@ export const T = {
   /** A peril of the flight: for how long before it lands he can answer, how long it is seen after, how much she gains by a hit, and how near that can bring her. */
   peril: { ask: 0.42, after: 0.9, gain: 5, near: 4 },
   again: { press: 0.6, wait: 1.6, safe: 1.2 },
+/** Before a leap of faith he runs up to the brink, for so many seconds at the most. */ faith: { most: 1.6 },
   leapMin: 1.8, leapMax: 7.4, leapCone: 0.6, leapUp: 1.1, leapDown: 8,
   vaultMax: 1.25, mantleMax: 2.6, wallrunMax: 3.5,
   climbUp: 2.9, climbSide: 2.3, climbDown: 3.2, grabReach: 0.7, regrab: 0.35,
