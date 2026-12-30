@@ -5,7 +5,7 @@ import os, sys; os.environ.setdefault('TILE', '2048')
 import numpy as np, bpy, bmesh, mathutils
 from PIL import Image
 from scipy import ndimage as N
-import bodies as K, grown as G, dante as A, visage as F
+import bodies as K, grown as G, dante as A, visage as F, bracers as BR
 from head import get
 from onto import View, onto
 TILE = K.TILE; SIZE = .978; TALL = 1.87 * SIZE
@@ -193,8 +193,8 @@ def lames(b, low, top, wide=2.15):
     tall = roll * 1.0 - groove * .45 + rivet * .8 + side * .5 + .05 * c0; tall = N.gaussian_filter(tall, .8); nn = np.dstack([-np.gradient(tall, axis=1) * 3.2, np.gradient(tall, axis=0) * 3.2, np.ones_like(tall)]); nn /= np.linalg.norm(nn, axis=2, keepdims=True); near = [im for im in b.tiles[1]]; ok = np.asarray(near[2]) > .8; steel = np.median(np.asarray(near[0])[..., :3][ok], 0); print('steel', steel.round(3))
     rng = np.random.default_rng(6); cuts = Image.new('L', (T, T), 0); from PIL import ImageDraw; pen = ImageDraw.Draw(cuts)
     for _ in range(60): p, q = rng.random(2) * T; g = rng.normal(0, .5) + (rng.random() < .4) * 1.4; l = rng.exponential(38) + 8; pen.line([p, q, p + np.cos(g) * l, q + np.sin(g) * l], fill=int(rng.integers(60, 255)))
-    cuts = np.asarray(cuts, np.float32) / 255; dirt = np.clip(groove * .9 + np.exp(-(h / .10) ** 2) + .20 * np.clip(c1, 0, 1), 0, 1); col = steel * (2.5 + .12 * c0 + .10 * c1)[..., None]; col = col * (1 - .50 * dirt)[..., None] + np.array([.045, .030, .020]) * (.3 * dirt)[..., None]; gilt = np.clip((roll + rivet * 1.2) * 1.4 - .35 - .5 * np.clip(c0, 0, 1), 0, 1); col = col * (1 - gilt)[..., None] + np.array([.42, .27, .115]) * (gilt * (1 + .2 * c0))[..., None]; col = col + (np.array([.62, .60, .57]) - col) * (cuts * .35 * (1 - gilt))[..., None]
-    rough = np.clip(.27 + .06 * c0 + .06 * c1 + .32 * dirt - .12 * cuts - .06 * gilt, .24, .9); tile = b.tile(np.dstack([np.clip(col, 0, 1), np.ones((T, T))]).astype(np.float32), rough.astype(np.float32), np.clip(1 - .45 * dirt, 0, 1).astype(np.float32), (nn * .5 + .5).astype(np.float32)); from scipy.spatial import cKDTree; tree = cKDTree(np.array(V))
+    cuts = np.asarray(cuts, np.float32) / 255; dirt = np.clip(groove * .9 + np.exp(-(h / .10) ** 2) + .20 * np.clip(c1, 0, 1), 0, 1); col = steel * (1.65 + .05 * c0 + .14 * c1)[..., None]; col = col * (1 - .50 * dirt)[..., None] + np.array([.045, .030, .020]) * (.3 * dirt)[..., None]; gilt = np.clip((roll + rivet * 1.2) * 1.4 - .35 - .5 * np.clip(c0, 0, 1), 0, 1); col = col * (1 - gilt)[..., None] + np.array([.42, .27, .115]) * (gilt * (1 + .2 * c0))[..., None]; col = col + (np.array([.62, .60, .57]) - col) * (cuts * .35 * (1 - gilt))[..., None]
+    rough = np.clip(.27 + .02 * c0 + .06 * c1 + .32 * dirt - .12 * cuts - .06 * gilt, .24, .9); tile = b.tile(np.dstack([np.clip(col, 0, 1), np.ones((T, T))]).astype(np.float32), rough.astype(np.float32), np.clip(1 - .45 * dirt, 0, 1).astype(np.float32), (nn * .5 + .5).astype(np.float32)); from scipy.spatial import cKDTree; tree = cKDTree(np.array(V))
     def weigh(p, names):
         W = np.zeros((len(p), len(names)), np.float32)
         for i, q in enumerate(tree.query(p)[1]): s, w = who[q]; W[i, names.index(s + 'Arm')] = w; W[i, names.index(s + 'Shoulder')] = 1 - w
@@ -202,7 +202,7 @@ def lames(b, low, top, wide=2.15):
     b.add(o, tile, tag='lames'); b.parts[-1]['weigh'] = weigh
 def shared(b, first):
     """Cloak, gloves, wreath and eyes share the last square of the texture. What is left of it is plain dark."""
-    T = TILE; h, k = T // 2, T // 4; spot = {'cape': (0, 0, h, T), 'glove': (h, 0, h, h), 'laurel': (h, h, k, k), 'eyes': (h + k, h, k, k), 'plate': (h, h + k, k, k)}; spot = {**{n: q for n, q in spot.items() if n != 'cape'}, 'lames': (0, 0, h, h)} if BARE else spot; big = [np.zeros((T, T, 4), np.float32), np.ones((T, T), np.float32), np.zeros((T, T), np.float32), np.full((T, T, 3), (.5, .5, 1), np.float32)]; big[0][h + k:, h + k:] = (.050, .034, .026, 1); sign = np.zeros((T, T), np.float32); sign[:, :h] = 0 if BARE else np.asarray(Image.fromarray(b.sign).resize((h, T), Image.BOX))
+    T = TILE; h, k = T // 2, T // 4; spot = {'cape': (0, 0, h, T), 'glove': (h, 0, h, h), 'laurel': (h, h, k, k), 'eyes': (h + k, h, k, k), 'plate': (h, h + k, k, k)}; spot = {**{n: q for n, q in spot.items() if n != 'cape'}, 'lames': (0, 0, h, h), 'sleeve': (0, h, h, h)} if BARE else spot; big = [np.zeros((T, T, 4), np.float32), np.ones((T, T), np.float32), np.zeros((T, T), np.float32), np.full((T, T, 3), (.5, .5, 1), np.float32)]; big[0][h + k:, h + k:] = (.050, .034, .026, 1); sign = np.zeros((T, T), np.float32); sign[:, :h] = 0 if BARE else np.asarray(Image.fromarray(b.sign).resize((h, T), Image.BOX))
     for q in b.parts:
         if q['tag'] not in spot: continue
         x, y, w, u = spot[q['tag']]
@@ -302,7 +302,7 @@ def hawk(at, heads, src, out):
     if not os.path.exists(vis): np.savez(vis, v=skull.shape(), **F.skin(skull, heads + '/pictures', TILE))
     for o in (low, top):   # his mantle lies on these plates: 1 cm nearer to the arm, and they stay under it when the arms go forward
         p = get(o.data.vertices, 'co').copy(); m = np.where(p[:, :1] < 0, -1, 1) ** np.array([1, 0, 0]); q = p * m; d = q - limb(q, *arm); r = np.linalg.norm(d, axis=1, keepdims=True); t = ease(q[:, 2], 1.235, 1.275) * (1 - ease(q[:, 2], 1.385, 1.435)) * ease(q[:, 0], .195, .225); q = q - d / np.maximum(r, 1e-6) * np.minimum(.010, np.maximum(r - .050, 0)) * t[:, None]; o.data.vertices.foreach_set('co', (q * m).astype(np.float32).ravel()); o.data.update()
-    hood = veil; scalp = face(b, skull, dict(np.load(vis)), hood); laurel(b, scalp, hood); hull = np.concatenate([hv, hb]); wool = hb[~reds & (hb[:, 2] < 1.46)]; A.cloak(b, np.concatenate([hv, wool])[::7], P('cloth.png'), (1.47, .06), 1.13, (.86, .17, .15)); tuck(b); hung = BARE and hangers(b); A.hands(b, src, J, .99); gloved(b, P('glove-2.npz')) if os.path.exists(P('glove-2.npz')) else leather(b); plated(b, P('hand-back.npz')); BARE and lames(b, low, top); shared(b, 3); A.under(b, J, (.062, .052, .044, .036) if LEGS else (.070, .058, .046, .036)); b.parts[-1]['tile'] = 3; doublet(b); hang = A.skirts(b, hull, J, 1.01 * SIZE, .61 * SIZE, 10); mend0 = G.mended(J, iron, None); flesh(b)
+    hood = veil; scalp = face(b, skull, dict(np.load(vis)), hood); laurel(b, scalp, hood); hull = np.concatenate([hv, hb]); wool = hb[~reds & (hb[:, 2] < 1.46)]; A.cloak(b, np.concatenate([hv, wool])[::7], P('cloth.png'), (1.47, .06), 1.13, (.86, .17, .15)); tuck(b); hung = BARE and hangers(b); A.hands(b, src, J, .99); gloved(b, P('glove-2.npz')) if os.path.exists(P('glove-2.npz')) else leather(b); hands = get(b.parts[-1]['ob'].data.vertices, 'co'); (lames(b, low, top), BR.bracers(b, low, top, J, hands[hands[:, 0] > 0], b.parts[-1]['tile'], len(LAMES))) if BARE else plated(b, P('hand-back.npz')); shared(b, 3); A.under(b, J, (.062, .052, .044, .036) if LEGS else (.070, .058, .046, .036)); b.parts[-1]['tile'] = 3; doublet(b); hang = A.skirts(b, hull, J, 1.01 * SIZE, .61 * SIZE, 10); mend0 = G.mended(J, iron, None); flesh(b)
     if BARE: b.parts = [q for q in b.parts if q['tag'] not in ('head', 'eyes', 'cape')]; b.parts[0]['joints'].update(hung)
     size = {len(low.data.vertices): 0, len(top.data.vertices): 1}; faces = {len(o.data.vertices): get(o.data.edges, 'vertices', 2).astype(int) for o in (low, top)}
     def mend(p, W, names): return fleshed(p, sewn(p, W, names), names)
