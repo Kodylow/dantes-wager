@@ -1,6 +1,6 @@
 /** What a man's body can do, and how to tell whether a pose or a take keeps to it: the one table of figures for all who make motion here. Where they come from: docs/MOTION.md.
  *  Plain numbers and no three.js, so that a test, a tool and the game itself can read it. A body faces -Z, its left hand towards -X, arms out and palms down at rest; every joint's turn is against the joint above it. */
-export type Quat = readonly [number, number, number, number]; type Vec = readonly [number, number, number];
+export type Quat = readonly [number, number, number, number]; export type Vec = readonly [number, number, number];
 /** Degrees each joint may go: [least, most]. Clinical ranges, and past them only what a trained man under load is known to do. */
 export const LIMITS = {
   /** Head against chest: chin to chest is up. */ 'neck nods': [-60, 60], 'neck turns': [-80, 80], 'neck tips': [-45, 45],
@@ -50,10 +50,10 @@ export const strains = (p: Pose, bears = 0, spare = 0) => joints(p).flatMap(j =>
 
 /** Slowed over the last degrees before a limit, never stopped dead at it. */
 export const near = (x: number, [a, b]: readonly [number, number], m = 9) => x > b - m ? b - m * Math.exp(-(x - b + m) / m) : x < a + m ? a + m * Math.exp(-(a + m - x) / m) : x;
-const onto = (a: Vec, b: Vec): Quat => { const q: Quat = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0], 1 + a[0] * b[0] + a[1] * b[1] + a[2] * b[2]], l = Math.hypot(...q) || 1; return [q[0] / l, q[1] / l, q[2] / l, q[3] / l]; };
+export const onto = (a: Vec, b: Vec): Quat => { const q: Quat = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0], 1 + a[0] * b[0] + a[1] * b[1] + a[2] * b[2]], l = Math.hypot(...q) || 1; return [q[0] / l, q[1] / l, q[2] / l, q[3] / l]; };
 /** A hand against its forearm, brought within what a wrist can do: for a limb that has been reached somewhere while the hand kept its own turn. `k`: -1 the left, 1 the right. */
-export function wrist(q: Quat, k: number, how: boolean | { readonly bends: Range; readonly leans: Range }): Quat {
-  const v = by(inv(q), [k, 0, 0]), b = near(Math.atan2(v[1], Math.max(0.05, v[0] * k)) * D, typeof how === 'object' ? how.bends : how ? BEARING['wrist bends'] : LIMITS['wrist bends']) / D, l = near(Math.asin(Math.max(-1, Math.min(1, -v[2]))) * D, typeof how === 'object' ? how.leans : LIMITS['wrist leans']) / D, to: Vec = [k * Math.cos(l) * Math.cos(b), Math.cos(l) * Math.sin(b), -Math.sin(l)]; return mul(q, onto(to, v));
+export function wrist(q: Quat, k: number, bears: boolean): Quat {
+  const v = by(inv(q), [k, 0, 0]), b = near(Math.atan2(v[1], Math.max(0.05, v[0] * k)) * D, bears ? BEARING['wrist bends'] : LIMITS['wrist bends']) / D, l = near(Math.asin(Math.max(-1, Math.min(1, -v[2]))) * D, LIMITS['wrist leans']) / D, to: Vec = [k * Math.cos(l) * Math.cos(b), Math.cos(l) * Math.sin(b), -Math.sin(l)]; return mul(q, onto(to, v));
 }
 /** A hand brought round so that its forearm rolls no further than it can. */
 export function roll(fore: Quat, hand: Quat, k: number): Quat { const r = wrap((twist(fore, 0) + twist(hand, 0)) * -k), a = (near(r, LIMITS['forearm rolls']) - r) * -k / D / 2; return mul([Math.sin(a), 0, 0, Math.cos(a)], hand); }

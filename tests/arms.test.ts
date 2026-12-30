@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { Hand, staged } from '../tools/duel/hand.ts';
 import { ASHEN, at, Kit, level } from '../src/levels/kit.ts';
 import { LEVELS } from '../src/levels/index.ts';
-import { GRIP } from '../src/render/body/arm.ts';
+import { bent, GRIP } from '../src/render/body/arm.ts';
 import { joints } from '../src/render/body/man.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { NO_INPUT, type Input } from '../src/sim/types.ts';
@@ -12,11 +12,12 @@ import { onstage, type Seen } from './onstage.ts';
 /** What is drawn of Dante while he fights, picture by picture: clips, the blends between them, blows taken, all of it. Wherever a hand on a hilt is bent as no hand bends, or he cowers over his own sword, it says when and in what. */
 let make: Awaited<ReturnType<typeof onstage>>; beforeAll(async () => { make = await onstage(); });
 const WITHIN = { 'wrist bends': GRIP.bends, 'wrist leans': GRIP.leans, 'forearm rolls': GRIP.rolls, 'elbow bends': [-8, 150] } as const, FREE = { 'wrist bends': [-65, 65], 'wrist leans': [-25, 43], 'forearm rolls': [-92, 92], 'elbow bends': [-8, 150] } as const, D = 180 / Math.PI, up = new Vector3(), q = new Quaternion();
-interface Tally { n: number; bad: string[]; states: Set<string>; stoops: Record<string, number[]> }
-const tally = (): Tally => ({ n: 0, bad: [], states: new Set(), stoops: {} });
+interface Tally { n: number; bad: string[]; easy: number[]; states: Set<string>; stoops: Record<string, number[]> }
+const tally = (): Tally => ({ n: 0, bad: [], easy: [], states: new Set(), stoops: {} });
 function look(t: Tally, s: Sim, v: Seen) {
   const P = s.player, doing = P.act?.id ?? (P.fin ? `finisher ${P.fin.id}` : P.state); t.n++; t.states.add(P.act?.id ?? P.state); const bears = P.state === 'climb' || P.state === 'move' || !!P.air.wall;
   for (const j of joints(v.pose)) { const [a, b] = (j.side === 'right' && !bears ? WITHIN : FREE)[j.joint as keyof typeof WITHIN] ?? [-999, 999]; if ((j.at < a - 0.5 || j.at > b + 0.5) && !(bears && j.joint === 'wrist bends')) t.bad.push(`${s.time.toFixed(2)} s, ${doing}: ${j.side} ${j.joint} ${j.at.toFixed(0)}`); }
+  if (!bears) { const a = (n: string) => joints(v.pose).find(j => j.side === 'right' && j.joint === n)!.at, e = bent(a('wrist bends'), a('wrist leans'), GRIP); if (e > 1.02) t.bad.push(`${s.time.toFixed(2)} s, ${doing}: his wrist is bent and leant at once, ${e.toFixed(2)} of what it can`); t.easy.push(e); }
   v.rig.root.updateMatrixWorld(true); up.set(0, 1, 0).applyQuaternion(v.bone('Chest').getWorldQuaternion(q)); (t.stoops[P.act ? 'blow' : P.state] ??= []).push(Math.atan2(-up.x * Math.sin(P.yaw) - up.z * Math.cos(P.yaw), up.y) * D);
 }
 const chance = (a: number) => () => { a = a + 0x6d2b79f5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
