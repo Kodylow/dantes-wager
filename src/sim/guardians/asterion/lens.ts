@@ -3,7 +3,7 @@ import { angDiff, clamp, DT, hdist, lerp, v } from '../../math.ts';
 import type { CameraHint } from '../types.ts';
 import { HUB, mark, type Mark, Operator } from '../operator.ts';
 import { K, RIDES, type Asterion } from '../asterion.ts';
-import { A, alongOf, PASSAGE, PIERS, wayAt, wayYaw } from './plan.ts';
+import { A, alongOf, PASSAGE, PIERS, WALLS, wayAt, wayYaw } from './plan.ts';
 
 /** Where the camera stands. One operator has the picture for the whole of the fight and walks with it from mark to mark (see `operator.ts`): in play it holds the two of them, and the stick leans it round Dante; in the Labyrinth it does not say where the bull is, which is for the ear. From the first creak of the cow to the horn in his hand there is not one cut. */
 const S = (u: number) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, mix = (a: V3, b: V3, k: number) => v(lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.z, b.z, k));
@@ -26,6 +26,7 @@ export function lens(g: Asterion, at: V3): CameraHint | null {
   const c = O.carry(d, q, null, ground); if (g.gate || g.ride?.id === 'bout' && g.ride.step > 4) gateway(c.eye, d.x); return { shot: { eye: g.world(c.eye), at: g.world(c.at), fov: c.fov, cut: 0, rider: !!g.ride, play: m ? undefined : { free: r.sees < 0.5 } } };
 }
 
+/** The ruins of the first court, as the lens has to go round them: three posts in each. */ const RUINS = WALLS.filter(w => w.of === 'ruin').flatMap(w => [-0.36, 0, 0.36].map(k => ({ id: w.id, p: v(w.p.x + Math.cos(w.yaw) * w.w * k, 0, w.p.z - Math.sin(w.yaw) * w.w * k) })));
 /** How high in the picture Dante stands, 0 to 1, when there is room. */ const TALL = 0.22;
 /** Play. Dante at the foot of the picture, a fifth of it tall, and the whole of the bull beyond him with air over his horns: always the two of them, whichever way they turn. The lens stands behind Dante and well to one side, so that neither is in front of the other, and what is between it and them thins out (`gap` in the picture's own stuff). When he goes past Dante it is the side that changes and not the lens: it is already half round. */
 function both(g: Asterion, d: V3, r: Rig): Mark {
@@ -36,8 +37,8 @@ function both(g: Asterion, d: V3, r: Rig): Mark {
   const rise = g.phase === 'maze' ? S(g.risen * 1.6) * (1 - S((g.risen - 0.8) * 5)) : 0, chase = slide && !g.duel && g.waits === null && a?.kind !== 'rush' && a?.kind !== 'spring', u = alongOf(d), back = deg(wayYaw(Math.max(0, u))), after = chase ? S((15 - l) / 4) * sees : 0, el = slide ? 15 : 6.5 + (g.phase === 'maze' ? 4.5 : 0) + 4 * heaps(g, d) + /* it rises with the walls, to see over them what Dante is shut in with */ 9 * rise, want = (slide ? 8 : 7.3) + 1.4 * rise;
   const H0 = A.court.half - 0.7, room = (az: number) => { if (slide) return 99; const s = Math.sin(rad(az)), q = Math.cos(rad(az)); return Math.max(0, Math.min(Math.abs(s) > 0.01 ? (Math.sign(s) * H0 - d.x) / s : 99, Math.abs(q) > 0.01 ? (Math.sign(q) * H0 - d.z) / q : 99)); };
   const line = chase ? back : r.line, pref = chase ? lerp(16, 66, after) : hid ? 0 : a?.kind === 'charge' || /* the head hangs over Dante and the horn goes past him into the stone: from the side */ a?.kind === 'stuck' || a?.kind === 'unhorn' || a?.kind === 'rush' || a?.kind === 'roam' ? 55 : l < 4 ? 44 : 32;
-  // A pier too thick to see through whole stands before neither of them, if it can be helped.
-  const piers = slide ? [] : PIERS.filter(p => g.piers.get(p.id)!.up > 0.2), barred = (az: number) => { const R = Math.min(room(az), want), ex = d.x + Math.sin(rad(az)) * R, ez = d.z + Math.cos(rad(az)) * R; let k = 0; for (const { p } of piers) for (const [q, w] of [[d, 1], [c, 0.7]] as const) { const sx = ex - q.x, sz = ez - q.z, u = clamp(((p.x - q.x) * sx + (p.z - q.z) * sz) / (sx * sx + sz * sz), 0, 1); k += w * S((2.3 - Math.hypot(q.x + sx * u - p.x, q.z + sz * u - p.z)) / 0.9); } return k; };
+  // A pier too thick to see through whole, or a ruin of the first court, stands before neither of them, if it can be helped.
+  const piers: { p: V3 }[] = slide ? [] : g.phase === 'cow' ? RUINS.filter(w => !g.walls.get(w.id)!.broken) : PIERS.filter(p => g.piers.get(p.id)!.up > 0.2), barred = (az: number) => { const R = Math.min(room(az), want), ex = d.x + Math.sin(rad(az)) * R, ez = d.z + Math.cos(rad(az)) * R; let k = 0; for (const { p } of piers) for (const [q, w] of [[d, 1], [c, 0.7]] as const) { const sx = ex - q.x, sz = ez - q.z, u = clamp(((p.x - q.x) * sx + (p.z - q.z) * sz) / (sx * sx + sz * sz), 0, 1); k += w * S((2.3 - Math.hypot(q.x + sx * u - p.x, q.z + sz * u - p.z)) / 0.9); } return k; };
   const worth = (o: number) => Math.min(room(line + o), want) * 1.7 - barred(line + o) * 5 - Math.abs(Math.abs(o) - pref) * 0.05 - Math.max(0, Math.abs(o) - 58) * 0.055 - Math.abs(turnBy(line + o, was)) * 0.016 + (o === r.aside ? 1 : 0);
   let top = worth(r.aside); for (const o of chase ? [16, -16, 66, -66] : hid ? [0, 40, -40, 80, -80] : [32, -32, 55, -55, 80, -80, 110, -110]) if (worth(o) > top) { top = worth(o); r.aside = o; }
   const az = line + r.aside, out = Math.max(2.4, Math.min(want, room(az))), far = out / Math.cos(rad(el)); let fov = clamp(2 * deg(Math.atan(0.9 / TALL / far)), 50, 72);
@@ -58,6 +59,8 @@ function stone(g: Asterion, d: V3, m: Mark, r: Rig): Mark {
 
 /** Given from Dante in the beast's heading: ahead of him, to his right, up; and how high on Dante it looks. Within 4.6 m at 60 degrees he has a third of the picture. */
 const beside = (g: Asterion, d: V3) => (f: number, x: number, y: number, ly: number, fov: number, time: number, o: Partial<Mark> = {}): Mark => { const e = off(v(d.x, d.y + y, d.z), g.yaw, f, x, 0); return mark(d, e, v(d.x, d.y + ly, d.z), fov, time, o); };
+/** Before the cow. Dante has the court's own wall at his back, so the lens goes with him along the foot of it, on the side he runs to: far enough round to have three metres, and turned so that he is in one half of the picture and she in the other. */
+const along = (g: Asterion, d: V3, aside: number, far: number, y: number) => { const h = d.x < -1 ? -1 : 1, wall = A.court.half - 0.65 - d.z, turn = Math.max(h * deg(Math.atan2(d.x - g.p.x, d.z - g.p.z)) + aside, wall < 3.1 ? deg(Math.acos(clamp(wall / 3.1, 0, 1))) : -180), az = h * turn, sx = Math.sin(rad(az)), sz = Math.cos(rad(az)), R = Math.min(far, sz > 0.01 ? wall / sz : 99), a = Math.atan2(-sx, -sz), b = a + 0.5 * angDiff(Math.atan2(g.p.x - d.x - sx * R, g.p.z - d.z - sz * R), a); return { az, far: R, look: v(sx * R + Math.sin(b) * R, y, sz * R + Math.cos(b) * R) }; };
 /** What has to be staged, if anything. */
 function staged(g: Asterion, d: V3, r: Rig): Mark | null {
   const a = g.act, by = beside(g, d), breast = v(d.x, d.y + 1.2, d.z); if (g.ride) return ride(g, d);
@@ -66,9 +69,9 @@ function staged(g: Asterion, d: V3, r: Rig): Mark | null {
   // He has his death blow. Dante on his feet before the lens, and beyond him all of that, going from side to side.
   if (a?.kind === 'mortal') { const x = d.x - g.p.x, z = d.z - g.p.z, l = Math.hypot(x, z); return { az: deg(Math.atan2(x, z)) + 14 * r.hand, el: 6, far: 5.4, look: mix(v(0, 0.2, 0), v(-x, 2.9 - HUB - d.y, -z), clamp(0.75 - l * 0.012, 0.4, 0.7)), fov: clamp(66 - l * 1.3, 40, 60), time: 0.5 }; }
   // Something moves inside it. From behind Dante, near the ground, with the whole of it before him.
-  if (a?.kind === 'roll') { const x = d.x - g.p.x, z = d.z - g.p.z; return { az: deg(Math.atan2(x, z)) + 16, el: 6, far: 5.4, look: mix(v(0, 0.3, 0), v(-x, 2.2, -z), 0.16), fov: 58, time: 0.5 }; }
+  if (a?.kind === 'roll') return { ...along(g, d, 16, 5.4, 0.6), el: 6, fov: 60, time: 0.5 };
   // It splits. From behind Dante and a little to one side, near the ground, in towards it; and back again, as what was in it stands up.
-  if (a?.kind === 'birth' && a.t < 2.55) { const near = S(a.t / 0.62) * (1 - S((a.t - 0.62) / 0.35)), up = S((a.t - 0.6) / 1.3), z = d.z - g.p.z, x = d.x - g.p.x; return { az: deg(Math.atan2(x, z)) + lerp(16, 24, up), el: lerp(5, 2, up), far: lerp(5.2 - 1.3 * near, 7, up), look: mix(v(0, 0.2, 0), v(-x, lerp(2, 4, up), -z), 0.2), fov: lerp(56 - 6 * near, 68, up), time: 0.4 }; }
+  if (a?.kind === 'birth' && a.t < 2.55) { const near = S(a.t / 0.62) * (1 - S((a.t - 0.62) / 0.35)), up = S((a.t - 0.6) / 1.3); return { ...along(g, d, lerp(16, 24, up), lerp(5.2 - 1.3 * near, 7, up), lerp(0.5, 1, up)), el: lerp(5, 2, up), fov: lerp(58 - 4 * near, 68, up), time: 0.4 }; }
   if (g.carry?.id === 'flung' && !a?.mark) { const w = off(g.p, g.yaw, 2.6, 5, 0), m = mark(d, v(w.x, 5.5, w.z), mix(breast, v(g.p.x, 3, g.p.z), 0.12), 60, 0.4); return { ...m, far: clamp(m.far, 4.5, 8) }; }
   // Behind the horn he hangs on and above the walls, so that the next one is seen coming, over him.
   if (a?.mark === 'horned') { const t = S(a.t / K.horned.hold), h = (d.x - g.p.x) * Math.cos(g.yaw) - (d.z - g.p.z) * Math.sin(g.yaw) < 0 ? -1 : 1; return by(lerp(-0.9, -0.4, t), 3.9 * h, lerp(2.3, 1.7, t), 0.9, lerp(56, 62, t), 0.3); }

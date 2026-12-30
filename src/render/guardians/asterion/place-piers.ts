@@ -28,7 +28,7 @@ export class Piers {
       const lift = s.x.sub(1).mul(11.5), on = s.x.greaterThan(0); return { pos: select(on, q.add(vec3(o.x, select(foot, s.x.sub(1).mul(0.6), lift), o.y)), vec3(0, -60, 0)), X: R(vec3(1, 0, 0)), Y: R(up), P: pos, seed: sd, crack: exp(T.length(pos.sub(hit)).mul(-0.42)).mul(s.y).mul(1.5).clamp(0, 1), dirt: smoothstep(1, 0, pos.y).mul(0.35).add(0.06) };
     }, { name: 'piers' });
     // Too thick to have a hole put through it: all of one that stands before Dante or the bull goes faint, but for its foot.
-    { const o = attribute('iO', 'vec3'), faint = T.varying(select(attribute('position', 'vec3').y.lessThan(0.5).or(o.z.fract().greaterThan(0.1)), 0, K.element(o.z.floor().toInt()).z)) as Q; mat.maskNode = faint.mul(0.86).oneMinus().greaterThan(grain()); }
+    { const o = attribute('iO', 'vec3'), faint = T.varying(select(attribute('position', 'vec3').y.lessThan(0.5).or(o.z.fract().greaterThan(0.1)), 0, K.element(o.z.floor().toInt()).z)) as Q; mat.maskNode = faint.mul(0.72).oneMinus().greaterThan(grain()); }
     this.root.add(this.mesh = put(g, mat));
   }
   update(g: Asterion, dt: number, me: V3) {
@@ -39,5 +39,5 @@ export class Piers {
 /** 0 to 1: how far a pier at `p` stands before Dante or the bull, from where the lens is. */
 function before(g: Asterion, me: V3, p: V3) {
   const s = g.camera?.shot; if (!s) return 0; const e = g.mine(s.eye); let k = 0;
-  for (const q of g.heard.hidden ? [me] : [me, g.p, g.head]) { const l = Math.hypot(e.x - q.x, e.z - q.z) || 1, x = q.x + (e.x - q.x) / l, z = q.z + (e.z - q.z) / l, a = e.x - x, b = e.z - z, u = Math.min(1, Math.max(0, ((p.x - x) * a + (p.z - z) * b) / (a * a + b * b || 1))), d = Math.min(1, Math.max(0, (1.8 - Math.hypot(x + a * u - p.x, z + b * u - p.z)) / 0.4)); k = Math.max(k, d * d * (3 - 2 * d)); } return k;
+  for (const q of g.heard.hidden && Math.hypot(me.x - g.p.x, me.z - g.p.z) > 7 ? [me] : [me, g.p, g.head]) { const l = Math.hypot(e.x - q.x, e.z - q.z) || 1, x = q.x + (e.x - q.x) / l, z = q.z + (e.z - q.z) / l, a = e.x - x, b = e.z - z, u = Math.min(1, Math.max(0, ((p.x - x) * a + (p.z - z) * b) / (a * a + b * b || 1))), d = Math.min(1, Math.max(0, (1.8 - Math.hypot(x + a * u - p.x, z + b * u - p.z)) / 0.4)); k = Math.max(k, d * d * (3 - 2 * d)); } return k;
 }

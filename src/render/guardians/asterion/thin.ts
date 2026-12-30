@@ -9,7 +9,7 @@ type N = any; const { cameraViewMatrix, float, interleavedGradientNoise, length,
 const man = uniform(new Vector3()) as N, bull = uniform(new Vector3()) as N, both = uniform(0) as N, /** 1 while a staged shot has the picture. */ held = uniform(0) as N, /** 1 once it is won, and stone is stone again. */ over = uniform(0) as N;
 /** Each frame, before anything is drawn. */
 export function thinning(g: Asterion, p: V3, dt: number) {
-  const m = g.head, b = g.world({ x: (m.x + g.p.x) / 2, y: g.stance === 'four' ? 2.6 : 4, z: (m.z + g.p.z) / 2 }), to = g.phase === 'cow' && g.cow.burst < 1 || g.heard.hidden && g.phase === 'maze' || g.phase === 'won' ? 0 : 1; man.value.set(p.x, p.y + 1.15, p.z); bull.value.set(b.x, b.y, b.z); both.value += (to - both.value) * Math.min(1, dt * 5); held.value = STAGED.k; over.value = g.phase === 'won' ? 1 : 0;
+  const m = g.head, b = g.world({ x: (m.x + g.p.x) / 2, y: g.stance === 'four' ? 2.6 : 4, z: (m.z + g.p.z) / 2 }), to = g.phase === 'cow' && g.cow.burst < 1 && g.act?.kind !== 'birth' || g.heard.hidden && g.phase === 'maze' || g.phase === 'won' ? 0 : 1; man.value.set(p.x, p.y + 1.15, p.z); bull.value.set(b.x, b.y, b.z); both.value += (to - both.value) * Math.min(1, dt * 5); held.value = STAGED.k; over.value = g.phase === 'won' ? 1 : 0;
 }
 /** Where `P`, in the lens's own space, is seen, measured in metres at the distance of `C`; how far that is from the middle of `C`; and how much nearer the lens it is. */
 const from = (C: N) => { const c = cameraViewMatrix.mul(vec4(C, 1)).xyz.toVar(), z = c.z.negate().max(0.5), P = positionView, s = P.xy.div(P.z.negate().max(0.02)).sub(c.xy.div(z)).mul(z).toVar(); return { s, nearer: z.add(P.z) }; };
