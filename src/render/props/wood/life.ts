@@ -11,7 +11,7 @@ import type { Mood } from '../../../sim/types.ts';
 import { beast, type FourFooted, type Gait } from '../../assets/beasts.ts';
 import { leopard, lion, wolf } from './beast.ts';
 import { fbm, limb, Mesher, noise, type P3 } from './geo.ts';
-import { bark, flare, hill, sky, stone, U } from './mat.ts';
+import { bark, flare, hill, ridge, sky, stone, U } from './mat.ts';
 import { makeFigure } from '../../characters.ts';
 import { AIRY, airNode, KEY, LIT, loadKit, mirror, ROUND } from './kit.ts';
 import { bounce } from './bounce.ts';
@@ -53,7 +53,7 @@ interface Topple { o: Object3D; pivot: Group; near: number; x: number; z: number
 export class Life {
   private renderer: WebGPURenderer | null = null; private cube = new CubeCamera(0.3, 400, mirror); private shown = false; private fwd = new Vector3(0, 0, -1); private look = new Vector3(); private from = new Vector3(...HIGH);
   root = new Group(); private cam = new Vector3(0, 2, 18); private scene: Scene | null = null; private sun: DirectionalLight | null = null; private front: DirectionalLight | null = null; /** Which way round the cold light stands. */ private cold = 0; private fill: HemisphereLight | AmbientLight | null = null;
-  private leo: FourFooted = beast('leopard') ?? leopard(); private leon: FourFooted = beast('lion') ?? lion(); private she: FourFooted = beast('wolf') ?? wolf(); private grey: FourFooted = beast('wolf', true) ?? wolf(true); private boulders = new Map<string, Mesh>(); private dome: Mesh; private mount: Mesh; private virgil = makeFigure('virgil'); private guide: Object3D; private star = new Group(); private topples: Topple[] = []; private ruin!: Ruin; private last = new Vector3(0, 0, 14); private col = new Color(); private first = true;
+  private leo: FourFooted = beast('leopard') ?? leopard(); private leon: FourFooted = beast('lion') ?? lion(); private she: FourFooted = beast('wolf') ?? wolf(); private grey: FourFooted = beast('wolf', true) ?? wolf(true); private boulders = new Map<string, Mesh>(); private dome: Mesh; private mount: Mesh; private ridges = new Group(); private virgil = makeFigure('virgil'); private guide: Object3D; private star = new Group(); private topples: Topple[] = []; private ruin!: Ruin; private last = new Vector3(0, 0, 14); private col = new Color(); private first = true;
   private lawn: Lawn;
   /** The branch that stops a man walking in his sleep. */ private bar!: Mesh; private stub!: Mesh;
   private leoX = 0; private blow: object | null = null; private spring: { from: Vector3; to: Vector3; t: number; dur: number } | null = null; private gap = 99; private watch = 0; /** Her side of the way, and the spring she is in. */ private side = 1; private shy = 0; private come = 0; private bound: { from: Vector3; to: Vector3; t: number; dur: number; wait: number; high: number } | null = null; private clock = 0; private guideP = new Vector3(0, 0, 36);
@@ -62,6 +62,7 @@ export class Life {
     this.land = land;
     this.dome = new Mesh(new SphereGeometry(480, 32, 20), sky); this.dome.frustumCulled = false; this.dome.geometry.addEventListener('dispose', () => { if (MOOD.now === this.mood) { MOOD.now = null; MOOD.moved = true; } }); this.dome.renderOrder = -10; this.dome.onBeforeRender = (r, s, c: Camera) => { this.renderer = r as unknown as WebGPURenderer;  if ((c as Camera & { isPerspectiveCamera?: boolean }).isPerspectiveCamera) { this.cam.setFromMatrixPosition(c.matrixWorld); this.fwd.set(0, 0, -1).transformDirection(c.matrixWorld); this.scene = s as Scene; } };
     this.mount = new Mesh(undefined, hill); this.mount.frustumCulled = false; void loadKit().then(k => { const g = k.shapes.get('mountain'); if (g) this.mount.geometry = g; }); this.mount.renderOrder = -9;
+    void loadKit().then(k => { for (let i = 0; i < 6; i++) { const g = k.shapes.get(`ridge${i}`); if (g) { const o = new Mesh(g, ridge); o.renderOrder = -9.5; this.ridges.add(o); } } }); this.root.add(this.ridges);
     this.leo.root.scale.setScalar(2.3); this.leon.root.scale.setScalar(4); this.she.root.scale.setScalar(6);
     this.leon.root.position.set(86, 27, -438.6); this.leon.root.rotation.y = Math.PI; this.guide = this.virgil.root; this.guide.visible = false;
     for (const [w, h, a] of [[7, 7, 0], [1.1, 26, 0], [26, 1.1, 0], [0.8, 13, 0.785], [0.8, 13, -0.785]]) { const o = new Mesh(new PlaneGeometry(w, h).rotateZ(a), flare); this.star.add(o); }
@@ -85,7 +86,7 @@ export class Life {
     this.lawn.tick(time, dt, scene, this.cam);
     this.reflect(); this.shot = scene; const P = !sim.cutscene ? sim.player.p : null, f = P ?? this.cam, jump = this.first || Math.hypot(f.x - this.last.x, f.z - this.last.z) > 12; this.first = false; this.last.set(f.x, f.y, f.z);
     const seen = (s: string) => !!sim.seenScenes.has(`wood.${s}`), on = (s: string) => sim.cutscene === `wood.${s}`, fled = seen('wolf') || on('virgil') || on('road'), met = seen('virgil') || on('places') || on('refusal') || on('errand') || on('ladies') || !!sim.cutscene?.startsWith('wood.answer');
-    this.dome.position.copy(this.cam); const near = Math.max(0, Math.min(1, -f.z / 570)), big = 0.95 + near * 0.45; this.mount.scale.set(big * 0.9, big * 0.62, big * 0.9); this.mount.position.set(this.cam.x + 14, this.cam.y - 42 * big, this.cam.z - 470); this.mount.visible = !met;
+    this.dome.position.copy(this.cam); const near = Math.max(0, Math.min(1, -f.z / 570)), big = 0.95 + near * 0.45; this.mount.scale.set(big * 0.9, big * 0.62, big * 0.9); this.mount.position.set(this.cam.x + 14, this.cam.y - 42 * big, this.cam.z - 470); this.mount.visible = !met; this.ridges.position.set(this.cam.x, this.cam.y * 0.94 - 26, this.cam.z); this.ridges.scale.set(1, 0.52, 1); this.ridges.visible = !met;
     // One star, seen only from above the wood, and again when Virgil says who sent him (2.55).
     const dusk = on('answer') || on('answer-sent') || on('refusal') || (on('errand') || on('ladies')) && this.cam.y > -100; this.star.visible = dusk || !fled && f.x > 50 && f.z < -195 && f.z > -345; this.star.position.set(dusk ? 0 : 99.5, dusk ? 46 : 100, dusk ? 140 : -328); this.star.lookAt(this.cam); this.star.scale.setScalar((dusk ? 0.45 : 0.8) * (1 + 0.07 * Math.sin(time * 1.9)));
     this.grey.root.visible = this.cam.x > 88 && this.cam.y > 18 && Math.hypot(this.cam.x - 111, this.cam.z + 401) < 60;

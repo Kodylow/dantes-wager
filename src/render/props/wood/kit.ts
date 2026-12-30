@@ -32,6 +32,16 @@ function rise(b: ArrayBuffer) {
   for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const a = c / (C - 1) * 2 - 1, x = 400 * (0.45 * a + 0.55 * a ** 3), z = -150 + 480 * (r / (R - 1)) ** 1.35; p.push(x, v.getUint16(8 + (r * C + c) * 2, true) / 65535 * top, z); t.push((x + 400) / 800, 1 - (z + 150) / 480); if (r && c) { const q = r * C + c; i.push(q - C - 1, q - 1, q, q - C - 1, q, q - C); } }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(t), 2)); g.setIndex(i); g.computeVertexNormals(); return g;
 }
+/** The land round the wood, the same colours: ridges measured in New Zealand, each in the shade of those that stand before it. */
+export const RIDGES = texture(one([20, 128, 90, 255]));
+/** A ring of it in `n` pieces, so that only what is looked at is drawn. Made by tools/places/ridges.py: rows go outwards, columns round from -z towards +x. */
+function ring(b: ArrayBuffer, n: number) {
+  const v = new DataView(b), C = v.getUint16(0, true), R = v.getUint16(2, true), top = v.getFloat32(4, true), W = C / n;
+  return Array.from({ length: n }, (_, k) => {
+    const p: number[] = [], t: number[] = [], i: number[] = []; for (let r = 0; r < R; r++) for (let c = 0; c <= W; c++) { const q = k * W + c, a = q / C * Math.PI * 2, d = 300 + 155 * r / (R - 1); p.push(Math.sin(a) * d, v.getUint16(8 + (r * (C + 1) + q) * 2, true) / 65535 * top * d, -Math.cos(a) * d); t.push(q / C, r / (R - 1)); if (r && c) { const o = r * (W + 1) + c; i.push(o - W - 2, o, o - 1, o - W - 2, o - W - 1, o); } }
+    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(p), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(t), 2)); g.setIndex(i); g.computeBoundingSphere(); return g;
+  });
+}
 interface Kit { shapes: Map<string, BufferGeometry> }
 let asked: Promise<Kit> | null = null;
 export function loadKit(): Promise<Kit> {
@@ -50,6 +60,7 @@ export function loadKit(): Promise<Kit> {
     }, e => console.error('what lies on the floor of the wood could not be fetched', e)));
     for (const f of FIGURES) jobs.push(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${DIR}${f}.glb`).then(g => { g.scene.updateMatrixWorld(true); g.scene.traverse(o => { const m = o as Mesh; if (m.isMesh) shapes.set((m.geometry.name || m.name || m.parent!.name).replace(/\./g, ''), plain(m)); }); }, e => console.error(`${f} could not be fetched`, e)));
     jobs.push((async () => { try { const [b, t] = await Promise.all([fetch(`${DIR}mountain.bin`).then(r => r.arrayBuffer()), get(`${DIR}mountain.webp`, false, true)]); shapes.set('mountain', rise(b)); MOUNT.value = t; } catch (e) { console.error('the mountain could not be fetched', e); } })());
+    jobs.push((async () => { try { const [b, t] = await Promise.all([fetch(`${DIR}ridges.bin`).then(r => r.arrayBuffer()), get(`${DIR}ridges.webp`, false, true)]); ring(b, 6).forEach((g, i) => shapes.set(`ridge${i}`, g)); t.wrapS = RepeatWrapping; RIDGES.value = t; } catch (e) { console.error('the ridges could not be fetched', e); } })());
     jobs.push(new GLTFLoader().loadAsync(`${DIR}beatrice.glb`).then(g => { g.scene.traverse(o => { const m = o as Mesh; if (m.isMesh) shapes.set('lady', m.geometry); }); }, e => console.error('Beatrice could not be fetched', e)));
     await Promise.all(jobs);
     // A giant that stands on a sculpted foot gives up its own.
