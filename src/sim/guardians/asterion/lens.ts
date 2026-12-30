@@ -25,10 +25,10 @@ export function lens(g: Asterion, at: V3): CameraHint | null {
   const ground = g.phase === 'slide' && !g.ride ? Math.max(g.floorAt(d), wayAt(alongOf(d)).y) + 0.6 : g.ride?.id === 'taken' ? PASSAGE.p.y + 0.35 : g.ride?.id === 'bout' && g.gate ? -9 : 0.5, now = h?.look ? play(d, { look: g.mine(h.look), dist: h.dist ?? 6.4, height: h.height, fov: h.fov }, 0.34) : null;
   // What it has led somewhere it gives back only when it has come to where play begins.
   if (m || now && O.live && O.rest < 0.7) { const c = O.carry(d, m ? stone(g, d, m, r) : now!, now, ground); if (g.gate) gateway(c.eye); return { shot: { eye: g.world(c.eye), at: g.world(c.at), fov: c.fov, cut: 0, rider: !!g.ride } }; }
-  O.drop(); r.round = 0; if (h && g.cow.burst >= 1) h.keep = { p: [g.world(off(g.p, g.yaw, 1.8, 0, 0)), g.world(off(g.p, g.yaw, -1.6, 0, 0))], r: g.phase === 'slide' ? 2.8 : 2.3, h: 5, high: g.phase === 'slide' ? over(g, d) : g.phase === 'maze' && g.risen >= 1 && hdist(d, g.p) < 9 && g.act?.kind !== 'skid' ? heaps(g, d) : 0 }; return h;
+  O.drop(); r.round = 0; if (h && g.cow.burst >= 1) h.keep = { p: [g.world(off(g.p, g.yaw, 1.8, 0, 0)), g.world(off(g.p, g.yaw, -1.6, 0, 0)), ...(g.phase === 'slide' ? [g.world(off(g.p, g.yaw, 4.2, 0, 0))] : [])], r: g.phase === 'slide' ? 2.8 : 2.3, h: 5, high: g.phase === 'slide' ? over(g, d) : g.phase === 'maze' && g.risen >= 1 && hdist(d, g.p) < 9 && g.act?.kind !== 'skid' ? heaps(g, d) : 0 }; return h;
 }
 /** At Dante's back, or running at him, he goes where the lens is: it goes up, and looks down past his horns. */
-const over = (g: Asterion, d: V3) => { const near = S((10.5 - hdist(d, g.p)) / 3); return g.act?.kind === 'rush' ? near : g.duel || g.waits !== null || g.act?.kind === 'spring' ? 0 : near; };
+const over = (g: Asterion, d: V3) => { const near = S((10.5 - hdist(d, g.p)) / 3); return g.act?.kind === 'rush' ? near : g.duel || g.waits !== null || g.act?.kind === 'spring' ? 0 : near * 0.5; };
 /** The gate is as wide as the two pillars in it leave free. */
 const gateway = (e: V3) => { const C = -A.court.half, k = S((e.z - C + 6.5) / 2) * S((C + 1.5 - e.z) / 2); if (k > 0) { e.x = lerp(e.x, clamp(e.x, -1.2, 1.2), k); e.y = lerp(e.y, clamp(e.y, 1.2, 3.2), k); } };
 /** No nearer the wall of the court than a metre, and never with a pier between: round to the side that is open, or closer. */

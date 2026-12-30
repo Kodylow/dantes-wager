@@ -35,7 +35,7 @@ export const K = {
   /** On an island with him. `need`: blows that drive him off it; `most`: seconds that it holds them both. `rush`: he goes for him across it. */
   duel: { need: 6, warn: 13, most: 25, reel: 1.9, lull: 0.35 }, rush: { tell: 0.8, speed: 13, acc: 50, half: 1.6, dmg: 22 },
   /** Driven off it he springs to the next, which swings in under him. How long the one he leaves still holds; and how fast one swings, a second. */
-  spring: { crouch: 0.45, air: 1.15, high: 5, holds: 1.9, row: 0.42 }, swing: 0.85,
+  spring: { /** Seconds he hangs at the brink when he has run past Dante there. */ brink: 1.5, crouch: 0.45, air: 1.15, high: 5, holds: 1.9, row: 0.42 }, swing: 0.85,
   /** Seconds he may stand about on the way down before the stone under him begins to go. */
   dawdle: 3.5,
   /** The fire out of the seams, and below. */
@@ -518,7 +518,7 @@ export class Asterion extends Being<AsterionSpec> {
       else if (a.t < S.tell + S.secs) { sp = S.surge; if (!a.hit) { a.hit = true; this.play('charge'); h.cue('charge', this.world(this.p)); } if (!a.got && stands && Math.abs(this.side(P, u) - this.lane) < S.half && gap > -1 && gap < A.size.front && P.y < this.p.y + 2.6 && this.strikeOnWay(h, S.dmg)) { a.got = 'hit'; this.act = a = null; this.down = u - 3.4; this.surge = 2.4; this.play('stagger-run'); } }
       else { this.act = a = null; this.surge = S.rest; this.play('stagger1'); }
     } else {
-      this.surge -= DT; if (this.surge > S.rest - 1.4 && this.surge <= S.rest) sp = 2; else if (this.clip.id !== 'stagger-run') this.play('stagger-run'); this.lane += clamp(1.8 * Math.sin(this.pt * 1.1) - this.lane, -2 * DT, 2 * DT);
+      if (this.lull > 0) { this.lull -= DT; sp = 0.4; } else this.surge -= DT; if (this.lull > 0) { /* He gets his feet under him. */ } else if (this.surge > S.rest - 1.4 && this.surge <= S.rest) sp = 2; else if (this.clip.id !== 'stagger-run') this.play('stagger-run'); this.lane += clamp(1.8 * Math.sin(this.pt * 1.1) - this.lane, -2 * DT, 2 * DT);
       if (gap < 3.4 && gap > -2 && stands && u >= 0 && this.surge < S.rest - 1.4 && Math.abs(this.side(P, u) - this.lane) < 2.6) { if (this.strikeOnWay(h, S.dmg)) { this.down = u - 3.2; this.surge = 2.4; } }
       else if (gap < S.near && gap > 2 && this.surge <= 0 && u < n - 5 && !here.duel && stands && u < here.b - 0.5 && this.pt > 1.5) { a = this.begin('lunge', { roll: h.rand(), far: this.side(P, u) }, 'charge-in'); h.cue('lunge-tell', this.world(this.p)); this.hint(h, 'lunge', 'He lunges. Out of his way'); }
     }
@@ -566,7 +566,7 @@ export class Asterion extends Being<AsterionSpec> {
     if (!a.hit) { a.hit = true; this.play('charge'); h.cue('charge', this.world(this.p)); } this.speed = Math.min(O.speed, this.speed + O.acc * DT); const f = fwd(this.yaw); this.p.x += f.x * this.speed * DT; this.p.z += f.z * this.speed * DT; a.far += this.speed * DT;
     const x = P.x - this.p.x, z = P.z - this.p.z, lz = x * f.x + z * f.z, lx = x * -f.z + z * f.x; if (!a.got && Math.abs(lx) < O.half && lz > -1 && lz < A.size.front && P.y < this.p.y + 2.6 && this.strikeOnWay(h, O.dmg)) { a.got = 'hit'; h.cue('struck', h.player.p); }
     const q = toIsle(s, l, this.p), n = toIsle(s, l, v(this.p.x + f.x, 0, this.p.z + f.z)), out = q.f > EDGE.f && n.f > q.f || q.f < -EDGE.f && n.f < q.f || q.r > EDGE.r && n.r > q.r || q.r < -EDGE.r && n.r < q.r;
-    if (out || a.far > 17) { h.cue('skid', this.world(this.p)); if (this.waits !== null) { this.waits = null; this.act = null; this.speed = 4; this.down = alongOf(this.p); this.lane = clamp(q.r, -3, 3); this.surge = K.slide.rest; this.play('stagger1'); } else if (a.got === 'hit') this.done(0.9); else { this.open('stagger2', K.duel.reel); h.cue('teeters', this.world(this.head)); } }
+    if (out || a.far > 17) { h.cue('skid', this.world(this.p)); if (this.waits !== null) { this.waits = null; this.act = null; this.speed = 4; this.down = alongOf(this.p); this.lane = clamp(q.r, -3, 3); this.surge = K.slide.rest; this.lull = K.spring.brink; this.play('stagger2'); h.cue('teeters', this.world(this.head)); } else if (a.got === 'hit') this.done(0.9); else { this.open('stagger2', K.duel.reel); h.cue('teeters', this.world(this.head)); } }
   }
   /** Beaten off it he springs to the next, and his weight brings that one in. */
   private springs(h: Host, a: Act) {
