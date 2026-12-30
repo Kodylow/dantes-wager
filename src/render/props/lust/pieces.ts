@@ -7,7 +7,7 @@ import { Copies, dress, has, joined, single, stood, type Dress } from '../pieces
 import { flow } from './shades.ts';
 
 /** The storm has washed the colour out of all of it, and it is wet. */
-const LOOK: Dress = { tint: [0.46, 0.48, 0.55], grey: 0.35, grain: 1.3 }, HANG = ['float-a', 'float-b'], MEN = ['menhir-a', 'menhir-b', 'menhir-d'];
+export const LOOK: Dress = { tint: [0.46, 0.48, 0.55], grey: 0.35, grain: 1.3 }, HANG = ['float-a', 'float-b'], MEN = ['menhir-a', 'menhir-b', 'menhir-d'];
 const hangs = (id: string) => id.startsWith('isle-') || id.startsWith('float'), stands = (id: string) => id.startsWith('menhir');
 /** Whether a grown figure stands in for this stone, so that nothing need be carved for it. */
 export const grown = (s: Solid) => hangs(s.id) && has(...HANG) || stands(s.id) && has(...MEN, 'menhir-c');

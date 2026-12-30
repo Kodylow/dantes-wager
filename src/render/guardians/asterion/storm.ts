@@ -1,6 +1,6 @@
 import { STAND } from '../../../sim/guardians/asterion/lens.ts';
 import { Arc } from './storm-arc.ts';
-import { type Bone, Color, Group, type Material, type Mesh, type SkinnedMesh, Matrix4, PointLight, Quaternion, Vector3 } from 'three/webgpu';
+import { type Bone, Color, Group, type Material, type Mesh, type SkinnedMesh, Matrix4, type Object3D, PointLight, Quaternion, Vector3 } from 'three/webgpu';
 import { type Asterion, K, RIDES } from '../../../sim/guardians/asterion.ts';
 import { A, alongOf, PASSAGE, PIERS, STEPS, WALLS, wayAt, wayYaw, type Wall } from '../../../sim/guardians/asterion/plan.ts';
 import { clamp, hdist, lerp } from '../../../sim/math.ts';
@@ -9,7 +9,7 @@ import type { GuardianEvent } from '../../../sim/guardians/types.ts';
 import type { V3 } from '../../../sim/types.ts';
 import type { AsterionPart } from '../asterion.ts';
 import HOLDS from '../../assets/minotaur.holds.json';
-import { SADDLE } from '../../body/ridecuts.ts';
+import { GALE, SADDLE } from '../../body/ridecuts.ts';
 import { CONTACT } from '../../body/bullcuts.ts';
 import { QUAKE } from '../../camera.ts';
 import { Shock } from '../../fight/shock.ts';
@@ -18,7 +18,9 @@ import { KIND } from '../../fx/particles.ts';
 import { alight } from './place-stuff.ts';
 import { LIGHTS } from './place-walls.ts';
 import { Bits, BONE, FIRE, GORE, PLASTER, STEAM, STONE, TAU, WOOD, type RGB } from './storm-bits.ts';
-import { Rocks, Shadow, STAIN, Stains } from './storm-ground.ts';
+import { Rocks, Shadow, STAIN, Stains, Tread } from './storm-ground.ts';
+
+/** Sparks off the river, and the red steam of it. */ const EMBER: RGB = [3, 0.75, 0.14], REEK: RGB = [0.16, 0.022, 0.012];
 
 const smooth = (u: number) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, HOOF = ['LeftHand', 'RightHand', 'LeftFoot', 'RightFoot'] as const, RIB = new Vector3(0, 0, -0.2), CHIN = new Vector3(0, -0.02, -0.03);
 const hold = (id: string) => { const h = HOLDS.find(q => q.id === id)!; return new Vector3(h.at[0], h.at[1], h.at[2]); }, NAPE = hold('nape'), HORN_L = hold('hornL').add(new Vector3(-0.075, 0.035, -0.03)), HORN_R = hold('hornR').add(new Vector3(0.05, 0.02, -0.02));
@@ -27,7 +29,7 @@ interface Due { t: number; what: 'rock' | 'dust' | 'mortal'; p: V3 }
 /** Everything about him that is neither flesh nor stone: his weight on the ground, the bow wave of a charge, what a wall throws out when he comes through it, his breath, his blood, and the dread of him on the far side of a wall.
  *  Reads the sim and never writes to it. Five draws, two lights. `root` is laid in his frame; `free` inside it is the world's. */
 class Storm implements AsterionPart {
-  readonly root = new Group(); private free = new Group(); private g: Asterion; private env: Env; private b: Bits; private stains: Stains; private shadow: Shadow; private rocks = new Rocks(); private shock = new Shock(); private meshes: Mesh[];
+  readonly root = new Group(); private free = new Group(); private g: Asterion; private env: Env; private b: Bits; private stains: Stains; private shadow: Shadow; private tread = new Tread(); private rocks = new Rocks(); private shock = new Shock(); private meshes: Mesh[];
   /** The blow that has just landed; and the light Dante stands against, so that he is never a dark man on dark stone. */
   private flash = new PointLight(0xffa866, 0, 60, 2); private rim = new PointLight(0xffc89a, 0, 9, 2); private eye = new Vector3(0, 3, 8); private seen = false;
   private spark = 0; private warm = 4; private clock = 0; private owed = new Float32Array(16); private hum = 0; private due: Due[] = Array.from({ length: 12 }, () => ({ t: -1, what: 'dust' as const, p: { x: 0, y: 0, z: 0 } })); private phase = ''; private horned = 0; private drip = 0;
@@ -37,14 +39,14 @@ class Storm implements AsterionPart {
   constructor(g: Asterion, sim: Sim) {
     this.g = g; const mood = sim.level.mood, E = this.env = new Env(mood), k = new Color(mood.key), l = (k.r + k.g + k.b) / 3;
     this.b = new Bits(E, [(k.r * 0.5 + l * 0.5) * 0.25, (k.g * 0.5 + l * 0.5) * 0.2, (k.b * 0.5 + l * 0.5) * 0.17]); this.stains = new Stains(E); this.shadow = new Shadow(E); this.b.falls = (x, y, z, vx, vz, r, wait) => { const s = Math.hypot(vx, vz), long = 1 + Math.min(1.2, s * 0.13); if (this.open(x, z)) this.stains.add(STAIN.blood, x, y, z, Math.atan2(vx, vz), r, r * long, 70, wait); };
-    this.meshes = [this.stains.mesh, this.b.bits.mesh, this.shock.mesh, this.shadow.mesh, this.rocks.mesh]; this.root.add(this.shadow.mesh, this.free); this.free.add(this.stains.mesh, this.b.bits.mesh, this.shock.mesh, this.rocks.mesh, this.flash, this.rim, (this.arc = new Arc(mood)).root);
+    this.meshes = [this.stains.mesh, this.b.bits.mesh, this.shock.mesh, this.shadow.mesh, this.rocks.mesh, this.tread.mesh]; this.root.add(this.shadow.mesh, this.free); this.free.add(this.tread.mesh, this.stains.mesh, this.b.bits.mesh, this.shock.mesh, this.rocks.mesh, this.flash, this.rim, (this.arc = new Arc(mood)).root);
     this.b.bits.mesh.onBeforeRender = (_r, _s, cam) => { this.eye.setFromMatrixPosition(cam.matrixWorld); this.seen = true; };
     const { p, yaw } = g.spec; this.free.rotation.y = -yaw; this.free.position.set(-(p.x * Math.cos(yaw) - p.z * Math.sin(yaw)), -p.y, -(p.x * Math.sin(yaw) + p.z * Math.cos(yaw)));
   }
 
   // --- where things are ---
   /** The ground still lies here to be marked. */ private open(x: number, z: number) { this.a.x = x; this.a.z = z; const m = this.g.mine(this.a); return !this.g.gate && Math.abs(m.x) < A.court.half && Math.abs(m.z) < A.court.half; }
-  private floor(p: V3) { const g = this.g; if (g.phase !== 'slide' && g.phase !== 'won') return g.spec.p.y; const u = alongOf(g.mine(p)); return g.spec.p.y - A.slide.drop * clamp(Math.floor(u + 0.5), 0, A.slide.n + 2); }
+  private floor(p: V3) { const g = this.g; if (g.phase !== 'slide' && g.phase !== 'won') return g.spec.p.y; return g.spec.p.y + g.floorAt(g.mine(p)); }
   private way(yaw: number) { const y = yaw + this.g.spec.yaw; this.f.x = -Math.sin(y); this.f.z = -Math.cos(y); return this.f; }
   private bone(n: string) { const b = this.bones[n]; if (b) return b; const top = this.root.parent; if (!top) return null; top.traverse(o => { if ((o as Bone).isBone && !this.bones[o.name]) this.bones[o.name] = o as Bone; if (o.name === 'asterion-horn') this.horn = this.measured(o as Mesh); if ((o as SkinnedMesh).isSkinnedMesh && !this.skin) this.skin = o as SkinnedMesh; }); this.horns(); return this.bones[n] ?? null; }
   private skin: SkinnedMesh | null = null; private grab = { L: HORN_L.clone(), R: HORN_R.clone(), wound: new Vector3() }; private crowned = false;
@@ -67,7 +69,7 @@ class Storm implements AsterionPart {
 
   // --- what is felt ---
   private quake(k: number, p: V3, y = -1) { const l = Math.hypot(p.x - this.hero.x, p.y - this.hero.y, p.z - this.hero.z), f = 1 / (1 + (l / 15) ** 2); if (k * f > 0.03) QUAKE.kicks.push({ k: k * f, dir: { x: (this.hero.x - p.x) / (l + 1) * 0.7, y, z: (this.hero.z - p.z) / (l + 1) * 0.7 } }); }
-  private light(p: V3, power: number, y = 2) { if (power < this.spark) return; this.spark = power; this.flash.position.set(p.x, p.y + y, p.z); }
+  private light(p: V3, power: number, y = 2) { if (this.g.phase === 'fists' && !this.g.ride) power *= 0.4; /* the lens is close, and his hide would burn white */ if (power < this.spark) return; this.spark = power; this.flash.position.set(p.x, p.y + y, p.z); }
   private many(i: number, rate: number, dt: number) { const o = this.owed; o[i] = Math.min(28, o[i] + rate * dt); const n = Math.floor(o[i]); o[i] -= n; return n; }
   private later(what: Due['what'], p: V3, t: number) { const d = this.due.find(q => q.t < 0); if (!d) return; d.t = t; d.what = what; d.p.x = p.x; d.p.y = p.y; d.p.z = p.z; }
 
@@ -171,6 +173,17 @@ class Storm implements AsterionPart {
       case 'bout-mortal': this.later('mortal', p, C); break;
       case 'bout-hurl': this.quake(1.3, this.hero, 0.4); this.shock.hit(p, 0.5, 0.22); break;
       case 'gate': { this.a.x = p.x; this.a.y = y + 0.5; this.a.z = p.z; const w = { h: 6 } as Wall; this.sheet(this.a, w, -Math.sin(g.spec.yaw), -Math.cos(g.spec.yaw), 1.2); this.stains.wipe(); break; }
+      // --- before and after ---
+      case 'stirs': this.puff(0.7); b.billow(p, 4, 1.6, 0.6, 0.4, 1, 0.35, y); break;
+      case 'mortal': this.on('Head', this.a, this.crowned ? this.grab.wound : undefined); b.gore(this.a, 40, 7, fz * 0.5, 0.3, -fx * 0.5, 0.8, y, 0, 1.2); this.bellow(this.on('Jaw', this.c), 0.8); break;
+      case 'knee': b.ring(p, 26, 1.4, 8, 0.9, 1.2, 0.5, y); b.grit(p, 24, 8, 0.24, y, STONE); this.on('Head', this.a, this.crowned ? this.grab.wound : undefined); b.gore(this.a, 26, 5, fx * 0.4, 0.1, fz * 0.4, 0.7, y, 0, 1.2); if (this.open(p.x, p.z)) this.stains.add(STAIN.crack, p.x, y, p.z, b.R() * TAU, 2.6, 2.6, 60); this.quake(1.1, p); break;
+      case 'driven': this.on('Jaw', this.a); b.gore(this.a, 22, 8, -fx * 0.4, 0.7, -fz * 0.4, 0.7, y); this.quake(0.9, p, 0.6); this.shock.hit(this.a, 0.5, 0.22); this.puff(1.6); break;
+      // --- the islands ---
+      case 'teeters': this.a.x = p.x; this.a.y = y; this.a.z = p.z; b.grit(this.a, 34, 8, 0.32, -1e4, STONE, fx, 0.4, fz, 0.6); b.billow(this.a, 6, 1.4, 2, 0.7, 1.4, 0.4, -1e4); this.quake(0.8, p); break;
+      case 'groans': this.quake(1, this.hero, -0.6); b.billow(p, 9, 5, 1.2, 1, 1.8, 0.4, -1e4); break;
+      case 'rift-tell': b.sparks(p, 16, 6, 0.04, 0.7, 0, 1, 0, 0.5, -1e4); break;
+      case 'rift': b.sparks(p, 46, 13, 0.05, 0.9, 0, 1, 0, 0.45, -1e4); this.light(p, 240, 1.6); this.quake(0.4, p, 0.6); break;
+      case 'seared': case 'burnt': this.a.x = p.x; this.a.y = p.y + 0.9; this.a.z = p.z; b.sparks(this.a, 40, 8, 0.045, 0.7, 0, 0.8, 0, 0.8, -1e4); for (let i = 0; i < 16; i++) b.one(KIND.flame, this.a.x + (b.R() - 0.5) * 0.7, this.a.y + (b.R() - 0.5) * 1.3, this.a.z + (b.R() - 0.5) * 0.7, 0, 1.6 + b.R() * 1.6, 0, 0.35 + b.R() * 0.3, 0.3, 0.55, FIRE, 0.9, 0.6, 1.2, 0, -1e4, b.R() * 0.4); this.light(this.a, 200, 0.4); this.quake(0.8, this.hero, 0.5); break;
       // --- the mountain ---
       case 'slab-falls': this.a.x = p.x; this.a.y = p.y - 0.6; this.a.z = p.z; b.billow(this.a, 7, 3.4, 2.4, 1.3, 1.9, 0.42, -1e4); b.grit(this.a, 7, 6, 0.4, -1e4, STONE); this.quake(0.24, p); break;
       case 'rock-tell': { this.c.x = p.x; this.c.y = this.floor(p); this.c.z = p.z; this.later('rock', this.c, K.slide.warn); const R = b.R; for (let i = 0; i < 12; i++) b.one(KIND.smoke, p.x + (R() - 0.5) * 2, p.y + 5 + R() * 3, p.z + (R() - 0.5) * 2, 0, -13 - R() * 4, 0, 1.1, 0.6, 1.8, b.dust, 0.5, -6, 0.2, 0.7, this.c.y, R() * 0.25); this.rocks.drop(this.c, K.slide.warn); break; }
@@ -192,7 +205,7 @@ class Storm implements AsterionPart {
   update(sim: Sim, dt: number) {
     const g = this.g, P = sim.player.p, E = this.env, a = g.act, R = g.ride, b = this.b, r = b.R; dt = Math.min(dt, 0.1); this.clock += dt; E.clock.value += dt; E.sim.value = sim.time; E.eye.value.set(P.x, P.y + 1, P.z); this.hero.x = P.x; this.hero.y = P.y + 1; this.hero.z = P.z; this.carried(sim, dt);
     if (g.phase !== this.phase) { if (g.phase === 'cow' || g.phase === 'sleep') this.stains.wipe(); this.phase = g.phase; } const awake = g.phase !== 'sleep' && g.phase !== 'won', f = this.way(g.yaw), fx = f.x, fz = f.z, at = g.world(g.p), y = g.spec.p.y, slide = g.phase === 'slide', born = g.cow.burst > 0.9;
-    if (awake && born && !R) { this.steps(dt, at); this.run(dt, at, fx, fz); }
+    this.press((awake && born || a?.kind === 'wake') && R?.id !== 'taken' && g.phase !== 'won'); if (awake && born && !R) { this.steps(dt, at); this.run(dt, at, fx, fz); }
     // His breath, and it can be counted: slow when he stalks, a gale when he is spent.
     if (awake && born) { const spent = a?.kind === 'open' || a?.kind === 'stuck' || R?.id === 'bout', every = g.speed > 8 ? 0.5 : spent ? 0.95 : 1.9, u = this.clock % every / every; if (u < 0.42) { const n = this.many(0, (spent ? 46 : g.speed > 8 ? 42 : 22), dt); if (n) this.breath(spent ? 1 : 0.55, n); } }
     // The far side of the wall.
@@ -209,12 +222,21 @@ class Storm implements AsterionPart {
     const l = Math.hypot(at.x - P.x, at.z - P.z), want = R ? R.id === 'taken' ? R.step === 2 ? 0.75 : 0.4 : R.id === 'neck' && R.step > 0 && R.step < 6 ? 0.22 : 0.04 : slide ? (a?.kind === 'lunge' ? 0.42 : 0.22) : awake && g.speed > 8 ? 0.42 / (1 + (l / 11) ** 2) : g.phase === 'maze' && g.risen > 0 && g.risen < 1 ? 0.55 : 0; this.hum += (want - this.hum) * Math.min(1, dt * 7); QUAKE.hum = g.phase === 'won' || g.phase === 'sleep' ? 0 : this.hum;
     this.spark *= Math.exp(-dt * 9); if (this.spark < 3) this.spark = 0; this.flash.intensity = this.spark; this.flash.color.setHex(0xffa866);
     // Before he is out, it is the wooden cow that burns, from within: the one red thing in the court.
-    if (g.phase === 'cow' && g.cow.burst < 1.6 && this.spark < 60) { const q = this.v.set(at.x, y + 2.6, at.z), dx = this.eye.x - q.x, dz = this.eye.z - q.z, d = Math.hypot(dx, dz) || 1; this.flash.position.set(q.x + dx / d * 3.4, q.y + 1.6, q.z + dz / d * 3.4); this.flash.color.setHex(0xff4a22); this.flash.intensity = 190 * (1.6 - g.cow.burst) / 1.6 * (0.85 + 0.15 * Math.sin(this.clock * 7)); }
+    if (g.phase === 'cow' && g.cow.burst < 1.6 && this.spark < 60) { const q = this.v.set(at.x, y + 2.6, at.z), dx = this.eye.x - q.x, dz = this.eye.z - q.z, d = Math.hypot(dx, dz) || 1; this.flash.position.set(q.x + dx / d * 3.4, q.y + 1.6, q.z + dz / d * 3.4); const bare = a?.kind === 'wake'; this.flash.color.setHex(bare ? 0xffa27a : 0xff4a22); if (bare) { this.flash.position.x += dz / d * 3.6; this.flash.position.z -= dx / d * 3.6; this.flash.position.y += 1.6; } this.flash.intensity = (bare ? 95 : 190) * (1.6 - g.cow.burst) / 1.6 * (0.85 + 0.15 * Math.sin(this.clock * 7)); }
+    // And at the last, when he goes about with his death in him, a little of it goes with him, or he would be black upon black.
+    if (a?.kind === 'mortal' && this.spark < 90) { const q = this.v.set(at.x, y + 3, at.z), dx = this.eye.x - q.x, dz = this.eye.z - q.z, d = Math.hypot(dx, dz) || 1; this.flash.position.set(q.x + (dx * 3.6 + dz * 2.6) / d, q.y + 2.4, q.z + (dz * 3.6 - dx * 2.6) / d); this.flash.color.setHex(0xffa27a); this.flash.intensity = 150; }
+    // Out on the ledge over the river, all the light there is comes up from it, and he stands before it.
+    if (g.phase === 'won') { const m = g.world({ x: PASSAGE.p.x, y: PASSAGE.p.y, z: PASSAGE.p.z - 25 }); this.flash.position.set(m.x, m.y + 1.2, m.z); this.flash.color.setHex(0xff3a18); this.flash.intensity = 190 * smooth(g.pt / 2) * (0.92 + 0.08 * Math.sin(this.clock * 3.1)); }
     // A lamp of his own, high on the side he is seen from, so that he is read against whatever is behind him.
-    { const dx = this.eye.x - P.x, dz = this.eye.z - P.z, d = Math.hypot(dx, dz) || 1, x = dx / d, z = dz / d, body = this.v.set(P.x, P.y, P.z); const last = R?.id === 'bout', side = last ? 0 : 1.1, near = last ? 2.1 : 1.25; body.x += SADDLE.at.x; body.y += SADDLE.at.y; body.z += SADDLE.at.z; this.rim.position.set(body.x + x * near - z * side * 0.8, body.y + 1.7, body.z + z * near + x * side * 0.8); this.rim.intensity += ((g.phase === 'sleep' || g.phase === 'won' || !this.seen ? 0 : (R?.id === 'bout' ? 42 : a?.kind === 'stuck' || a?.kind === 'unhorn' ? 5 : R || a?.mark ? 15 : (g.phase === 'maze' ? 26 : 14) * clamp((Math.hypot(at.x - P.x, at.z - P.z) - 2) / 4, 0.75, 1)) * this.arc.glow) - this.rim.intensity) * Math.min(1, dt * 6); }
+    { const dx = this.eye.x - P.x, dz = this.eye.z - P.z, d = Math.hypot(dx, dz) || 1, x = dx / d, z = dz / d, body = this.v.set(P.x, P.y, P.z); const last = R?.id === 'bout', wedged = a?.kind === 'stuck' || a?.kind === 'unhorn', play = !last && !wedged && !R && !a?.mark, side = last ? 0 : wedged ? 0.5 : play ? 1.9 : 1.1, near = last ? 2.1 : wedged ? 3.2 : play ? 2.5 : 1.25; /* In play it stands well off him: near by it burned stripes into the folds of his cloak. */ body.x += SADDLE.at.x; body.y += SADDLE.at.y; body.z += SADDLE.at.z; let free = 1; if (play || wedged) { this.v2.x = body.x + x * near - z * side * 0.8; this.v2.y = P.y; this.v2.z = body.z + z * near + x * side * 0.8; free = room(g, g.mine(this.v2)); } /* and nearer him, and lower, where it would burn a hole in a wall or in the bull */ const u = play ? 0.45 + 0.55 * free : 1; this.rim.position.set(body.x + (x * near - z * side * 0.8) * u, body.y + (play ? lerp(1.9, 2.5, free) : 1.7), body.z + (z * near + x * side * 0.8) * u); this.rim.intensity += ((g.phase === 'sleep' || g.phase === 'won' || !this.seen ? 0 : (R?.id === 'bout' ? 27 : wedged ? 24 * (0.25 + 0.75 * free) : R || a?.mark ? 15 : (g.phase === 'maze' ? 60 : g.phase === 'fists' ? 44 : 46) * (0.2 + 0.8 * free) * clamp((Math.hypot(at.x - P.x, at.z - P.z) - 2) / 4, 0.75, 1)) * this.arc.glow) - this.rim.intensity) * Math.min(1, dt * 6); }
     this.arc.update(g, dt, this.eye, P, g.spec.p); this.rim.color.copy(this.arc.lamp); b.light = this.arc.pale; { const L = this.arc.pale; this.air[0] = 0.02 + 0.2 * L[0]; this.air[1] = 0.017 + 0.19 * L[1]; this.air[2] = 0.015 + 0.18 * L[2]; b.dust = this.air; }
-    this.rocks.update(dt); this.stains.update(); this.shock.update(dt, P); b.bits.flush();
+    this.shore(dt, P); this.rocks.update(dt); this.stains.update(); this.shock.update(dt, P); b.bits.flush();
     if (this.warm > 0) { this.warm--; for (const m of this.meshes) m.visible = true; }
+  }
+  /** The dark under him, gone as he leaves the ground. */
+  private press(there: boolean) {
+    for (let i = 0; i < 4; i++) { const p = this.on(HOOF[i], this.a), f = this.floor(p); this.tread.set(i, p.x, f, p.z, there ? 0.94 * clamp(1.6 - (p.y - f) / 1.4, 0, 1) : 0); }
+    const h = this.on('Hips', this.a), x = h.x, y = h.y, z = h.z, c = this.on('Chest', this.a); c.x = (c.x + x) / 2; c.z = (c.z + z) / 2; const f = this.floor(c); this.tread.set(4, c.x, f, c.z, there ? 0.8 * clamp(1.7 - (Math.min(y, c.y) - f) / 5, 0, 1) : 0);
   }
   /** Four hooves, each where it truly comes down. */
   private steps(dt: number, at: V3) {
@@ -235,13 +257,13 @@ class Storm implements AsterionPart {
   }
   /** The whole mountain, a dozen paces behind: a wall of dust that rolls with boulders in it, and his shadow thrown down the way before it. */
   private mountain(sim: Sim, dt: number, at: V3, fx: number, fz: number) {
-    const g = this.g, b = this.b, R = b.R, P = sim.player.p, slide = g.phase === 'slide', gone = g.ride?.id === 'taken'; if (!slide && g.pt > 3) { this.shadow.set(0, 0, 0, 1, 0, 0); return; }
-    const y = this.floor(at), back = gone ? PASSAGE.d / 2 + 5 : 4.5, base = gone ? g.world({ x: PASSAGE.p.x, y: 0, z: PASSAGE.p.z }) : at, n = this.many(5, 62, dt), yaw = g.spec.yaw, sx = Math.cos(yaw), sz = -Math.sin(yaw), dx = -Math.sin(yaw), dz = -Math.cos(yaw);
+    const g = this.g, b = this.b, R = b.R, P = sim.player.p, slide = g.phase === 'slide', gone = g.ride?.id === 'taken', fights = !!g.duel || g.waits !== null || g.act?.kind === 'spring'; if (!slide && g.pt > 3) { this.shadow.set(0, 0, 0, 1, 0, 0); return; }
+    const y = this.floor(at), back = gone ? PASSAGE.d / 2 + 5 : g.p.z < g.mine(P).z + 2 ? 15 : 4.5, ahead = slide && !gone && g.p.z < g.mine(P).z + 2, base = gone ? g.world({ x: PASSAGE.p.x, y: 0, z: PASSAGE.p.z }) : ahead ? P : at, n = this.many(5, ahead ? 26 : 62, dt), yaw = g.spec.yaw, sx = Math.cos(yaw), sz = -Math.sin(yaw), dx = -Math.sin(yaw), dz = -Math.cos(yaw);
     for (let i = 0; i < n; i++) { const s = (R() - 0.5) * 34, far = Math.abs(s) / 17, h = R(); if (i % 5 === 4) b.one(KIND.chip, base.x + sx * s - dx * back, y + 3 + h * 5, base.z + sz * s - dz * back, dx * (8 + R() * 9), 2 + R() * 6, dz * (8 + R() * 9), 2.2, 0.3 + R() ** 2 * 1.5, 0.4, STONE, 1, -18, 0.05, 0, y - 0.6); else b.one(KIND.smoke, base.x + sx * s - dx * (back + 1 + R() * 5 + far * -5), y + h * 7 * (1 - far * 0.4), base.z + sz * s - dz * (back + 1 + R() * 5 + far * -5), dx * (6 + R() * 6), 1 + R() * 3.5, dz * (6 + R() * 6), 1.6 + R() * 1.2, 2.2, 6 + R() * 4, i % 3 ? b.dust : STONE, 0.5, 0, 0.5, 0.35, -1e4); }
     // Runnels of grit over the slabs, past Dante's feet: the way itself is going.
-    if (slide) { const big = this.many(7, 11, dt); for (let i = 0; i < big; i++) { const s = (R() < 0.5 ? -1 : 1) * (5.4 + R() * 7), q = 13; this.a.x = P.x + sx * s - dx * q; this.a.z = P.z + sz * s - dz * q; const fl = this.floor(this.a), v = 12 + R() * 8; for (let j = 0; j < 4; j++) b.one(KIND.smoke, this.a.x, fl + 0.4, this.a.z, dx * v, 1 + R() * 2, dz * v, 1.5 + R(), 0.8, 3 + R() * 2.4, b.dust, 0.45, 0, 0.5, 0.7, -1e4, R() * 0.3); } }
-    const m = this.many(6, 44, dt); for (let i = 0; i < m; i++) { const s = (R() - 0.5) * 9, q = 3 + R() * 7; this.a.x = P.x + sx * s - dx * q; this.a.z = P.z + sz * s - dz * q; const fl = this.floor(this.a); if (i % 3) b.one(KIND.chip, this.a.x, fl + 0.4, this.a.z, dx * (12 + R() * 6), 1 + R() * 3, dz * (12 + R() * 6), 1.4, 0.08 + R() ** 3 * 0.4, 0.1, STONE, 1, -16, 0.08, 0, fl - 1.2); else b.one(KIND.smoke, this.a.x, fl + 0.2, this.a.z, dx * (10 + R() * 5), 0.4, dz * (10 + R() * 5), 0.8, 0.4, 1.8, b.dust, 0.32, 0, 0.6, 0.8, fl - 1); }
-    if (slide && !g.ride && g.act?.kind === 'bound') { const q = g.act.t - K.bound.crouch, down = alongOf(g.p); if (q > 0 && q < K.bound.air + 0.2) this.shadow.set(g.p.x + Math.sin(wayYaw(down)) * 3.2, g.p.z + Math.cos(wayYaw(down)) * 3.2, wayYaw(down), 8.5, 0.92, this.clock); else this.shadow.set(0, 0, 0, 1, 0, 0); } else if (slide && !g.ride) { const me = g.mine(P), gap = Math.max(2, hdist(g.p, me)), hot = g.act?.kind === 'lunge', u = hot ? smooth(g.act!.t / 0.5) : 0, long = lerp(clamp(gap + 5, 9, 60), gap + 10, u), down = alongOf(g.p); this.shadow.set(g.p.x, g.p.z, wayYaw(down), long, g.pt < 1 ? 0 : lerp(clamp(1.05 - gap / 45, 0.35, 0.7), 0.9, u), this.clock); } else this.shadow.set(0, 0, 0, 1, 0, 0); void fx; void fz; void STEPS; void wayAt; void PIERS; void GORE;
+    if (slide && !fights) { const big = this.many(7, 11, dt); for (let i = 0; i < big; i++) { const s = (R() < 0.5 ? -1 : 1) * (5.4 + R() * 7), q = 13; this.a.x = P.x + sx * s - dx * q; this.a.z = P.z + sz * s - dz * q; const fl = this.floor(this.a), v = 12 + R() * 8; for (let j = 0; j < 4; j++) b.one(KIND.smoke, this.a.x, fl + 0.4, this.a.z, dx * v, 1 + R() * 2, dz * v, 1.5 + R(), 0.8, 3 + R() * 2.4, b.dust, 0.45, 0, 0.5, 0.7, -1e4, R() * 0.3); } }
+    const m = this.many(6, fights ? 8 : 44, dt); for (let i = 0; i < m; i++) { const s = (R() - 0.5) * 9, q = 3 + R() * 7; this.a.x = P.x + sx * s - dx * q; this.a.z = P.z + sz * s - dz * q; const fl = this.floor(this.a); if (i % 3) b.one(KIND.chip, this.a.x, fl + 0.4, this.a.z, dx * (12 + R() * 6), 1 + R() * 3, dz * (12 + R() * 6), 1.4, 0.08 + R() ** 3 * 0.4, 0.1, STONE, 1, -16, 0.08, 0, fl - 1.2); else b.one(KIND.smoke, this.a.x, fl + 0.2, this.a.z, dx * (10 + R() * 5), 0.4, dz * (10 + R() * 5), 0.8, 0.4, 1.8, b.dust, 0.32, 0, 0.6, 0.8, fl - 1); }
+    if (slide) { const m = g.mine(P), y0 = g.floorAt(m); this.shadow.plane(m.x, m.z, y0, (g.floorAt({ x: m.x + 0.8, z: m.z }) - g.floorAt({ x: m.x - 0.8, z: m.z })) / 1.6, (g.floorAt({ x: m.x, z: m.z + 0.8 }) - g.floorAt({ x: m.x, z: m.z - 0.8 })) / 1.6); } if (slide && !g.ride && g.act?.kind === 'bound') { const q = g.act.t - K.bound.crouch, down = alongOf(g.p); if (q > 0 && q < K.bound.air + 0.2) this.shadow.set(g.p.x + Math.sin(wayYaw(down)) * 3.2, g.p.z + Math.cos(wayYaw(down)) * 3.2, wayYaw(down), 8.5, 0.92, this.clock); else this.shadow.set(0, 0, 0, 1, 0, 0); } else if (slide && !g.ride && !fights) { const me = g.mine(P), gap = Math.max(2, hdist(g.p, me)), hot = g.act?.kind === 'lunge', u = hot ? smooth(g.act!.t / 0.5) : 0, long = lerp(clamp(gap + 5, 9, 60), gap + 10, u), down = alongOf(g.p); this.shadow.set(g.p.x, g.p.z, wayYaw(down), long, g.pt < 1 ? 0 : lerp(clamp(1.05 - gap / 45, 0.35, 0.7), 0.9, u), this.clock); } else this.shadow.set(0, 0, 0, 1, 0, 0); void fx; void fz; void STEPS; void wayAt; void PIERS; void GORE;
   }
   /** For Dante's body: what it is doing on him, and the places on the beast that his hands have to meet. */
   private carried(sim: Sim, dt: number) {
@@ -292,7 +314,21 @@ class Storm implements AsterionPart {
     this.frame.makeRotationFromQuaternion(new Quaternion().setFromUnitVectors(root.sub(tip).normalize(), UP)).multiply(new Matrix4().makeTranslation(-tip.x, -tip.y, -tip.z)); const inv = this.frame.clone().invert();
     [0.62, 0.86, 0.9].forEach((k, j) => { const s = this.grip[j] ?? this.third; let n = 0; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(this.frame); if (Math.abs(v.y - k * far) < far * 0.09) { s.add(v); n++; } } s.multiplyScalar(1 / Math.max(1, n)).applyMatrix4(inv); }); return m;
   }
-  dispose() { SADDLE.now = null; SADDLE.bare = false; QUAKE.hum = 0; QUAKE.kicks.length = 0; for (const m of this.meshes) { m.geometry.dispose(); (m.material as Material).dispose(); } this.flash.dispose(); this.rim.dispose(); this.arc.dispose(); }
+  /** Out over the river there is wind, up off the water and in at him: it has his cloak, and carries steam and sparks past him. */
+  private pit: Object3D[] = [];
+  private shore(dt: number, P: V3) {
+    const g = this.g, k = g.phase === 'won' ? smooth((g.pt - 1.2) / 2) : 0; GALE.x = k * (4.6 + 2.2 * Math.sin(this.clock * 0.9)); GALE.z = k * (5.4 + 2 * Math.sin(this.clock * 0.63 + 1)); /* The wall of the pit goes with the eye wherever it goes, and would stand up through this sky. */ if (!this.pit.length) { let o: Object3D = this.root; while (o.parent) o = o.parent; if (o !== this.root) this.pit = o.children.filter(c => c.userData.common); } for (const o of this.pit) o.visible = !(g.phase === 'won' && g.pt > 1.4 && g.pt < 60); if (k <= 0) return;
+    const b = this.b, R = b.R, m = g.world({ x: PASSAGE.p.x, y: PASSAGE.p.y, z: PASSAGE.p.z - 23.5 }); void P;
+    for (let i = this.many(9, 90 * k, dt); i > 0; i--) { const near = R() < 0.35, s = (R() - 0.5) * (near ? 14 : 70), z = near ? R() * 5 : 6 + R() * 42; b.one(KIND.spark, m.x + s, m.y - (near ? 3 : 11) + R() * 4, m.z - z, 1.2 + R() * 2, 2.2 + R() * 3.4, 0.6 + R() * 1.6, 3 + R() * 2.5, (near ? 0.02 : 0.085) * (0.7 + R()), 0.01, EMBER, 1.5, 0.35, 0.05, 0.02); }
+    for (let i = this.many(10, 6 * k, dt); i > 0; i--) { const s = (R() - 0.5) * 46; b.one(KIND.smoke, m.x + s, m.y - 13, m.z - 4 - R() * 26, 1.4 + R(), 2.6 + R() * 1.8, 0.5 + R() * 0.6, 5 + R() * 2.5, 2.4, 8 + R() * 5, REEK, 0.2, 0.05, 0.08, 0.5); }
+  }
+  dispose() { GALE.x = GALE.z = 0; SADDLE.now = null; SADDLE.bare = false; QUAKE.hum = 0; QUAKE.kicks.length = 0; for (const m of this.meshes) { m.geometry.dispose(); (m.material as Material).dispose(); } this.flash.dispose(); this.rim.dispose(); this.arc.dispose(); }
 }
 const UP = new Vector3(0, 1, 0);
 export function asterionStorm(g: Asterion, sim: Sim): AsterionPart { return new Storm(g, sim); }
+/** 0 to 1: how much room a lamp has there before it is up against a wall, a pier, the cliff or the bull. */
+function room(g: Asterion, q: V3) {
+  let m = g.phase === 'slide' ? 9 : A.court.half - Math.max(Math.abs(q.x), Math.abs(q.z)); const box = (p: V3, yaw: number, w: number, d: number) => { const c = Math.cos(yaw), n = Math.sin(yaw), x = q.x - p.x, z = q.z - p.z; m = Math.min(m, Math.hypot(Math.max(0, Math.abs(x * c - z * n) - w), Math.max(0, Math.abs(x * n + z * c) - d))); };
+  if (g.phase !== 'slide') { for (const w of WALLS) { const s = g.walls.get(w.id)!; if (s.up > 0.1 && !s.broken) box(w.p, w.yaw, w.w / 2, w.d / 2); } for (const p of PIERS) if (g.piers.get(p.id)!.up > 0.1) box(p.p, 0, A.pier.half, A.pier.half); }
+  const four = g.stance === 'four'; box(g.p, g.yaw, 1.4, four ? 3.6 : 1.4); const k = Math.min(1, Math.max(0, m - 0.2) / 2.4); return k * k * (3 - 2 * k);
+}

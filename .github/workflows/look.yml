@@ -1,0 +1,48 @@
+# Is every level whole on a real graphics card? Three fights a level and three moments of every scene, with whatever the card refused (tools/card/look.mjs).
+# Put the label "look" on a pull request before its build goes to anyone. It is free, unlike the rented card, but takes longer.
+name: Look
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: look-${{ github.event.pull_request.number || github.ref }}-${{ github.event.label.name }}
+  cancel-in-progress: true
+env:
+  PLAYWRIGHT: "1.63.0"
+  INFERNO_CARD: 1
+jobs:
+  look:
+    name: ${{ matrix.what || 'fights' }} in ${{ matrix.levels }}
+    if: ${{ github.event_name != 'pull_request' || github.event.label.name == 'look' }}
+    runs-on: macos-15
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        what: ["", scenes]
+        levels: [wood gate limbo, lust gluttony avarice, styx dis heresy, violence malebolge cocytus]
+        include:
+          - { what: "", levels: arena-asterion arena-emperor arena-nimrod arena-minos arena-charon arena-worm }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm install --no-save --no-package-lock "playwright@$PLAYWRIGHT"
+      - run: npx playwright install chromium
+      - run: node tools/card/look.mjs $WHAT shots/look $LEVELS | tee look.txt; exit ${PIPESTATUS[0]}
+        shell: bash
+        env: { WHAT: "${{ matrix.what }}", LEVELS: "${{ matrix.levels }}" }
+      - run: cat look.txt >> "$GITHUB_STEP_SUMMARY"
+        if: ${{ !cancelled() }}
+      - id: name
+        if: ${{ !cancelled() }}
+        env: { NAME: "look-${{ matrix.what || 'fights' }}-${{ matrix.levels }}" }
+        run: echo "name=${NAME// /-}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with: { name: "${{ steps.name.outputs.name }}", path: shots/look, retention-days: 7, if-no-files-found: ignore }
