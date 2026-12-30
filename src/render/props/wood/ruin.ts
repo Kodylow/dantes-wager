@@ -9,7 +9,7 @@ const NONE = new Matrix4().makeScale(0, 0, 0);
 
 /** The hillside goes to pieces round the chase: stones break out of the banks, bounce across the way and shatter, and the ground jumps. Nothing here can hurt him; what can is the sim's (perils.ts), and shows itself first. */
 export class Ruin {
-  readonly root = new Group(); private mesh: InstancedMesh; private stones: Stone[] = []; private next = 0; private i = 0; private tree: Group; private log: Mesh; private lain = 0; private m = new Matrix4(); private s = new Vector3(); private dq = new Quaternion(); private rand: () => number; private was: object | null = null; private crashed = false; private paw = 0;
+  readonly root = new Group(); private mesh: InstancedMesh; private stones: Stone[] = []; private next = 0; private i = 0; private tree: Group; private log: Mesh; private lain = 0; private m = new Matrix4(); private s = new Vector3(); private dq = new Quaternion(); private rand: () => number; private was: object | null = null; private crashed = false; private paw = 0; private held: object | null = null;
   constructor(rock: BufferGeometry, stone: Material, trunk: BufferGeometry, bark: Material, rand: () => number) {
     this.rand = rand; this.mesh = new InstancedMesh(rock, stone, R.n); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.mesh.visible = false;
     for (let i = 0; i < R.n; i++) { this.stones.push({ p: new Vector3(0, -999, 0), v: new Vector3(), q: new Quaternion(), spin: new Vector3(1, 0, 0), a: 0, size: 0, t: 99, floor: 0, down: true }); this.mesh.setMatrixAt(i, NONE); }
@@ -20,8 +20,11 @@ export class Ruin {
   update(dt: number, sim: Sim, c: Sim['chases'][number] | undefined, she: Vector3, running: boolean) {
     if (dt <= 0) return; const live = !!c && (c.id === 'wolf' || c.id === 'wolf-again'); if (dt > 9) { this.clear(); return; }
     if (live && (this.next -= dt) <= 0) { this.next = R.every * (0.5 + this.rand()); this.shed(sim, c!); }
-    let any = false; for (let i = 0; i < R.n; i++) { const o = this.stones[i]; if (o.t > R.lie) continue; any = true; this.fly(o, dt); const k = o.size * (o.t > R.lie - 0.6 ? Math.max(0, (R.lie - o.t) / 0.6) : 1); if (k <= 0) { this.mesh.setMatrixAt(i, NONE); o.t = 99; } else this.mesh.setMatrixAt(i, this.m.compose(o.p, o.q, this.s.setScalar(k))); }
-    this.mesh.visible = any; if (any) this.mesh.instanceMatrix.needsUpdate = true; this.fell(dt, sim);
+    // While the lens stands before him and looks back, nothing of any size comes between the two.
+    const n = sim.perils.now, shot = n && sim.perils.left < 0.84 && sim.perils.left > -0.3 ? n : null, P = sim.player.p, fx = shot ? -Math.sin(shot.yaw) : 0, fz = shot ? -Math.cos(shot.yaw) : 0;
+    let any = false; for (let i = 0; i < R.n; i++) { const o = this.stones[i]; if (o.t > R.lie) continue; any = true; this.fly(o, dt);
+      if (shot && o.size > 0.26) { const x = o.p.x - P.x, z = o.p.z - P.z, on = x * fx + z * fz, off = x * -fz + z * fx, wide = 1.1 + o.size + Math.max(0, on) * 0.24; if (on > -0.8 && on < 11 && Math.abs(off) < wide) { if (shot !== this.held) { o.t = 99; this.mesh.setMatrixAt(i, NONE); continue; } const by = (Math.sign(off) || 1) * (wide - Math.abs(off)) * Math.min(1, dt * 14); o.p.x += -fz * by; o.p.z += fx * by; } } const k = o.size * (o.t > R.lie - 0.6 ? Math.max(0, (R.lie - o.t) / 0.6) : 1); if (k <= 0) { this.mesh.setMatrixAt(i, NONE); o.t = 99; } else this.mesh.setMatrixAt(i, this.m.compose(o.p, o.q, this.s.setScalar(k))); }
+    this.held = shot; this.mesh.visible = any; if (any) this.mesh.instanceMatrix.needsUpdate = true; this.fell(dt, sim);
     // Her weight, felt through the ground.
     if (live && running && (this.paw += dt) > 0.34) { this.paw = 0; ASKS.jolts.push({ k: 0.2, p: { x: she.x, y: she.y, z: she.z } }); ASKS.noises.push({ name: 'g_step', p: { x: she.x, y: she.y, z: she.z }, db: -2, rate: 1.25 + this.rand() * 0.2 }); if (this.rand() < 0.6) ASKS.bursts.push({ p: { x: she.x, y: she.y + 0.2, z: she.z }, what: 'dust', size: 1.7, n: 4, wide: 1.2 }); }
   }

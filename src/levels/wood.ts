@@ -335,7 +335,7 @@ export default level(k, {
     { zone: zone(39.6, 24, -420, 35.2, 22, 34), dir: at(-1, 0, 0), strength: 12, period: 5.5, on: 3, phase: 0 },
   ],
   // On a wall the lens falls back, so that there is a man on a height and not a back against a stone: how far up it goes, and how far down.
-  views: ([[0, 5.6, -59, 7, 7, 3], [0, 10.4, -193.6, 36, 5.6, 3], [87, -2, -299.8, 7, 8, 3], [86, 6.4, -304, 12, 6, 3], [10, 24.6, -436, 40, 10, 3], [-6, 36.4, -450.6, 6, 9, 3], [20, 47.4, -462.6, 6, 9, 3], [4, 58.8, -480, 48, 10, 3]] as const).map(([x, y, z, w, h, d], i) => ({ id: `height-${i}`, zone: zone(x, y, z, w, h, d), dist: 8.2, fov: 62 })),
+  views: ([[0, 5.6, -59, 7, 7, 3], [0, 10.4, -193.6, 36, 5.6, 3], [87, -2, -299.8, 7, 8, 3], [86, 6.4, -304, 12, 6, 3], [16, 24.6, -444.5, 14, 10, 3], [-5, 36.4, -452, 8, 9, 3], [20, 47.4, -462.6, 6, 9, 3], [4, 58.8, -480, 48, 10, 3], [89, -1.4, -242.6, 10, 12, 3], [86, 10.4, -387.6, 10, 6, 11]] as const).map(([x, y, z, w, h, d], i) => ({ id: `height-${i}`, zone: zone(x, y, z, w, h, d), dist: 8.2, fov: 62 })),
   // One move to a foe, and none of it said before he can use it. The beasts teach what no blade is any good for.
   teaches: [
     { foes: 'a', only: ['strike', 'dodge'] }, { foes: 'z', only: ['strike', 'parry'] }, { foes: 'b', only: ['parry', 'riposte', 'finish'] }, { foes: 'c', only: ['wheel', 'lock', 'dodge'] }, { foes: 'k', only: ['break', 'finish'] },

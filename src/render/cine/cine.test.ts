@@ -66,6 +66,14 @@ describe('the director', () => {
   it('can be skipped through, and stopped dead, leaving nobody behind', () => {
     const o = set(); expect(o.run(film([wide, shot(), wide]), undefined, 20, true)).toBeLessThan(0.5); expect(o.log.filter(x => x === 'over')).toHaveLength(1); o.run(film([wide]), undefined, 1); o.d.stop(); expect(o.root.children.filter(c => c.visible)).toHaveLength(0); expect(o.veil.at(-1)).toBe(1);
   });
+  it('goes from line to line at a press, over what is silent between them, and ends after the last', () => {
+    const say = (t: string) => shot({ dur: 5, line: { who: 'a', text: t, ours: true } }), o = set(), s = film([shot({ dur: 5 }), say('one'), shot({ dur: 5 }), shot({ dur: 5 }), say('two'), shot({ dur: 5 })]), seen: number[] = []; o.sim.cutscene = 'x'; o.d.play(s, 1, false);
+    for (let i = 0; i < 3 && o.sim.cutscene; i++) { o.d.play(s, 1 / 30, true); seen.push(o.d.onScreen?.shot ?? -1); } expect(seen).toEqual([1, 4, 4]); for (let t = 0; o.sim.cutscene && t < 1; t += 1 / 30) o.d.play(s, 1 / 30, false); expect(o.sim.cutscene).toBeNull(); expect(o.log.filter(x => x.startsWith('line'))).toEqual(['line one', 'line two']);
+  });
+  it('is passed over whole at once, from any moment, but still waits for an answer', () => {
+    const s = film([wide, shot(), wide]); for (const at of [0, 0.2, 1, 3]) { const o = set(); o.run(s, undefined, at); o.d.play(s, 1 / 30, 'scene'); expect(o.sim.cutscene, `${at}`).toBeNull(); expect(o.log.filter(x => x === 'over')).toHaveLength(1); expect(o.d.rolling).toBe(false); expect(o.root.children.filter(c => c.visible)).toHaveLength(0); }
+    const o = set(), q = film([wide, shot(), wide], { prompt: '?', options: [] }); o.run(q, undefined, 1); for (let i = 0; i < 5; i++) o.d.play(q, 1 / 30, 'scene'); expect(o.log.filter(x => x === 'ask')).toHaveLength(1); expect(o.sim.cutscene).toBe('x'); expect(o.d.onScreen).toMatchObject({ shot: 2, u: 1 }); o.d.finish(); for (let i = 0; i < 30 && o.sim.cutscene; i++) o.d.play(q, 1 / 30, false); expect(o.sim.cutscene).toBeNull();
+  });
   it('never catches someone standing still in the middle of a stride, after a cut or a long absence', () => {
     const o = set(), at1 = (x: number, to?: number): Shot => shot({ from: at(9, 4, 9), cast: [{ who: 'virgil', p: at(x, 0, 0), yaw: x, to: to === undefined ? undefined : at(to, 0, 0) }] }), feet = () => { const f = (o.d as unknown as { troupe: Map<string, { rig: { feet: { f: { x: number; y: number; z: number }[] } } }> }).troupe.get('virgil')!.rig.feet.f; return f.map(q => ({ ...q })); };
     let i = -1, was: ReturnType<typeof feet> = [], most = 0; o.run(film([at1(0, 2), at1(3.5), shot({ from: at(4, 3, -9) }), at1(1.5)]), () => { const n = o.d.onScreen?.shot ?? -1; if (n !== 1 && n !== 3) { i = n; return; } if (n !== i) { i = n; was = feet(); return; } feet().forEach((f, k) => { most = Math.max(most, Math.hypot(f.x - was[k].x, f.y - was[k].y, f.z - was[k].z)); }); });
@@ -92,6 +100,12 @@ describe('the director', () => {
   it('asks only for sounds that exist, and for beats inside their shot', () => {
     for (const s of Object.values(SCENES)) for (const [i, q] of s.shots.entries()) for (const b of q.film?.beats ?? []) { const at = `${s.id} ${i} ${b.at}`; expect(b.at, at).toBeGreaterThanOrEqual(0); expect(b.at, at).toBeLessThanOrEqual(1); for (const n of list(b.sound)) expect(RECIPES[n.name], `${at} ${n.name}`).toBeDefined(); }
   });
+  it('lets every scene in the game be passed over, line by line or whole', () => {
+    for (const s of Object.values(SCENES)) for (const how of [true, 'scene'] as const) {
+      const id = Object.keys(LEVELS).find(k => s.id.startsWith(k)); if (!id) continue; const rail = new Rail(); let over = 0, asked = 0; const d: Director = new Director(rail, new Stage(), new Sim(LEVELS[id], 1), { line() {}, veil() {}, ask: () => { asked++; d.finish(); }, over: () => { over++; } });
+      let n = 0; d.play(s, 0.4, false); while (!over && n++ < s.shots.length + 4) d.play(s, 0.4, how); expect(over, `${s.id} ${how}`).toBe(1); expect(asked, s.id).toBe(s.choice ? 1 : 0); d.dispose();
+    }
+  }, 60000);
   it('plays every scene in the game to the end', () => {
     for (const s of Object.values(SCENES)) { if (s.talk) continue; const id = Object.keys(LEVELS).find(k => s.id.startsWith(k)); if (!id) continue; const sim = new Sim(LEVELS[id], 1), rail = new Rail(); let over = 0; const d: Director = new Director(rail, new Stage(), sim, { line() {}, veil() {}, ask: () => d.finish(), over: () => { over++; } }); let t = 0; while (!over && t < 400) { d.play(s, 0.4, false); t += 0.4; expect(rail.cam.matrix.elements.every(Number.isFinite) && Number.isFinite(rail.cam.position.lengthSq() + rail.cam.quaternion.x), s.id).toBe(true); } expect(over, s.id).toBe(1); d.dispose(); }
   }, 60000);
