@@ -4,8 +4,8 @@ import type { V3 } from '../../sim/types.ts';
 import { shatterTexture } from '../fx/shatter.ts';
 import { drawn, Env, glaze, noise, ramp, strip } from '../fx/env.ts';
 
-/** scrape: parallel scores, long along `t`. crack: a struck star. stain: where a shade came apart, coals in it at first. wave: dust running outward. score: what an edge cut, glowing at first. */
-export const MARK = { scrape: 0, crack: 1, stain: 2, wave: 3, score: 4 } as const;
+/** scrape: parallel scores, long along `t`. crack: a struck star. stain: where a shade came apart, coals in it at first. wave: dust running outward. score: what an edge cut, glowing at first. turf: earth torn open, wet and dark, the leaves pushed off it. */
+export const MARK = { scrape: 0, crack: 1, stain: 2, wave: 3, score: 4, turf: 5 } as const;
 const CAP = 220, STRIDE = 16;
 /** What the fight leaves on stone, floor or wall. One pooled draw; the oldest mark goes first. */
 export class Scuffs {
@@ -33,7 +33,9 @@ export class Scuffs {
       const run = u.oneMinus().pow(3).oneMinus(), front = r.sub(run.mul(0.92)).toVar(), roll = ramp(-0.42, 0, front).mul(ramp(0.06, 0, front)).mul(big.r.mul(0.9).add(0.25)).mul(u.oneMinus().pow(1.5)), wave = vec4(pale.mul(1.15).mul(roll), roll.mul(0.75)).mul(f.z);
       /* Its raggedness is read from where it lies, so that one piece runs on into the next: the edge skips, digs in and wanders. */ const lay = positionWorld.x.add(positionWorld.z).mul(0.71).add(positionWorld.y), dig = noise().sample(vec2(lay.mul(0.9), lay.mul(0.13))).toVar(), fine = noise().sample(vec2(lay.mul(3.7), p.y.mul(0.05))).g, deep = ramp(0.28, 0.62, dig.r).toVar();
       const lip = p.y.add(dig.g.sub(0.5).mul(0.55)).abs().add(fine.sub(0.5).mul(0.35)), groove = ramp(deep.mul(0.34).add(0.1), deep.mul(0.12), lip).mul(deep.mul(0.75).add(0.25)), /* Stone dust gives back light and has none of its own: under a strong key in a dark place it would glow. */ grit = pale.mul(2.2).mul(float(0.045).div(pale.mul(2.2).dot(vec3(0.3, 0.59, 0.11))).min(1)), chalk = ramp(0.95, 0.4, lip).mul(ramp(0.3, 0.6, score.g)), hot = exp(secs.mul(deep.mul(-4).add(-5))).mul(deep.mul(0.8).add(0.2)), gash = vec4(ink.mul(groove).add(grit.mul(chalk).mul(groove.oneMinus())).add(vec3(3.2, 1.05, 0.22).mul(groove).mul(hot)), groove.max(chalk.mul(0.75)));
-      const k = f.x; return select(k.lessThan(0.5), scrape.mul(stay), select(k.lessThan(1.5), crack.mul(stay), select(k.lessThan(2.5), stain.mul(stay).mul(ramp(0, 0.3, secs)), select(k.lessThan(3.5), wave, gash.mul(stay))))).mul(clear);
+      // Torn earth: read in the world, so that one stroke runs on into the next. Black where it is deep; on the lip, turned soil that catches a little light.
+      const near = noise().sample(positionWorld.xz.mul(1.9)).toVar(), nail = noise().sample(positionWorld.xz.mul(6.3)).toVar(), cap = p.x.abs().sub(size.y.div(size.x).oneMinus().max(0)).max(0).mul(size.x.div(size.y)), out = vec2(cap, p.y).length().add(near.r.sub(0.5).mul(0.75)).add(nail.g.sub(0.5).mul(0.45)).toVar(), pit = ramp(0.78, 0.42, out), rim = ramp(0.5, 0.72, out).mul(ramp(1.02, 0.8, out)).mul(ramp(0.35, 0.65, nail.r)), torn = vec4(vec3(0.0035, 0.0026, 0.002).mul(pit).add(pale.mul(vec3(0.34, 0.26, 0.19)).mul(rim).mul(0.5)), pit.mul(nail.b.mul(0.25).add(0.66)).max(rim.mul(0.55)));
+      const k = f.x; return select(k.lessThan(0.5), scrape.mul(stay), select(k.lessThan(1.5), crack.mul(stay), select(k.lessThan(2.5), stain.mul(stay).mul(ramp(0, 0.3, secs)), select(k.lessThan(3.5), wave, select(k.lessThan(4.5), gash.mul(stay), torn.mul(stay)))))).mul(clear);
     })();
     return m;
   }

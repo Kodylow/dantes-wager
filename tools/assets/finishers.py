@@ -94,6 +94,9 @@ S = {
  # Drawn as key poses for both bodies in one Blender room (tools/blender/pair.py) and acted between them by the motion model, so nothing is drawn here: a sentence longer than its keys is taken for a recording.
  'finish/felled/hero': dict(sec=3.9, hit=[1.16, 2.60], go=(0, 1, 0), lean=99, keys=[(0, *G), (3.9, *G)]),
  'finish/felled/foe': dict(sec=3.9, hit=[], go=(0, 1, 0), lean=99, keys=[(0, *U), (3.9, *U)]),
+ # last: the one that ends the fight in the clearing. He gives ground and Dante walks him down; lashes out, and the arm is gone; the same steel comes round behind his knee; held by the horn, he has the whole length of it sent down behind his collarbone; it is drawn, and takes the head
+ 'finish/last/hero': dict(sec=6.3, hit=[1.60, 2.36, 3.72, 5.06], go=(0, 1, 0), lean=99, keys=[(0, *G), (6.3, *G)]),
+ 'finish/last/foe': dict(sec=6.3, hit=[], go=(0, 1, 0), lean=99, keys=[(0, *U), (6.3, *U)]),
 }
 def near(p, a, d):
     """How far point p is off the line from a along d, and how far along it."""
@@ -299,7 +302,7 @@ def boot(m, side, to, w, knee=(0, .3, 1)):
     a = P.LEG[side]; short = 0
     for t in np.flatnonzero(w > 0):
         A, B, C = m.pos[t, a].copy(), m.pos[t, a + 1].copy(), m.pos[t, a + 2].copy(); T = C + (to[t] - C) * w[t]; la, lb = np.linalg.norm(B - A), np.linalg.norm(C - B); d = T - A; L = np.linalg.norm(d); n = d / L; short = max(short, L - la - lb); L = min(L, (la + lb) * .995); T = A + n * L
-        side_ = P.unit((B - A)[None])[0] * (1 - w[t]) + np.array(knee, float) * w[t]; side_ -= n * (side_ @ n); side_ /= np.linalg.norm(side_); x = (la * la + L * L - lb * lb) / (2 * L); N = A + n * x + side_ * np.sqrt(max(0, la * la - x * x))
+        side_ = B - A if knee is None else P.unit((B - A)[None])[0] * (1 - w[t]) + np.array(knee, float) * w[t]; side_ -= n * (side_ @ n); side_ /= np.linalg.norm(side_); x = (la * la + L * L - lb * lb) / (2 * L); N = A + n * x + side_ * np.sqrt(max(0, la * la - x * x))
         q = lambda u, v: P.Q.align_vectors(v[None], u[None])[0].as_matrix(); m.rot[t, a] = q(B - A, N - A) @ m.rot[t, a]; m.rot[t, a + 1] = q(C - B, T - N) @ m.rot[t, a + 1]; tip = list(range(a + 3, a + 5)); m.pos[t, tip] += T - C; m.pos[t, a + 1], m.pos[t, a + 2] = N, T
     return round(float(short), 2)
 def torn(h, f, t):
@@ -361,4 +364,28 @@ def felled(h, f, t):
     # what he does about it: both hands behind his own neck, and no hold there
     for s_, q in (('R', -1), ('L', 1)): miss = f.pos[:, P.HEAD_] - fw * (.20 + .06 * np.sin(t * 9 + q))[:, None] + side * (q * (.22 + .05 * np.sin(t * 11 + 2 * q)))[:, None] + up * .04; print('claws', f.shift(s_, miss - f.grip(s_), P.during(t, 1.48, 2.02, .18)))
     f.pos -= [0, 0, 0]
-PAIRS = {'lantern': (lantern, 1.6, 1, 1), 'onward': (onward, 2.2, 1, 1), 'lifted': (lifted, 1.3, 1, 1), 'shears': (shears, 1.5, 1, 1), 'pazzi': (pazzi, 1.6, 1, 1), 'seat': (seat, 1.6, 1, 1), 'coin': (coin, 2.2, 1, 1), 'torn': (torn, 1.3, 1, 1), 'twain': (twain, 1.3, 1, 1), 'strung': (strung, 1.6, 1, 1), 'felled': (felled, 1.9, 1, 1.37)}
+def last(h, f, t):
+    import numpy as np, pairs as P, wrists
+    F = lambda x: int(round(x * 30)); r = P.rise; up = np.array([0, 1., 0]); hits = [1.60, 2.36, 3.72, 5.06]; f.kneel(f.off, t, (4.86, 5.16), 99, 5.52, 6.08)
+    fw = f.rot[:, P.CHEST][:, :, 2]; flat = P.unit(fw * [1, 0, 1]); his = np.cross(flat, up)   # out to his right, where Dante stands
+    air = [(0, (.3, -.5, .8)), (.42, (.3, -.55, .78)), (.84, (.32, -.55, .77)), (1.10, (.42, -.62, .5)), (1.30, (.50, -.62, -.45)), (1.45, (.62, -.45, .45)), (1.54, (.35, -.02, .93)), (1.60, (-.08, .20, .97)), (1.67, (-.60, .42, .66)), (1.82, (-.62, .76, -.05)), (2.06, (-.66, .74, .0)), (2.22, (-.86, .0, .45)), (2.30, (-.55, -.24, .80)), (2.36, (-.10, -.28, .95)), (2.43, (.45, -.30, .84)), (2.56, (.80, -.38, .20)), (2.94, (.35, -.20, .85)), (3.20, (.10, .80, -.45)), (3.34, (.0, .95, .05)), (3.46, (-.02, .10, .98)), (3.58, (-.05, -.85, .5)), (4.62, (-.05, -.85, .5)), (4.76, (.10, .55, .75)), (4.86, (.55, .70, -.40)), (4.97, (.88, .06, .40)), (5.06, (.22, .02, .97)), (5.13, (-.52, .02, .82)), (5.24, (-.94, -.08, .20)), (5.45, (-.86, -.46, -.10)), (5.75, (-.74, -.66, .10)), (6.02, (-.50, -.82, .28)), (6.43, (-.30, -.86, .42))]
+    y = h.rot[:, 0][:, :, 2]; W = P.about(np.arctan2(y[:, 0], y[:, 2])); own = P.unit(P.pchip(t, [k[0] for k in air], [P.unit(np.array([k[1]], float))[0] for k in air]) * [-1, 1, 1]); own = np.einsum('tij,tj->ti', W, own)
+    # in behind the collarbone, down through him to the hilt; he works it once in there, and draws it the way it came
+    in_ = f.pos[:, P.NECK] * .72 + f.pos[:, P.CHEST] * .28 + his * .085; low = f.pos[:, 0] * .3 + f.pos[:, P.CHEST] * .7 - his * .22 + flat * .42;   # and out through the front of him, at the breastbone
+    stab = P.unit(low - in_); deep = .96 - .86 * r(t, 3.56, 3.74) + .05 * np.sin((t - 3.8) * 9) * P.during(t, 3.95, 4.3, .12) + .90 * r(t, 4.36, 4.62)
+    k = (r(t, 3.46, 3.58) * (1 - r(t, 4.60, 4.72)))[:, None]; b = P.unit(own * (1 - k) + stab * k); g = h.grip('R').copy(); to = np.zeros_like(g); w = np.zeros(h.n)
+    arm = f.pos[:, P.SH['R']] * .45 + f.pos[:, P.EL['R']] * .55; ham = f.pos[:, P.LEG['R'] + 1] - flat * .04 + up * .02; neck = f.pos[:, P.NECK] * .45 + f.pos[:, P.HEAD_] * .55
+    for name, at, a, z, far, i in (('arm', arm, 1.53, 1.66, .56, 1.60), ('knee', ham, 2.29, 2.42, .56, 2.36), ('neck', neck, 5.00, 5.12, .54, 5.06)):
+        d, u = near(at, g, b); by = d + b * (u - far); by = np.repeat(by[F(i)][None], h.n, 0); v = P.during(t, a, z, .16); print(name, 'hand goes', by[F(i)].round(2)); to += by * v[:, None]
+    v = P.during(t, 3.56, 4.58, .12); G = in_ - b * deep[:, None]; by = G - g; print('stab hand goes', [by[F(x)].round(2).tolist() for x in (3.6, 3.72, 4.1, 4.5)]); to += by * v[:, None]
+    # his feet stay where they are and his body goes a part of the way with his hand
+    feet = [(s_, h.pos[:, P.LEG[s_] + 2].copy()) for s_ in 'LR']; body = to * [.5, .35, .5]; body[:, 1] = np.minimum(body[:, 1], .02); h.move(body)
+    for s_, at in feet: print('stands', s_, boot(h, s_, at, np.ones(h.n), None))
+    print('hilt', lay(h, b, g + to, np.ones(h.n), hits)); wrists.sound(h.pos, h.rot, hits, np.where((t > 3.5) & (t < 4.66), .01, .08))
+    # the left hand has him by the horn, and bends his head back over the steel
+    crown = f.pos[:, P.HEAD_] + f.rot[:, P.HEAD_][:, :, 1] * .13 + f.rot[:, P.HEAD_][:, :, 2] * .05; print('horn', h.shift('L', crown - h.grip('L'), P.during(t, 3.08, 4.98, .16)))
+    wrist = h.pos[:, P.HA['L']] * .75 + h.pos[:, P.EL['L']] * .25; print('claws', f.shift('L', wrist - f.grip('L'), P.during(t, 3.36, 3.66, .16))); hold = h.pos[:, P.HA['R']]; print('claws', f.shift('L', hold - f.grip('L') - up * .06, P.during(t, 3.86, 4.24, .16)))
+    wrists.say(h.pos, h.rot, 'end ')
+    for name, at, X in (('arm', arm, (1.53, 1.57, 1.6, 1.63, 1.67)), ('knee', ham, (2.3, 2.33, 2.36, 2.4, 2.43)), ('neck', neck, (5.0, 5.03, 5.06, 5.1, 5.13)), ('in', in_, (3.6, 3.66, 3.72, 4.0, 4.3, 4.5))):
+        d, u = near(at, h.grip('R'), h.blade('R')); print(name, [(x, float(np.linalg.norm(d[F(x)]).round(2)), float(u[F(x)][0].round(2))) for x in X])
+PAIRS = {'lantern': (lantern, 1.6, 1, 1), 'onward': (onward, 2.2, 1, 1), 'lifted': (lifted, 1.3, 1, 1), 'shears': (shears, 1.5, 1, 1), 'pazzi': (pazzi, 1.6, 1, 1), 'seat': (seat, 1.6, 1, 1), 'coin': (coin, 2.2, 1, 1), 'torn': (torn, 1.3, 1, 1), 'twain': (twain, 1.3, 1, 1), 'strung': (strung, 1.6, 1, 1), 'felled': (felled, 1.9, 1, 1.37), 'last': (last, 2.3, 1, 1)}
