@@ -42,8 +42,9 @@ function crane(g: Worm, d: V3): Set | null {
   const R = g.ride!, c = RIDES[R.id][R.step]?.cue, u = R.go ? clamp(R.t / RIDES[R.id][R.step].dur, 0, 1) : 0, S = g.seat0, B0 = g.bed, H = g.frame.heads, up = v(d.x, d.y + 1.1, d.z), D = v(0, M.back.y + 9, M.back.c.z + 6);
   if (c === 'open' || c === 'shut') { const s = S.x > 4 ? -1 : 1, k = c === 'shut' ? ease(u) : 0; return { eye: v(S.x + s * (7.5 + 17 * k), 3.6 + 5 * k, S.z + 7 + 6 * k), look: v(S.x, c === 'open' ? 0.9 + 1.4 * ease(u) : lerp(2.3, 15, ease(u * 1.3)), S.z), fov: 64, time: c === 'open' ? 0.45 : 0.35 }; }
   // From beside him as he gets up, to the chain where Dante comes down.
-  if (c === 'out') return { eye: v(24, 7, -34), look: v(lerp(3, 5, u), lerp(12, 9, u), lerp(2, -14, u)), fov: 62, time: 0.7 };
-  if (c === 'stands') { const l = LINKS[2], k = ease((R.t - 2.6) / 2.6), e = mix(v(25, 6.5, -52), v(l.x + 4.6, l.y + 2.1, l.z - 7.2), k); return { eye: e, look: mix(mix(v(0, 6 + 17 * g.frame.up, -14), up, 0.25), v(l.x, l.y + 5, l.z + 22), k), fov: lerp(66, 70, k), time: 0.6 }; }
+  if (c === 'out') return { eye: v(34, 5.5, -22), look: v(lerp(3, 7, u), lerp(12, 7, u), lerp(2, -12, u)), fov: 64, time: 0.8 };
+  // All of him from the side as he gets up, heads against the sky; then back along the chain as it comes taut.
+  if (c === 'stands') { const l = LINKS[2], k = ease((R.t - 2.7) / 2.7), a = v(48, 4, -10), m = v(52, 16, -62), z = v(l.x + 4.6, l.y + 2.1, l.z - 7.2), e = mix(mix(a, m, k), mix(m, z, k), k); return { eye: e, look: mix(mix(v(0, 7 + 20 * g.frame.up, -5), up, 0.12 + 0.4 * k), v(l.x, l.y + 5, l.z + 22), k), fov: 70, time: 0.5 }; }
   const F = H[HEADS.find(i => i !== g.fed && H[i].life > 0.5) ?? 1].p;
   if (c === 'first') { const s = M.shoulders[Math.max(0, g.fed)].x > 0 ? 1 : -1; return { eye: v(d.x - s * 5.4, M.back.y + 2.5, d.z - 5.6), look: v(lerp(d.x, H[Math.max(0, g.fed)].p.x, 0.55), M.back.y + 2.8, lerp(d.z, H[Math.max(0, g.fed)].p.z, 0.6)), fov: 66, time: 0.7 }; }
   // Round with him on the storm, an arm's length outside his ring.
