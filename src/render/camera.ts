@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Quaternion, Vector3 } from 'three/webgpu';
+import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three/webgpu';
 import type { Enemy, Sim } from '../sim/sim.ts';
 import { FINISH, HERO, heroMove, type HeroMoveId, type Way } from '../sim/combat/moves.ts';
 import { ARMS } from '../sim/arsenal/weapons.ts';
@@ -91,7 +91,7 @@ class Probe {
       const bodies = sim.guardians.all.flatMap(g => g.solids), moving = new Set([...sim.level.movers?.map(m => m.solid) ?? [], ...bodies.map(b => b.id)]);
       // What was already seen moving is still moving: forget that and its forecast is lost for some frames.
       const known = new Map(w === this.src ? this.reachable.filter(o => o.was).map(o => [o.s.id, o]) : []); this.src = w; this.far = far; this.ox = p.x; this.oy = p.y; this.oz = p.z;
-      this.reachable = [...sim.level.solids, ...bodies, ...flames(sim)].filter(s => moving.has(s.id) || Math.hypot(p.x - s.c.x, p.z - s.c.z) < R + Math.hypot(s.h.x, s.h.z) && Math.abs(p.y - s.c.y) < R + s.h.y)
+      this.reachable = [...sim.level.solids, ...bodies, ...sim.horde.piers, ...flames(sim)].filter(s => moving.has(s.id) || Math.hypot(p.x - s.c.x, p.z - s.c.z) < R + Math.hypot(s.h.x, s.h.z) && Math.abs(p.y - s.c.y) < R + s.h.y)
         .map(s => ({ s: moving.has(s.id) ? w.solid(s.id) ?? s : s, cos: Math.cos(s.yaw), sin: Math.sin(s.yaw), was: moving.has(s.id) ? { ...(known.get(s.id)?.was ?? (w.solid(s.id) ?? s).c) } : null, v: known.get(s.id)?.v ?? { x: 0, y: 0, z: 0 } }));
     }
     // The boom, its lead and the moment it looks ahead stay within this of the player.
@@ -285,7 +285,7 @@ export class Rail {
  /* A rush across the floor may outrun the lens by so much and no more. */ const tail = fighting && !pair && !this.fresh ? lerp(6, C.crowd.tail, crowd) : 99;
     const rise = S(this.rise, diving || flung && P.air.stoop !== null ? C.riseDive * (diving ? 1 : 0.5) : st === 'air' ? lerp(C.riseAir, C.riseHurled, smooth((P.vel.y - 8.2) / 2.5)) : C.rise, st === 'air' && P.vel.y > 8.2 ? flung ? 0.03 : 0.08 : flung ? 0.03 : 0.2), slack = 0.13 * smooth(this.jolt) + S(this.loose, fighting || pair ? C.loose : st === 'ground' && !calm ? C.stroll : 0, 0.3) + C.crowd.rush * S(this.rush, fighting && !pair && st === 'attack' ? many > 0 ? smooth((sp - 4) / 4) : smooth((sp - 9) / 5) : 0, 0.07), X0 = S(this.x, p.x, C.follow + slack), Y = S(this.y, p.y, Math.max(rise, C.rise + slack)), Z0 = S(this.z, p.z, C.follow + slack), far = Math.hypot(X0 - p.x, Z0 - p.z), hold0 = far > tail ? tail / far : 1, X = p.x + (X0 - p.x) * hold0, Z = p.z + (Z0 - p.z) * hold0; if (hold0 < 1) { this.x.limit(X, X); this.z.limit(Z, Z); }
     const lift = hold * S(this.lift, 0.45 * smooth((2 - this.len.x) / 1.4), 0.18), dip = this.punch.dip.step(dt, 11, 0.8);
-    const press = -0.75 * lift / 0.45, vp = clamp((this.pitch + tilt) * hold + press, C.minPitch, C.maxPitch), syw = Math.sin(this.yaw), cyw = Math.cos(this.yaw), head = { x: p.x, y: p.y + C.head, z: p.z };
+    const press = -(P.lock ? 0.45 : 0.75) * lift / 0.45, vp = clamp((this.pitch + tilt) * hold + press, C.minPitch, C.maxPitch), syw = Math.sin(this.yaw), cyw = Math.cos(this.yaw), head = { x: p.x, y: p.y + C.head, z: p.z };
     // The boom hangs from where the smoothed body is, not the raw one, so a snap to a wall or ledge is absorbed. That
     // point trails along the path just walked, so it is clear; the check is for the rare corner cut.
     const lag = { x: X - head.x, y: Y + C.head - head.y, z: Z - head.z }, ll = Math.hypot(lag.x, lag.y, lag.z);
@@ -555,13 +555,21 @@ export class Rail {
     const r = 0.0055 * k * fov / 42; this.cam.rotateX(sway(t * 1.1, seed + 3) * r + tilt); this.cam.rotateY(sway(t * 0.95, seed + 4) * r); this.cam.rotateZ(sway(t * 0.6, seed + 5) * r * 0.8);
     this.fresh = true; this.kicks.length = 0; this.home = null;
   }
-  private home: { p: Vector3; q: Quaternion; fov: number; t: number; secs: number } | null = null;
+  private home: { p: Vector3; q: Quaternion; fov: number; t: number; secs: number; rel?: Vector3 } | null = null;
   /** After a scene: travel from the film's last frame to the player's shoulder. Call after `snap`. */
   glide(from: { p: Vector3; q: Quaternion; fov: number }, secs: number) { if (!this.opts.reducedMotion) this.home = { ...from, t: 0, secs }; }
+  /** From near him the way home goes round him, never through him, and what the lens saw of him slides across the picture instead of leaving it. False from far away, where a straight line serves. */
+  private around(h: { p: Vector3; q: Quaternion; rel?: Vector3 }, p: V3, goal: Vector3, k: number): boolean {
+    const mid = new Vector3(p.x, p.y + C.head * 0.8, p.z), a = h.rel ??= h.p.clone().sub(mid), b = goal.clone().sub(mid), ra = Math.hypot(a.x, a.z), rb = Math.hypot(b.x, b.z); if (ra > 9 || ra < 0.3 || rb < 0.3) return false;
+    const ta = Math.atan2(a.x, a.z), d = Math.atan2(b.x, b.z) - ta, t = ta + Math.atan2(Math.sin(d), Math.cos(d)) * k, r = lerp(ra, rb, k), y = lerp(a.y, b.y, k), up = new Vector3(0, 1, 0), m = new Matrix4();
+    /** How the lens is turned away from looking straight at him. */
+    const off = (o: Vector3, q: Quaternion) => new Quaternion().setFromRotationMatrix(m.lookAt(o, new Vector3(), up)).invert().multiply(q), q = off(a, h.q).slerp(off(b, this.cam.quaternion), k), at = new Vector3(Math.sin(t) * r, y, Math.cos(t) * r);
+    this.cam.position.copy(mid).add(at); this.cam.quaternion.setFromRotationMatrix(m.lookAt(at, new Vector3(), up)).multiply(q); return true;
+  }
   private arrive(p: V3, dt: number) {
     const h = this.home; if (!h) return; h.t += dt; if (h.t >= h.secs) { this.home = null; return; }
     // The last stretch is played by the follow camera itself, so it need not be still for this to land softly.
-    const k = smooth(h.t / h.secs), cam = this.cam, goal = cam.position.clone(), fov = cam.fov; cam.position.lerpVectors(h.p, goal, k); cam.quaternion.copy(h.q.clone().slerp(cam.quaternion, k));
+    const k = smooth(h.t / h.secs), cam = this.cam, goal = cam.position.clone(), fov = cam.fov; if (!this.around(h, p, goal, k)) { cam.position.lerpVectors(h.p, goal, k); cam.quaternion.copy(h.q.clone().slerp(cam.quaternion, k)); }
     // Never through a wall on the way, nor through the player.
     const a = { x: p.x, y: p.y + C.head, z: p.z }, d = cam.position.clone().sub(a as Vector3), l = d.length() || 1; d.divideScalar(l); const free = this.probe.hard(a, d, l, C.pad); if (free < l) cam.position.set(a.x + d.x * free, a.y + d.y * free, a.z + d.z * free);
     this.lens(lerp(h.fov, fov, k)); this.fade = Math.max(this.fade * k, smooth((1.1 - Math.min(l, free)) / 0.6));

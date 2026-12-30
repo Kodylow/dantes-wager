@@ -35,6 +35,12 @@ describe('riding the wind', () => {
       expect(ev.some(q => q.t === 'dive')).toBe(true); expect(e.hp).toBeLessThan(hp); expect(Math.hypot(s.player.p.x - e.p.x, s.player.p.z - e.p.z)).toBeLessThan(5); expect(s.player.hp).toBeGreaterThan(60); expect(s.player.p.y).toBeCloseTo(0);
     }
   });
+  it('a man who gets behind a wall is missed: the dive lets go, and he falls like anyone', () => {
+    const k = start(); k.stream([at(0, 41.5, 0), at(0, 49, -20), at(0, 49, -80)], { id: 'a' }); k.slab(0, 40, 0, 6, 6, 1); k.slab(0, 40, -45, 20, 20, 1); k.enemy('e', 'brute', 6, 40, -44, 'g');
+    const s = new Sim(make(k, { spawn: at(0, 40, 0) })); run(s, 30, () => ({})); let i = 0; while (s.player.air.stoop === null && i++ < 300) run(s, 1, () => ({ jump: i === 1, attack: s.player.state === 'fly' && s.player.p.z < -30 && i % 4 < 2 }));
+    expect(s.player.air.stoop).toBe('e'); const P = s.player, e = s.enemies[0]; k.wall(0, 0, P.p.z - 1.5, 60, 1, 100); const w = new Sim(make(k, { spawn: at(0, 40, 0) })); s.world = w.world; e.p = { x: 0, y: 40, z: P.p.z - 6 };
+    run(s, 2, () => ({})); expect(P.air.stoop).toBe(null); expect(P.plunge).toBe(false); const v = P.vel.y; run(s, 20, () => ({})); expect(P.vel.y).toBeLessThan(Math.min(v, -6) - 2);
+  });
   it('leaning into a branch takes it', () => {
     for (const lean of [0, 1]) {
       const k = start(); k.stream([at(0, 1.5, 0), at(0, 4, -20), at(0, 4, -90)], { id: 'a' }); k.stream([at(2, 4, -18), at(6, 4, -35), at(30, 4, -70)], { id: 'b' });

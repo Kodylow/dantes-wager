@@ -150,7 +150,9 @@ export class Flight {
     const s = this.sim, P = s.player, A = P.air, F = T.fly;
     if (A.stoop !== null) {
       const e = s.enemies.find(q => q.id === A.stoop); if (!e || e.state === 'dead') { A.stoop = null; return false; }
-      const x = e.p.x - P.p.x, z = e.p.z - P.p.z, h = Math.hypot(x, z), y = e.p.y - P.p.y, k = Math.max(0, h - 1.1) / (h || 1), l = Math.hypot(h * k, y) || 1; P.vel = v(x * k / l * F.stoop.speed, Math.min(h > 3 ? -1 : -6, y / l * F.stoop.speed) + T.gravity * DT, z * k / l * F.stoop.speed); P.yaw = yawOf(x, z); return P.t < 1.6;
+      // A wall between them, or too long on the way: he has missed, and has his body back.
+      if (P.t >= F.stoop.secs || s.world.ray(this.mid(), v(e.p.x, e.p.y + 1.2, e.p.z)) < 0.98) { A.stoop = null; P.plunge = false; return false; }
+      const x = e.p.x - P.p.x, z = e.p.z - P.p.z, h = Math.hypot(x, z), y = e.p.y - P.p.y, k = Math.max(0, h - 1.1) / (h || 1), l = Math.hypot(h * k, y) || 1; P.vel = v(x * k / l * F.stoop.speed, Math.min(h > 3 ? -1 : -6, y / l * F.stoop.speed) + T.gravity * DT, z * k / l * F.stoop.speed); P.yaw = yawOf(x, z); return true;
     }
     if (A.fling <= 0) return false; A.fling -= DT; if (A.dash > 0 || P.act || P.sky) { A.fling = 0; return false; } P.vel.y += T.gravity * (1 - F.fling.weight) * DT;
     if (buf.attack > 0 || buf.heavy > 0) { const h = Math.hypot(P.vel.x, P.vel.z) || 1, e = this.prey(dx || P.vel.x / h, dz || P.vel.z / h); if (e) { this.stoop(e); return true; } }

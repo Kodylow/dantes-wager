@@ -1,0 +1,16 @@
+{
+ "sources": [
+  {
+   "title": "The speakers' voices, invented with VoxCPM2 from written descriptions",
+   "author": "OpenBMB",
+   "url": "https://github.com/OpenBMB/VoxCPM",
+   "licence": "Apache-2.0"
+  },
+  {
+   "title": "The poem spoken in the scenes (our recordings, acted with Fish Audio Drama 3; Built with Fish Audio)",
+   "author": "Inferno",
+   "url": "https://huggingface.co/fishaudio/drama-3",
+   "licence": "ours"
+  }
+ ]
+}

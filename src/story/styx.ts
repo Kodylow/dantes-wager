@@ -2,6 +2,7 @@ import type { Cast, Line, Pose, Scene, Shot } from './types.ts';
 import type { V3 } from '../sim/types.ts';
 import { carried } from '../render/cine/beats.ts';
 import { MID, SEA, WEST as SHIFT } from '../levels/styx.ts';
+import { refused } from './styx/refused.ts';
 
 const v = (x: number, y: number, z: number): V3 => ({ x, y, z });
 const say = (who: string, canto: number, a: number, b: number, text: string): Line => ({ who, text, ref: [canto, a, b] });
@@ -55,15 +56,6 @@ const hymn: Shot[] = [
 const kings: Shot[] = [
   { dur: 7, from: v(-1.2, 29.6, -94.6), to: v(-1.8, 29.8, -95), look: v(-6, 28.6, -101), fov: 44, line: say('virgil', 8, 49, 50, 'How many are esteemed great kings up there, Who here shall be like unto swine in mire,') },
   { dur: 7, from: v(-2.6, 32, -91), to: v(-2, 33.4, -88), look: v(-9, 26, -112), fov: 46, line: say('virgil', 8, 51, 51, 'Leaving behind them horrible dispraises!') },
-];
-
-const refused: Shot[] = [
-  { dur: 8, from: v(-84, 6, -285), to: v(-84, 5.6, -289), look: v(-84, 10.5, -322), fov: 62, cast: [on('dante', -85.2, 3, -297, NORTH), on('virgil', -83, 3, -297.6, NORTH)], line: say('dante', 8, 82, 83, 'More than a thousand at the gates I saw Out of the Heavens rained down,') },
-  { dur: 7, from: v(-96, 11, -304), to: v(-94, 12, -306), look: v(-78, 27, -324), fov: 44, line: say('the fallen', 8, 84, 85, 'Who is this that without death Goes through the kingdom of the people dead?') },
-  { dur: 7, from: v(-89.5, 5.4, -295.5), to: v(-89, 5.2, -296.5), look: v(-84, 4, -320), fov: 44, cast: [on('dante', -86.6, 3, -300.5, NORTH), on('virgil', -84.6, 3, -303, NORTH, 'stand', v(-84, 3, -316))], line: say('the fallen', 8, 89, 90, 'Come thou alone, and he begone Who has so boldly entered these dominions.') },
-  { dur: 5, from: v(-88.2, 4.2, -297.6), to: v(-88, 4.2, -298), look: v(-86, 3.9, -302), fov: 38, cast: [on('dante', -86.6, 3, -300.5, NORTH, 'reach'), on('virgil', -84, 3, -318, NORTH)], line: say('dante', 8, 100, 100, 'Do not desert me') },
-  { dur: 7, from: v(-80.4, 4.6, -310), to: v(-81, 5, -309), look: v(-84, 6, -326), fov: 52, cast: [on('virgil', -84, 3, -319.6, NORTH)], line: say('dante', 8, 115, 116, 'They closed the portals, those our adversaries, On my Lord’s breast,') },
-  { dur: 7, from: v(-87.6, 4.5, -297), to: v(-87.2, 4.6, -297.8), look: v(-84.4, 3.6, -316), fov: 42, cast: [on('dante', -86.4, 3, -300.5, NORTH), on('virgil', -84, 3, -317, SOUTH, 'stand', v(-84.6, 3, -309))], line: say('virgil', 8, 120, 120, 'Who has denied to me the dolesome houses?') },
 ];
 
 const furies: Shot[] = [
@@ -133,7 +125,7 @@ const scenes: Scene[] = [
   { id: 'styx.argenti', canto: '8.31–59', teach: { point: 'Dante has wept for the damned until now, and here Virgil embraces him for his anger. There is an anger that sees evil and calls it so.', source: `Inferno 8.31–60. That anger is a good and wrath its excess: ${WRATH}` }, shots: down(MID, argenti) },
   { id: 'styx.hymn', canto: '7.125–129', teach: { point: 'Whoever swallows grief for a lifetime ends with no words left for it.', source: 'Inferno 7.121–126' }, shots: hymn },
   { id: 'styx.kings', canto: '8.49–51', teach: { point: 'Rank does not come down here. Only what a man was.', source: 'Inferno 8.46–51' }, shots: kings },
-  { id: 'styx.refused', canto: '8.82–120', teach: { point: 'Reason has opened every door so far. This one is shut in its face.', source: `Inferno 8.82–130; ${HERESY}` }, shots: down(SEA, refused, SHIFT) },
+  { id: 'styx.refused', canto: '8.67–130', teach: { point: 'Reason has opened every door so far. This one is shut in its face.', source: `Inferno 8.82–130; ${HERESY}` }, shots: refused },
   { id: 'styx.furies', canto: '9.37–57', teach: { point: 'Some things are not beaten by looking harder at them. Turning away is the brave act.', source: 'Inferno 9.34–63' }, shots: down(SEA, furies, SHIFT) },
   { id: 'styx.messenger', canto: '9.58–87', teach: { point: 'He is not fighting them. Evil is a lack, as the dark is a lack of light, and no candle has to fight the dark.', source: `Inferno 9.64–88; ${HERESY}` }, shots: down(SEA, messenger, SHIFT) },
   { id: 'styx.opened', canto: '9.89–105', teach: { point: 'Reason could not open this gate, and Virgil had tried. Grace does it with one touch, and does not stay to be thanked.', source: `Inferno 8.115–120 and 9.89–105; ${HERESY}` }, shots: down(SEA, opened, SHIFT) },

@@ -82,7 +82,7 @@ describe('camera across the gym', () => {
 const yard = (foes: ['umbra' | 'brute' | 'hound', number, number][], w = 9): Sim => {
   const k = new Kit(); k.slab(0, 0, 0, 40, 40, 1); for (const [x, z, a, b] of [[0, -w, 2 * w, 1], [0, w, 2 * w, 1], [-w, 0, 1, 2 * w], [w, 0, 1, 2 * w]]) k.slab(x, 5, z, a, b, 5); k.slab(-4, 5, -3, 1.2, 1.2, 5); k.slab(4.5, 5, 3, 1.2, 1.2, 5);
   foes.forEach(([kind, x, z], i) => k.enemy(`e${i}`, kind, x, 0, z, 'g', { dormant: true })); k.go('fight', 0, 0, 0);
-  return new Sim(level(k, { id: 'yard', title: '', canto: '', mood: ASHEN, spawn: at(0, 0, 0), yaw: 0, triggers: [{ id: 'go', actions: [{ do: 'spawn', group: 'g' }] }] }));
+  const s = new Sim(level(k, { id: 'yard', title: '', canto: '', mood: ASHEN, spawn: at(0, 0, 0), yaw: 0, triggers: [{ id: 'go', actions: [{ do: 'spawn', group: 'g' }] }] })); for (const [kind] of foes) s.known.slay(kind); /* ordinary fights: the first of each sort is staged */ return s;
 };
 /** Share of a foe's silhouette, hood to knee, hidden from the lens by the hero. Both are upright shapes as wide as a cloaked body is. */
 function covered(cam: PerspectiveCamera, hero: V3, e: Enemy): number {
@@ -293,6 +293,12 @@ describe('a crowd', () => {
       for (const e of s.enemies) { if (e.state === 'dead' || e.state === 'dormant') continue; const x = e.p.x - c.x, z = e.p.z - c.z, t = (x * dx + z * dz) / l, off = Math.abs(x * dz - z * dx) / l; if (t > 0 && t < l - 0.8 && off < 0.4) { between++; if (r.veil(e.p.x, e.p.z) < 0.6) bare++; } }
     });
     expect(between).toBeGreaterThan(0); expect(bare).toBe(0); expect(lost / frames).toBeLessThan(0.005); expect(feet.sort((a, b) => a - b)[feet.length >> 1]).toBeLessThan(-0.5);
+  });
+  it('never looks out of a pier that stands, or through it', () => {
+    let worst = 9, seen = 0; const o = new Sim(LEVELS.slaughter, 1).horde.piers; expect(o.length).toBe(4); for (const q of o) for (let a = 0; a < 6.28; a += 0.4) for (const d of [1, 2, 3]) {
+      const s = new Sim(LEVELS.slaughter, 1), r = new Rail(), p = new Vector3(q.c.x - Math.sin(a) * d, 0, q.c.z - Math.cos(a) * d); while (s.cutscene) s.endCutscene(); if (s.world.blocked(p.x, 0.05, p.z, 0.4, 1.7)) continue; s.player.p = { x: p.x, y: 0, z: p.z };
+      r.snap(s.player.p, a); for (let i = 0; i < 40; i++) r.follow(s, p, DT); const c = r.cam.position; for (let k = 0; k <= 20; k++) { const x = c.x + (p.x - c.x) * k / 20 - q.c.x, z = c.z + (p.z - c.z) * k / 20 - q.c.z; worst = Math.min(worst, Math.hypot(x, z)); } seen++;
+    } expect(seen).toBeGreaterThan(80); expect(worst).toBeGreaterThan(0.4);
   });
   it('never puts the lens into the fire over a bowl', () => {
     let worst = 9; for (const q of LEVELS.slaughter.springs!) if (q.kind === 'fire' && q.p) for (let a = 0; a < 6.28; a += 0.4) for (const d of [1.8, 2.6]) {

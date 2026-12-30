@@ -10,7 +10,7 @@ import { NO_INPUT, type EnemyKind, type Input, type SimEvent } from '../src/sim/
 /** Seconds until anyone may begin a blow of their own accord. */
 const turnIn = (s: Sim, secs: number) => { s.fight.token = secs; s.fight.phrase = 0; };
 /** A fight with one foe placed `d` metres in front, facing the player, with nothing pending. */
-const face = (kind: EnemyKind, d = 1.6, state: Enemy['state'] = 'chase', t = 0) => { const s = new Sim(arena([kind])); for (let i = 0; i < 40; i++) s.step(NO_INPUT); const e = s.enemies[0]; Object.assign(s.player, { yaw: 0, ire: 20 }); Object.assign(e, { p: { x: s.player.p.x, y: 0, z: s.player.p.z - d }, yaw: Math.PI, state, t, landed: false, guard: T.guard.hits, last: 99 }); turnIn(s, 5); return { s, e }; };
+const face = (kind: EnemyKind, d = 1.6, state: Enemy['state'] = 'chase', t = 0) => { const s = new Sim(arena([kind])); s.known.slay(kind); /* not the first of its sort, which has an end of its own: known.test.ts */ for (let i = 0; i < 40; i++) s.step(NO_INPUT); const e = s.enemies[0]; Object.assign(s.player, { yaw: 0, ire: 20 }); Object.assign(e, { p: { x: s.player.p.x, y: 0, z: s.player.p.z - d }, yaw: Math.PI, state, t, landed: false, guard: T.guard.hits, last: 99 }); turnIn(s, 5); return { s, e }; };
 const run = (s: Sim, ticks: number, i: Partial<Input> = {}) => { const out: SimEvent[] = []; for (let n = 0; n < ticks; n++) out.push(...s.step({ ...NO_INPUT, ...i })); return out; };
 const press = (s: Sim, b: 'attack' | 'parry' | 'dodge' | 'heavy', then = 0) => [...run(s, 1, { [b]: true }), ...run(s, then)];
 /** Has a foe begin this blow, `t` seconds in. */

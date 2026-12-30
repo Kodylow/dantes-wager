@@ -46,6 +46,7 @@ export const T = {
   parryPoise: 42, edge: 0.9,
   /** Poise comes back this long after the last blow, at this share a second. */
   poise: { rest: 3.5, back: 0.12 }, broken: 4.5, down: 1.0, rise: 0.55,
+  first: { /** How near the first of its sort must be to be held for its own end. */ reach: 3, /** How long, after it, nobody comes at him: he did not choose to be so long about it. */ hush: 1.5 },
   finish: { range: 3.2, heal: 8, rest: 1.5, weak: 0.35, /** Seconds after the death from which he may break off a long one. */ leave: 0.5 },
   lift: { v: 6.6, again: 4.2, g: 17, most: 4 }, plunge: 14, /** A man this near to where a plunge lands breaks his fall. */ under: 2.2,
   /** The fight in the air. `high`: metres he goes up with the foe he has thrown, if he asks within `after` seconds of the cut. `pop`: each cut lifts them both a little, and for `hang` seconds both fall at `g`. `leap`: metres to the next one, at `fast` metres a second, at most `leaps` times. `down`: the speed at which he sends one into the ground. */
@@ -56,17 +57,17 @@ export const T = {
   stepDown: 1.3,
   /** Metres a second at which a rolling weight sheds a man it is pushing off its side. */ shoulder: 4, /** Metres of foot in front of the ankle: how far from a brink a foe stops that is shoved toward it. */ foot: 0.12,
   /** A foe goes up or down after him: how high, how far, how long the leap takes, how long it looks at the ledge first. */
-  vault: { /** Seconds without a way to him before it leaps a gap, and how wide. */ maroon: 2, gap: 9, up: 3.2, down: 5, reach: 2.6, secs: 0.62, wait: 0.55, kinds: ['umbra', 'hound'] as string[] },
+  vault: { /** Seconds without a way to him before it leaps a gap, and how wide. */ maroon: 2, gap: 9, up: 3.2, down: 5, /** Those born of the storm come down from anywhere. */ storm: 14, reach: 2.6, secs: 0.62, wait: 0.55, kinds: ['umbra', 'hound'] as string[] },
   /** Driven into stone or a friend faster than `speed`. */
   /** What falls on the many when others shoot at them. */ shaft: { many: { dmg: 60, poise: 50, push: 2 }, great: { dmg: 50, poise: 30, push: 0 } },
   slam: { speed: 9, dmg: 16, poise: 45, fall: 9, abyss: 7, lost: 5, below: 2.5 },
-  lock: { range: 18, next: 11, walk: 3.9 },
+  lock: { range: 18, next: 11, walk: 3.9, /** A fixed foe who lies on the floor further off than this lets go of him as he strikes another. */ lost: 6 },
   /** The hand. `take`: seconds to draw a thing in; `more`: until the next measure of it; `burns`: until it turns on him; `foe`: until a body slips from it. */
   hand: { take: 0.18, more: 0.55, after: 0.28, burns: 6, foe: 1.6, ire: 2.2, burst: 9, far: 18, arrow: 6, body: 4.2, hurl: 7.5, toss: 3.2, pace: 0.8, /** A strong blow sends three, and together they are this much more than what was held. */ split: 1.35 },
   /** A foe broken with less than `weak` of its health left kneels, for `secs`. Naming its sin takes `spare` seconds beside it. */
   kneel: { weak: 0.4, secs: 6, spare: 1, range: 2.4 },
   hurtLong: 0.6, hurtDown: 1.05, recoverEarly: 0.6,
-  hurtDur: 0.32, hurtGuard: 0.2, mercy: 0.35,
+  hurtDur: 0.32, hurtGuard: 0.2, mercy: 0.35, /** A blow that costs him so much gives him so long: whoever else is there may not land the next one before he can answer it. */ grave: { dmg: 40, mercy: 0.8 },
   /** Ticks the world holds still for. */
   stop: { last: 8, parry: 7, evade: 3, hurt: 4 },
   /** Metres a foe is driven back off its guard, and how fast any push dies away. */
@@ -78,7 +79,8 @@ export const T = {
   /** Seconds a foe reels from a cut and from a strong blow; after `max` cuts in one opening it springs away. */
   reel: { cut: 0.5, stagger: 0.85, max: 4 },
   /** How much further out those wait who do not press. */
-  ring: { back: 1.9 },
+/** Walking into a living foe: how near the two bodies come (share of its width), how much of the overlap it yields, and how fast it can be shoved. */ jostle: { close: 0.7, give: 0.75, pace: 5 },
+  ring: { back: 1.9, /** Those who wait are never still: metres in and out, radians from side to side. */ breathe: 0.35, sway: 0.24, /** One left alone goes round him: pace, then the quick step of one who stands wrong. */ lone: 0.87, swift: 4, /** Further round him than this he is behind him, before the lens. */ seen: 1.75 },
   /** How often a ready umbra steps back out of a heavy swing, when in the swing, and how far. */
   shy: { odds: 0.8, at: 0.27, back: 2.2 },
   /** Share of damage a brute takes when it is not open; what its blow does to its own side; poise it loses by charging into stone, and seconds it is dazed. */
@@ -122,7 +124,7 @@ export const T = {
   fly: { /** Share of the speed across a stream that is kept on entering it. */ carry: 0.4, radius: 3, speed: 11, reach: 1.5, gain: 14, lean: 7, accel: 24, settle: 1.2, sticky: 0.5, rest: 0.6, head: 0.7, /** Seconds of leaning on the edge before it lets go. */ shove: 0.4, crash: 18, burst: { speed: 10, secs: 0.25, every: 0.8 }, leap: { far: 11, up: 3, down: 10, cone: 0.785, v: 7 },
     /** Sprinting, he folds his arms and falls down the wind: so much faster, and so much slower across it. */ tuck: { more: 1.5, lean: 0.6, gain: 9 },
     /** Thrown out of it he keeps what speed he had for so long, and can only bend his way: radians a second. The wind bears part of his weight till then. */ fling: { secs: 1.3, bend: 1.9, up: 5, more: 1.12, weight: 0.55 },
-    /** From the wind, or flung from it, blade first on to a man: how far off, how far to the side of where he goes, how fast, and how far below him they must stand at the least. */ stoop: { far: 20, up: 1.5, cone: 1.25, speed: 25, least: 0.4 } },
+    /** From the wind, or flung from it, blade first on to a man: how far off, how far to the side of where he goes, how fast, how far below him they must stand at the least, and after how many seconds he has missed. */ stoop: { far: 20, up: 1.5, cone: 1.25, speed: 25, least: 0.4, secs: 1.6 } },
   /** A press this long after a gust has died still counts as made on it. */
   lateGust: 0.2,
   sight: 15, fov: 1.0, hearing: 5, stagger: 1.7,

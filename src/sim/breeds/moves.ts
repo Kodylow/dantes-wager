@@ -28,7 +28,8 @@ export const BREED = {
   clasped: { r: 6.5, h: 2.7, spin: 7.5, half: 0.62, v: 10, every: [3.4, 5], foot: 9, heal: 9, whole: 0.25, meet: 2.1, /** Up on their stone: metres above it, how much faster they mend, how long they stay if nobody comes, and how near is near. */ hover: 1.5, brood: 2.2, stay: 26, found: 8 },
   /** The Malebranche. `pair`: seconds between two times that they come two at once. `apart`: how far round him two must be from each other. */
   claw: { r: [8.5, 11.5], h: [3, 5], v: 13.5, warn: 0.56, foot: [4, 6], every: [6.5, 9.5], apart: 1.7, dmg: 34, stun: 2.2 },
-  hurler: { every: [4.2, 6], near: 5, far: 24, reach: 16, take: 0.4, loose: 1.15 },
+  /** `hand`: his own blows against a brute's: he is a thrower. */
+  hurler: { hand: 0.5, /** So much longer between two dives while the giant is about: he is enough to watch. */ awe: 1.3, every: [4.2, 6], near: 5, far: 24, reach: 16, take: 0.4, loose: 1.15 },
   /** What the storm does to a body thrown up into it: taken after so many metres. */
   storm: { side: 0.8, up: 0.95, top: 12, take: 8 },
 } as const;

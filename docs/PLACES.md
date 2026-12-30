@@ -51,3 +51,12 @@ Contact shadows, motion blur and the soft distance are in the shared picture (`p
 - `stage.fires`: push `{ p, colour, power, radius }`; the nearest four light the world (two in the arena, which has four of its own).
 - `post.warp`: a half-float texture of screen offsets, for heat and shock.
 - `post.depth`: the scene's depth node.
+
+## Pieces sculpted from a picture (the Dark Wood)
+Roots, trunks, stumps, boulders, and next columns, carts and buttresses: a picture drawn by Z-Image, turned to a shape by TRELLIS.2 on a rented card, then made fit for the game here.
+1. **Shape.** `tools/places/figure.py` takes the raw `.npz`, fills it as a solid (what comes back is a hollow shell with a second skin inside, and will not thin until that is gone), thins it to a near and a far shape, and bakes colour, shadow, relief and roughness into two pictures. Then `gltf-transform meshopt`.
+2. **Place.** `figure('name', 1)` in `props/wood/kit.ts` gives its matter; `Beds.plant` draws near and far by distance, all copies in one call. What a player stands on or climbs keeps its box: measure the figure and set its top to the box's top.
+3. **Far off, use pictures.** `tools/places/cards.py` packs cut-out trees into one sheet; a turned card is two triangles.
+4. **Light from every side.** `around(normal)` reads the place's own capture, so the side away from the sun has a shape too.
+5. **White glare** has three causes: normals of no length (`plain`), mirror shine at a low angle on rough matter (`dull`), and the sun's own spot in water, which clouds would hide.
+6. **Mountains** are real ones: `tools/places/mountain.py` takes survey heights, shapes them into one hill and works out its sun, shadow and open sky once.
