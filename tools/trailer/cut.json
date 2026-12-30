@@ -65,7 +65,7 @@
    "id": "wolf",
    "beats": 3,
    "film": "w-chase",
-   "from": 18.9
+   "from": 19.0
   },
   {
    "id": "roar",
@@ -132,9 +132,23 @@
   },
   {
    "id": "cerberus",
-   "beats": 6,
-   "film": "g-cerb",
-   "from": 3.2
+   "beats": 4,
+   "film": "b-cerberus-rises",
+   "from": 1.7,
+   "y": 0.15,
+   "light": 1.25
+  },
+  {
+   "id": "storm",
+   "beats": 4,
+   "film": "b-cerberus-storm",
+   "from": 0.3
+  },
+  {
+   "id": "throat",
+   "beats": 2,
+   "film": "b-cerberus-swallow",
+   "from": 4.2
   },
   {
    "id": "hound",
@@ -261,7 +275,7 @@
    "id": "stars",
    "beats": 4,
    "film": "n-rise",
-   "from": 10.2
+   "from": 10.68
   },
   {
    "id": "legs",
@@ -278,8 +292,8 @@
   {
    "id": "eyes",
    "beats": 5,
-   "film": "g-cerb",
-   "from": 7.0
+   "film": "b-cerberus-heads",
+   "from": 0.0
   }
  ],
  "voice": [
@@ -325,21 +339,21 @@
   {
    "ref": "32.7-8",
    "who": "elder",
-   "at": 76.1,
+   "at": 78.5,
    "en": "It is no work to take up in jest, to tell of the bottom of all the universe.",
    "take": "-take1"
   },
   {
    "ref": "34.25",
    "who": "elder",
-   "at": 96.3,
+   "at": 98.7,
    "en": "I did not die, and I did not stay alive.",
    "take": "-take0"
   },
   {
    "ref": "34.139",
    "who": "elder",
-   "at": 106.3,
+   "at": 108.7,
    "en": "And from there we came out, to see again the stars.",
    "take": "-take3"
   }
@@ -800,6 +814,18 @@
   ],
   [
    "cerberus",
+   0,
+   "crumble",
+   7
+  ],
+  [
+   "cerberus",
+   0.1,
+   "b_vast",
+   6
+  ],
+  [
+   "cerberus",
    0.2,
    "g_growl",
    6,
@@ -807,17 +833,45 @@
   ],
   [
    "cerberus",
-   2.5,
+   0.3,
+   "collapse",
+   4,
+   0.7
+  ],
+  [
+   "storm",
+   0.2,
    "g_roar",
-   7,
+   8,
+   0.7
+  ],
+  [
+   "storm",
+   0.6,
+   "gust",
+   6,
    0.8
   ],
   [
-   "cerberus",
-   3.6,
-   "g_howl",
+   "throat",
+   0.1,
+   "g_growl",
+   6,
+   0.5
+  ],
+  [
+   "throat",
+   0.3,
+   "t_wet",
    5,
    0.7
+  ],
+  [
+   "throat",
+   0.4,
+   "gust",
+   5,
+   1.2
   ],
   [
    "farinata",

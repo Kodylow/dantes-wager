@@ -21,6 +21,7 @@ def make(j):
         k = s.get('speed', 1); src = ['-ss', str(s['from']), '-t', str(sec * k + 0.3), '-i', f'{films}/{s["film"]}.mp4']
         vf = f'setpts=(PTS-STARTPTS)/{k},fps={fps},scale={pw}:{ph}:force_original_aspect_ratio=increase:flags=lanczos,crop={pw}:{ph}:(iw-ow)*{s.get("x", .5)}:(ih-oh)*{s.get("y", .5)},setsar=1,tpad=stop_mode=clone:stop_duration=1'
         if not draft: vf += ',unsharp=5:5:0.35'
+        if 'light' in s: vf += f',eq=gamma={s["light"]}:contrast=1.08'
         if 'fade' in s: vf += f',fade=in:st=0:d={s["fade"]}'
         if 'out' in s: vf += f',fade=out:st={sec - s["out"]}:d={s["out"]}'
         vf += f',pad={W}:{H}:0:(oh-ih)/2:black'
