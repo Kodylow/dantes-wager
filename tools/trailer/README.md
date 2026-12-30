@@ -13,3 +13,5 @@ A film's own hidden cut near the start or end of a shot shows as a flash frame. 
 Films come from `tools/card/run.sh` on a rented card: 1920 wide, 60 frames a second, no words, bars, beam or rings. No boss is shown dying.
 
 Credit the voice: "Built with Fish Audio" for 1.1, 1.2-3, 1.54, 2.3-5 and 3.9; VoxCPM2 (Apache-2.0) for 5.28, 34.25 and 34.139.
+
+For the home screen the film goes down to 1600x900, because at 1920 it turns blocky under the 20 MB a file may weigh: `ffmpeg -i trailer.mp4 -vf scale=1600:900:flags=lanczos -c:v libx264 -preset slower -b:v 1140k -maxrate 6000k -bufsize 9000k -aq-mode 3 -pix_fmt yuv420p -pass 1|2 -c:a aac -b:a 112k -movflags +faststart public/assets/home/trailer.mp4`. (AV1 at the same weight was worse just after each cut.) The captions go beside it as `trailer.vtt` and a still as `trailer.webp`.

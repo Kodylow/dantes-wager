@@ -35,6 +35,7 @@ y = bed * duck(L.get('duck', -7))[:, None] + low * duck(L.get('duck_effects', -1
 v = np.abs(y).max(1) * db(L.get('master', 4)); print(f'over the limit {100 * (v > .84).mean():.2f}% of the time, by {20 * np.log10(v.max() / .84):.1f} dB at most')
 raw = out + '.f32'; y.astype('<f4').tofile(raw)
 sp.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', raw, '-af', f'highpass=f=28,volume={L.get("master", 4)}dB,alimiter=limit=0.84:attack=4:release=90:level=false', out], check=True); os.remove(raw)
+caps.sort(); caps = [(a, min(b, caps[k + 1][0] - .04) if k + 1 < len(caps) else b, w) for k, (a, b, w) in enumerate(caps)]
 t = lambda s: f'{int(s // 60):02d}:{s % 60:06.3f}'; open(out.rsplit('.', 1)[0] + '.vtt', 'w').write('WEBVTT\n' + ''.join(f'\n{t(a)} --> {t(b)}\n{w}\n' for a, b, w in caps))
 r = sp.run(['ffmpeg', '-hide_banner', '-i', out, '-af', 'ebur128=peak=true', '-f', 'null', '-'], capture_output=True, text=True).stderr; print(' '.join(l.strip() for l in r[r.rindex('Summary'):].split('\n') if any(q in l for q in ('I:', 'LRA:', 'Peak:'))))
 m = np.sqrt((y ** 2).mean(1)); at = 0

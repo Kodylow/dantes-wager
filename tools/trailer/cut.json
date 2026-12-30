@@ -158,9 +158,22 @@
   },
   {
    "id": "farinata",
-   "beats": 6,
-   "film": "g-fari",
-   "from": 1.2
+   "beats": 4,
+   "film": "h-farinata-rises",
+   "from": 1.05
+  },
+  {
+   "id": "helm",
+   "beats": 3,
+   "film": "h-farinata-rises",
+   "from": 8.0,
+   "y": 0.1
+  },
+  {
+   "id": "tower",
+   "beats": 3,
+   "film": "h-leap-from-the-emperors-tower",
+   "from": 0.2
   },
   {
    "id": "lantern",
@@ -339,21 +352,21 @@
   {
    "ref": "32.7-8",
    "who": "elder",
-   "at": 78.5,
+   "at": 80.9,
    "en": "It is no work to take up in jest, to tell of the bottom of all the universe.",
    "take": "-take1"
   },
   {
    "ref": "34.25",
    "who": "elder",
-   "at": 98.7,
+   "at": 101.1,
    "en": "I did not die, and I did not stay alive.",
    "take": "-take0"
   },
   {
    "ref": "34.139",
    "who": "elder",
-   "at": 108.7,
+   "at": 111.1,
    "en": "And from there we came out, to see again the stars.",
    "take": "-take3"
   }
@@ -895,11 +908,30 @@
    0.8
   ],
   [
-   "farinata",
-   2.8,
+   "helm",
+   0,
    "burn",
    8,
    0.7
+  ],
+  [
+   "helm",
+   0.1,
+   "b_vast",
+   3
+  ],
+  [
+   "tower",
+   0.1,
+   "gust",
+   7,
+   1
+  ],
+  [
+   "tower",
+   1.6,
+   "t_fall",
+   5
   ],
   [
    "minotaur",
