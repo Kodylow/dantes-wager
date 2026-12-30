@@ -236,7 +236,7 @@ export default level(k, {
   winds: [
     { zone: zone(0, 0, r1.z, 40, 24, r1.d), dir: at(0, 0, -1), strength: 13, period: 60, on: 60, phase: 0 },
   ],
-  leaps: [{ zone: zone(H.ringer.x, H.ringer.y + 1, H.ringer.z, 4, 3, 4), to: at(-20, 1.6, -98.4) }, { zone: zone(G.chimney.x - 1.5, 27, G.chimney.z, 4, 3, 6.6), to: at(4.6, 0.5, -117) }, { zone: zone(0, 26, -276.1, 9.4, 3, 4.4), to: at(0, -6, c.z + 21) }, { zone: zone(0, 0, G.lip.z - 2, 18, 3, 3.4), to: G.descent }],
+  leaps: [{ zone: zone(H.ringer.x, H.ringer.y + 1, H.ringer.z, 4.5, 3, 4.5), to: at(-20, 1.6, -98.4) }, { zone: zone(G.chimney.x - 1.5, 27, G.chimney.z, 4.5, 3, 7.1), to: at(4.6, 0.5, -117) }, { zone: zone(0, 26, -276.1, 9.4, 3, 4.4), to: at(0, -6, c.z + 21) }, { zone: zone(0, 0, G.lip.z - 2, 18, 3, 3.4), to: G.descent }],
   strikes: [
     { id: 'hail', every: 3.4, warn: 1.15, radius: 1.9, damage: 14, zone: zone(1.9, 6, -82.5, 35.2, 26, 41) },   // the first ten metres of mire are only mire
     { id: 'perch', every: 2.2, warn: 0.9, radius: 2.2, damage: 18, zone: zone(-6, 5, -127, 28, 6, 27) },   // no standing out of reach on the ovens while the yard fights
