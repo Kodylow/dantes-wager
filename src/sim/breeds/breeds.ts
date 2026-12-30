@@ -10,6 +10,9 @@ import type { BreedId } from './moves.ts';
 import { Mad, mad } from './mad.ts';
 import { Rolls, roller } from './roll.ts';
 import { Purses } from './purse.ts';
+import { Gorge } from './gorge.ts';
+import { Tears } from './tear.ts';
+import { Curs } from './cur.ts';
 import { Rams } from './ram.ts';
 import { Seers, Tombs } from './tomb.ts';
 
@@ -23,8 +26,8 @@ const WINGED: readonly BreedId[] = ['carried', 'clasped', 'hurler', 'claw', 'har
 const mix = (a: number, b: number, k: number) => a + (b - a) * k, ORDINARY = new Set(['chase', 'circle', 'windup', 'strike', 'recover', 'vault', 'idle']);
 export const flying = (e: Enemy) => !!e.wing?.up;
 export class Breeds {
-  private s: Sim; private wait = 1.4; private both = 4; readonly talons: Talons; readonly tombs: Tombs; readonly seers: Seers; readonly mad: Mad; readonly rolls: Rolls; readonly purses: Purses; readonly rams: Rams;
-  constructor(s: Sim) { this.s = s; this.talons = new Talons(s); this.tombs = new Tombs(s); this.seers = new Seers(s); this.mad = new Mad(s); this.rolls = new Rolls(s); this.purses = new Purses(s); this.rams = new Rams(s); }
+  private s: Sim; private wait = 1.4; private both = 4; readonly talons: Talons; readonly tombs: Tombs; readonly seers: Seers; readonly mad: Mad; readonly rolls: Rolls; readonly purses: Purses; readonly rams: Rams; readonly gorge: Gorge; readonly tears: Tears; readonly curs: Curs;
+  constructor(s: Sim) { this.s = s; this.talons = new Talons(s); this.tombs = new Tombs(s); this.seers = new Seers(s); this.mad = new Mad(s); this.rolls = new Rolls(s); this.purses = new Purses(s); this.rams = new Rams(s); this.gorge = new Gorge(s); this.tears = new Tears(s); this.curs = new Curs(s); }
   /** Nothing comes down on him, and the giant throws nothing, for so long. */
   hush(t: number) { this.wait = Math.max(this.wait, t); for (const e of this.s.enemies) if (e.wing && e.spawn.breed === 'hurler') e.wing.next = Math.max(e.wing.next, t); }
   /** What a foe begins with. */
@@ -37,7 +40,7 @@ export class Breeds {
 
   /** Once a tick, before the foes: whose turn it is to come down. */
   direct() {
-    const s = this.s, P = s.player, up = this.riders(); this.both -= DT; this.talons.check(); this.tombs.step(); this.mad.step(); this.rolls.step(); this.purses.step(); this.rams.step(); if (!up.length) { this.wait = Math.max(this.wait, 0.6); return; } if (!this.him || (this.wait -= DT) > 0) return;
+    const s = this.s, P = s.player, up = this.riders(); this.both -= DT; this.talons.check(); this.tombs.step(); this.mad.step(); this.rolls.step(); this.purses.step(); this.rams.step(); this.gorge.step(); this.tears.step(); this.curs.step(); if (!up.length) { this.wait = Math.max(this.wait, 0.6); return; } if (!this.him || (this.wait -= DT) > 0) return;
     if (up.some(e => e.act)) return; const G = up.some(e => e.spawn.breed === 'harpy') ? BREED.harpy.gap : BREED.carried.gap;
     // Nothing on the ground may land in the same breath.
     if (s.enemies.some(e => e.act && !e.wing?.up && Math.abs(impact(e) - 0.96) < 0.4)) return;
@@ -54,7 +57,7 @@ export class Breeds {
 
   /** One foe, one tick. True: nothing else is to move it. */
   tick(e: Enemy): boolean {
-    if (this.purses.tick(e) || this.rams.tick(e)) return true; if (e.spawn.breed === 'entombed') return this.tombs.tick(e); if (mad(e)) return this.mad.tick(e); if (roller(e)) return this.rolls.tick(e); const w = e.wing; if (!w || e.state === 'dormant') return false;
+    if (this.purses.tick(e) || this.rams.tick(e) || this.gorge.tick(e) || this.tears.tick(e) || this.curs.tick(e)) return true; if (e.spawn.breed === 'entombed') return this.tombs.tick(e); if (mad(e)) return this.mad.tick(e); if (roller(e)) return this.rolls.tick(e); const w = e.wing; if (!w || e.state === 'dormant') return false;
     if (e.spawn.breed === 'hurler') return e.state !== 'dead' && this.hurler(e, w);
     if (w.up && (!ORDINARY.has(e.state) || this.s.arsenal.held(e.id))) { this.drop(e, w); return false; }
     if (!w.up) return this.afoot(e, w);

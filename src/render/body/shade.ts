@@ -33,6 +33,10 @@ function double(m: Mesh, form: (g: BufferGeometry) => BufferGeometry): Mesh {
 }
 /** A shadow is thrown by a plain form of a body or a weapon and not by all its thirty thousand triangles, once for the sun and up to five times for each fire. `cell`: how fine, in metres at rest; 0 asks for a fortieth of its length. */
 export function standIn(m: Mesh, cell = 0): Mesh { const s = double(m, g => plain(g, cell)); s.name = 'stand-in'; s.layers.set(SUN); s.castShadow = true; s.receiveShadow = false; m.castShadow = false; STOOD.add(m); return s; }
+/** The layer that only the film's own lamps look at (cine/lights.ts). */
+export const FILM = 7;
+/** The whole of a thing, every lash and leaf of it, throws a shadow for those lamps and for no other light. */
+export function filmed(m: Mesh): Mesh { const s = double(m, g => g); s.name = 'filmed'; s.layers.set(FILM); s.castShadow = true; s.receiveShadow = false; return s; }
 /** A body as it is drawn some way off. Says true to show that one and false for the fine one. Both are there from the start, so that nothing has to be made when he walks away. What was carved from him later is simple already. */
 export function afar(m: Mesh): (on: boolean) => void { const own = m.geometry, s = double(m, g => g === own ? third(g) : g); s.name = 'from-afar'; s.castShadow = false; s.receiveShadow = m.receiveShadow; s.visible = false; return on => { if (on === s.visible) return; s.visible = on; if (on) m.layers.disable(0); else m.layers.enable(0); }; }
 /** For everything in a weapon. Its size is known, so it need not be drawn for a fire that looks the other way. */

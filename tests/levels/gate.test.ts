@@ -65,8 +65,10 @@ describe('gate', () => {
       order.forEach((i, n) => { light(s, i); for (let t = 0; t < 5; t++) s.step(NO_INPUT); expect(s.fired.has(lampIds[i]), order.join()).toBe(true); expect(s.hidden.has(BARS), `${order} after ${n + 1}`).toBe(n === 2); });
     }
   });
-  it('keeps the lamp in the heart dark until its hounds are down', () => {
-    const s = new Sim({ ...gate, spawn: { ...LAMPS[2], y: LAMPS[2].y }, strikes: [] }); light(s, 2); expect(s.fired.has('lampC')).toBe(false);
+  it('lets the lamp in the heart be lit while a hound that has lost him sleeps on the rim', () => {
+    // A hound can vault on to the parapet, lose sight of whoever climbs, and lie there out of reach. The lamp may not wait for it without a word.
+    const s = new Sim({ ...gate, spawn: LAMPS[2], enemies: gate.enemies.filter(e => e.group === 'bay'), strikes: [] }); for (const e of s.enemies) { e.state = 'idle'; e.p = at(-112, -45.3, -317); }
+    for (let t = 0; t < 30; t++) { if (s.cutscene) s.endCutscene(); s.step(NO_INPUT); } light(s, 2); expect(s.enemies.some(e => e.state !== 'dead')).toBe(true); expect(s.fired.has('lampC')).toBe(true);
   });
   it('shuts the end of the margin until the lamps burn', () => {
     const y = -20, run = (on: boolean) => { const end: RoutePoint = { p: at(-60, PLAN.boat.deck, -334), mode: 'leap' }, l = stretch([-60, y, -290], 0, [{ p: at(-60, y, -297), mode: 'run' }, end], end); l.triggers = [...l.triggers, { id: 'b', actions: [{ do: 'switch', id: BARS, on }] }]; return play(new Sim(l), EXPERT, 1, 30).ok; };

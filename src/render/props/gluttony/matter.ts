@@ -59,6 +59,14 @@ export const cloth = () => once('cloth', () => {
   const m = new MeshStandardNodeMaterial({ side: DoubleSide }), W: N = positionWorld, u: N = W.x.add(W.z), t: N = attribute('tint', 'float'), stain: N = T.smoothstep(-0.05, 0.4, mx_noise_float(W.mul(1.3)).add(mx_noise_float(W.mul(5)).mul(0.4))), slub: N = mx_noise_float(T.vec3(u.mul(2), W.y.mul(38), 3)).mul(0.5).add(mx_noise_float(T.vec3(u.mul(38), W.y.mul(2), 3)).mul(0.5));
   m.colorNode = T.mix(T.vec3(0.115, 0.082, 0.058), T.vec3(0.04, 0.012, 0.01), stain).mul(slub.mul(0.16).add(1)).mul(0.9).mul(t.mul(t)).mul(T.mix(0.45, 1, T.smoothstep(0.1, 1.3, W.y))); m.roughnessNode = T.mix(0.42, 0.85, T.smoothstep(-0.2, 0.3, mx_noise_float(W.mul(0.8)))); return m;
 });
+/** The curtains of the hall: the same cloth, with the weave of the scanned linen and holes rotted through. */
+export const curtain = () => once('curtain', () => {
+  const m = new MeshStandardNodeMaterial({ side: DoubleSide }), W: N = positionWorld, q: N = T.vec2(W.x.add(W.z), W.y), t: N = attribute('tint', 'float'), a: N = mx_noise_float(W.mul(1.3)), f: N = mx_noise_float(W.mul(5)), stain: N = T.smoothstep(-0.05, 0.4, a.add(f.mul(0.4))), weave: N = T.texture(shot('gluttony/linen-c', true), q.div(0.9)).rgb.dot(T.vec3(0.3, 0.5, 0.2)).div(0.16).clamp(0.4, 1.7), b: N = T.texture(shot('gluttony/linen-n', false), q.div(0.9));
+  const runs: N = T.smoothstep(0.05, 0.5, mx_noise_float(T.vec3(q.x.mul(3.1), W.y.mul(0.22), 4)));
+  m.colorNode = T.mix(T.mix(T.vec3(0.13, 0.094, 0.066), T.vec3(0.04, 0.012, 0.01), stain), T.vec3(0.026, 0.021, 0.014), runs.mul(0.7)).mul(weave).mul(t.mul(t)).mul(T.mix(0.45, 1, T.smoothstep(0.1, 1.3, W.y)));
+  m.normalNode = toView(T.normalWorldGeometry.mul(T.select(T.frontFacing, 1, -1)).add(T.vec3(b.x.sub(0.5), b.y.sub(0.5), b.x.sub(0.5)).mul(0.9))); m.roughnessNode = T.mix(0.45, 0.88, T.smoothstep(-0.2, 0.3, mx_noise_float(W.mul(0.8))));
+  const whole: N = mx_noise_float(T.vec3(q.x.mul(2.1), W.y.mul(1.1), 6)).add(mx_noise_float(T.vec3(q.mul(13), 2)).mul(0.16)).lessThan(0.46); m.maskNode = whole; m.maskShadowNode = whole; return m;
+});
 export const iron = () => once('iron', () => { const m = new MeshStandardNodeMaterial(), S = scanned('arena/iron', 0.9, 1.2), k: N = T.smoothstep(-0.15, 0.45, n1(2)); m.colorNode = T.mix(T.color(0x1a1614), T.color(0x4b2f20), k).mul(S.tone.clamp(0.2, 2.2)); m.normalNode = toView(S.normal); m.roughnessNode = S.rough.mul(0.75).clamp(0.25, 0.9); m.metalnessNode = k.mul(0.6).oneMinus(); return m; });
 export const pelt = () => wet('pelt', 0x080807, 0x211d19, 0.25, 0.9);
 
@@ -91,9 +99,9 @@ export const drops = (kind: 'rain' | 'hail' | 'snow') => once('w' + kind, () => 
   const p = fract(seed.add(v.mul(time.mul(fract(seed.x.mul(97.31).add(seed.z.mul(53.7))).mul(0.25).add(0.9))).div(box)).sub(cameraPosition.div(box))).sub(0.5).mul(box).add(cameraPosition);
   // Nothing falls under the cliff, and over the shades the rain thins to almost nothing.
   const inShades = step(cameraPosition.z, float(G.shades.near + 2)).mul(step(float(G.shades.far + 8), cameraPosition.z)), quiet = float(1).sub(inShades.mul(step(kind === 'hail' ? float(0) : float(0.45), fract(seed.z.mul(31.7)))));
-  // Three dry places: the cellar in the east of the hall, under the hood of the hearth in the west, and the granary.
-  const within = (x0: number, x1: number, z0: number, z1: number) => step(float(x0), p.x).mul(step(p.x, float(x1))).mul(step(float(z0), p.z)).mul(step(p.z, float(z1))), dry = float(1).sub(within(19.5, 36, -95, -57)).mul(float(1).sub(within(-36, -17.5, -86.5, -69.5))).mul(float(1).sub(within(-17, 20, -270.5, -255))).mul(float(1).sub(within(4.9, 20, -277, -270.5))).mul(float(1).sub(within(-17, -4.6, -277, -270.5)));
-  const across = normalize(cross(fallDir, p.sub(cameraPosition)));
+  // Nobody has any shelter from it (6.7-12). Under what is left of a roof, in the cellar, below the hood of the hearth and in the granary, less than half of it still comes through.
+  const within = (x0: number, x1: number, z0: number, z1: number) => step(float(x0), p.x).mul(step(p.x, float(x1))).mul(step(float(z0), p.z)).mul(step(p.z, float(z1))), roofed = float(1).sub(within(19.5, 36, -95, -57)).mul(float(1).sub(within(-36, -17.5, -86.5, -69.5))).mul(float(1).sub(within(-17, 20, -270.5, -255))).mul(float(1).sub(within(4.9, 20, -277, -270.5))).mul(float(1).sub(within(-17, -4.6, -277, -270.5)));
+  const dry = T.max(roofed, step(0.58, fract(seed.y.mul(61.3)))), across = normalize(cross(fallDir, p.sub(cameraPosition)));
   m.positionNode = p.add(fallDir.mul(side.y.mul(long))).add(across.mul(side.x.mul(wide))); const lit = lampsOn(p, cameraPosition, kind); m.colorNode = color(new Color(tint)).mul(kind === 'rain' ? 0.8 : 1).add(lit); m.opacityNode = float(alpha).mul(kind === 'rain' ? T.luminance(lit).mul(3).add(0.62).min(2.2) : float(1)).mul(smoothstep(1.2, 4.5, p.sub(cameraPosition).length())).mul(step(p.z, float(-4.5))).mul(quiet).mul(dry); if (kind !== 'rain') m.maskNode = T.attribute('side', 'vec2').length().lessThan(1); m.fog = kind !== 'snow'; return m;
 });
 /** Embers under ash. They breathe. */
@@ -101,19 +109,19 @@ export const ember = () => once('ember', () => { const m = new MeshStandardNodeM
 /** The dam's burst: black filth standing up, streaked where it falls, white only along the lip. `h` is metres below the crest. */
 export const flood = () => once('flood', () => { const m = new MeshStandardNodeMaterial({ side: DoubleSide, roughness: 0.28 }), p = positionLocal, s = mx_noise_float(vec3(p.x.mul(0.9), p.y.mul(0.22).add(time.mul(2.6)), 1)).add(mx_noise_float(vec3(p.x.mul(3.4), p.y.mul(0.7).add(time.mul(4.5)), 5)).mul(0.5)), lip = smoothstep(1.2, 5.6, p.y.add(s.mul(2.4)));
   m.colorNode = mix(mix(color(0x070805), color(0x2b2a19), smoothstep(-0.2, 0.7, s)), color(0x8b9488), lip.mul(smoothstep(-0.1, 0.5, s)).mul(0.9)); return m; });
-/** Old grain: a dun drift that never quite stops sliding, grey with mould on the crests. `pour` for the same stuff in the air. */
+/** Old grain, rained on for ever: a black drift that never quite stops sliding, slick in its hollows, grey with mould on the crests. `pour` for the same stuff in the air. */
 export const grain = () => once('grain', () => {
   const m = new MeshStandardNodeMaterial(), p = positionWorld.xz, slip = vec3(p.x.mul(0.8), time.mul(0.05), p.y.mul(0.8)), h = (dx: number, dz: number) => mx_noise_float(slip.add(vec3(dx, 0, dz)).mul(1.1)).mul(0.5).add(mx_noise_float(slip.add(vec3(dx, 0, dz)).mul(vec3(3, 1, 9))).mul(0.12)), o = h(0, 0), e = 0.1;
   const speck = mx_noise_float(vec3(p.x.mul(26), 0, p.y.mul(26))), rot = smoothstep(0.1, 0.5, mx_noise_float(vec3(p.x.mul(0.45), 7, p.y.mul(0.45))));
-  m.normalNode = transformNormalToView(normalize(normalWorld.add(vec3(o.sub(h(e, 0)).mul(2.6).add(speck.mul(0.22)), 0, o.sub(h(0, e)).mul(2.6))))); m.colorNode = mix(mix(color(0x2c2315), color(0x7d6538), speck.mul(0.6).add(o.mul(0.6)).add(0.5)), color(0x2e2a1c), rot.mul(0.6)); m.roughnessNode = float(0.92); return m;
+  m.normalNode = transformNormalToView(normalize(normalWorld.add(vec3(o.sub(h(e, 0)).mul(2.6).add(speck.mul(0.22)), 0, o.sub(h(0, e)).mul(2.6))))); m.colorNode = mix(mix(color(0x0e0b07), color(0x4f3f27), speck.mul(0.75).add(o.mul(0.8)).add(0.42)), color(0x3b4036), rot.mul(smoothstep(-0.25, 0.35, o.add(speck.mul(0.3)))).mul(0.75)); m.roughnessNode = mix(float(0.24), float(0.8), smoothstep(-0.35, 0.05, o.add(speck.mul(0.25)))); return m;
 });
 export const pour = () => once('pour', () => {
   const m = new MeshStandardNodeMaterial({ transparent: true, side: DoubleSide, depthWrite: false, roughness: 0.9 }), a = positionWorld.x.add(positionWorld.z), s = mx_noise_float(vec3(a.mul(5), positionWorld.y.mul(0.35).add(time.mul(4.2)), 2)).add(mx_noise_float(vec3(a.mul(19), positionWorld.y.mul(1.4).add(time.mul(12)), 8)).mul(0.6));
-  m.colorNode = mix(color(0x6b4d20), color(0xe0b768), smoothstep(-0.3, 0.7, s)); m.emissiveNode = color(0x3a2609); m.opacityNode = smoothstep(-0.75, 0.15, s).mul(0.92); return m;
+  m.colorNode = mix(color(0x17110a), color(0x6a563a), smoothstep(-0.3, 0.8, s)); m.emissiveNode = color(0x040302); m.opacityNode = smoothstep(-0.75, 0.15, s).mul(0.92); return m;
 });
 /** Light through a hole in a roof, as the dust shows it. `tint` runs 1 at the top to 0 at the floor. */
-export const shaft = () => once('shaft', () => { const m = new MeshBasicNodeMaterial({ transparent: true, side: DoubleSide, depthWrite: false, blending: AdditiveBlending }); const t = attribute('tint', 'float'), face = normalWorld.dot(normalize(cameraPosition.sub(positionWorld))).abs(); m.colorNode = color(0xd8c79a); m.fog = false;
-  m.opacityNode = t.mul(0.16).mul(smoothstep(0.02, 0.8, face)).mul(mx_noise_float(vec3(positionWorld.x.mul(0.5).add(time.mul(0.05)), positionWorld.y.mul(0.12), positionWorld.z.mul(0.5))).mul(0.5).add(0.75)); return m; });
+export const shaft = () => once('shaft', () => { const m = new MeshBasicNodeMaterial({ transparent: true, side: DoubleSide, depthWrite: false, blending: AdditiveBlending }); const t = attribute('tint', 'float'), face = normalWorld.dot(normalize(cameraPosition.sub(positionWorld))).abs(); m.colorNode = color(0xa9bfc4); m.fog = false;
+  m.opacityNode = t.mul(0.1).mul(smoothstep(0.25, 1, face).pow(1.5)).mul(mx_noise_float(vec3(positionWorld.x.mul(0.5).add(time.mul(0.05)), positionWorld.y.mul(0.12), positionWorld.z.mul(0.5))).mul(0.5).add(0.75)); return m; });
 /** Cold light through a break in the storm, standing on the high table. */
 export const break_ = () => once('break', () => { const m = shaft().clone() as MeshBasicNodeMaterial; m.colorNode = color(0x9dbcc6); const f: N = normalWorld.dot(normalize(cameraPosition.sub(positionWorld))).abs(), y: N = positionWorld.y; m.opacityNode = attribute('tint', 'float').mul(0.13).mul(smoothstep(0.12, 1, f).pow(1.6)).mul(smoothstep(25, 12, y)).mul(smoothstep(0.4, 3.2, y).mul(0.6).add(0.4)).mul(mx_noise_float(vec3(positionWorld.x.mul(0.9).add(time.mul(0.05)), y.mul(0.1), positionWorld.z.mul(0.9))).mul(0.7).add(0.7)); return m; });
 /** Meal hanging in the air of the granary: slow, and turning in the light. */

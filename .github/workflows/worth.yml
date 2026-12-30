@@ -29,3 +29,20 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with: { name: worth, path: shots/worth, retention-days: 7, if-no-files-found: ignore }
+  # Two ways of drawing the first fight, in turn on one machine, on three machines: the label "versus without=cloth" plays it as it is and with ?without=cloth in the address.
+  versus:
+    if: ${{ startsWith(github.event.label.name, 'versus ') }}
+    name: Versus, machine ${{ matrix.machine }}
+    runs-on: macos-15
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { machine: [1, 2, 3] } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm install --no-save --no-package-lock "playwright@$PLAYWRIGHT"
+      - run: npx playwright install chromium
+      - run: node tools/gpu/live.mjs wood --duel --seconds 30 --versus "${LABEL#versus }"
+        env: { LABEL: "${{ github.event.label.name }}" }
+      - run: cat shots/gpu/live-webgpu-versus.md >> "$GITHUB_STEP_SUMMARY"

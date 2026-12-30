@@ -5,8 +5,8 @@ import * as deep from './west-deep.ts';
 import { madShip, whirl } from './ship.ts';
 import { gaffs } from './gaffs.ts';
 import { cloven, within } from './west-kit.ts';
-/** The one who burns all day beside the road steps out of the picture while Vanni Fucci burns (story/malebolge/ditches.ts). */
-const aside = (make: (r: () => number) => Object3D) => (r: () => number): Object3D => { const g = new Group(), o = make(r); g.add(o); g.userData.tick = ((_t, _dt, _sim, on) => { o.visible = on?.id !== 'malebolge-ashes' && on?.id !== 'malebolge-fucci'; }) satisfies Tick; return g; };
+/** The one who burns all day beside the road steps out of the picture while Vanni Fucci burns and Cacus comes (story/malebolge/ditches.ts). */
+const aside = (make: (r: () => number) => Object3D) => (r: () => number): Object3D => { const g = new Group(), o = make(r); g.add(o); g.userData.tick = ((_t, _dt, _sim, on) => { o.visible = on?.id !== 'malebolge-ashes' && on?.id !== 'malebolge-fucci' && on?.id !== 'malebolge-cacus'; }) satisfies Tick; return g; };
 /** Set dressing models: ditches 6-10 and the brink of the well. Each is drawn only near its own ditch. */
 export const west: PropSet = {
   'malebolge:procession': within(75, low.procession, 40), 'malebolge:friar': within(50, low.friar, 30), 'malebolge:staked': within(45, low.staked, 25),

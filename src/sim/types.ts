@@ -53,6 +53,7 @@ export interface Mover {
   /** pingpong: there and back. loop: closes the circuit. reset: jumps back to the start (a stream of boulders). once: stops at the end (doors, scripted lifts). */
   mode: 'pingpong' | 'loop' | 'reset' | 'once';
   /** Average metres per second along the path. */
+  /** A stone that rolls by: the lens stands still and lets it pass, instead of being driven onto his neck. */ passes?: true;
   speed: number;
   /** Rest at each path point, seconds. */
   pause?: number;
@@ -110,14 +111,14 @@ export interface Gravity { id: string; zone: Zone; g: number; off?: boolean }
 /** Wind blows for `on` seconds out of every `period`, inside `zone`. */
 export interface Wind { /** With a name it can be switched, and may begin `off`. */ id?: string; off?: boolean; zone: Zone; dir: V3; strength: number; period: number; on: number; phase: number }
 /** Leap of faith: jump while inside `zone` to dive to `to`. */
-export interface Leap { zone: Zone; to: V3; /** Where something hangs over the landing: he goes out by here, falls clear of it, and is carried back in under it. Only x and z count. */ by?: V3 }
+export interface Leap { zone: Zone; to: V3; /** Where something hangs over the landing: he goes out by here, falls clear of it, and is carried back in under it. Only x and z count. */ by?: V3; /** What he comes down in. Leaves, unless it says otherwise. */ into?: 'leaves' | 'snow' | 'water' | 'straw' | 'dust' | 'ash' }
 /** Repeating ground strikes aimed at the player while enabled. */
 export interface Strikes {
   /** What comes down: fire out of the sky unless it says `weight`, a body or a stone, which raises dust and no light; `shaft`, arrows. */
   what?: 'fire' | 'weight' | 'shaft'; id: string; every: number; warn: number; radius: number; damage: number; zone: Zone; /** It strikes the many under its mark as well as him. */ all?: boolean; /** It is aimed at one of the many, not at him. */ hunts?: boolean;
   /** How many seconds ahead of him it is aimed, as he runs now. Default 0.5, which misses whoever keeps running; as long as `warn`, it meets him, and he must turn or go through it. */ lead?: number; /** It is the spring of a beast, which snarls as it leaves the ground, and not of a stone. */ beast?: true }
-/** Something that comes at him once while the chase `chase` is on and he runs into `zone`: `spring`, she leaps at his back; `trunk`, she brings a tree down across him. `secs` after that it lands on him, unless in the last breath of it he does what is asked. See src/sim/perils.ts. */
-export interface Peril { id: string; chase: string; zone: Zone; kind: 'spring' | 'trunk' | /** The edge itself: he leaps off it as she lunges. */ 'brink'; ask: 'dodge' | 'jump'; secs: number; damage: number; /** From which side of him, -1 or 1. */ side: number; /** Of a `brink`: the way over it. */ yaw?: number }
+/** Something that comes at him once, when he runs into `zone` (with `chase`: only while that chase is on): `spring`, she leaps at his back; `trunk`, a tree comes down across him; `boulder`, a great stone off the height at his side. `secs` after that it lands on him, unless in the last breath of it he does what is asked. See src/sim/perils.ts. */
+export interface Peril { id: string; chase?: string; zone: Zone; kind: 'spring' | 'trunk' | 'boulder' | /** The edge itself: he leaps off it as she lunges. */ 'brink'; ask: 'dodge' | 'jump'; secs: number; damage: number; /** From which side of him, -1 or 1. */ side: number; /** Of a `brink`: the way over it. */ yaw?: number }
 /** What a place teaches of fighting, and on whom: while one of the group `foes` is awake only these lessons are given, as often as it takes. See src/teach/lessons.ts. */
 export interface Teaching { foes: string; only: string[] }
 
@@ -210,6 +211,9 @@ export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent
   /** The mad of the tenth ditch: one of her that was nothing goes up in dust, or its teeth go through him; she changes, and they stand up elsewhere; he has him by the neck. */ | { t: 'mad'; id: string; as: 'burst' | 'through' | 'change' | 'stand' | 'seized' }
   /** A weight of the hoarders: he has it, sends it; Dante sends it back, goes over it, strikes stone, shakes him behind it; it meets a wall, another weight, the floor, or somebody. */ | { t: 'roll'; id: string; as: 'grab' | 'shove' | 'back' | 'over' | 'wall' | 'clash' | 'stone' | 'fall' | 'crush' | 'jolt'; speed: number }
   /** A squanderer's purse: he throws it, it bursts, Dante sends it back, it comes home to him; a hoarder has seen the gold. */ | { t: 'purse'; id: string; as: 'throw' | 'burst' | 'back' | 'home' | 'greed' }
+  /** The Gorged: a bite, he swells, he can hold no more, he groans before it, he bursts. `had`: how many are in him. */ | { t: 'gorge'; id: string; as: 'bite' | 'swell' | 'full' | 'groan' | 'burst'; had: number; /** Whom he has just finished. */ meal?: string }
+  /** The Tearers: two have each other, one bites, they come apart, a hand meant for Dante has found one of them. */ | { t: 'tear'; id: string; as: 'grip' | 'bite' | 'apart' | 'clawed' }
+  /** The Curs: the mire stirs over one, he comes up, goes down, howls. */ | { t: 'cur'; id: string; as: 'stir' | 'rise' | 'dive' | 'howl' }
   /** Two in one piece of ice: a blow falls on the ice, goes in between and cracks it, they part, the ice melts; they go at him; they butt each other. */ | { t: 'ram'; id: string; as: 'ice' | 'crack' | 'part' | 'ram' | 'butt' | 'melt' }
   /** A tomb (`id`: whose, or which Far-seer): he burns away, stirs in his fire, climbs, is beaten back; the lid is pushed, falls shut, or on him; the fire throws Dante up, or is fed with somebody. foreseen: a Far-seer is no longer where the thing was sent. grope: he strikes about him, blind. */ | { t: 'tomb'; id: string; as: 'ash' | 'stir' | 'climb' | 'beaten' | 'push' | 'shut' | 'crush' | 'blast' | 'fed' | 'foreseen' }
  

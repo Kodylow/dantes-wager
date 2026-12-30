@@ -121,11 +121,17 @@ def main(who, body, out):
     b = Beast(body); w = Way(who); b.shut, b.gape = w.shut, w.gape; o = Out(); idx = {n: i for i, n in enumerate(b.names)}; marks = {}; o.g['animations'] = []; o.g['nodes'] = [{'name': n} for n in b.names]; o.g['scenes'][0]['nodes'] = [0]
     for n in b.names[1:]: o.g['nodes'][idx[b.par[n]]].setdefault('children', []).append(idx[n])
     S = {'stand': (6., w.stand, 0, []), 'prowl': (1.2, w.prowl, 1.12 / 1.2, []), 'run': (.5, w.run, (2.7 if who == 'hound' else 2.05) / .5, []), 'crouch': (5., w.crouch, 0, []), 'roar': (2., w.roar, 0, []), 'sit': (6., w.sit, 0, []), **({'stalk': (1.5, w.stalk, .86 / 1.5, []), 'snap': (1., w.snap, 4.1, [.49]), 'gather': (2., w.gather, 0, []), 'scramble': (.8, w.scramble, 0, []), 'howl': (4., w.howl, 0, [])} if who == 'wolf' else {}), **once(w)}
-    for name, (sec, at, go, hit) in S.items():
-        n = int(round(sec * FPS)) + 1; F = [b.pose(at(i / (n - 1))) for i in range(n)]; t = np.arange(n) / FPS; k = f'{who}/{name}'; z = np.zeros((n, 3)); z[:, 2] = -(t * go if not isinstance(go, list) else PchipInterpolator(*np.array(go).T)(t)); ch, sm = [], []; T = o.acc(t.astype('f4'), 'SCALAR', mm=True)
+    def put(k, n, F, z, hit, loop):
+        t = np.arange(n) / FPS; ch, sm = [], []; T = o.acc(t.astype('f4'), 'SCALAR', mm=True)
         def add(node, path, a, kind): sm.append({'input': T, 'output': o.acc(np.asarray(a, 'f4'), kind), 'interpolation': 'LINEAR'}); ch.append({'sampler': len(sm) - 1, 'target': {'node': idx[node], 'path': path}})
         add('Root', 'translation', z, 'VEC3'); add('Hips', 'translation', np.stack([f[1] for f in F]) / b.J['Hips'][1], 'VEC3')
         for j in b.names[1:]: q = np.stack([(f[0][b.par[j]].inv() * f[0][j]).as_quat() for f in F]); g = np.sign((q[1:] * q[:-1]).sum(1)); q[1:] *= np.cumprod(np.where(g == 0, 1, g))[:, None]; add(j, 'rotation', q, 'VEC4')
-        marks[k] = {'dur': round((n - 1) / FPS, 3), 'hit': hit, 'loop': not isinstance(go, list), 'travel': np.round(z[-1], 3).tolist(), 'root': np.round(z[:, [0, 2]], 3).tolist(), 'plant': {'left': [], 'right': []}}; o.g['animations'].append({'name': k, 'channels': ch, 'samplers': sm}); print(f"{k:18s}{marks[k]['dur']:6.2f} s  short {max(f[2] for f in F):.3f}")
+        o.g['animations'].append({'name': k, 'channels': ch, 'samplers': sm}); print(f"{k:18s}{(n - 1) / FPS:6.2f} s  short {max(f[2] for f in F):.3f}"); return {'dur': round((n - 1) / FPS, 3), 'hit': hit, 'loop': loop, 'travel': np.round(z[-1], 3).tolist(), 'root': np.round(z[:, [0, 2]], 3).tolist(), 'plant': {'left': [], 'right': []}}
+    for name, (sec, at, go, hit) in S.items():
+        n = int(round(sec * FPS)) + 1; F = [b.pose(at(i / (n - 1))) for i in range(n)]; t = np.arange(n) / FPS; z = np.zeros((n, 3)); z[:, 2] = -(t * go if not isinstance(go, list) else PchipInterpolator(*np.array(go).T)(t)); marks[f'{who}/{name}'] = put(f'{who}/{name}', n, F, z, hit, not isinstance(go, list))
+    if who == 'hound':
+        import prey
+        for name in prey.KILLS:   # where it goes is in its hips: it dies on a stage, from the place where it stood
+            _, _, t, F = prey.of(name, body); n = len(t); F = [(r, p['Hips'], sh) for r, p, sh in F]; marks[f'{who}/{name}'] = put(f'{who}/{name}', n, F, np.zeros((n, 3)), [], False)
     o.save(out); json.dump(marks, open(os.path.splitext(out)[0] + '.json', 'w'), separators=(',', ':'))
 if __name__ == '__main__': main(*sys.argv[1:4])

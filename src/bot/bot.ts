@@ -44,7 +44,10 @@ export class Bot {
   }
   /** A blow or a lunge has carried him into a burst of fire: nobody fights on in it. He rolls out by the nearest side that has ground, and the foe can wait. */
   private flee(inp: Input) {
-    const s = this.sim, P = s.player; if (!s.inCombat || P.state === 'air' || P.state === 'climb') return; const h = s.hazards.find(h => h.phase === 'on' && h.left > 0.15 && h.left < 60 && h.hazard.dps > 40 && s.isOn(h.id) && exposed(P.p, h.hazard)); if (!h) return;
+    const s = this.sim, P = s.player; if (P.state === 'air' || P.state === 'climb' || P.state === 'dead') return;
+    // One who has eaten too much, dead or about to be: away from him, whoever else is there.
+    const b = s.breeds.gorge.bursts().find(b => hdist(b.p, P.p) < b.r + 0.4 && Math.abs(b.p.y - P.p.y) < 2); if (b && this.will(`burst ${Math.round((s.time + b.t) * 2)}`)) { const d = hdist(b.p, P.p) || 1; inp.mx = (P.p.x - b.p.x) / d; inp.mz = (P.p.z - b.p.z) / d; inp.sprint = true; inp.attack = inp.heavy = inp.parry = inp.jump = false; inp.dodge = this.n % 4 === 0; return; }
+    if (!s.inCombat) return; const h = s.hazards.find(h => h.phase === 'on' && h.left > 0.15 && h.left < 60 && h.hazard.dps > 40 && s.isOn(h.id) && exposed(P.p, h.hazard)); if (!h) return;
     const z = h.hazard.zone; let best = 0, near = Infinity; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, x = Math.sin(a), y = Math.cos(a); let d = 0.4; while (d < 8 && exposed({ x: P.p.x + x * d, y: P.p.y, z: P.p.z + y * d }, h.hazard)) d += 0.4; const g = s.world.ground(P.p.x + x * (d + 0.5), P.p.z + y * (d + 0.5), P.p.y + 0.5); if (d < near && g && g.y > P.p.y - 0.7 && !s.world.face(P.p, x, y, d)) { near = d; best = a; } }
     if (near > z.h.x + z.h.z + 8) return; inp.mx = Math.sin(best); inp.mz = Math.cos(best); inp.sprint = true; inp.attack = inp.parry = inp.jump = false; inp.dodge = this.n % 4 === 0;
   }

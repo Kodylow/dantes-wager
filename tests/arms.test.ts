@@ -7,6 +7,7 @@ import { bent, GRIP } from '../src/render/body/arm.ts';
 import { joints } from '../src/render/body/man.ts';
 import { Sim } from '../src/sim/sim.ts';
 import { NO_INPUT, type Input } from '../src/sim/types.ts';
+import { BLOW_ACTS } from '../src/render/body/blows.ts';
 import { onstage, type Seen } from './onstage.ts';
 
 /** What is drawn of Dante while he fights, picture by picture: clips, the blends between them, blows taken, all of it. Wherever a hand on a hilt is bent as no hand bends, or he cowers over his own sword, it says when and in what. */
@@ -45,5 +46,20 @@ describe('Dante as he is drawn in a fight', () => {
     while (s.player.state === 'hurt' || n < 10) { s.step(NO_INPUT); const v = d.draw(s); look(t, s, v); up.set(0, 1, 0).applyQuaternion(v.bone('Chest').getWorldQuaternion(q)); lean.push([Math.atan2(up.x, up.y) * D, Math.atan2(-up.z, up.y) * D]); if (++n > 90) break; }
     expect(t.bad).toEqual([]); expect(dur).toBeGreaterThan(0); const [r0, f0] = lean[0]; expect(Math.max(...lean.slice(0, 16).map(([r, f]) => Math.hypot(r - r0, f - f0))), 'it moves his trunk').toBeGreaterThan(6); if (side === 'front') expect(Math.min(...lean.map(([, f]) => f)), 'struck in the breast it goes back').toBeLessThan(-8);
     expect(Math.max(...lean.map(([, f]) => f)), 'folded forward').toBeLessThan(26); expect(Math.hypot(...lean.at(-1)!), 'upright again').toBeLessThan(14);
+  });
+  // Thrown off his feet he goes to the ground, never through it, and is standing over his feet again when the game hands him back.
+  for (const [side, x, z] of [['front', 0, -2], ['back', 0, 2], ['left', -2, 0], ['right', 2, 0]] as const) test(`thrown down from the ${side} he rolls and gets up`, () => {
+    const k = new Kit(); k.slab(0, 0, 0, 60, 60, 2); const s = new Sim(level(k, { id: 'a', title: '', canto: '', mood: ASHEN, spawn: at(0, 0, 0), yaw: 0, killY: -20, triggers: [] }), 1), d = make(), t = tally(), p = new Vector3(); for (let i = 0; i < 90; i++) { s.step({ ...NO_INPUT, parry: i < 3 }); d.draw(s); }
+    s.hurt(1, { x, y: 0, z }, 'blow', undefined, { react: 'down', way: 'left', push: 2, stop: 4 }); const hips: number[] = [], head: number[] = []; let last = 0, n = 0;
+    while (s.player.state === 'hurt' || n < 30) { s.step(NO_INPUT); const v = d.draw(s); look(t, s, v); hips.push(v.bone('Hips').getWorldPosition(p).y - s.player.p.y); head.push(v.bone('Head').getWorldPosition(p).y - s.player.p.y); up.set(0, 1, 0).applyQuaternion(v.bone('Chest').getWorldQuaternion(q)); last = up.angleTo(new Vector3(0, 1, 0)) * D; if (++n > 200) break; }
+    expect(t.bad).toEqual([]); expect(Math.min(...hips), 'he goes to the ground').toBeLessThan(0.45); expect(Math.min(...hips, ...head), 'and not through it').toBeGreaterThan(0.05); expect(hips.at(-1)!, 'up again').toBeGreaterThan(0.75); expect(last, 'upright again').toBeLessThan(25);
+  });
+  // Which counter he gives is chosen elsewhere; each must be a man's own movement, and leave him standing up behind his guard.
+  for (const id of ['riposte', 'riposte-b', 'riposte-c']) test(`${id} keeps to a swordsman's joints and ends upright`, () => {
+    const row = BLOW_ACTS['hero/riposte'], was = { ...row }; Object.assign(row, { go: undefined }, BLOW_ACTS['hero/' + id]); try {
+      const k = new Kit(); k.slab(0, 0, 0, 60, 60, 2); const s = new Sim(level(k, { id: 'a', title: '', canto: '', mood: ASHEN, spawn: at(0, 0, 0), yaw: 0, killY: -20, triggers: [] }), 1), d = make(), t = tally(); for (let i = 0; i < 60; i++) { s.step(NO_INPUT); d.draw(s); }
+      s.fight.play('riposte', null); let last = 99, n = 0; while (s.player.act && n++ < 200) { s.step(NO_INPUT); const v = d.draw(s); look(t, s, v); up.set(0, 1, 0).applyQuaternion(v.bone('Chest').getWorldQuaternion(q)); last = up.angleTo(new Vector3(0, 1, 0)) * D; }
+      expect(n).toBeGreaterThan(20); expect(t.bad).toEqual([]); expect(last, 'upright at the end').toBeLessThan(25);
+    } finally { Object.assign(row, { go: undefined }, was); }
   });
 });

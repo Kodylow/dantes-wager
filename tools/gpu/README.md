@@ -45,6 +45,9 @@ The clearing of the Dark Wood, 1992 wide, 30 December 2026, milliseconds added t
 
 So triangles are cheap and separate things are not: a million triangles cost those small Macs about what 50 more draws do. Give a hero or a rock more triangles; do not cut a place into more pieces. (The bodies were not skinned; a man costs a little more.)
 
+## Memory on the card
+Every picture of 512 points a side or more that comes as a file is pressed on the card itself while a level loads (BC7, `src/render/press.ts`): a quarter of the memory, the same downloads. `?without=press` keeps them whole. `node tools/gpu/press.mjs shots/press malebolge:malebolge-mosca:2` draws a shot both ways, says how far they differ and what each holds. Malebolge, RTX PRO 6000, 30 December 2026: 1,550 MB whole, 618 pressed, loading time the same, no difference to be seen. Drawing in software keeps them whole.
+
 ## Shaders built during play
 `node tools/gpu/variants.mjs <level>` plays the route in software and lists every shader built after loading, with the lights that came or went. There should be none. `Game.warm` draws everything once behind the loading cover, and `src/render/steady.ts` keeps hidden lights in the count. What can still break it: a material, mesh or light made after the level has loaded. Make it at load and hide it.
 

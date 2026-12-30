@@ -63,13 +63,13 @@ export function fangs(k: Ring, foe: Foe): { triggers: Trigger[]; strikes: Strike
   k.arc(334, 73, L + 13, 4.4, 4.4, { m: 'ice', h: 14 }); // a column up into the roof: cover, and nowhere to stand out of their reach
   // They come up all round him, more each time.
   const rise = (id: string, group: string, n: number) => { for (let i = 0; i < n; i++) { const a = 315.5 + (i * 7.7) % 23, r = 58.5 + (i * 5.3) % 14.5; foe(`${id}${i}`, 'umbra', polar(a, r, L), yawAt(a) + 1.57, group, { dormant: true, rank: 'common' }); } };
-  rise('hang-a', 'fangs', 14); rise('hang-b', 'fangs2', 18); rise('hang-c', 'fangs3', 22);
+  rise('hang-a', 'fangs', 12); rise('hang-b', 'fangs2', 16); rise('hang-c', 'fangs3', 18);
   // And with the many, one each time who can fight.
   foe('hung1', 'umbra', polar(337, 63, L), yawAt(337) + 1.57, 'fangs2', { dormant: true }); foe('hung2', 'umbra', polar(338, 68, L), yawAt(338) + 1.57, 'fangs3', { dormant: true });
   k.to('run', 314, 65.5, L); k.to('fight', 324, 65.5, L); { const w = polar(326, 65.5, L); k.wait(w.x, w.y, w.z, 'fanged', 6); } k.to('run', 334, 65.5, L); k.to('run', 340, 65.5, L); k.to('run', 347, 65.5, L);
   const over = zone(p.x, L + 5, p.z, 42, 14, 44);
   return {
-    strikes: [{ id: 'fangs', what: 'weight', every: 2.4, warn: 1.1, radius: 3, damage: 11, all: true, zone: over }, { id: 'fangs-stray', what: 'weight', every: 5.5, warn: 1.1, radius: 2.8, damage: 11, all: true, hunts: true, zone: over }],
+    strikes: [{ id: 'fangs', what: 'weight', every: 2.4, warn: 1.1, radius: 3, damage: 9, all: true, zone: over }, { id: 'fangs-stray', what: 'weight', every: 5.5, warn: 1.1, radius: 2.8, damage: 9, all: true, hunts: true, zone: over }],
     triggers: [
       { id: 'hanging', zone: near(320.5, 65.5, L, 14), after: 'chamber', actions: [{ do: 'cutscene', id: 'cocytus-fangs' }] },
       { id: 'fangs', after: 'cocytus-fangs', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'spawn', group: 'fangs' }, { do: 'switch', id: 'antenora', on: false }, { do: 'strikes', id: 'fangs', on: true }, { do: 'strikes', id: 'fangs-stray', on: true }, { do: 'objective', text: 'Bring the ice down on them' }, { do: 'hint', text: 'It falls where you are going. Lead them under it.' }] },

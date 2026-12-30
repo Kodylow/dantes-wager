@@ -16,6 +16,15 @@ interface Heap {
 interface Doll extends Laid {
   joints: (ImpulseJoint | null)[]; /** Turn at each joint when he died, as angles. */ turn: number[][]; /** How he sprawls once he lets go: the same angles. */ sprawl: number[][]; tone: number; loose: boolean; topple: number;
 }
+/** How fast each part goes that was at `was` and is at `now`: along, and round. No part of a man falls faster than `most`, and a turn of the take's own making is held to `spun`. */
+export function goingOn(was: ArrayLike<number>, now: ArrayLike<number>, dt: number, most = 6, spun = 9): { v: V3; w: V3 }[] {
+  return PARTS.map((_, k) => {
+    const i = k * 7, v = { x: (now[i]! - was[i]!) / dt, y: (now[i + 1]! - was[i + 1]!) / dt, z: (now[i + 2]! - was[i + 2]!) / dt }, a = [-was[i + 3]!, -was[i + 4]!, -was[i + 5]!, was[i + 6]!] as const, b = [now[i + 3]!, now[i + 4]!, now[i + 5]!, now[i + 6]!] as const;
+    let x = b[3] * a[0] + b[0] * a[3] + b[1] * a[2] - b[2] * a[1], y = b[3] * a[1] - b[0] * a[2] + b[1] * a[3] + b[2] * a[0], z = b[3] * a[2] + b[0] * a[1] - b[1] * a[0] + b[2] * a[3], r = b[3] * a[3] - b[0] * a[0] - b[1] * a[1] - b[2] * a[2]; if (r < 0) { x = -x; y = -y; z = -z; r = -r; }
+    const s = Math.hypot(x, y, z), t = s < 1e-6 ? 0 : 2 * Math.atan2(s, r) / dt, g = s < 1e-6 ? 0 : Math.min(t, spun) / s, l = Math.hypot(v.x, v.y, v.z), h = l > most ? most / l : 1;
+    return { v: { x: v.x * h, y: v.y * h, z: v.z * h }, w: { x: x * g, y: y * g, z: z * g } };
+  });
+}
 export class Wreck implements Tumbler {
   /** Once for the page: a second start while the first is on its way would swap the memory under whatever was made in it. */ private static ready: Promise<void> | null = null;
   static load(): Promise<void> { return this.ready ??= RAPIER.init(); }
@@ -66,7 +75,7 @@ export class Wreck implements Tumbler {
     let slot = as < 0 ? this.dolls.indexOf(null) : as % this.most; if (as >= 0 && this.dolls[slot]) this.drop(this.dolls[slot]!.handle);
     if (slot < 0) { slot = 0; this.dolls.forEach((d, i) => { const o = this.dolls[slot]!; if (Number(d!.held) > Number(o.held) || d!.held === o.held && d!.handle < o.handle) slot = i; }); this.drop(this.dolls[slot]!.handle); }
     const F = f.bones, lost = new Set(f.lost), laid = this.body.lay(F, lost), { now, scale: s } = laid, handle = as < 0 ? ++this.gen * this.most + slot : as, org = (i: number): V3 => ({ x: F[i * 16 + 12]!, y: F[i * 16 + 13]!, z: F[i * 16 + 14]! });
-    const vels = this.throwOf(f, now, lost), bodies: RigidBody[] = [], cols: Collider[] = [], d: Doll = { ...laid, joints: [], turn: [], sprawl: this.sprawl(), tone: 1, loose: false, topple: f.topple ?? 0 };
+    const vels = f.before && f.before.dt > 0 ? goingOn(this.body.lay(f.before.bones, lost).now, now, f.before.dt) : this.throwOf(f, now, lost), bodies: RigidBody[] = [], cols: Collider[] = [], d: Doll = { ...laid, joints: [], turn: [], sprawl: this.sprawl(), tone: 1, loose: false, topple: f.topple ?? 0 };
     const h: Heap = { handle, bodies, cols, now, was: now.slice(), held: false, age: 0, quiet: 0, calm: 0, c: org(this.body.at[0]!), r: 1, doll: d, bump: 0, fresh: true, wet: false, vy: 0, dense: 0 };
     PARTS.forEach((p, k) => {
       const i = k * 7, b = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(now[i]!, now[i + 1]!, now[i + 2]!).setRotation({ x: now[i + 3]!, y: now[i + 4]!, z: now[i + 5]!, w: now[i + 6]! }).setLinvel(vels[k]!.v.x, vels[k]!.v.y, vels[k]!.v.z).setAngvel(vels[k]!.w).setAngularDamping(k === 2 && lost.has('head') ? 6 /* its horns and its jaw catch: it does not bowl away */ : 1.2).setLinearDamping(0.05).setCanSleep(false).setSoftCcdPrediction(0.25)); bodies.push(b);
@@ -152,6 +161,11 @@ export class Wreck implements Tumbler {
   has(handle: number): boolean { return !!this.doll(handle); }
   asleep(handle: number): boolean { return this.doll(handle)?.held ?? true; }
   drop(handle: number): void { const h = this.doll(handle); if (!h) return; this.dolls[handle % this.most] = null; this.gone(h); }
+  /** Somebody has him by the coat and pulls him along the ground until his middle is at `to`. */
+  drag(handle: number, to: V3, swift: number): void {
+    const h = this.doll(handle); if (!h || h.post) return; const x = to.x - h.now[7]!, z = to.z - h.now[9]!, d = Math.hypot(x, z); if (d < 0.14) return; this.wake(h); const v = Math.min(swift, d * 5) / d;
+    for (const i of [0, 1, 2]) { const b = h.bodies[i]!, q = b.linvel(); b.setLinvel({ x: x * v, y: Math.min(q.y, 0.4), z: z * v }, true); }
+  }
   /** What held him is gone, and he drops. */
   unpin(handle: number): void { const h = this.doll(handle); if (!h?.post) return; this.world.removeRigidBody(h.post); h.post = undefined; this.wake(h); }
   private gone(h: Heap): void { this.measure(h); this.lift(h); if (h.post) this.world.removeRigidBody(h.post); for (const c of h.cols) this.owner.delete(c.handle); for (const b of h.bodies) this.world.removeRigidBody(b); h.bodies = []; }
