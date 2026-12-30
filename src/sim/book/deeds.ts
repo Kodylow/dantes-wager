@@ -48,7 +48,7 @@ const MET: Record<string, { road: string[]; hidden: string[] }> = {
   gate: { road: ['gate.inscription', 'gate.neutrals', 'gate.charon'], hidden: ['gate.choir', 'gate.refusal'] },
   limbo: { road: ['limbo.wake', 'limbo.sighs', 'limbo.poets', 'limbo.summit', 'limbo.heroes', 'limbo.others', 'limbo.makers', 'limbo.family', 'limbo.lofty', 'limbo.small', 'limbo.leave'], hidden: ['limbo.apart', 'limbo.orpheus'] },
   lust: { road: ['lust-minos', 'lust-storm', 'lust-dido', 'lust-cleopatra', 'lust-helen', 'lust-francesca'], hidden: ['lust-judged', 'lust-semiramis', 'lust-achilles', 'lust-book'] },
-  gluttony: { road: ['gluttony-wake', 'gluttony-rends', 'gluttony-cerberus', 'gluttony-earth', 'gluttony-quiet', 'gluttony-ciacco', 'gluttony-science', 'gluttony-descent'], hidden: ['gluttony-table', 'gluttony-shelter', 'gluttony-wakes-no-more', 'gluttony-like-sin'] },
+  gluttony: { road: ['gluttony-wake', 'gluttony-rends', 'gluttony-cerberus', 'gluttony-ciacco', 'gluttony-science', 'gluttony-descent'], hidden: ['gluttony-table', 'gluttony-shelter', 'gluttony-wakes-no-more', 'gluttony-like-sin'] },
   avarice: { road: ['avarice-plutus', 'avarice-plutus-falls', 'avarice-dance', 'avarice-clash', 'avarice-fortune'], hidden: ['avarice-clerks', 'avarice-secret'] },
   styx: { road: ['styx.fen', 'styx.sullen', 'styx.phlegyas', 'styx.argenti', 'styx.refused', 'styx.furies', 'styx.messenger', 'styx.opened'], hidden: ['styx.kings', 'styx.hymn'] },
   heresy: { road: ['heresy.plain', 'heresy.farinata', 'heresy.cavalcante', 'heresy.finger', 'heresy.frederick', 'heresy.nameless', 'heresy.cardinal', 'heresy.order'], hidden: ['heresy.guido', 'heresy.epicurus'] },

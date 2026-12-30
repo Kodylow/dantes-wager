@@ -10,8 +10,8 @@ const Pi = Math.PI, preview = 'https://www.theascent.io/p/the-spiritual-harm-of-
 /** Dante and Virgil stand to one side of Ciacco, seen from behind; he faces them. */
 const danteC = who('dante', by(C, -2.6, 0, 1.6), -1.02), virgilC = who('virgil', by(C, -3.6, 0, 2.7), -1), sits = who('ciacco', C, 1.02 + Pi / 2, 'sit');
 
-/** Cerberus, for the ear; and the mud each head throws as it comes up, `x` metres across the picture. */
-const B = by(N, 0, 2, -5), MUD = 0x1d1712, mud = (x: number, size: number) => [{ p: by(N, x, 0.1, -3), what: 'spray' as const, size, n: 80, wide: 1.4, deep: 1.4, tint: MUD }, { p: by(N, x, 0.1, -3), what: 'dust' as const, size: size * 0.6, n: 8, wide: 1.4, deep: 1.4, tint: 0x3a3a36 }], clods = (x: number, n: number) => ({ p: by(N, x, 0.2, -3), n, size: 0.45, speed: 6, wide: 1.4, deep: 1.4, floor: N.y, tone: 'earth' as const });
+/** Where he is heard and never seen: in the dark under the arch of his kennel. What he looks like is kept for the field behind it (story/worm.ts), so nothing of him is shown twice. */
+const B = v(G.kennel.x, N.y + 1.6, G.kennel.z - 4.5), breath = (at: number, power: number) => ({ at, glow: { p: v(B.x, B.y, B.z + 3), colour: 0xc21d10, power, radius: 13, secs: 3.4 } }), falls = (n: number) => ({ p: v(B.x, N.y + 6.4, G.kennel.z + 1.6), n, size: 0.4, speed: 1.4, wide: 7, deep: 0.8, floor: N.y, tone: 'earth' as const });
 
 const scenes: Scene[] = [
   { id: 'gluttony-wake', canto: 'Inferno 6.1–12',
@@ -47,35 +47,10 @@ const scenes: Scene[] = [
   { id: 'gluttony-cerberus', canto: 'Inferno 6.13–17',
     teach: { point: 'The guardian is the lesson. Three mouths and one belly: a rational soul fallen into the bestial.', source: preview },
     shots: [
-      { dur: 6.5, from: v(3, 27.6, K.z + 2.5), to: v(2.7, 27.2, K.z + 0.6), look: v(1, 17, K.z - 34), fov: 54, line: { who: 'Dante', text: 'Cerberus, monster cruel and uncouth,\nWith his three gullets like a dog is barking', ref: [6, 13, 14] }, cast: [who('dante', v(1.7, 25, K.z - 2.9), 0), who('virgil', v(3.5, 25, K.z - 2.6), 0.2)] },
-      { dur: 6.5, from: v(-5, 4, N.z + 24), to: v(-3.4, 0, N.z + 12), look: by(N, 0, 1, -6), fov: 42, line: { who: 'Dante', text: 'Red eyes he has, and unctuous beard and black,\nAnd belly large, and armed with claws his hands', ref: [6, 16, 17] } },
-    ] },
-  { id: 'gluttony-earth', canto: 'Inferno 6.22–27',
-    teach: { point: 'Virgil does not fight him. He bends down, and takes up what is lying there.', source: 'Inferno 6.25–27' },
-    shots: [
-      // One take, low, between the two of them. He wakes a head at a time: nose, ears, eyes (render/cine/acts/cerberus.ts keeps the same time).
-      { dur: 9.5, from: by(N, 0.2, 1.5, 8.6), to: by(N, 0, 0.6, 3.2), look: by(N, 0, 1.5, -4), lookTo: by(N, 0, 3, -2), fov: 60, line: { who: 'Dante', text: 'When Cerberus perceived us, the great worm!\nHis mouths he opened, and displayed his tusks', ref: [6, 22, 23] },
-        cast: [who('dante', by(N, 2, 0, 4.4), 0.25, 'stand', by(N, 2.5, 0, 5)), who('virgil', by(N, -2.3, 0, 4.8), -0.2)], film: { path: 'line', hand: 1.8, exact: true, focus: B, beats: [
-          { at: 0.05, sound: { name: 'g_snuffle', p: B } },
-          { at: 0.17, shake: 0.7, secs: 0.8, burst: mud(0, 6), rubble: clods(0, 12), sound: [{ name: 'growl', p: B, db: 2 }, { name: 'land_crush', p: B, db: -4 }] },
-          { at: 0.34, shake: 0.8, secs: 0.8, burst: mud(-2.4, 6), rubble: clods(-2.4, 12), sound: { name: 'land_crush', p: B, db: -3 } },
-          { at: 0.26, shake: 0.6, secs: 0.8, burst: mud(2.4, 6), rubble: clods(2.4, 12), sound: [{ name: 'g_growl', p: B }, { name: 'land_crush', p: B, db: -4 }] },
-          { at: 0.41, shake: 0.5, secs: 1, burst: { p: by(N, 0, 0, -6), what: 'dust', size: 6, n: 14, wide: 5, deep: 6, tint: 0x3a3a36 }, sound: { name: 'g_earth', p: B, db: -2 } },
-          { at: 0.54, shake: 2.4, secs: 2, slow: [0.28, 0.9], burst: [{ p: by(N, 0, 0, -3), what: 'spray', size: 12, n: 160, wide: 7, deep: 3, tint: MUD }, { p: by(N, 0, 0, -3), what: 'dust', size: 9, n: 22, wide: 6, deep: 3, tint: 0x3a3a36 }, ...[-1.7, 0, 1.8].map(x => ({ p: by(N, x, 3.4, -0.2), what: 'spray' as const, size: 2.2, n: 26, wide: 0.6, deep: 0.4, tint: 0x7d8a8c }))], rubble: { ...clods(0, 40), speed: 8, wide: 7, p: by(N, 0, 0.3, -3) }, sound: [{ name: 'g_slam', p: B, db: 3 }, { name: 'g_roar', p: B, db: 5, after: 0.05 }, { name: 'roar', p: B, db: 2, rate: 0.7, after: 0.12 }] },
-        ] } },
-      { dur: 7, from: by(N, -4.4, 1, 22.6), to: by(N, -4.8, 1.3, 21.6), look: by(N, -8, 0.9, 18), fov: 40, line: { who: 'Dante', text: 'And my Conductor, with his spans extended,\nTook of the earth, and with his fists well filled', ref: [6, 25, 26] }, cast: [who('virgil', by(N, -6.4, 0, 19.4), 1.2, 'kneel'), who('dante', by(N, -4.2, 0, 17.6), 1.2)] },
-      { dur: 6.5, from: by(N, -6.9, 1.4, 10), to: by(N, -6.1, 1.3, 8.8), look: by(N, -2.6, 2.3, -1), lookTo: by(N, -2.3, 2, 0.6), fov: 50, line: { who: 'Dante', text: 'He threw it into those rapacious gullets', ref: [6, 27, 27] }, cast: [who('virgil', by(N, -4.3, 0, 7.4), -0.4, 'reach')],
-        film: { hand: 1.8, exact: true, focus: by(N, -2.4, 2, 1), beats: [
-          { at: 0.12, sound: { name: 'g_growl', p: B, db: 2 } }, { at: 0.3, shake: 0.6, secs: 0.8, burst: { p: by(N, -1, 0, -4), what: 'spray', size: 6, n: 40, wide: 5, deep: 2, tint: MUD }, sound: { name: 'g_roar', p: B, db: 3 } },
-          { at: 0.37, slow: [0.25, 0.7], sound: { name: 'gust', p: by(N, -4, 1.5, 7), db: 2 } },
-          { at: 0.48, shake: 1.3, secs: 1, burst: { p: by(N, -2.4, 2.4, 2.6), what: 'spray', size: 4, n: 90, wide: 4, deep: 1, tint: MUD }, rubble: { p: by(N, -2.4, 2.4, 2.6), n: 34, size: 0.22, speed: 3.5, wide: 4, deep: 0.8, dir: v(-0.2, 0.7, 0.5), floor: N.y, tone: 'earth' }, sound: [{ name: 'land_crush', p: B, db: 2 }, { name: 'g_bite', p: B, db: 3 }] },
-          { at: 0.88, shake: 0.4, sound: { name: 'g_growl', p: B, db: 3 } },
-        ] } },
-    ] },
-  { id: 'gluttony-quiet', canto: 'Inferno 6.28–33',
-    teach: { point: 'Appetite does not care what it is given. Dirt will do, and he is quiet.', source: 'Inferno 6.25–33' },
-    shots: [
-      { dur: 8.5, from: by(N, -7.4, 17.4, -31), to: by(N, -6.6, 16.6, -30), look: by(N, -0.6, 0.4, -14), fov: 62, line: { who: 'Dante', text: 'And quiet grows soon as his food he gnaws,\nFor to devour it he but thinks and struggles', ref: [6, 29, 30] }, cast: [who('virgil', by(N, -2.6, 12, -28.3), Pi), who('dante', by(N, -4.2, 12, -28.5), Pi)] },
+      { dur: 6.5, from: v(3, 27.6, K.z + 2.5), to: v(2.7, 27.2, K.z + 0.6), look: v(0.4, 14, K.z - 34), fov: 54, line: { who: 'Dante', text: 'Cerberus, monster cruel and uncouth,\nWith his three gullets like a dog is barking', ref: [6, 13, 14] }, cast: [who('dante', v(1.7, 25, K.z - 2.9), 0), who('virgil', v(3.5, 25, K.z - 2.6), 0.2)],
+        film: { hand: 1.4, beats: [{ at: 0.1, sound: { name: 'g_growl', p: B, db: 6 } }, { ...breath(0.42, 260), shake: 0.7, secs: 1.2, sound: [{ name: 'g_roar', p: B, db: 6 }, { name: 'roar', p: B, db: 4, rate: 0.7, after: 0.2 }] }, { at: 0.72, shake: 0.4, secs: 0.9, sound: { name: 'g_roar', p: B, db: 3, rate: 1.2 } }] } },
+      { dur: 6.5, from: v(-1.6, N.y + 1.5, N.z - 2), to: v(-2.6, N.y + 1.1, N.z - 14), look: v(G.kennel.x, N.y + 3.4, G.kennel.z), lookTo: v(G.kennel.x, N.y + 2.1, G.kennel.z), fov: 46, line: { who: 'Dante', text: 'Red eyes he has, and unctuous beard and black,\nAnd belly large, and armed with claws his hands', ref: [6, 16, 17] },
+        film: { path: 'line', hand: 1.6, focus: B, beats: [{ ...breath(0.08, 120), sound: { name: 'g_snuffle', p: B, db: 3 } }, { ...breath(0.36, 210), shake: 0.6, secs: 0.9, rubble: falls(16), sound: [{ name: 'growl', p: B, db: 3 }, { name: 'land_crush', p: B, db: -4 }] }, { ...breath(0.7, 520), shake: 1.8, secs: 1.6, rubble: falls(46), burst: { p: v(B.x, N.y + 5, G.kennel.z + 1.4), what: 'dust', size: 7, n: 16, wide: 5, deep: 1, tint: 0x3a3a36 }, sound: [{ name: 'g_roar', p: B, db: 5 }, { name: 'roar', p: B, db: 3, rate: 0.6, after: 0.1 }] }] } },
     ] },
   { id: 'gluttony-ciacco', canto: 'Inferno 6.34–90',
     teach: { point: 'Dante pities again, and now he also asks. Pity is turning into a wish to understand; and he learns that being “worthy” on earth was not enough.', source: 'Inferno 6.58–63 and 6.79–87' },

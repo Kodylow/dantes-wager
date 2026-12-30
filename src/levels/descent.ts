@@ -14,8 +14,8 @@ export const WON: Record<string, Won> = {
   limbo: { weapon: 'blade', form: 2, when: [{ after: 'limbo.poets' }] },
   /** Achilles, who at the last hour combated with Love (5.66). Whoever never finds his island is handed it when the last of the keepers is down. */
   lust: { weapon: 'spear', form: 1, when: [{ cleared: 'achilles', delay: 0.8 }, { after: 'keepers-gone', delay: 0.8 }] },
-  /** Three throats fed: he goes after what he has thrown. */
-  gluttony: { weapon: 'spear', form: 2, when: [{ after: 'cerberus.won', delay: 1 }] },
+  /** Three throats fed: he goes after what he has thrown. `beyond` is the door he comes back by from Cerberus's field. */
+  gluttony: { weapon: 'spear', form: 2, when: [{ after: 'beyond', delay: 1 }] },
   /** Fortune turns her sphere (7.96), and the three triangles have a circle about them. */
   avarice: { weapon: 'blade', form: 3, when: [{ after: 'avarice-fortune' }] },
   /** The gate is shut in their faces. What Cerberus was dragged up by (9.99) lies broken before it. */

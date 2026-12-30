@@ -1,7 +1,7 @@
 import { clock } from '../elements/ground.ts';
 import { field, liquidAt, surfaceAt } from '../elements/field.ts';
 import { scans } from './gluttony/scans.ts';
-import { BufferAttribute, BufferGeometry, Group, LOD, Mesh, Object3D, PlaneGeometry, PointLight, type Material } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, Group, LOD, Mesh, MeshBasicMaterial, Object3D, PlaneGeometry, PointLight, type Material } from 'three/webgpu';
 import level from '../../levels/gluttony.ts';
 import { G } from '../../levels/gluttony/plan.ts';
 import { rng } from '../../sim/math.ts';
@@ -68,7 +68,7 @@ function world(): Group {
   // The larder: hooks from beams nobody can reach.
   for (const z of [-150, -160, -172, -184, -194]) { const b = y.in(M.wood, z); b.box([-5, 21, z], 15, 0.35, 0.4, 0, 0.8); for (let i = 0; i < 6; i++) hook(y.in(M.iron, z), -17 + i * 4.8 + r() * 2, 20.7, z, 3 + r() * 5.5, r); }
   // Tallow lamps in iron cages, each hung where a climb begins.
-  for (const [x, h, z] of [[-3.4, 3.2, -138.6], [-6.2, 10.6, -179.2], [-4.3, 10.9, -254.7], [-0.4, 2.4, N.z - 26.9]] as const) {
+  for (const [x, h, z] of [[-3.4, 3.2, -138.6], [-6.2, 10.6, -179.2], [-4.3, 10.9, -254.7]] as const) {
     const i = y.in(M.iron, z); for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283; i.tube([[x + Math.cos(a) * 0.2, h - 0.3, z + Math.sin(a) * 0.2], [x + Math.cos(a) * 0.24, h, z + Math.sin(a) * 0.24], [x, h + 0.42, z]], () => 0.018, 4); } i.lathe([x, h - 0.34, z], [0, 1, 0], [[0, 0], [0.24, 0], [0.24, 0.05], [0, 0.05]], 10); i.tube([[x, h + 0.4, z], [x, h + 1.5, z]], () => 0.02, 4); i.box([x, h + 1.52, z], 0.5, 0.04, 0.04);
     g.add(wick(x, h - 0.24, z)); const l = new PointLight(0xffa54f, 8, 13, 1.9); l.position.set(x, h - 0.08, z); g.add(l);
   }
@@ -84,10 +84,8 @@ function world(): Group {
     for (let i = 0; i < 6; i++) for (const s of [-1, 1]) { const z = N.z - 25 + i * 10, x = s * 25.6, h = 13 + 6 * r(); cluster(c, x, N.y, z, h - 0.5, h + 0.5, 0.8, 32, 1.5, i + s * 20); const reach = 0.35 + r() * 0.4; c.tube(Array.from({ length: 12 }, (_, k) => { const a = k / 11 * reach * 1.57; return [x - s * (1 - Math.cos(a)) * 20, N.y + h + Math.sin(a) * 11, z] as P3; }), () => 0.42, 7); }
     G.stubs.forEach(([x, z], i) => { const low = 4.1 + 2.6 * noise(x, 1, z); cluster(c, N.x + x, N.y, N.z + z, low, low + 2.6, 1, 64, 0.72, i * 3 + 1); rubble(w, N.x + x, N.y, N.z + z, 3.6, 7, r); });
     rubble(w, -14, N.y, N.z - 20, 14, 40, r); rubble(w, 15, N.y, N.z + 22, 12, 36, r); }
-  // The grate, drawn where the sim has it.
-  const gate = level.solids.find(q => q.id === 'grate')!, bars = new Soup(), lift = new Group();
-  { const x0 = gate.c.x - gate.h.x, y0 = gate.c.y - gate.h.y, y1 = gate.c.y + gate.h.y, z = gate.c.z; for (let i = 0; i < 9; i++) { const x = x0 + 0.3 + i * 0.6; bars.tube([[x, y0 - 0.05, z], [x, y0 + 0.4, z], [x + (r() - 0.5) * 0.05, (y0 + y1) / 2, z], [x, y1, z]], t => t < 0.05 ? 0.01 : 0.055, 6); }
-    for (let j = 0; j < 6; j++) bars.box([gate.c.x, y0 + 0.6 + j * 0.85, z + 0.05], gate.h.x, 0.05, 0.035); const o = new Mesh(bars.geometry(), M.iron()); o.castShadow = true; lift.add(o); g.add(lift); }
+  // The way out leads into his field, not through the wall: under the arch there is nothing to be seen.
+  { const k = G.kennel, dark = new Mesh(new PlaneGeometry(k.wide - k.foot * 2 + 1.4, 7), new MeshBasicMaterial({ color: 0x020202, fog: false })); dark.position.set(k.x, N.y + 3.4, N.z - 23.7); near(g, N.z - 24, SEEN, dark); }
   // The dead. Thin in the hall, where the tables stand on them; then nothing else.
   const lie: Lying[] = []; const put = (x: number, h: number, z: number, s = 1) => { lie.push({ x, y: h - r() * 0.05, z, yaw: r() * 6.283, s: s * (0.92 + r() * 0.2), pose: Math.floor(r() * 4) }); };
   for (let i = 0; i < 620; i++) { const z = -47 - r() * 230, x = (r() + r() - 1) * 34; if (!solids.some(s => !s.id.startsWith('mire') && Math.abs(s.c.x - x) < s.h.x + 0.9 && Math.abs(s.c.z - z) < s.h.z + 0.9 && s.c.y - s.h.y < 0.5)) put(x, 0, z); }
@@ -111,8 +109,7 @@ function world(): Group {
   // The way down, and the first gold.
   { const e = G.descent, h = y.in(M.gold, e.z - 40); for (let i = 0; i < 12; i++) heap(h, (r() - 0.5) * 40, e.y - 16, e.z - 38 - r() * 34, 4 + r() * 7, 2 + r() * 6); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) crag(y.in(M.rock, e.z), { id: 'c', c: { x: s * (20 + i * 1.5), y: e.y + 6 - i * 5, z: e.z - 8 - i * 14 }, h: { x: 5, y: 24, z: 9 }, yaw: 0 }); sheet(g, M.gold(), 0, e.y - 16, e.z - 58, 90, 74, 3, 1.6); const l = new PointLight(0xffb043, 380, 70, 1.8); l.position.set(0, e.y - 9, e.z - 40); g.add(l); }
   // One of them will sit up. Before and after, he is one of the prone.
-  { const lies: Lying[] = [{ x: G.ciacco.x, y: G.ciacco.y + 0.06, z: G.ciacco.z, yaw: 0.9, s: 1.04, pose: 0 }], doll = still ? undefined : dead(lies), him = doll?.root ?? new Strewn(lies); g.add(him); const feast = hall(r); g.add(feast.o); g.userData.ready = Promise.all([M.ready(), scans(r, (z, o) => near(g, z, SEEN, o), feast.rolling)]); g.userData.tick = ((t, dt, sim, on) => { feast.tick(t, dt, sim, on); { // It goes up into the wall above the arch, so it is drawn in from its foot and never stands over the kennel.
-      const up = (sim?.movers.find(m => m.solid === 'grate')?.c.y ?? gate.c.y) - gate.c.y, k = Math.max(0.03, 1 - up / (gate.h.y * 2)); lift.scale.y = k; lift.position.y = (gate.c.y + gate.h.y) * (1 - k); } prone.live(t); doll?.live(t); him.visible = on?.id !== 'gluttony-ciacco' && on?.id !== 'gluttony-wakes-no-more'; }) as Tick; }
+  { const lies: Lying[] = [{ x: G.ciacco.x, y: G.ciacco.y + 0.06, z: G.ciacco.z, yaw: 0.9, s: 1.04, pose: 0 }], doll = still ? undefined : dead(lies), him = doll?.root ?? new Strewn(lies); g.add(him); const feast = hall(r); g.add(feast.o); g.userData.ready = Promise.all([M.ready(), scans(r, (z, o) => near(g, z, SEEN, o), feast.rolling)]); g.userData.tick = ((t, dt, sim, on) => { feast.tick(t, dt, sim, on); prone.live(t); doll?.live(t); him.visible = on?.id !== 'gluttony-ciacco' && on?.id !== 'gluttony-wakes-no-more'; }) as Tick; }
   g.add(hail(), pieces(rng(41))); y.into(g); g.add(weather('rain', Math.round(5200 * 0.75), r), weather('hail', 650, r), weather('snow', 1300, r)); return g;
 }
 /** Set dressing for this level. Keys are Prop.kind values, prefixed with the level id. */

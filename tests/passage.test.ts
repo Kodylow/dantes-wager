@@ -7,18 +7,18 @@ import { parseSave } from '../src/save.ts';
 import { lint } from '../src/sim/lint.ts';
 import { arrive, leave, type Way } from '../src/sim/passage.ts';
 import { Sim } from '../src/sim/sim.ts';
-import type { Level } from '../src/sim/types.ts';
+import { NO_INPUT, type Level } from '../src/sim/types.ts';
 import { Way as Map } from '../src/teach/way.ts';
 
 /** A circle broken in the middle by a guardian's ground: ten metres, the ground, and ten metres more behind a wall. */
 const circleOf = (door = true): Level => {
   const k = new Kit(); k.slab(0, 0, 0, 8, 24, 2); k.slab(0, 0, -40, 8, 24, 2); k.go('run', 0, 0, 4); k.go('run', 0, 0, -9); if (door) k.door('beyond', 0, 0, -31, 0, 'old.won'); k.go('run', 0, 0, -36); k.go('run', 0, 0, -49);
   return level(k, { id: 'wood', title: 'Circle', canto: '', mood: ASHEN, spawn: at(0, 0, 9), yaw: 0, enemies: [{ id: 'near', kind: 'umbra', group: 'near', p: at(3, 0, -4), yaw: 0 }], triggers: [
-    { id: 'first', zone: zone(0, 1, 4, 8, 3, 2), actions: [{ do: 'objective', text: 'Go in' }, { do: 'win', weapon: 'spear', form: 2 }, { do: 'pray', power: 'hand' }] }, { id: 'in', zone: zone(0, 1, -9, 8, 3, 3), actions: [{ do: 'next', level: 'arena-test' }] },
+    { id: 'opens', actions: [{ do: 'cutscene', id: 'wood.waking' }] }, { id: 'first', zone: zone(0, 1, 4, 8, 3, 2), actions: [{ do: 'objective', text: 'Go in' }, { do: 'win', weapon: 'spear', form: 2 }, { do: 'pray', power: 'hand' }] }, { id: 'in', zone: zone(0, 1, -9, 8, 3, 3), actions: [{ do: 'next', level: 'arena-test' }] },
     ...door ? [{ id: 'behind', after: 'beyond', actions: [{ do: 'objective' as const, text: 'Go on' }, { do: 'checkpoint' as const }] }] : [], { id: 'out', zone: zone(0, 1, -49, 8, 3, 3), actions: [{ do: 'next', level: 'gate' }] }] });
 };
 const ground = (): Level => { const k = new Kit(); k.slab(0, 0, 0, 12, 24, 2); k.go('run', 0, 0, -9); return level(k, { id: 'arena-test', title: 'Ground', canto: '', mood: ASHEN, spawn: at(0, 0, 9), yaw: 0, triggers: [{ id: 'cp', zone: zone(0, 1, 5, 12, 3, 3), actions: [{ do: 'checkpoint' }] }, { id: 'won', zone: zone(0, 1, -9, 12, 3, 3), actions: [{ do: 'win', weapon: 'chain', form: 1 }, { do: 'next', level: 'wood', at: 'beyond' }] }] }); };
-const walk = (s: Sim, until = () => false) => { const b = new Bot(s), door = s.fired.has('beyond') && s.level.doors?.beyond, out: unknown[] = []; let owed = false; if (door) b.at(door.i); while (!s.done && s.time < 120 && !until()) { if (s.step(b.think()).some(e => e.t === 'checkpoint')) owed = true; const k = owed && s.keep(); if (k) { owed = false; out.push(k); } } return out; };
+const walk = (s: Sim, until = () => false) => { const b = new Bot(s), door = s.fired.has('beyond') && s.level.doors?.beyond, out: unknown[] = []; let owed = false; if (door) b.at(door.i); while (!s.done && s.time < 120 && !until()) { if (s.cutscene) { s.endCutscene(); continue; } if (s.step(b.think()).some(e => e.t === 'checkpoint')) owed = true; const k = owed && s.keep(); if (k) { owed = false; out.push(k); } } return out; };
 const real = LEVELS.wood!;
 beforeAll(() => { PART['arena-test'] = 'wood'; LEVELS['arena-test'] = ground(); LEVELS.wood = circleOf(); });
 afterAll(() => { delete PART['arena-test']; delete LEVELS['arena-test']; LEVELS.wood = real; });
@@ -37,7 +37,7 @@ describe('a guardian with ground of his own', () => {
     const e = parseSave(JSON.stringify({ level: 'wood', kept: null, way: leave(t, v.way!) }))!; expect(arrive(LEVELS.wood!, e.way!).player.p.z).toBeCloseTo(-31); // the page closed while the circle was still loading
   });
   it('still lets him out where the kept circle no longer fits, and shrugs at rubbish', () => {
-    for (const held of [{ v: 99 }, { v: 1, level: 'lust', p: [0, 0, 0] }, undefined]) { const c = arrive(LEVELS.wood!, { at: 'beyond', held, bears: { grace: 1e9, weapon: 'spoon', forms: { spear: 9, spoon: 2 }, prayers: ['cake'] } }); expect(c.player.p.z).toBeCloseTo(-31); expect(c.warrior.forms.spear).toBe(3); expect(c.arsenal.grace.have).toBe(100); expect(c.player.weapon).toBe('blade'); walk(c); expect(c.done).toBe(true); }
+    for (const held of [{ v: 99 }, { v: 1, level: 'lust', p: [0, 0, 0] }, undefined]) { const c = arrive(LEVELS.wood!, { at: 'beyond', held, bears: { grace: 1e9, weapon: 'spoon', forms: { spear: 9, spoon: 2 }, prayers: ['cake'] } }); expect(c.player.p.z).toBeCloseTo(-31); c.step(NO_INPUT); expect(c.cutscene).toBeNull(); expect(c.warrior.forms.spear).toBe(3); expect(c.arsenal.grace.have).toBe(100); expect(c.player.weapon).toBe('blade'); walk(c); expect(c.done).toBe(true); }
     expect(arrive(LEVELS.wood!, { at: 'nowhere' }).player.p.z).toBeCloseTo(9); expect(parseSave('{"level":"arena-test","kept":null,"way":7}')).toEqual({ level: 'arena-test', kept: null }); expect(parseSave('{"level":"arena-test","way":{"at":3,"held":"x","bears":{"forms":1}}}')!.way).toEqual({ bears: { grace: 0, weapon: 'undefined', forms: {}, prayers: [] } });
   });
   it('is passed over by whoever plays the circle by itself, who comes to its end', () => { const s = new Sim(LEVELS.wood!, 1), r = play(s, EXPERT, 1, 120); expect(r.ok).toBe(true); expect(r.reached).toBeGreaterThanOrEqual(3); expect(s.going).toEqual({ level: 'gate' }); });
