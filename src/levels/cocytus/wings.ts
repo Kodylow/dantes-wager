@@ -1,16 +1,16 @@
 import type { Trigger, V3, Zone } from '../../sim/types.ts';
 import { zone } from '../kit.ts';
-import { EXIT, LAKE as L, polar, type Ring, SAILS, yawAt } from './plan.ts';
+import { EXIT, LAKE as L, polar, type Ring, SAILS, yawAt, WIND_KILLS } from './plan.ts';
 
 const near = (a: number, r: number, y: number, w: number, h = 4): Zone => { const p = polar(a, r); return zone(p.x, L + y + h / 2 - 0.5, p.z, w, h, w); };
 /** What the wings do here is in the prop: the kit's `gaze` only knows who stands in the open, seen from where the wind comes. */
-const breath = (k: Ring, id: string, z: Zone, from: V3, lee: Zone[], o: { rest: number; warn: number; on: number; dps: number; off?: boolean }) => k.gaze(z, from, { id, lee, ...o });
+const breath = (k: Ring, id: string, z: Zone, from: V3, lee: Zone[], o: { rest: number; warn: number; on: number; dps: number; off?: boolean }) => k.gaze(z, from, { id, lee, words: WIND_KILLS, ...o });
 
 /** The crack: a chamber wall has split, and his wind comes through it in breaths. Small stones, and behind each a fin of ice to stand in. Shown here with a fall for the penalty. */
 export function crack(k: Ring): void {
   k.spoke(290.5, 51, 69, 4.6); k.spoke(290.5, 68, 80); const lee: Zone[] = [];
   for (const a of [288.5, 292.5]) { k.arc(a, 65.8, L + 6, 2.5, 3.4, { m: 'ice', h: 7 }); k.arc(a, 64.5, L + 8.6, 2, 0.5, { m: 'ice', h: 2.8 }); lee.push(near(a, 66.1, 6, 1.9)); }
-  const p = polar(290.5, 65.6); breath(k, 'crack', zone(p.x, L + 7.5, p.z, 9, 5, 8), polar(290.5, 54.6, L + 9.5), lee, { rest: 0.8, warn: 0.9, on: 2.1, dps: 60 });
+  const p = polar(290.5, 65.6); breath(k, 'crack', zone(p.x, L + 7.5, p.z, 9, 5, 8), polar(290.5, 54.6, L + 9.5), lee, { rest: 1.4, warn: 0.9, on: 2.1, dps: 60 });
   for (const a of [288.5, 292.5]) k.to('run', a, 66.1, L + 6); k.to('run', 296, 65.6, L + 6);
 }
 

@@ -63,7 +63,7 @@ export class Charon extends Being<CharonSpec> {
     const p = this.phase, S = M.ship, out: Solid[] = [];
     if (p === 'sleep' || p === 'wake' || p === 'deck' || p === 'rise' || p === 'hull') {
       this.holes.forEach((t, i) => { if (t) return; const q = cellAt(i); out.push(box(`plank${i}`, v(q.x, -S.thick / 2, q.z), CELL.x, S.thick / 2, CELL.z)); });
-      for (const s of [-1, 1]) out.push(box(`rail${s}`, v(s * (S.w + 0.3), 1.4, 0), 0.3, 2.6, S.l)); out.push(box('bow', v(0, 1.4, -S.l - 0.3), S.w, 2.6, 0.3)); if (p !== 'sleep' && p !== 'wake') out.push(box('stern', v(0, 1.4, S.l + 0.3), S.w, 2.6, 0.3));
+      for (const s of [-1, 1]) out.push(box(`rail${s}`, v(s * (S.w + 0.3), 1.4, 0), 0.3, 2.6, S.l)); out.push(box('bow', v(0, 1.4, -S.l - 0.3), S.w, 2.6, 0.3)); if (this.spec.aboard || p !== 'sleep' && p !== 'wake') out.push(box('stern', v(0, 1.4, S.l + 0.3), S.w, 2.6, 0.3));
       if (!this.felled) out.push(box('mast', v(0, M.mast.h / 2, M.mast.z), M.mast.r, M.mast.h / 2, M.mast.r));
     }
     if (p === 'halves') { const R = M.rise; for (const r of RUNGS) out.push(box(`rung${r.i}`, v(r.p.x, r.p.y - 0.3, r.p.z), R.wide / 2, 0.3, R.deep / 2)); for (const s of [-1, 1]) out.push(box(`deck${s}`, v(0, 8, s * (R.gap + R.deep + 1.7)), S.w, 13, 0.5)); }
@@ -84,7 +84,7 @@ export class Charon extends Being<CharonSpec> {
     this.pt += DT; this.since += DT; if (this.felled) this.felled += DT; if (this.won) { this.pose(h); if (this.asleep) { h.seat(this.world(onKeel(this.lay0, 0.8)), Math.PI / 2 + this.spec.yaw); this.camera = lens(this, h.player.p); } else { this.camera = null; if (h.player.state === 'move') h.release(); } return; } h.rouse(); this.pose(h);
     if (this.ride) this.riding(h);
     else switch (this.phase) {
-      case 'sleep': this.go(h, 'wake'); h.say('objective', 'Get aboard'); break;
+      case 'sleep': this.go(h, 'wake'); if (!this.spec.aboard) h.say('objective', 'Get aboard'); break;
       case 'wake': if (this.pt > 1 && this.pt - DT <= 1) h.cue('cry', this.world(headOf(this.frame))); if (this.pt > K.wake && this.mine(h.player.p).z < M.ship.l - 3) { this.go(h, 'deck'); h.say('objective', 'He will not carry the living. Break his oar'); } break;
       case 'deck': this.deck(h); this.under(h); break;
       case 'rise': this.rising(h); this.under(h); break;

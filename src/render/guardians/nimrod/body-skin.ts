@@ -3,6 +3,7 @@ import * as TSL from 'three/tsl';
 import { readScan } from '../../skins/scans.ts';
 import { STAGED } from '../../camera.ts';
 import { mx_noise_float } from '../../noise.ts';
+import { gap } from './place-stuff.ts';
 // TSL's published types do not follow long chains; see post/nodes.ts.
 type N = any; const { abs, attribute, clamp, cos, cross, dot, exp, faceDirection, float, Fn, fract, max, min, mix, normalGeometry, positionGeometry, pow, sin, smoothstep, step, texture, transformNormalToView, uniform, uniformArray, varying, vec2, vec3, vec4 } = TSL as unknown as Record<keyof typeof TSL, N>;
 
@@ -104,5 +105,6 @@ export function dress(part: Part, bones: Matrix4[], T: Told, marks: Texture, rel
     m.colorNode = mix(mix(bronze, vec3(0.045, 0.028, 0.019), hide), mix(bone, vec3(0.02), throat), horn).mul(mix(float(1), lum, 0.85)).mul(ao.mul(0.8).add(0.2)); m.metalnessNode = metal.mul(float(1).sub(green.mul(0.7))).mul(0.9); m.roughnessNode = clamp(mix(mix(float(0.38), float(0.85), green), float(0.6), max(horn, hide)).add(grain.r.sub(0.5).mul(0.3)), 0.25, 1); m.normalNode = bend(grain.g.mul(0.6));
     m.emissiveNode = fire(throat.mul(u.blast).mul(smoothstep(1, 0.5, along)).mul(0.95)).add(part === 'crown' ? fire(u.burst.mul(0.6).mul(smoothstep(0.55, 0.75, slow))).mul(0.4) : vec3(0));
   }
-  m.maskNode = m.maskNode ? (m.maskNode as N).and(clear) : clear; return m;
+  // And where Dante is behind him, in play, there is a gap round Dante to see him through.
+  const seen = clear.and((gap(0.9, 1.9) as N).or(staged.greaterThan(0.5))); m.maskShadowNode = m.maskNode ? (m.maskNode as N).and(clear) : clear; m.maskNode = m.maskNode ? (m.maskNode as N).and(seen) : seen; return m;
 }

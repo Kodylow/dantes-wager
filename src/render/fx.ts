@@ -59,7 +59,7 @@ export class Fx {
       case 'death': this.burst(p, 0.9, 22, INK, 2.4, 1.1, 1.8); this.motes(p, 26, this.fire, 1.6); break;
       case 'respawn': this.motes(p, 24, GRACE, 1.4); break;
       case 'wrath': this.flare(p.x, p.y + 1.1, p.z, KIND.flare, 2.6, 0.22, this.fire, 1.2); this.sparks(p.x, p.y + 1, p.z, 46, 8, this.fire, 0.8); this.kindle(p, 26); this.puffs(p, 14, 5, 0.9, 0.4); break;
-      case 'checkpoint': if (this.sim.chases.some(c => c.on) || this.sim.perils.now) break; /* no quiet light while something is at his heels */ this.rings.grace(this.sim.checkpoint); this.motes(p, 40, GRACE, 2.6); break;
+      case 'checkpoint': if (this.sim.player.on?.id.endsWith('.orb') || this.sim.chases.some(c => c.on) || this.sim.perils.now) break; /* ground that rolls away under him keeps no ring; and no quiet light while something is at his heels */ this.rings.grace(this.sim.checkpoint); this.motes(p, 40, GRACE, 2.6); break;
       case 'alert': this.flare(p.x, p.y + 2.15, p.z, KIND.flare, 0.9, 0.4, this.fire, 1.1); break;
       case 'strike': if (e.what === 'weight') { this.puffs(p, 26, e.r * 2.4, 1.5, 0.6); this.chips(p, 22, 6); } else if (e.what === 'shaft') { this.puffs(p, 5, e.r * 1.3, 0.5, 0.35); this.chips(p, 5, 3); } else this.erupt(p, e.r); break;
       case 'shoot': this.flare(p.x, p.y, p.z, KIND.flare, 1, 0.18, this.fire, 1.2); break;

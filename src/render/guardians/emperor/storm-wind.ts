@@ -1,23 +1,24 @@
-import { Group, InstancedBufferAttribute, type Mesh, Vector3, Vector4 } from 'three/webgpu';
+import { Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardNodeMaterial, Vector3, Vector4 } from 'three/webgpu';
 import * as TSL from 'three/tsl';
 import type { Emperor } from '../../../sim/guardians/emperor.ts';
 import { E, FLOES } from '../../../sim/guardians/emperor/plan.ts';
 import type { V3 } from '../../../sim/types.ts';
 import { clamp } from '../../../sim/math.ts';
+import { shard } from './storm-hits.ts';
 import { drawn, glaze, noise as haze, ramp as soft, strip } from '../../fx/env.ts';
-type N = any; const { attribute, cross, float, floor, Fn, fract, max, mix, normalize, positionGeometry, select, sin, step, uniform, uniformArray, uv, varying, vec2, vec3, vec4 } = TSL as unknown as Record<keyof typeof TSL, N>;
+type N = any; const { attribute, cos, cross, float, floor, Fn, fract, max, mix, normalize, positionGeometry, select, sin, step, transformNormalToView, uniform, uniformArray, uv, varying, vec2, vec3, vec4 } = TSL as unknown as Record<keyof typeof TSL, N>;
 const noise = haze as () => N, ramp = soft as (a: N, b: N, x: N) => N;
 
-const MANY = 5200, PUFFS = 520, SHEETS = 5, STAND = 4;
+const MANY = 5200, PUFFS = 520, SHARDS = 150, SHEETS = 5, STAND = 4;
 const seeds = (n: number, k: number) => { const a = new Float32Array(n * 4); let s = k; for (let i = 0; i < a.length; i++) { s = (s * 16807) % 2147483647; a[i] = s / 2147483647; } return new InstancedBufferAttribute(a, 4); };
 /** Three winds that are three weathers (34.51-52), in his own frame. All of it is laid out at the start and moved by its shaders: how far the air has run, where the front stands, and the ice that is up. */
 export class Winds {
   readonly root = new Group(); /** Where the front is along Z. */ front = 0;
   private W = uniform(new Vector3(0, 0, 0)) as N; private air = uniform(new Vector3()) as N; private run = uniform(new Vector3()) as N; private way = uniform(new Vector3(0, 0, 1)) as N; private F = uniform(new Vector3()) as N; private eye = uniform(new Vector3()) as N; private T = uniform(0) as N;
   /** Speed 0 to 1; where the front is; how much hangs in still air, 0 to 1; how far the front has raised itself. */ private s = uniform(new Vector4(0, 0, 0.3, 0)) as N;
-  private stands = Array.from({ length: STAND }, () => new Vector4(0, -999, 0, 0)); private L = uniformArray(this.stands as never, 'vec4') as N; private meshes: Mesh[]; private wall: Mesh; private puffs: Mesh; private mat: Mesh; private t = 0; private beat = ''; private near = 300; private blown = false;
+  private stands = Array.from({ length: STAND }, () => new Vector4(0, -999, 0, 0)); private L = uniformArray(this.stands as never, 'vec4') as N; private meshes: Mesh[]; private wall: Mesh; private puffs: Mesh; private mat: Mesh; private ice: Mesh; private t = 0; private beat = ''; private near = 300; private blown = false;
   constructor(seen: Mesh['onBeforeRender']) {
-    this.meshes = [this.mat = this.drift(), this.wall = this.sheets(), this.streaks(), this.puffs = this.plumes()]; for (const m of this.meshes) { m.name = 'emperor-wind'; m.onBeforeRender = seen; this.root.add(m); }
+    this.meshes = [this.mat = this.drift(), this.wall = this.sheets(), this.streaks(), this.puffs = this.plumes(), this.ice = this.shards()]; for (const m of this.meshes) { m.name = 'emperor-wind'; m.onBeforeRender = seen; this.root.add(m); }
   }
   /** What each wind is made of, in the light of its hour. `r`: a throw of the dice for each piece. */
   private hue(r: N): N { const W = this.W, sum = W.x.add(W.y).add(W.z).max(0.001), a = W.x.div(sum), b = W.y.div(sum).add(a); return select(r.lessThan(a), vec3(0.92, 0.92, 0.87), select(r.lessThan(b), vec3(1, 0.3, 0.16), vec3(0.1, 0.2, 0.2))); }
@@ -39,13 +40,13 @@ export class Winds {
   }
   /** The front: walls of driven snow a hundred feet high, one behind another, that come over the lake with their feet running ahead of them. */
   private sheets() {
-    const g = strip(44, 12), m = glaze(), S = attribute('iS', 'vec4'), vp = varying(vec3(0)), vi = varying(S.x), vk = varying(float(0)); const a = new Float32Array(SHEETS * 4); for (let i = 0; i < SHEETS; i++) a.set([i / (SHEETS - 1), (i * 0.618) % 1, 0, 0], i * 4); g.setAttribute('iS', new InstancedBufferAttribute(a, 4)); g.instanceCount = SHEETS; m.name = 'emperor:front';
-    m.positionNode = Fn(() => { const q = positionGeometry, x = q.x.mul(250), u = q.y.add(0.5), h = S.x.mul(44).add(34).mul(this.s.w.mul(0.75).add(0.25)), n = noise().sample(vec2(x.mul(0.011).add(S.y), u.mul(0.35).sub(this.T.mul(0.05)))).level(0), z = this.s.y.sub(S.x.mul(26)).sub(x.mul(x).mul(0.0016)).add(n.r.sub(0.5).mul(16)).sub(u.mul(u).mul(10)).add(ramp(0.3, 0, u).mul(7)), p = vec3(x, u.mul(h).sub(0.4), z); vp.assign(vec3(x, u, p.distance(this.eye))); vk.assign(ramp(4, 26, p.distance(this.eye))); return p; })();
+    const g = strip(64, 14), m = glaze(), S = attribute('iS', 'vec4'), vp = varying(vec3(0)), vi = varying(S.x), vk = varying(float(0)); const a = new Float32Array(SHEETS * 4); for (let i = 0; i < SHEETS; i++) a.set([i / (SHEETS - 1), (i * 0.618) % 1, 0, 0], i * 4); g.setAttribute('iS', new InstancedBufferAttribute(a, 4)); g.instanceCount = SHEETS; m.name = 'emperor:front';
+    m.positionNode = Fn(() => { const q = positionGeometry, x = q.x.mul(380), u = q.y.add(0.5), h = S.x.mul(52).add(30).mul(this.s.w.mul(0.8).add(0.2)), n = noise().sample(vec2(x.mul(0.006).add(S.y), u.mul(0.3).sub(this.T.mul(0.09)))).level(0), z = this.s.y.sub(S.x.mul(26)).sub(x.mul(x).mul(0.0016)).add(n.r.sub(0.5).mul(26)).add(sin(u.mul(3.1)).mul(9)).add(ramp(0.35, 0, u).mul(14)), p = vec3(x, u.mul(h).sub(0.4), z); vp.assign(vec3(x, u, p.distance(this.eye))); vk.assign(ramp(1.5, 9, p.distance(this.eye))); return p; })();
     m.colorNode = Fn(() => {
-      const u = vp.y, sd = S.y, T = this.T, p = vec2(vp.x.mul(0.0125).add(vi.mul(3.7)), u.mul(0.42).add(vi.mul(1.3))).toVar(); void sd;
-      const w = noise().sample(p.mul(0.7).add(vec2(T.mul(0.02), T.mul(-0.05)))).toVar(), q = p.add(w.rg.sub(0.5).mul(0.16)).add(vec2(0, T.mul(-0.09))).toVar(), a = noise().sample(q).r.toVar(), b = noise().sample(q.mul(2.7).add(0.3)).g.toVar(), above = noise().sample(q.add(vec2(0.018, 0.045))).r, body = a.mul(0.7).add(b.mul(0.3)).toVar();
-      // It is torn at the top and solid at the foot; lit from behind him, so the edges burn and the bellies are dark.
-      const al = ramp(u.mul(0.72).sub(0.16), u.mul(0.72).add(0.08), body).mul(ramp(1, 0.75, u)).mul(ramp(125, 85, vp.x.abs())).mul(this.s.w).mul(vk).mul(mix(0.95, 0.72, vi)).toVar(), lit = a.sub(above).mul(2.2).add(0.42).add(u.mul(0.35)).clamp(0.08, 1.5), W = this.W;
+      const u = vp.y, sd = S.y, T = this.T, p = vec2(vp.x.mul(0.0062).add(vi.mul(3.7)), u.mul(vi.mul(0.3).add(0.2)).add(vi.mul(1.3))).toVar(); void sd;
+      const w = noise().sample(p.mul(0.7).add(vec2(T.mul(0.02), T.mul(-0.05)))).toVar(), q = p.add(w.rg.sub(0.5).mul(0.2)).add(vec2(0, T.mul(-0.21))).toVar(), a = noise().sample(q).r.toVar(), b = noise().sample(q.mul(3.1).add(vec2(0.3, T.mul(-0.16)))).g.toVar(), above = noise().sample(q.add(vec2(0.018, 0.045))).r, body = a.mul(0.7).add(b.mul(0.3)).toVar();
+      // It comes on like a breaker of powder, boiling up its own face: torn at the top and solid at the foot; lit from behind him, so the edges burn and the bellies are dark.
+      const al = ramp(u.mul(u).mul(0.75).sub(0.12), u.mul(u).mul(0.75).add(0.16), body).mul(ramp(1, 0.7, u)).mul(ramp(190, 150, vp.x.abs())).mul(this.s.w).mul(vk).mul(mix(0.95, 0.72, vi)).toVar(), lit = a.sub(above).mul(4.2).add(b.sub(0.5).mul(0.7)).add(0.3).add(u.mul(0.5)).clamp(0.05, 1.7), W = this.W;
       const c = vec3(0.86, 0.86, 0.8).mul(lit.mul(0.75).add(0.2)).mul(W.x).add(vec3(0.4, 0.05, 0.034).mul(lit.mul(1.05).add(0.05)).mul(W.y)).add(vec3(0.004, 0.012, 0.013).mul(lit).mul(W.z)).mul(mix(vec3(1), this.air, 0.35)).mul(0.62); return vec4(c.mul(al), al);
     })(); return drawn(g, m, 17);
   }
@@ -65,18 +66,28 @@ export class Winds {
     m.positionNode = Fn(() => { const q = positionGeometry, w = vec3(this.F.x.add(q.x.mul(150)), 0.07, this.F.z.sub(28).add(q.y.mul(150))); p.assign(w); return w; })();
     m.colorNode = Fn(() => { const r = this.run.z, w = noise().sample(vec2(p.x.mul(0.02), p.z.mul(0.013).sub(r.mul(0.004)))).r, x = p.x.add(w.sub(0.5).mul(9)), a = noise().sample(vec2(x.mul(0.085), p.z.mul(0.0125).sub(r.mul(0.0125)))).r, b = noise().sample(vec2(x.mul(0.23).add(0.4), p.z.mul(0.03).sub(r.mul(0.036)))).g, k = ramp(0.52, 0.86, a.mul(0.62).add(b.mul(0.42))).mul(this.lee(p).mul(0.93).oneMinus()).mul(ramp(this.s.y.add(12), this.s.y.sub(4), p.z)).mul(this.s.x).mul(ramp(74, 35, p.distance(this.eye))).mul(0.8).toVar(); return vec4(this.hue(fract(b.mul(7))).mul(this.air).mul(k).mul(0.9), k); })(); return drawn(g, m, 8);
   }
+  /** Ice that he has torn off the lake and drives before him: it comes low over it, turning, strikes, leaps, and goes by Dante on both sides. It has weight, where the snow has none. */
+  private shards() {
+    const b = shard(), g = new InstancedBufferGeometry(); for (const k of ['position', 'normal']) g.setAttribute(k, b.getAttribute(k)); g.setAttribute('iS', seeds(SHARDS, 4411)); g.instanceCount = SHARDS; const m = new MeshStandardNodeMaterial(), S = attribute('iS', 'vec4'), n0 = varying(vec3(0)), hue = varying(vec3(0)); m.name = 'emperor:shards';
+    m.positionNode = Fn(() => {
+      const { s, F } = this, own = fract(S.w.mul(23.7)), long = float(120), run = S.z.add(this.run.z.mul(own.mul(0.35).add(0.7)).div(long)), z = F.z.sub(88).add(fract(run).mul(long)), leap = own.mul(3).add(2), hop = fract(run.mul(leap)), big = S.y.pow(3).mul(1.25).add(0.13), x = F.x.add(S.x.sub(0.5).mul(76)).add(fract(run.add(0.5)).sub(0.5).mul(S.w.sub(0.5)).mul(14)), y = hop.mul(hop.oneMinus()).mul(4).mul(own.mul(own).mul(6).add(0.5)).add(big.mul(0.3)), c = vec3(x, y, z).toVar();
+      const k = this.lee(c); c.y.assign(mix(c.y, max(c.y, float(E.floe.lift + 0.6).add(own.mul(2.5))), k)); const far = c.distance(this.eye), size = big.mul(ramp(0.1, 0.5, s.x)).mul(ramp(s.y, s.y.sub(7), z)).mul(ramp(3, 7, far)).mul(ramp(0, 0.06, fract(run))), a = run.mul(own.mul(70).add(50)).add(S.x.mul(30)), t = normalize(vec3(S.x.sub(0.5), S.y.sub(0.5).mul(0.5), S.w.sub(0.5)).add(vec3(0.5, 0, 0))), spin = (v: N): N => v.mul(cos(a)).add(cross(t, v).mul(sin(a))).add(t.mul(t.dot(v)).mul(cos(a).oneMinus()));
+      n0.assign(spin(attribute('normal', 'vec3'))); hue.assign(this.hue(S.w)); return c.add(spin(positionGeometry.mul(vec3(1, 0.5, 0.8)).mul(size)));
+    })();
+    m.normalNode = transformNormalToView(normalize(n0)); m.colorNode = mix(vec3(0.2, 0.29, 0.34), vec3(0.62, 0.66, 0.68), ramp(0.1, 0.8, normalize(n0).y)).mul(mix(vec3(1), hue, 0.6)); m.roughnessNode = float(0.4); m.metalnessNode = float(0); m.emissiveNode = vec3(0.01, 0.1, 0.09).mul(this.W.z).mul(0.5); const o = new Mesh(g, m); o.frustumCulled = false; return o;
+  }
   /** `me` and `eye` in his frame. `pale`: what the light makes of a white thing. */
   update(g: Emperor, dt: number, me: V3, eye: V3, pale: readonly number[]) {
-    const S = this.s.value as Vector4, down = g.phase === 'descent', gale = g.phase === 'gales', on = g.phase !== 'won' && g.ride?.id !== 'turn' && g.ride?.id !== 'jaws'; this.T.value += dt; this.blown ||= g.beat === 'blow'; if (this.beat !== g.beat) { this.beat = g.beat; this.t = 0; } this.t += dt; if (gale && this.beat === 'opening' && this.t <= dt) this.near = me.z;
+    const S = this.s.value as Vector4, down = g.phase === 'descent', gale = g.phase === 'gales', small = g.phase === 'sphere' || g.phase === 'rise', on = g.phase !== 'won' && !small && g.ride?.id !== 'turn' && g.ride?.id !== 'jaws'; this.T.value += dt; this.blown ||= g.beat === 'blow'; if (this.beat !== g.beat) { this.beat = g.beat; this.t = 0; } this.t += dt; if (gale && this.beat === 'opening' && this.t <= dt) this.near = me.z;
     const u = gale ? this.beat === 'opening' ? clamp(this.t / 1.7, 0, 1) : this.beat === 'blow' ? 1 + this.t * 1.2 : 0 : 9; // It starts under his wings and is on Dante when they have come down.
     this.front = gale ? u <= 0 ? -200 : u <= 1 ? 45 + (this.near - 50) * u ** 1.15 : this.near - 5 + (u - 1) * 150 : 9999; S.y = this.front; S.w = gale ? clamp(u * 5, 0, 1) * clamp(2.2 - u, 0, 1) : 0; this.wall.visible = S.w > 0.01;
     const wind = !on ? 0 : gale ? this.beat === 'still' ? 0 : this.beat === 'opening' ? 1 : g.wind : g.wind; S.x += (wind - S.x) * (1 - Math.exp(-dt * (wind > S.x ? 9 : 3.2)));
     const W = this.W.value as Vector3, k = 1 - Math.exp(-dt * (gale && g.beat === 'still' ? 0.35 : 8)), say = gale && g.beat === 'still' ? null : g.faces, to = (f: 'pale' | 'red' | 'black') => say ? say.includes(f) ? 1 : 0 : f === 'pale' ? 1 : 0; const red = g.phase === 'eyes' && g.healed || g.phase === 'beast'; W.x += ((red ? 0.6 : to('pale')) - W.x) * k; W.y += ((red ? 0.4 : to('red')) - W.y) * k; W.z += ((red ? 0 : to('black')) - W.z) * k;
     // Out of still air it comes straight down, and slowly: the pale wind leaves the most behind it.
-    const hang = g.phase === 'won' || g.ride?.id === 'turn' ? 0 : gale ? 0.16 + 0.6 * W.x * (this.blown ? 1 : 0.3) : down ? 0.35 : g.phase === 'wound' ? 0.22 : 0.18; S.z += (hang - S.z) * (1 - Math.exp(-dt * (g.phase === 'won' ? 4 : 1.1)));
+    const hang = g.phase === 'won' || small || g.ride?.id === 'turn' ? 0 : gale ? 0.16 + 0.6 * W.x * (this.blown ? 1 : 0.3) : down ? 0.35 : g.phase === 'wound' ? 0.22 : 0.18; S.z += (hang - S.z) * (1 - Math.exp(-dt * (g.phase === 'won' ? 4 : 1.1)));
     const v = this.way.value as Vector3; v.set(0, down ? 1 : 0, down ? 0.12 : 1).normalize(); const R = this.run.value as Vector3, sp = S.x * (down ? 34 : 46); R.x += v.x * sp * dt; R.y += (v.y * sp - (1 - S.x) * 0.55) * dt; R.z += v.z * sp * dt; (this.F.value as Vector3).set(me.x, down || me.y > 20 ? me.y - 5 : 0, me.z); (this.eye.value as Vector3).set(eye.x, eye.y, eye.z); const A = this.air.value as Vector3; A.set(pale[0], pale[1], pale[2]);
     if (gale) { for (const q of this.stands) q.w = 0; let n = 0; for (const f of FLOES) { const s = g.floes.get(f.id)!; if (s.up < 0.15 || Math.abs(f.p.z - me.z) > 45) continue; const q = this.stands[n++ % STAND]; const near = Math.hypot(f.p.x - me.x, f.p.z + 6 - me.z); if (n > STAND && near > Math.hypot(q.x - me.x, q.y - me.z)) continue; q.set(f.p.x, f.p.z + E.floe.d / 2, s.up * E.floe.lift, s.up); } } else for (const q of this.stands) q.w = 0;
-    this.puffs.visible = gale && S.x > 0.02; this.mat.visible = (gale || g.phase === 'eyes') && S.x > 0.02; this.meshes[2].visible = S.x > 0.02 || S.z > 0.02;
+    this.puffs.visible = gale && S.x > 0.02; this.ice.visible = gale && S.x > 0.1; this.mat.visible = (gale || g.phase === 'eyes') && S.x > 0.02; this.meshes[2].visible = S.x > 0.02 || S.z > 0.02;
   }
   dispose() { for (const m of this.meshes) { m.geometry.dispose(); (m.material as { dispose(): void }).dispose(); } }
 }

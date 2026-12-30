@@ -35,8 +35,8 @@ const k = new Kit(); let n = 0, down = 0, west = 0;
 const put = (kind: Kind, x: number, top: number, z: number, w: number, d: number, h: number, climb = false) => k.slab(x - west, top, z - down, w, d, h, { id: `${kind}:${n++}`, skin: SKIN[kind], hidden: true, climb });
 const go = (mode: RouteMode, x: number, y: number, z: number, r?: number) => k.go(mode, x - west, y, z - down, r), far = (x: number, y: number, z: number, w: number, h: number, d: number) => zone(x, y, z - SEA, w, h, d), gate = (x: number, y: number, z: number, w: number, h: number, d: number) => far(x - WEST, y, z, w, h, d);
 const enemies: EnemySpawn[] = [];
-const foe = (group: string, x: number, y: number, z: number, o: { kind?: EnemyKind; yaw?: number; dormant?: boolean; patrol?: [number, number][]; /** One of the many: falls to one, two or three blows. They come in packs; whoever is met alone stands and guards. */ many?: boolean } = {}) =>
-  enemies.push({ id: `${group}${enemies.length}`, kind: o.kind ?? 'umbra', p: v(x - west, y, z - down), yaw: o.yaw ?? Math.PI, group, dormant: o.dormant, rank: o.many ? 'common' : undefined, patrol: o.patrol?.map(([a, b]) => v(a - west, y, b - down)) });
+const foe = (group: string, x: number, y: number, z: number, o: { kind?: EnemyKind; yaw?: number; dormant?: boolean; patrol?: [number, number][]; /** One of the many: falls to one, two or three blows. They come in packs; whoever is met alone stands and guards. */ many?: boolean; breed?: EnemySpawn['breed'] } = {}) =>
+  enemies.push({ id: `${group}${enemies.length}`, kind: o.kind ?? 'umbra', p: v(x - west, y, z - down), yaw: o.yaw ?? Math.PI, group, dormant: o.dormant, rank: o.many ? 'common' : undefined, breed: o.breed, patrol: o.patrol?.map(([a, b]) => v(a - west, y, b - down)) });
 
 /** Places the story and the dressing need to agree on. */
 export const PLACE = {
@@ -63,6 +63,7 @@ put('stone', 18, 0.8, -51, 6, 6, 5); go('run', 18, 0.8, -51);
 put('wood', 30, 1.7, -54, 14, 10, 5); go('run', 26, 1.7, -54);          // wreck A: the lesson
 put('wood', 29, 2.5, -57.4, 3, 1, 0.8);
 foe('a', 33, 1.7, -53, { yaw: Math.PI / 2 });                             // one alone: the parry is the lesson
+for (const [x, z] of [[24.6, -56.6], [26.6, -52], [29.4, -54.6]]) foe('a2', x, 1.7, z, { yaw: Math.PI / 2, dormant: true, breed: 'tearer' });   // then those who were tearing each other in the bilge (7.112-114)
 go('fight', 33, 1.7, -54);
 put('wood', 40, 6.7, -54, 6, 10, 11, true); go('climb', 40, 6.7, -54);
 put('wood', 41, 6.2, -66, 1.6, 10, 0.9); go('run', 41, 6.2, -63); go('run', 41, 6.2, -70);
@@ -105,7 +106,7 @@ for (const z of [-163.2, -176.8]) put('wood', 77, 0.25, z, 22, 0.4, 2); for (con
 put('wood', 68.5, 3.4, -174, 5, 6, 7, true); put('wood', 86.8, 3.8, -169, 2.4, 2.4, 7, true);                                // her forecastle, with the first chain, and the stump of a mast to leap from
 foe('ua', 68, 3.4, -174, { yaw: -Math.PI / 2, kind: 'archer' });
 for (const [x, z] of [[79, -169], [77, -173], [83.5, -171]]) foe('u', x, DEEP, z, { yaw: Math.PI / 2, dormant: true, many: true });
-for (const [x, z] of [[84.5, -165.5], [70, -168], [72, -175.4], [85.4, -174.6]]) foe('u2', x, DEEP, z, { yaw: Math.PI / 2, dormant: true, many: true });   // then out of the mud on every side
+for (const [x, z] of [[84.5, -165.5], [70, -168], [72, -175.4], [85.4, -174.6]]) foe('u2', x, DEEP, z, { yaw: Math.PI / 2, dormant: true, breed: 'tearer' });   // then the naked and the angry, out of the mud on every side
 k.mire(zone(86, -1.7, -172.5, 46, 2.9, 25), { id: 'marsh' });
 go('run', 69, DEEP, -166); go('fight', 78, DEEP, -170.5); go('climb', 69.5, 3.4, -174); go('interact', 68, 3.4, -174); go('run', 76, DEEP, -171); go('climb', 86.8, 3.8, -169);
 // II. The ship that goes down. Her deck is cut into strakes, each sinking its own distance in the same time, so she lists as she settles.
@@ -247,7 +248,7 @@ put('ghost', -6, 30.8, -100.2, 1.6, 0.9, 3.8);
 // --- dressing ------------------------------------------------------------------------------------------------------
 k.prop('styx.world', 0, 0, 0);
 
-const MOOD: Mood = { sky: 0x131017, fog: 0x131017, fogDensity: 0.0095, key: 0x8a88a8, sun: 8.6, keyDir: v(-0.55, 0.8, 0.2), ambient: 0x7c80a6, accent: 0x4a2a24, weather: 'none' };
+const MOOD: Mood = { sky: 0x121114, fog: 0x141316, fogDensity: 0.0095, key: 0x9a9aa4, sun: 8.6, keyDir: v(-0.55, 0.8, 0.2), ambient: 0x757a8c, accent: 0x4a2a24, weather: 'none' };
 /** The court before the gate, and where they come into it: down from the two galleries and the ledge over the gate, and up out of the moat on both sides. */
 const T = (kind: PropKind, x: number, z: number, yaw = 0, size = 1): Prop => ({ kind, x: C.x + x, y: 3, z: C.z + z, yaw, size });
 const C = { x: -84 - WEST, z: -305 - SEA }, X1 = { x: 1, z: 0 }, Z1 = { x: 0, z: 1 }, mouth = (x: number, y: number, z: number, tx: number, tz: number, wide: number, along: typeof X1) => ({ from: at(C.x + x, y, C.z + z), to: at(C.x + tx, 3, C.z + tz), wide, along });
@@ -280,7 +281,8 @@ export default level(k, {
     { id: 'brow2', after: 'styx.fen', actions: [goal('Leap from the brow into the fen')] },
     { id: 'land', zone: zone(4, 2, -32, 14, 4, 14), actions: [save, goal('Cross the wrecks to the tower of two flames')] },
     { id: 'teach', zone: zone(26, 3, -54, 6, 4, 10), actions: [save, say('His guard turns every cut. Wait for the blow, turn it, then answer.')] },
-    { id: 'teach2', cleared: 'a', actions: [save, say('Striking feeds your anger; a clean parry steadies it. Past the brim you cannot turn a blade.')] },
+    { id: 'teach2', cleared: 'a', actions: [save, { do: 'heal' }, { do: 'spawn', group: 'a2' }, say('They hate each other as well. Strike while two are locked.')] },
+    { id: 'teach3', cleared: 'a2', actions: [save, say('Striking feeds your anger; a clean parry steadies it. Past the brim you cannot turn a blade.')] },
     { id: 'pillar', zone: zone(38, 7, -78, 5, 4, 5), actions: [save, say('One paces under this edge. Wait for him, then strike from above.')] },
     { id: 'isletB', cleared: 'b', actions: [save, say('West, a crooked spire. Someone sits on top of it.')] },
     { id: 'king', zone: zone(-5, 28, -98, 5, 3, 6), actions: [{ do: 'cutscene', id: 'styx.kings' }, { do: 'heal' }] },
