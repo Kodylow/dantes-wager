@@ -1,4 +1,5 @@
 import { SINS } from '../sim/arsenal/sins.ts';
+import { offered } from '../sim/offer.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { DeathCause, SimEvent, Verb } from '../sim/types.ts';
 import { DOOM, DOOMS } from '../sim/arsenal/doom.ts';
@@ -8,7 +9,7 @@ import { guiseOf } from '../sim/arsenal/guises.ts';
 import { T } from '../sim/tuning.ts';
 import { clamp } from '../sim/math.ts';
 import type { Choice, Line } from '../story/types.ts';
-import { ACTIONS, type ControlAction } from './input.ts';
+import { ACTION_NAMES, ACTIONS, type ControlAction } from './input.ts';
 import type { V3 } from '../sim/types.ts';
 import { Cues, type Eye } from './cues.ts';
 import { asVerse } from '../story/verse.ts';
@@ -34,6 +35,7 @@ const DEATH: Record<DeathCause, [string, string]> = {
   '': ['You fell', ''], script: ['You fell', ''], fall: ['The fall took you', 'Hold sprint to leap far. If you fall short, dodge in the air.'], blow: ['Struck down', 'Parry as the pale ring closes, or hold to guard. Dodge the red.'], crush: ['Crushed', 'Watch which way the weight rolls.'],
   burn: ['Burned', 'The fire gives warning before it comes.'], mire: ['The mire closed over you', 'Never stand still in it.'], gaze: ['You were seen', 'Keep stone between you and those eyes.'], caught: ['Overtaken', 'Do not look back. Run.'],
 };
+/** The key for a leap of faith is shown for so many leaps, and after that only to one who stands at the brink so many seconds and does not go. */ const LEAPS = { shown: 3, slow: 2.5 };
 const LOST: Record<Verb, [string, string]> = { sprint: ['You can no longer run.', 'You can run again.'], attack: ['Your sword arm is taken from you.', 'You can strike again.'], assist: ['Your sure leap is gone. Judge the gap yourself.', 'Your leap is sure again.'], jump: ['You can no longer jump.', 'You can jump again.'], parry: ['You can no longer parry.', 'You can parry again.'], dodge: ['You can no longer dodge.', 'You can dodge again.'], climb: ['Your hands will not hold.', 'You can climb again.'], sense: ['Your sight is clouded.', 'Your sight is clear again.'] };
 /** What can be held, drawn small and named. */
 const HELD: Record<string, [string, string]> = {
@@ -49,6 +51,9 @@ const STEP = ['', 'Unbowed', 'Unsparing', 'Unstoppable'];
 /** Seconds each passing thing stays. */
 const HOLD = { word: 1.9, sin: 3.2,  hint: 7, objective: 6, card: 7, saved: 2.6, idle: 3.5 };
 
+/** Seconds of quiet before a fight counts as over. */
+const CALM = 1.5;
+
 /** Everything drawn over the game while it is being played. It shows itself when it has something to say and fades when it has not. */
 export class Hud {
   root: HTMLElement; nav = new Nav();
@@ -57,11 +62,12 @@ export class Hud {
   /** Given by the game: where a foe is drawn, between ticks. */ seat: (id: string) => V3 | null = () => null;
   /** Title, death and checkpoint cards. Off for automated photographs. */
   cards = true; always = false; /** A menu is over the game: nothing here counts down. */ halted = false; choosing = false;
+  /** How long he has stood where a leap of faith would take him. */ private poised = 0;
   private flame = new Flame(); private cues = new Cues(); private status; private life; /** The one blow in a fight that will not kill him: lit while he has it. */ private last: HTMLElement; private state; private obj; private objText; private objNote = h('span', { class: 'count1' }); private hint; private prompt; private ward; private sub; private skip; private pick; private card; private death; private saved; private curtain; private say; private held; private heldPath: SVGElement; private heldName: HTMLElement; private sin; private gifts; private grace: HTMLElement; private bars: HTMLElement[] = []; private toll; private count: HTMLElement; private blood: HTMLElement; private vein: HTMLElement; private shade: HTMLElement; private flash: HTMLElement; private drip: HTMLElement; private word: HTMLElement; private lesson; private taught = { seize: 0, use: 0 }; private near = ''; private won = 0;
   private named = new Set<string>(); private rivals = new RivalUi(); /** Lines of the poem as he writes them. */ readonly ink = new Ink();
   /** What there is to learn, said when it is quiet. */ readonly guide = new Guide(SCENES); private gloss = new Gloss();
   /** The map, where he is on the way, and help with both. */ readonly chart = new Chart(); way: Way | null = null; coach = new Coach(); /** The last thing the level told him. Holding the sight brings it back. */ private recall = ''; private looked = 0; private slots = new SlotsUi(); /** What is taught in the fight itself. */ lessons = new Lessons(); private saying = '';
-  private t = { word: 0, sin: 0, hint: 0, obj: 0, card: 0, saved: 0, idle: 0, skip: 0, note: 0 }; private memo = new Map<HTMLElement, string>(); private sim: Sim | null = null; private wantCard = false; private objective = ''; private scene = false; private cold = 0; private leave: (() => void) | null = null;
+  private t = { word: 0, sin: 0, hint: 0, obj: 0, card: 0, saved: 0, idle: 0, note: 0 }; private memo = new Map<HTMLElement, string>(); private sim: Sim | null = null; private wantCard = false; private objective = ''; private scene = false; private cold = 0; private leave: (() => void) | null = null;
 
   constructor(root: HTMLElement) {
     this.root = root; el('bars', root); this.cues.root.className = 'cues'; root.append(this.chart.star, this.cues.root, this.gloss.root, this.chart.root);
@@ -71,7 +77,12 @@ export class Hud {
     this.obj = el('obj', root); this.obj.append(art('mark', LOZENGE)); this.objText = h('span'); this.obj.append(this.objText, this.objNote);
     this.hint = el('hint', root, { role: 'status' }); this.prompt = el('prompt', root); this.ward = art('ward', '<svg viewBox="-90 -8 180 16"><path class="bed" d="M-88 0L-82-3.5H82L88 0 82 3.5H-82z"/><path class="fill" d="M-85 0L-81-2H81L85 0 81 2H-81z"/><path class="boss" d="M0-7L7 0 0 7-7 0z"/></svg>'); root.append(this.ward); this.saved = el('saved', root, { 'aria-hidden': 'true' }); this.saved.append(art('mark', LOZENGE), h('span', {}, 'Your place is kept'));
     this.card = el('card', root); this.death = el('death', root, { role: 'status' }); this.sub = el('sub', root, { 'aria-live': 'polite', 'aria-atomic': 'true' }); this.skip = el('skip', root); this.pick = el('pick', root); this.curtain = el('curtain', root); this.say = el('unseen', root, { 'aria-live': 'polite' });
+    this.fit(); addEventListener('resize', this.fit);
   }
+  /** The size of the interface goes by the height of the picture, so that a small window shows what a full screen shows and no more of it is covered. Under a thumb it keeps its size. */
+  private fit = () => { const thumb = innerWidth <= 760 || matchMedia('(pointer: coarse)').matches; this.root.style.setProperty('--u', (thumb ? 1 : clamp(Math.min(innerHeight / 1000, innerWidth / 1600), 0.66, 1.4)).toFixed(3)); };
+  /** Seconds a fight is still counted as one after the last of it. While it is above nought the map, the star and all talk of the way are gone. */ private heat = 0;
+  /** A foe is awake, or a guardian not yet beaten; and a guardian. The page shows both as `fray` and `boss` on the interface. */ fray = false; boss = false;
   get still() { return this.flame.still; }
   /** No flicker, drift or slow fades. */
   set still(v: boolean) { this.flame.still = v; this.root.classList.toggle('still', v); }
@@ -102,7 +113,7 @@ export class Hud {
   }
   /** Show a hint. `{jump}`, `{sprint}` and the other action names become the key or button in use. */
   tell(text: string, secs = HOLD.hint) {
-    this.hint.replaceChildren(...text.split(/(\{\w+\})/).map(s => { const a = s.slice(1, -1) as ControlAction; if (!s.startsWith('{') || !ACTIONS.includes(a)) return document.createTextNode(s); return this.key(a, a); })); this.t.hint = secs;
+    this.hint.replaceChildren(...text.split(/(\{\w+\})/).map(s => { const a = s.slice(1, -1) as ControlAction; if (!s.startsWith('{') || !ACTIONS.includes(a)) return document.createTextNode(s); return this.key(a, a); })); this.t.hint = this.fray ? Math.min(secs, 5) : secs;
   }
   private again(e: HTMLElement, cls: string) { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
   /** One more: the numeral is cut again, a little harder than it was. */
@@ -132,26 +143,28 @@ export class Hud {
    *  The black lets a hair of light through meanwhile: what is wholly hidden is not drawn. */
   rehearse(on: boolean) { this.root.classList.toggle('rehearse', on); this.cues.rehearse(on); if (on) { this.flame.update(60, 'righteous', 0, false, true, 1); this.strike(8); this.word.textContent = STEP[2] ?? ''; this.toll.dataset.tier = '2'; } else { this.toll.classList.remove('struck'); this.word.textContent = ''; } }
 
+  onProgress: (share: number) => void = () => {};
   /** How much of what a level needs has come, 0 to 1, under the words on the black. */
-  progress(share: number) { this.curtain.style.setProperty('--got', share.toFixed(3)); }
+  progress(share: number) { this.onProgress(share); this.curtain.style.setProperty('--got', share.toFixed(3)); }
 
   update(s: Sim, dt: number) {
     if (s !== this.sim) { this.sim = s; this.way = new Way(s.level); this.coach.begin(); this.lessons.begin(); this.recall = ''; this.wantCard = this.cards; this.t.card = this.t.hint = this.t.saved = this.t.sin = 0; this.t.obj = HOLD.objective; this.objective = ''; this.cold = 0; this.rivals.clear(); this.closePick(); if (this.cards && !this.curtain.classList.contains('on')) { /* a cover already there belongs to whoever put it up: the level behind it is still being readied, and hears nobody */ this.curtain.classList.add('cut', 'on'); this.curtain.replaceChildren(); void this.curtain.offsetWidth; this.curtain.classList.remove('cut', 'on'); } }
-    if (this.halted) return; const P = s.player, t = this.t, scene = !!s.cutscene, dead = P.state === 'dead', ire = s.level.ire, fight = s.inCombat; for (const k of Object.keys(t) as (keyof typeof t)[]) if (k !== 'hint' || t.card <= 0) t[k] -= dt; // a hint waits for the title to clear
-    if (scene !== this.scene) { this.scene = scene; this.root.classList.toggle('scene', scene); if (scene) { t.skip = 6; t.card = 0; } }
+    if (this.halted) return; const P = s.player, t = this.t, scene = !!s.cutscene, dead = P.state === 'dead', ire = s.level.ire, fight = s.inCombat; for (const k of Object.keys(t) as (keyof typeof t)[]) if (k !== 'hint' || t.card <= 0 && !this.saying) t[k] -= dt; // a hint waits for the title to clear, and for a lesson of the fight, which takes its place
+    this.boss = !!s.guardians.active && !dead; this.heat = scene || dead ? 0 : fight || this.boss || P.streak.n > 1 /* the count stands where the map does */ ? CALM : this.heat - dt; const fray = this.heat > 0; if (fray !== this.fray || this.root.classList.contains('boss') !== (fray && this.boss)) { this.fray = fray; this.root.classList.toggle('fray', fray); this.root.classList.toggle('boss', fray && this.boss); }
+    if (scene !== this.scene) { this.scene = scene; this.root.classList.toggle('scene', scene); if (scene) { t.card = 0; } }
     // Title of the canto: after any opening scene, never over one.
     if (this.wantCard && !scene && s.tick > 3) { this.wantCard = false; this.title(s); t.card = HOLD.card; } if (fight && P.state === 'attack') t.card = Math.min(t.card, 0.3); /* the fight has begun */ this.on(this.card, t.card > 0 && !dead);
     { const S = s.level.yard ? s.step1 : null, n = S && S.times > 1 ? ` ${S.done} of ${S.times}` : ''; if (this.objNote.textContent !== n) { this.objNote.textContent = n; t.obj = HOLD.objective; } }
     if (s.objective !== this.objective) { this.objective = s.objective; this.text(this.objText, s.objective); if (s.objective) this.say.textContent = `Objective: ${s.objective}`; t.obj = HOLD.objective + Math.max(0, t.card); }
-    this.on(this.obj, !!s.objective && (t.obj > 0 && t.card <= 0 || s.sensing || this.always || !!s.level.yard) && !dead); this.on(this.hint, t.hint > 0 && t.card <= 0 && !dead); this.on(this.saved, t.saved > 0);
+    this.on(this.obj, !!s.objective && (t.obj > 0 && t.card <= 0 || s.sensing || this.always || !!s.level.yard) && !dead); this.on(this.hint, t.hint > 0 && t.card <= 0 && !dead && !this.saying); this.on(this.saved, t.saved > 0);
 
     // Where he is, where the way goes, and what he has not found out for himself. Looking for it brings back the last thing he was told.
-    const way = this.way!, run = this.curtain.classList.contains('on') ? 0 : dt; if (!scene && !dead) way.update(s, run); this.chart.update(s, way, this.eye, scene || dead, run); this.looked = s.sensing ? this.looked + dt : 0; if (this.looked > 0.25 && this.recall && t.hint <= 0.3) { this.tell(this.recall, 1.2); }
+    const way = this.way!, run = this.curtain.classList.contains('on') ? 0 : dt; if (!scene && !dead) way.update(s, run); this.chart.update(s, way, this.eye, scene || dead || fray, run); this.looked = s.sensing ? this.looked + dt : 0; if (this.looked > 0.25 && this.recall && t.hint <= 0.3) { this.tell(this.recall, 1.2); }
     if (run && this.cards) { const say = this.coach.update(s, way, t.hint <= 0 && t.card <= 0 && !this.lesson.classList.contains('on') && !this.guide.now && !this.wantCard, run); if (say && ![...say.matchAll(/\{(\w+)\}/g)].some(m => !this.label(m[1] as ControlAction))) this.tell(say, 6.5); /* nothing is bound to it on this device */ }
 
     // What you may do here. A lie seen through is struck out.
-    const p = dead || scene ? null : s.prompt(), lie = p || dead || scene ? null : s.falsePrompt(), key = p ? `${this.label('interact')}|${p.interact}` : lie ? `lie|${lie.interact}` : '';
-    if (this.memo.get(this.prompt) !== key) { this.memo.set(this.prompt, key); if (key) this.prompt.replaceChildren(...(p ? [this.key('interact', 'Use'), h('span', {}, p.interact!)] : [h('s', {}, lie!.interact!), h('em', {}, 'a lie')])); } this.on(this.prompt, !!key);
+    const p = dead || scene ? null : s.prompt(), lie = p || dead || scene ? null : s.falsePrompt(), leap = !p && !lie && !dead && !fray && this.coach.on ? offered(s) : null; this.poised = leap ? this.poised + dt : 0; const faith = !!leap && this.poised > (this.coach.dives < LEAPS.shown ? 0.15 : LEAPS.slow), key = p ? `${this.label('interact')}|${p.interact}` : lie ? `lie|${lie.interact}` : faith ? `${this.label('jump')}|leap` : '';
+    if (this.memo.get(this.prompt) !== key) { this.memo.set(this.prompt, key); if (key) this.prompt.replaceChildren(...(faith ? [this.key('jump', 'Jump'), h('span', {}, 'Leap')] : p ? [this.key('interact', 'Use'), h('span', {}, p.interact!)] : [h('s', {}, lie!.interact!), h('em', {}, 'a lie')])); } this.prompt.classList.toggle('foot', faith); this.on(this.prompt, !!key);
 
     if (fight || P.hp < T.hp - 0.5 || s.sensing || P.cold > 0.05 || P.sink > 0.05 || (ire && P.wrath > 0)) t.idle = HOLD.idle; this.on(this.status, (t.idle > 0 || this.always) && !dead);
     this.status.classList.toggle('plain', !ire); { const v = Math.max(0, P.hp / T.hp).toFixed(3); if (this.memo.get(this.life) !== v) { this.memo.set(this.life, v); this.life.style.setProperty('--v', v); } } this.life.classList.toggle('low', P.hp < 35); this.last.classList.toggle('spent', P.last.spent); if (ire && (t.idle > -1 || this.always)) this.flame.update(P.ire, s.band, P.wrath, fight, s.sensing, dt);
@@ -160,10 +173,10 @@ export class Hud {
     // The guard is shown while it is held or mending, and at no other time.
     const G = P.guard / T.block.most, up = P.state === 'guard'; this.on(this.ward, !dead && !scene && (up || G < 0.995 && P.sinceGuard < 2.4)); if (this.ward.classList.contains('on')) { this.ward.style.setProperty('--w', `${((1 - clamp(G, 0, 1)) * 50).toFixed(1)}%`); this.ward.classList.toggle('low', G < 0.4); this.ward.classList.toggle('held', up); }
     this.hand(s, dead || scene); this.on(this.sin, t.sin > 0 && !dead); this.prayers(s); this.streak(s, dead || scene); this.rivals.update(s, dt, dead || scene); this.arms.update(s, dt, dead || scene); this.slots.update(s, dt, dead || scene || t.idle <= 0 && !this.always, a => this.label(a)); this.taught1(s, dead || scene, run);
-    this.cues.update(s, this.eye, this.label, dt, this.seat); { const m = momentOf(s); this.guide.update({ ...m, fight: m.fight || t.card > 0, busy: m.busy || t.hint > 0 }, dt); } this.gloss.update(this.guide, scene || dead || !this.cards);
+    this.cues.update(s, this.eye, this.label, dt, this.seat); { const m = momentOf(s); this.guide.update({ ...m, fight: m.fight || t.card > 0, busy: m.busy || t.hint > 0 }, dt); } this.gloss.update(this.guide, scene || dead || fray || !this.cards);
 
     if (dead && this.cards && !this.death.classList.contains('on')) { const [a, b] = DEATH[s.cause] ?? DEATH['']; this.death.replaceChildren(h('p', { class: 'big' }, a), art('rule', rule()), h('p', {}, b), h('p', { class: 'rise' }, this.key('jump', 'Jump'), h('span', {}, 'Rise'))); } this.on(this.death, dead && this.cards);
-    const sk = scene && !this.choosing && t.skip > 0 ? this.label('skip') : ''; if (this.memo.get(this.skip) !== sk) { this.memo.set(this.skip, sk); if (sk) this.skip.replaceChildren(h('kbd', {}, sk), h('span', {}, 'Skip')); } this.on(this.skip, !!sk && sk !== 'Skip scene');
+    const long = !scene && !dead && this.long(s), sk = scene && !this.choosing || long ? `${long}${this.label('skip')}` : ''; if (this.memo.get(this.skip) !== sk) { if (sk) this.skip.replaceChildren(...long ? [this.go('all', 'Skip')] : [this.go('line', 'Next line'), this.go('all', 'Skip scene')]); this.memo.set(this.skip, sk); } this.on(this.skip, !!sk); this.skip.classList.toggle('low', long && this.held0 <= 0);
   }
   /** What is held, and how long it will stand it: the ring runs round to the moment it turns on him. */
   private hand(s: Sim, off: boolean) {
@@ -186,12 +199,22 @@ export class Hud {
     const { id, title, canto } = s.level, v = EPIGRAPH[id]; this.card.replaceChildren(...[canto && h('p', { class: 'canto' }, canto), h('h2', {}, title), art('rule', rule()), v && h('p', { class: 'verse' }, v.text), v && h('p', { class: 'ref' }, cite(v.ref))].filter(x => !!x) as HTMLElement[]);
   }
 
-  subtitle(l: Line | null) {
-    this.sub.replaceChildren(); this.sub.classList.remove('verdict'); if (!l) return; if (l.who) el('who', this.sub).textContent = l.who; const p = plain(l); el('txt', this.sub).append(h('span', {}, p ?? asVerse(l))); if (l.ref) el('ref', this.sub).textContent = cite(l.ref); if (this.t.skip < 0) this.t.skip = 0;
+  /** A finger or a free mouse on one of the prompts: on to the next line, or past all of it. */ onPass: ((what: 'line' | 'all') => void) | null = null;
+  /** Whether a finisher is playing that is long enough to be passed over. */ long: (s: Sim) => boolean = () => false;
+  /** What to press, and what it does. It is a button too, for whoever has no keys. */
+  private go(what: 'line' | 'all', name: string) {
+    const key = this.label('skip'), touch = key === ACTION_NAMES.skip, b = h('button', { type: 'button', tabindex: '-1', class: what }, ...(touch || !key ? [] : [h('small', {}, what === 'all' ? 'Hold' : ''), h('kbd', {}, key)]), h('span', {}, name));
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); this.onPass?.(what); }); b.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); }); return b;
+  }
+  /** `walking`: said over play, where the words themselves carry the way past them. */
+  subtitle(l: Line | null, walking = false) {
+    this.sub.replaceChildren(); this.sub.classList.remove('verdict'); this.root.classList.toggle('spoken', !!l); if (!l) return; if (l.who) el('who', this.sub).textContent = l.who; const p = plain(l); el('txt', this.sub).append(h('span', {}, p ?? asVerse(l))); if (l.ref) el('ref', this.sub).textContent = cite(l.ref); if (walking) el('on1', this.sub).append(this.go('line', 'Next line'));
   }
   /** The name of a foe met for the first time, written large while the world holds still. */
   meet(m: { name: string; under: string } | null) { if (!m) { this.met?.classList.remove('on'); return; } this.met ??= el('meet', this.root); const [a, ...rest] = m.name; this.met.replaceChildren(h('b', {}, h('i', {}, a), rest.join('')), h('span', {}, m.under)); void this.met.offsetWidth; this.met.classList.add('on'); }
   private met: HTMLElement | null = null;
+  /** How long the skip button has been held, 0 to 1, where 1 ends the scene. */
+  passing(k: number) { if (k === this.held0) return; this.held0 = k; this.skip.style.setProperty('--k', k.toFixed(2)); } private held0 = 0;
   /** What Dante says over a foe: the English, small, and where it is written. */
   verdict(v: { en: string; ref?: [number, number, number]; verse?: string; prayer?: string } | null) { this.sub.replaceChildren(); this.sub.classList.toggle('verdict', !!v); if (!v) return; el('txt', this.sub).append(h('span', {}, asVerse({ who: '', text: v.en, ref: v.ref }))); el('ref', this.sub).textContent = v.ref ? cite(v.ref) : v.verse ?? v.prayer ?? ''; }
   private closePick() { this.leave?.(); this.leave = null; this.pick.replaceChildren(); this.pick.classList.remove('on'); this.choosing = false; }

@@ -57,11 +57,41 @@ What the most admired finishers of other games have in common, and ours are held
 - A cut whose `way` points down lets the head drop where it is instead of flying up.
 - A new recorded clip needs its two or three lines in `tools/assets/takes.json`, or the raw take is packed.
 
+## The first of its sort
+- `first: ['brute']` in a row keeps it for the first of that sort he ever kills (`typeOf` in `src/sim/known.ts`: a name, a guise, `throng` for one of the many, or the kind). The blow that would have killed holds the foe on its feet instead (`Fight.due`), and the finisher begins a tick later. No room, off the ground or out of reach: it dies as usual, and the debt stands. Who has been met and killed is kept beside the save.
+- Every finisher asked for by name runs at its own pace, also on one of the many. Before, those ran at 1.9 times the speed.
+
+## The end of a fight
+- `last` ends a fight on open ground: `when: ['standing']`, so the game never picks it; whoever stages the fight calls `s.fight.finish(foe, 'last')`. The foe is on his feet, 2.2 to 2.8 m before Dante, facing him, with 4 m free behind him. 6.3 s, one lens.
+- See it where it belongs: `node tools/execution.mjs last --level wood --spot 0,0,3,0 --film`.
+
+## Drawn in Blender
+- Two bodies in one room: `tools/blender/pair.py` shows key poses, or takes, of Dante and the foe together, with the sword in his hand (it needs `stage.py`, `pose.py` and `act.py` of the Blender studio beside it). `felled_hero.py` and `felled_foe.py` are such key poses. The motion model acts between them, and `finishers.py` locks hands, steel and boots.
+- `node tools/steel.mjs <id|all> --log`: is the edge in the body at each cut, and where does it pass? Run it on every finisher that is touched.
+- `wield`: a severed arm whose hand still holds its sword, used by Dante (`torn`). The sword is always the weapon in a finisher, whatever he holds otherwise.
+
+## A beast's death, drawn whole
+No model of men's motion can act a hound. `unseam` is the pattern.
+1. `tools/blender/<id>_foe.py`: `GAP` and `KEYS`, whole poses on the stage in metres. Hips and ribs are placed and turned, each paw is either planted in the world (`'w'`) or carried with the body (`'b'`); `tools/assets/prey.py` solves the rest. Give every leg something to do in every key: dead legs trail, live ones push.
+2. Dante's half is a man's: `<id>_hero.py`, acted, then locked against the beast's belly, jaw and skull in `tools/assets/finishers.py` (`None` for the foe's size in `PAIRS`).
+3. `python3 tools/blender/hunt.py out.jpg <hero> <id>_foe` shows the two together. Name it in `KILLS` in `prey.py`; `paws.py` bakes it into `hound.glb`.
+4. `prey: '<id>'` in the body file. `rip: [[second, how far open], ...]` opens its belly: the wound is in the hide's own material, the blood runs from the open edge and what hangs out of it is three ropes (`fight/coils.ts`). `maw: [strains, gives, until]` is for jaws pulled apart (`jaws.ts`).
+
+## A demon's own lash
+`cord: { ... }` in the body file says when the scourge is round his arm, when the hand that held it is off, when it goes round the neck, bites and is let fall. `fight/cord.ts` works out from the bodies where each link is held; the rest of the rope swings and lies by itself (`Strand.tied`). See `cords.ts`.
+
+## An arrow, wings, and a way through the air
+- `shaft: { ... }` puts one arrow through a kill: loosed, turned aside, nocked again, taken from the quiver, in, driven home (`fight/shaft.ts`, see `notch.ts`). What hangs on a foe goes with the bone it hangs on while a clip plays (`load` and `slung` in `src/render/body/actor.ts`).
+- `wings: { lost, keys }` beats, folds and lays down the wings second by second, and says which one is cut off (`fallen.ts`). Lay the last one on the ground: too low a `sweep` buries it.
+- `LIFT` in `tools/blender/fallen_hero.py` and `fallen_foe.py` is the way up and down for both men: the motion model acts them on the ground, and the lock carries them.
+- `fight/weight.ts` is a round stone that comes up, rolls over a head and lies there (`miser.ts`).
+
 ## To film one
 Open the pictures and look at them; port, folder and size are options.
 - `node tools/execution.mjs <id> --at 0.3,0.7,1.5`: moments through its own camera, on one sheet.
 - `--view side|other|front|back|top|quarter --light 1`: from a fixed place, to judge the bodies. Do this first.
 - `--level violence --spot 2.5,-46,-263.5,45`: somewhere else, for a drop or a pool. Four numbers: the foe's place, and which way Dante faces.
+- `--film --sound only`: just the sound, as 48 kHz stereo `.pcm`. Quick on a machine with no card; picture and sound together are slow on a small one.
 - `--film`: an mp4 as it is seen, stops and slow motion included, and a sheet of five frames a second.
 
 It runs in the arena through the real game, whether or not the sim offers it yet.
@@ -80,3 +110,5 @@ It runs in the arena through the real game, whether or not the sim offers it yet
 - With reduced motion the player drops the shortest cuts, the shake, the roll and the soft focus by itself.
 
 Two effects reach past their own beat. `pour` lights the foe from within (`look.fire` in `skin.ts`): it runs from the throat to the belly in 0.75 s, and lasts until the `burst`. A kill beat's `way` is a throw as well as a direction: length 1 is a common blow, and `furnace` throws half a body with 2.6.
+
+A grown body whose head hangs before its breast needs its own cut (`HUNCH` in `src/render/body/sever.ts`) and its points tied along the same plane: `node tools/assets/nod.mjs <body.glb> <gltf-transform folder>`, once, on a freshly packed body. Without it horns stay hanging in the air, and a raised arm hauls up the flank.

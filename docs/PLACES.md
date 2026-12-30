@@ -51,3 +51,21 @@ Contact shadows, motion blur and the soft distance are in the shared picture (`p
 - `stage.fires`: push `{ p, colour, power, radius }`; the nearest four light the world (two in the arena, which has four of its own).
 - `post.warp`: a half-float texture of screen offsets, for heat and shock.
 - `post.depth`: the scene's depth node.
+
+## Pieces sculpted from a picture (the Dark Wood)
+Roots, trunks, stumps, boulders, and next columns, carts and buttresses: a picture drawn by Z-Image, turned to a shape by TRELLIS.2 on a rented card, then made fit for the game here.
+1. **Shape.** `tools/places/figure.py` takes the raw `.npz`, fills it as a solid (what comes back is a hollow shell with a second skin inside, and will not thin until that is gone), thins it to a near and a far shape, and bakes colour, shadow, relief and roughness into two pictures. Then `gltf-transform meshopt`.
+2. **Place.** `figure('name', 1)` in `props/wood/kit.ts` gives its matter; `Beds.plant` draws near and far by distance, all copies in one call. What a player stands on or climbs keeps its box: measure the figure and set its top to the box's top.
+3. **Far off, use pictures.** `tools/places/cards.py` packs cut-out trees into one sheet; a turned card is two triangles.
+4. **Light from every side.** `around(normal)` reads the place's own capture, so the side away from the sun has a shape too.
+5. **White glare** has three causes: normals of no length (`plain`), mirror shine at a low angle on rough matter (`dull`), and the sun's own spot in water, which clouds would hide.
+6. **Mountains** are real ones: `tools/places/mountain.py` takes survey heights, shapes them into one hill and works out its sun, shadow and open sky once.
+7. **Light thrown from thing to thing** is worked out ahead: `node tools/places/bounce.mjs` opens the level, reads its real shapes, traces rays from a lattice of points (`props/wood/lattice.ts`) and writes `bounce-<place>.bin`, in about ten seconds. Run it again whenever a large thing in the first clearing moves, or the sun does.
+
+## Solved blood, dust and mist
+Kody asked for the elements to be done with compute. What a processor or a browser cannot work out in a sixtieth of a second is worked out once on a rented card and played back.
+- **Blood** `tools/solve/blood.py CUT OUT.npz`: particles with surface tension. `raw.py` and `pack.mjs` turn the frames into `public/assets/solved/blood.bin`; `src/render/fight/solved.ts` shows them, one draw a splash. Particles must be let in on an exact lattice, and what follows must never be faster than what went before, or the stream bursts into dots. Viscosity 2 to 6 gives skins that tear into strings.
+- **Dust, breath, spray** `tools/solve/puff.py KIND OUT`: smoke on a grid, photographed under six lamps; `sheet.py` puts four on two sheets; `src/render/fight/air.ts` lights them by the place's own lamp.
+- **Mist on the ground** is live: `src/render/elements/stir.ts`, a sheet of air 96 cells square that all who move push about, read by `src/render/post/mist.ts`. A place has it while `STIR.follow` is called; so far that is the Dark Wood.
+- Only Dante breathes in the cold: "He by the action of his throat seems living" (Inferno 23.88).
+- To look: `node tools/spill.mjs light1,heavy,land --spot 7,-3 --eye play|side|near --at 3,8,60`.

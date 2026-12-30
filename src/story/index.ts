@@ -1,5 +1,6 @@
+import { charon } from './charon.ts';
 import type { Scene } from './types.ts';
-import { roomy } from './spoken.ts';
+import { fit } from './spoken.ts';
 import wood from './wood.ts';
 import gate from './gate.ts';
 import limbo from './limbo.ts';
@@ -12,4 +13,4 @@ import violence from './violence.ts';
 import malebolge from './malebolge.ts';
 import cocytus from './cocytus.ts';
 import dis from './dis.ts';
-export const SCENES: Record<string, Scene> = Object.fromEntries([...wood, ...gate, ...limbo, ...lust, ...gluttony, ...avarice, ...styx, ...heresy, ...violence, ...malebolge, ...cocytus, ...dis].map(s => [s.id, { ...s, shots: s.shots.map(roomy) }]));
+export const SCENES: Record<string, Scene> = Object.fromEntries([...wood, ...gate, ...charon, ...limbo, ...lust, ...gluttony, ...avarice, ...styx, ...heresy, ...violence, ...malebolge, ...cocytus, ...dis].map(s => [s.id, { ...s, shots: fit(s.shots) }]));

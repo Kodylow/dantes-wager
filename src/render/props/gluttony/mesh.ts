@@ -13,7 +13,7 @@ export class Soup {
   tri(a: P3, b: P3, c: P3, tint = 1) { const n = unit(cross(sub(b, a), sub(c, a))); this.p.push(...a, ...b, ...c); this.n.push(...n, ...n, ...n); this.c.push(tint, tint, tint); }
   quad(a: P3, b: P3, c: P3, d: P3, tint = 1) { this.tri(a, b, c, tint); this.tri(a, c, d, tint); }
   /** A quad with a normal at each corner, for things turned or bent. */
-  smooth(v: [P3, P3, P3, P3], m: [P3, P3, P3, P3], tint = 1) { for (const i of [0, 1, 2, 0, 2, 3]) { this.p.push(...v[i]); this.n.push(...m[i]); this.c.push(tint); } }
+  smooth(v: [P3, P3, P3, P3], m: [P3, P3, P3, P3], tint: number | readonly number[] = 1) { for (const i of [0, 1, 2, 0, 2, 3]) { this.p.push(...v[i]); this.n.push(...m[i]); this.c.push(typeof tint === 'number' ? tint : tint[i]); } }
   /** A dressed stone seen from its face: flat front, bevelled edges, no back. u × v = n. */
   stone(o: P3, u: P3, v: P3, n: P3, hu: number, hv: number, out: number, bevel: number, tint: number, lean = 0) {
     const at = (x: number, y: number, z: number): P3 => add(add(add(o, u, x), v, y), n, z), iu = hu - bevel, iv = hv - bevel, f = out, k = -0.06;

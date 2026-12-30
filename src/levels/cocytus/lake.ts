@@ -12,10 +12,11 @@ const pane = (k: Ring, id: string, a: number, r: number, w: number, d: number, h
 export function lane(k: Ring): Trigger[] {
   const a = ROLL.a, r = ROLL.r, wall = (x0: number, x1: number, r0: number, r1: number, h: number) => k.part(a, x0, x1, r0, r1, L - 1, L + h, { m: 'ice' });
   k.spoke(133.4, 78, 102); wall(-15, 15, 101.4, 103, 11);
-  for (const [x0, x1] of [[10.6, 15], [2.8, 7.2], [-5, -0.6]]) wall(x0, x1, 107.6, 111.6, 6);
+  // Slabs thrust up on edge, a corner to the lane: whoever the block has shoved past his niche slides off them to one side or the other, and is not pinned flat behind a wall.
+  for (const [x0, x1] of [[10.6, 15], [2.8, 7.2], [-5, -0.6]]) { const s = k.part(a, x0 + 0.65, x1 - 0.65, 108.1, 111.2, L - 1, L + 6, { m: 'ice' }); s.yaw = (s.yaw ?? 0) + Math.PI / 4; }
   const p = local(a, 11.5, r), q = local(a, -12.5, r), s = k.part(a, 9.4, 13.6, r - 2.1, r + 2.1, L + 0.06, L + 0.06 + ROLL.size); s.id = 'roller';
   k.mover(s, [at(0, 0, 0), at(q.x - p.x, 0, q.z - p.z)], { id: 'roll', speed: 7, pause: 1.1, hit: { damage: 22, knock: 6 } });
-  const go = (x: number, rr: number, e?: number) => { const g = local(a, x, rr); k.go('run', g.x, L, g.z, e); };
+  const go = (x: number, rr: number, e?: number) => { const g = local(a, x, rr); k.go('run', g.x, L, g.z, e); /* the block may sweep him on into the next niche: then he goes round the wall and not at it */ k.route.at(-1)!.past = true; };
   go(15.6, 105.3); for (const x of [8.9, 1.1, -6.7]) { go(x, 105.3, 1.2); go(x, 108.8, 1.1); } go(-15.4, 105.3, 1.2); go(-18, 104);
   return [{ id: 'lane', zone: near(131, 105, L, 9), actions: [{ do: 'checkpoint' }, { do: 'hint', text: 'You cannot outrun it. Follow it, and step aside.' }] }];
 }

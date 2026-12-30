@@ -31,7 +31,8 @@ export function hew(s: Solid, matter: string): BufferGeometry {
 const within = (s: Solid, a: number, b: number, ...m: string[]) => s.c.z < a && s.c.z > b && m.includes(OF.get(s.id)!);
 export const ON_SAND = (s: Solid) => within(s, -395, -553, 'sand', 'butte', 'margin', 'masonry', 'rock'), IN_RIVER = (s: Solid) => within(s, -165, -300, 'earth', 'rock', 'king', 'masonry');
 export const IN_WOOD = (s: Solid) => within(s, -291, -393, 'loam');
-const scanned = (s: Solid) => ON_SAND(s) || IN_RIVER(s) || IN_WOOD(s);
+export const AT_BRINK = (s: Solid) => within(s, -553, -600, 'marble', 'rock');
+const scanned = (s: Solid) => ON_SAND(s) || IN_RIVER(s) || IN_WOOD(s) || AT_BRINK(s);
 /** Every solid of the level, merged by land and by stone so that a view costs a few dozen calls. */
 export function land(pick = (s: Solid) => !scanned(s)): Group {
   const bins = new Map<string, BufferGeometry[]>(), out = new Group();
@@ -52,7 +53,7 @@ export function rubble(rand: () => number): Group {
   const out = new Group(), chips = [0, 1, 2].map(k => { const g = new IcosahedronGeometry(1, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), d = 1 + noise(x * 1.3 + k * 7, y * 1.3, z * 1.3) * 0.45; p.setXYZ(i, x * d, y * d * 0.62, z * d * 0.85); } g.deleteAttribute('uv'); g.deleteAttribute('normal'); g.setAttribute('color', new Float32BufferAttribute(new Float32Array(p.count * 3).fill(1), 3)); return toCreasedNormals(mergeVertices(g, 0.001), 0.5); });
   const bins = new Map<string, Matrix4[]>();
   for (const s of level.solids) {
-    const m = OF.get(s.id)!, stone = m === 'earth' || m === 'loam' ? 'rock' : m; if (scanned(s) || ['void', 'thicket', 'trunk', 'channel', 'body', 'sand', 'king', 'hedge'].includes(m) || Math.min(s.h.x, s.h.z) < 1.4) continue;
+    const m = OF.get(s.id)!; if (!m) continue; const stone = m === 'earth' || m === 'loam' ? 'rock' : m; if (scanned(s) || ['void', 'thicket', 'trunk', 'channel', 'body', 'sand', 'king', 'hedge'].includes(m) || Math.min(s.h.x, s.h.z) < 1.4) continue;
     const n = Math.min(110, Math.round(s.h.x * s.h.z * 4 * (m === 'loam' ? 0.02 : 0.13))), cos = Math.cos(s.yaw), sin = Math.sin(s.yaw);
     for (let i = 0; i < n; i++) { const e = 1 - Math.pow(rand(), 2.2), side = rand() < 0.5, a = (rand() < 0.5 ? -1 : 1) * e * 0.95, b = (rand() * 2 - 1) * 0.95, x = (side ? a : b) * s.h.x, z = (side ? b : a) * s.h.z, r = 0.04 + Math.pow(rand(), 5) * 0.26 * (0.3 + e * e), wx = s.c.x + x * cos + z * sin, wz = s.c.z - x * sin + z * cos, key = `${stone}|${Math.floor(-wz / 80)}`;
       (bins.get(key) ?? bins.set(key, []).get(key)!).push(new Matrix4().compose(new Vector3(wx, s.c.y + s.h.y + r * 0.2, wz), new Quaternion().setFromEuler(new Euler(rand() * 0.5, rand() * 6.28, rand() * 0.5)), new Vector3(r, r, r))); }

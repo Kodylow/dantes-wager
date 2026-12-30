@@ -20,8 +20,10 @@ import { jaws } from './jaws.ts';
 import { lantern } from './lantern.ts';
 import { lifted } from './lifted.ts';
 import { lightning } from './lightning.ts';
+import { miser } from './miser.ts';
 import { mire } from './mire.ts';
 import { nailed } from './nailed.ts';
+import { notch } from './notch.ts';
 import { onward } from './onward.ts';
 import { planted } from './planted.ts';
 import { plucked } from './plucked.ts';
@@ -29,13 +31,24 @@ import { scissors } from './scissors.ts';
 import { sheaf } from './sheaf.ts';
 import { pazzi } from './pazzi.ts';
 import { seat } from './seat.ts';
+import { twain } from './twain.ts';
+import { fallen } from './fallen.ts';
+import { felled } from './felled.ts';
+import { cords } from './cords.ts';
+import { last } from './last.ts';
+import { torn } from './torn.ts';
 import { coin } from './coin.ts';
 import { shears } from './shears.ts';
 import { threshed } from './threshed.ts';
 import { tomb } from './tomb.ts';
+import { unseam } from './unseam.ts';
 
-export const CUTS: Record<ExecutionId, Cut> = { scissors, furnace, colossus, pazzi, seat, coin, lifted, nailed, cast, found, dust, lantern, sheaf, breath, blind, goliath, flight, onward, gale, planted, gullet, mire, jaws, plucked, tomb, drowned, shears, threshed, flaming, lightning };
+export const CUTS: Record<ExecutionId, Cut> = { unseam, scissors, furnace, colossus, pazzi, seat, coin, lifted, nailed, cast, found, dust, lantern, sheaf, breath, blind, goliath, flight, onward, gale, planted, gullet, mire, jaws, plucked, tomb, drowned, shears, threshed, flaming, lightning, torn, twain, felled, last, cords, miser, fallen, notch };
 const all = Object.entries(CUTS) as [ExecutionId, Cut][];
+/** The recordings of beasts that die by a long finisher. */
+export const PREY: Record<string, { clip: string; rip?: Cut['rip'] }> = Object.fromEntries(all.flatMap(([id, c]) => c.prey ? [[`finish/${id}/foe`, { clip: `hound/${c.prey}`, rip: c.rip }]] : []));
+/** What an archer's bow does while it is killed. */
+export const BOWS: Record<string, NonNullable<Cut['shaft']>> = Object.fromEntries(all.flatMap(([id, c]) => c.shaft ? [[`finish/${id}/foe`, c.shaft]] : []));
 /** For bodies that are moved by channels and not by bones. */
 export const BEASTS: Record<string, NonNullable<Cut['beast']>> = Object.fromEntries(all.flatMap(([id, c]) => c.beast ? [[`finish/${id}/foe`, c.beast]] : []));
 /** By the names the bodies ask for. */

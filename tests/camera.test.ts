@@ -82,7 +82,7 @@ describe('camera across the gym', () => {
 const yard = (foes: ['umbra' | 'brute' | 'hound', number, number][], w = 9): Sim => {
   const k = new Kit(); k.slab(0, 0, 0, 40, 40, 1); for (const [x, z, a, b] of [[0, -w, 2 * w, 1], [0, w, 2 * w, 1], [-w, 0, 1, 2 * w], [w, 0, 1, 2 * w]]) k.slab(x, 5, z, a, b, 5); k.slab(-4, 5, -3, 1.2, 1.2, 5); k.slab(4.5, 5, 3, 1.2, 1.2, 5);
   foes.forEach(([kind, x, z], i) => k.enemy(`e${i}`, kind, x, 0, z, 'g', { dormant: true })); k.go('fight', 0, 0, 0);
-  return new Sim(level(k, { id: 'yard', title: '', canto: '', mood: ASHEN, spawn: at(0, 0, 0), yaw: 0, triggers: [{ id: 'go', actions: [{ do: 'spawn', group: 'g' }] }] }));
+  const s = new Sim(level(k, { id: 'yard', title: '', canto: '', mood: ASHEN, spawn: at(0, 0, 0), yaw: 0, triggers: [{ id: 'go', actions: [{ do: 'spawn', group: 'g' }] }] })); for (const [kind] of foes) s.known.slay(kind); /* ordinary fights: the first of each sort is staged */ return s;
 };
 /** Share of a foe's silhouette, hood to knee, hidden from the lens by the hero. Both are upright shapes as wide as a cloaked body is. */
 function covered(cam: PerspectiveCamera, hero: V3, e: Enemy): number {
@@ -239,6 +239,16 @@ describe('controls', () => {
     let i = c.read(0, DT); expect(i.mz).toBeCloseTo(-1); expect(c.lookX).toBeGreaterThan(0); expect(c.device).toBe('pad'); expect(c.label('interact')).toBe('Y');
     b[1] = { pressed: true, value: 1 }; expect(c.skip).toBe(true); i = c.read(0, DT); expect(i.dodge).toBe(false); b[1] = { pressed: false, value: 0 }; c.read(0, DT); b[1] = { pressed: true, value: 1 }; expect(c.read(0, DT).dodge).toBe(true);
   });
+  it('moves a scene on with Enter or a leap, knows how long it is held, and does not leap when the scene is over', () => {
+    const c = new Controls(el); key('keydown', 'Space'); expect(c.skip).toBe(true); expect(c.sure).toBe(false); expect(c.passing()).toBe(true); c.skip = false; expect(c.skip).toBe(false); expect(c.read(0, DT).jump).toBe(false); expect(c.passing(true)).toBe(false); key('keyup', 'Space'); expect(c.passing()).toBe(false);
+    key('keydown', 'Enter'); expect(c.skip).toBe(true); expect(c.sure).toBe(true); expect(c.passing(true)).toBe(true); fire('blur', {}); expect(c.passing()).toBe(false); key('keydown', 'Space'); expect(c.read(0, DT).jump).toBe(true);
+  });
+  it('moves a scene on with a click, or any button of the pad that does something, and gives none of them to play', () => {
+    const c = new Controls(el); fire('mousedown', { button: 0 }); expect(c.next()).toBe(false); fire('mouseup', { button: 0 }); expect(c.skip).toBe(false); // in play it is a blow, and only when the mouse is taken
+    fire('mousedown', { button: 0 }); expect(c.skip).toBe(true); expect(c.passing()).toBe(true); c.skip = false; fire('mouseup', { button: 0 }); expect(c.passing()).toBe(false); expect(c.read(0, DT).attack).toBe(false);
+    for (const n of [0, 1, 2, 3]) { const p = new Controls(el), b = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })); pads = [{ connected: true, timestamp: 1, axes: [0, 0, 0, 0], buttons: b }]; expect(p.skip).toBe(false); b[n] = { pressed: true, value: 1 }; expect(p.skip, `${n}`).toBe(true); expect(p.device).toBe('pad'); const i = p.read(0, DT); expect([i.jump, i.dodge, i.attack, i.interact]).toEqual([false, false, false, false]); pads = []; }
+  });
+  it('moves the words said over play on with the skip key alone', () => { const c = new Controls(el); key('keydown', 'Space'); c.read(0, DT); expect(c.next()).toBe(false); key('keydown', 'Enter'); expect(c.next()).toBe(true); expect(c.next()).toBe(false); });
   it('survives anything in storage', () => {
     for (const t of [null, '', '{', '[]', '7', '{"bindings":7,"options":[]}', '{"bindings":{"jump":[1,{},"<b>"]},"options":{"mouseSensitivity":"9","deadzone":null}}']) expect(parseControls(t)).toEqual({ bindings: DEFAULT_BINDINGS, options: DEFAULT_OPTIONS });
     expect(parseControls('{"options":{"mouseSensitivity":99}}').options.mouseSensitivity).toBe(4); store.set('inferno.controls', '{"__proto__":{"x":1}}'); expect(() => new Controls(el)).not.toThrow(); vi.stubGlobal('localStorage', { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } }); expect(() => new Controls(el).setOptions({ invertX: true })).not.toThrow();
@@ -293,6 +303,12 @@ describe('a crowd', () => {
       for (const e of s.enemies) { if (e.state === 'dead' || e.state === 'dormant') continue; const x = e.p.x - c.x, z = e.p.z - c.z, t = (x * dx + z * dz) / l, off = Math.abs(x * dz - z * dx) / l; if (t > 0 && t < l - 0.8 && off < 0.4) { between++; if (r.veil(e.p.x, e.p.z) < 0.6) bare++; } }
     });
     expect(between).toBeGreaterThan(0); expect(bare).toBe(0); expect(lost / frames).toBeLessThan(0.005); expect(feet.sort((a, b) => a - b)[feet.length >> 1]).toBeLessThan(-0.5);
+  });
+  it('never looks out of a pier that stands, or through it', () => {
+    let worst = 9, seen = 0; const o = new Sim(LEVELS.slaughter, 1).horde.piers; expect(o.length).toBe(4); for (const q of o) for (let a = 0; a < 6.28; a += 0.4) for (const d of [1, 2, 3]) {
+      const s = new Sim(LEVELS.slaughter, 1), r = new Rail(), p = new Vector3(q.c.x - Math.sin(a) * d, 0, q.c.z - Math.cos(a) * d); while (s.cutscene) s.endCutscene(); if (s.world.blocked(p.x, 0.05, p.z, 0.4, 1.7)) continue; s.player.p = { x: p.x, y: 0, z: p.z };
+      r.snap(s.player.p, a); for (let i = 0; i < 40; i++) r.follow(s, p, DT); const c = r.cam.position; for (let k = 0; k <= 20; k++) { const x = c.x + (p.x - c.x) * k / 20 - q.c.x, z = c.z + (p.z - c.z) * k / 20 - q.c.z; worst = Math.min(worst, Math.hypot(x, z)); } seen++;
+    } expect(seen).toBeGreaterThan(80); expect(worst).toBeGreaterThan(0.4);
   });
   it('never puts the lens into the fire over a bowl', () => {
     let worst = 9; for (const q of LEVELS.slaughter.springs!) if (q.kind === 'fire' && q.p) for (let a = 0; a < 6.28; a += 0.4) for (const d of [1.8, 2.6]) {

@@ -1,0 +1,11 @@
+{
+ "sources": [
+  {
+   "title": "Myrrha (Malebolge)",
+   "author": "Inferno",
+   "url": "tools/assets/grown.py",
+   "licence": "ours"
+  }
+ ],
+ "changes": "Drawn from our own words with Z-Image-Turbo (Apache-2.0), made into a figure with TRELLIS.2 (MIT), then closed, thinned, worn and bound to our skeleton by our own code."
+}

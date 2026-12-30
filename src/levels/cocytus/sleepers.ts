@@ -1,4 +1,4 @@
-import type { EnemyKind, EnemySpawn, Trigger, V3 } from '../../sim/types.ts';
+import type { Leap, EnemyKind, EnemySpawn, Trigger, V3 } from '../../sim/types.ts';
 import { at, zone } from '../kit.ts';
 import { BREATH, local, type Ring, SLEEPER, yawAt } from './plan.ts';
 
@@ -6,7 +6,7 @@ type Foe = (id: string, kind: EnemyKind, p: V3, yaw: number, group: string, o?: 
 /** The sleepers. The margin is gone, so the way goes out behind it, past a giant asleep. The road on is under three
  *  sheets of ice, and three stopped vents would melt them, in any order: one on the open floor, one behind him, and one that only
  *  his own breath can lift you to. */
-export function sleepers(k: Ring, foe: Foe): { triggers: Trigger[]; leaps: { zone: ReturnType<typeof zone>; to: V3 }[] } {
+export function sleepers(k: Ring, foe: Foe): { triggers: Trigger[]; leaps: Leap[] } {
   const B = SLEEPER.a, y0 = yawAt(B), p = (x: number, r: number, y = 0) => local(B, x, r, y), box = (x: number, r: number, y: number, w: number, h = 4) => { const q = p(x, r); return zone(q.x, y + h / 2 - 1, q.z, w, h, w); };
   const go = (mode: Parameters<Ring['go']>[0], x: number, r: number, y = 0, rr?: number) => { const q = p(x, r); k.go(mode, q.x, y, q.z, rr); };
   const rise = (y: number) => [at(0, 0, 0), at(0, y, 0)], rock = (x0: number, x1: number, r0: number, r1: number, top: number) => k.part(B, x0, x1, r0, r1, -44, top, { m: 'rock' });
@@ -33,8 +33,9 @@ export function sleepers(k: Ring, foe: Foe): { triggers: Trigger[]; leaps: { zon
   k.part(B, -4.2, 1.2, 169.4, 174.4, 0, 0.4, { m: 'drift' });
 
   // Fire under the stone.
-  const jet = (id: string, x: number, r: number, w: number, d: number, phase: number, off = false) => { const q = p(x, r); k.jet(zone(q.x, 2, q.z, w, 5, d), { id, rest: 2, warn: 1, on: 1.3, phase, off }); };
-  jet('t1', -2, 143, 4, 4, 0); jet('t2', -14, 141, 4, 4, 1.4); jet('t3', 21, 164, 4, 4, 2.4); jet('t4', -30, 164, 4, 4, 0.8);
+  const jet = (id: string, x: number, r: number, w: number, d: number, phase: number, off = false, dps = 160) => { const q = p(x, r); k.jet(zone(q.x, 2, q.z, w, 5, d), { id, rest: 2, warn: 1, on: 1.3, phase, off, dps }); };
+  // He fights among these four, held to a blow he has begun: one burst takes nearly all he has, never all.
+  const open = 72; jet('t1', -2, 143, 4, 4, 0, false, open); jet('t2', -14, 141, 4, 4, 1.4, false, open); jet('t3', 21, 164, 4, 4, 2.4, false, open); jet('t4', -30, 164, 4, 4, 0.8, false, open);
   jet('v1', 5, 134.2, 2.4, 2.4, 0, true); jet('v2', 4.6, 173.6, 2.4, 2.4, 1, true); jet('v3', -15.6, 172.6, 1.6, 1.6, 2, true);
   const ice = [0, 1, 2].map(i => { const s = k.part(B, -34.4, -24.6, 125.4 + i * 1.7, 126.6 + i * 1.7, -1, 8.4); s.hidden = false; s.skin = 'ice'; s.id = `sheet${i}`; return s.id; });
 
@@ -49,7 +50,7 @@ export function sleepers(k: Ring, foe: Foe): { triggers: Trigger[]; leaps: { zon
   const snow = p(-1.5, 171.9, 0.4); k.go('leap', snow.x, snow.y, snow.z); go('fight', 3, 170); go('interact', 4.4, 171);        // behind him
   go('run', -4, 166.4); go('run', -20, 165.4); go('run', -31, 157); go('run', -30, 134); go('run', -29.5, 121.5);
   return {
-    leaps: [{ zone: box(-13.6, 170.8, 9.2, 6), to: snow }],
+    leaps: [{ zone: box(-13.6, 170.8, 9.2, 6.6), to: snow, into: 'snow' }],
     triggers: [
       { id: 'hollow', zone: box(19, 125, 0, 12), actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Open the three vents. The way on is under ice' }, { do: 'hint', text: 'He is asleep. Something hotter is buried beneath him.' }] },
       ...([['vent1', 5, 135.6, 0, 'v1'], ['vent2', 4.6, 172, 0, 'v2'], ['vent3', -14.6, 171.6, 9.2, 'v3']] as const).map(([id, x, r, y, fire], i): Trigger => ({ id, zone: box(x, r, y, 5), interact: 'Break the ice from the vent', actions: [{ do: 'switch', id: fire, on: true }, { do: 'switch', id: ice[i], on: false }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'hint', text: 'A sheet of the ice comes down.' }] })),

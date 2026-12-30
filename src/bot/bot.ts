@@ -3,7 +3,7 @@ import { actOf, LIVE, helpless, impact } from '../sim/combat/fight.ts';
 import type { Input, RoutePoint, V3 } from '../sim/types.ts';
 import { NO_INPUT } from '../sim/types.ts';
 import { Sim, type Enemy, type HazardState, type MoverState } from '../sim/sim.ts';
-import { DT, exposed, hdist, inZone, rng, yawOf } from '../sim/math.ts';
+import { angDiff, clamp, DT, exposed, hdist, inZone, rng, yawOf } from '../sim/math.ts';
 import { T } from '../sim/tuning.ts';
 import { pupil, ward, wrath } from './casts.ts';
 
@@ -15,10 +15,10 @@ const ASLEEP = ['dead', 'dormant'], CALM = ['dead', 'dormant', 'idle'];
 
 /** Plays through the same Input a person uses. It may read the sim, but may never write to it. */
 export class Bot {
-  i = 0; stuck = 0; private best = Infinity; private r: () => number; private n = 0; private plan = new Map<string, boolean>();
+  i = 0; stuck = 0; private best = Infinity; private r: () => number; private r2: () => number; private n = 0; private plan = new Map<string, boolean>();
   /** When a rolling weight last struck him, in ticks of his own; 0 when he has got over it. */ private swept = 0; private sim: Sim; private pr: Profile; private lies: V3[]; private weights: MoverState[]; private cp: V3; private cpI = 0; private waited = 0; private won = 0; private fell = -1; private lull = false;
   constructor(sim: Sim, profile = EXPERT, seed = 7) {
-    this.sim = sim; this.pr = profile; this.r = rng(seed); this.cp = sim.checkpoint; this.weights = sim.movers.filter(m => m.mover.hit);
+    this.sim = sim; this.pr = profile; this.r = rng(seed); this.r2 = rng(seed * 31 + 977); this.cp = sim.checkpoint; this.weights = sim.movers.filter(m => m.mover.hit);
     this.lies = [...sim.level.solids.filter(s => s.lie).map(s => s.c), ...sim.level.triggers.filter(t => t.lie && t.zone).map(t => t.zone!.c)];
   }
   /** A new bot that takes over from `other` at route point `i`, remembering its last checkpoint and the guardians already beaten: either one new to it would move it to another point. */
@@ -26,7 +26,7 @@ export class Bot {
   /** The route point on the way to which he last died, and until when he is going round something. */
   private cost = -1; private died = -9; private round = 0;
   /** How long he has pushed at a wall he can neither climb nor jump, and the route point it stands before. Kills near by do not hide it, as they do `stuck`. */
-  private pushed = 0; private walled = -1; private was = { x: 0, z: 0 };
+  private pushed = 0; private about = 1; private walled = -1; private was = { x: 0, z: 0 };
   /** A jump judged by hand is held to the top, as a person would who wants all of it. */
   think(): Input { const inp = this.decide(), P = this.sim.player; if (P.state === 'air' && P.air.hand && P.vel.y > 0) inp.jump = true; return inp; }
   private decide(): Input {
@@ -37,9 +37,19 @@ export class Bot {
     // A guardian may have carried us far from the route: pick it up at the nearest point still ahead.
     if (won > this.won) { this.won = won; let b = Infinity; s.level.route.forEach((w, i) => { const d = Math.hypot(w.p.x - P.p.x, w.p.y - P.p.y, w.p.z - P.p.z); if (i >= this.i && d < b) { b = d; this.i = i; } }); this.best = Infinity; }
     const told = s.guardians.advise(this.pr.skill, this.n); if (told) { this.stuck = 0; return told; }
-    this.steer(inp); this.ward(inp); if (s.arsenal.live.length) ward(s, inp, this.n, k => this.will(k)); wrath(s, inp, this.n, this.pr === NOVICE ? 4 : 3); if (s.level.yard) pupil(s, inp, this.n);
+    this.steer(inp); this.ward(inp); if (s.strikes.length && this.pr !== NOVICE) /* a novice does not look up */ this.under(inp); if (s.perils.ask && s.perils.left < 0.3 && this.will(`peril ${s.perils.now!.peril.id} ${s.deaths}`)) { inp.attack = inp.heavy = inp.jump = inp.dodge = false; inp[s.perils.ask] = this.n % 2 === 0; } if (s.arsenal.live.length) ward(s, inp, this.n, k => this.will(k)); wrath(s, inp, this.n, this.pr === NOVICE ? 4 : 3); if (s.level.yard) pupil(s, inp, this.n);
+    this.flee(inp);
     inp.sense = this.lies.some(p => hdist(p, P.p) < 16);
     return inp;
+  }
+  /** A blow or a lunge has carried him into a burst of fire: nobody fights on in it. He rolls out by the nearest side that has ground, and the foe can wait. */
+  private flee(inp: Input) {
+    const s = this.sim, P = s.player; if (P.state === 'air' || P.state === 'climb' || P.state === 'dead') return;
+    // One who has eaten too much, dead or about to be: away from him, whoever else is there.
+    const b = s.breeds.gorge.bursts().find(b => hdist(b.p, P.p) < b.r + 0.4 && Math.abs(b.p.y - P.p.y) < 2); if (b && this.will(`burst ${Math.round((s.time + b.t) * 2)}`)) { const d = hdist(b.p, P.p) || 1; inp.mx = (P.p.x - b.p.x) / d; inp.mz = (P.p.z - b.p.z) / d; inp.sprint = true; inp.attack = inp.heavy = inp.parry = inp.jump = false; inp.dodge = this.n % 4 === 0; return; }
+    if (!s.inCombat) return; const h = s.hazards.find(h => h.phase === 'on' && h.left > 0.15 && h.left < 60 && h.hazard.dps > 40 && s.isOn(h.id) && exposed(P.p, h.hazard)); if (!h) return;
+    const z = h.hazard.zone; let best = 0, near = Infinity; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, x = Math.sin(a), y = Math.cos(a); let d = 0.4; while (d < 8 && exposed({ x: P.p.x + x * d, y: P.p.y, z: P.p.z + y * d }, h.hazard)) d += 0.4; const g = s.world.ground(P.p.x + x * (d + 0.5), P.p.z + y * (d + 0.5), P.p.y + 0.5); if (d < near && g && g.y > P.p.y - 0.7 && !s.world.face(P.p, x, y, d)) { near = d; best = a; } }
+    if (near > z.h.x + z.h.z + 8) return; inp.mx = Math.sin(best); inp.mz = Math.cos(best); inp.sprint = true; inp.attack = inp.parry = inp.jump = false; inp.dodge = this.n % 4 === 0;
   }
   /** Stand still on purpose: not being stuck, up to a limit. */
   private hold(inp: Input, limit = 60) { inp.mx = inp.mz = 0; inp.sprint = inp.jump = false; this.waited += DT; if (this.waited < limit) this.stuck = 0; else this.stuck += DT; }
@@ -47,12 +57,14 @@ export class Bot {
   private holds: { id: string; p: V3; by: number } | null = null; private tried = '';
   private advance() { this.i++; this.best = Infinity; this.stuck = this.waited = 0; }
   private steer(inp: Input) {
-    if (this.wing(inp)) return;
+    if (this.sim.breeds.talons.load) return this.hung(inp); if (this.wing(inp)) return; if (this.lid(inp)) return;
     if (this.sim.player.state === 'air') { const n = this.sim.enemies.find(e => e.wing?.up && e.wing.mode === 'nest' && LIVE(e)); if (n && this.sim.player.p.y > n.p.y - 4) return this.rise(inp, n.p); }
     const s = this.sim, P = s.player; let wp = s.level.route[this.i]; const hunted = s.chases.some(c => c.on);
     if (s.events.some(e => e.t === 'kill')) { this.best = Infinity; this.stuck = 0; } // a fight moves him off his way
     // What he was waiting for has come, and there is no end to those about him: out through them, also when he has woken further back.
     for (let j = this.i; j < this.i + 6; j++) { const w = s.level.route[j]; if (w?.mode === 'wait' && s.fired.has(w.until!) && s.level.route[j + 1]?.past) { this.i = j; this.advance(); return this.hold(inp); } }
+    // He has come down from the leap, if into the middle of them: that is behind him, and after the fight he does not go back to where he landed.
+    if (wp?.mode === 'leap' && P.state === 'ground' && hdist(wp.p, P.p) < (wp.r ?? 0.9) && Math.abs(wp.p.y - P.p.y) < 0.8) { this.advance(); wp = s.level.route[this.i]; }
     if (!hunted && !wp?.past && s.can('attack') && P.state !== 'climb' && P.state !== 'move' && s.enemies.some(e => !CALM.includes(e.state) && hdist(e.p, P.p) < (e.hp < T.enemy[e.spawn.kind].hp ? 26 : 14) /* one he has thrown is not yet beaten */ && (flying(e) || Math.abs(e.p.y - P.p.y) < 2.5) && (flying(e) || this.reachable(e)))) return this.fight(inp);
     if (!wp) return;
     // Thrown down a storey, with his way overhead: he looks about him for holds that lead up, the nearest first, and does not try the same ones twice running.
@@ -64,8 +76,8 @@ export class Bot {
       const h = this.holds; if (P.state === 'dead' || s.time > h.by || P.state === 'ground' && P.p.y > h.p.y - 0.8) { this.tried = P.p.y > h.p.y - 0.8 ? '' : h.id; this.holds = null; this.best = Infinity; this.stuck = 0; }
       else wp = { p: h.p, mode: 'climb', r: 0.01 };
     }
-    // A rolling weight has carried him back along its lane: he takes it up again from the nearest place on his way, not straight up the middle.
-    if (s.events.some(e => e.t === 'knock') && this.weights.some(m => m.on && hdist(m.c, P.p) < 6)) this.swept = this.n; if (this.swept && this.n - this.swept > 75 && P.state === 'ground') { this.swept = 0; let k = this.i; for (let j = Math.max(0, this.i - 6); j <= this.i; j++) if (hdist(s.level.route[j].p, P.p) < hdist(s.level.route[k].p, P.p) && Math.abs(s.level.route[j].p.y - P.p.y) < 1) k = j; if (k !== this.i) { this.i = k; this.best = Infinity; this.stuck = 0; return; } }
+    // A rolling weight has carried him back along its lane: he takes it up again from the nearest place on his way, not straight up the middle. It can also throw him on past the next corner, and then he does not go back for that: but only where he could walk to the next place in a straight clear line, and there is nothing to do on the way (`ahead`), so that he never misses a door, a fight or a wall by it.
+    if (s.events.some(e => e.t === 'knock') && this.weights.some(m => m.on && hdist(m.c, P.p) < 6)) this.swept = this.n; if (this.swept && this.n - this.swept > 75 && P.state === 'ground') { this.swept = 0; let k = this.i; for (let j = Math.max(0, this.i - 6); j <= this.i + 2; j++) { if (j > this.i && !this.ahead(j)) continue; if (hdist(s.level.route[j].p, P.p) < hdist(s.level.route[k].p, P.p) && Math.abs(s.level.route[j].p.y - P.p.y) < 1) k = j; } if (k !== this.i) { this.i = k; this.best = Infinity; this.stuck = 0; return; } }
     // A fight can end on the very thing the way goes on by, already under way: nobody would leap off it to walk back to where the fight began.
     if (P.state === 'ground' && P.on && wp.mode !== 'ride') for (let j = this.i + 1; j <= this.i + 3; j++) { const w = s.level.route[j]; if (w?.mode === 'ride' && w.on === P.on.id && s.movers.some(m => m.solid === w.on && m.on && hdist(P.p, wp.p) > 8)) { this.i = j - 1; this.advance(); return this.hold(inp); } }
     // He missed the leap from what was carrying him and lies far below: he goes back and rides again.
@@ -93,7 +105,7 @@ export class Bot {
       return;
     }
     const pr = s.prompt(); if (wp.mode === 'interact' && pr && !pr.lie) { inp.mx = inp.mz = 0; inp.interact = this.n % 20 < 2; return; }
-    if (wp.mode === 'leap') { inp.jump = s.level.leaps.some(l => inZone(P.p, l.zone)) && this.n % 12 === 0; inp.sprint = !inp.jump; return; }
+    if (wp.mode === 'leap') { const l = s.level.leaps.filter(l => inZone(P.p, l.zone)).sort((a, b) => hdist(a.to, wp.p) - hdist(b.to, wp.p))[0]; if (l?.by) { const x = l.by.x - P.p.x, z = l.by.z - P.p.z, r = Math.hypot(x, z) || 1; inp.mx = x / r; inp.mz = z / r; } inp.jump = !!l && this.n % 12 === 0; inp.sprint = !inp.jump; return; }
     if (wp.mode === 'gust' && (P.state === 'ground' || P.state === 'parry')) {
       // Ground a long way below the lip is a fall, not a floor.
       const w = s.windAt(P.p), blows = w.x * dx + w.z * dz > 0, lip = (k: number) => { const g = s.world.ground(P.p.x + inp.mx * k, P.p.z + inp.mz * k, P.p.y + 0.5); return !g || g.y < P.p.y - 5; };
@@ -117,8 +129,8 @@ export class Bot {
     this.footing(inp);
     if (wp.mode === 'run' && wp.past) { // only through a fight that has thrown him off his way: elsewhere a wall may be a door about to open
       const f = s.world.face(P.p, dx / d, dz / d, 1.4)?.s, wall = !!f && !f.climb && f.c.y + f.h.y > P.p.y + 2.6 && d > 1.5; this.pushed = wall && Math.hypot(P.p.x - this.was.x, P.p.z - this.was.z) < 0.02 ? this.pushed + 1 : wall ? this.pushed : 0; this.was = { x: P.p.x, z: P.p.z };
-      if (this.pushed > 90) this.walled = this.i;
-      if (this.walled === this.i && P.state === 'ground') { if (wall) this.round = this.n + 20; if (this.n < this.round) { inp.mx = -dz / d; inp.mz = dx / d; inp.jump = false; } }
+      if (this.pushed > 90) { if (this.walled === this.i) this.about = -this.about; /* that way round led into a corner */ this.walled = this.i; this.pushed = 0; }
+      if (this.walled === this.i && P.state === 'ground') { if (wall) this.round = this.n + 20; if (this.n < this.round) { inp.mx = -dz / d * this.about; inp.mz = dx / d * this.about; inp.jump = false; } }
     }
     if (P.state === 'ground' && this.scorched(inp.mx, inp.mz)) this.hold(inp);
     if (P.state === 'ground') this.dodgeWeights(inp);
@@ -146,6 +158,7 @@ export class Bot {
     };
     return s.hazards.some(cross);
   }
+  private backs = 0;
   /** Look a second ahead for rolling weights; keep going if clear, else stand, else step aside. */
   private dodgeWeights(inp: Input) {
     const s = this.sim, P = s.player, near = this.weights.filter(m => m.on && s.world.present(m.solid) && hdist(m.c, P.p) < 24); if (!near.length) return;
@@ -157,6 +170,8 @@ export class Bot {
       return false;
     };
     const { mx, mz } = inp, sp = inp.sprint ? T.sprint : T.walk; if (!struck(mx, mz, sp, 1.1)) return;
+    // From a corner no way past it may ever be free: after a while he walks back up the road, and comes at it from its middle.
+    if (this.waited > 5) this.backs = this.n + 60; const was = s.level.route[this.i - 1]?.p; if (this.n < this.backs && was) { const x = was.x - P.p.x, z = was.z - P.p.z, l = Math.hypot(x, z); this.waited = 0; if (l > 0.8 && Math.abs(was.y - P.p.y) < 1 && !struck(x / l, z / l, T.walk, 0.7)) { inp.mx = x / l; inp.mz = z / l; inp.sprint = inp.jump = false; return; } }
     if (!struck(0, 0, 0, 0.7)) return this.hold(inp);
     for (const a of [0.8, -0.8, 1.57, -1.57, 2.3, -2.3, Math.PI]) {
       const x = mx * Math.cos(a) - mz * Math.sin(a), z = mx * Math.sin(a) + mz * Math.cos(a), g = s.world.ground(P.p.x + x * 2.5, P.p.z + z * 2.5, P.p.y + 0.5);
@@ -208,22 +223,55 @@ export class Bot {
     const side = cl(ox * f.r.x + oy * f.r.y + oz * f.r.z) - F.side, up = cl(ox * f.u.x + oy * f.u.y + oz * f.u.z) - F.up, now = a.frame(F.s, P.yaw), h = Math.hypot(now.t.x, now.t.z), gx = fork ? Math.sign(side) : Math.max(-1, Math.min(1, (side - F.vSide * 0.25) / 1.2)), gy = Math.max(-1, Math.min(1, (up - F.vUp * 0.25) / 1.2));
     const hx = h > 0.05 ? now.t.x / h : -Math.sin(P.yaw), hz = h > 0.05 ? now.t.z / h : -Math.cos(P.yaw); inp.mx = now.r.x * gx + hx * gy; inp.mz = now.r.z * gx + hz * gy; return true;
   }
+  /** In a Harpy's claws. Whoever has the wit cuts at her, and lets her come down where she took him; whoever has not is let fall where she nests. */
+  /** One of the Entombed has fallen: to his tomb and shut it, unless somebody is about to strike or it is not on this floor. */
+  private lid(inp: Input): boolean {
+    const s = this.sim, P = s.player; if (!s.level.tombs || P.state === 'dead') return false;
+    const g = s.breeds.tombs.all.filter(g => g.who && !g.closing && (g.mode === 'ash' || g.mode === 'stir' || g.mode === 'climb') && Math.abs(g.tomb.c.y - P.p.y) < 2.5).sort((a, b) => hdist(a.tomb.c, P.p) - hdist(b.tomb.c, P.p))[0];
+    if (!g || s.fight.live().some(e => (e.act || e.state === 'chase' || e.state === 'circle') && e.state !== 'vault' && hdist(e.p, P.p) < 3.5 && Math.abs(e.p.y - P.p.y) < 2)) return false;
+    const dx = g.tomb.c.x - P.p.x, dz = g.tomb.c.z - P.p.z, d = Math.hypot(dx, dz) || 1; inp.mx = dx / d; inp.mz = dz / d; inp.sprint = d > 5; if (s.breeds.tombs.near() && P.state === 'ground') { inp.sprint = false; inp.interact = this.n % 14 < 2; } this.stuck = 0; return true;
+  }
+  private hung(inp: Input) { const L = this.sim.breeds.talons.load!; this.stuck = 0; if (!L.broken && L.t > 0.5 && this.will(`hung${L.id}${Math.round(this.sim.time - L.t)}`)) inp.attack = this.n % 8 < 2; }
   private sway(inp: Input) { inp.mx = this.n % 90 < 45 ? 1 : -1; this.waited += DT; if (this.waited < 300) this.stuck = 0; }
   /** Parry an arrow about to land, whatever else is going on. */
   private ward(inp: Input) {
     const s = this.sim, P = s.player; if (P.state !== 'ground' && P.state !== 'attack') return;
     // A head that is on its way to him is met as an arrow is, or got out of the way of.
     const e = s.rivals.here, B = e?.rival, H = B?.sent ? B.head : null; if (e && B && H) { const d = hdist(H.p, P.p), sp = Math.hypot(H.v.x, H.v.z) || 1, t = (d - 0.9) / sp, comes = (H.v.x * (P.p.x - H.p.x) + H.v.z * (P.p.z - H.p.z)) / (sp * d || 1) > 0.85, red = B.moves[B.sent!.move]?.tell === 'red'; if (comes && t < (red ? 0.2 : 0.13) && this.will(`head${e.id}${B.r.met}${B.passed}`)) { if (!red && s.can('parry') && P.wrath <= 0) inp.parry = this.n % 2 === 0; else { inp.attack = inp.heavy = false; inp.dodge = this.n % 2 === 0; inp.mx = -H.v.z / sp; inp.mz = H.v.x / sp; } } }
+    // A weight that rolls at him goes back where it came from, or he is out of its way.
+    for (const w of s.breeds.rolls.all) {
+      if (w.mode !== 'loose' || w.by !== 'foe') continue; const d = hdist(w.p, P.p), sp = Math.hypot(w.v.x, w.v.z), t = (d - w.r - T.radius) / (sp || 1); if (sp < 3 || t > 0.13 || t < 0 || Math.abs(w.p.y - P.p.y) > 1.5 || (w.v.x * (P.p.x - w.p.x) + w.v.z * (P.p.z - w.p.z)) / (sp * d || 1) < 0.8) continue;
+      if (!this.will(`${w.id} ${Math.round((s.time - w.t) * 4)}`)) continue; inp.attack = inp.heavy = false; if (s.can('parry') && P.wrath <= 0) inp.parry = this.n % 2 === 0; else { inp.dodge = this.n % 2 === 0; inp.mx = -w.v.z / sp; inp.mz = w.v.x / sp; }
+    }
+    // A purse is met as an arrow is.
+    for (const a of s.breeds.purses.air) {
+      if (a.back) continue; const d = hdist(a.p, P.p), sp = Math.hypot(a.v.x, a.v.z), t = (d - T.radius - 0.3) / (sp || 1); if (t > 0.13 || (a.v.x * (P.p.x - a.p.x) + a.v.z * (P.p.z - a.p.z)) / (sp * d || 1) < 0.8 || Math.abs(a.p.y - P.p.y - 0.9) > 1.6) continue;
+      if (!this.will('purse' + a.id)) continue; inp.attack = inp.heavy = false; if (s.can('parry') && P.wrath <= 0) inp.parry = this.n % 2 === 0; else inp.dodge = this.n % 2 === 0;
+    }
     for (const a of s.arrows) {
       if (a.returned) continue; const d = hdist(a.p, P.p), sp = Math.hypot(a.vel.x, a.vel.z), t = (d - T.arrow.r) / sp; if (t > 0.13 || (a.vel.x * (P.p.x - a.p.x) + a.vel.z * (P.p.z - a.p.z)) / (sp * d || 1) < 0.9) continue;
       if (!this.will('arrow' + a.id)) continue; if (s.can('parry') && P.wrath <= 0) inp.parry = this.n % 2 === 0; else inp.dodge = this.n % 2 === 0;
     }
   }
+  /** Out from under what is about to come down on him, at the last moment, as he would from a red blow. */
+  private under(inp: Input) {
+    const s = this.sim, P = s.player; if (P.state !== 'ground' && P.state !== 'attack') return;
+    for (const k of s.strikes) { const left = k.dur - k.t; if (left > 0.2 || left < 0.04 || Math.abs(k.p.y - P.p.y) > 2.5 || Math.hypot(k.p.x - P.p.x - P.vel.x * left, k.p.z - P.p.z - P.vel.z * left) > k.r + 0.1) continue; if (this.dare(`strike ${Math.round((s.time + left) * 10)}`) && this.floored(inp)) { inp.attack = inp.heavy = inp.jump = false; inp.dodge = this.n % 2 === 0; } }
+  }
+  /** Like `will`, by dice of its own, so that a strike overhead does not change what he does about everything else. */
+  private dare(key: string) { let ok = this.plan.get(key); if (ok === undefined) { ok = this.r2() < this.pr.skill; this.plan.set(key, ok); } return ok; }
+  /** Floor where a dodge would end, the way he leans: nobody rolls off a ledge to save his skin. */
+  private floored(inp: Input) { const P = this.sim.player, l = Math.hypot(inp.mx, inp.mz), x = l > 0.1 ? inp.mx / l : -Math.sin(P.yaw), z = l > 0.1 ? inp.mz / l : -Math.cos(P.yaw); return [1.5, 3, 4.2].every(d => { const g = this.sim.world.ground(P.p.x + x * d, P.p.z + z * d, P.p.y + 1); return g && g.y > P.p.y - 1.2; }); }
   private will(key: string) { let ok = this.plan.get(key); if (ok === undefined) { ok = this.r() < this.pr.skill; this.plan.set(key, ok); } return ok; }
+  /** Whether the way from here can go on at place `j`, further on: only running lies between, and he sees it and has floor all the way there. */
+  private ahead(j: number) {
+    const s = this.sim, R = s.level.route, P = s.player.p, to = R[j]?.p; if (!to || R.slice(this.i, j + 1).some(w => w.mode !== 'run' || w.past)) return false; if (s.world.ray({ ...P, y: P.y + 1 }, { ...to, y: to.y + 1 }) < 1) return false;
+    const d = hdist(to, P); let y = P.y; for (let k = 0.5; k < d; k += 0.5) { const g = s.world.ground(P.x + (to.x - P.x) * k / d, P.z + (to.z - P.z) * k / d, y + 0.5); if (!g || Math.abs(g.y - y) > 0.5) return false; y = g.y; } return true;
+  }
   /** Floor all the way there, so that chasing a foe never means running off an edge. */
   private reachable(e: Enemy) {
     const P = this.sim.player.p, d = hdist(e.p, P); let y = P.y;
-    for (let k = 1; k < d; k++) { const g = this.sim.world.ground(P.x + (e.p.x - P.x) * k / d, P.z + (e.p.z - P.z) * k / d, y + 1.3); if (!g || g.y < y - 1.3) return false; y = g.y; }
+    for (let k = 1; k < d + (flying(e) ? 1 : 0) /* and floor under one that flies: it may hang over nothing */; k++) { const u = Math.min(1, k / d), g = this.sim.world.ground(P.x + (e.p.x - P.x) * u, P.z + (e.p.z - P.z) * u, y + 1.3); if (!g || g.y < y - 1.3) return false; y = g.y; }
     return true;
   }
   /** Wading in: the nearest that is on its feet, a strong blow now and then, and a body to throw when they stand thick. */
@@ -272,6 +320,12 @@ export class Bot {
     // Under the ledge he stands on: go on over the edge and drop to it.
     if (tgt.state !== 'launch' && tgt.p.y < P.p.y - 1.5 && d < 2.5) { inp.mx = -Math.sin(P.yaw); inp.mz = -Math.cos(P.yaw); return; }
     if (tgt.state === 'broken' || tgt.state === 'kneel') { if (d < T.finish.range) inp.attack = tap; return; }
+    // Two in one ice: round to the side of them, and a strong blow between.
+    const two = s.breeds.rams.of(tgt); if (two?.bound && two.mode !== 'ram' && two.mode !== 'whirl' && !(inp.dodge || inp.parry)) {
+      const x = P.p.x - two.c.x, z = P.p.z - two.c.z, l = Math.hypot(x, z) || 1, off = angDiff(yawOf(x, z), two.yaw), side = Math.abs(Math.sin(off)), way = Math.sin(off) * Math.cos(off) > 0 ? 1 : -1, out = clamp((1.7 - l) * 1.5, -1, 1); if (side < 0.85) { inp.attack = inp.heavy = false; inp.mx = z / l * way + x / l * out; inp.mz = -x / l * way + z / l * out; } else { inp.mx = -x / l; inp.mz = -z / l; inp.attack = false; inp.heavy = tap && (wise || this.will(`seam ${Math.floor(s.time)}`)); } return;
+    }
+    // Behind his weight nothing reaches him but the weight itself.
+    if (s.breeds.rolls.holds(tgt)) { const w = s.breeds.rolls.of(tgt)!, near = hdist(w.p, P.p); if (near < w.r + 1.7) { inp.mx = (w.p.x - P.p.x) / near; inp.mz = (w.p.z - P.p.z) / near; inp.heavy = tap && (wise || this.will(`weight ${Math.floor(s.time)}`)); } return; }
     // A brute is worth hitting only while it rests or after its charge.
     if (wise && !open(tgt) && tgt.spawn.kind === 'brute' && d < 5) { if (P.sink > 0.3) this.sway(inp); else inp.mx = inp.mz = 0; return; }
     if (d >= 3.6) return; if (d < 1.6 && P.sink < 0.3) inp.mx = inp.mz = 0; if (this.r() >= 0.4 * this.pr.aggression) return;

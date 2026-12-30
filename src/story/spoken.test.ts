@@ -11,12 +11,12 @@ afterEach(() => { for (const k of made.splice(0)) delete RECORDED[k]; });
 
 describe('the poem said aloud', () => {
   it('has a file for every recording, and a recording for every file', () => {
-    expect(existsSync(DIR) ? readdirSync(DIR).map(f => f.replace(/\.mp3$/, '')).sort() : []).toEqual(Object.keys(RECORDED).sort());
+    expect(existsSync(DIR) ? readdirSync(DIR).filter(f => f !== 'credit.json').map(f => f.replace(/\.mp3$/, '')).sort() : []).toEqual(Object.keys(RECORDED).sort());
   });
   it('is heard in some scene, each of them', () => {
     const lines = new Set(Object.values(SCENES).flatMap(s => s.shots.flatMap(x => x.line ? [keyOf(x.line)] : []))); expect(Object.keys(RECORDED).filter(k => !lines.has(k))).toEqual([]);
   });
-  it('is never cut off by the picture', () => { for (const s of Object.values(SCENES)) for (const x of s.shots) if (spoken(x.line)) expect(x.dur, `${s.id} ${x.line!.ref}`).toBeGreaterThanOrEqual(before(x.line!) + spoken(x.line)); });
+  it('is never cut off by the picture', () => { for (const s of Object.values(SCENES)) s.shots.forEach((x, i) => { let j = i + 1, has = x.dur; while (s.shots[j]?.on) has += s.shots[j++].dur; if (spoken(x.line)) expect(has, `${s.id} ${x.line!.ref}`).toBeGreaterThanOrEqual(before(x.line!) + spoken(x.line)); }); });
   it('lengthens a short shot and leaves a long one alone', () => {
     const a = shot([1, 1, 3], 4), b = shot([1, 4, 6], 30), c = shot([1, 7, 9], 4); record(a, 8); record(b, 8); expect(roomy(a).dur).toBeCloseTo(8.85); expect(roomy(b)).toBe(b); expect(roomy(c)).toBe(c);
   });

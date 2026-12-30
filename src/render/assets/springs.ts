@@ -15,10 +15,10 @@ const KEEP = 0.955, AIR = 2.1, SLACK = 0.09;
 
 export class Springs {
   private chains: Chain[] = []; private limbs: Limb[] = []; private acc = 0; private fresh = true; private t = Math.random() * 50; private from = new Vector3(); private root: Object3D; private chest?: Object3D; private hips?: Object3D; private knees: Object3D[] = []; /** 0 to 1: how far the body is rolled into a ball, when a cloak goes round it. */ private ball = 0;
-  constructor(root: Object3D) {
+  constructor(root: Object3D, which = /^(Cape|Skirt)(.*)_0$/) {
     this.root = root; const at = (n: string) => root.getObjectByName(n); this.chest = at('Chest'); this.hips = at('Hips'); for (const n of ['LeftShin', 'RightShin']) { const k = at(n); if (k) this.knees.push(k); } root.updateWorldMatrix(true, true); const hip = this.hips?.getWorldPosition(new Vector3()) ?? new Vector3();
     root.traverse(b => {
-      const m = /^(Cape|Skirt)(.*)_0$/.exec(b.name); if (!m) return; const links: Link[] = [], cape = m[1] === 'Cape'; let c = b as Bone, i = 0;
+      const m = which.exec(b.name); if (!m) return; const links: Link[] = [], cape = m[1] === 'Cape'; let c = b as Bone, i = 0;
       for (;;) { const n = c.children.find(x => x.name.endsWith(`_${i + 1}`)) as Bone | undefined, rest = n ? n.position.clone() : links.length ? links[links.length - 1].rest.clone() : new Vector3(0, -0.2, 0); links.push({ bone: c, rest, len: rest.length(), p: new Vector3(), o: new Vector3(), aim: new Vector3(), stiff: 0, back: 0 }); if (!n) break; c = n; i++; }
       // Held firmly where it is sewn on, free at the hem.
       links.forEach((l, k) => { l.stiff = cape ? [0.30, 0.06, 0.028, 0.018, 0.012][Math.min(k, 4)] : [0.22, 0.07, 0.04][Math.min(k, 2)]; l.bone.localToWorld(D.copy(l.rest)).sub(hip); l.back = D.z - SLACK; });

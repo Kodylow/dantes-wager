@@ -66,7 +66,7 @@ export const HERO = {
   /** Out of the air. `from` counts from landing. */
   plunge: { dur: 0.8, hits: [hit(0, 0.08, 'down', 36, 50, 'down', 1.8, 10, 2.6, Math.PI)], go: { from: 0, to: 0.05, m: 0 }, warp: 0, light: 0.5, heavy: 0.5, guard: 0.4 },
   /** Into a foe opened by a parry. */
-  riposte: { dur: 0.8, hits: [hit(0.2, 0.28, 'thrust', 46, 50, 'stagger', 0.6, 11, 2.4, 0.9)], go: { from: 0.02, to: 0.2, m: 0.8 }, warp: 3, light: 0.46, heavy: 0.46, guard: 0.4, then: { light: 'light2', heavy: 'drive' } },
+  riposte: { dur: 0.8, hits: [hit(0.2, 0.28, 'thrust', 46, 50, 'stagger', 0.6, 9, 2.4, 0.9)], go: { from: 0.02, to: 0.2, m: 0.8 }, warp: 3, light: 0.46, heavy: 0.46, guard: 0.4, then: { light: 'light2', heavy: 'drive' } },
   /** In the air, with a foe up there: two cuts that hold them both aloft, one all round that sends everybody off, and one straight down. See sky.ts. */
   sky1: { dur: 0.42, hits: [hit(0.11, 0.17, 'left', 9, 10, 'launch', 0.1, 4, 2.4, 1.4)], go: { from: 0, to: 0, m: 0 }, warp: 0, light: 0.25, heavy: 0.24, guard: 0 },
   sky2: { dur: 0.42, hits: [hit(0.11, 0.17, 'right', 9, 10, 'launch', 0.1, 4, 2.4, 1.4)], go: { from: 0, to: 0, m: 0 }, warp: 0, light: 0.25, heavy: 0.24, guard: 0 },
@@ -80,7 +80,7 @@ export const heroMove = (id: HeroMoveId): HeroMove => (id in HERO ? HERO[id as B
 
 /** How high the steel goes through a man who stands before him: where it enters and where it leaves, for each hit of a blow. Read off the clips. */
 const LINES: Partial<Record<HeroMoveId, readonly (readonly [number, number])[]>> = {
-  light1: [[1.52, 1.34]], light2: [[1.2, 1.26]], light3: [[0.8, 1.5], [1.5, 1.42]], rise: [[0.7, 1.5]], wheel: [[1.12, 1.08]], dash: [[1.0, 1.18]], turn: [[1.5, 1.42]], sky1: [[1.4, 1.1]], sky2: [[1.1, 1.3]], sky3: [[1.15, 1.1]],
+  light1: [[1.2, 1.12]], light2: [[1.24, 1.2]], light3: [[1.3, 1.5], [1.2, 1.12]], rise: [[0.92, 1.4]], wheel: [[1.2, 1.16]], dash: [[1.0, 1.06]], turn: [[0.95, 0.88]], sky1: [[0.95, 0.85]], sky2: [[1.0, 1.0]], sky3: [[1.1, 1.08]],
 };
 export const lineOf = (id: HeroMoveId | null, n: number, way: Way): readonly [number, number] => (id && LINES[id]?.[n]) || (way === 'round' ? [1.1, 1.1] : way === 'up' ? [0.8, 1.5] : [1.3, 1.2]);
 
