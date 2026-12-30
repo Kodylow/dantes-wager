@@ -61,7 +61,7 @@ export const T = {
   vault: { /** Seconds without a way to him before it leaps a gap, and how wide. */ maroon: 2, gap: 9, up: 3.2, down: 5, /** Those born of the storm come down from anywhere. */ storm: 14, reach: 2.6, secs: 0.62, wait: 0.55, kinds: ['umbra', 'hound'] as string[] },
   /** Driven into stone or a friend faster than `speed`. */
   /** What falls on the many when others shoot at them. */ shaft: { many: { dmg: 60, poise: 50, push: 2 }, great: { dmg: 50, poise: 30, push: 0 } },
-  slam: { speed: 9, dmg: 16, poise: 45, fall: 9, abyss: 7, lost: 5, below: 2.5 },
+  slam: { speed: 9, dmg: 16, poise: 45, fall: 9, abyss: 7, lost: 5, below: 2.5, /** Further off than this, and one who is lost below his post no longer holds a gate shut. */ gone: 20 },
   lock: { range: 18, next: 11, walk: 3.9, /** A fixed foe who lies on the floor further off than this lets go of him as he strikes another. */ lost: 6 },
   /** The hand. `take`: seconds to draw a thing in; `more`: until the next measure of it; `burns`: until it turns on him; `foe`: until a body slips from it. */
   hand: { take: 0.18, more: 0.55, after: 0.28, burns: 6, foe: 1.6, ire: 2.2, burst: 9, far: 18, arrow: 6, body: 4.2, hurl: 7.5, toss: 3.2, pace: 0.8, /** A strong blow sends three, and together they are this much more than what was held. */ split: 1.35 },
@@ -103,7 +103,7 @@ export const T = {
   /** From body to body. `range`: how far a press reaches for the next. `warp`: further a blow travels to it. `dash`: beyond this the approach is a rush. `free`: seconds after a killing contact when the next press may cut in. */
   flow: { range: 7.5, warp: 2.2, dash: 3.3, rush: 4, free: 0.07, /** Metres a second at most, within the blow's own step. */ top: 13 },
   /** The way to a man further off than the blow's own step, run on his feet before it begins. `v`, `accel`: how fast. `from`: what the first push gives him. `share`: how much of `v` the step inside a blow keeps up. `least`: nearer than this he never runs. `back`: leaning this far away from the man breaks it off. `most`: seconds. */
-  close: { v: 9, /** How fast he still is when the blow begins, and how hard he slows to that. */ into: 8.5, ease: 45, accel: 60, from: 4, share: 0.85, least: 0.7, back: -0.4, turn: 18, /** How hard he slows while he lifts the blade. */ brake: 30, most: 1.1, /** The first stroke of a blow he has run into has his whole weight behind it. */ weight: 1.5 },
+  close: { v: 9, /** How fast he still is when the blow begins, and how hard he slows to that. */ into: 8.5, ease: 45, accel: 60, from: 4, share: 0.85, least: 0.7, back: -0.4, turn: 18, /** How hard he slows while he lifts the blade. */ brake: 30, most: 1.1, /** The first stroke of a blow he has run into has his whole weight behind it. */ weight: 1.6 },
   /** Kills without a pause. `tiers`: kills for each step. `hold`: seconds allowed between them. `bite`: damage by step. `reach`: metres added. `heal`: health for a kill. `wave`: radius of the shock off a strong blow at the third step. */
   streak: { tiers: [5, 12, 25], hold: 5.5, bite: [1, 1.3, 1.6, 2.2], reach: [0, 0.15, 0.4, 0.7], heal: [0, 1, 2.5, 4], range: [0, 0.5, 1.5, 2.5], wave: 3.6, awe: 5.5 },
   /** Finishers on common bodies: how much faster, how soon after the kill the next press may cut in, and how near another must stand to die on the same blade. */

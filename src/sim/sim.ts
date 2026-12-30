@@ -915,7 +915,7 @@ export class Sim {
     const g = this.level.winds.some(w => inZone(P.p, w.zone) && this.blowing(w)); if (g && !this.gusting) this.at('gust'); this.gusting = g;
   }
   /** Siege groups are endless, so they are never cleared. */
-  groupCleared(group: string) { if (this.siegeGroups.has(group)) return false; const g = this.enemies.filter(e => e.spawn.group === group); return g.length > 0 && g.every(e => e.state === 'dead'); }
+  groupCleared(group: string) { if (this.siegeGroups.has(group)) return false; const g = this.enemies.filter(e => e.spawn.group === group); return g.length > 0 && g.every(e => e.state === 'dead' || this.fight.left(e)); }
   /** Trigger waiting on the interact button here, if any: used for the prompt. */
   prompt(): Trigger | null { return this.guardians.prompt() ?? this.level.triggers.find(t => t.interact && this.ready(t)) ?? null; }
   /** A false prompt here that sense has seen through. `prompt` skips it; draw it as a lie if you like. */
