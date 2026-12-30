@@ -28,9 +28,9 @@ export class Dolls {
     const inverses = new Float32Array(names.length * 16); for (let i = 0; i < names.length; i++) m.identity().toArray(inverses, i * 16);
     this.frame = { names, parents, inverses }; names.forEach((x, i) => { this.index.set(x, i); this.groups.push(limbOf(x)); this.lower.push(isLower(x)); }); this.wreck = this.make!(this.frame); return true;
   }
-  /** He dies as he is drawn now. `bones`: sixteen numbers each, in the world. */
-  fall(e: Enemy, names: string[], parents: number[], bones: Float32Array): Doll | null {
-    if (!this.ready || !this.fits(names, parents)) return null; const b = e.blow, k = e.lost.length ? FALL.torn : FALL.force, was = bones.slice(), sp = Math.hypot(e.push.x, e.push.z) || 1, go = e.hurled === 2 ? 0.75 : Math.min(FALL.push, FALL.swift / sp);
+  /** He dies as he is drawn now. `bones`: sixteen numbers each, in the world. `only`: nothing strikes him, he is only let go. */
+  fall(e: Enemy, names: string[], parents: number[], bones: Float32Array, only = false): Doll | null {
+    if (!this.ready || !this.fits(names, parents)) return null; const b = only ? null : e.blow, k = e.lost.length ? FALL.torn : FALL.force, was = bones.slice(), sp = Math.hypot(e.push.x, e.push.z) || 1, go = e.hurled === 2 ? 0.75 : only ? 0 : Math.min(FALL.push, FALL.swift / sp);
     const handle = this.wreck!.fall({ bones: was, vel: { x: e.push.x * go, y: Math.max(-14, Math.min(9, e.vy)), z: e.push.z * go }, blow: b ? { ...b, force: Math.min(k[2], k[0] + b.force * k[1]) * (b.way === 'down' ? 0.6 : 1) /* straight down he has the ground against him, and folds up on it */ } : null, lost: e.lost, size: 1, fling: FALL.fling, topple: FALL.topple });
     const d: Doll = { handle, was, now: new Float32Array(names.length * 12), lost: [...e.lost], age: 0, at: -1 }; this.all.push(d); this.pose(d); return d;
   }

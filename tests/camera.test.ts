@@ -239,6 +239,10 @@ describe('controls', () => {
     let i = c.read(0, DT); expect(i.mz).toBeCloseTo(-1); expect(c.lookX).toBeGreaterThan(0); expect(c.device).toBe('pad'); expect(c.label('interact')).toBe('Y');
     b[1] = { pressed: true, value: 1 }; expect(c.skip).toBe(true); i = c.read(0, DT); expect(i.dodge).toBe(false); b[1] = { pressed: false, value: 0 }; c.read(0, DT); b[1] = { pressed: true, value: 1 }; expect(c.read(0, DT).dodge).toBe(true);
   });
+  it('moves a scene on with Enter or a leap, knows how long it is held, and does not leap when the scene is over', () => {
+    const c = new Controls(el); key('keydown', 'Space'); expect(c.skip).toBe(true); expect(c.sure).toBe(false); expect(c.passing()).toBe(true); c.skip = false; expect(c.skip).toBe(false); expect(c.read(0, DT).jump).toBe(false); expect(c.passing(true)).toBe(false); key('keyup', 'Space'); expect(c.passing()).toBe(false);
+    key('keydown', 'Enter'); expect(c.skip).toBe(true); expect(c.sure).toBe(true); expect(c.passing(true)).toBe(true); fire('blur', {}); expect(c.passing()).toBe(false); key('keydown', 'Space'); expect(c.read(0, DT).jump).toBe(true);
+  });
   it('survives anything in storage', () => {
     for (const t of [null, '', '{', '[]', '7', '{"bindings":7,"options":[]}', '{"bindings":{"jump":[1,{},"<b>"]},"options":{"mouseSensitivity":"9","deadzone":null}}']) expect(parseControls(t)).toEqual({ bindings: DEFAULT_BINDINGS, options: DEFAULT_OPTIONS });
     expect(parseControls('{"options":{"mouseSensitivity":99}}').options.mouseSensitivity).toBe(4); store.set('inferno.controls', '{"__proto__":{"x":1}}'); expect(() => new Controls(el)).not.toThrow(); vi.stubGlobal('localStorage', { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } }); expect(() => new Controls(el).setOptions({ invertX: true })).not.toThrow();

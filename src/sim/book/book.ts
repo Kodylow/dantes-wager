@@ -42,7 +42,7 @@ export class Book {
   open(level: string) { this.level = level; this.count = new Count(); }
   /** One event of the sim. */
   read(e: SimEvent, s: Look): Won[] { return CANTOS[this.level] ? this.pay(this.count.read(e, s)) : []; }
-  /** A scene was heard to its end, and not passed over. */
+  /** A scene is over. One that was passed over pays the same: he was there. */
   heard(id: string) { return this.pay([{ by: 'heard', id }]); }
   /** What a canto asks has been rightly answered. It pays once, whenever that is. */
   learn(canto: number): Won[] { const level = Object.keys(CANTOS).find(l => CANTOS[l]!.includes(canto)); return level ? this.pay([{ by: 'learn', id: String(canto) }], level) : []; }

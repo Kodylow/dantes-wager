@@ -8,7 +8,7 @@ import { guiseOf } from '../sim/arsenal/guises.ts';
 import { T } from '../sim/tuning.ts';
 import { clamp } from '../sim/math.ts';
 import type { Choice, Line } from '../story/types.ts';
-import { ACTIONS, type ControlAction } from './input.ts';
+import { ACTION_NAMES, ACTIONS, type ControlAction } from './input.ts';
 import type { V3 } from '../sim/types.ts';
 import { Cues, type Eye } from './cues.ts';
 import { asVerse } from '../story/verse.ts';
@@ -49,6 +49,9 @@ const STEP = ['', 'Unbowed', 'Unsparing', 'Unstoppable'];
 /** Seconds each passing thing stays. */
 const HOLD = { word: 1.9, sin: 3.2,  hint: 7, objective: 6, card: 7, saved: 2.6, idle: 3.5 };
 
+/** Seconds of quiet before a fight counts as over. */
+const CALM = 1.5;
+
 /** Everything drawn over the game while it is being played. It shows itself when it has something to say and fades when it has not. */
 export class Hud {
   root: HTMLElement; nav = new Nav();
@@ -71,7 +74,12 @@ export class Hud {
     this.obj = el('obj', root); this.obj.append(art('mark', LOZENGE)); this.objText = h('span'); this.obj.append(this.objText, this.objNote);
     this.hint = el('hint', root, { role: 'status' }); this.prompt = el('prompt', root); this.ward = art('ward', '<svg viewBox="-90 -8 180 16"><path class="bed" d="M-88 0L-82-3.5H82L88 0 82 3.5H-82z"/><path class="fill" d="M-85 0L-81-2H81L85 0 81 2H-81z"/><path class="boss" d="M0-7L7 0 0 7-7 0z"/></svg>'); root.append(this.ward); this.saved = el('saved', root, { 'aria-hidden': 'true' }); this.saved.append(art('mark', LOZENGE), h('span', {}, 'Your place is kept'));
     this.card = el('card', root); this.death = el('death', root, { role: 'status' }); this.sub = el('sub', root, { 'aria-live': 'polite', 'aria-atomic': 'true' }); this.skip = el('skip', root); this.pick = el('pick', root); this.curtain = el('curtain', root); this.say = el('unseen', root, { 'aria-live': 'polite' });
+    this.fit(); addEventListener('resize', this.fit);
   }
+  /** The size of the interface goes by the height of the picture, so that a small window shows what a full screen shows and no more of it is covered. Under a thumb it keeps its size. */
+  private fit = () => { const thumb = innerWidth <= 760 || matchMedia('(pointer: coarse)').matches; this.root.style.setProperty('--u', (thumb ? 1 : clamp(Math.min(innerHeight / 1000, innerWidth / 1600), 0.66, 1.4)).toFixed(3)); };
+  /** Seconds a fight is still counted as one after the last of it. While it is above nought the map, the star and all talk of the way are gone. */ private heat = 0;
+  /** A foe is awake, or a guardian not yet beaten; and a guardian. The page shows both as `fray` and `boss` on the interface. */ fray = false; boss = false;
   get still() { return this.flame.still; }
   /** No flicker, drift or slow fades. */
   set still(v: boolean) { this.flame.still = v; this.root.classList.toggle('still', v); }
@@ -102,7 +110,7 @@ export class Hud {
   }
   /** Show a hint. `{jump}`, `{sprint}` and the other action names become the key or button in use. */
   tell(text: string, secs = HOLD.hint) {
-    this.hint.replaceChildren(...text.split(/(\{\w+\})/).map(s => { const a = s.slice(1, -1) as ControlAction; if (!s.startsWith('{') || !ACTIONS.includes(a)) return document.createTextNode(s); return this.key(a, a); })); this.t.hint = secs;
+    this.hint.replaceChildren(...text.split(/(\{\w+\})/).map(s => { const a = s.slice(1, -1) as ControlAction; if (!s.startsWith('{') || !ACTIONS.includes(a)) return document.createTextNode(s); return this.key(a, a); })); this.t.hint = this.fray ? Math.min(secs, 5) : secs;
   }
   private again(e: HTMLElement, cls: string) { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
   /** One more: the numeral is cut again, a little harder than it was. */
@@ -138,16 +146,17 @@ export class Hud {
 
   update(s: Sim, dt: number) {
     if (s !== this.sim) { this.sim = s; this.way = new Way(s.level); this.coach.begin(); this.lessons.begin(); this.recall = ''; this.wantCard = this.cards; this.t.card = this.t.hint = this.t.saved = this.t.sin = 0; this.t.obj = HOLD.objective; this.objective = ''; this.cold = 0; this.rivals.clear(); this.closePick(); if (this.cards && !this.curtain.classList.contains('on')) { /* a cover already there belongs to whoever put it up: the level behind it is still being readied, and hears nobody */ this.curtain.classList.add('cut', 'on'); this.curtain.replaceChildren(); void this.curtain.offsetWidth; this.curtain.classList.remove('cut', 'on'); } }
-    if (this.halted) return; const P = s.player, t = this.t, scene = !!s.cutscene, dead = P.state === 'dead', ire = s.level.ire, fight = s.inCombat; for (const k of Object.keys(t) as (keyof typeof t)[]) if (k !== 'hint' || t.card <= 0) t[k] -= dt; // a hint waits for the title to clear
+    if (this.halted) return; const P = s.player, t = this.t, scene = !!s.cutscene, dead = P.state === 'dead', ire = s.level.ire, fight = s.inCombat; for (const k of Object.keys(t) as (keyof typeof t)[]) if (k !== 'hint' || t.card <= 0 && !this.saying) t[k] -= dt; // a hint waits for the title to clear, and for a lesson of the fight, which takes its place
+    this.boss = !!s.guardians.active && !dead; this.heat = scene || dead ? 0 : fight || this.boss || P.streak.n > 1 /* the count stands where the map does */ ? CALM : this.heat - dt; const fray = this.heat > 0; if (fray !== this.fray || this.root.classList.contains('boss') !== (fray && this.boss)) { this.fray = fray; this.root.classList.toggle('fray', fray); this.root.classList.toggle('boss', fray && this.boss); }
     if (scene !== this.scene) { this.scene = scene; this.root.classList.toggle('scene', scene); if (scene) { t.skip = 6; t.card = 0; } }
     // Title of the canto: after any opening scene, never over one.
     if (this.wantCard && !scene && s.tick > 3) { this.wantCard = false; this.title(s); t.card = HOLD.card; } if (fight && P.state === 'attack') t.card = Math.min(t.card, 0.3); /* the fight has begun */ this.on(this.card, t.card > 0 && !dead);
     { const S = s.level.yard ? s.step1 : null, n = S && S.times > 1 ? ` ${S.done} of ${S.times}` : ''; if (this.objNote.textContent !== n) { this.objNote.textContent = n; t.obj = HOLD.objective; } }
     if (s.objective !== this.objective) { this.objective = s.objective; this.text(this.objText, s.objective); if (s.objective) this.say.textContent = `Objective: ${s.objective}`; t.obj = HOLD.objective + Math.max(0, t.card); }
-    this.on(this.obj, !!s.objective && (t.obj > 0 && t.card <= 0 || s.sensing || this.always || !!s.level.yard) && !dead); this.on(this.hint, t.hint > 0 && t.card <= 0 && !dead); this.on(this.saved, t.saved > 0);
+    this.on(this.obj, !!s.objective && (t.obj > 0 && t.card <= 0 || s.sensing || this.always || !!s.level.yard) && !dead); this.on(this.hint, t.hint > 0 && t.card <= 0 && !dead && !this.saying); this.on(this.saved, t.saved > 0);
 
     // Where he is, where the way goes, and what he has not found out for himself. Looking for it brings back the last thing he was told.
-    const way = this.way!, run = this.curtain.classList.contains('on') ? 0 : dt; if (!scene && !dead) way.update(s, run); this.chart.update(s, way, this.eye, scene || dead, run); this.looked = s.sensing ? this.looked + dt : 0; if (this.looked > 0.25 && this.recall && t.hint <= 0.3) { this.tell(this.recall, 1.2); }
+    const way = this.way!, run = this.curtain.classList.contains('on') ? 0 : dt; if (!scene && !dead) way.update(s, run); this.chart.update(s, way, this.eye, scene || dead || fray, run); this.looked = s.sensing ? this.looked + dt : 0; if (this.looked > 0.25 && this.recall && t.hint <= 0.3) { this.tell(this.recall, 1.2); }
     if (run && this.cards) { const say = this.coach.update(s, way, t.hint <= 0 && t.card <= 0 && !this.lesson.classList.contains('on') && !this.guide.now && !this.wantCard, run); if (say && ![...say.matchAll(/\{(\w+)\}/g)].some(m => !this.label(m[1] as ControlAction))) this.tell(say, 6.5); /* nothing is bound to it on this device */ }
 
     // What you may do here. A lie seen through is struck out.
@@ -161,10 +170,10 @@ export class Hud {
     // The guard is shown while it is held or mending, and at no other time.
     const G = P.guard / T.block.most, up = P.state === 'guard'; this.on(this.ward, !dead && !scene && (up || G < 0.995 && P.sinceGuard < 2.4)); if (this.ward.classList.contains('on')) { this.ward.style.setProperty('--w', `${((1 - clamp(G, 0, 1)) * 50).toFixed(1)}%`); this.ward.classList.toggle('low', G < 0.4); this.ward.classList.toggle('held', up); }
     this.hand(s, dead || scene); this.on(this.sin, t.sin > 0 && !dead); this.prayers(s); this.streak(s, dead || scene); this.rivals.update(s, dt, dead || scene); this.arms.update(s, dt, dead || scene); this.slots.update(s, dt, dead || scene || t.idle <= 0 && !this.always, a => this.label(a)); this.taught1(s, dead || scene, run);
-    this.cues.update(s, this.eye, this.label, dt, this.seat); { const m = momentOf(s); this.guide.update({ ...m, fight: m.fight || t.card > 0, busy: m.busy || t.hint > 0 }, dt); } this.gloss.update(this.guide, scene || dead || !this.cards);
+    this.cues.update(s, this.eye, this.label, dt, this.seat); { const m = momentOf(s); this.guide.update({ ...m, fight: m.fight || t.card > 0, busy: m.busy || t.hint > 0 }, dt); } this.gloss.update(this.guide, scene || dead || fray || !this.cards);
 
     if (dead && this.cards && !this.death.classList.contains('on')) { const [a, b] = DEATH[s.cause] ?? DEATH['']; this.death.replaceChildren(h('p', { class: 'big' }, a), art('rule', rule()), h('p', {}, b), h('p', { class: 'rise' }, this.key('jump', 'Jump'), h('span', {}, 'Rise'))); } this.on(this.death, dead && this.cards);
-    const sk = scene && !this.choosing && t.skip > 0 ? this.label('skip') : ''; if (this.memo.get(this.skip) !== sk) { this.memo.set(this.skip, sk); if (sk) this.skip.replaceChildren(h('kbd', {}, sk), h('span', {}, 'Skip')); } this.on(this.skip, !!sk && sk !== 'Skip scene');
+    const sk = scene && !this.choosing ? this.label('skip') : ''; if (this.memo.get(this.skip) !== sk) { this.memo.set(this.skip, sk); if (sk) this.skip.replaceChildren(h('kbd', {}, sk), h('span', {}, 'Next line'), h('i', {}, 'Hold to skip scene')); } this.on(this.skip, !!sk && sk !== ACTION_NAMES.skip); this.skip.classList.toggle('low', t.skip <= 0 && this.held0 <= 0);
   }
   /** What is held, and how long it will stand it: the ring runs round to the moment it turns on him. */
   private hand(s: Sim, off: boolean) {
@@ -188,11 +197,13 @@ export class Hud {
   }
 
   subtitle(l: Line | null) {
-    this.sub.replaceChildren(); this.sub.classList.remove('verdict'); if (!l) return; if (l.who) el('who', this.sub).textContent = l.who; const p = plain(l); el('txt', this.sub).append(h('span', {}, p ?? asVerse(l))); if (l.ref) el('ref', this.sub).textContent = cite(l.ref); if (this.t.skip < 0) this.t.skip = 0;
+    this.sub.replaceChildren(); this.sub.classList.remove('verdict'); this.root.classList.toggle('spoken', !!l); if (!l) return; if (l.who) el('who', this.sub).textContent = l.who; const p = plain(l); el('txt', this.sub).append(h('span', {}, p ?? asVerse(l))); if (l.ref) el('ref', this.sub).textContent = cite(l.ref);
   }
   /** The name of a foe met for the first time, written large while the world holds still. */
   meet(m: { name: string; under: string } | null) { if (!m) { this.met?.classList.remove('on'); return; } this.met ??= el('meet', this.root); const [a, ...rest] = m.name; this.met.replaceChildren(h('b', {}, h('i', {}, a), rest.join('')), h('span', {}, m.under)); void this.met.offsetWidth; this.met.classList.add('on'); }
   private met: HTMLElement | null = null;
+  /** How long the skip button has been held, 0 to 1, where 1 ends the scene. */
+  passing(k: number) { if (k === this.held0) return; this.held0 = k; this.skip.style.setProperty('--k', k.toFixed(2)); } private held0 = 0;
   /** What Dante says over a foe: the English, small, and where it is written. */
   verdict(v: { en: string; ref?: [number, number, number]; verse?: string; prayer?: string } | null) { this.sub.replaceChildren(); this.sub.classList.toggle('verdict', !!v); if (!v) return; el('txt', this.sub).append(h('span', {}, asVerse({ who: '', text: v.en, ref: v.ref }))); el('ref', this.sub).textContent = v.ref ? cite(v.ref) : v.verse ?? v.prayer ?? ''; }
   private closePick() { this.leave?.(); this.leave = null; this.pick.replaceChildren(); this.pick.classList.remove('on'); this.choosing = false; }
