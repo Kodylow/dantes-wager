@@ -32,6 +32,7 @@ for v in C['voice']:
     lay(talk, x, v['at']); hold[round(a * SR) - SR // 5:round(b * SR) + SR // 8] = 1; caps.append((a - .1, max(b + .5, a + 1.6), v['en'])); print(f'{v["ref"]:7} {a:6.2f} to {b:6.2f}')
 k = round(.12 * SR); c = np.cumsum(np.pad(hold, (k, k))); hold = (c[2 * k:] - c[:-2 * k])[:total] / (2 * k); duck = lambda d: 10 ** (hold * d / 20)
 y = bed * duck(L.get('duck', -7))[:, None] + low * duck(L.get('duck_effects', -10))[:, None] + talk * db(L.get('voice', 0)); y[-SR:] *= np.linspace(1, 0, SR)[:, None]
+v = np.abs(y).max(1) * db(L.get('master', 4)); print(f'over the limit {100 * (v > .84).mean():.2f}% of the time, by {20 * np.log10(v.max() / .84):.1f} dB at most')
 raw = out + '.f32'; y.astype('<f4').tofile(raw)
 sp.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', raw, '-af', f'highpass=f=28,volume={L.get("master", 4)}dB,alimiter=limit=0.84:attack=4:release=90:level=false', out], check=True); os.remove(raw)
 t = lambda s: f'{int(s // 60):02d}:{s % 60:06.3f}'; open(out.rsplit('.', 1)[0] + '.vtt', 'w').write('WEBVTT\n' + ''.join(f'\n{t(a)} --> {t(b)}\n{w}\n' for a, b, w in caps))
