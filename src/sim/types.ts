@@ -109,7 +109,7 @@ export interface Gravity { id: string; zone: Zone; g: number; off?: boolean }
 export interface Wind { /** With a name it can be switched, and may begin `off`. */ id?: string; off?: boolean; zone: Zone; dir: V3; strength: number; period: number; on: number; phase: number }
 /** Leap of faith: jump while inside `zone` to dive to `to`. */
 /** A ring he can throw the chain to. `p`: the ring itself. */ export interface Ring { id: string; p: V3 }
-export interface Leap { zone: Zone; to: V3; /** Where something hangs over the landing: he goes out by here, falls clear of it, and is carried back in under it. Only x and z count. */ by?: V3; /** What he comes down in. Leaves, unless it says otherwise. */ into?: 'leaves' | 'snow' | 'water' | 'straw' | 'dust' }
+export interface Leap { zone: Zone; to: V3; /** Where something hangs over the landing: he goes out by here, falls clear of it, and is carried back in under it. Only x and z count. */ by?: V3; /** What he comes down in. Leaves, unless it says otherwise. */ into?: 'leaves' | 'snow' | 'water' | 'straw' | 'dust' | 'ash' }
 /** Repeating ground strikes aimed at the player while enabled. */
 export interface Strikes {
   /** What comes down: fire out of the sky unless it says `weight`, a body or a stone, which raises dust and no light; `shaft`, arrows. */
@@ -200,7 +200,7 @@ export type MoveKind = /** After his spear, or along his chain. */ 'pursue' | /*
 export type EnemyState = 'dormant' | 'idle' | 'chase' | 'circle' | 'windup' | 'strike' | 'recover' | 'stagger' | 'launch' | 'down' | 'broken' | 'kneel' | 'held' | 'fall' | 'vault' | 'dead';
 export type IreBand = 'sullen' | 'calm' | 'righteous' | 'wrath';
 
-export type SimpleEvent = 'aim' | 'step' | 'jump' | 'leap' | 'dive' | 'splash' | 'emerge' | /** The chain has a ring, and has let it go. */ 'ring' | 'unhook' | 'grab' | 'vault' | 'mantle' | 'swing' | 'parry' | 'dodge' | 'hurt' | 'death' | 'respawn' | 'checkpoint' | 'takedown' | 'wrath' | 'gust' | /** He goes up after a foe he has thrown. */ 'soar' | /** The air of this place bears no second leap. */ 'heavy' | 'alert' | 'windup' | 'shoot' | 'burn' | 'knock' | 'evade' | 'fly' /* a dash in the air; the one blow in a fight that does not kill him */ | 'dash' | 'last' | 'pursue';
+export type SimpleEvent = 'aim' | 'step' | 'jump' | 'leap' | 'dive' | 'splash' | 'emerge' | /** The cloak opens under him, and shuts. */ 'spread' | 'furl' | /** He comes down like a stone. */ 'hail' | /** The chain has a ring, and has let it go. */ 'ring' | 'unhook' | 'grab' | 'vault' | 'mantle' | 'swing' | 'parry' | 'dodge' | 'hurt' | 'death' | 'respawn' | 'checkpoint' | 'takedown' | 'wrath' | 'gust' | /** He goes up after a foe he has thrown. */ 'soar' | /** The air of this place bears no second leap. */ 'heavy' | 'alert' | 'windup' | 'shoot' | 'burn' | 'knock' | 'evade' | 'fly' /* a dash in the air; the one blow in a fight that does not kill him */ | 'dash' | 'last' | 'pursue';
 /** Where a wound came from: a move of the hero's, or: brute: a brute's blow landing on its own side. slam: driven into stone or a friend. ledge: a fall. */
 export type Blow = HeroMoveId | 'arrow' | 'takedown' | 'brute' | 'finish' | 'slam' | 'ledge' | 'cast' | 'burn';
 export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent
@@ -229,6 +229,7 @@ export type SimEvent = CastEvent | StatusEvent | { p: V3 } & (RivalEvent
   | { t: 'cease'; by: string; move: string } | { t: 'finish'; target: string; id: FinishId; /** Times faster than for an elite, and a second foe caught by the same blade. */ rate?: number; also?: string } | { t: 'land'; speed: number }
   /** `blocked`: turned by a guard, so it wants steel and sparks. `move` and `dmg`: what did it, and the health it took. */
   | { t: 'hit'; target: string; heavy: boolean; blocked?: boolean; move?: Blow; n?: number; stop?: number; dmg?: number; react?: React; side?: Side; way?: Way } | { t: 'kill'; target: string; move?: Blow; dmg?: number; react?: React; /** What came off, which way the blade went, and how many he has now killed in one breath. */ lost?: Lost[]; way?: Way; streak?: number }
+  /** He is down out of the Hail, and all within `r` are thrown. */ | { t: 'hailed'; r: number }
   /** One of the many goes under water. */ | { t: 'plunge'; by: string }
   /** One of them comes apart altogether. `n`: how many bursts lie between this one and the blow that began it. */ | { t: 'burst'; target: string; n: number }
   /** Thrown on to a stake, and he stays there. `i`: which of the horde's things. */ | { t: 'spit'; target: string; i: number } | /** He went into a brazier, and its fire flies on along `f`. */ { t: 'spill'; target: string; f: { x: number; z: number } }

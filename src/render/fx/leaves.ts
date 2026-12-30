@@ -10,6 +10,7 @@ const KINDS: Record<Exclude<Into, 'water'>, { tints: number[]; long: [number, nu
   leaves: { tints: [0xb07a34, 0x8a4c1c, 0xc09048, 0x9c6a2a, 0x5a3218, 0xa86a28], long: [0.07, 0.15], wide: 0.62, sink: 1.5, sway: 1.5 },
   straw: { tints: [0xb8964e, 0xcfb066, 0x8f7238], long: [0.14, 0.3], wide: 0.06, sink: 2.6, sway: 0.5 },
   snow: { tints: [0xdfe8f2, 0xc6d4e4], long: [0.025, 0.07], wide: 0.9, sink: 2.2, sway: 0.4 },
+  ash: { tints: [0x8c8885, 0xa8a4a0, 0x5e5a58, 0x3c3836], long: [0.02, 0.075], wide: 0.85, sink: 0.9, sway: 1.1 },
   dust: { tints: [0x5c5248, 0x453d36, 0x73675a], long: [0.02, 0.07], wide: 0.8, sink: 5, sway: 0.1 },
 };
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; q: Quaternion; ax: Vector3; w: number; p: number; f: number; sink: number; sway: number; l: number; s: number; age: number; life: number; floor: number; down: number }

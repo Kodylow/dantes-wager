@@ -124,6 +124,10 @@ export class Audio {
       case 'grab': me('grab', { db: P.state === 'climb' && P.t > 0.1 ? -4 : 2 }); break;
       case 'land': this.land(e.speed, s, mix); break;
       case 'ring': me('guard', { bus: 'sfx', db: 2, rate: 0.7, wet: 0.9 }); mix.play('cloak', { bus: 'foley' }); break;
+      case 'hail': mix.play('cloak', { bus: 'foley', db: 5, rate: 1.4 }); me('gust', { db: 0, rate: 1.5 }); break;
+      case 'hailed': me('knock', { db: 2, rate: 0.6 }); mix.play('land_crush', { bus: 'sfx', db: 2, rate: 0.8 }); break;
+      case 'spread': mix.play('cloak', { bus: 'foley', db: 5, rate: 0.7 }); me('gust', { db: -4, rate: 1.1 }); break;
+      case 'furl': mix.play('cloak', { bus: 'foley', db: 2, rate: 1.1 }); break;
       case 'unhook': me('leap', { db: 0, rate: 1.15 }); break;
       case 'emerge': me('splash_soft', { bus: 'foley', db: -9, rate: 1.35, wet: 0.6 }); break;
       case 'splash': me(SPLASH[this.id] ?? 'splash_soft', { bus: 'sfx', wet: 1.4 }); break;

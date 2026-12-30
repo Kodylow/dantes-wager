@@ -4,7 +4,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'; import { spawn, spawnSync } from 'node:child_process'; import { openGame } from './lab/page.mjs';
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }, dry = a.includes('--dry'), fps = +opt('fps', 30), out = opt('out', 'shots/ways'), want = a[0] && !a[0].startsWith('--') ? a[0].split(',') : ['storm'];
 const { page, errors, load, close } = await openGame({ port: +opt('port', 5495), width: +opt('w', 960), webgpu: !!process.env.INFERNO_CARD }); mkdirSync(out, { recursive: true });
-const LEVEL = { storm: 'lust', walls: 'lust', leap: 'wood', dash: 'wood', verge: 'wood', chain: 'styx', rout: 'styx' };
+const LEVEL = { storm: 'lust', walls: 'lust', leap: 'wood', dash: 'wood', verge: 'wood', chain: 'styx', rout: 'styx', hail: 'styx', wheel: 'malebolge' };
 for (const id of want) {
   if (!await load(LEVEL[id])) break;
   if (opt('tune')) await page.evaluate(t => { window.__tune = t; }, JSON.parse(opt('tune')));
@@ -54,20 +54,31 @@ for (const id of want) {
         if (P.state === 'dive') at = t; if (P.nest > (T.lie ?? 1)) return go; if (t > 3.6 && at < 0) return { ...NO, jump: Math.round(t * 60) % 6 < 2 }; return at > 0 && P.state !== 'dive' && t - at < 1.6 ? { ...go, mx: d.x * 0.5, mz: d.z * 0.5 } : { ...NO };
       };
     }
-    if (id === 'chain' || id === 'rout') { // Round the four rings over the court, and down from the last into the middle of it. `rout`: with the thousand in it.
-      const R = s.level.rings, C = R.reduce((q, r) => ({ x: q.x + r.p.x / 4, z: q.z + r.p.z / 4 }), { x: 0, z: 0 }), rout = id === 'rout'; s.ways.add('chain'); for (const t of s.level.triggers) s.fired.add(t.id); if (rout) { s.seenScenes.add('styx.refused'); s.fired.delete('furies'); } for (const e of s.enemies) if (!rout || !e.common) { e.state = 'dead'; e.hp = 0; e.p.y -= 90; }
-      put({ x: C.x - 7, y: 3, z: C.z + 15 }, 0); g.rail.snap(P.p, P.yaw); let n = 0, on = false, off = 0, d = { x: 0, z: -1 }, bot = null; const order = rout ? [3, 0, 1, 2, 3, 0, 1] : [3, 0, 1, 2], T0 = window.__tune?.t0 ?? 1.2;
+    if (id === 'chain' || id === 'rout' || id === 'hail') { // Round the four rings over the court, and down from the last into the middle of it. `rout`: with the thousand in it. `hail`: into them like a stone, and up again.
+      const R = s.level.rings, C = R.reduce((q, r) => ({ x: q.x + r.p.x / 4, z: q.z + r.p.z / 4 }), { x: 0, z: 0 }), hail = id === 'hail', rout = id === 'rout' || hail; s.ways.add('chain'); if (hail) s.ways.add('hail'); let hit = -1; for (const t of s.level.triggers) s.fired.add(t.id); if (rout) { s.seenScenes.add('styx.refused'); s.fired.delete('furies'); } for (const e of s.enemies) if (!rout || !e.common) { e.state = 'dead'; e.hp = 0; e.p.y -= 90; }
+      put({ x: C.x - 7, y: 3, z: C.z + 15 }, 0); g.rail.snap(P.p, P.yaw); let n = 0, on = false, off = 0, d = { x: 0, z: -1 }, bot = null; const order = hail ? [3, 0] : rout ? [3, 0, 1, 2, 3, 0, 1] : [3, 0, 1, 2], T0 = window.__tune?.t0 ?? 1.2;
       window.__hands = () => {
         const t = s.time - window.__t0, W = P.air.swing, to = n < order.length ? R[order[n]] : null, a = to ? to.p : C, x = a.x - P.p.x, z = a.z - P.p.z, l = Math.hypot(x, z) || 1, go = { ...NO, mx: x / l, mz: z / l };
-        if (t < (rout ? T0 : 0.4)) return { ...NO }; if (n >= order.length && P.state !== 'air') { if (!rout) return { ...NO }; bot ??= new Bot(s, EXPERT, 3); return bot.think(); }
+        if (t < (rout ? T0 : 0.4)) return { ...NO }; if (hail && n >= order.length && !W && P.state !== 'air' && hit < 0) hit = t; if (hail && hit >= 0 && t - hit < 0.12) return { ...NO, mx: 0.8, mz: -0.6 }; if (hail && hit >= 0 && t - hit < 0.2) return { ...NO, mx: 0.8, mz: -0.6, jump: true }; if (n >= order.length && P.state !== 'air') { if (!rout) return { ...NO }; bot ??= new Bot(s, EXPERT, 3); return bot.think(); }
         if (W) { // He holds the way he came in on, and leans round to the next as he rises.
           if (!on) { on = true; n++; const h = Math.hypot(P.vel.x, P.vel.z) || 1; d = { x: P.vel.x / h, z: P.vel.z / h }; } const on1 = P.vel.x * d.x + P.vel.z * d.z > 2; if (W.t > 0.35 && P.vel.y > 5 && on1) off = 5; return { ...NO, mx: d.x, mz: d.z, hand: off-- <= 0 };
         }
-        on = false; if (P.state === 'ground') return { ...go, sprint: true, jump: l < 9 }; if (n >= order.length) return { ...go, attack: P.vel.y < 0 && Math.round(t * 60) % 6 < 2 }; return { ...go, sprint: true, jump: P.t < 0.25, hand: P.t > 0.3 && s.swing.at === to };
+        on = false; if (P.state === 'ground') return { ...go, sprint: true, jump: l < 9 }; if (n >= order.length) return hail && hit < 0 ? { ...go, attack: P.vel.y < 0 && Math.round(t * 60) % 6 < 2 } : { ...go, attack: P.vel.y < 0 && Math.round(t * 60) % 6 < 2 }; return { ...go, sprint: true, jump: P.t < 0.25, hand: P.t > 0.3 && s.swing.at === to };
+      };
+    }
+    if (id === 'wheel') { // Off the bridge's height, over the burning oil and up on its heat, once round, and down on the men at the font.
+      const T = window.__tune ?? {}; s.ways.add('wheel'); for (const t of s.level.triggers) s.fired.add(t.id); for (const n of ['simony', 'simony2']) s.act({ do: 'spawn', group: n }); put({ x: 6, y: 19.4, z: -63.4 }, 0); g.rail.snap(P.p, P.yaw); let leg = 0, round = 0, last = 0, bot = null;
+      window.__hands = () => {
+        const t = s.time - window.__t0, O = P.air.wheel, to = leg < 2 ? { x: 46, z: -108 } : s.enemies.find(q => q.id === 'simony1')?.p ?? { x: 6, z: -115 }, x = to.x - P.p.x, z = to.z - P.p.z, l = Math.hypot(x, z) || 1, go = { ...NO, mx: x / l, mz: z / l, jump: true };
+        if (t < 0.5) return { ...NO }; if (bot || leg === 2 && P.state !== 'air') { bot ??= new Bot(s, EXPERT, 3); return bot.think(); }
+        if (P.state === 'ground') return { ...NO, mz: -1, sprint: true }; if (!O && leg === 0) return { ...NO, mz: -1, sprint: true, jump: P.vel.y < -3 };
+        if (leg === 0 && l < (T.in ?? 5)) { leg = 1; round = 0; last = P.yaw; }
+        if (leg === 1) { const d = Math.atan2(Math.sin(P.yaw - last), Math.cos(P.yaw - last)); round += Math.abs(d); last = P.yaw; const y = P.yaw + (T.bank ?? 0.75), f = { x: -Math.sin(P.yaw), z: -Math.cos(P.yaw) }, e = s.enemies.find(q => q.id === 'simony1')?.p ?? to, ex = e.x - P.p.x, ez = e.z - P.p.z, el = Math.hypot(ex, ez); if (round > (T.round ?? 6) && (f.x * ex + f.z * ez) / el > 0.9) leg = 2; return { ...NO, mx: -Math.sin(y), mz: -Math.cos(y), jump: true }; }
+        if (leg === 2) return { ...go, sprint: l > (T.steep ?? 12), attack: l < (T.strike ?? 9) && Math.round(t * 60) % 6 < 2 }; return go;
       };
     }
     window.__t0 = s.time; const read = g.ctl.read.bind(g.ctl); g.ctl.read = () => window.__hands(); void read; void wind;
-    window.__tell = () => `${(s.time - window.__t0).toFixed(2)} ${P.state}${P.air.fling > 0 ? '+fling' : ''}${P.air.stoop ? '+stoop' : ''} ${P.stream ?? ''} at ${P.p.x.toFixed(1)},${P.p.y.toFixed(1)},${P.p.z.toFixed(1)} v ${Math.hypot(P.vel.x, P.vel.y, P.vel.z).toFixed(1)} cam ${g.rail.cam.position.distanceTo({ x: P.p.x, y: P.p.y + 1, z: P.p.z }).toFixed(1)} fov ${g.rail.cam.fov.toFixed(0)} hp ${P.hp.toFixed(0)} foes ${s.enemies.filter(e => e.state === "launch").length} up, ${s.enemies.filter(e => e.state !== "dead" && e.state !== "dormant" && Math.hypot(e.p.x - P.p.x, e.p.z - P.p.z) < 20).map(e => e.id + ':' + e.state + ':' + e.hp.toFixed(0)).join(' ')}`;
+    window.__tell = () => `${(s.time - window.__t0).toFixed(2)} ${P.state}${s.hail.from ? `+hail${s.hail.from.toFixed(1)}` : ''}${P.air.fling > 0 ? '+fling' : ''}${P.air.stoop ? '+stoop' : ''} ${P.stream ?? ''} at ${P.p.x.toFixed(1)},${P.p.y.toFixed(1)},${P.p.z.toFixed(1)} v ${Math.hypot(P.vel.x, P.vel.y, P.vel.z).toFixed(1)} cam ${g.rail.cam.position.distanceTo({ x: P.p.x, y: P.p.y + 1, z: P.p.z }).toFixed(1)} fov ${g.rail.cam.fov.toFixed(0)} hp ${P.hp.toFixed(0)} foes ${s.enemies.filter(e => e.state === "launch").length} up, ${s.enemies.filter(e => e.state !== "dead" && e.state !== "dormant" && Math.hypot(e.p.x - P.p.x, e.p.z - P.p.z) < 20).map(e => e.id + ':' + e.state + ':' + e.hp.toFixed(0)).join(' ')}`;
     if (!window.__calm) { window.__calm = true; g.r.setAnimationLoop?.(null); }
   }, id);
   const f = `${out}/${id}.mp4`, n = Math.round(+opt('secs', 13) * fps), ticks = []; const ff = dry ? null : spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(fps), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-movflags', '+faststart', f], { stdio: ['pipe', 'inherit', 'inherit'] });

@@ -126,7 +126,7 @@ class Leaper extends Wanderer {
   protected override leaps = true; private n = 0;
   protected override vault(x: number, z: number): Input {
     const P = this.sim.player, k = this.n++; if (P.state === 'climb') return { ...NO_INPUT, mx: x, mz: z, jump: k % 50 < 2 };
-    return { ...NO_INPUT, mx: x, mz: z, sprint: true, jump: P.state === 'ground' ? k % 24 < 3 : P.air.wall ? P.t > 0.5 && k % 6 < 2 : P.vel.y < 1.5 && P.air.leap && k % 6 < 2 };
+    return { ...NO_INPUT, mx: x, mz: z, sprint: true, jump: P.state === 'ground' ? k % 24 < 3 : P.air.wall ? P.t > 0.5 && k % 6 < 2 : !!P.air.wheel || P.vel.y < -3 && this.sim.has('wheel') || P.vel.y < 1.5 && P.air.leap && k % 6 < 2 };
   }
 }
 const BUTTONS = (Object.keys(NO_INPUT) as (keyof Input)[]).filter(k => typeof NO_INPUT[k] === 'boolean' && k !== 'sprint');

@@ -48,7 +48,11 @@ export const LEARNT: Record<string, { way: WayId; after: string; delay?: number 
   /** The crown of the tower is won, and the storm lies open that drives them hither, thither, downward, upward (5.43). */
   lust: { way: 'storm', after: 'brute-out', delay: 2 },
   /** What Cerberus still bears the mark of (9.99) goes round his arm, and four rings hang over the thousand. */
+  /** The feast in the yard is over, under the hail that never stops (6.10); next he hangs from hooks over a man who does not look up. */
+  gluttony: { way: 'hail', after: 'feast-done', delay: 3 },
   styx: { way: 'chain', after: 'siege1', delay: 3 },
+  // Geryon has set him down, and he has felt how it is done (17.115-117).
+  violence: { way: 'wheel', after: 'down', delay: 2.5 },
 };
 /** Everything won before he comes to this level. At the bottom, in Dis, he has nothing but what he came with. */
 export function carried(id: string): Gifts | undefined {

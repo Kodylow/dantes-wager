@@ -75,6 +75,7 @@ export class Fight {
     const S = this.sim, P = S.player, p = e.p;
     switch (e.t) {
       case 'kneel': { const o = this.foe(e.target), s = o ? this.size(o) : 1; this.spray.skirt(this.low(p), UP, 10, 1.8, 0.5, 0.9, 0.34, p.y, 0.3); this.spray.ink({ x: p.x, y: p.y + 0.9 * s, z: p.z }, { x: 0, y: -1, z: 0 }, 6, 1.4, 0.8, 0.6, p.y, 0.7, 0.25 * s, 0.22); break; }
+      case 'hailed': { const g = this.low(p); this.wave(g, e.r * 1.5); this.crack(g, e.r * 0.8, 13); this.shock.hit({ x: p.x, y: p.y + 0.8, z: p.z }, 0.35 + e.r * 0.07, 0.26); this.spray.skirt(g, UP, 34, 5 + e.r * 1.2, 0.8, 1.3, 0.55, p.y, 0.5); this.spray.chips(g, UP, 30, 6 + e.r * 0.6, 1, p.y, 0.12); break; }
       case 'wrath': this.wave(this.low(p), 6.5); this.shock.hit({ x: p.x, y: p.y + 1.1, z: p.z }, 0.7, 0.26); this.flash({ x: p.x, y: p.y + 1.3, z: p.z }, HOT, 45, 0.3); break;
       case 'spare': { const o = this.foe(e.target); this.gone.push({ p: { ...p }, t: 0, s: o ? this.size(o) : 1, owed: 0 }); if (this.gone.length > 3) this.gone.shift(); break; }
       case 'cast': { const el = e.element === 'arrow' || e.element === 'foe' ? 'wind' : e.element, at = this.hold.cast(S, el, e.size, e.how, this.armed ? this.mine : null, P.p.y), c = HUE[el], m = Math.max(...c); if (el === 'fire' || el === 'light' || el === 'ice') this.flash(at, [c[0] / m, c[1] / m, c[2] / m], (e.how === 'burst' ? 40 : 20) + 6 * e.size, 0.16); break; }

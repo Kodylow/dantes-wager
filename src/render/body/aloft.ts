@@ -8,7 +8,7 @@ import { P, type Pose, type Skel } from './skel.ts';
 export interface Air {
   /** Metres a second in the frame he faces: right, up, back. */ x: number; y: number; z: number;
   /** -1 to 1: how hard he leans to his left or right. */ lean: number;
-  /** Folded up to go faster. */ tuck: boolean; /** Thrown out: seconds left, 0 for not. */ fling: number; /** Falling on a man, blade first. */ stoop: boolean; /** Metres to the floor, if one is near. */ floor: number;
+  /** Folded up to go faster. */ tuck: boolean; /** Borne up by his own cloak. */ wings?: boolean; /** Thrown out: seconds left, 0 for not. */ fling: number; /** Falling on a man, blade first. */ stoop: boolean; /** Metres to the floor, if one is near. */ floor: number;
   /** Which way is down for him. Unset: down. Turned round, he turns about his hips to follow it (Dis). */ down?: Vector3;
 }
 const TAU = Math.PI * 2, X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1), a = new Vector3(), b = new Quaternion(), c = new Quaternion();
@@ -19,6 +19,8 @@ const ARCH: Shape = { at: [-0.62, 1.6, 0.16, 0.6, 1.56, 0.2, -0.2, 0.2, 0.36, 0.
 const ARROW: Shape = { at: [-0.3, 0.86, 0.2, 0.3, 0.84, 0.22, -0.07, 0.09, 0.06, 0.08, 0.13, 0.12], chest: 0.05, head: 0.42, toe: 1.35, curl: 0.55 };
 const THROWN: Shape = { at: [-0.66, 1.72, -0.06, 0.6, 1.5, 0.3, -0.14, 0.52, -0.3, 0.18, 0.2, 0.46], chest: 0.2, head: 0.24, toe: 0.9, curl: 0.12 };
 const LANDS: Shape = { at: [-0.56, 1.46, -0.2, 0.52, 1.3, 0.16, -0.13, 0.3, -0.24, 0.15, 0.2, 0.06], chest: -0.16, head: -0.05, toe: 0.2, curl: 0.2 };
+/** The cloak spread between his fists, out and a little up, and his legs close behind him. */
+const WINGS: Shape = { at: [-0.86, 1.52, 0.1, 0.86, 1.52, 0.1, -0.09, 0.1, 0.3, 0.09, 0.08, 0.34], chest: 0.3, head: 0.55, toe: 1.3, curl: 0.95 };
 /** On the chain, his right fist over his head: legs reaching ahead of him on the way up, and trailing on the way down. */
 const REACHES: Shape = { at: [-0.5, 1.12, -0.34, 0.1, 2.02, -0.06, -0.1, 0.34, -0.62, 0.12, 0.2, -0.46], chest: 0.14, head: -0.2, toe: 0.9, curl: 0.45 };
 const TRAILS: Shape = { at: [-0.6, 1.24, 0.24, 0.1, 2.02, -0.06, -0.12, 0.2, 0.44, 0.1, 0.34, 0.2], chest: 0.3, head: 0.3, toe: 1.2, curl: 0.45 };
@@ -79,7 +81,7 @@ export class Aloft {
     this.pitch.to(want, A.stoop ? 13 : 7, 0.8, dt); this.bank.to(clamp(A.lean, -1, 1) * -0.95 - clamp(ax * 0.012, -0.35, 0.35), 7.5, 0.62, dt); this.twist.to(clamp(-A.lean, -1, 1) * 0.28, 9, 0.6, dt);
     this.q.setFromAxisAngle(Z, this.bank.x).multiply(b.setFromAxisAngle(X, this.pitch.x)).multiply(c.setFromAxisAngle(Y, -this.turned)); if (A.down) { a.copy(A.down).negate().normalize(); this.q.premultiply(b.setFromUnitVectors(Y, a)); }
     // The limbs.
-    const [fl, tk, th, st] = this.shape, land = ease(falls * 1.3 - 0.3), T = (f: (s: Shape) => number) => fl * f(ARCH) + tk * f(ARROW) + th * mix(f(THROWN), f(LANDS), land) + st * f(LANDS), wild = clamp(sp / 16) * (1 - 0.72 * tk), pull = a.set(ax, ay, az).clampLength(0, 45).applyQuaternion(b.copy(this.q).invert());
+    const [fl, tk, th, st] = this.shape, land = ease(falls * 1.3 - 0.3), T = (f: (s: Shape) => number) => fl * f(A.wings ? WINGS : ARCH) + tk * f(ARROW) + th * mix(f(THROWN), f(LANDS), land) + st * f(LANDS), wild = clamp(sp / 16) * (1 - 0.72 * tk), pull = a.set(ax, ay, az).clampLength(0, 45).applyQuaternion(b.copy(this.q).invert());
     write(o, REST); o[P.pel + 1] = 0.95; o[P.ch] = T(s => s.chest); o[P.ch + 1] = this.twist.x; o[P.hd] = T(s => s.head); o[P.hd + 1] = -A.lean * 0.45 * (1 - tk); o[P.curl[0]] = o[P.curl[1]] = T(s => s.curl);
     for (let i = 0; i < 12; i++) {
       const n = Math.floor(i / 3), s = this.limb[i], hand = n < 2, j = i % 3, f = 5.1 + n * 1.3 + j * 0.7, gust = (Math.sin(this.t * f * 2.1 + i * 2.4) * 0.6 + Math.sin(this.t * f * 3.7 + i) * 0.4) * wild * (hand ? 0.034 : 0.045), lag = -(j === 0 ? pull.x : j === 1 ? pull.y : pull.z) * (hand ? 0.0042 : 0.0055);
