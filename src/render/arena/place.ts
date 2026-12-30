@@ -1,5 +1,6 @@
 import type { FireMark } from '../elements/index.ts';
 import { BufferAttribute, Object3D, MirroredRepeatWrapping, NodeMaterial, QuadMesh, RenderTarget, Color, CubeCamera, DirectionalLight, DoubleSide, Group, FloatType, HalfFloatType, Mesh, MeshStandardNodeMaterial, MeshBasicNodeMaterial, PointLight, RepeatWrapping, SRGBColorSpace, TextureLoader, CubeRenderTarget, type Light, type Material, type Scene, type Texture, type WebGPURenderer } from 'three/webgpu';
+import { stepCubeFace } from '../stage/cube.ts';
 import { spare } from '../spare.ts';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -56,7 +57,7 @@ export function fetchPlace(progress: (share: number) => void = () => {}): Promis
 }
 export class Place {
   readonly root = new Group(); /** Settles when the court stands. */ readonly ready: Promise<void>;
-  private flicker = FIRES.map(() => uniform(1)); private lamps: PointLight[] = []; private env: CubeRenderTarget; private cube: CubeCamera; loading = true; /** The scans are up. If they could not be had, the boxes have to be drawn. */ stands = false; private seen = false; private turn = 0; private bin: { dispose(): void }[] = []; private dead = false; private scene: Scene;
+  private flicker = FIRES.map(() => uniform(1)); private lamps: PointLight[] = []; private env: CubeRenderTarget; private cube: CubeCamera; loading = true; /** The scans are up. If they could not be had, the boxes have to be drawn. */ stands = false; private cubeFace = 0; private turn = 0; private bin: { dispose(): void }[] = []; private dead = false; private scene: Scene;
   /** `spare`: further lamps that must light this stone, such as those of `stage.fires`. */
   constructor(scene: Scene, sun: DirectionalLight, spare: Light[] = []) {
     this.scene = scene; scene.add(this.root); this.env = new CubeRenderTarget(128, { type: HalfFloatType, generateMipmaps: true }); this.cube = new CubeCamera(0.3, 200, this.env); this.cube.position.set(0, 2.6, 1);
@@ -137,7 +138,10 @@ export class Place {
     FIRES.forEach(([, , , , e], i) => { const f = 1 + 0.13 * Math.sin(t * 9.1 + i * 2.1) + 0.1 * Math.sin(t * 14.7 + i * 4.3) + 0.09 * Math.sin(t * 23.3 + i); this.flicker[i].value = f; this.lamps[i].intensity = 72 * e * f * this.burn[i].power; });
     // The two great fires redraw their shadows by turns: six faces a frame in place of twelve.
     this.turn ^= 1; this.lamps[this.turn].shadow.needsUpdate = true;
-    if (!this.seen && r && this.stands) { this.seen = true; this.gather(r); this.cube.update(r as never, this.scene); this.scene.environment = this.env.texture; }
+    if (this.cubeFace < 6 && r && this.stands) {
+      if (this.cubeFace === 0) this.gather(r);
+      if (stepCubeFace(this.cube, r, this.scene, this.cubeFace++)) this.scene.environment = this.env.texture;
+    }
   }
   /** The slow noises of the court, worked out once: heaps of ash, standing water, and the soot on all of it. Reckoned for every pixel they took a third of the frame. */
   private clouds = new RenderTarget(1024, 1024, { type: HalfFloatType, depthBuffer: false, wrapS: MirroredRepeatWrapping, wrapT: MirroredRepeatWrapping });

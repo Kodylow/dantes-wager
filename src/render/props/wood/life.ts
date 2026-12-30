@@ -18,6 +18,7 @@ import { bounce } from './bounce.ts';
 import type { Land } from './land.ts';
 import { aimGobo } from '../../stage/gobo.ts';
 import { shineFrom } from '../../stage/key.ts';
+import { stepCubeFace } from '../../stage/cube.ts';
 import type { OnScreen } from '../types.ts';
 
 const ease = (u: number) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); }, damp = (a: number, b: number, k: number, dt: number) => a + (b - a) * (1 - Math.exp(-dt * k));
@@ -52,7 +53,7 @@ interface Topple { o: Object3D; pivot: Group; near: number; x: number; z: number
 /** Seconds she is to be seen in the first clearing. */ const WATCH = 10.5;
 /** Everything that moves, and the light. Reads the sim, never writes to it. */
 export class Life {
-  private renderer: WebGPURenderer | null = null; private cube = new CubeCamera(0.3, 400, mirror); private shown = false; private fwd = new Vector3(0, 0, -1); private look = new Vector3(); private from = new Vector3(...HIGH);
+  private renderer: WebGPURenderer | null = null; private cube = new CubeCamera(0.3, 400, mirror); private cubeFace = 0; private fwd = new Vector3(0, 0, -1); private look = new Vector3(); private from = new Vector3(...HIGH);
   root = new Group(); private cam = new Vector3(0, 2, 18); private scene: Scene | null = null; private sun: DirectionalLight | null = null; private front: DirectionalLight | null = null; /** Which way round the cold light stands. */ private cold = 0; private fill: HemisphereLight | AmbientLight | null = null;
   private leo: FourFooted = beast('leopard') ?? leopard(); private leon: FourFooted = beast('lion') ?? lion(); private she: FourFooted = beast('wolf') ?? wolf(); private grey: FourFooted = beast('wolf', true) ?? wolf(true); private boulders = new Map<string, Mesh>(); private dome: Mesh; private mount: Mesh; private ridges = new Group(); private virgil = makeFigure('virgil'); private guide: Object3D; private star = new Group(); private topples: Topple[] = []; private ruin!: Ruin; private last = new Vector3(0, 0, 14); private col = new Color(); private first = true;
   private lawn: Lawn;
@@ -97,8 +98,15 @@ export class Life {
     /* In play nothing hides him; where the lens has gone off to look at him from afar, the picture is made and stands. */ ASIDE.at.value.set(sim.player.p.x, sim.player.p.y + 1.15, sim.player.p.z); ASIDE.k.value = scene?.eye || sim.cutscene ? 0 : 1 - smooth((this.cam.distanceTo(ASIDE.at.value) - 7.5) / 2.5);
     this.close(sim, jump ? 99 : dt); this.glade(sim, dt); this.air(f, { fled, met: met || on('virgil') || on('road'), foes: sim.enemies.filter(e => Math.hypot(e.p.x - f.x, e.p.z - f.z) < 40).length, wall: sim.player.state === 'climb' && sim.player.climb ? Math.atan2(sim.player.climb.nx, sim.player.climb.nz) : null }, jump ? 99 : dt); this.beasts(time, dt, f, { fled, met, on, seen }, sim); this.fall(f, dt, fled, jump, sim); this.ruin.update(jump ? 99 : dt, sim, sim.chases.find(q => q.on), this.she.root.position, this.gap < 40); this.lead(time, dt, f, met, seen('answer') ? 111.5 : seen('errand') ? 102.2 : seen('places') ? 70 : 35.5, sim, jump);
   }
-  /** What still water mirrors: one picture of the wood from where Dante wakes, taken as soon as the trees stand. */
-  private reflect() { if (this.shown || !this.renderer || !this.scene || this.land.beds.empty) return; this.shown = true; this.cube.position.set(0, 1.1, 2); this.land.beds.update(0, 2, 0, -1, 130); this.cube.update(this.renderer as never, this.scene); /* Skin, steel and wool stand in the same light as the trees. */ this.scene.environment = mirror.texture; }
+  /** What still water mirrors: one picture of the wood from where Dante wakes, taken one face per frame as soon as the trees stand. */
+  private reflect() {
+    if (this.cubeFace >= 6 || !this.renderer || !this.scene || this.land.beds.empty) return;
+    if (this.cubeFace === 0) this.cube.position.set(0, 1.1, 2);
+    this.land.beds.update(0, 2, 0, -1, 130);
+    const done = stepCubeFace(this.cube, this.renderer, this.scene, this.cubeFace++);
+    /* Skin, steel and wool stand in the same light as the trees. */
+    if (done) this.scene.environment = mirror.texture;
+  }
   /** Thorns that shut a way draw down into the ground when it opens. */
   private close(sim: Sim, dt: number) { for (const [id, o] of this.land.gates) { const open = sim.hidden.has(id); if (dt > 9) o.scale.y = open ? 0 : 1; else o.scale.y = open ? Math.max(0, o.scale.y - dt / (id.startsWith('wall') ? 0.45 : 2.6)) : 1; o.visible = o.scale.y > 0.01 && Math.hypot(o.position.x - this.cam.x, o.position.z - this.cam.z) < 130; if (o.scale.y < 0.01) o.scale.y = 0.001; } }
   /** Boughs where the sim has them; each crown's dead bough falls once, and its light stays. */
