@@ -1,11 +1,11 @@
 /** Opens the game in a headless browser for photographs. Shared by tools/shot.mjs and tools/lab/pictures.mjs. */
 import { createServer } from 'vite'; import { createRequire } from 'node:module';
 let pw; try { pw = createRequire(import.meta.url)('playwright'); } catch { pw = createRequire('/opt/node22/lib/node_modules/')('playwright'); }
-export async function openGame({ port = 5300, width = 960, webgpu = false, warm = false, touch = false } = {}) {
+export async function openGame({ port = 5300, width = 960, height = Math.round(width * 9 / 16), webgpu = false, warm = false, touch = false } = {}) {
   const srv = await createServer({ server: { port, hmr: false, watch: null }, logLevel: 'error' }); await srv.listen();
   /* With INFERNO_CARD set, on a machine that has a graphics card, that card draws and WebGPU is used. */ const card = !!process.env.INFERNO_CARD, soft = ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--use-gl=angle', '--use-angle=swiftshader'];
   const browser = await pw.chromium.launch(card ? { headless: process.platform === 'linux', channel: 'chromium', args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', ...process.platform === 'linux' ? ['--no-sandbox', '--use-angle=vulkan', '--enable-features=Vulkan', '--disable-vulkan-surface'] : []] } : { args: soft }); webgpu ||= card;
-  const page = await browser.newPage({ viewport: { width, height: Math.round(width * 9 / 16) }, hasTouch: touch }), errors = [];
+  const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch }), errors = [];
   page.on('response', r => { if (r.status() >= 400 && !r.url().endsWith('/favicon.ico')) errors.push(`${r.status()} ${new URL(r.url()).pathname}`); });
   page.on('console', m => { if (/Failed to load resource/.test(m.text())) return; /* said better above */ if (m.type() === 'error' || /unknown prop|missing scene/.test(m.text())) errors.push(m.text()); }); page.on('pageerror', e => errors.push(String(e)));
   return {
@@ -36,7 +36,8 @@ const drawn = () => { const gl = document.getElementById('view').getContext('web
 export async function photograph(page, type = 'jpeg') {
   const t = Date.now(); await page.evaluate(drawn); const waited = Date.now() - t;
   if (waited > 5000) console.log(`  drawing was ${(waited / 1000).toFixed(0)}s behind`);
-  try { return await page.screenshot({ type, ...type === 'jpeg' && { quality: 80 }, timeout: 15000 }); } catch (e) { if (e?.name !== 'TimeoutError') throw e; console.log('  the browser gave no screenshot in 15s; taking the canvas instead, without captions'); }
-  const url = await page.evaluate(type => { const g = window.__g, was = g.paused; g.paused = true; g.frame(0); g.paused = was; return document.getElementById('view').toDataURL(`image/${type}`, 0.8); }, type);
+  // On a rented card the browser's own screenshot can't see the canvas and comes out black: there the canvas itself is taken, without captions.
+  if (!(process.env.INFERNO_CARD && process.platform === 'linux')) try { return await page.screenshot({ type, ...type === 'jpeg' && { quality: 80 }, timeout: 15000 }); } catch (e) { if (e?.name !== 'TimeoutError') throw e; console.log('  the browser gave no screenshot in 15s; taking the canvas instead, without captions'); }
+  const url = await page.evaluate(type => { const g = window.__g, was = g.paused; g.paused = true; g.frame(0.0001); g.paused = was; return document.getElementById('view').toDataURL(`image/${type}`, 0.8); }, type);
   return Buffer.from(url.slice(url.indexOf(',') + 1), 'base64');
 }

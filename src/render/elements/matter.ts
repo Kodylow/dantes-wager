@@ -17,11 +17,11 @@ const DROPS = 260, PUFFS = 72, FLOES = 14, gold = 2.39996, UP = new Vector3(0, 1
 
 /** Water in the air: lumps that bulge and stretch along their way, bend what is behind them and carry one hard light. */
 export class Water {
-  readonly mesh: Mesh; /** 0 clear to 1 blood. */ readonly stain = uniform(0); /** 1 for water thrown about; less for water that holds its shape and can be seen into. */ readonly wild = uniform(1); /** How far a flying drop is drawn out. */ long = 1; private n = 0; private most: number; private a: InstancedBufferAttribute[]; private g = new InstancedBufferGeometry();
+  readonly mesh: Mesh; /** The drops too small for anyone to see that they are not quite round. A child of `mesh`'s place in the scene, not of it. */ readonly small: Mesh; /** 0 clear to 1 blood. */ readonly stain = uniform(0); /** 1 for water thrown about; less for water that holds its shape and can be seen into. */ readonly wild = uniform(1); /** How far a flying drop is drawn out. */ long = 1; private n = [0, 0]; private most: number; private a: InstancedBufferAttribute[][]; private g = [new InstancedBufferGeometry(), new InstancedBufferGeometry()];
   private drops: { p: Vector3; v: Vector3; r: number; t: number; life: number; floor: number }[] = []; private r = rng(77);
   constructor(most = DROPS) {
-    this.most = most; this.a = [0, 1].map(() => new InstancedBufferAttribute(new Float32Array(most * 4), 4));
-    const ball = new IcosahedronGeometry(1, 5); this.g.index = ball.index; this.g.setAttribute('position', ball.getAttribute('position')); this.a.forEach((b, i) => { b.setUsage(DynamicDrawUsage); this.g.setAttribute(`wa${i}`, b); }); this.g.instanceCount = 0;
+    this.most = most; this.a = this.g.map(() => [0, 1].map(() => new InstancedBufferAttribute(new Float32Array(most * 4), 4)));
+    this.g.forEach((g, k) => { const ball = new IcosahedronGeometry(1, k ? 1 : 5); g.index = ball.index; g.setAttribute('position', ball.getAttribute('position')); this.a[k].forEach((b, i) => { b.setUsage(DynamicDrawUsage); g.setAttribute(`wa${i}`, b); }); g.instanceCount = 0; });
     const A = attribute('wa0', 'vec4') as N, B = attribute('wa1', 'vec4') as N, m = new MeshBasicNodeMaterial(); m.name = 'el:water-loose';
     // Slow swells run over the skin of a big lump; small drops stay round.
     const bulge = Fn(([d]: [N]): N => { const q = d.mul(2.3).add(chance(vec2(A.w, 3.1), 1).mul(40)), t = clock.mul(5); return q.x.add(t).sin().mul(q.y.mul(1.3).sub(t.mul(0.8)).sin()).add(q.z.mul(1.7).add(t.mul(1.2)).sin().mul(q.x.mul(0.7).add(q.y).sin())).mul(ramp(0.05, 0.3, A.w)).mul(0.16).mul(this.wild).add(1); });
@@ -33,16 +33,16 @@ export class Water {
       const behind = sceneAt(screenUV.sub(v.xy.mul(vec2(1, -1)).mul(wide).mul(this.wild.mul(0.85).add(0.15)).mul(c.oneMinus().mul(1.1).add(0.25)))), r = n.mul(dot(n, eye).mul(2)).sub(eye), sky = mix(vec3(0.02, 0.03, 0.05), vec3(0.2, 0.28, 0.4), ramp(-0.2, 0.9, r.y)), hot = dot(r, normalize(vec3(-0.45, 0.7, -0.4))).max(0).pow(60).mul(5), foam = milk.mul(texture(noiseTexture(), positionWorld.xz.add(positionWorld.y).mul(1.7)).r.mul(0.7).add(0.2));
       const clear = mix(behind.mul(mix(vec3(0.94, 0.98, 0.99), vec3(0.62, 0.88, 0.92), thick)).add(vec3(0.004, 0.016, 0.02).mul(thick)), sky, f).add(vec3(0.55, 0.65, 0.72).mul(foam).mul(0.6)), cloud = texture(noiseTexture(), positionWorld.xy.add(positionWorld.zx.mul(0.6)).mul(0.9).add(vec2(clock.mul(0.05), clock.mul(-0.11)))).r, blood = behind.mul(vec3(0.3, 0.012, 0.01)).add(vec3(0.03, 0.0008, 0.0006)).add(sky.mul(f).mul(0.5));
       return vec4(mix(clear, blood, ramp(cloud.sub(0.22), cloud.add(0.12), this.stain.mul(1.25))).add(hot.mul(0.7)), 1);
-    })(); m.transparent = true; m.depthWrite = true; this.mesh = new Mesh(this.g, m); this.mesh.name = m.name; this.mesh.frustumCulled = false; this.mesh.renderOrder = 17; this.mesh.visible = false;
+    })(); m.transparent = true; m.depthWrite = true; [this.mesh, this.small] = this.g.map((g, k) => { const o = new Mesh(g, m); o.name = k ? 'el:water-drops' : m.name; o.frustumCulled = false; o.renderOrder = 17; o.visible = false; return o; });
   }
-  begin() { this.n = 0; }
-  put(p: V3, r: number, v: V3, milk = 0) { if (this.n >= this.most || r < 0.004) return; const i = this.n++; this.a[0].setXYZW(i, p.x, p.y, p.z, r); this.a[1].setXYZW(i, v.x, v.y, v.z, milk); }
+  begin() { this.n = [0, 0]; }
+  put(p: V3, r: number, v: V3, milk = 0) { if (this.n[0] + this.n[1] >= this.most || r < 0.004) return; const k = this.long === 1 && r < 0.055 ? 1 : 0, i = this.n[k]++, a = this.a[k]; a[0].setXYZW(i, p.x, p.y, p.z, r); a[1].setXYZW(i, v.x, v.y, v.z, milk); }
   fling(p: V3, n: number, r: number, speed: number, floor: number, d: V3 = { x: 0, y: 0, z: 0 }) { for (let i = 0; i < n; i++) { if (this.drops.length > this.most - 60) this.drops.shift(); const a = this.r() * 6.283, s = speed * (0.35 + this.r()), k = this.r(); this.drops.push({ p: new Vector3(p.x + Math.cos(a) * r, p.y, p.z + Math.sin(a) * r), v: new Vector3(Math.cos(a) * s + d.x, s * (0.5 + this.r() * 0.9) + d.y, Math.sin(a) * s + d.z), r: r * (0.1 + k * k * 0.34), t: 0, life: 1.6, floor }); } }
   end(dt: number, H: Hands) {
     this.drops = this.drops.filter(o => { o.t += dt; o.v.y -= 12 * dt; o.p.addScaledVector(o.v, dt); if (o.p.y < o.floor) { if (o.r > 0.03) H.stamp({ x: o.p.x, z: o.p.z, r: 0.12 + o.r * 2, wet: 0.7, ripple: -0.12 }); return false; } return o.t < o.life; }); for (const o of this.drops) this.put(o.p, o.r, this.long === 1 ? o.v : { x: o.v.x * this.long, y: o.v.y * this.long, z: o.v.z * this.long }, 0.15);
-    this.g.instanceCount = this.n; this.mesh.visible = this.n > 0; for (const a of this.a) a.needsUpdate = true;
+    this.g.forEach((g, k) => { g.instanceCount = this.n[k]; (k ? this.small : this.mesh).visible = this.n[k] > 0; if (this.n[k]) for (const a of this.a[k]) a.needsUpdate = true; });
   }
-  dispose() { this.g.dispose(); (this.mesh.material as MeshBasicNodeMaterial).dispose(); }
+  dispose() { for (const g of this.g) g.dispose(); (this.mesh.material as MeshBasicNodeMaterial).dispose(); }
 }
 
 /** Steam, breath and dust: soft balls that curl, thin out, and are lit from whichever side is hot. */
@@ -76,8 +76,11 @@ export class MatterArt {
   private gusts: { p: V3; yaw: number; t: number; k: number }[] = []; private m = new Matrix4(); private q = new Quaternion(); private rand = rng(13);
   constructor(art: CastArt) {
     this.art = art; const g = new CylinderGeometry(1, 0.94, 1, 11, 1).toNonIndexed(), p = g.getAttribute('position'), wob = (a: number) => 1 + 0.09 * Math.sin(a * 3 + 1) + 0.07 * Math.sin(a * 5 + 2.6); for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), w = wob(Math.atan2(z, x)); p.setXYZ(i, x * w, p.getY(i), z * w); } g.computeVertexNormals();
-    this.floes = new InstancedMesh(g, crystal(), FLOES); this.floes.name = 'el:floes'; this.floes.instanceMatrix.setUsage(DynamicDrawUsage); this.floes.frustumCulled = false; this.floes.receiveShadow = this.floes.castShadow = true; this.objects = [this.water.mesh, this.vapour.mesh, this.mud.mesh, this.floes];
+    this.floes = new InstancedMesh(g, crystal(), FLOES); this.floes.name = 'el:floes'; this.floes.instanceMatrix.setUsage(DynamicDrawUsage); this.floes.frustumCulled = false; this.floes.receiveShadow = this.floes.castShadow = true; this.objects = [this.water.mesh, this.water.small, this.vapour.mesh, this.mud.mesh, this.floes];
   }
+  /** For what breaks elsewhere: water and mist thrown up. */
+  gush(p: V3, n: number, r: number, speed: number, floor: number, d?: V3) { this.water.fling(p, n, r, speed, floor, d); }
+  mist(p: V3, n: number, r: number, speed: number, k: number, d?: V3) { this.vapour.puff(p, n, r, speed, k, 1.15, 1.6, d); }
   /** Springs that a level's own props already show. */ readonly shown = new Set<string>();
   /** Bowls of fire, and heaps that shrink as they are taken from. */
   private wells(M: Matter, H: Hands) {

@@ -38,7 +38,7 @@ export const sky = (() => {
   const g = d.mul(210), cell = g.floor(), st = fract(sin(dot(cell, vec3(12.9, 78.2, 37.7))).mul(43758.5)), star = step(0.9985, st).mul(smoothstep(0.5, 0.1, g.sub(cell).sub(0.5).length())).mul(smoothstep(0.12, 0.5, up)).mul(smoothstep(0.35, -0.1, cloud));
   const ash = (color(0x5a2c1c) as unknown as Node<'vec3'>).mul(exp(up.mul(-4)).mul(U.dusk).mul(0.7));
   // The sun itself, small and burning through thin cloud: whatever stands before it, hill, branch or man, truly covers it.
-  const near = max(dot(d, AIRY.sun as unknown as Node<'vec3'>), 0), thin = smoothstep(0.45, -0.25, cloud), disc = smoothstep(0.99965, 0.9998, near), warm = color(0xffc27a) as unknown as Node<'vec3'>;
+  const near = max(dot(d, AIRY.sun as unknown as Node<'vec3'>), 0), thin = smoothstep(0.45, -0.25, cloud), disc = smoothstep(0.99965, 0.9998, near), warm = AIRY.warm as unknown as Node<'vec3'>;
   const day = (color(0xffe2b0) as unknown as Node<'vec3'>).mul(disc).mul(thin.mul(26).add(8)).add(warm.mul(pow(near, 900).mul(3).add(pow(near, 90).mul(0.9)).add(pow(near, 14).mul(0.22))).mul(thin.mul(0.7).add(0.3))).mul(AIRY.seen);
   const mist = airColour(d);
   m.colorNode = mix(c.add(star.mul(1.4)).add(ash).add(day), mist, smoothstep(0.2, -0.02, d.y)); return m;

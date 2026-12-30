@@ -7,6 +7,7 @@ export interface Blow { /** Which way he is knocked, over the ground. Any length
 export interface Fall {
   /** World matrix, 16 numbers, column-major, of each bone at the moment of death, in skeleton order. */
   bones: Float32Array; vel: V3; blow: Blow | null; lost: Lost[];
+  /** Where they were `dt` seconds before, for one who was already falling: each part goes on as fast as it was going. */ before?: { bones: Float32Array; dt: number } | null;
   /** 1 is a man. Also read from the matrices, so it only sets his weight. */ size: number;
   /** What he hangs on, in the world: his chest is held there until `unpin`. */ pin?: V3 | null; /** How far what is cut off him flies, 1 among the many. */ fling?: number; /** Metres a second to one side that his trunk gets as his legs go, so that he comes to lie long and not in a heap over his own knees. */ topple?: number;
 }
@@ -109,7 +110,13 @@ export interface Tumbler {
   /** Hard contacts of the last `update`. */ readonly knocks: Knock[]; /** Where he is and how he moves, as last told. */ readonly him: { p: V3; v: V3 }; /** Bodies and pieces on the move. */ readonly awake: number;
   fall(f: Fall): number; pose(handle: number, out: Float32Array, at: number): void; has(handle: number): boolean; asleep(handle: number): boolean; drop(handle: number): void; unpin(handle: number): void; slow(handle: number, k: number): void; moving(f: (c: V3, v: V3, handle: number) => void): void;
   loose(o: Piece): number; where(id: number, out: Float64Array): boolean; fallOf(id: number): V3; clear(id: number): void;
-  hero(p: V3, vel: V3): void; shove(p: V3, r: number, v: V3, lift?: number): void; mover(id: string, c: V3, yaw: number): void; stand(id: string, c: V3, h: V3, yaw: number): void; unstand(id: string): void; update(dt: number): void; dispose(): void;
+  hero(p: V3, vel: V3): void; shove(p: V3, r: number, v: V3, lift?: number): void; mover(id: string, c: V3, yaw: number): void; stand(id: string, c: V3, h: V3, yaw: number): void; unstand(id: string): void; frozen(s: Sheet): void; holes(open: number[]): void; update(dt: number): void; dispose(): void;
+}
+/** A floor of ice in plates, as sim/ice.ts has it: every place belongs to the nearest of a scatter of points, one to a cell. */
+export interface Sheet { ids: string[]; y: number; plate: number; i0: number; j0: number; w: number; d: number; px: Float32Array; pz: Float32Array }
+export function plateAt(s: Sheet, x: number, z: number): number {
+  const i = Math.floor(x / s.plate) - s.i0, j = Math.floor(z / s.plate) - s.j0; if (i < 1 || j < 1 || i > s.w - 2 || j > s.d - 2) return -1; let best = Infinity, k = -1;
+  for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) { const q = b * s.w + a, dx = s.px[q]! - x, dz = s.pz[q]! - z, l = dx * dx + dz * dz; if (l < best) { best = l; k = q; } } return k;
 }
 /** How many numbers a body, a piece and a knock take in `Wreck.report`. */
 export const BODY_LONG = 2 + N * 7, PIECE_LONG = 12, KNOCK_LONG = 6;

@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Group, Mesh, type Material, type Object3D } from 'three/webgpu';
+import { Group, Mesh, type Material, type Object3D } from 'three/webgpu';
 import { wick } from './clutter.ts';
 import level from '../../../levels/gluttony.ts';
 import { G } from '../../../levels/gluttony/plan.ts';
@@ -46,19 +46,22 @@ export function granary(r: R): { o: Object3D; tick: Tick } {
   { const iron = new Soup(), lime = new Soup(); S.gates.forEach((p, i) => { const n: P3 = i === 0 ? [0, 0, 1] : i === 1 ? [-1, 0, 0] : [1, 0, 0], u: P3 = [n[2], 0, -n[0]], c: P3 = i === 0 ? [p.x, p.y + 1.35, -276.3] : i === 1 ? [19.2, p.y + 1.35, p.z] : [-3.15, p.y + 1.35, p.z];
       const at = (a: number, q: number, k: number): P3 => [c[0] + u[0] * Math.cos(a) * q + n[0] * k, c[1] + Math.sin(a) * q, c[2] + u[2] * Math.cos(a) * q + n[2] * k];
       iron.tube(Array.from({ length: 25 }, (_, j) => at(j / 24 * 6.283, 0.62, 0.3)), () => 0.055, 6, 1, false); for (let j = 0; j < 6; j++) iron.tube([at(0, 0, 0.3), at(j / 6 * 6.283, 0.62, 0.3)], () => 0.035, 5); iron.tube([at(0, 0, -0.1), at(0, 0, 0.4)], () => 0.09, 7);
-      lime.box([c[0] - n[0] * 0.02, c[1] + 0.1, c[2] - n[2] * 0.02], n[0] ? 0.05 : 1.2, 1.25, n[2] ? 0.05 : 1.2, 0, 1.1); { const q = at(0.6, 1.3, 0.2); g.add(wick(q[0], q[1] - 0.14, q[2])); } }); g.add(mesh(iron, M.iron()), mesh(lime, M.pale(), false)); }
+      // The hatch it works: old boards in iron straps, of different heights and let into the wall.
+      for (let j = 0; j < 6; j++) { const a = (j - 2.5) * 0.37, h = 1.12 + r() * 0.16; lime.box([c[0] + u[0] * a + n[0] * 0.02, c[1] - 0.05 + r() * 0.06, c[2] + u[2] * a + n[2] * 0.02], n[0] ? 0.07 + r() * 0.02 : 0.176, h, n[2] ? 0.07 + r() * 0.02 : 0.176, 0, 0.75 + r() * 0.6); }
+      for (const y of [-0.8, 0.72]) iron.box([c[0] + n[0] * 0.1, c[1] + y, c[2] + n[2] * 0.1], n[0] ? 0.03 : 1.14, 0.09, n[2] ? 0.03 : 1.14, 0, 0.9); { const q = at(0.6, 1.3, 0.2); g.add(wick(q[0], q[1] - 0.14, q[2])); } }); g.add(mesh(iron, M.iron()), mesh(lime, M.wood())); }
   // The bars across the crown, on the side the leap is.
   const bars = new Group(); { const s = new Soup(), b = box('crown-bars'); for (let i = 0; i < 17; i++) { const x = -b.h.x + 0.25 + i * 0.556; s.tube([[x, -b.h.y - 0.05, 0], [x, -b.h.y + 0.4, 0], [x + (r() - 0.5) * 0.05, 0, 0], [x, b.h.y, 0]], t => t < 0.05 ? 0.01 : 0.055, 6); } for (let j = 0; j < 5; j++) s.box([0, -b.h.y + 0.6 + j * 0.85, 0.05], b.h.x, 0.05, 0.035); bars.add(mesh(s, M.iron())); bars.position.set(b.c.x, b.c.y, b.c.z); g.add(bars); }
-  // The roof: trusses that held, boards that did not. Two holes: one over the silo, a smaller over the stone.
+  // The roof: trusses that held, boards that did not. It is more hole than roof.
   { const w = new Soup(); for (let z = -257; z > -270; z -= 4) { w.box([1.2, 30, z], 18.4, 0.3, 0.24, 0, 1); w.tube([[-17, 30, z], [1.2, 37, z], [19.6, 30, z]], () => 0.2, 5); for (const x of [-10, -4, 6.4, 12.4]) w.tube([[x, 30.2, z], [x, 37 - Math.abs(x - 1.2) * 0.385, z]], () => 0.13, 5); }
-    const open = (x: number, z: number) => Math.hypot((x - 8.5) / 6.4, (z + 263.5) / 4.6) < 0.82 + noise(x * 0.9, 4, z * 0.9) * 0.45 || Math.hypot(x + 6.5, z + 262) < 2 + noise(x, 2, z) * 1.6;
-    for (let i = 0; i < 62; i++) for (let j = 0; j < 8; j++) { const x = -17.4 + i * 0.6, z = -256.4 - j * 1.9; if (open(x, z) || r() < 0.03) continue; const y = 37.3 - Math.abs(x - 1.2) * 0.385; w.box([x, y + r() * 0.06, z], 0.3, 0.2, 0.96, 0, 0.7 + r() * 0.6); }
+    const open = (x: number, z: number) => Math.hypot((x - 8.5) / 6.4, (z + 263.5) / 4.6) < 0.95 + noise(x * 0.9, 4, z * 0.9) * 0.5 || Math.hypot((x + 7) / 1.5, z + 263) < 3 + noise(x, 2, z) * 2.4 || noise(x * 0.42 + 3, 9, z * 0.42) > 0.56;
+    for (let i = 0; i < 62; i++) for (let j = 0; j < 8; j++) { const x = -17.4 + i * 0.6, z = -256.4 - j * 1.9; if (open(x, z) || r() < 0.12) continue; const y = 37.3 - Math.abs(x - 1.2) * 0.385; w.box([x, y + r() * 0.06, z], 0.3, 0.2, 0.96, 0, 0.7 + r() * 0.6); }
     g.add(mesh(w, M.wood())); }
-  // Light through both holes, leaning the way the rain-light leans, and the meal that shows it.
+  // Light through both holes, leaning the way the rain-light leans.
   { const s = new Soup(), n = 20, lean: P3 = [0.42 / 0.62, 0, 0.66 / 0.62]; for (const [x, z, rx, rz, y0, len] of [[8.5, -266.4, 4.4, 3, 34, 14], [-6.2, -266, 1.6, 1.6, 33.5, 25]]) { const at = (i: number, t: number): P3 => { const a = i / n * 6.283; return [x + Math.cos(a) * rx + lean[0] * len * t * 0.25, y0 - len * t, z + Math.sin(a) * rz + lean[2] * len * t * 0.25]; };
       for (let k = 0; k < 6; k++) for (let i = 0; i < n; i++) s.quad(at(i, (k + 1) / 6), at(i + 1, (k + 1) / 6), at(i + 1, k / 6), at(i, k / 6), 1 - (k + 0.5) / 6); } const o = new Mesh(s.geometry(), M.shaft()); o.renderOrder = 5; g.add(o); }
-  { const n = 1500, geo = new BufferGeometry(), seed = new Float32Array(n * 12), side = new Float32Array(n * 8), idx: number[] = []; for (let i = 0; i < n; i++) { const q = [r(), r(), r()]; for (let k = 0; k < 4; k++) { seed.set(q, (i * 4 + k) * 3); side.set([k & 1 ? 1 : -1, k & 2 ? 1 : -1], (i * 4 + k) * 2); } idx.push(i * 4, i * 4 + 1, i * 4 + 3, i * 4, i * 4 + 3, i * 4 + 2); }
-    geo.setAttribute('position', new BufferAttribute(new Float32Array(n * 12), 3)); geo.setAttribute('seed', new BufferAttribute(seed, 3)); geo.setAttribute('side', new BufferAttribute(side, 2)); geo.setIndex(idx); const o = new Mesh(geo, M.motes([-16, 8, -277], [32, 22, 20])); o.frustumCulled = false; o.renderOrder = 6; g.add(o); }
+  // The rain comes in by every hole and runs off the broken boards in strings.
+  { const s = new Soup(); for (let i = 0; i < 44; i++) { const a = r() * 6.283, silo = i < 26, x = (silo ? 8.4 : -7) + Math.cos(a) * (silo ? 5.4 : 4.2) * (0.35 + r() * 0.75), z = -263.6 + Math.sin(a) * (silo ? 4.2 : 3.4) * (0.35 + r() * 0.75), top = 36.8 - Math.abs(x - 1.2) * 0.385, foot = silo ? 7 : 8, w = 0.005 + r() * r() * 0.022; for (const b of [0, 1.571]) for (let k = 0; k < 8; k++) { const at = (u: number, t: number): P3 => [x + Math.cos(b + a) * u * w * (1 + t), top - (top - foot) * t, z + Math.sin(b + a) * u * w * (1 + t)]; s.quad(at(-1, (k + 1) / 8), at(1, (k + 1) / 8), at(1, k / 8), at(-1, k / 8)); } }
+    const o = new Mesh(s.geometry(), M.fall()); o.renderOrder = 5; g.add(o); }
 
   const tick: Tick = (t, _dt, sim) => {
     g.visible = !sim || sim.player.p.z < -196 && sim.player.p.z > -345 || !!sim.cutscene; if (!g.visible) return;

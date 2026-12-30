@@ -5,6 +5,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import type { Lost, Solid } from '../../sim/types.ts';
 import { limbOf, Wreck, type Blow, type Frame } from './wreck.ts';
+import type { Sheet } from './limp.ts';
 
 /** The real body in its real clips, read from disk. */
 let skin: SkinnedMesh, body: Group, clips: AnimationClip[], frame: Frame, bind: Matrix4[];
@@ -68,4 +69,16 @@ describe('the dead', () => {
     w.unpin(h); for (let i = 0; i < 120; i++) w.update(1 / 60); expect(chest().y).toBeLessThan(0.5); w.dispose();
   });
   test('burst, every part goes its own way', () => { const w = new Wreck([FLOOR], frame), h = kill(w, pose(3), 'up', 5, ['half', 'head', 'armL', 'legR']); for (let i = 0; i < 90; i++) w.update(1 / 60); const q = bones(w, h), far = ['Hips', 'Chest', 'Head', 'LeftHand', 'RightFoot'].map(n => q[at(n)]!); let least = 9; for (let i = 0; i < 5; i++) for (let j = 0; j < i; j++) least = Math.min(least, far[i]!.distanceTo(far[j]!)); expect(least).toBeGreaterThan(0.35); w.dispose(); });
+});
+
+describe('ice that opens', () => {
+  /** One plate to a metre and a half, in rows, so that which is which can be told. */
+  const lake = (): Sheet => { const w = 20, d = 20, px = new Float32Array(w * d), pz = new Float32Array(w * d); for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) { px[j * w + i] = (i - 10 + 0.5) * 1.5; pz[j * w + i] = (j - 10 + 0.5) * 1.5; } return { ids: ['floor'], y: 0, plate: 1.5, i0: -10, j0: -10, w, d, px, pz }; };
+  const hole = (s: Sheet, r: number) => [...s.px].map((x, k) => Math.hypot(x, s.pz[k]!) < r ? k : -1).filter(k => k >= 0);
+  const run = (w: Wreck, secs: number) => { for (let t = 0; t < secs; t += 1 / 60) w.update(1 / 60); };
+  test('he lies on it while it is whole, and goes in and stays under when it opens', () => {
+    const w = new Wreck([FLOOR], frame, { water: -0.28 }), s = lake(); w.frozen(s); const h = kill(w, pose(4), 'down', 6); run(w, 5); expect(bones(w, h)[at('Hips')]!.y).toBeGreaterThan(0); expect(w.asleep(h)).toBe(true);
+    w.holes(hole(s, 4)); expect(w.asleep(h)).toBe(false); run(w, 3); const y = bones(w, h)[at('Hips')]!.y; expect(y).toBeLessThan(-0.8); w.holes([]); run(w, 3); const p = bones(w, h); expect(p[at('Hips')]!.y).toBeLessThan(y); for (const q of p) expect(q.y).toBeLessThan(0); w.dispose();
+  });
+  test('one beside the hole does not', () => { const w = new Wreck([FLOOR], frame, { water: -0.28 }), s = lake(); w.frozen(s); const h = kill(w, pose(4, 6), 'down', 6); run(w, 1); w.holes(hole(s, 2.5)); run(w, 4); expect(bones(w, h)[at('Hips')]!.y).toBeGreaterThan(0); w.dispose(); });
 });

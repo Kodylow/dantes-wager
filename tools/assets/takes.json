@@ -95,5 +95,15 @@
 "finish/felled/hero": 7,
 "finish/felled/foe": 7,
 "finish/last/hero": 7,
-"finish/last/foe": 7
+"finish/unseam/hero": 7,
+"finish/jaws/hero": 7,
+"finish/last/foe": 7,
+"finish/cords/hero": 7,
+"finish/cords/foe": 7,
+"finish/miser/hero": 7,
+"finish/miser/foe": 7,
+"finish/fallen/hero": 7,
+"finish/fallen/foe": 7,
+"finish/notch/hero": 7,
+"finish/notch/foe": 7
 }
