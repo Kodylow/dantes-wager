@@ -32,3 +32,24 @@ export function softSun(sun: DirectionalLight, wide: number, deep: number) {
     return out;
   });
 }
+
+/** How many metres across the lamp's shadow map is. It may change from shot to shot. */
+export interface Wide { wide: { value: number } }
+/** The same for a lamp hung close to a figure: `disc` is its width as a slope, so the edge of a shadow is as soft as `disc` times what lies between. Nothing further off than half a metre makes it softer. */
+export function softLamp(lamp: DirectionalLight, deep: number, disc: number): Wide {
+  const wide = uniform(2) as N, axes = uniform(new Matrix4()).onRenderUpdate((_: unknown, self: N) => { self.value.copy(lamp.shadow.camera.matrixWorld); }) as N, near = 0.5;
+  (lamp.shadow as unknown as { filterNode: unknown }).filterNode = Fn(({ depthTexture, shadowCoord }: N, builder: N) => {
+    const map = texture(depthTexture) as N, size = depthTexture.image.width as number, gl = !!builder.renderer.backend.isWebGLBackend, at = shadowCoord.toVar(), n = normalWorldGeometry as N;
+    const tilt = vec2(dot(axes.element(0).xyz, n), dot(axes.element(1).xyz, n).negate()).div(max(dot(axes.element(2).xyz, n), 0.2)).clamp(-4, 4).toVar(), plane = (o: N) => at.z.add(dot(o, tilt).div(deep)), uv = (o: N) => at.xy.add(o.div(wide));
+    const phi = interleavedGradientNoise(screenCoordinate.xy.add(TURN.mul(5.588238))).mul(6.2831853).toVar(), found = float(0).toVar(), far = float(0).toVar(), out = float(1).toVar();
+    if (gl) { found.assign(1); far.assign(0.08); } // Only yes or no can be read there: one softness for all.
+    else Loop({ start: int(0), end: int(12), type: 'int', condition: '<' }, ({ i }: N) => { const o = vogelDiskSample(i, int(12), phi).mul(disc * near).toVar(), d = plane(o).sub(map.load(ivec2(uv(o).clamp(0, 0.9999).mul(size))).r).toVar(); If(d.greaterThan(0), () => { found.addAssign(1); far.addAssign(d.mul(deep)); }); });
+    If(found.greaterThan(0.01), () => {
+      const r = max(min(far.div(found), near).mul(disc), wide.mul(1.4 / size)).toVar(), sum = float(0).toVar();
+      Loop({ start: int(0), end: int(16), type: 'int', condition: '<' }, ({ i }: N) => { const o = vogelDiskSample(i, int(16), phi).mul(r).toVar(); sum.addAssign(map.sample(uv(o)).compare(plane(o)).r); });
+      out.assign(sum.div(16));
+    });
+    return out;
+  });
+  return { wide };
+}
