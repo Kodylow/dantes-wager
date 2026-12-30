@@ -177,8 +177,8 @@
   {
    "id": "horn",
    "beats": 3,
-   "film": "b-minotaur-ride",
-   "from": 2.4
+   "film": "b-minotaur-burning-slide",
+   "from": 11.3
   },
   {
    "id": "dive",
@@ -936,9 +936,9 @@
   ],
   [
    "horn",
-   2,
-   "t_meat",
-   5
+   0.2,
+   "burn",
+   7
   ],
   [
    "dive",
