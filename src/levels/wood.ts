@@ -209,11 +209,11 @@ const W = 14;
 k.run(-9.5, 68.6, -567, -30, 63, -535, W); k.go('run', -10.5, 68.6, -565.5, 2.3); k.go('run', -28.6, 63.3, -537, 2.3);
 k.run(-33, 59.4, -529.5, -41, 57, -490, W); k.go('run', -33.8, 59.2, -526, 2.3); k.go('run', -40.5, 57, -491, 2.3);
 k.run(-43, 53, -485, -51, 47.5, -445, W); k.go('run', -43.6, 52.8, -482, 2.3); k.go('run', -50.6, 47.5, -447, 2.3);
-k.log(-50.8, -447.5, -53.8, -424, 47.7, 3, 34, 'fall1'); k.go('run', -51.3, 47.7, -443.5, 1.2); k.go('run', -53.4, 47.7, -427, 1.2);
+k.rotten(-50.8, -447.5, -53.8, -424, 47.7, 3, 34, 'fall1'); k.go('run', -51.3, 47.7, -443.5, 1.2); k.go('run', -53.4, 47.7, -427, 1.2);
 k.run(-54, 47.5, -427, -52, 42, -385, W); k.root(-53.5, 45.8, -412, 13); k.root(-52.8, 43.6, -397, 13); k.go('run', -54, 46.5, -419, 2.3); k.go('run', -53, 44.4, -404, 2.3); k.go('run', -52.1, 42, -386.5, 2.3);
 k.run(-51, 37.6, -379.5, -60, 32, -340, W); k.go('run', -51.6, 37.4, -376.5, 2.3); k.go('run', -59.7, 32, -341.3, 2.3);
 k.run(-61, 31.2, -334.5, -62, 29, -310, W); k.go('run', -61.1, 31.1, -331.5, 2.3); k.go('run', -62, 29, -312, 2.3);
-k.log(-62, -312.5, -62, -290, 29.2, 3, 34, 'fall2'); k.go('run', -62, 29.2, -309, 1.2); k.go('run', -62, 29.2, -293, 1.2);
+k.rotten(-62, -312.5, -62, -290, 29.2, 3, 34, 'fall2'); k.go('run', -62, 29.2, -309, 1.2); k.go('run', -62, 29.2, -293, 1.2);
 // She cannot cross behind you: the log goes down. Then there is quiet, and then she is in front.
 k.run(-62, 29, -293.5, -57, 26, -271, W); k.go('run', -60.2, 27.9, -284, 2.3); k.go('run', -57.6, 26.2, -274, 2);
 k.put('slope', -54.5, 25.7, -262.6, 17, 17.6, 8); k.put('bank', -43.8, 33, -262.6, 4, 20, 16); k.put('bank', -65.4, 33, -270.6, 5, 5, 16); k.put('bank', -64.6, 33, -253.6, 5, 6, 16);
@@ -225,7 +225,7 @@ k.run(-86.4, 14.6, -208.6, -82, 12, -172, W); k.root(-84.6, 13.6, -191, 13); k.g
 k.put('stump', -81, 11.9, -166.4, 2.8, 2.8, 12); k.go('run', -81, 11.9, -166.4, 1.2); k.put('stump', -77.6, 11.5, -161.6, 2.8, 2.8, 12); k.go('run', -77.6, 11.5, -161.6, 1.2); k.put('stump', -75.6, 11.1, -155.8, 2.8, 2.8, 12); k.go('run', -75.6, 11.1, -155.8, 1.2);
 k.run(-73.6, 10.8, -150.4, -63.5, 9, -138, W); k.go('run', -72, 10.6, -148.4, 2); k.go('run', -64.6, 9.2, -139.3, 2);
 k.run(-58.5, 7, -134.5, -62, 6.4, -100, W); k.go('run', -58.8, 7, -131, 2.3); k.go('run', -61.8, 6.4, -102, 2.3);
-k.log(-61.9, -102.5, -61, -79, 6.6, 3, 34, 'fall3'); k.go('run', -61.8, 6.6, -98.6, 1.2); k.go('run', -61.1, 6.6, -82, 1.2);
+k.rotten(-61.9, -102.5, -61, -79, 6.6, 3, 34, 'fall3'); k.go('run', -61.8, 6.6, -98.6, 1.2); k.go('run', -61.1, 6.6, -82, 1.2);
 k.run(-61, 6.4, -82, -55, 5.6, -40, W); k.root(-58.5, 6, -64, 13, 0.9, 0.14); k.go('run', -57.3, 5.8, -55, 2.3); k.go('run', -55.2, 5.6, -41, 2.3);
 k.run(-55, 5.6, -40, -45, 5.2, 4, W);
 k.put('slope', -41, 5, 12, 17.6, 18, 8); k.put('bank', -41, 13, 22.6, 20, 4, 14); k.put('bank', -51.5, 13, 12, 4, 20, 14);  // the lip above the clearing
@@ -298,8 +298,9 @@ triggers.push({ id: 'ascent', cleared: 'h', after: 'hungry', actions: [{ do: 'sw
 triggers.push({ id: 'crest', zone: zone(4, 73, -570.5, 16, 8, 15), actions: [{ do: 'cutscene', id: 'wood.wolf' }] });
 triggers.push({ id: 'crest-side', zone: zone(-14, 72, -560, 16, 12, 34), actions: [{ do: 'cutscene', id: 'wood.wolf' }] }); // for whoever tries to go round her
 triggers.push({ id: 'wolf-after', after: 'wood.wolf', actions: [{ do: 'checkpoint' }, { do: 'heal' }, { do: 'switch', id: 'wolf', on: true }, { do: 'strikes', id: 'fall', on: true }, { do: 'objective', text: 'Run' }, { do: 'hint', text: 'Down. Back. Do not stop.' }] });
-cp('cp-f1', -54, 46, -420, 12, 8, 'wood.wolf'); cp('cp-f2', -62, 29.5, -320, 12, 8, 'wood.wolf'); cp('cp-f3', -83, 21, -225, 14, 8, 'again'); cp('cp-f4', -86, 14.4, -204, 14, 8, 'wood.wolf');
-triggers.push({ id: 'cut-off', after: 'wolf', zone: zone(-61.2, 30.4, -288, 16, 6, 8), actions: [{ do: 'strikes', id: 'fall', on: false }, { do: 'switch', id: 'fall2', on: false }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Home, while it is quiet' }] });
+cp('cp-f0', -40, 57.2, -496, 14, 8, 'wood.wolf'); cp('cp-f1', -54, 46, -420, 12, 8, 'wood.wolf'); cp('cp-f2', -62, 29.5, -320, 12, 8, 'wood.wolf'); cp('cp-f3', -83, 21, -225, 14, 8, 'again'); cp('cp-f4', -86, 14.4, -204, 14, 8, 'wood.wolf');
+for (const r of k.rot) for (const [end, delay] of [['', 2.3], ['-far', 4.1]] as const) triggers.push({ id: `crack-${r.id}${end}`, zone: zone(r.x, r.y + 1, r.z, 7, 4, 5), after: 'wood.wolf', delay, actions: [{ do: 'switch', id: r.id + end, on: false }] });
+triggers.push({ id: 'cut-off', after: 'wolf', zone: zone(-61.2, 30.4, -288, 16, 6, 8), actions: [{ do: 'strikes', id: 'fall', on: false }, { do: 'checkpoint' }, { do: 'heal' }, { do: 'objective', text: 'Home, while it is quiet' }] });
 triggers.push({ id: 'ahead', after: 'cut-off', zone: zone(-59, 28, -277.5, 18, 7, 9), actions: [{ do: 'cutscene', id: 'wood.ahead' }] });
 triggers.push({ id: 'ahead-after', after: 'wood.ahead', actions: [{ do: 'checkpoint' }, { do: 'switch', id: 'wolf-ahead', on: true }, { do: 'objective', text: 'She is before you. Turn aside' }, { do: 'hint', text: 'A log lies over the drop, to the right.' }] });
 triggers.push({ id: 'hang-back', after: 'wolf-ahead', actions: [{ do: 'switch', id: 'wolf-up', on: true }] });
@@ -337,7 +338,7 @@ export default level(k, {
     { zone: zone(39.6, 24, -420, 35.2, 22, 34), dir: at(-1, 0, 0), strength: 12, period: 5.5, on: 3, phase: 0 },
   ],
   // On a wall the lens falls back, so that there is a man on a height and not a back against a stone: how far up it goes, and how far down.
-  views: ([[0, 5.6, -59, 7, 7, 3], [0, 10.4, -193.6, 36, 5.6, 3], [87, -2, -299.8, 7, 8, 3], [86, 6.4, -304, 12, 6, 3], [10, 24.6, -436, 40, 10, 3], [-6, 36.4, -450.6, 6, 9, 3], [20, 47.4, -462.6, 6, 9, 3], [4, 58.8, -480, 48, 10, 3]] as const).map(([x, y, z, w, h, d], i) => ({ id: `height-${i}`, zone: zone(x, y, z, w, h, d), dist: 8.2, fov: 62 })),
+  views: ([[0, 5.6, -59, 7, 7, 3], [0, 10.4, -193.6, 36, 5.6, 3], [87, -2, -299.8, 7, 8, 3], [86, 6.4, -304, 12, 6, 3], [16, 24.6, -444.5, 14, 10, 3], [-5, 36.4, -452, 8, 9, 3], [20, 47.4, -462.6, 6, 9, 3], [4, 58.8, -480, 48, 10, 3], [89, -1.4, -242.6, 10, 12, 3], [86, 10.4, -387.6, 10, 6, 11]] as const).map(([x, y, z, w, h, d], i) => ({ id: `height-${i}`, zone: zone(x, y, z, w, h, d), dist: 8.2, fov: 62 })),
   // One move to a foe, and none of it said before he can use it. The beasts teach what no blade is any good for.
   teaches: [
     { foes: 'a', only: ['strike', 'dodge'] }, { foes: 'z', only: ['strike', 'parry'] }, { foes: 'b', only: ['parry', 'riposte', 'finish'] }, { foes: 'c', only: ['wheel', 'lock', 'dodge'] }, { foes: 'k', only: ['break', 'finish'] },

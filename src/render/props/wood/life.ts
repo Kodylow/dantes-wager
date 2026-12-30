@@ -42,7 +42,7 @@ const LANE: P3[] = WOOD.lane.slice(2, -1).map(p => [p.x, p.y, p.z]);
 const LEN = LANE.slice(1).reduce((a, p, i) => [...a, a[i] + Math.hypot(p[0] - LANE[i][0], p[2] - LANE[i][2])], [0]);
 const along = (s: number) => { let i = 0; while (i < LEN.length - 2 && LEN[i + 1] < s) i++; const u = Math.max(0, Math.min(1, (s - LEN[i]) / (LEN[i + 1] - LEN[i]))), a = LANE[i], b = LANE[i + 1], l = LEN[i + 1] - LEN[i]; return { p: [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u] as P3, dx: (b[0] - a[0]) / l, dz: (b[2] - a[2]) / l, up: Math.max(a[1], b[1]) + 3.8 }; };
 
-interface Topple { o: Object3D; pivot: Group; near: number; x: number; z: number; t: number; dur: number; from: number; decor: boolean }
+interface Topple { o: Object3D; pivot: Group; near: number; x: number; z: number; t: number; dur: number; from: number; decor: boolean; /** The solid it is, and since when it has been going down. */ id?: string; gone: number; y: number }
 
 /** Seconds she is to be seen in the first clearing. */ const WATCH = 10.5;
 /** Everything that moves, and the light. Reads the sim, never writes to it. */
@@ -67,15 +67,15 @@ export class Life {
       m.tube([[B.x, B.y, B.z], [0.7, 1.33, 14.02], [0, 1.3, 14.0], [-0.7, 1.42, 13.9]].map(p => on(p as P3)), t => 0.03 - t * 0.018, 6, 0x2c251f); limb(m, on([0.9, 1.36, 13.98]), [-0.4, 0.8, -0.5], 0.8, 0.02, rand, 1, 0x2c251f, 4); limb(m, on([-0.1, 1.31, 14]), [-0.6, -0.5, -0.4], 0.8, 0.02, rand, 1, 0x2c251f, 4); limb(post, [2.2, 2, 13.7], [0.6, 0.9, 0.1], 0.8, 0.02, rand, 1, 0x2c251f, 4); limb(post, [2, 2.7, 13.6], [-0.8, 0.6, 0.1], 0.8, 0.02, rand, 1, 0x2c251f, 4);
       this.bar = new Mesh(m.build(), bark); this.stub = new Mesh(post.build(), bark); this.bar.castShadow = this.stub.castShadow = true; this.root.add(this.bar, this.stub); }
     this.lawn = new Lawn(rand); this.root.add(this.lawn.root, this.grey.root, this.star, this.dome, this.mount, this.leo.root, this.leon.root, this.she.root);
-    for (const f of WOOD.falls) { const o = land.falling.get(f.id)!, s = WOOD.forms.find(q => q.s.id === f.id)!.s; this.hinge(o, s.yaw, s.h.z, s.h.y, f.near, s.c.x - Math.sin(s.yaw) * s.h.z, s.c.z - Math.cos(s.yaw) * s.h.z, 1.45, false); }
+    for (const f of WOOD.falls) { const o = land.falling.get(f.id)!, s = WOOD.forms.find(q => q.s.id === f.id)!.s; this.hinge(o, s.yaw, s.h.z, s.h.y, f.near, s.c.x - Math.sin(s.yaw) * s.h.z, s.c.z - Math.cos(s.yaw) * s.h.z, 1.45, false, f.id); }
     // Trees that come down across the banks overhead as the player runs beneath.
     const m = new Mesher(), pts: P3[] = []; for (let i = 0; i <= 8; i++) pts.push([noise(i, 0, 3) * 0.5, noise(i, 5, 3) * 0.3, 15 - i * 4]); m.tube(pts, t => 1.1 - t * 0.65, 10, 0x3b3128); for (let i = 0; i < 8; i++) limb(m, pts[4 + i % 5], [rand() - 0.5, rand() - 0.3, -0.5], 6, 0.3, rand, 2, 0x2c251f, 4); for (let i = 0; i < 9; i++) limb(m, [0, 0, 14.6], [rand() - 0.5, rand() - 0.5, 0.7], 3, 0.28, rand, 1, 0x3a2f26, 4);
     const g = m.build(); { const r = new Mesher(); r.surf(9, 7, (u, v) => { const a = u * 6.2832, b = (v - 0.5) * 3.1416, x = Math.cos(b) * Math.cos(a), y = Math.sin(b), z = -Math.cos(b) * Math.sin(a), k = 0.85 + fbm(x * 1.3 + 7, y * 1.3, z * 1.3) * 0.7; return [x * k, y * k * 0.8, z * k]; }, (_u, _v, p) => [0x6f6556, 0.7 + noise(p[0] * 3, p[1] * 3, p[2] * 3) * 0.3], true); this.ruin = new Ruin(r.build(), stone, g, bark, rand); this.root.add(this.ruin.root); }
     for (let i = 0; i < 26; i++) { const a = along(16 + i * 18.5); if (a.p[2] > -276 && a.p[2] < -250) continue; const sd = i % 2 ? 1 : -1, o = new Mesh(g, bark), yaw = Math.atan2(a.dx, a.dz) + sd * 1.5708 + (rand() - 0.5) * 0.5; o.castShadow = true; o.position.set(a.p[0], a.up + 0.9, a.p[2]); o.rotation.y = yaw; this.root.add(o); this.hinge(o, yaw, 14, 0.9, 30, a.p[0], a.p[2], 1.5, true); }
   }
   /** Hang `o` from its far foot so it can stand up and fall into place. */
-  private hinge(o: Object3D, yaw: number, half: number, down: number, near: number, x: number, z: number, dur: number, decor: boolean) {
-    const p = new Group(), at = o.position.clone(); p.position.set(at.x + Math.sin(yaw) * half, at.y - down, at.z + Math.cos(yaw) * half); p.rotation.order = 'YXZ'; p.rotation.y = yaw; this.root.add(p); o.position.set(0, down, -half); o.rotation.set(0, 0, 0); p.add(o); this.topples.push({ o, pivot: p, near, x, z, t: dur, dur, from: 1.35, decor });
+  private hinge(o: Object3D, yaw: number, half: number, down: number, near: number, x: number, z: number, dur: number, decor: boolean, id?: string) {
+    const p = new Group(), at = o.position.clone(); p.position.set(at.x + Math.sin(yaw) * half, at.y - down, at.z + Math.cos(yaw) * half); p.rotation.order = 'YXZ'; p.rotation.y = yaw; this.root.add(p); o.position.set(0, down, -half); o.rotation.set(0, 0, 0); p.add(o); this.topples.push({ o, pivot: p, near, x, z, t: dur, dur, from: 1.35, decor, id, gone: 0, y: at.y - down });
   }
   tick(time: number, dt: number, sim: Sim, scene: OnScreen | null) {
     this.lawn.tick(time, dt, scene, this.cam);
@@ -85,7 +85,7 @@ export class Life {
     // One star, seen only from above the wood, and again when Virgil says who sent him (2.55).
     const dusk = on('answer') || on('answer-sent') || on('refusal') || (on('errand') || on('ladies')) && this.cam.y > -100; this.star.visible = dusk || !fled && f.x > 50 && f.z < -195 && f.z > -345; this.star.position.set(dusk ? 0 : 99.5, dusk ? 46 : 100, dusk ? 140 : -328); this.star.lookAt(this.cam); this.star.scale.setScalar((dusk ? 0.45 : 0.8) * (1 + 0.07 * Math.sin(time * 1.9)));
     this.grey.root.visible = this.cam.x > 88 && this.cam.y > 18 && Math.hypot(this.cam.x - 111, this.cam.z + 401) < 60;
-    this.close(sim, jump ? 99 : dt); this.glade(sim, dt); this.air(f, { fled, met, foes: sim.enemies.filter(e => Math.hypot(e.p.x - f.x, e.p.z - f.z) < 40).length }, jump ? 99 : dt); this.beasts(time, dt, f, { fled, met, on, seen }, sim); this.fall(f, dt, fled, jump); this.ruin.update(jump ? 99 : dt, sim, sim.chases.find(q => q.on), this.she.root.position, this.gap < 40); this.lead(time, dt, f, met, seen('answer') ? 111.5 : seen('errand') ? 102.2 : seen('places') ? 70 : 35.5, sim, jump);
+    this.close(sim, jump ? 99 : dt); this.glade(sim, dt); this.air(f, { fled, met, foes: sim.enemies.filter(e => Math.hypot(e.p.x - f.x, e.p.z - f.z) < 40).length }, jump ? 99 : dt); this.beasts(time, dt, f, { fled, met, on, seen }, sim); this.fall(f, dt, fled, jump, sim); this.ruin.update(jump ? 99 : dt, sim, sim.chases.find(q => q.on), this.she.root.position, this.gap < 40); this.lead(time, dt, f, met, seen('answer') ? 111.5 : seen('errand') ? 102.2 : seen('places') ? 70 : 35.5, sim, jump);
   }
   /** What still water mirrors: one picture of the wood from where Dante wakes, taken as soon as the trees stand. */
   private reflect() { if (this.shown || !this.renderer || !this.scene || this.land.beds.empty) return; this.shown = true; this.cube.position.set(0, 1.1, 2); this.land.beds.update(0, 2, 0, -1, 130); this.cube.update(this.renderer as never, this.scene); /* Skin, steel and wool stand in the same light as the trees. */ this.scene.environment = mirror.texture; this.scene.environmentIntensity = 2.6; }
@@ -176,13 +176,20 @@ export class Life {
   }
   /** The flight. While he keeps his distance she is not behind him but beside and a little before, on the open side, and springs across his way; where the ground breaks off she is over it in one bound and stands waiting.
    *  Let him slow, and she turns, and is where the chase has her: at his back. */
+  /** A rotten log under his feet: it groans and shakes for as long as it will still bear him, then goes down whole, with the splinters after it. */
+  private rot(q: Topple, sim: Sim, dt: number) {
+    const left = sim.armed.get(`crack-${q.id}`), out = sim.hidden.has(q.id!), p = q.pivot, at = { x: q.x, y: q.y + 1, z: q.z };
+    if (!out) { q.gone = 0; const k = left === undefined ? 0 : Math.max(0, 1 - left / 2.3), j = k * 0.05; p.position.y = q.y - k * k * 0.12 + Math.sin(q.t * 90 + left! * 55 || 0) * j * 0.5; p.rotation.z = Math.sin((left ?? 0) * 47) * j; if (k > 0 && Math.random() < dt * 9 * k) { ASKS.bursts.push({ p: at, what: 'dust', size: 0.8, n: 4, wide: 1.6 }); ASKS.noises.push({ name: 'timber', p: at, db: -4 + k * 6, rate: 1.5 + Math.random() * 0.6 }); } return; }
+    if (!q.gone) { ASKS.bursts.push({ p: at, what: 'dust', size: 2.6, n: 14, wide: 3 }); ASKS.jolts.push({ k: 0.9, p: at }); ASKS.noises.push({ name: 'collapse', p: at, db: 5 }, { name: 'timber', p: at, db: 7, rate: 0.9 }); }
+    q.gone += dt; p.position.y = q.y - 8 * q.gone * q.gone; p.rotation.z = q.gone * 0.35; p.rotation.x += q.gone * 0.5; if (q.gone > 3) q.o.visible = false;
+  }
   /** Her part in what comes at him: she drops back, gathers, and goes over his head, or is at his heels as the tree comes down. */
   private perilous(t: number, dt: number, sim: Sim): boolean {
-    const n = sim.perils.now; if (!n) { this.after = null; return false; } const r = this.she.root, at = r.position, P = sim.player.p, fx = -Math.sin(n.yaw), fz = -Math.cos(n.yaw), rx = -fz * n.peril.side, rz = fx * n.peril.side, secs = n.peril.secs, go = secs - 0.44, floor = (x: number, y: number, z: number) => sim.world.ground(x, z, y + 3, 0.3)?.y ?? y;
+    const n = sim.perils.now, r = this.she.root; r.rotation.order = 'YXZ'; r.rotation.x = 0; if (!n) { this.after = null; return false; } const at = r.position, P = sim.player.p, fx = -Math.sin(n.yaw), fz = -Math.cos(n.yaw), rx = -fz * n.peril.side, rz = fx * n.peril.side, secs = n.peril.secs, go = secs - 0.44, floor = (x: number, y: number, z: number) => sim.world.ground(x, z, y + 3, 0.3)?.y ?? y;
     if (this.after !== n) { this.after = n; this.off.copy(at).sub(P as Vector3); this.bound = null; ASKS.noises.push({ name: 'g_snarl', p: { x: at.x, y: at.y + 3, z: at.z }, db: 5 }); } r.rotation.y = n.yaw;
-    if (n.peril.kind === 'trunk' || n.t < go) { const k = ease(Math.min(1, n.t / Math.min(go, 0.6))), b = n.peril.kind === 'trunk' ? 5.4 : 8.5, x = P.x + this.off.x * (1 - k) + (-fx * b + rx * 1.6) * k, z = P.z + this.off.z * (1 - k) + (-fz * b + rz * 1.6) * k; at.set(x, damp(at.y, floor(x, P.y, z), 14, dt), z); this.she.update(n.t < go - 0.1 || n.peril.kind === 'trunk' ? 'run' : 'crouch', dt, t, 1.9, n.peril.kind === 'trunk' ? 0.2 : -0.1); this.leapt.copy(at); return n.t < secs + 0.35 || n.peril.kind !== 'trunk'; }
+    if (n.peril.kind === 'trunk' || n.t < go) { const k = ease(Math.min(1, n.t / Math.min(go, 0.6))), b = n.peril.kind === 'trunk' ? 5.8 : 11.5, x = P.x + this.off.x * (1 - k) + (-fx * b + rx * 1.6) * k, z = P.z + this.off.z * (1 - k) + (-fz * b + rz * 1.6) * k; at.set(x, damp(at.y, floor(x, P.y, z), 14, dt), z); this.she.update(n.t < go - 0.1 || n.peril.kind === 'trunk' ? 'run' : 'crouch', dt, t, 1.9, n.peril.kind === 'trunk' ? 0.2 : -0.1); this.leapt.copy(at); return n.t < secs + 0.35 || n.peril.kind !== 'trunk'; }
     // Over him: she leaves the ground behind his back and meets it well in front.
-    const u = Math.min(1, (n.t - go) / 0.86), ex = n.p.x + fx * 8.5 - rx * 1.2, ez = n.p.z + fz * 8.5 - rz * 1.2, ey = floor(ex, n.p.y, ez), A = this.leapt; at.set(A.x + (ex - A.x) * u, A.y + (ey - A.y) * u + Math.sin(u * Math.PI) * 2.5, A.z + (ez - A.z) * u); r.rotation.y = Math.atan2(-(ex - A.x), -(ez - A.z)); this.she.update('spring', dt, t, u);
+    const u = Math.min(1, (n.t - go) / 0.86), ex = n.p.x + fx * 8.5 - rx * 1.2, ez = n.p.z + fz * 8.5 - rz * 1.2, ey = floor(ex, n.p.y, ez), A = this.leapt; at.set(A.x + (ex - A.x) * u, A.y + (ey - A.y) * u + Math.sin(u * Math.PI) * 0.8, A.z + (ez - A.z) * u); r.rotation.y = Math.atan2(-(ex - A.x), -(ez - A.z)); r.rotation.x = -0.72 * Math.sin(Math.min(1, u * 1.25) * Math.PI) ** 0.7; /* She comes at him head first, not standing up in the air. */ this.she.update('spring', dt, t, u);
     if (u >= 1 && !this.landed) { this.landed = true; const p = { x: ex, y: ey, z: ez }; ASKS.bursts.push({ p, what: 'dust', size: 3.4, n: 12, wide: 2.6 }); ASKS.jolts.push({ k: 0.9, p }); ASKS.noises.push({ name: 'g_slam', p, db: 5 }, { name: 'g_roar', p, db: 5, rate: 1.1 }); } if (u < 1) this.landed = false; return true;
   }
   private after: object | null = null; private off = new Vector3(); private leapt = new Vector3(); private landed = false;
@@ -205,9 +212,9 @@ export class Life {
     turn(going > 1.5 && near > 0.5 ? Math.atan2(-(to.x - at.x), -(to.z - at.z)) : Math.atan2(-(P.x - at.x), -(P.z - at.z)), 9); W.update(going > 3 ? 'run' : going > 0.4 ? 'prowl' : 'crouch', dt, t, going > 3 ? Math.min(1.9, going / 4.2) : going / 4.2);
   }
   /** Trees stand until the flight reaches them, then come down in front of the player. */
-  private fall(f: { x: number; y: number; z: number }, dt: number, fled: boolean, jump: boolean) {
+  private fall(f: { x: number; y: number; z: number }, dt: number, fled: boolean, jump: boolean, sim: Sim) {
     for (const q of this.topples) { const d = Math.hypot(f.x - q.x, f.z - q.z); q.o.visible = fled && Math.hypot(this.cam.x - q.x, this.cam.z - q.z) < 120; if (!fled) q.t = 0; else if (jump && d < q.near) q.t = q.dur; else if (d < q.near || q.t > 0) { const was = q.t; q.t = Math.min(q.dur + 0.5, q.t + dt); if (was < q.dur && q.t >= q.dur) { const at = { x: q.x, y: q.pivot.position.y, z: q.z }; ASKS.bursts.push({ p: at, what: 'dust', size: 3, n: 9, wide: 2.4 }); ASKS.jolts.push({ k: 0.75, p: at }); ASKS.noises.push({ name: 'timber', p: at, db: 4, rate: 1.1 }, { name: 'g_slam', p: at, db: 2 }); } }
-      const u = Math.min(1, q.t / q.dur), e = u ** 2.6, b = q.t > q.dur ? Math.sin((q.t - q.dur) * 26) * Math.exp(-(q.t - q.dur) * 9) * 0.03 : 0; q.pivot.rotation.x = q.from * (1 - e) + Math.max(0, b); }
+      const u = Math.min(1, q.t / q.dur), e = u ** 2.6, b = q.t > q.dur ? Math.sin((q.t - q.dur) * 26) * Math.exp(-(q.t - q.dur) * 9) * 0.03 : 0; q.pivot.rotation.x = q.from * (1 - e) + Math.max(0, b); if (q.id) this.rot(q, sim, dt); }
   }
   /** Virgil goes ahead, and waits. "Then he moved on, and I behind him followed." (1.136) */
   private lead(t: number, dt: number, f: { x: number; y: number; z: number }, met: boolean, max: number, sim: Sim, jump: boolean) {

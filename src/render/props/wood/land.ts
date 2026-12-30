@@ -5,7 +5,8 @@ import { WOOD } from '../../../levels/wood.ts';
 import { inclined, bole, brake, buttress, crag, cross, fallen, fbm, heave, hewn, incline, limb, Mesher, noise, unit, type Look, type P3 } from './geo.ts';
 import { bark, earth, pit, ray, cold, shaft, stone, water } from './mat.ts';
 import { Crags, loadCrags, type Dress, type Slab } from './crags.ts';
-import { bares, Beds, coarse, cutter, loadKit, sprays, type Plant } from './kit.ts';
+import { bares, Beds, coarse, cutter, LITTER, loadKit, sprays, type Plant } from './kit.ts';
+import { field } from '../../elements/field.ts';
 
 const LOOK: Partial<Record<Form, Look>> = {
   // Of the ground, colour says shadow, wet and moss, not a hue: see `soil` in kit.ts.
@@ -27,7 +28,7 @@ export class Land {
   root = new Group(); parts: Part[] = []; falling = new Map<string, Mesh>(); gates = new Map<string, Mesh>(); boughs = new Map<string, Mesh>(); crowns: { id: string; dead: Mesh; beam: Mesh; leak: Mesh }[] = []; private into: Mesher | null = null;
   private cells = new Map<string, { m: Mesher; mat: Material; x: number; z: number; small: boolean }>();
   private r: () => number; private live: Solid[] = []; private stood: Record<'snag' | 'twisted' | 'boulder' | 'stump', Solid[]> = { stump: [], snag: [], twisted: [], boulder: [] }; /** Fallen trunks, in lengths laid end to end. */ private lain: Plant[] = [];
-  constructor(rand: () => number) { this.r = rand; this.solids(); for (const q of WOOD.ramps) if (q.w < 4) buttress(this.at(bark, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q); else incline(this.at(earth, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q, LOOK[q.form]!); this.terrain(); this.shafts(); this.pale(); this.crowned(); this.mouth(); for (const c of this.cells.values()) if (c.m.tris) this.add(new Mesh(c.m.build(), c.mat), c.mat !== earth && !c.small, c.small ? 62 : Infinity); this.trees(); }
+  constructor(rand: () => number) { this.r = rand; field.soft = (x, z, y) => this.soft(x, z, y); field.litter = LITTER; this.solids(); for (const q of WOOD.ramps) if (q.w < 4) buttress(this.at(bark, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q); else incline(this.at(earth, (q.a[0] + q.b[0]) / 2, (q.a[2] + q.b[2]) / 2), q, LOOK[q.form]!); this.terrain(); this.shafts(); this.pale(); this.crowned(); this.mouth(); for (const c of this.cells.values()) if (c.m.tris) this.add(new Mesh(c.m.build(), c.mat), c.mat !== earth && !c.small, c.small ? 62 : Infinity); this.trees(); }
   /** `small`: things too slight to be missed far off or to throw a shadow worth its cost. */
   private at(mat: Material, x: number, z: number, small = false) { if (this.into) return this.into; const i = Math.round(x / CELL), j = Math.round(z / CELL), k = `${mat.id}:${i}:${j}:${small}`; let c = this.cells.get(k); if (!c) this.cells.set(k, c = { m: new Mesher(), mat, x: i * CELL, z: j * CELL, small }); return c.m; }
   private add(o: Mesh | InstancedMesh, cast: boolean, reach = Infinity) { o.castShadow = cast; o.receiveShadow = true; const s = o instanceof InstancedMesh ? (o.computeBoundingSphere(), o.boundingSphere!) : o.geometry.boundingSphere!; let side = 0; if (!(o instanceof InstancedMesh)) { o.geometry.computeBoundingBox(); const b = o.geometry.boundingBox!; side = Math.max(b.min.x, -b.max.x); } this.parts.push({ o, x: s.center.x, z: s.center.z, r: s.radius, reach, side }); this.root.add(o); }
@@ -162,6 +163,9 @@ export class Land {
   private on(q: typeof WOOD.ramps[number], s: number, d: number): P3 { const L = Math.hypot(q.b[0] - q.a[0], q.b[2] - q.a[2]), fx = (q.b[0] - q.a[0]) / L, fz = (q.b[2] - q.a[2]) / L, x = q.a[0] + fx * d + fz * s, z = q.a[2] + fz * d - fx * s; return [x, inclined(q, s, d, x, z), z]; }
   /** Height of the drawn floor at a place in the open, or null where nobody walks. */
   private stand(x: number, z: number): number | null { let high: number | null = null; for (const s of this.turfed) { const e = this.brink(s, x, z), y = s.c.y + s.h.y; if (e > 0.6 && (high === null || y > high)) high = y + this.sod(s, x, z, e - 0.25).y; } if (high !== null) return high; for (const { s, form } of WOOD.forms) { if (form !== 'ground' || s.yaw) continue; const ex = s.h.x - Math.abs(x - s.c.x), ez = s.h.z - Math.abs(z - s.c.z); if (ex > 0.3 && ez > 0.3) { const l = this.lie(s, x, z, Math.min(ex, ez)); return l.wet > 0.62 ? null : s.c.y + s.h.y + l.y; } } return null; }
+  private open = WOOD.forms.filter(f => f.form === 'ground' && !f.s.yaw).map(f => f.s);
+  /** For whatever falls or treads there: see `field.soft`. */
+  private soft(x: number, z: number, y: number) { for (const s of this.open) { const top = s.c.y + s.h.y; if (Math.abs(top - y) > 0.5) continue; const ex = s.h.x - Math.abs(x - s.c.x), ez = s.h.z - Math.abs(z - s.c.z); if (ex > 0 && ez > 0) { const l = this.lie(s, x, z, Math.min(ex, ez)); return { up: l.y, wet: l.wet }; } } return null; }
   /** What the wood repeats, set out now and drawn once the scans are here. */
   readonly beds = new Beds();
   private trees() {
@@ -213,7 +217,7 @@ export class Land {
     for (let z = -590; z < 20; z += 1.5) for (let x = -112; x < -24; x += 1.5) {
       const px = x + w(1), pz = z + w(1), way = this.offWay(px, pz); if (way < 6.6 || way > 14 || this.near(px, pz).d < 0.2) continue; const gx = this.drawn(px + 0.5, pz) - this.drawn(px - 0.5, pz), gz = this.drawn(px, pz + 0.5) - this.drawn(px, pz - 0.5), S = Math.hypot(gx, gz); if (S < 0.55 || r() > S) continue;
       // The steeper, the more of them it takes, one over another.
-      for (let i = 0, n = Math.max(1, Math.round(S * 0.9)); i < n; i++) { const t = ((i + 0.5) / n - 0.5) * 1.5, X = px + gx / S * t, Z = pz + gz / S * t, y = this.drawn(X, Z); if (y > -14) slabs.push({ x: X, y, z: Z, gx, gz, s: 0.75 + r() * 0.45, out: 0.7 }); }
+      for (let i = 0, n = Math.max(1, Math.round(S * 0.65)); i < n; i++) { const t = ((i + 0.5) / n - 0.5) * 1.5, X = px + gx / S * t, Z = pz + gz / S * t, y = this.drawn(X, Z); if (y > -14) slabs.push({ x: X, y, z: Z, gx, gz, s: 0.75 + r() * 0.45, out: 0.7 }); }
     }
     // Under each giant its sculpted foot, a little sunk, for a skin of earth lies between the roots.
     const feet = oak.flat().map(p => ({ ...p, y: p.y - 0.06 * p.s })), stood = (l: Solid[], size: (s: Solid) => number, sink: number): Plant[] => l.map(s => ({ x: s.c.x, y: (this.stand(s.c.x, s.c.z) ?? s.c.y - s.h.y + 0.4) - sink, z: s.c.z, s: size(s), yaw: r() * 6.28 }));
