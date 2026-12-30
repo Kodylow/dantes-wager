@@ -130,14 +130,14 @@ function ride(g: Nimrod, d: V3, face: V3, rig: Rig): Mark {
   if (R.id === 'strap') {
     // From below and outside him, along the belt: his blade, the leather, the beard hanging over them and the mouth over that.
     if (swat) { const o = F[other].p; return mark(d, by(d, lerp(3.4, 4, near), lerp(0.6, 0, near), 7), mix(breast, o, lerp(0.16, 0.06, near)), lerp(52, 58, near), 0.45); }
-    const last = R.step === 3 ? 1 : 0, k = S(go); return mark(d, by(d, lerp(3.8, 2.8, R.step / 3), lerp(0.6, -0.8, last), lerp(6.6, 5.7, k) + last * 0.8), mix(breast, swayed, lerp(0.05, 0.16, last)), last ? lerp(50, 56, k) : lerp(50, 44, k), 0.55);
+    const last = R.step === 3 ? 1 : 0, k = S(go); return mark(d, by(d, lerp(3.2, 2.6, R.step / 3), lerp(0.7, -0.7, last), lerp(5, 4.5, k) + last * 0.7), mix(breast, swayed, lerp(0.05, 0.16, last)), last ? lerp(50, 56, k) : lerp(50, 45, k), 0.55);
   }
   const mouth = on(g, N.mouth);
   // Out before the face, where the whole of the swing is seen, under the beard and up to the jaw.
-  if (R.step === 0) return mark(d, by(d, lerp(3, 6, S(u)), lerp(-0.6, 0.9, S(u)), lerp(6.6, 5.4, S(u))), mix(breast, mouth, lerp(0.12, 0.3, S(u))), lerp(58, 54, S(u)), 0.42);
+  if (R.step === 0) return mark(d, by(d, lerp(2.7, 4.8, S(u)), lerp(-0.6, 0.8, S(u)), lerp(5.4, 4.6, S(u))), mix(breast, mouth, lerp(0.12, 0.3, S(u))), lerp(58, 54, S(u)), 0.42);
   // His mouth, the horn going into it, and the man beside it with his soles on the jaw: from the side the horn does not come by. Nearer with each heave.
-  if (R.step === 1) return mark(d, by(d, lerp(6.4, 5.6, R.pull), lerp(1.1, 0.4, R.pull), lerp(4.4, 4, R.pull)), mix(breast, mouth, 0.3), lerp(56, 50, R.pull), 0.45);
-  if (R.step === 2) return mark(d, by(d, lerp(5.4, 4.4, S(u)), lerp(0, -1.2, S(u)), lerp(4.6, 6.4, S(u))), mix(breast, mouth, 0.34), lerp(52, 58, S(u)), 0.42);
+  if (R.step === 1) return mark(d, by(d, lerp(4.9, 4.2, R.pull), lerp(0.9, 0.4, R.pull), lerp(4.3, 3.9, R.pull)), mix(breast, mouth, 0.26), lerp(56, 50, R.pull), 0.45);
+  if (R.step === 2) return mark(d, by(d, lerp(4.2, 3.6, S(u)), lerp(0, -1, S(u)), lerp(4.2, 5.3, S(u))), mix(breast, mouth, 0.28), lerp(52, 58, S(u)), 0.42);
   // Struck off him towards the lens, which gives ground before him, low, with the end of a king behind.
   if (R.step === 3) { const k = S((R.t - K.gone) / 0.9), e = by(d, 4.4, -0.8, 6.8); return mark(d, mix(e, v(d.x + 2.8, Math.max(2, d.y + 0.7), d.z + 7.4), k), mix(breast, mix(mouth, v(0, 16, 4), k), lerp(0.55, 0.22, k)), lerp(56, 72, k), 0.42); }
   if (R.step === 4) { const k = S((R.t - 1) / 1); return mark(d, v(d.x + lerp(3.2, 2.6, k), Math.max(1.1, d.y + lerp(1.2, 1, k)), d.z + lerp(7.2, 5.4, k)), mix(breast, v(0, 13, 4), lerp(0.18, 0.13, k)), lerp(70, 62, k), 0.45); }
