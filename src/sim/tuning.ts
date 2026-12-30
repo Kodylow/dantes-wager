@@ -57,11 +57,11 @@ export const T = {
   stepDown: 1.3,
   /** Metres a second at which a rolling weight sheds a man it is pushing off its side. */ shoulder: 4, /** Metres of foot in front of the ankle: how far from a brink a foe stops that is shoved toward it. */ foot: 0.12,
   /** A foe goes up or down after him: how high, how far, how long the leap takes, how long it looks at the ledge first. */
-  vault: { /** Seconds without a way to him before it leaps a gap, and how wide. */ maroon: 2, gap: 9, up: 3.2, down: 5, reach: 2.6, secs: 0.62, wait: 0.55, kinds: ['umbra', 'hound'] as string[] },
+  vault: { /** Seconds without a way to him before it leaps a gap, and how wide. */ maroon: 2, gap: 9, up: 3.2, down: 5, /** Those born of the storm come down from anywhere. */ storm: 14, reach: 2.6, secs: 0.62, wait: 0.55, kinds: ['umbra', 'hound'] as string[] },
   /** Driven into stone or a friend faster than `speed`. */
   /** What falls on the many when others shoot at them. */ shaft: { many: { dmg: 60, poise: 50, push: 2 }, great: { dmg: 50, poise: 30, push: 0 } },
   slam: { speed: 9, dmg: 16, poise: 45, fall: 9, abyss: 7, lost: 5, below: 2.5 },
-  lock: { range: 18, next: 11, walk: 3.9 },
+  lock: { range: 18, next: 11, walk: 3.9, /** A fixed foe who lies on the floor further off than this lets go of him as he strikes another. */ lost: 6 },
   /** The hand. `take`: seconds to draw a thing in; `more`: until the next measure of it; `burns`: until it turns on him; `foe`: until a body slips from it. */
   hand: { take: 0.18, more: 0.55, after: 0.28, burns: 6, foe: 1.6, ire: 2.2, burst: 9, far: 18, arrow: 6, body: 4.2, hurl: 7.5, toss: 3.2, pace: 0.8, /** A strong blow sends three, and together they are this much more than what was held. */ split: 1.35 },
   /** A foe broken with less than `weak` of its health left kneels, for `secs`. Naming its sin takes `spare` seconds beside it. */
@@ -79,7 +79,8 @@ export const T = {
   /** Seconds a foe reels from a cut and from a strong blow; after `max` cuts in one opening it springs away. */
   reel: { cut: 0.5, stagger: 0.85, max: 4 },
   /** How much further out those wait who do not press. */
-  ring: { back: 1.9 },
+/** Walking into a living foe: how near the two bodies come (share of its width), how much of the overlap it yields, and how fast it can be shoved. */ jostle: { close: 0.7, give: 0.75, pace: 5 },
+  ring: { back: 1.9, /** Those who wait are never still: metres in and out, radians from side to side. */ breathe: 0.35, sway: 0.24, /** One left alone goes round him: pace, then the quick step of one who stands wrong. */ lone: 0.87, swift: 4, /** Further round him than this he is behind him, before the lens. */ seen: 1.75 },
   /** How often a ready umbra steps back out of a heavy swing, when in the swing, and how far. */
   shy: { odds: 0.8, at: 0.27, back: 2.2 },
   /** Share of damage a brute takes when it is not open; what its blow does to its own side; poise it loses by charging into stone, and seconds it is dazed. */
@@ -99,7 +100,9 @@ export const T = {
   /** The crowd. `hp`: a common body's health, by kind; it never guards, and any blow interrupts it. `dmg`: share of an elite's blow. `strong`: how much more a strong blow does to one. `reel`: seconds it staggers from a cut. */
   common: { hp: { umbra: 36, hound: 22, archer: 20 } as Partial<Record<string, number>>, dmg: 0.42, strong: 1.6, /** With no more life than this, coming down kills him. */ weak: 9, reel: 0.75, shot: 0.5, /** How many may strike at once, by how many are there, and seconds between. */ press: [1, 1, 2, 2, 3, 3, 4], lull: 0.3, vary: 0.35, apart: 0.14, ring: 2.5 },
   /** From body to body. `range`: how far a press reaches for the next. `warp`: further a blow travels to it. `dash`: beyond this the approach is a rush. `free`: seconds after a killing contact when the next press may cut in. */
-  flow: { range: 7.5, warp: 2.2, dash: 3.3, rush: 4, free: 0.07, /** Metres a second at most, however far the foe. */ top: 32 },
+  flow: { range: 7.5, warp: 2.2, dash: 3.3, rush: 4, free: 0.07, /** Metres a second at most, within the blow's own step. */ top: 13 },
+  /** The way to a man further off than the blow's own step, run on his feet before it begins. `v`, `accel`: how fast. `from`: what the first push gives him. `share`: how much of `v` the step inside a blow keeps up. `least`: nearer than this he never runs. `back`: leaning this far away from the man breaks it off. `most`: seconds. */
+  close: { v: 9, /** How fast he still is when the blow begins, and how hard he slows to that. */ into: 8.5, ease: 45, accel: 60, from: 4, share: 0.85, least: 0.7, back: -0.4, turn: 18, /** How hard he slows while he lifts the blade. */ brake: 30, most: 1.1, /** The first stroke of a blow he has run into has his whole weight behind it. */ weight: 1.5 },
   /** Kills without a pause. `tiers`: kills for each step. `hold`: seconds allowed between them. `bite`: damage by step. `reach`: metres added. `heal`: health for a kill. `wave`: radius of the shock off a strong blow at the third step. */
   streak: { tiers: [5, 12, 25], hold: 5.5, bite: [1, 1.3, 1.6, 2.2], reach: [0, 0.15, 0.4, 0.7], heal: [0, 1, 2.5, 4], range: [0, 0.5, 1.5, 2.5], wave: 3.6, awe: 5.5 },
   /** Finishers on common bodies: how much faster, how soon after the kill the next press may cut in, and how near another must stand to die on the same blade. */

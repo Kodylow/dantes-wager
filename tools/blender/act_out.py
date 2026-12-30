@@ -43,7 +43,7 @@ def sword():
     return np.array(v), f
 if __name__ == '__main__':
     a = sys.argv[1:]; o = lambda k, d: a[a.index('--' + k) + 1] if '--' + k in a else d; x, _, y = a[0].partition(':'); m = importlib.import_module(x).CLIPS[y]; W, H = int(o('w', 250)), int(o('h', 200)); reset(W, H); b = Body(ROOT + '/public/assets/body/hero.glb'); me = dress(b); floor()
-    t, at, r, root, hips, P, R, C, wish = weighed(m, a[1], b); end = C[:, -1]; print('end at contacts, off the wish by', [round(float(np.linalg.norm(end[int(s * FPS)] - wish[int(s * FPS)])), 2) for s in m.hits], 'fastest', round(float(np.linalg.norm(np.diff(end, axis=0), axis=1).max() * FPS)), 'm/s')
+    t, at, r, root, hips, P, R, C, wish = weighed(m, a[1], b); end = C[:, -1]; m.head and print('end at contacts, off the wish by', [round(float(np.linalg.norm(end[int(s * FPS)] - wish[int(s * FPS)])), 2) for s in m.hits], 'fastest', round(float(np.linalg.norm(np.diff(end, axis=0), axis=1).max() * FPS)), 'm/s')
     it = material('iron', (.10, .095, .09), .4, .9); steel = hasattr(m, 'grips'); sv, sf = sword(); blade = mesh('sword', sv, sf, material('steel', (.75, .77, .8), .3, .9), smooth=False) if steel else None; ch = None if steel else mesh('chain', np.tile(RV, (MOST, 1)), np.concatenate([RF + k * len(RV) for k in range(MOST)]), it); wv, wf = weight(); ball = None if steel else mesh('ball', wv, wf, it, smooth=False)
     i0, i1 = int(float(o('from', 0)) * FPS), min(len(t) - 1, int(float(o('to', 99)) * FPS)); V = [float(x) for x in o('views', '35').split(',')]; film = '--film' in a; tmp = f'/tmp/act{os.getpid()}'
     def put(i):

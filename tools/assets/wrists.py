@@ -9,7 +9,7 @@ def bends(pos, rot, side):
     """Degrees, frame by frame: the whole bend, to the palm (+) or the back, to the little finger (+) or the thumb, and the forearm's roll from thumb up (0 where the arm is straight: there the shoulder does it)."""
     s, e, h = SH[side], EL[side], HA[side]; k = -1. if side == 'R' else 1.; u, a = norm(pos[:, e] - pos[:, s]), norm(pos[:, h] - pos[:, e]); q = np.einsum('tji,tj->ti', rot[:, h], a); n = np.cross(u, a); bent = np.linalg.norm(n, axis=1); n = norm(n); palm = -rot[:, h, :, 1]; palm = norm(palm - (palm * a).sum(1, keepdims=True) * a)
     roll = np.degrees(np.arctan2((palm * np.cross(a, n)).sum(1), k * (palm * n).sum(1))); return np.degrees(np.arccos(np.clip(k * q[:, 0], -1, 1))), np.degrees(np.arctan2(q[:, 1], np.maximum(k * q[:, 0], .05))), np.degrees(np.arcsin(np.clip(q[:, 2], -1, 1))), roll * (bent > .35)
-def ease_in(pos, rot, side, hold, hits=(), blade=True, tries=(0, 90, 180, 270), steps=260, hilt=None, still=None):
+def ease_in(pos, rot, side, hold, hits=(), blade=True, tries=(0, 90, 180, 270), steps=260, hilt=None, still=None, firm=14.):
     """hold: metres the hand may stray, frame by frame. hits: seconds at which steel meets something. blade: whether there is a sword in it.
     hilt: (where the middle of the fist should be, which way the hilt points, how firmly it is held, 0 to 1), each frame: a second hand on the same sword, which may roll round it as it likes. still: 0 to 1 each frame, how much the hand should stay turned as it was, where the clip meets another."""
     import torch
@@ -31,7 +31,7 @@ def ease_in(pos, rot, side, hold, hits=(), blade=True, tries=(0, 90, 180, 270), 
             C = 60 * r(np.cos(np.radians(FLEX - 6)) - cx).pow(2).sum() + 60 * r(cz - np.sin(np.radians(ULNAR - 4))).pow(2).sum() + 60 * r(-np.sin(np.radians(RADIAL - 4)) - cz).pow(2).sum() + 30 * r(.16 * bent + (.12 * side_.abs()) - up).pow(2).sum() + .15 * (1 - cx).sum()
             off = (H - H_).norm(dim=1) / hold if hilt is None else (1 - Wh) * (H - H_).norm(dim=1) / hold + Wh * (H + R @ p_ - Y_).norm(dim=1) / .012
             C = C + off.pow(2).sum() * .5 + 400 * far.pow(2).sum() + .12 * (1 - torch.cos(x[:, 3])).sum() + 2 * r(E[:, 1] - S_[:, 1] - .08).pow(2).sum() * 10
-            if blade: b, g_ = R @ bl_, R @ el_; C = C + ((1 - (b * B_).sum(1)) * (1.6 + 14 * N_)).sum() + ((1 - (g_ * D_).sum(1).pow(2)) * (6 * N_ + 1.5 * F_)).sum()
+            if blade: b, g_ = R @ bl_, R @ el_; C = C + ((1 - (b * B_).sum(1)) * (1.6 + firm * N_)).sum() + ((1 - (g_ * D_).sum(1).pow(2)) * (6 * N_ + 1.5 * F_)).sum()
             else:
                 K = 1 - Wh if hilt is not None else 1; C = C + (K * (1 - (hx * T(R0 @ f)).sum(1))).sum() * .3 + (K * (1 + (hy * T(-R0[:, :, 1])).sum(1))).sum() * .15
                 if hilt is not None: C = C + (Wh * (1 - ((R @ bl_) * Bh_).sum(1))).sum() * 12
@@ -68,10 +68,10 @@ def calm(rot, j, f, most=22.):
 def say(pos, rot, note=''):
     for side in 'RL':
         b, x, d, r = bends(pos, rot, side); bad = (np.abs(x) > FLEX + 5) | (d > ULNAR + 5) | (d < -RADIAL - 5) | (np.abs(r) > ROLL + 10) | (b > 75); print(f'{note}{side}: past a man\'s limits {100 * bad.mean():.0f}% of it; bend {b.max():.0f} at {b.argmax() / 30:.2f}, thumb {-d.min():.0f}, little finger {d.max():.0f}, forearm {np.abs(r).max():.0f}')
-def sound(pos, rot, hits=(), free=None):
-    """Both arms of a man with a sword in his right hand. free: metres each frame that the left hand may stray (less where it holds something)."""
+def sound(pos, rot, hits=(), free=None, firm=14.):
+    """Both arms of a man with a sword in his right hand. free: metres each frame that the left hand may stray (less where it holds something). firm: how hard the blade is held where it was drawn, at the hits."""
     n = len(pos); t = np.arange(n) / 30; near = np.exp(-(np.min([np.abs(t - x) for x in hits] or [t * 0 + 9], axis=0) / .08) ** 2); say(pos, rot, 'was ')
-    C, g, H, E, R = ease_in(pos, rot, 'R', .10 - .06 * near, hits); print('right', round(C, 1), 'rolled', g); put(pos, rot, 'R', H, E, R); C, g, H, E, R = ease_in(pos, rot, 'L', np.full(n, .08) if free is None else free, blade=False); put(pos, rot, 'L', H, E, R); say(pos, rot, 'now ')
+    C, g, H, E, R = ease_in(pos, rot, 'R', .10 - .06 * near, hits, firm=firm); print('right', round(C, 1), 'rolled', g); put(pos, rot, 'R', H, E, R); C, g, H, E, R = ease_in(pos, rot, 'L', np.full(n, .08) if free is None else free, blade=False); put(pos, rot, 'L', H, E, R); say(pos, rot, 'now ')
 if __name__ == '__main__':
     d = dict(np.load(sys.argv[1])); p, r = d['pos'].astype(float).copy(), d['rot'].astype(float).copy()
     if len(sys.argv) > 2: sound(p, r, list(np.atleast_1d(d['hit']))); np.savez(sys.argv[2], **dict(d, pos=p, rot=r))
