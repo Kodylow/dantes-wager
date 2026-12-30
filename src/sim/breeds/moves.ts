@@ -2,9 +2,9 @@ import type { CastMove } from '../arsenal/types.ts';
 import type { Hit } from '../combat/moves.ts';
 
 /** What each circle has that no other has. See docs/CIRCLES.md. */
-export type BreedId = 'carried' | 'clasped' | 'hurler' | 'claw' | 'harpy' | 'entombed' | 'seer' | 'schicchi' | 'myrrha' | 'roller' | 'squanderer' | 'ram' | 'gorged' | 'tearer' | 'cur' | 'leaden' | 'cloven' | 'stung' | 'sullen' | 'ruled';
+export type BreedId = 'carried' | 'clasped' | 'hurler' | 'claw' | 'harpy' | 'entombed' | 'seer' | 'schicchi' | 'myrrha' | 'roller' | 'squanderer' | 'ram' | 'gorged' | 'tearer' | 'cur' | 'leaden' | 'cloven' | 'stung' | 'sullen' | 'ruled' | 'thief' | 'locked' | 'neutral';
 /** Whoever has no blade in his hand: he turns nobody's with it, and never answers with one. */
-export const UNARMED: readonly (BreedId | undefined)[] = ['schicchi', 'myrrha', 'squanderer', 'ram', 'gorged', 'tearer', 'cur', 'leaden', 'stung', 'sullen', 'ruled'];
+export const UNARMED: readonly (BreedId | undefined)[] = ['schicchi', 'myrrha', 'squanderer', 'ram', 'gorged', 'tearer', 'cur', 'leaden', 'stung', 'sullen', 'ruled', 'thief', 'locked'];
 const hit = (from: number, to: number, way: Hit['way'], dmg: number, poise: number, react: Hit['react'], push: number, stop: number, reach: number, arc: number): Hit => ({ from, to, way, dmg, poise, react, push, stop, reach, arc });
 const still = { from: 0, to: 0, m: 0 }, own = { near: 0, far: 0, go: still, warp: 0, weight: 0 };
 /** Weight 0: the ring on the ground never picks these. The breed begins them itself and moves the body through them. */
@@ -76,6 +76,19 @@ export const BREED_MOVES: Record<BreedId, Record<string, CastMove>> = {
     rake: { tell: 'white', near: 0, far: 0, dur: 1.4, hits: [hit(0.5, 0.64, 'left', 16, 28, 'stagger', 2, 5, 1.7, 1.1)], go: { from: 0.38, to: 0.6, m: 1.3 }, warp: 0.7, track: 0.4, open: 0.72, weight: 0 },
     drop: { ...own, tell: 'red', dur: 2.2, hits: [hit(0.98, 1.1, 'down', 26, 60, 'down', 3, 10, 1.5, 2)], track: 0.6, open: 1.12 },
   },
+  /** Off the ground and "in that part whereat is first received / Our aliment" (25.84-85). In the shape he has stolen: Dante's third cut, and Dante's strong one. */
+  thief: {
+    dart: { tell: 'white', near: 0, far: 0, dur: 1.9, hits: [hit(0.74, 0.92, 'thrust', 8, 24, 'stagger', 0.6, 5, 1.2, 0.8)], go: { from: 0.6, to: 0.88, m: 2.9 }, warp: 0.7, track: 0.56, open: 0.98, weight: 0 },
+    cuts: { tell: 'white', near: 0, far: 0, dur: 2.1, hits: [hit(0.66, 0.76, 'right', 13, 22, 'flinch', 0.8, 4, 2, 1), hit(1.14, 1.24, 'left', 15, 26, 'stagger', 1.4, 5, 2, 1)], go: { from: 0.4, to: 1.16, m: 1.5 }, warp: 0.7, track: 1, open: 1.34, weight: 0 },
+    fell: { tell: 'red', near: 0, far: 0, dur: 2.4, hits: [hit(1.06, 1.18, 'down', 28, 56, 'down', 2.6, 8, 2.1, 0.7)], go: { from: 0.7, to: 1.06, m: 1.5 }, warp: 0.7, track: 0.84, open: 1.3, weight: 0 },
+  },
+  /** "Setting their teeth unto the note of storks" (32.35): that is heard first. */
+  locked: { bite: { tell: 'white', near: 0, far: 0, dur: 1.6, hits: [hit(0.8, 0.9, 'thrust', 11, 30, 'stagger', 0, 5, 0.95, Math.PI)], go: still, warp: 0, track: 0.66, open: 0.94, weight: 0 } },
+  /** On Dante, and on one of Dante's foes: no ring on the ground gives warning of the second. */
+  neutral: {
+    stoop: { ...own, tell: 'white', dur: 1.9, hits: [hit(1.06, 1.18, 'thrust', 18, 28, 'stagger', 2.6, 5, 1.8, 1.4)], track: 0.86, open: 1.24 },
+    help: { ...own, tell: 'white', dur: 1.9, hits: [hit(1.06, 1.18, 'thrust', 0, 0, 'flinch', 0, 0, 0, 0)], track: 0.98, open: 1.24 },
+  },
   /** Both arms, at whatever is before him. */
   stung: { lash: { tell: 'white', near: 0, far: 0, dur: 1.2, hits: [hit(0.44, 0.58, 'left', 15, 22, 'stagger', 1.6, 4, 1.7, 1)], go: { from: 0.24, to: 0.7, m: 2.1 }, warp: 0.6, track: 0.32, open: 0.66, weight: 0 } },
   hurler: { heave: { ...own, tell: 'white', dur: 2.2, hits: [], track: 1.1, open: 1.3 } },
@@ -113,6 +126,12 @@ export const BREED = {
   stung: { v: 5.6, turn: 3, by: 0.9, wide: 8, eased: 0.72, lash: [1.6, 3.8], again: [1.1, 1.9], lives: 9, flies: 5, smells: 16, keeps: 0.8, loses: 2.2, every: 0.75, dmg: 4, bites: 11, flinch: 0.55, sweeps: 2.3, beats: 5 },
   /** The Ruled. `up`, `climbs`, `hangs`: how high he goes, where the stone lets him, how fast, and how long he looks. `far`, `nigh`, `off`: how far from Dante the stone may stand and must, and how far off it he hangs. `leaps`, `goes`: from how far he falls on him, and when he lets go. `shaken`: what a blow up there costs him. `bears`: how much he takes on the floor before he breaks away. `lives`, `lies`, `again`: how often he is pulled up again, after how long, and with how much of him. `every`, `each`: before he climbs again; before his arm. */
   ruled: { hp: 170, sees: 22, r: 4.2, runs: 4.2, creeps: 1.5, up: [3.6, 2.7], climbs: 3.2, hangs: 1.1, far: 10, nigh: 2.4, off: 0.12, leaps: 11, goes: 0.5, shaken: 24, bears: 55, lives: 1, lies: 2.6, again: 0.45, every: [3.5, 6.5], each: [2.2, 4], rakes: 2.9 },
+  /** The Thief. `r`, `v`, `runs`, `turn`, `bends`, `sways`: how the serpent goes round him. `darts`, `every`: from how far, how often. `slick`: what of a light blow goes through his hide; `parts`: harm that parts them before he stands. `takes`: the life he has of Dante's by one bite; `melts`: seconds until he stands up in it; `shape`: how much it bears; `holds`: seconds until what he took is his own. `reach`, `again`: how he strikes in it. `writhes`: how long he lies open. */
+  thief: { hp: 110, sees: 20, r: 4.6, v: 4.8, runs: 7.5, turn: 6, bends: 1.9, sways: 0.75, darts: [1.3, 4.2], every: [1.2, 2.4], slick: 0.4, takes: 16, melts: 1.5, parts: 30, shape: 120, holds: 20, reach: 3.2, again: [0.9, 1.8], writhes: 2.2 },
+  /** The Locked. `deep`: metres his feet are under the ice. `wakes`, `from`, `every`, `again`: from how far he looks up, from how far he bites, seconds between two of any, and of one. `reach`, `bites`, `gnaws`: his own side, how near, what it costs, how long he has him. `tread`, `foot`, `numb`: Dante comes down on him, how near, what it costs, how long he is dazed. */
+  locked: { hp: 60, deep: 1.42, wakes: 7, from: 1.15, every: 1.6, again: 2.6, reach: 1.25, bites: 24, gnaws: 2.6, tread: 0.75, foot: 34, numb: 4 },
+  /** The Neutral. `h`, `v`, `turn`, `far`: how they hang over it. `kill`, `common`, `wound`, `fades`, `plain`: what a death and a point of Dante's blood weigh, how fast it is forgotten, and how much makes it plain who is winning. `every`, `each`: seconds between two of any, and of one. `helps`: what one does to a demon. */
+  neutral: { hp: 120, h: 5.2, v: 6, turn: 0.35, far: 18, kill: 1, common: 0.25, wound: 0.045, fades: 14, plain: 0.6, warn: 0.56, every: 3.2, each: 6, helps: 46 },
   /** The Sullen, metres and seconds. `deep`, `up`, `out`: his feet under the floor of the mire while he lies in wait, while an arm is out, and hauled up to the waist. `wakes`, `swims`, `near`: how he comes. `reach`, `shuts`, `grips`: from where a hand comes up, how long it takes, and how near Dante must still be. `arm`: how far before him his hand is. `holds`, `dmg`: and then. `cut`: a stroke of his that meets the hand. `lies`: in the air. `rests`, `every`: before that one, and before any, tries again. */
   sullen: { hp: 90, deep: 2.6, up: 1.62, arm: 0.46, out: 0.85, wakes: 8, swims: 1.5, near: 0.55, reach: 0.95, shuts: 0.62, grips: 1.05, holds: 1.9, dmg: 6, cut: 1.7, lies: 3.2, rests: 4, every: 3.5 },
   ram: { half: 0.27, v: 1.5, turn: 1.9, near: 2.4, from: 0.9, to: 8, every: [1.8, 3], goes: 0.8, ends: 1.4, rush: 13, whirls: [0.74, 1.2], butts: 1.6, seam: 0.62, ice: 0.2, cracks: 4, thaws: 26, gives: 0.3, tears: 14, reels: 1.5, spite: 3, hates: 8.5, dashed: 26, stuns: 1.9, between: 24, run: 5.4, gores: [0.7, 1.5] },

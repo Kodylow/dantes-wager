@@ -69,6 +69,11 @@ describe('cocytus', () => {
     const s = new Sim(cocytus, 3), b = new Bot(s, EXPERT, 3); let crushed = 0; while (!s.fired.has('fanged') && s.tick < 45000) { if (s.cutscene) s.endCutscene(); const ev = s.step(b.think()); for (const f of ev) if (f.t === 'strike' && f.what === 'weight' && s.fired.has('fangs')) crushed += ev.filter(e => (e.t === 'hit' || e.t === 'kill') && e.target && Math.hypot(e.p.x - f.p.x, e.p.z - f.p.z) < f.r + 0.6).length; }
     expect(s.fired.has('fanged')).toBe(true); expect(crushed).toBeGreaterThan(0);
   });
+  it('has columns in the hall that the Ruled go up, and none of them is walled in by the ice', () => {
+    const s = from(polar(326, 65.5, LAKE), 0, [], { enemies: cocytus.enemies.filter(e => e.breed === 'ruled').map(e => ({ ...e, dormant: false })) }), up = new Map<string, number>(); expect(s.enemies.filter(e => e.spawn.breed === 'ruled').length).toBe(3);
+    for (let i = 0; i < 60 * 30; i++) { s.player.hp = 100; for (const e of s.step(NO_INPUT)) if (e.t === 'ruled' && e.as === 'loose') { const q = s.enemies.find(o => o.id === e.id)!; up.set(q.spawn.id, q.p.y - LAKE); } }
+    expect(up.size).toBe(3); for (const y of up.values()) expect(y).toBeGreaterThan(2.5);
+  });
   it('does not win the hall for a player who only stands there', () => {
     for (const seed of [1, 2]) { const s = new Sim(cocytus, seed), b = new Bot(s, EXPERT, seed); while (!s.fired.has('fangs')) { if (s.cutscene) s.endCutscene(); else s.step(b.think()); } let deaths = 0; for (let t = 0; t < 3600; t++) { if (s.cutscene) s.endCutscene(); deaths += s.step(NO_INPUT).filter(e => e.t === 'death').length; } expect(s.fired.has('fanged')).toBe(false); expect(deaths).toBeGreaterThan(1); }
   });

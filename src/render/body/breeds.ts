@@ -27,6 +27,7 @@ export const MAD_ACTS: Record<string, Act> = {
 /** How much of him there is to see through, 0 whole and 1 gone: a false Myrrha to the sight, and an Entombed who burns away and is burnt together again. */
 export function thinOf(s: Sim, e: Enemy): number {
   if (e.spawn.breed === 'myrrha') return s.sensing && s.breeds.mad.false(e) ? 0.62 : 0;
+  if (e.spawn.breed === 'thief') { const g = s.breeds.thieves.of(e); return g.mode === 'melt' ? 1 - Math.max(0, g.t / BREED.thief.melts - 0.45) / 0.55 : 0; }
   if (e.spawn.breed !== 'entombed') return 0; const g = s.breeds.tombs.of(e); if (!g) return 0;
   return g.mode === 'ash' ? Math.min(1, Math.max(0, (g.t - 0.5) / (BREED.entombed.ash - 0.7))) : g.mode === 'climb' ? Math.max(0, 0.7 - g.t * 1.1) : 0;
 }
@@ -37,6 +38,7 @@ export function air(e: Enemy, secs: number, lead: Enemy['act'] = e.act): { id: s
   const w = e.wing; if (!w?.up) return null; const seed = w.foot * 5;
   if (e.spawn.breed === 'clasped') return lead?.id === 'whirl' ? { id: 'air/whirl', t: lead.t, dur: 2.5 } : { id: 'air/clasp', t: swing(secs + seed, 2.4), dur: 2.4 };
   if (e.spawn.breed === 'harpy') return e.act ? { id: `air/${e.act.id}`, t: e.act.t, dur: e.act.id === 'rake' ? 1.58 : 1.9 } : w.mode === 'bear' ? { id: w.limp ? 'air/limp' : 'air/bear', t: swing(w.t, 2), dur: 2 } : { id: 'air/soar', t: swing(secs + seed, 3), dur: 3 };
-  if (e.act?.id === 'gaff' || e.act?.id === 'pincer') { const d = e.act.id === 'gaff' ? 1.7 : 1.9; return { id: 'air/swoop', t: e.act.t * 1.62 / d, dur: 1.62 }; } if (e.act?.id === 'swoop') return { id: 'air/swoop', t: e.act.t, dur: 1.62 }; if (e.act?.id === 'missile') return { id: 'air/missile', t: e.act.t, dur: 1.02 };
+  if (e.spawn.breed === 'neutral' && !e.act) return { id: 'air/soar', t: swing(secs + seed, 3), dur: 3 };
+  if (e.act?.id === 'gaff' || e.act?.id === 'pincer' || e.act?.id === 'stoop' || e.act?.id === 'help') { const d = e.act.id === 'gaff' ? 1.7 : 1.9; return { id: 'air/swoop', t: e.act.t * 1.62 / d, dur: 1.62 }; } if (e.act?.id === 'swoop') return { id: 'air/swoop', t: e.act.t, dur: 1.62 }; if (e.act?.id === 'missile') return { id: 'air/missile', t: e.act.t, dur: 1.02 };
   return w.mode === 'grip' ? { id: 'air/grip', t: w.t, dur: 1.2 } : { id: 'air/ride', t: swing(secs + seed, 3), dur: 3 };
 }
