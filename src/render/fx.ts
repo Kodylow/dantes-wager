@@ -74,7 +74,7 @@ export class Fx {
 
   /** The dead who burn. */ alight(at: readonly (V3 & { k: number })[]) { if (this.elements) this.elements.burnt = at; }
   /** The dead and the wreckage: how they struck the floor and where they slid. */
-  fell(knocks: readonly Knock[], drags: readonly (V3 & { dx: number; dz: number })[]) { this.fight.fell(knocks, drags); }
+  fell(knocks: readonly Knock[], drags: readonly (V3 & { dx: number; dz: number })[]) { this.fight.fell(knocks, drags); this.elements?.fell(knocks); }
   /** Where steel met stone in this frame. */ get rang() { return this.fight.touch.rang; }
 
   update(sim: Sim, dt: number, real = dt) {

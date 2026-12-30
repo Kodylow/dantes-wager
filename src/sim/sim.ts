@@ -13,6 +13,7 @@ import { T } from './tuning.ts';
 import { WEAPONS } from './arsenal/weapons.ts';
 import { pack, unpack, type Kept } from './keep.ts';
 import { Fight, sideOf, type FoeAct, type HeroAct, type Pain } from './combat/fight.ts';
+import { Ice } from './ice.ts';
 import { Horde } from './horde/horde.ts';
 import { Rivals, type Body as RivalBody } from './rivals/rivals.ts';
 import type { Rival } from './rivals/record.ts';
@@ -139,6 +140,7 @@ export class Sim {
   ground: Ground;
   /** Loose fire, water, ice, stone and steam, and the hand that takes hold of them. */
   matter: Matter;
+  /** The lake, where there is one that breaks. */ readonly ice: Ice | null;
   readonly flight: Flight; readonly height: Soar;
   /** Level clock. Unlike `time` it goes back to the checkpoint on death, so movers, jets and wind stay in step. */
   clock = 0;
@@ -163,7 +165,7 @@ export class Sim {
   /** True the first time he meets one of this sort, and never again. */ meet(type: string) { return this.known.meet(type); }
   constructor(level: Level, seed = 1, choices: Record<string, string> = {}, rivals: Rival[] = []) {
     this.choices = { ...choices };
-    this.level = level; this.world = new World(level.solids, level.movers.map(m => m.solid)); this.rand = rng(seed); this.fight = new Fight(this); this.breeds = new Breeds(this); this.horde = new Horde(this); this.grasp = new Grasp(this); this.rivals = new Rivals(this, rivals);
+    this.level = level; this.world = new World(level.solids, level.movers.map(m => m.solid)); this.rand = rng(seed); this.ice = level.lake ? new Ice(this, level.lake) : null; this.fight = new Fight(this); this.breeds = new Breeds(this); this.horde = new Horde(this); this.grasp = new Grasp(this); this.rivals = new Rivals(this, rivals);
     this.cp = { p: { ...level.spawn }, yaw: level.yaw };
     this.player = this.freshPlayer();
     this.enemies = [...level.enemies, ...this.rivals.spawns()].map(s => this.freshEnemy(s));
@@ -285,6 +287,7 @@ export class Sim {
     this.burn(true);
     this.dangers(); this.perils.step();
     this.encounters();
+    this.ice?.step();
     if (P.p.y < this.level.killY) this.kill('fall');
     for (const [id, t] of this.armed) this.armed.set(id, t - DT);
     this.reprieve();
@@ -574,6 +577,7 @@ export class Sim {
     this.at(kind === 'takedown' ? 'takedown' : kind === 'vault' || kind === 'hop' ? 'vault' : kind === 'mantle' ? 'mantle' : 'grab');
   }
   private standAt(f: Face, inset: number): V3 { const P = this.player, k = f.dist + inset; return { x: P.p.x - f.nx * k, y: f.top, z: P.p.z - f.nz * k }; }
+  /** Out of the water, hand over hand, on to `to`. */ haul(to: V3, secs: number) { this.script('mantle', { ...to }, secs, 0); }
   clear(p: V3) { return !this.world.blocked(p.x, p.y + 0.02, p.z, 0.25, 1.6); }
   /** Ground contact with something in the way: vault it, hop on it, mantle it or start climbing. */
   private obstacle(dx: number, dz: number, jumping: boolean): boolean {
@@ -793,7 +797,7 @@ export class Sim {
     this.fired = new Set(s.fired); this.seenScenes = new Set(s.seen); this.armed = new Map(s.armed); this.strikeOn = new Map(s.strikes); this.woken = new Set(s.woken); this.taken = new Set(s.taken); this.objective = s.objective;
     this.fallen.clear(); this.crumbling.clear(); this.off = new Set(s.off); for (const id of this.solidIds) this.present(id, this.isOn(id));
     this.movers.forEach((m, i) => { [m.clock, m.travel] = s.movers[i]; m.on = this.isOn(m.id); m.c = this.tracks.get(m.solid)!.track.at(m.clock); m.prev = { ...m.c }; m.vel = v(); this.world.place(m.solid, m.c); });
-    this.player = this.freshPlayer(); this.flight.reset(); this.deck = v(); this.strikes = []; this.arrows = []; this.perils.reset(); this.fight.reset(); this.horde.reset(); this.rivals.reset(); this.warrior.forms = { ...s.forms }; this.warrior.reset(); this.calling.reset(s.prayers); this.rites.arsenal.reset(); this.rites.dooms.reset(); this.rites.turners.reset(); if (this.rites.sent?.phase !== 'gone') this.rites.sent?.reset(); this.rites.falling = false; this.regrab = this.shot = this.bruised = this.stale = 0; this.mercy = T.again.safe; for (const b of BTNS) this.buf[b] = 0;
+    this.ice?.reset(); this.player = this.freshPlayer(); this.flight.reset(); this.deck = v(); this.strikes = []; this.arrows = []; this.perils.reset(); this.fight.reset(); this.horde.reset(); this.rivals.reset(); this.warrior.forms = { ...s.forms }; this.warrior.reset(); this.calling.reset(s.prayers); this.rites.arsenal.reset(); this.rites.dooms.reset(); this.rites.turners.reset(); if (this.rites.sent?.phase !== 'gone') this.rites.sent?.reset(); this.rites.falling = false; this.regrab = this.shot = this.bruised = this.stale = 0; this.mercy = T.again.safe; for (const b of BTNS) this.buf[b] = 0;
     // Groups already cleared stay cleared; everyone else resets.
     this.enemies = this.enemies.map(e => {
       if (this.groupCleared(e.spawn.group) || this.level.horde?.group === e.spawn.group && e.state === 'dead') return e;
