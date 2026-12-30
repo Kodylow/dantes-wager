@@ -23,15 +23,15 @@ export class Book {
   }
   /** Becomes the book that is saved in this text. */
   take(text: string | null) {
-    this.got = {}; this.bought = []; this.arms = ['blade']; this.worn = []; this.sets = [...FIRST]; this.dress = FIRST[0]!; let o: { got?: unknown; bought?: unknown; worn?: unknown; sets?: unknown; arms?: unknown; dress?: unknown } = {}; try { const x: unknown = JSON.parse(text ?? '{}'); if (x && typeof x === 'object') o = x; } catch { /* corrupt */ }
+    this.got = {}; this.bought = []; this.arms = ['blade']; this.worn = []; this.sets = [...FIRST]; this.dress = FIRST[0]!; let o: { v?: unknown; got?: unknown; bought?: unknown; worn?: unknown; sets?: unknown; arms?: unknown; dress?: unknown } = {}; try { const x: unknown = JSON.parse(text ?? '{}'); if (x && typeof x === 'object') o = x; } catch { /* corrupt */ }
     // Whatever is saved comes from outside: only what still makes sense is taken in.
     if (o.got && typeof o.got === 'object') for (const level of Object.keys(CANTOS)) { const row = (o.got as Record<string, unknown>)[level]; if (row && typeof row === 'object') for (const d of DEEDS[level]!) { const g = (row as Record<string, unknown>)[d.id]; if (d.ids ? Array.isArray(g) : typeof g === 'number' && Number.isFinite(g) && g > 0) (this.got[level] ??= {})[d.id] = d.ids ? d.ids.filter(i => (g as unknown[]).includes(i)) : Math.min(d.of, Math.floor(g as number)); } }
     if (Array.isArray(o.bought)) for (const id of o.bought) if ((boon(id) || art(id)) && !this.bought.includes(id) && paid(this.bought.length + 1) <= this.written) this.bought.push(id);
     if (Array.isArray(o.worn)) this.worn = this.bought.filter((id): id is BoonId => !!boon(id) && (o.worn as unknown[]).includes(id)).slice(0, WORN);
     if (Array.isArray(o.arms)) this.arms = (Object.keys(TAUGHT) as WeaponId[]).filter(w => w === 'blade' || (o.arms as unknown[]).includes(w));
-    if (Array.isArray(o.sets)) this.sets = SETS.map(x => x.id).filter(id => FIRST.includes(id) || (o.sets as unknown[]).includes(id)); this.dress = this.sets.find(id => id === o.dress) ?? this.dress;
+    if (Array.isArray(o.sets)) this.sets = SETS.map(x => x.id).filter(id => FIRST.includes(id) || (o.sets as unknown[]).includes(id)); this.dress = /* Before the second kind of book no armour could be seen, and all of them say the same. */ (o.v === 2 ? this.sets.find(id => id === o.dress) : undefined) ?? this.dress;
   }
-  text() { return JSON.stringify({ v: 1, got: this.got, bought: this.bought, worn: this.worn, arms: this.arms, sets: this.sets, dress: this.dress }); }
+  text() { return JSON.stringify({ v: 2, got: this.got, bought: this.bought, worn: this.worn, arms: this.arms, sets: this.sets, dress: this.dress }); }
   /** These are the weapons he has now. */
   hold(have: readonly WeaponId[]) { for (const w of have) if (w in TAUGHT && !this.arms.includes(w)) { this.arms.push(w); this.changed(); } }
   /** He has won a set of armour. False when he had it already. */

@@ -19,6 +19,9 @@ describe('getting about', () => {
   test('he keeps near where the sim has him, through starts, turns and stops', () => {
     const m = new Mover(s), t = trip(); let far = 0; const see = () => { far = Math.max(far, Math.hypot(m.x - t.x, m.z - t.z)); expect(Number.isFinite(m.at + m.x + m.z + m.yaw)).toBe(true); }; go(m, t, 0.5, 0, 0, see); go(m, t, 1.5, 0, -T.sprint, see); go(m, t, 1, T.sprint, 0, see); go(m, t, 1, 0, T.walk, see); go(m, t, 1, 0, 0, see); expect(far).toBeLessThan(0.55);
   });
+  test('a floor that sails takes him with it, standing or on his knees', () => {
+    for (const kneel of [false, true]) { const m = new Mover(s), t = trip(); t.kneel = kneel; let far = 0; go(m, t, 2, 0, 0); for (let i = 0; i < 600; i++) { const x = Math.sin(i / 60) * 5.6 - Math.sin((i - 1) / 60) * 5.6; t.x += x; t.z += 0.05; m.borne(x, 0, 0.05); m.step(t, 1 / 60); far = Math.max(far, Math.hypot(m.x - t.x, m.z - t.z)); } expect(far).toBeLessThan(0.55); }
+  });
   test('he runs when it runs and stands when it stands', () => { const m = new Mover(s), t = trip(); go(m, t, 2, 0, -T.sprint); expect(m.take.kind).toMatch(/sprint|gear|run|cut/); go(m, t, 2.5, 0, 0); expect(m.take.kind).toMatch(/idle|stop/); });
   test('he does not flit from take to take', () => { const m = new Mover(s), t = trip(); let n = 0; go(m, t, 1, 0, -T.sprint); go(m, t, 3, 0, -T.sprint, () => { if (m.span) n++; }); expect(n).toBeLessThan(12); });
   // At the end of his tether, half a metre from the sim, he has to be pulled in; there the foot lock in skin.ts takes a step for him.

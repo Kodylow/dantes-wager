@@ -1,5 +1,5 @@
 {
- "secs": 36.3,
+ "secs": 36.4,
  "cuts": [
   {
    "at": 0,
@@ -10,48 +10,56 @@
    "level": "cocytus"
   },
   {
-   "at": 5.6,
+   "at": 5.4,
    "level": "dis"
   },
   {
-   "at": 8.6,
-   "level": "heresy"
-  },
-  {
-   "at": 11.6,
-   "level": "violence"
-  },
-  {
-   "at": 15.4,
-   "level": "violence"
-  },
-  {
-   "at": 18.8,
-   "level": "dis"
-  },
-  {
-   "at": 21.1,
-   "live": 7
-  },
-  {
-   "at": 21.1,
-   "level": "styx"
-  },
-  {
-   "at": 24.5,
+   "at": 7.9,
    "level": "wood"
   },
   {
-   "at": 27.5,
+   "at": 10.3,
+   "level": "lust"
+  },
+  {
+   "at": 13.3,
+   "level": "heresy"
+  },
+  {
+   "at": 15.9,
+   "level": "dis"
+  },
+  {
+   "at": 18.4,
+   "live": 7
+  },
+  {
+   "at": 18.4,
+   "level": "gate"
+  },
+  {
+   "at": 20.8,
+   "level": "gate"
+  },
+  {
+   "at": 23.4,
    "level": "gluttony"
   },
   {
-   "at": 30.5,
+   "at": 26,
    "level": "violence"
   },
   {
-   "at": 33.1,
-   "level": "lust"
+   "at": 28.4,
+   "level": "dis"
+  },
+  {
+   "at": 31,
+   "level": "dis"
+  },
+  {
+   "at": 34,
+   "level": "wood"
   }
  ]
 }

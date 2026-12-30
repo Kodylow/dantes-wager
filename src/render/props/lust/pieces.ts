@@ -16,6 +16,7 @@ export function figures(): Group {
   const g = new Group(); g.name = 'grown'; const at = new Map<string, ReturnType<typeof stood>[]>(), put = (n: string, m: ReturnType<typeof stood>) => { const l = at.get(n); if (l) l.push(m); else at.set(n, [m]); }; let h = 0, k = 0;
   for (const s of level.solids) {
     if (!grown(s)) continue; const w = s.h.x * 2, d = s.h.z * 2;
+    /* The other has a hole in its floor. */ if (s.id === 'isle-flung') { put('float-a', stood('float-a', [s.c.x, s.c.y + s.h.y + 0.02, s.c.z], [w * 1.03, d * 1.18, d * 1.03], s.yaw, true)); continue; }
     if (hangs(s.id)) put(HANG[h++ % 2]!, stood(HANG[(h - 1) % 2]!, [s.c.x, s.c.y + s.h.y + 0.02, s.c.z], [w * 1.03, Math.max(w, d) * 1.18, d * 1.03], s.yaw + (Math.abs(w - d) < 1.2 ? (h % 4) * Math.PI / 2 : (h % 2) * Math.PI), true));
     else if (d > w * 2) put('menhir-c', stood('menhir-c', [s.c.x, s.c.y - s.h.y - 0.25, s.c.z], [d * 1.08, s.h.y * 2 + 0.35, w * 1.35], s.yaw + Math.PI / 2));
     else { const n = MEN[k++ % 3]!; put(n, stood(n, [s.c.x, s.c.y - s.h.y - 0.3, s.c.z], [w * 1.15, s.h.y * 2 + 0.5, d * 1.2], s.yaw, false, [0.05, 0.07])); }

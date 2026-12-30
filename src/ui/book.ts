@@ -70,15 +70,13 @@ export function artsPage(s: Shelf, foot: HTMLElement) {
   draw(); return [top, rows, foot];
 }
 
-/** Sets whose body is made: these are seen on Dante himself. The rest are shown as they were drawn, until they are. */
-const MADE: readonly SetId[] = ['strider'];
-/** The armour he has won and what is still to be won. Whichever is chosen in the list stands beside it; one press puts it on. `live`: shows Dante himself, or not. */
-export function setsPage(s: Shelf, foot: HTMLElement, live: (on: boolean) => void) {
-  const b = s.book, list = h('div', { class: 'wardrobe' }), figure = h('div', { class: 'figure', 'aria-hidden': 'true' }), told = h('div', { class: 'fitting', role: 'status' }), top = h('p', { class: 'ahead' }); let seen = '', lit = false;
+/** The armour he has won and what is still to be won. Whichever is chosen in the list stands beside it; one press puts it on. The pictures are of Dante in the game (tools/suits.mjs): where he stands may be too dark to show him. What is still to be won is a shape with a burning edge. */
+export function setsPage(s: Shelf, foot: HTMLElement) {
+  const b = s.book, list = h('div', { class: 'wardrobe' }), figure = h('div', { class: 'figure', 'aria-hidden': 'true' }), told = h('div', { class: 'fitting', role: 'status' }), top = h('p', { class: 'ahead' }); let seen = '';
   const show = (id: SetId) => {
-    const x = SETS.find(x => x.id === id)!, has = b.sets.includes(id), [c, l] = x.ref.split('.').map(Number) as [number, number], line = poemLine(c, l); if (lit !== MADE.includes(id)) live(lit = !lit);
-    if (seen !== id) { seen = id; figure.replaceChildren(...MADE.includes(id) ? [] : [h('img', { src: `assets/sets/${id}.webp`, alt: '', class: has ? '' : 'unwon' })]); }
-    told.replaceChildren(h('h2', {}, x.name), h('p', {}, x.says), ...line ? [h('p', { class: 'verse' }, line, h('span', { class: 'ref' }, cite([c, l, l])))] : [], h('p', { class: 'word' }, b.dress === id ? 'Worn' : has ? s.rest() ? 'Wear it' : 'Not while someone is upon you' : `Still to be won: ${x.from}`), ...has && !MADE.includes(id) ? [h('p', { class: 'yet' }, 'Still at the smith. Until it is made he goes in his red hood.')] : []);
+    const x = SETS.find(x => x.id === id)!, has = b.sets.includes(id), [c, l] = x.ref.split('.').map(Number) as [number, number], line = poemLine(c, l);
+    if (seen !== id) { seen = id; figure.replaceChildren(h('img', { src: `assets/sets/${id}.webp`, alt: '', class: has ? '' : 'unwon' })); }
+    told.replaceChildren(h('h2', {}, x.name), h('p', {}, x.says), ...line ? [h('p', { class: 'verse' }, line, h('span', { class: 'ref' }, cite([c, l, l])))] : [], h('p', { class: 'word' }, b.dress === id ? 'Worn' : has ? s.rest() ? 'Wear it' : 'Not while someone is upon you' : `Still to be won: ${x.from}`));
   };
   const draw = (focus = '') => {
     top.textContent = 'None is stronger than another. Wear what you like.';

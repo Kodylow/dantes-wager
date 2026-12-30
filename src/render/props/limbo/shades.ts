@@ -12,8 +12,8 @@ import { byFire, CASTS, guessed, model, place, tex } from './place.ts';
 import type { Rand } from './mass.ts';
 const { cameraPosition, dot, interleavedGradientNoise, screenCoordinate, float, instanceIndex, mix, normalMap, normalView, positionGeometry, positionLocal, positionViewDirection, positionWorld, sin, smoothstep, sqrt, texture, time, uv, vec3 } = tsl;
 
-type Who = 'homer' | 'horace' | 'ovid' | 'lucan' | 'queen' | 'master' | 'vestal';
-const WHO: Who[] = ['homer', 'horace', 'ovid', 'lucan', 'queen', 'master', 'vestal'];
+export type Who = 'homer' | 'horace' | 'ovid' | 'lucan' | 'queen' | 'master' | 'vestal';
+export const WHO: Who[] = ['homer', 'horace', 'ovid', 'lucan', 'queen', 'master', 'vestal'];
 /** Within this many metres a figure is drawn in full. */ const NEAR = 13;
 interface Spot { who: Who; m: Matrix4; x: number; y: number; z: number }
 
@@ -33,22 +33,24 @@ export function company(rand: Rand): Spot[] {
 }
 /** The files are packed in whole numbers; moving them needs real ones. */
 export function floats(g: BufferGeometry, keep = ['position', 'normal', 'uv']) { const o = new BufferGeometry(); for (const n of keep) { const a = g.getAttribute(n); if (!a) continue; const f = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let j = 0; j < a.itemSize; j++) f[i * a.itemSize + j] = a.getComponent(i, j); o.setAttribute(n, new BufferAttribute(f, a.itemSize)); } o.setIndex(g.index); return o; }
-function cloth(n: Texture) {
+const figure = (scene: Object3D, n: string) => { let q: Mesh | undefined; scene.traverse(o => { if ((o as Mesh).isMesh && (o.name === n || o.parent?.name === n)) q = o as Mesh; }); if (!q) throw new Error(`no figure ${n}`); const k = floats(q.geometry); k.applyMatrix4(q.matrixWorld); return k; };
+/** `low`: for the dark below the summit, under the level's own light. */
+function cloth(n: Texture, low = false) {
   const m = new MeshStandardNodeMaterial({ roughness: 0.82 }), t = texture(n, uv()), s = t.xy.mul(2).sub(1), id = float(instanceIndex); m.name = 'limbo:shade';
   // They breathe, and shift their weight as people do who have stood a long time and will stand longer.
   const up = smoothstep(0.05, 1.7, positionGeometry.y), ph = id.mul(2.399); m.positionNode = positionLocal.add(vec3(sin(time.mul(0.37).add(ph)).mul(0.022), sin(time.mul(1.43).add(ph)).mul(0.004), sin(time.mul(0.29).add(ph.mul(1.7))).mul(0.018)).mul(up.mul(up)));
   m.normalNode = normalMap(vec3(s, sqrt(float(1).sub(dot(s, s).min(0.95)))).normalize().mul(0.5).add(0.5)); const ao = t.z.mul(t.z), wear = mx_noise_float(positionWorld.mul(vec3(3.1, 1.1, 3.1))).mul(0.5).add(0.5);
   // Neither sorrowful nor glad (4.84): grey, with a little of the cold still in it where the fire does not reach.
-  const c = mix(vec3(0.075, 0.08, 0.095), vec3(0.2, 0.195, 0.195), wear.mul(0.5).add(0.4)).mul(mix(0.45, 1, ao)).mul(mix(0.72, 1, up)); m.colorNode = c; m.lightsNode = byFire(); m.envNode = vec3(0);
+  const c = mix(vec3(0.075, 0.08, 0.095), vec3(0.2, 0.195, 0.195), wear.mul(0.5).add(0.4)).mul(mix(0.45, 1, ao)).mul(mix(0.72, 1, up)); m.colorNode = low ? c.mul(1.05) : c; if (!low) { m.lightsNode = byFire(); m.envNode = vec3(0); }
   // One who stands between you and the eye of the camera thins to nothing: they are only shades.
   m.maskNode = positionWorld.sub(cameraPosition).length().sub(1).div(1.5).greaterThan(interleavedGradientNoise(screenCoordinate.xy));
-  const rim = float(1).sub(dot(normalView, positionViewDirection).clamp(0, 1)).pow(3.2); m.emissiveNode = c.mul(guessed(positionWorld).mul(1.15)).mul(ao).add(vec3(0.05, 0.075, 0.13).mul(rim).mul(ao).mul(0.9)); return m;
+  const rim = float(1).sub(dot(normalView, positionViewDirection).clamp(0, 1)).pow(3.2); m.emissiveNode = low ? c.mul(vec3(0.045, 0.06, 0.095)).mul(ao).mul(up).add(vec3(0.03, 0.045, 0.08).mul(rim).mul(ao).mul(0.5)) : c.mul(guessed(positionWorld).mul(1.15)).mul(ao).add(vec3(0.05, 0.075, 0.13).mul(rim).mul(ao).mul(0.9)); return m;
 }
 export function shades(rand: Rand) {
   const g = new Group(), spots = company(rand), far: Record<string, InstancedMesh> = {}, near: Record<string, InstancedMesh> = {}; let age = 9;
   g.userData.ready = (async () => {
     const [scene, ...maps] = await Promise.all([model('shades'), ...WHO.map(w => tex(`${place}${w}-n.webp`, { wrap: false }))]), ghost = new MeshBasicNodeMaterial(); ghost.colorWrite = ghost.depthWrite = ghost.depthTest = false; const sides: BufferGeometry[][] = [[], [], [], []];
-    const find = (n: string) => { let q: Mesh | undefined; scene.traverse(o => { if ((o as Mesh).isMesh && (o.name === n || o.parent?.name === n)) q = o as Mesh; }); if (!q) throw new Error(`no figure ${n}`); const k = floats(q.geometry); k.applyMatrix4(q.matrixWorld); return k; };
+    const find = (n: string) => figure(scene, n);
     WHO.forEach((w, i) => {
       const list = spots.filter(s => s.who === w); if (!list.length) return; const mat = cloth(maps[i]), full = find(`${w}-near`), thin = find(`${w}-far`);
       const a = near[w] = new InstancedMesh(full, mat, list.length), b = far[w] = new InstancedMesh(thin, mat.clone(), list.length);
@@ -60,6 +62,19 @@ export function shades(rand: Rand) {
   const tick: Tick = (_t, dt, sim, scene) => {
     const P = sim.player.p; g.visible = Math.hypot(P.x, P.z) < 60 && P.y > H[7] - 6 || !!scene; if (!g.visible || (age += dt) < 0.3) return; age = 0;
     for (const w of WHO) { const a = near[w], b = far[w]; if (!a) continue; let i = 0, j = 0; for (const s of spots) if (s.who === w) { if (scene || Math.hypot(P.x - s.x, P.y - s.y, P.z - s.z) < NEAR) a.setMatrixAt(i++, s.m); else b.setMatrixAt(j++, s.m); } a.count = i; b.count = j; a.visible = i > 0; b.visible = j > 0; a.instanceMatrix.needsUpdate = b.instanceMatrix.needsUpdate = true; }
+  };
+  g.userData.tick = tick; return g;
+}
+/** The same seven carvings among the crowds below, where the fire does not reach: `who` gives the places of each. */
+export function strangers(who: Map<Who, Matrix4[]>) {
+  const g = new Group(), sets: { near: InstancedMesh; far: InstancedMesh; at: Matrix4[] }[] = []; g.name = 'limbo:strangers'; let age = 9;
+  g.userData.ready = (async () => {
+    const list = [...who], [scene, ...maps] = await Promise.all([model('shades'), ...list.map(([w]) => tex(`${place}${w}-n.webp`, { wrap: false }))]);
+    list.forEach(([w, at], i) => { const m = cloth(maps[i], true), make = (n: string) => { const q = new InstancedMesh(figure(scene, `${w}-${n}`), m, at.length); at.forEach((t, k) => q.setMatrixAt(k, t)); q.frustumCulled = false; q.castShadow = n === 'near'; q.receiveShadow = true; q.name = `limbo:stranger:${w}-${n}`; g.add(q); return q; }; sets.push({ near: make('near'), far: make('far'), at }); }); age = 9;
+  })();
+  const tick: Tick = (_t, dt, sim, scene) => {
+    if ((age += dt) < 0.25) return; age = 0; const P = sim.player.p, up = P.y > H[7] - 1 && !scene;
+    for (const { near, far, at } of sets) { let a = 0, b = 0; if (!up) for (const m of at) { const e = m.elements, d = Math.hypot(e[12] - P.x, e[13] - P.y, e[14] - P.z); if (d < 15) near.setMatrixAt(a++, m); else if (d < 130 || scene) far.setMatrixAt(b++, m); } near.count = a; far.count = b; near.visible = a > 0; far.visible = b > 0; near.instanceMatrix.needsUpdate = far.instanceMatrix.needsUpdate = true; }
   };
   g.userData.tick = tick; return g;
 }

@@ -176,7 +176,8 @@ export function west(k: Build) {
   k.triggers.push({ id: 'listen', zone: zone(-283 + k.dx, w + 1.5, -412, 7, 4, 7), interact: 'Stay and hear them quarrel', lie: true, actions: [{ do: 'cutscene', id: 'malebolge-shame' }] });
   k.foe('false3', 'archer', -276, w + 6, -427.5, 'false3');
   // Two who run and bite like boars let out of the sty (30.22-45). They come once the counterfeit men are down, on the open floor at the east end: nothing may stand within 9 m of (-268, -417).
-  k.foe('schicchi1', 'umbra', -266, w, -414, 'biters', { dormant: true, yaw: Math.PI / 2 }); k.foe('myrrha1', 'umbra', -264, w, -420, 'biters', { dormant: true, yaw: Math.PI / 2 });
+  // She counterfeited another's form (30.41): three of her stand there, and two are nothing.
+  k.foe('schicchi1', 'umbra', -266, w, -414, 'biters', { dormant: true, yaw: Math.PI / 2, breed: 'schicchi' }); for (const [i, x, z] of [[1, -264, -420], [2, -270, -423], [3, -272, -411.5]] as const) k.foe(`myrrha${i}`, 'umbra', x, w, z, 'biters', { dormant: true, yaw: Math.PI / 2, breed: 'myrrha', pair: 'myrrha' });
   k.triggers.push({ id: 't-malebolge-biters', cleared: 'falsifiers', zone: zone(-284 + k.dx, w + 1.5, -412, 34, 4, 19), delay: 1.2, actions: [{ do: 'cutscene', id: 'malebolge-biters' }, { do: 'checkpoint' }, { do: 'heal' }] }, { id: 'biters', after: 't-malebolge-biters', delay: 0.3, actions: [{ do: 'spawn', group: 'biters' }] });
   k.go('fight', -290, w, -416); k.wait(-288, w, -414, 't-malebolge-biters', 2); k.go('fight', -268, w, -417); k.go('run', -276, w, -419.4);
   k.up(-276, w + 6, -427, 6, 5, 8, 'marble'); k.go('fight', -276, w + 6, -427); 

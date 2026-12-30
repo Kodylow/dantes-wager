@@ -1,4 +1,5 @@
-import { DataTexture, RepeatWrapping, SRGBColorSpace, TextureLoader, type MeshStandardNodeMaterial, type Node, type Texture } from 'three/webgpu';
+import { RepeatWrapping, SRGBColorSpace, TextureLoader, type MeshStandardNodeMaterial, type Node, type Texture } from 'three/webgpu';
+import { spare } from '../spare.ts';
 import * as TSL from 'three/tsl';
 import { mx_noise_float } from '../noise.ts';
 import { baked, fetchScratches, worn } from './wear.ts';
@@ -14,8 +15,8 @@ export type Scanned = typeof SCANNED[number] | typeof LATE[number];
 const SIZE: Record<Scanned, number> = { rock: 3.4, masonry: 2.1, earth: 2.3, sand: 1.7, bark: 1.5, marble: 2.6, iron: 1.5, wood: 1.3, cloth: 0.6, ice: 3, snow: 1.6 };
 /** `c`: colour relative to its own mean, stored as 0.25, and beside it what stands proud and what lies low (wear.ts). `n`: slopes in red and green, roughness in blue. Both are plain grey until the files arrive, so materials may be built at any time. */
 interface Pair { c: N; n: N }
-const pairs = new Map<Scanned, Pair>(); const one = (r: number, g: number, b: number, a = 255) => { const t = new DataTexture(new Uint8Array([r, g, b, a]), 1, 1); t.needsUpdate = true; return t; };
-const pair = (s: Scanned) => { let q = pairs.get(s); if (!q) pairs.set(s, q = { c: texture(one(64, 64, 64, 191)), n: texture(one(128, 128, 217)) }); return q; };
+const pairs = new Map<Scanned, Pair>();
+const pair = (s: Scanned) => { let q = pairs.get(s); if (!q) pairs.set(s, q = { c: texture(spare(64, 64, 64, 191)), n: texture(spare(128, 128, 217)) }); return q; };
 const get = async (f: string, srgb: boolean) => { const t: Texture = await new TextureLoader().loadAsync(`assets/skins/${f}.webp`); if (srgb) t.colorSpace = SRGBColorSpace; t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; return t; };
 const asked = new Map<Scanned, Promise<void>>();
 /** Fetches scans, each once for all levels together. A file that cannot be had leaves its surface plain. */

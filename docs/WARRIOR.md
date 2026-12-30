@@ -68,7 +68,7 @@ Heaven sent him down, he knows it, and Hell is in his way. He stands upright wit
 Nine techniques, three to a weapon, in `src/sim/warrior/arts.ts` with their lines. Each changes what a press already does; none adds a button. `sim.warrior.arts` holds the ones he has, and the book of lines fills it.
 
 ## What he wears
-Ten sets: three from the start, six from what he beats, the last for the stars. `src/sim/warrior/sets.ts` lists them with their lines and what gives each. None is stronger than another. A win emits `{ t: 'set', id }`; the player's book keeps it for ever and says which is worn. Each is one body on the same bones, so every blow fits every set.
+His own armour, the Hawk, and ten besides: three from the start, six from what he beats, the last for the stars. `src/sim/warrior/sets.ts` lists them with their lines and what gives each. None is stronger than another. A win emits `{ t: 'set', id }`; the player's book keeps it for ever and says which is worn. Each is one body on the same bones, so every blow fits every set. `src/render/assets/suits.ts` says which hood and cloak go over which and in what colour; `Game.change` puts another set on him in the middle of a level. `tools/assets/sets.py` fits a grown figure to his bones, `trophies.py` hangs the wolf, the wings, the horns, the tail and the nine rings on it.
 
 ## Other numbers
 The chain reaches 11 m, for the eleven miles across of the ninth ditch (30.86); the spear 22, for the two and twenty round (29.9).
