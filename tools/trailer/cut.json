@@ -93,16 +93,16 @@
   },
   {
    "id": "charon",
-   "beats": 4,
-   "film": "g-charon",
-   "from": 37.9,
+   "beats": 3,
+   "film": "b-charon-rises",
+   "from": 0.45,
    "y": 0.0
   },
   {
    "id": "ship",
-   "beats": 3,
-   "film": "g-charon",
-   "from": 79.4
+   "beats": 4,
+   "film": "b-charon-hand",
+   "from": 4.25
   },
   {
    "id": "cherub",
@@ -112,9 +112,15 @@
   },
   {
    "id": "minos",
-   "beats": 8,
-   "film": "g-minos",
-   "from": 120.9
+   "beats": 9,
+   "film": "b-minos-hall",
+   "from": 1.05
+  },
+  {
+   "id": "gorge",
+   "beats": 4,
+   "film": "b-minos-gorge",
+   "from": 3.0
   },
   {
    "id": "giant",
@@ -311,27 +317,27 @@
   {
    "ref": "8.42",
    "who": "virgil",
-   "at": 48.0,
+   "at": 51.0,
    "en": "Get away, down there with the other dogs!"
   },
   {
    "ref": "32.7-8",
    "who": "elder",
-   "at": 73.7,
+   "at": 76.7,
    "en": "It is no work to take up in jest, to tell of the bottom of all the universe.",
    "take": "-take1"
   },
   {
    "ref": "34.25",
    "who": "elder",
-   "at": 93.9,
+   "at": 96.9,
    "en": "I did not die, and I did not stay alive.",
    "take": "-take0"
   },
   {
    "ref": "34.139",
    "who": "elder",
-   "at": 103.9,
+   "at": 106.9,
    "en": "And from there we came out, to see again the stars.",
    "take": "-take3"
   }
@@ -694,77 +700,101 @@
   ],
   [
    "charon",
-   0.8,
-   "gust",
-   6,
-   0.6
-  ],
-  [
-   "charon",
-   1.6,
+   0.1,
    "g_slam",
    8,
    0.7
   ],
   [
    "charon",
-   1.7,
+   0.2,
    "n_brick",
    4
   ],
   [
    "charon",
-   2,
+   0.7,
    "crumble",
    5
   ],
   [
    "ship",
-   0.2,
-   "g_slam",
+   0.1,
+   "g_growl",
    5,
-   0.8
+   0.5
+  ],
+  [
+   "ship",
+   0.8,
+   "t_wet",
+   7
+  ],
+  [
+   "ship",
+   0.85,
+   "t_meat",
+   5
   ],
   [
    "ship",
    1.2,
-   "collapse",
-   7,
-   0.8
-  ],
-  [
-   "ship",
-   2.2,
-   "gust",
-   4,
+   "g_roar",
+   8,
    0.6
   ],
   [
+   "ship",
+   1.2,
+   "burn",
+   6
+  ],
+  [
    "minos",
-   1.6,
+   0.3,
    "g_shatter",
    8,
    0.6
   ],
   [
    "minos",
-   1.7,
+   0.4,
    "collapse",
    8,
    0.7
   ],
   [
    "minos",
-   1.7,
+   0.4,
    "b_vast",
    4
   ],
   [
    "minos",
-   4.4,
+   2.6,
    "g_roar",
    9,
    0.5
+  ],
+  [
+   "minos",
+   4.2,
+   "t_wet",
+   5
+  ],
+  [
+   "gorge",
+   0.1,
+   "gust",
+   7,
+   0.6
+  ],
+  [
+   "gorge",
+   2,
+   "g_slam",
+   4,
+   0.9
   ],
   [
    "cerberus",
