@@ -10,7 +10,7 @@ const reach = (s: Sim, limit = 60) => { const to = s.level.route.at(-1)!.p; play
 
 describe('cocytus', () => {
   // Twenty plays of a level this long outlast the time one test may take, so they are run ten and ten.
-  it.each([[1, 10], [11, 20]])('is finished on 20 of 20 seeds without a death: %i to %i', (a, z) => { for (let s = a; s <= z; s++) { const r = play(new Sim(cocytus, s), EXPERT, s); expect(r.ok, JSON.stringify(r)).toBe(true); expect(r.deaths).toBe(0); } });
+  it.each([[1, 5], [6, 10], [11, 15], [16, 20]])('is finished on 20 of 20 seeds without a death: %i to %i', (a, z) => { for (let s = a; s <= z; s++) { const r = play(new Sim(cocytus, s), EXPERT, s); expect(r.ok, JSON.stringify(r)).toBe(true); expect(r.deaths).toBe(0); } });
   it("needs Nimrod's horn to cross the broken margin", () => expect(play(new Sim({ ...cocytus, winds: [] }), EXPERT, 1, 240).ok).toBe(false));
   it('lets a climber reach the crown of Ephialtes and look for Briareus', () => {
     const p = (x: number, r: number, y: number) => local(EPHIALTES.a, x, r, y);
