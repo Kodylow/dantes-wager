@@ -159,7 +159,7 @@ export default level(k, {
     beats: [{ at: BANK.first, group: 'tyrant' }, { at: BANK.second, group: 'tyrants', after: 'tyrant' }], mouths: [brink(-27.5, 2.5), brink(-6, 4), brink(5, 5), brink(17, 5)],
     things: [T('stake', -6, -194), T('stake', 9.5, -194.2), T('barricade', 0.5, -192.6, 0.1), T('barricade', -12, -186, 0.7), T('rack', -17, -179, 0.6), T('barrel', -14, -174), T('barrel', -14.8, -174.8, 1), T('cart', 4.6, -176.5, 0.5)] },
   // Down from Capaneus' rock, into the ash that has drifted against it. `into` is for the signs (docs/WAY.md); until they know it, leaves fall.
-  leaps: [{ zone: zone(39.4, P.capaneus.y + 1, -454.2, 2.8, 3, 5), to: at(30.6, Y.sand, -454.6), ...{ into: 'ash' } }],
+  leaps: [{ zone: zone(39.4, P.capaneus.y + 1, -454.2, 3.4, 3, 5), to: at(30.6, Y.sand, -454.6), into: 'ash' }],
   strikes: [
     { id: 'shafts', what: 'shaft', every: 3, warn: 0.95, radius: 2, damage: 7, all: true, zone: zone(0, Y.bank + 4, -184, 64, 16, 34) },
     // "Shooting with shafts whatever soul emerges" (12.74): all through the fight, and then all of them at once.

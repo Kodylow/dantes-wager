@@ -20,6 +20,10 @@ describe('leaps of faith', () => {
     let tried = 0; l!.leaps.forEach((_, n) => { for (const back of [-0.12, 0, 1.2]) { const r = leap(l!, n, back); if (!r?.ready) continue; tried++; const said = `leap ${n}, ${back} m back`; expect(r.dived, said).toBe(true); expect(r.s.player.state, said).toBe('ground'); expect(r.stone, said).toBeLessThanOrEqual(3); const to = r.ready.to; expect(Math.hypot(r.s.player.p.x - to.x, r.s.player.p.z - to.z), said).toBeLessThan(1); } });
     expect(tried).toBeGreaterThanOrEqual(l!.leaps.length);
   });
+  it('is still offered at the very edge: every brink lies in its zone', () => {
+    const out: string[] = []; for (const [id, l] of Object.entries(LEVELS)) { if (!l!.leaps.length) continue; const w = bare(l!).world; l!.leaps.forEach((q, n) => { const b = brink((x, z, y) => w.ground(x, z, y), q), { c, h } = q.zone; if (b && (Math.abs(b.p.x - c.x) > h.x + 0.01 || Math.abs(b.p.z - c.z) > h.z + 0.01)) out.push(`${id} ${n}`); }); }
+    expect(out).toEqual([]);
+  });
   it('is not offered to one who looks away, and he does not dive backwards', () => { const r = leap(LEVELS.wood!, 0, 0.4, true)!; expect(r.ready).toBeNull(); expect(r.dived).toBe(false); });
   it('of two leaps takes the one he faces', () => {
     const z = { c: { x: 0, y: 1, z: 0 }, h: { x: 2, y: 2, z: 2 } }, a = { zone: z, to: { x: 9, y: -9, z: 0 } }, b = { zone: z, to: { x: -9, y: -9, z: 0 } }, p = { x: 0, y: 0, z: 0 };
