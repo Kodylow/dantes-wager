@@ -24,7 +24,7 @@ export class Hand {
     const P = this.s.player; return this.s.enemies.some(o => { if (!o.act || o.state !== 'windup' && o.state !== 'strike') return false; const h = actOf(o)?.hits[o.act.n]; return !!h && h.from - o.act.t < 0.14 && h.from - o.act.t > 0 && Math.hypot(o.p.x - P.p.x, o.p.z - P.p.z) < h.reach + 1; });
   }
   think(look: number): Input {
-    const s = this.s, P = s.player, F = s.fight as unknown as { token: number; phrase: number; shatter(e: Enemy): void }, i: Input = { ...NO_INPUT, look }, dt = 1 / 60; this.since += dt; this.rest -= dt;
+    const s = this.s, P = s.player, F = s.fight as unknown as { token: number; phrase: number; shatter(e: Enemy): void; finish(e: Enemy, id: 'last'): void }, i: Input = { ...NO_INPUT, look }, dt = 1 / 60; this.since += dt; this.rest -= dt;
     P.hp = Math.max(P.hp, 60); const n = s.enemies.filter(alive).length; if (n < this.left) { this.left = n; this.quiet = 0.45; } this.quiet -= dt;
     const to = (e: Enemy) => { const x = e.p.x - P.p.x, z = e.p.z - P.p.z, d = Math.hypot(x, z) || 1; return { x: x / d, z: z / d, d }; }, wake = (id: string) => { const e = this.of(id); if (e && e.state === 'idle') { e.state = 'chase'; e.seen = 1; } };
     const walk = (x: number, z: number, k = 0.4) => { i.mx = x * k; i.mz = z * k; }, ahead = { x: -Math.sin(s.level.yaw), z: -Math.cos(s.level.yaw) };
@@ -42,7 +42,7 @@ export class Hand {
       }
       /* A ready one steps out of the great blow; one whose own blow is spent, or that was turned aside, cannot. */
       case 'heavy': { const e = this.of('behind'); if (!alive(e)) { this.go('last'); break; } const q = to(e!), open = e!.state === 'recover' && e!.t > 0.35 || e!.state === 'stagger' || e!.state === 'broken'; if (!e!.act) F.token = Math.min(F.token, 0.1); i.mx = q.x; i.mz = q.z; if (q.d < 1.6 && !open) i.mx = i.mz = 0; if (!P.act && open && q.d < 4 && this.rest <= 0) { i.heavy = true; this.rest = 0.12; } break; }
-      case 'last': { F.token = Math.max(F.token, 0.8); const e = this.of('last'); if (!alive(e)) { this.go('breath'); break; } wake('last'); const q = to(e!); if (P.state === 'finish') break; if (e!.hp < 90 && e!.state !== 'broken') F.shatter(e!); if (this.since < 1.6) walk(-q.z * 0.8 + q.x * 0.3, q.x * 0.8 + q.z * 0.3, 0.25); else if (this.since < 3.4 && q.d > 2.4) walk(q.x, q.z, 0.35); else strike(e!); break; }
+      case 'last': { F.token = Math.max(F.token, 0.8); const e = this.of('last'); if (!alive(e)) { this.go('breath'); break; } wake('last'); const q = to(e!); if (P.state === 'finish') break; if (this.since < 1.6) walk(-q.z * 0.8 + q.x * 0.3, q.x * 0.8 + q.z * 0.3, 0.25); else if (q.d > 2.5) walk(q.x, q.z, 0.35); else if (q.d < 2.15) walk(-q.x, -q.z, 0.25); else if (!e!.act) /* one unbroken take from here, by its name */ F.finish(e!, 'last'); break; }
       case 'breath': if (P.state !== 'finish' && this.since > 1.6) walk(ahead.x, ahead.z); break;
     }
     return i;
