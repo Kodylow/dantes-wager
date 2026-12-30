@@ -5,8 +5,11 @@ No recording of a swordsman was bought or copied. Video models know how a man cu
 2. `card/watch.sh <films> <takes>` on a rented card: NVIDIA's GEM-X turns each film into 77 joints (code Apache-2.0, weights NVIDIA Open Model License).
 3. `steel.py film take out sheet.jpg`: finds the blade itself in every picture. Look at the sheet: the red line must lie on the steel.
 4. `fit.py take out --from .3 --fast 18`: the pose of `figure.py` (82 kg, every joint inside a man's limits, a wrist of two hinges) nearest to the film, edge first through the cut, at a man's speed. `--fast` is the speed of the point in m/s.
-5. `card/learn.sh <clips> <out> <minutes>` on a rented card: thousands of copies try to do it under gravity, on their own feet, with a sword of 1.25 kg (`learn.py`).
-6. `trial.py <folder> <work>` puts any of them on Dante, then `node tools/swings.mjs <names> --acts <work>/acts.json [--measure]` films or measures him.
+5. A chain is filmed one cut at a time, each film begun from the last picture of the one before (`film.py next FILM SECONDS out.png`). `chain.py out.npz a.npz:from:to ... --ease 12` joins the fits with his feet left where they stand, `pace.py in out picture:second ...` sets when each cut lands, and `polish.py in out` takes out what no body can do (jumps, sliding feet).
+6. `trial.py <folder> <work>` puts any of them on Dante, then `node tools/swings.mjs <names> --acts <work>/acts.json [--measure]` films or measures him, and `node tools/cuts.mjs` says whether the steel goes through the man.
+7. `card/film.sh <tree.tgz> <out> "<command>" ...` runs any film tool on a rented card in real WebGPU: a 34 s fight in about a minute.
+
+`card/learn.sh` and `learn.py` are a further step, not used by any clip yet: thousands of copies try the take under gravity, on their own feet, with a sword of 1.25 kg. A clean take from step 5 did not need it.
 
 `show.py` draws the bare figure; `give.py` turns a performance into a take for `tools/assets/clips.py`.
 For another weapon change `SWORD`, `GRIP` and `TILT` in `figure.py`, and the length `steel.py` looks for.
