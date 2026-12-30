@@ -12,7 +12,7 @@ const LOW = 14;
  * the floor the traveller is on, torn into banks that drift. So what is near stays clear, feet go soft, and the far court stands in it to the knees.
  */
 export class Mist {
-  readonly clock = uniform(0); readonly much = uniform(0);
+  readonly clock = uniform(0); readonly much = uniform(0); /** And how much of that where he is just now. */ readonly here = uniform(1);
   /** Height the mist lies at. It waits while the traveller is in the air, and is with him soon after he lands. */ readonly floor = uniform(0); private at0: number | null = null;
   follow(y: number, lands: boolean, dt: number) { const h = this.at0; this.at0 = h === null || Math.abs(h - y) > 25 ? y : h + (y - h) * (1 - Math.exp(-dt * (lands ? 3.5 : y < h ? 1.2 : 0.15))); this.floor.value = this.at0; }
   /** Thicker where the level's own air is thick; torn thin by storms. */
@@ -31,9 +31,9 @@ export class Mist {
       // And it lies thickest at the ankles, in a skin of its own a foot deep, torn where the air is quick.
       const skin = (h: N): N => h.max(0).div(0.34).negate().exp(), deep = select(abs(gap).lessThan(0.02), skin(y), skin(y0).sub(skin(y1)).mul(0.34).div(gap)).clamp(0, 1), curl = n.sample(p.xz.mul(0.085).sub(drift.mul(5)).add(air.g.mul(0.03))).level(0).toVar(), shred = smoothstep(0.44, 0.7, n.sample(p.xz.mul(0.31).add(curl.rg.mul(0.35)).sub(drift.mul(9))).level(0).b.mul(0.45).add(curl.b.mul(0.55)));
       /* Over a drop there is no ground for it to lie on: without this it hung down the far wall like a wet curtain. */ sum.addAssign(stood.pow(3).mul(deep).mul(smoothstep(-0.9, -0.2, y)).mul(shred).mul(here).mul(reach).mul(b - a).mul(smoothstep(0.8, 3, mid)).mul(LOW));
-      sum.addAssign(stood.mul(stood).mul(layer).mul(smoothstep(-3.2, -0.5, y).mul(0.88).add(0.12)).mul(mix(bank, bank.mul(0.6).add(0.4), here).mul(0.92).add(0.08)).mul(reach).mul(b - a).mul(mix(smoothstep(2.5, 8, mid), smoothstep(0.8, 4, mid), here)));
+      sum.addAssign(stood.mul(stood).mul(layer).mul(smoothstep(-1.8, -0.2, y).mul(0.88).add(0.12)).mul(mix(bank, bank.mul(0.6).add(0.4), here).mul(0.92).add(0.08)).mul(reach).mul(b - a).mul(mix(smoothstep(2.5, 8, mid), smoothstep(0.8, 4, mid), here)));
     }
-    return exp(sum.mul(this.much).mul(-0.2)).oneMinus().mul(0.66);
+    return exp(sum.mul(this.much).mul(this.here).mul(-0.2)).oneMinus().mul(0.66);
   }
   /** Colour of the mist: the level's air, brighter towards the light that stands behind it. */
   colour(haze: N, beam: N, ray: N, sun: N): N { return haze.mul(1.7).add(beam.mul(pow(dot(ray, sun).mul(0.5).add(0.5), 4).mul(0.7).add(0.22))); }
