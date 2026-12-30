@@ -514,8 +514,8 @@ export class Skin {
   }
   /** A body that has fallen lies on the ground, not in it. */
   private bared = false;
-  /** A recorded death begins with a man on his feet. Whoever is killed bent double, or on one knee, must not leap up to die: the further his trunk is from where the recording has it, the longer he takes to come into it. Seconds. */
-  private bowed(): number { let a = 0; for (const b of ['Hips', 'Spine', 'Spine1', 'Chest']) { const i = this.n.get(b); if (i !== undefined) a += this.shown[i].angleTo(this.q[i]); } return Math.min(0.32, Math.max(0, a - 0.6) * 0.3); }
+  /** A recorded death begins with a man on his feet. Whoever is killed bent double, or on one knee, must not leap up to die: the further his trunk is from where the recording has it, the longer he takes to come into it, and far enough gone he never does: his own weight has him first. Seconds. */
+  private bowed(): number { let a = 0; for (const b of ['Hips', 'Spine', 'Spine1', 'Chest']) { const i = this.n.get(b); if (i !== undefined) a += this.shown[i].angleTo(this.q[i]); } return Math.min(1.3, Math.max(0, a - 0.6) * 1.2); }
   /** One the wind has keeps hold of his blade; two who hold each other have none in their hands. */
   private clench(id: string) { const two = /clasp|whirl/.test(id); if (two !== this.bared) this.blade.visible = !(this.bared = two); if (!two) for (const f of FINGERS) for (const j of [1, 2]) { const i = this.n.get(`Right${f}${j}`); if (i !== undefined) this.q[i].copy(this.fist[i]); } }
   /** As he is drawn, held to a man's speed, he may come late out of a roll: the ground is still under his head and hands. */
