@@ -23,7 +23,7 @@ function bound(k: King, face: BufferGeometry): { man: BufferGeometry; chain: Buf
   // How far out he goes at each height and in each direction: the chain lies on that.
   const A = 40, H = 26, reach = new Float32Array(A * H), bin = (x: number, y: number, z: number) => [Math.floor((Math.atan2(x, z) / (Math.PI * 2) + 1) * A) % A, Math.floor(y + 4)]; for (let i = 0; i < p.length; i += 3) { const [t, h] = bin(p[i], p[i + 1], p[i + 2]); if (h >= 0 && h < H) reach[h * A + t] = Math.max(reach[h * A + t], Math.hypot(p[i], p[i + 2])); }
   const far = (t: number, y: number) => { let r = 0; for (let i = -2; i <= 2; i++) for (let j = -1; j <= 1; j++) { const h = Math.floor(y + 4) + j; if (h >= 0 && h < H) r = Math.max(r, reach[h * A + (Math.floor((t / (Math.PI * 2) + 1) * A) + i + A * 8) % A]); } return Math.max(5, r); };
-  const link = new TorusGeometry(0.95, 0.27, 4, 9), links: BufferGeometry[] = [], pts: Vector3[] = [], L = 620; for (let i = 0; i <= L; i++) { const u = i / L, t = u * 5 * Math.PI * 2, y = 16.6 - 15.4 * u + 1.1 * Math.sin(t + 0.6); let r = 0; for (let j = -3; j <= 3; j++) r += far(t + j * 0.09, y) / 7; r += 0.15; pts.push(new Vector3(Math.sin(t) * r, y, Math.cos(t) * r)); }
+  const link = new TorusGeometry(0.95, 0.27, 4, 7), links: BufferGeometry[] = [], pts: Vector3[] = [], L = 620; for (let i = 0; i <= L; i++) { const u = i / L, t = u * 5 * Math.PI * 2, y = 16.6 - 15.4 * u + 1.1 * Math.sin(t + 0.6); let r = 0; for (let j = -3; j <= 3; j++) r += far(t + j * 0.09, y) / 7; r += 0.15; pts.push(new Vector3(Math.sin(t) * r, y, Math.cos(t) * r)); }
   let run = 0, n = 0; const m = new Matrix4(), t = new Vector3(), up = new Vector3(), side = new Vector3(); for (let i = 1; i < pts.length; i++) { run += pts[i].distanceTo(pts[i - 1]); if (run < 1.5) continue; run = 0; t.subVectors(pts[i], pts[i - 1]).normalize(); up.set(pts[i].x, 0, pts[i].z).normalize(); side.crossVectors(t, up).normalize(); up.crossVectors(side, t); if (n++ % 2) { const s = side.clone(); side.copy(up); up.copy(s).negate(); } m.makeBasis(t.clone().multiplyScalar(1.2), side.clone().multiplyScalar(0.85), up).setPosition(pts[i]); links.push(link.clone().applyMatrix4(m)); }
   const chain = mergeGeometries(links.map(g => { g.deleteAttribute('uv'); return g; }))!; return { man, chain };
 }
@@ -57,7 +57,7 @@ export function nimrodBrother(g: Nimrod): NimrodPart {
         // Thrown off the rim on his side; it comes the last of the way almost straight down.
         const h = left * 30 + 9 * left * left, big = 1.5 + 0.35 * ((i * 7) % 3); P.set(s.p.x + B.p.x * 0.05 * left, 0.6 + h, s.p.z + B.p.z * 0.1 * left - 5 * left); Q.setFromAxisAngle(ax.set(Math.sin(i * 2.1), 0.5, Math.cos(i * 1.7)).normalize(), left * (4 + i) + i); M.compose(P, Q, S.setScalar(big)); rocks.setMatrixAt(i, M);
       }
-      rocks.instanceMatrix.needsUpdate = true;
+      rocks.instanceMatrix.needsUpdate = true; rocks.visible = clock < 1 || !!q;
     },
     dispose() { over = true; for (const m of [...meshes, rocks]) { m.geometry.dispose(); (m.material as MeshStandardNodeMaterial).dispose(); } rocks.dispose(); },
   };
