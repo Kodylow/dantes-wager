@@ -45,7 +45,7 @@ export class Land {
       const { x, z } = s.c, k = LOOK[form];
       if (form === 'ground') this.plot(s); else if (k && this.dressed(s, form)) { hewn(this.at(stone, x, z), s, { ...k, dark: 0.25 }, 34, 0.95); if (!k.heave) this.turf(s); if (form === 'bank') this.crest(s, true); }
       else if (k) { hewn(this.at(stone, x, z), s, k, 34); if (form === 'bank' || form === 'rock') this.crest(s, form === 'bank'); if (s.climb) this.holds(s); if (form === 'cliff' || form === 'rock' || form === 'slope') this.lip(s, k); }
-      else if (form === 'trunk') { /* Those he climbs in the first woods stand against the light, seen from far off: sculpted ones. The old way is still gone through, unseen, so that chance falls the same for all that comes after. */ const far = !!s.climb && z > -150; if (far) this.stood.stump.push(s); bole(far ? new Mesher() : this.at(bark, x, z), far ? new Mesher() : this.at(earth, x, z), s, this.r, !!s.climb, s.c.y - s.h.y < 5 || s.c.x < 90); if (s.climb) this.crown(s); }
+      else if (form === 'trunk') { /* Those he climbs in the first woods stand against the light, seen from far off: sculpted ones. The old way is still gone through, unseen, so that chance falls the same for all that comes after. */ const far = !!s.climb && z > -150; if (far) { this.stood.stump.push(s); this.torn(s); } bole(far ? new Mesher() : this.at(bark, x, z), far ? new Mesher() : this.at(earth, x, z), s, this.r, !!s.climb, s.c.y - s.h.y < 5 || s.c.x < 90); if (s.climb) this.crown(s); }
       else if (form === 'giant') this.live.push(s); else if (form === 'snag' || form === 'twisted' || form === 'boulder') this.stood[form].push(s);
       else if (form === 'stump' && s.h.y < 2.1) this.stood.stump.push(s); else if (form === 'stump') bole(this.at(bark, x, z), this.at(earth, x, z), s, this.r, true);
       else if (form === 'log') { if (drop.has(s.id)) { const m = new Mesher(); fallen(m, s, this.r, true); limb(m, [0, 0, s.h.z * 0.9], [0.5, 0.2, 1], 7, 0.35, this.r, 1); const o = new Mesh(m.build(), bark); o.castShadow = o.receiveShadow = true; o.position.set(s.c.x, s.c.y, s.c.z); o.rotation.y = s.yaw; this.root.add(o); this.falling.set(s.id, o); } else this.lay(s); }
@@ -69,6 +69,14 @@ export class Land {
   private local(s: Solid) { const c = Math.cos(s.yaw), n = Math.sin(s.yaw); return (x: number, y: number, z: number): P3 => [s.c.x + x * c + z * n, y, s.c.z - x * n + z * c]; }
   /** Dead boughs out of a climbable trunk, kept clear of the crown where feet go. */
   private crown(s: Solid) { const at = this.local(s), top = s.c.y + s.h.y, m = this.at(bark, s.c.x, s.c.z), h = 2 * s.h.y; for (let i = 0; i < Math.min(5, h / 3); i++) { const g = this.r() * 6.28, y = top - 1.6 - this.r() * Math.min(9, h * 0.6), c = Math.cos(g), n = Math.sin(g), k = 0.9 / Math.max(Math.abs(c) / s.h.x, Math.abs(n) / s.h.z); limb(m, at(c * k, y, n * k), unit([c, 0.15, n]), 3 + this.r() * 3.5, 0.24, this.r, 2, 0x332a22); } }
+  /** What was left standing when the trunk broke: long splinters of heartwood on the two sides that no leap crosses, so that from far off it is a ruined tree and not a block. */
+  private torn(s: Solid) {
+    const at = this.local(s), top = s.c.y + s.h.y, m = this.at(bark, s.c.x, s.c.z), k = s.h.x / 1.8, any = (n: number) => 0.5 + 0.5 * Math.sin(n * 78.233 + s.c.z * 12.9898 + s.c.x * 3.7) * Math.cos(n * 39.42 + s.c.x);
+    for (const side of [0, 1]) for (let i = 0, n = 8, high = side ? 1 : 0.55; i < n; i++) {
+      const u = (i + 0.5) / n * 2 - 1, g = side * Math.PI + u * 0.72 + (any(i + side * 20) - 0.5) * 0.12, c = Math.cos(g), z = Math.sin(g), R = s.h.x * (1.02 + 0.1 * any(i * 3 + side)), tall = (0.35 + 2.3 * any(i * 7 + side * 31) ** 1.6 * (1 - 0.6 * u * u)) * high * k, lean = 0.1 + 0.25 * any(i * 5 + side * 11), wide = (0.24 + 0.16 * any(i * 11 + side)) * k;
+      m.tube([-1.1, -0.1, 0.35, 0.7, 1].map(t => { const y = t < 0 ? t : t * tall, q = R + (t < 0 ? 0 : lean * tall * t * t * 0.5); return at(c * q, top + y, z * q); }), t => wide * (t < 0.5 ? 1 : Math.max(0.03, 1 - (t - 0.5) * 1.9)) * (0.85 + 0.3 * noise(t * 6, i, s.c.z)), 6, 0x4a3c2f);
+    }
+  }
   /** A vaulting root: one thick writhing arm with lesser ones about it. */
   private root1(s: Solid) {
     const at = this.local(s), m = this.at(bark, s.c.x, s.c.z), top = s.c.y + s.h.y, R = 0.42;
