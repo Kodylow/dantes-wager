@@ -5,7 +5,7 @@ wp.config.quiet=True
 def body(S,name='hawk-raw'):
     J=json.load(open(f'{S}/{name}.skin.json')); g=lambda s:np.fromfile(f'{S}/{name}.{s}.f32',np.float32).reshape(-1,J['arr'][s]); p,uv,ji,jw=g('POSITION'),g('TEXCOORD_0'),g('JOINTS_0').astype(int),g('WEIGHTS_0'); jw=jw/jw.sum(1,keepdims=True)
     M=np.stack([np.array(j['world']).reshape(4,4).T@np.array(j['inv']).reshape(4,4).T for j in J['joints']]); X=np.einsum('nk,nkij->nij',jw,M[ji]); P=(X@np.c_[p,np.ones(len(p))][:,:,None])[:,:3,0]
-    y,x=P[:,1],np.abs(P[:,0]); t=np.clip((x-.22)/.08,0,1); low=(y>1.44)&(y<1.56); P[low,1]=1.44+(y[low]-1.44)*(.46+.54*(t*t*(3-2*t))[low])   # his bare shoulders were cut square, a hand too high for a mantle; the body's own script does the same
+
     return dict(v=P.astype(np.float32),uv=uv,ji=ji,jw=jw,f=np.fromfile(f'{S}/{name}.idx.u32',np.uint32).reshape(-1,3).astype(np.int32),J=J['joints'])
 @wp.kernel
 def cast(mesh:wp.uint64,o:wp.vec3,r:wp.vec3,u:wp.vec3,d:wp.vec3,W:int,H:int,s:float,face:wp.array(dtype=int),bary:wp.array(dtype=wp.vec3),sh:wp.array(dtype=float),L:wp.vec3,nor:wp.array(dtype=wp.vec3),idx:wp.array(dtype=int)):

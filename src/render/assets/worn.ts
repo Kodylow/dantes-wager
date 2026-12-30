@@ -1,18 +1,27 @@
-import { BufferAttribute, BufferGeometry, DataTexture, FloatType, Matrix4, Mesh, MeshStandardNodeMaterial, NearestFilter, NoColorSpace, RepeatWrapping, RGBAFormat, Sphere, SRGBColorSpace, TextureLoader, Vector3, type Object3D, type Texture } from 'three/webgpu';
+import { BufferAttribute, BufferGeometry, DataTexture, FloatType, Matrix3, Matrix4, Mesh, MeshStandardNodeMaterial, NearestFilter, NoColorSpace, RepeatWrapping, RGBAFormat, Sphere, SRGBColorSpace, TextureLoader, Vector3, type Object3D, type Texture } from 'three/webgpu';
 import { attribute, cross, Fn, faceDirection, float, int, ivec2, normalLocal, smoothstep, texture, textureLoad, transformNormalToView, uv, varyingProperty, vec2, vec3, vec4 } from 'three/tsl';
 import { Drape, type Cut, type Rod } from './drape.ts';
 
 /** Clothes that are pieces of their own: Dante's hood and cloak. tools/cloth cuts, hangs and paints them; drape.ts moves a coarse grid of each; here a fine skin is laid over the grids on the card, with its creases, its rolled hems and its weave. All of it is one mesh. */
 interface Piece { name: string; rows: number; cols: number; bones: string[]; inv: number[][]; flip: number; at: number; weights: number; hold: number; leash: number; along: number; down: number; cross: number; back: number; sewn: boolean; behind: number; stiff: number; air: number }
-interface Plan { garments: Piece[]; rods: { a: string; pa: number[]; b: string; pb: number[]; r: number }[]; verts: number; count: number; tris: number; floats: number }
-export interface Cloth { plan: Plan; data: Float32Array; geometry: BufferGeometry; maps: { colour: Texture; normal: Texture; feel: Texture; wool: Texture } }
+interface Plan { garments: Piece[]; rods: { a: string; pa: number[]; b: string; pb: number[]; r: number }[]; verts: number; count: number; tris: number; floats: number; tuck: { lo: number[]; h: number; n: number[]; unit: number } }
+export interface Cloth { plan: Plan; tuck: Int8Array; data: Float32Array; geometry: BufferGeometry; maps: { colour: Texture; normal: Texture; feel: Texture; wool: Texture } }
 const WIDE = 14;
 export async function fetchCloth(url: string): Promise<Cloth> {
   const L = new TextureLoader(), pic = async (n: string, s = false) => { const t = await L.loadAsync(`${url}-${n}.webp`); t.flipY = false; t.colorSpace = s ? SRGBColorSpace : NoColorSpace; t.anisotropy = 8; return t; };
   const [plan, bin, colour, normal, feel, wool] = await Promise.all([fetch(url + '.json').then(r => r.json() as Promise<Plan>), fetch(url + '.bin').then(r => r.arrayBuffer()), pic('colour', true), pic('normal'), pic('feel'), pic('wool')]);
   wool.wrapS = wool.wrapT = RepeatWrapping; const data = new Float32Array(bin, 0, plan.floats), v = data.subarray(plan.verts, plan.verts + plan.count * WIDE), g = new BufferGeometry(), pick = (from: number, n: number) => { const o = new Float32Array(plan.count * n); for (let i = 0; i < plan.count; i++) for (let k = 0; k < n; k++) o[i * n + k] = v[i * WIDE + from + k]!; return new BufferAttribute(o, n); };
   g.setAttribute('at', pick(0, 3)); g.setAttribute('off', pick(3, 3)); g.setAttribute('normal', pick(6, 3)); g.setAttribute('uv', pick(9, 2)); g.setAttribute('position', pick(11, 3)); g.setAttribute('grain', pick(11, 3)); g.setIndex(new BufferAttribute(new Uint16Array(bin, plan.floats * 4, plan.tris * 3), 1)); g.boundingSphere = new Sphere(new Vector3(0, 1, 0), 2.6);
-  return { plan, data, geometry: g, maps: { colour, normal, feel, wool } };
+  return { plan, tuck: new Int8Array(bin, plan.floats * 4 + plan.tris * 6), data, geometry: g, maps: { colour, normal, feel, wool } };
+}
+/** Draws his armour in a little wherever these clothes lie on it, so that no steel comes through them when he bends. `rest`: each point of the body at rest, in metres; `bind`: from the file's units to that. */
+export function tuckIn(g: BufferGeometry, rest: BufferAttribute, bind: Matrix4, { plan: { tuck: { lo, h, n, unit } }, tuck }: Cloth) {
+  if (g.userData.tucked) return; g.userData.tucked = true; const p = g.getAttribute('position'), back = new Matrix3().setFromMatrix4(bind).invert(), d = new Vector3(), a = new Vector3(), [X, Y, Z] = n as [number, number, number];
+  for (let i = 0; i < p.count; i++) {
+    const x = (rest.getX(i) - lo[0]!) / h, y = (rest.getY(i) - lo[1]!) / h, z = (rest.getZ(i) - lo[2]!) / h, u = Math.floor(x), v = Math.floor(y), w = Math.floor(z); if (u < 0 || v < 0 || w < 0 || u > X - 2 || v > Y - 2 || w > Z - 2) continue; d.set(0, 0, 0);
+    for (let c = 0; c < 8; c++) { const e = c & 1, f = c >> 1 & 1, k = c >> 2, s = (e ? x - u : 1 - x + u) * (f ? y - v : 1 - y + v) * (k ? z - w : 1 - z + w) * unit, q = (((u + e) * Y + v + f) * Z + w + k) * 3; d.x += tuck[q]! * s; d.y += tuck[q + 1]! * s; d.z += tuck[q + 2]! * s; }
+    if (d.lengthSq() < 1e-8) continue; a.copy(d).applyMatrix3(back); p.setXYZ(i, p.getX(i) + a.x, p.getY(i) + a.y, p.getZ(i) + a.z);
+  } p.needsUpdate = true;
 }
 const M = new Matrix4(), I = new Matrix4(), S = new Matrix4(), V = new Vector3();
 interface Hung { p: Piece; bones: Object3D[]; inv: Matrix4[]; now: Matrix4[]; w: Float32Array; at: Float32Array; drape: Drape; row: number }
