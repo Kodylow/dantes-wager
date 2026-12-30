@@ -1,0 +1,11 @@
+{
+ "sources": [
+  {
+   "title": "Beatrice's hair: the locks it is combed into",
+   "author": "Inferno",
+   "url": "src/render/props/wood/strands.ts",
+   "licence": "ours"
+  }
+ ],
+ "changes": "336 curves of 36 points from the parting to the tip, combed by our own code. The strands are sown round them when the game loads."
+}

@@ -6,6 +6,8 @@ import bpy, bmesh, mathutils, numpy as np, os, sys
 import bodies as K
 from bodies import settle, TILE
 WHO = {
+    'virgil': dict(tall=2.1, fold=.68, wool=1.36, size=.90, turn=0, tris=36000, light=1.0, metal=0, dirt=0, even=.3, gore=0, robe=(1.0, .22, .60, .75), sleeve=1.30, cut=[((-.4, -.4, 1.805), (.4, .4, 2.4))], J={'Hips': (0, .02, 1.06), 'Spine1': (0, .02, 1.14), 'Spine2': (0, .02, 1.25), 'Chest': (0, .02, 1.37), 'Neck1': (0, .05, 1.69), 'Neck2': (0, .03, 1.75), 'Head': (0, .02, 1.81),
+        'LeftShoulder': (.04, .04, 1.62), 'LeftArm': (.21, .04, 1.58), 'LeftForeArm': (.30, .03, 1.27), 'LeftHand': (.33, -.03, .99), 'LeftMiddle1': (.335, -.06, .90), 'LeftLeg': (.11, .02, 1.02), 'LeftShin': (.12, .02, .58), 'LeftFoot': (.13, .05, .12), 'LeftToeBase': (.15, -.09, .04)}),
     'strider': dict(tall=1.87, size=.978, turn=0, tris=56000, light=1, wrist=.004, hood=(1.53, 1.61), cloak=(1.545, .03), long=1.16, laurel=(1.775, 1.685), coat=(1.03, .61, 8, 2.1), J={'Hips': (0, .02, .95), 'Spine1': (0, .02, 1.01), 'Spine2': (0, .022, 1.10), 'Chest': (0, .025, 1.19), 'Neck1': (0, .04, 1.50), 'Neck2': (0, .025, 1.56), 'Head': (0, .01, 1.615),
         'LeftShoulder': (.03, .02, 1.455), 'LeftArm': (.197, .04, 1.435), 'LeftForeArm': (.36, .028, 1.205), 'LeftHand': (.502, -.045, 1.003), 'LeftMiddle1': (.55, -.066, .945), 'LeftLeg': (.10, .025, .90), 'LeftShin': (.19, .035, .465), 'LeftFoot': (.268, .07, .10), 'LeftToeBase': (.32, -.06, .03)}),
     'ember': dict(tall=1.87, size=.978, turn=0, tris=56000, light=1, wrist=.004, hood=(1.55, 1.63), cloak=(1.58, .03), long=1.2, laurel=(1.80, 1.71), coat=(1.10, .39, 10), J={'Hips': (0, .0, .95), 'Spine1': (0, .0, 1.01), 'Spine2': (0, .0, 1.10), 'Chest': (0, .005, 1.20), 'Neck1': (0, .03, 1.50), 'Neck2': (0, .02, 1.56), 'Head': (0, .0, 1.615),
@@ -226,13 +228,63 @@ def robed(low, J, robe, mend, legs=None):
         for _ in range(12): o = np.zeros_like(w); np.add.at(o, e[:, 0], w[e[:, 1]]); np.add.at(o, e[:, 1], w[e[:, 0]]); w = np.where(cloth[:, None], .5 * w + .5 * o / n, own)
         return w
     return hang
+def armed(low, J, feel, sleeve, mend):
+    """Bare arms that hang against a robe grow into one skin with it. What is smooth is skin and follows the arm alone, what is rough is wool and below the sleeve never does; the faces that join the two are cut."""
+    import bmesh as B; from scipy.spatial import cKDTree; tree = cKDTree(feel[0]); a, e, h = (np.array(J['Left' + n]) for n in ('Arm', 'ForeArm', 'Hand'))
+    def bare(p):
+        q = np.median(feel[1][tree.query(p, 7)[1], 1], 1) < .74; m = np.c_[np.abs(p[:, 0]), p[:, 1:]]; near = np.full(len(p), 9.)
+        for u, v in ((a, e), (e, h), (h, h + (h - e) * .8)): d = v - u; near = np.minimum(near, np.linalg.norm(m - u - np.clip((m - u) @ d / (d @ d), 0, 1)[:, None] * d, axis=1))
+        return q & (near < .095)
+    def foot(p):
+        q = np.median(feel[1][tree.query(p, 7)[1], 1], 1) < .74; m = np.c_[np.abs(p[:, 0]), p[:, 1:]]; near = np.full(len(p), 9.); s, f, t = (np.array(J['Left' + n]) for n in ('Shin', 'Foot', 'ToeBase'))
+        for u, v in ((s, f), (f, t), (t, t + (t - f) * .6)): d = v - u; near = np.minimum(near, np.linalg.norm(m - u - np.clip((m - u) @ d / (d @ d), 0, 1)[:, None] * d, axis=1))
+        return (p[:, 2] < f[2] + .13) & (q & (near < .085) | (p[:, 2] < f[2]))
+    b = B.new(); b.from_mesh(low.data); b.verts.ensure_lookup_table(); p = np.array([v.co for v in b.verts]); m = bare(p); gone = [f for f in b.faces if len({bool(m[v.index]) for v in f.verts}) == 2 and f.calc_center_median().z < sleeve]; is_ = b.verts.layers.int.new('is')
+    for v in b.verts: v[is_] = 1 if m[v.index] else 2
+    for f in gone:
+        for v in f.verts: v[is_] = 1 if m[v.index] else 3
+    B.ops.delete(b, geom=gone, context='FACES_ONLY')
+    for kind in (True, False):   # where the arm lay against the wool neither has a skin: lay one over each hole, once the teeth on its edge are off
+        side = {v for v in b.verts if v.link_faces and v[is_] == 1} if kind else {v for v in b.verts if v.link_faces and v[is_] == 3}; open_ = lambda: [e for e in b.edges if len(e.link_faces) == 1 and all(v in side for v in e.verts)]
+        for _ in range(3): B.ops.delete(b, geom=[f for f in b.faces if sum(len(e.link_faces) == 1 for e in f.edges) > 1 and all(v in side for v in f.verts)], context='FACES'); side = {v for v in side if v.is_valid}; side |= {v for e in b.edges if len(e.link_faces) == 1 and any(v in side for v in e.verts) for v in e.verts if (v[is_] == 1) == kind}
+        was = len(open_()); new = B.ops.triangulate(b, faces=B.ops.holes_fill(b, edges=open_(), sides=0)['faces'])['faces']; soft = [v for v in B.ops.subdivide_edges(b, edges=list({e for f in new for e in f.edges if e.calc_length() > .02}), cuts=2, use_grid_fill=True)['geom_inner'] if isinstance(v, B.types.BMVert)]
+        for v in soft: v[is_] = 1 if kind else 2
+        for _ in range(12): B.ops.smooth_vert(b, verts=soft, factor=.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+        print('arm' if kind else 'arm, wool', was, 'open edges, now', len(open_()), 'new points', len(soft))
+    B.ops.triangulate(b, faces=[f for f in b.faces if len(f.verts) > 3]); 
+    for _ in range(14):   # the edge of the wool round his neck was cut in teeth
+        rim = {v: [e.other_vert(v) for e in v.link_edges if len(e.link_faces) == 1] for v in b.verts if v.co.z > J['LeftArm'][2] - .12 and any(len(e.link_faces) == 1 for e in v.link_edges)}; to = {v: sum((n.co for n in q), v.co * 0) / len(q) for v, q in rim.items() if len(q) == 2}
+        for v, q in to.items(): v.co = v.co * .5 + q * .5
+    f, kn = np.array(J['LeftFoot']), np.array(J['LeftShin']); q = np.array([v.co for v in b.verts]); q = q[foot(q)]
+    for side in (1, -1):   # the ankle ends at the hem: a shin goes on from it inside the robe, or a lifted heel would be a foot by itself
+        o = q[(q[:, 0] * side > 0) & (q[:, 2] > f[2] + .07) & (q[:, 2] < f[2] + .11)]; c = (o.min(0) + o.max(0)) / 2; wide = np.median(np.linalg.norm(o[:, :2] - c[:2], axis=1)); top = c + (kn * [side, 1, 1] - c) * .75; print('arm, shin', side, c.round(3), round(float(wide), 3)); rings = []
+        for i in range(9): t = i / 8; g = c + (top - c) * t; R = wide * (.93 + .22 * np.sin(np.pi * min(1, t * .9))); rings.append([b.verts.new(g + [np.cos(u) * R, np.sin(u) * R, 0]) for u in np.arange(14) / 14 * 2 * np.pi]); [v.__setitem__(is_, 4) for v in rings[-1]]
+        for x, y in zip(rings, rings[1:]):
+            for i in range(14): j = (i + 1) % 14; b.faces.new((x[i], x[j], y[j])); b.faces.new((x[i], y[j], y[i]))
+    b.normal_update(); known, is_arm = cKDTree(np.array([v.co for v in b.verts])), np.array([v[is_] == 1 for v in b.verts]); is_shin = np.array([v[is_] == 4 for v in b.verts]); b.to_mesh(low.data); b.free(); print('arms', int(m.sum()), 'points, cut free of', len(gone), 'faces')
+    def hang(p, w, names):
+        w = mend(p, w, names); m = is_arm[known.query(p)[1]]; arm = np.array([n.startswith(('LeftArm', 'RightArm', 'LeftFore', 'RightFore', 'LeftHand', 'RightHand')) or n[-1].isdigit() and n.startswith(('LeftT', 'LeftI', 'LeftM', 'LeftR', 'LeftP', 'RightT', 'RightI', 'RightM', 'RightR', 'RightP')) for n in names]); I = names.index; ease = lambda t: (lambda t: t * t * (3 - 2 * t))(np.clip(t, 0, 1))
+        k = np.nonzero(m)[0]; own = np.where(arm, w[k], 0); fingers = own.copy(); fingers[:, [I(s + n) for s in ('Left', 'Right') for n in ('Arm', 'ForeArm', 'Hand')]] = 0; ft = np.clip(fingers.sum(1), 0, 1); below = ease((h[2] - p[k, 2]) / .03 + .5); fore = ease((e[2] - p[k, 2]) / .07 + .5); new = np.zeros_like(own)
+        for s, g in (('Left', p[k, 0] > 0), ('Right', p[k, 0] <= 0)): new[g, I(s + 'Arm')] = (1 - fore[g]); new[g, I(s + 'ForeArm')] = fore[g] * (1 - below[g]); new[g, I(s + 'Hand')] = below[g] * fore[g]
+        t = (ft * below)[:, None]; w[k] = new * (1 - t) + fingers * below[:, None]; w[k] /= np.maximum(w[k].sum(1, keepdims=True), 1e-6); low_ = np.array([bool(x) and not n.endswith('Arm') or n.endswith('ForeArm') for n, x in zip(names, arm)])
+        for s, g in (('Left', p[:, 0] > 0), ('Right', p[:, 0] <= 0)): i = np.nonzero(~m & g)[0]; w[i, I(s + 'Arm')] += w[i][:, low_].sum(1)
+        i = np.nonzero(~m)[0]; w[np.ix_(i, np.nonzero(low_)[0])] = 0; c = np.nonzero(~m & (p[:, 2] < sleeve - .02))[0]; q = np.where(arm, 0, w[c]); q[q.sum(1) < 1e-3, I('Hips')] = 1; w[c] = q / q.sum(1, keepdims=True)
+        i = np.nonzero(~m)[0]; a = [I('LeftArm'), I('RightArm')]; hold = ease((np.abs(p[i, 0]) - .10) / .13)[:, None] * w[np.ix_(i, a)]; w[i, I('Chest')] += w[np.ix_(i, a)].sum(1) - hold.sum(1); w[np.ix_(i, a)] = hold   # the middle of his back is no part of a sleeve
+        k = foot(p) & ~m | is_shin[known.query(p)[1]]; hem = J['LeftFoot'][2] + .16; low_ = np.nonzero(~m & ~k & (p[:, 2] < hem + .06))[0]; ring = np.nonzero(~m & ~k & (p[:, 2] > hem + .06) & (p[:, 2] < hem + .16))[0]; w[low_] = w[ring[cKDTree(p[ring][:, :2]).query(p[low_][:, :2])[1]]]   # the hem goes with the robe and not with the foot in it
+        i = np.nonzero(k)[0]; f, o = (np.array(J['Left' + n])[:2] for n in ('Foot', 'ToeBase')); d = (o - f) / np.linalg.norm(o - f); t = ease(((np.c_[np.abs(p[i, 0]), p[i, 1]] - o) @ d) / .05 + .5); w[i] = 0   # sole and strap bend with the foot that is on them
+        for s, g in (('Left', p[i, 0] > 0), ('Right', p[i, 0] <= 0)): w[i[g], I(s + 'Foot')] = 1 - t[g]; w[i[g], I(s + 'ToeBase')] = t[g]
+        i = np.nonzero(k & (p[:, 2] > J['LeftFoot'][2]))[0]; t = ease((p[i, 2] - J['LeftFoot'][2]) / .07); w[i] *= (1 - t)[:, None]; w[i, np.where(p[i, 0] > 0, I('LeftShin'), I('RightShin'))] += t; hang.kind = np.where(m & (p[:, 2] < sleeve + .02), 1, np.where(k, 2, 0))
+        i = np.nonzero(~m & ~k)[0]; d, j = cKDTree(p[i]).query(p[i], 110, workers=-1); g = np.exp(-(d / np.where(p[i, 2] < J['Hips'][2] - .1, .075, .035)[:, None]) ** 2); g /= g.sum(1, keepdims=True); q = w[i]
+        for _ in range(4): q = np.einsum('ij,ijk->ik', g, q[j])   # two folds that lie on one another go one way
+        w[i] = q; return w
+    return hang
 def noise(P, per, seed, squash=(1, 1, 1)):
     """Grain laid through the body and not over its texture, so that no seam shows. About one wide either way."""
     from scipy.ndimage import map_coordinates; g = np.random.default_rng(seed).normal(size=(48, 48, 48)).astype(np.float32); return map_coordinates(g, np.moveaxis(P * per * np.array(squash, np.float32), -1, 0), order=1, mode='grid-wrap')
-def worn(coat, rough, metal, n, ao, P, dirt=1., gore=1., cut=1.):
+def worn(coat, rough, metal, n, ao, P, dirt=1., gore=1., cut=1., even=1.):
     """What years in the pitch do: dirt and old blood in the hollows, bare bright edges and scratches on iron, rust beside them, skin that is dry here and wet there."""
     a, b, c, d = noise(P, 7, 1), noise(P, 26, 2), noise(P, 90, 3), noise(P, 330, 4); deep = np.clip((.82 - ao) * 2.4, 0, 1); iron = np.clip((metal - .3) * 3, 0, 1); mix = lambda x, y, t: x * (1 - t)[..., None] + np.array(y, np.float32) * t[..., None]; h = P[..., 2]
-    scratch = lambda s, q: np.clip(1 - np.abs(noise(P, 60, s, q)) * 16, 0, 1) * (noise(P, 9, s + 9) > .35); cuts = np.maximum(scratch(5, (1, 1, .06)), scratch(6, (.08, 1, .7))); lean = coat * (1 + (.13 * a + .11 * b + .10 * c + .06 * d))[..., None]
+    scratch = lambda s, q: np.clip(1 - np.abs(noise(P, 60, s, q)) * 16, 0, 1) * (noise(P, 9, s + 9) > .35); cuts = np.maximum(scratch(5, (1, 1, .06)), scratch(6, (.08, 1, .7))); lean = coat * (1 + even * (.13 * a + .11 * b + .10 * c + .06 * d))[..., None]
     filth = dirt * np.clip(deep * .75 + (b + a * .8 - .9) * .35, 0, .8) * (1 - iron * .3); foot = dirt * np.clip((.42 - h) * 1.9 + b * .12, 0, .7); blood = gore * np.clip((a * .7 + b * .55 + deep * 1.1 - 1.15) * 1.9, 0, .85) * (1 - iron * .5); rust = min(1, dirt) * iron * np.clip(deep * 1.1 + (b + c * .5 - .75) * .7, 0, .9); shine = iron * cuts * cut * (1 - rust)
     out = mix(mix(mix(lean, (.055, .042, .034), filth), (.07, .055, .046), foot), (.17, .018, .012), blood); out = mix(mix(out, (.27, .115, .045), rust * .8), (.72, .70, .66), shine * .6)
     r = np.clip(rough + .10 * a + .10 * b + .07 * c, .3, .95); r = r * (1 - iron) + iron * np.clip(.42 + .12 * b + .1 * c, .25, .8); r = r + (.92 - r) * np.clip(filth + foot, 0, 1) * .7; r = r + (.26 - r) * blood * .75; r = r + (.9 - r) * rust; r = r + (.22 - r) * shine; pore = np.stack([noise(P, 300, 7), noise(P, 300, 8), np.zeros_like(a)], -1) * .035 * (1 - iron * .6)[..., None]
@@ -291,14 +343,19 @@ def sized(w):
 def grown(name, path, out, front=None, back=None):
     w = sized(WHO[name]); bpy.ops.wm.read_factory_settings(use_empty=True); grew = raw(path, w['tall'], w['turn'], w.get('cut', ()), w.get('face')); cell = w.get('voxel', .003) * w.get('size', 1); high = sealed(grew, cell); dressed(high, grew, cell); mv = np.array([q.co for q in high.data.vertices], np.float32)[::4]; fe = np.empty(len(high.data.vertices) * 4, np.float32); high.data.attributes['feel'].data.foreach_get('color', fe); iron = (mv, fe[::4][::4] * w.get('metal', 1)); low = thinned(grew, .005 * w.get('size', 1), w['tris']); 'round' in w and rounded(low, high, w['round'] * w.get('size', 1))
     if 'side' in w: caps = parted(low, w['side'])
+    mend = robed(low, J_ := K.sides(dict(w['J'])), w['robe'], mended(J_, iron, None), w.get('legs')) if 'robe' in w else None
+    if 'sleeve' in w: mend = armed(low, J_, (mv, fe.reshape(-1, 4)[::4]), w['sleeve'] * w.get('size', 1), mend)
     charted(low); D, kept = .012, f'/tmp/grown_{name}.npz'
     if os.environ.get('KEPT') and os.path.exists(kept): coat, feel, n, ao, P = (np.load(kept)[k] for k in ('coat', 'feel', 'n', 'ao', 'P'))   # to try other dirt or weights without the wait
     else: got = laid(high, low, D, __import__('hawk').evened(high, os.environ['EVEN'], raw.pose)) if os.environ.get('EVEN') else laid(high, low); coat, feel, n, P = (got[k] for k in ('coat', 'feel', 'n', 'P')); ao = aired(low); pics = front and __import__('onto'); at = lambda q, n, k: (lambda a: (q.foreach_get(n, a), a.reshape(-1, k))[1])(np.empty(len(q) * k, np.float32)); own = front and (at(grew.data.vertices, 'co', 3), at(grew.data.attributes['coat'].data, 'color', 4)[:, :3]); coat = pics.onto(coat, P, got['nw'], [pics.View(front, *own)] + ([pics.View(back, *own, True)] if back else [])) if front else coat; bpy.data.objects.remove(grew); np.savez(kept, coat=coat, feel=feel, n=n, ao=ao, P=P)
     if 'side' in w:   # where sleeve and body were cut apart both are closed with dark padding, so that a raised arm shows cloth (or, with `pad`, skin) and no hollow
         near_ = __import__('scipy.spatial', fromlist=['cKDTree']).cKDTree; on, at_ = flat(low)[:2]; mix_ = np.random.default_rng(1).dirichlet((1, 1, 1), 400).astype(np.float32); pad = np.zeros(P.shape[:2], np.float32); pad[on] = near_(np.einsum('kc,ncx->nkx', mix_, caps).reshape(-1, 3)).query(at_, workers=-1)[0] < .004; pad = pad[..., None]; print('padding', float(pad.mean())); coat = coat * (1 - pad) + np.array(w.get('pad', (.05, .042, .036)), np.float32) * pad; feel = feel.copy(); feel[..., 0] *= 1 - pad[..., 0]; feel[..., 1] = feel[..., 1] * (1 - pad[..., 0]) + .95 * pad[..., 0]; n = n * (1 - pad) + np.array((.5, .5, 1), np.float32) * pad
     core = sealed(high, .01, 0); core.name = 'core'; bpy.data.objects.remove(high); low.data.materials.clear()
-    col, rough, metal, n = worn(np.clip(coat, 0, 1), np.clip(feel[..., 1], .22, 1), feel[..., 0] * (feel[..., 0] > .35) * w.get('metal', 1), n, ao, P, w.get('dirt', 1.), w.get('gore', 1.))
+    col, rough, metal, n = worn(np.clip(coat, 0, 1), np.clip(feel[..., 1], .22, 1), feel[..., 0] * (feel[..., 0] > .35) * w.get('metal', 1), n, ao, P, w.get('dirt', 1.), w.get('gore', 1.), even=w.get('even', 1.))
     for lo, hi, by in w.get('tint', ()): t = np.clip(np.minimum(P - np.array(lo, np.float32), np.array(hi, np.float32) - P).min(-1) / .05, 0, 1)[..., None]; col = col * (1 - t + t * np.array(by, np.float32))
-    base = np.clip(col * (.30 + .70 * ao)[..., None] * w.get('light', 1), 0, 1); b = K.Body(); b.add(low, b.tile(np.dstack([base, np.ones((TILE, TILE))]).astype(np.float32), rough, metal, n), tag='hide'); J = K.sides(dict(w['J']))
-    K.finish(b, K.fists(J), out, name, 'hide', hull=.012, fists=True, shell=core, mend=robed(low, J, w['robe'], mended(J, iron, None), w.get('legs')) if 'robe' in w else (lambda m: handless(J, m) if w.get('armless') else (lambda q: maned(J, q, w['throat']) if 'throat' in w else q)(legged(J, m, w.get('hold', ()), w.get('apron'))) if w.get('side') else soothed(J, m) if w.get('rags') else m)(mended(J, iron, w.get('flap'), w.get('hold', ()), w['side'] if 'side' in w else chest(mv, J), 'side' in w)))
+    if 'wool' in w:   # his neck is the head's own, so all that is left up here is wool
+        t = np.clip((P[..., 2] - w['wool']) / .03, 0, 1)[..., None]; g_ = col.mean(-1, keepdims=True); cloth = rough > .8; tone = np.median(col[cloth & (P[..., 2] > w['wool'])], 0); like = tone * np.clip(1 + (g_ / tone.mean() - 1) * .5, .8, 1.15); col = col * (1 - t) + like * t; rough = np.maximum(rough, .9 * t[..., 0]); ao = np.maximum(ao, .55 * t[..., 0])
+        import scipy.ndimage as nd; e = nd.gaussian_filter(n[..., :2] * 2 - 1, (1.6, 1.6, 0)); s = np.hypot(e[..., 0], e[..., 1])[..., None]; e = e / np.sqrt(1 + (s / .5) ** 2); n = np.dstack([e * .5 + .5, np.sqrt(np.clip(1 - (e * e).sum(-1), .1, 1)) * .5 + .5]).astype(np.float32)   # a fold of wool is round: no wall in it stands on edge
+    base = np.clip(col * (w.get('fold', .30) + (1 - w.get('fold', .30)) * ao)[..., None] * w.get('light', 1), 0, 1); b = K.Body(); b.add(low, b.tile(np.dstack([base, np.ones((TILE, TILE))]).astype(np.float32), rough, metal, n), tag='hide'); J = K.sides(dict(w['J']))
+    K.finish(b, K.fists(J), out, name, 'hide', hull=.012, fists=True, shell=core, part=(.25, 150) if 'sleeve' in w else None, mend=mend if mend else (lambda m: handless(J, m) if w.get('armless') else (lambda q: maned(J, q, w['throat']) if 'throat' in w else q)(legged(J, m, w.get('hold', ()), w.get('apron'))) if w.get('side') else soothed(J, m) if w.get('rags') else m)(mended(J, iron, w.get('flap'), w.get('hold', ()), w['side'] if 'side' in w else chest(mv, J), 'side' in w)))
 if __name__ == '__main__': look(*sys.argv[2:]) if sys.argv[1] == 'look' else grown(*sys.argv[1:])

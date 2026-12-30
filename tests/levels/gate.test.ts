@@ -118,6 +118,6 @@ describe('gate', () => {
     for (const [x, z] of [[-53.5, -352], [-50, -348], [-50, -356], [-47.8, -352]]) { const end: RoutePoint = { p: at(-50, -34, -352), mode: 'climb' }; expect(play(new Sim(stretch([x, PLAN.boat.deck, z], 0, [end], end)), EXPERT, 1, 30).ok, `${x} ${z}`).toBe(false); }
   });
   it('lets the ferryman be answered only in mid-river, once his deckhand is down', () => {
-    const t = gate.triggers.find(q => q.id === 'answer')!, up = gate.triggers.find(q => q.id === t.after)!; expect(up).toMatchObject({ cleared: 'crew3', after: 'midriver' }); expect(gate.triggers.filter(q => q.actions.some(a => a.do === 'cutscene' && a.id === 'gate.swoon'))).toEqual([t]);
+    const t = gate.triggers.find(q => q.id === 'answer')!, up = gate.triggers.find(q => q.id === t.after)!; expect(up).toMatchObject({ cleared: 'crew3', after: 'midriver' }); expect(gate.triggers.filter(q => q.actions.some(a => a.do === 'next' && a.level === 'arena-charon'))).toEqual([t]);
   });
 });

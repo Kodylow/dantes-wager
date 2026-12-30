@@ -1,0 +1,11 @@
+{
+ "sources": [
+  {
+   "title": "Cerberus",
+   "author": "Inferno",
+   "url": "tools/assets/cerberus-worm.py",
+   "licence": "ours"
+  }
+ ],
+ "changes": "Drawn from our own words with MOSS-Image or Qwen-Image (both Apache-2.0), made into a figure with TRELLIS.2 (MIT), then cut apart, closed, thinned and painted by our own code. This is one of his heads, which all three necks bear."
+}

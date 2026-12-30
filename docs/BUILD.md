@@ -65,6 +65,16 @@ Prefix every scene id with its level (`lust-francesca`): two scenes with one id 
 
 No bot can say it is fun. Do not claim it.
 
+## The preview
+One version of the preview page may hold 256 MiB and 512 files. Beside it the page has a store of its own for uploaded pictures and films (WebP, JPEG, PNG, MP4, WebM): 1 GiB, 5,000 files, 32 MiB a file. So **pictures need not be shrunk to make room**; models (without their pictures), sound and code are what counts. To build:
+1. Take the list of what the store holds. It is kept in the project's files, `graphics-cards/store/held.json`; add the answer of each upload to it (any text with their `opaque_id` and `sha256` does, one after the other). `list_assets` of the preview gives the same, but is long. Never put in what another page's store answered: the ids are that page's own.
+2. `tools/preview.sh OUT that-file`. It says what the page weighs. Only pictures of 128 KB and more go to the store. Those that are not in it yet stay in the page and are copied to `OUT-to-store/`, a folder for each `upload_asset` call.
+3. Upload those, add the answers to the list, and run step 2 again, until it says nothing is missing. Then publish.
+
+To publish, or to go back to an older build: `node tools/publish-steps.mjs LIVE NEXT CALLS` takes the folder of the build that is live and the one to put there, and lays out what each call of `publish_files` sends and removes (`CALLS/calls.json`), index.html last. So keep the folder of every build you publish, as a tar: loose pictures do not always come back unchanged from the project's files.
+
+Uploading changes nothing for a page somebody has open. **Never delete anything from the store**: an older page may still ask for it. If a picture does not arrive the page asks three times more, then shows a small copy it carries itself, and names it in the console and in `__lost`. `STORE=folder LOSE=0.3 node tools/journey.mjs OUT` plays such a build and loses a third of what it asks for. Replit (`npm run play`) and development do not use the store. How it works: `tools/store.mjs`.
+
 ## What Kody writes down while playing
 B stops the game and opens a small panel, in every build. In the preview the note goes to the preview page's own private store, not to this public repository. Anywhere else (Replit, a build of your own) there is no such store: notes wait in the browser with their pictures, and "Save my notes to a file" on the title and pause pages puts them in one file to hand over. `src/notes/moment.ts` takes down the moment, `src/notes/post.ts` sends it and keeps what cannot be sent yet, `attic.ts` is where it waits, `file.ts` the file, `src/ui/note.ts` the panel. A page opened with `?test` has none of it unless `?notes` is there too.
 - `node tools/unpack-notes.mjs <file> <folder>` takes such a file apart into notes and pictures. Never put either in this repository.
