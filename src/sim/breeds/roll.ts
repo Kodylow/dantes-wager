@@ -6,13 +6,13 @@ import type { Hit } from '../combat/moves.ts';
 import { BREED, BREED_MOVES } from './moves.ts';
 
 /** A weight and whose it is. `p`: where it touches the ground. `v`: over the ground, metres a second. `spin`: how far it has rolled, in radians, about `axis` (a yaw: the way it rolls). */
-export interface Weight { id: string; who: string; r: number; p: V3; v: { x: number; z: number }; vy: number; spin: number; axis: number; mode: 'held' | 'loose' | 'lost'; /** Who set it rolling last. */ by: 'foe' | 'hero' | null; t: number; hit: string[]; /** Seconds for which he shoves back, once a strong blow has shaken him behind it. */ shook: number; /** Dante has gone over it, on this one run of it. */ over: boolean }
+export interface Weight { id: string; who: string; r: number; p: V3; v: { x: number; z: number }; vy: number; spin: number; axis: number; mode: 'held' | 'loose' | 'lost'; /** Who set it rolling last. */ by: 'foe' | 'hero' | null; t: number; hit: string[]; /** Seconds for which he shoves back, once a strong blow has shaken him behind it. */ shook: number; /** Seconds something has stood in its way. */ jams: number; /** Dante has gone over it, on this one run of it. */ over: boolean }
 const RUNS = new Set(['chase', 'circle', 'windup', 'strike', 'recover', 'idle']);
 export const roller = (e: Enemy) => e.spawn.breed === 'roller';
 
 /** The hoarders, "Rolling weights forward by main force of chest" (7.27). He is behind his weight, and nothing reaches him through it. He sends it at Dante, who goes over the top or sends it back; and "They clashed together, and then at that point / Each one turned backward, rolling retrograde" (7.28-29): two of them, from two sides, have each other if he is not there. Without his weight he is only a big man who runs after it. */
 export class Rolls {
-  private s: Sim; readonly all: Weight[] = []; private wait = 1.6; private told = false; private rest = new WeakMap<Enemy, number>(); private after = new WeakMap<Enemy, number>();
+  private s: Sim; readonly all: Weight[] = []; private wait = 1.6; private told = false; private rest = new WeakMap<Enemy, number>(); private after = new WeakMap<Enemy, number>(); private blind = new WeakMap<Enemy, number>();
   constructor(s: Sim) { this.s = s; }
   of(e: Enemy) { return this.all.find(w => w.who === e.id) ?? null; }
   /** He has it before him. */
@@ -26,7 +26,7 @@ export class Rolls {
   private man(w: Weight) { return this.s.enemies.find(e => e.id === w.who) ?? null; }
   private say(w: Weight, as: 'grab' | 'shove' | 'back' | 'over' | 'wall' | 'clash' | 'stone' | 'fall' | 'crush' | 'jolt') { this.s.emit({ t: 'roll', p: { ...w.p, y: w.p.y + w.r }, id: w.id, as, speed: Math.hypot(w.v.x, w.v.z) }); }
   private before(e: Enemy, r: number): V3 { const f = fwd(e.yaw), l = r + T.enemy.brute.r * 0.7; return { x: e.p.x + f.x * l, y: e.p.y, z: e.p.z + f.z * l }; }
-  private give(e: Enemy): Weight { const r = BREED.roller.r, w: Weight = { id: `${e.id}-weight`, who: e.id, r, p: this.before(e, r), v: { x: 0, z: 0 }, vy: 0, spin: 0, axis: e.yaw, mode: 'held', by: null, t: 0, hit: [], shook: 0, over: false }; this.all.push(w); return w; }
+  private give(e: Enemy): Weight { const r = BREED.roller.r, w: Weight = { id: `${e.id}-weight`, who: e.id, r, p: this.before(e, r), v: { x: 0, z: 0 }, vy: 0, spin: 0, axis: e.yaw, mode: 'held', by: null, t: 0, hit: [], shook: 0, jams: 0, over: false }; this.all.push(w); this.wait = Math.max(this.wait, 2); return w; }
   /** Moves it over the ground, turning as it goes. False: something as tall as itself stands there. */
   private move(w: Weight, x: number, z: number): boolean {
     const n = { x: w.p.x + x, y: w.p.y, z: w.p.z + z }, wx = n.x, wz = n.z; this.s.world.push(n, w.r * 0.92, w.r * 1.8, 0.3); const l = Math.hypot(n.x - w.p.x, n.z - w.p.z);
@@ -68,7 +68,10 @@ export class Rolls {
       const e = this.man(w); if (w.mode === 'lost') continue; w.t += DT;
       if (w.mode === 'held') { // whatever takes him off his feet takes his weight from him
         if (!e || !RUNS.has(e.state) || s.arsenal.held(e.id)) { this.loose(w, fwd(w.axis), 1.2, 'foe'); w.by = null; continue; }
-        const to = this.before(e, w.r); this.move(w, to.x - w.p.x, to.z - w.p.z); w.p.y = e.p.y; if (w.shook > 0) { w.shook -= DT; const f = fwd(e.yaw); if (hdist(w.p, P.p) < w.r + 1.3 && P.state !== 'dodge' && P.state !== 'finish') { P.act = null; if (P.state === 'attack') s.set('ground'); P.vel.x = f.x * C.off; P.vel.z = f.z * C.off; s.brink(f); } } w.v = { x: 0, z: 0 }; this.meet(w, false); continue;
+        const to = this.before(e, w.r); this.move(w, to.x - w.p.x, to.z - w.p.z); w.p.y = e.p.y; const short = Math.hypot(to.x - w.p.x, to.z - w.p.z);
+        // Stone stops his stone, and so him; and if it does not come free he leaves it and comes without.
+        if (short > 0.06) { const f = fwd(e.yaw); s.fight.nudge(e, -f.x * Math.min(short, 5 * DT), -f.z * Math.min(short, 5 * DT), false, 0.3); w.jams += DT; if (w.jams > C.jams) { w.jams = 0; e.act = null; if (e.state !== 'chase') e.state = 'chase'; this.loose(w, f, 0, 'foe'); w.by = null; this.rest.set(e, C.fists); continue; } } else w.jams = Math.max(0, w.jams - DT * 0.5);
+        if (w.shook > 0) { w.shook -= DT; const f = fwd(e.yaw); if (hdist(w.p, P.p) < w.r + 1.3 && P.state !== 'dodge' && P.state !== 'finish') { P.act = null; if (P.state === 'attack') s.set('ground'); P.vel.x = f.x * C.off; P.vel.z = f.z * C.off; s.brink(f); } } w.v = { x: 0, z: 0 }; this.meet(w, false); continue;
       }
       const sp = Math.hypot(w.v.x, w.v.z), g = s.world.ground(w.p.x, w.p.z, w.p.y + 0.35, 0.1), low = g ? g.y : -Infinity;
       if (w.p.y > low + 0.02) { w.vy -= T.gravity * DT; w.p.y = Math.max(low, w.p.y + w.vy * DT); if (w.p.y === low) { if (w.vy < -5) this.say(w, 'fall'); w.vy = 0; } } else { w.p.y = low; w.vy = 0; }
@@ -103,7 +106,10 @@ export class Rolls {
       s.hurt(C.hurt, from, 'blow', w.who, { react: 'down', way: 'thrust', push: 4, stop: 8 }); w.v.x *= 0.5; w.v.z *= 0.5; return;
     }
     if (rolls || P.state === 'dodge') return; // it stands in his way as any stone does
-    const k = near - d, x = d > 0.05 ? (P.p.x - w.p.x) / d : -fwd(P.yaw).x, z = d > 0.05 ? (P.p.z - w.p.z) / d : -fwd(P.yaw).z; if (P.state === 'air') return; P.p.x += x * k; P.p.z += z * k; s.world.push(P.p, T.radius, T.height, T.step);
+    const k = near - d, x = d > 0.05 ? (P.p.x - w.p.x) / d : -fwd(P.yaw).x, z = d > 0.05 ? (P.p.z - w.p.z) / d : -fwd(P.yaw).z; if (P.state === 'air') return;
+    // One that nobody holds gives way before him, slowly, or lets him by.
+    if (w.mode === 'loose' && Math.hypot(w.v.x, w.v.z) < C.gives) { const go = Math.max(0, -(P.vel.x * x + P.vel.z * z)); if (go > 0.5) { const side = P.vel.x * z - P.vel.z * x > 0 ? 1 : -1; w.v = { x: (-x * 0.7 - z * side * 0.7) * C.gives, z: (-z * 0.7 + x * side * 0.7) * C.gives }; w.by = null; } }
+    P.p.x += x * k; P.p.z += z * k; s.world.push(P.p, T.radius, T.height, T.step);
   }
   /** One of them, one tick. True: nothing else is to move it. */
   tick(e: Enemy): boolean {
@@ -114,14 +120,22 @@ export class Rolls {
     e.calm += DT; if (e.state === 'recover') { e.t -= DT; if (e.t > 0) return true; } e.state = 'chase';
     // Dante is round behind him: he lets go of it and turns with his fists.
     if (d < C.round && Math.abs(off) > C.cover + 0.25) { this.loose(w, fwd(e.yaw), 0.6, 'foe'); w.by = null; this.rest.set(e, C.fists); return false; }
+    // A wall between: the stone will not go over it, but he will go round.
+    this.blind.set(e, this.clear(w) ? 0 : (this.blind.get(e) ?? 0) + DT); if (this.blind.get(e)! > C.blind) { this.blind.set(e, 0); this.loose(w, fwd(e.yaw), 0, 'foe'); w.by = null; this.rest.set(e, C.fists); return false; }
+    // From here it cannot be sent: enough of it.
+    if (w.t > C.sick && this.wait <= -1 && d < C.to) { this.loose(w, fwd(e.yaw), 0.6, 'foe'); w.by = null; this.rest.set(e, C.fists); this.wait = 0.5; return false; }
     e.yaw = turn(e.yaw, to, C.turn * DT); const f = fwd(e.yaw), v = Math.abs(off) > 0.7 ? 0.5 : d > w.r + 1.6 ? C.v : 0; e.speed = v; if (v && s.fight.nudge(e, f.x * v * DT, f.z * v * DT, false, w.r * 2) === 'edge') e.speed = 0;
-    if (this.wait <= 0 && d > C.from && d < C.to && Math.abs(off) < 0.16 && Math.abs(e.p.y - P.p.y) < 1 && P.state !== 'dead' && P.state !== 'finish' && this.free(e) && s.world.ray({ ...e.p, y: e.p.y + 1 }, { ...P.p, y: P.p.y + 1 }) >= 1) {
+    if (this.wait <= 0 && d > C.from && d < C.to && Math.abs(off) < 0.16 && Math.abs(e.p.y - P.p.y) < 1 && P.state !== 'dead' && P.state !== 'finish' && this.free(e) && this.way(e, w)) {
       s.fight.start(e, 'shove'); this.wait = (C.every[0] + s.rand() * (C.every[1] - C.every[0])) / s.ease; s.fight.token = Math.max(s.fight.token, 1);
       // Another on the far side sends his in the same breath.
       const o = s.enemies.find(o => o !== e && this.holds(o) && !o.act && o.state === 'chase' && hdist(o.p, P.p) < C.to && Math.abs(angDiff(yawOf(o.p.x - P.p.x, o.p.z - P.p.z), yawOf(e.p.x - P.p.x, e.p.z - P.p.z))) > C.apart); if (o) s.fight.start(o, 'shove');
     }
     return true;
   }
+  /** Nothing stands between them that would stop the stone. */
+  private way(e: Enemy, w: Weight) { const f = fwd(e.yaw), P = this.s.player.p, k = w.r * 0.9; return [-k, 0, k].every(o => this.s.world.ray({ x: e.p.x + f.z * o, y: e.p.y + 0.5, z: e.p.z - f.x * o }, { x: P.x + f.z * o, y: P.y + 0.5, z: P.z - f.x * o }) >= 1); }
+  /** The same, from the stone itself. */
+  private clear(w: Weight) { const P = this.s.player.p, x = P.x - w.p.x, z = P.z - w.p.z, l = Math.hypot(x, z) || 1, k = w.r * 0.9; return [-k, 0, k].every(o => this.s.world.ray({ x: w.p.x + z / l * o, y: w.p.y + 0.5, z: w.p.z - x / l * o }, { x: P.x + z / l * o, y: P.y + 0.5, z: P.z - x / l * o }) >= 1); }
   private free(e: Enemy) { return !this.s.enemies.some(o => o !== e && o.act && !roller(o)); }
   private shove(e: Enemy, w: Weight, to: number): boolean {
     const s = this.s, C = BREED.roller, A = e.act!, m = BREED_MOVES.roller.shove!, h = m.hits[0]!; A.t += DT; e.speed = 0; if (A.t < m.track) e.yaw = turn(e.yaw, to, C.turn * 1.6 * DT);
@@ -137,7 +151,8 @@ export class Rolls {
   /** It lies somewhere, and he can think of nothing else. */
   private fetch(e: Enemy, w: Weight, d: number): boolean {
     const s = this.s, P = s.player, C = BREED.roller, q = (this.rest.get(e) ?? 0) - DT; this.rest.set(e, q);
-    if (w.mode === 'lost' || e.state === 'recover' || Math.abs(w.p.y - e.p.y) > 0.6 || Math.hypot(w.v.x, w.v.z) > 2 || q > 0 && d < 5 || q < -C.tires) { if (q < -C.tires) this.rest.set(e, C.fists); return false; }
+    if (!this.clear(w)) { this.rest.set(e, Math.max(q, 0.8)); return false; } // from there it could not be rolled at him: he comes as he is
+    if (w.mode === 'lost' || e.state === 'recover' || Math.abs(w.p.y - e.p.y) > 0.6 || Math.hypot(w.v.x, w.v.z) > 2 || q > 0 || q < -C.tires) { if (q < -C.tires) this.rest.set(e, C.fists); return false; }
     const x = P.p.x - w.p.x, z = P.p.z - w.p.z, l = Math.hypot(x, z) || 1, near = hdist(e.p, w.p), gap = w.r + T.enemy.brute.r * 0.7; let to = { x: w.p.x - x / l * gap, z: w.p.z - z / l * gap };
     const side = (e.p.x - w.p.x) * x + (e.p.z - w.p.z) * z; if (side > 0 && near < gap + 2.4) { const k = (e.p.x - w.p.x) * z - (e.p.z - w.p.z) * x > 0 ? 1 : -1; to = { x: w.p.x + z / l * k * (gap + 0.6), z: w.p.z - x / l * k * (gap + 0.6) }; } // round it, not through it
     const tx = to.x - e.p.x, tz = to.z - e.p.z, r = Math.hypot(tx, tz); e.state = 'chase'; if (d > C.round) this.after.set(e, s.time); e.calm += DT;

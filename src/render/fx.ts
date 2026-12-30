@@ -20,7 +20,7 @@ import { Flames } from './cine/flames.ts';
 import type { Burst } from './cine/beats.ts';
 
 type RGB = readonly [number, number, number];
-const WHITE: RGB = [1, 0.92, 0.78], GRACE: RGB = [1, 0.8, 0.5], INK: RGB = [0.016, 0.012, 0.015];
+const GOLD: RGB = [1, 0.66, 0.26], WHITE: RGB = [1, 0.92, 0.78], GRACE: RGB = [1, 0.8, 0.5], INK: RGB = [0.016, 0.012, 0.015];
 /** Sky, weather, telegraph rings and bursts; what blades do is in `fight/`. Reads sim state and events; never writes.
  *  At most 20 draws, all pooled and placed on the GPU. */
 export class Fx {
@@ -68,6 +68,7 @@ export class Fx {
       // Dust that had her shape: it goes up as a column and hangs a moment.
       case 'mad': if (e.as === 'burst' || e.as === 'change' || e.as === 'stand') { this.pillar(p, e.as === 'stand' ? 10 : 26, e.as === 'burst' ? 1.6 : 0.7); if (e.as !== 'stand') this.motes(p, 12, GRACE, 0.9); } else if (e.as === 'through') this.pillar(p, 8, 2.2); break;
       case 'tomb': this.grave(e.as, p); break;
+      case 'roll': this.weight(e.as, p, e.speed); break;
     }
   }
 
@@ -143,6 +144,15 @@ export class Fx {
     for (let i = 0; i < n; i++) { this.reset(); const t = R() * 6.283, w = 0.1 + R() * 0.2, v = speed * (0.3 + R() * 0.8); q.x = p.x + Math.cos(t) * w; q.y = p.y + 0.1 + i / n * 1.7; q.z = p.z + Math.sin(t) * w; q.vx = Math.cos(t) * v; q.vz = Math.sin(t) * v; q.vy = 0.15 + R() * 0.5; q.drag = 2.4; q.life = 0.8 + R(); q.size = 0.42; q.grow = 1.1; q.floor = p.y; this.tint(this.dust, 0.13); this.bits.emit(); }
   }
   /** What the fire of an open tomb does as its man goes into it and comes out of it. */
+  /** A ton of stone: what it does to the ground, to steel and to another like it. `p`: its middle. */
+  private weight(as: string, p: V3, v: number) {
+    const low = { ...p, y: p.y - 0.75 };
+    if (as === 'stone') { this.sparks(p.x, p.y + 0.3, p.z, 26, 6, GOLD, 0.7); this.chips(p, 6, 3); }
+    else if (as === 'jolt' || as === 'back') { this.sparks(p.x, p.y + 0.2, p.z, 60, 9, GOLD, 0.9); this.chips(p, 16, 5); this.puffs(low, as === 'back' ? 18 : 8, 3.4, 0.9, 0.5); }
+    else if (as === 'clash') { this.sparks(p.x, p.y + 0.2, p.z, 130, 13, GOLD, 1.2); this.chips(p, 40, 8); this.puffs(low, 30, 5.5, 1.2, 0.6); this.flare(p.x, p.y + 0.3, p.z, KIND.flare, 3.2, 0.2, GOLD, 1.4); }
+    else if (as === 'wall' || as === 'fall') { this.puffs(low, 22, 1.5 + v * 0.3, 1.1, 0.6); this.chips(p, 14, 4); }
+    else if (as === 'shove' || as === 'grab') this.puffs(low, as === 'shove' ? 14 : 5, 2.4, 0.8, 0.5); else if (as === 'over') this.puffs({ ...p, y: p.y + 0.7 }, 5, 1.4, 0.4, 0.4); else if (as === 'crush') this.puffs(low, 12, 3, 0.8, 0.5);
+  }
   private grave(as: string, p: V3) {
     if (as === 'ash') { this.motes(p, 40, this.fire, 1.8); this.kindle(p, 12); } else if (as === 'stir') { this.sparks(p.x, p.y + 1.2, p.z, 30, 5, this.fire, 1); this.burst(p, 1.4, 8, INK, 1.4, 0.8, 1.5); }
     else if (as === 'climb' || as === 'beaten') { this.kindle({ ...p, y: p.y + 0.9 }, 26); this.sparks(p.x, p.y + 1.3, p.z, 44, 7, this.fire, 1.1); }
