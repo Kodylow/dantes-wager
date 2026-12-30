@@ -109,7 +109,14 @@ export class Director {
   /** Drop the scene at once, as when a level is left or a run is replayed without pictures. */
   stop() { if (!this.s) return; this.s = null; this.rate = 1; this.force.clear(); this.rubble.clear(); this.shaft.clear(); this.crew.hush?.(); this.open = 1; this.crew.veil(1); for (const a of this.troupe.values()) a.rig.root.visible = false; }
   /** For photographs: the shot as it stands at `u`, with nothing fading. */
-  show(s: Scene, i: number, u = 0.5) { this.begin(s, false); this.clock = 5; this.cut(clamp(i, 0, s.shots.length - 1)); this.t = this.dur * u; for (const b of passed(this.shot, 0, u)) { const age = (u - b.at) * this.dur; if (b.shaft) this.shaft.shine(b.shaft, age); for (const q of list(b.glow)) if (!standing(b, q)) this.crew.glow?.(q, age); for (const q of list(b.fire)) this.crew.blaze?.(q, age); for (const q of list(b.rubble)) { this.rubble.throw(q); for (let k = 0; k < age * 30; k++) this.rubble.update(1 / 30); } } for (const c of this.shot.cast ?? []) this.settle(this.troupe.get(c.who.toLowerCase())!.rig, c, u); this.open = 1; for (const a of this.troupe.values()) a.turn = 9; }
+  show(s: Scene, i: number, u = 0.5) { this.begin(s, false); this.clock = 5; this.cut(clamp(i, 0, s.shots.length - 1)); this.t = this.dur * u;
+    // A direct seek into a continuing line bypasses its first shot.
+    if (this.shot.on) {
+      let first = this.i;
+      while (first > 0 && s.shots[first].on) first--;
+      this.crew.line(s.shots[first].line ?? null);
+    }
+    for (const b of passed(this.shot, 0, u)) { const age = (u - b.at) * this.dur; if (b.shaft) this.shaft.shine(b.shaft, age); for (const q of list(b.glow)) if (!standing(b, q)) this.crew.glow?.(q, age); for (const q of list(b.fire)) this.crew.blaze?.(q, age); for (const q of list(b.rubble)) { this.rubble.throw(q); for (let k = 0; k < age * 30; k++) this.rubble.update(1 / 30); } } for (const c of this.shot.cast ?? []) this.settle(this.troupe.get(c.who.toLowerCase())!.rig, c, u); this.open = 1; for (const a of this.troupe.values()) a.turn = 9; }
   /** Hands focus and figures to the image, if the image has a use for them. */
   dress(image: object) {
     const lens = image as Lens; if (!('focus' in lens) && !('figures' in lens)) return; if (!this.rolling) { lens.focus = null; lens.figures = null; return; }

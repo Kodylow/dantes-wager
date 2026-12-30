@@ -47,9 +47,17 @@ export class Nav {
     const rest = l.filter(e => e !== cur), i = nearest(cur.getBoundingClientRect(), rest.map(e => e.getBoundingClientRect()), d); if (i >= 0) this.go(rest[i]); else if (d === 'down') this.go(l[0]); else if (d === 'up') this.go(l.at(-1));
   }
   /** Buttons act when let go, so the press that closes a menu is never also a jump. */
+  private activePad: number | null = null;
   private pads(quiet = false): { down: number[]; up: number[] } {
     let g: Gamepad | null = null; for (const p of navigator.getGamepads?.() ?? []) if (p?.connected && (!g || p.timestamp > g.timestamp)) g = p;
     const on = g ? g.buttons.map(b => b.pressed || b.value > 0.5) : []; if (g) { on[12] ||= (g.axes[1] ?? 0) < -0.6; on[13] ||= (g.axes[1] ?? 0) > 0.6; on[14] ||= (g.axes[0] ?? 0) < -0.6; on[15] ||= (g.axes[0] ?? 0) > 0.6; }
+    const index = g?.index ?? null;
+    if (index !== this.activePad) {
+      // Buttons held through a disconnect cannot confirm, leave or turn a
+      // page on release. Directional navigation can resume immediately.
+      this.activePad = index; this.prev = on.slice(0, 12); this.ready = [];
+      for (let i=0; i<4; i++) this.held.delete('d'+i);
+    }
     const down: number[] = [], up: number[] = []; on.forEach((x, i) => { if (x && !this.prev[i]) { down.push(i); this.ready[i] = true; } else if (!x && this.prev[i] && this.ready[i]) up.push(i); }); if (quiet) this.ready = []; this.prev = on; return quiet ? { down: [], up: [] } : { down, up };
   }
   private poll = () => {

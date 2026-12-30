@@ -1,3 +1,4 @@
+import { ladder } from '../sim/ladder.ts';
 import { flying } from '../sim/breeds/breeds.ts';
 import { actOf, LIVE, helpless, impact } from '../sim/combat/fight.ts';
 import type { Input, RoutePoint, V3 } from '../sim/types.ts';
@@ -72,6 +73,8 @@ export class Bot {
     if (wp?.mode === 'leap' && P.state === 'ground' && hdist(wp.p, P.p) < (wp.r ?? 0.9) && Math.abs(wp.p.y - P.p.y) < 0.8) { this.advance(); wp = s.level.route[this.i]; }
     if (!hunted && !wp?.past && s.can('attack') && P.state !== 'climb' && P.state !== 'move' && s.enemies.some(e => !CALM.includes(e.state) && hdist(e.p, P.p) < (e.hp < T.enemy[e.spawn.kind].hp ? 26 : 14) /* one he has thrown is not yet beaten */ && (flying(e) || Math.abs(e.p.y - P.p.y) < 2.5) && (flying(e) || this.reachable(e)))) return this.fight(inp);
     if (!wp) return;
+    const climb = ladder(s, wp);
+    if (climb) wp = climb;
     // Thrown down a storey, with his way overhead: he looks about him for holds that lead up, the nearest first, and does not try the same ones twice running.
     if (this.stuck > 3 && !this.holds && P.state === 'ground' && wp.p.y - P.p.y > 4) {
       const up = s.level.solids.filter(h => h.climb && !s.hidden.has(h.id) && h.id !== this.tried && h.c.y + h.h.y - P.p.y > 2.6 && h.c.y + h.h.y < wp.p.y + 1 && h.c.y - h.h.y < P.p.y + 0.6 && hdist(h.c, P.p) < 16 && hdist(h.c, wp.p) < 24).sort((a, b) => hdist(a.c, P.p) - hdist(b.c, P.p))[0];

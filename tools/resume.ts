@@ -17,7 +17,7 @@ for (const id of which === 'all' ? ORDER : [which]) {
   }
   const fails: string[] = [];
   for (const [n, k] of saves.entries()) {
-    if (n % +every) continue; const v = parseSave(k.text) ?? JSON.parse(k.text), t = new Sim(LEVELS[v.level]!, 1), ok = t.resume(v.kept); if (!ok) { fails.push(`#${n} at ${k.at} min refused`); continue; }
+    if (n % +every) continue; const v = parseSave(k.text); if (!v) { fails.push(`#${n} at ${k.at} min rejected by parseSave`); continue; } const t = new Sim(LEVELS[v.level]!, 1), ok = t.resume(v.kept); if (!ok) { fails.push(`#${n} at ${k.at} min refused`); continue; }
     const c = new Bot(t); c.resume(c, k.i); c['cpI'] = k.i; c['cp'] = t.checkpoint; c['won'] = k.won; // the bot he was may not have looked about him yet since a guardian fell
     for (let q: At | null = { s: t, b: c, way: v.way ?? null }; q; q = next(q)) {
       const { s, b } = q; while (!s.done && s.tick < 60 * 1500 && b.stuck < 60) { if (s.cutscene) s.endCutscene(); s.step(b.think()); }

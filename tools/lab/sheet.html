@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Playtest log · Dante’s Wager</title>
+<style>
+body{max-width:800px;margin:auto;background:#151619;color:#ece5d8;padding:0 18px 70px;font:16px/1.55 system-ui}
+header{position:sticky;top:0;background:#151619;padding:12px 0;border-bottom:1px solid #786747}
+h1{font:32px Georgia;margin:0}h2{font-size:15px;font-weight:500}small,output{color:#ccbea7}
+a{color:#f0bf79}section{padding:12px 0 22px;border-bottom:1px solid #363940}
+textarea,select,input,button{background:#22252a;color:inherit;border:1px solid #62656a;border-radius:5px;padding:7px;font:inherit;margin:4px 0}textarea{box-sizing:border-box;width:100%;min-height:76px}
+button{cursor:pointer;color:#ffe0af}output{display:block}select{max-width:100%}
+</style>
+<header><h1>Dante’s Wager · Playtest log</h1>
+<small id="rev"></small> <select aria-label="Method" id="filter"><option value="">All methods</option></select>
+<label><input type="checkbox" id="open"> Unresolved</label> <button id="export">Export results</button>
+<output id="summary"></output></header>
+<p>Record one session per export. Use a participant code and omit personal details. Add the seed, device, observed result or a capture reference. Evidence is required to count a result.</p>
+<label>Session <input id="session" placeholder="Wood · controller · P01"></label>
+<main></main>
+<script>
+const {build,rows}=/*DATA*/, id=k=>document.getElementById(k);
+const key='wager.checks.'+build;
+let saved={}, durable=true;
+try{saved=JSON.parse(localStorage.getItem(key)||'{}')}catch{durable=false}
+id('rev').textContent=build;id('session').value=saved.session||'';
+for(const method of new Set(rows.map(r=>r.method)))id('filter').add(new Option(method,method));
+const results=rows.map(row=>{
+ const box=document.createElement('section');
+ box.innerHTML='<h2><a target="_blank" rel="noopener"></a></h2><p></p><select><option>Untested</option><option>Pass</option><option>Fail</option><option>Blocked</option></select><textarea placeholder="Evidence or blocker"></textarea>';
+ const a=box.querySelector('a'),state=box.querySelector('select'),note=box.querySelector('textarea');
+ a.href=row.url;a.textContent=row.id+' · '+row.method;box.querySelector('p').textContent=row.task;
+ state.setAttribute('aria-label','Outcome '+row.id);note.setAttribute('aria-label','Evidence '+row.id);
+ const prev=saved.results?.find(r=>r.id===row.id);state.value=prev?.state||'Untested';note.value=prev?.note||'';
+ document.querySelector('main').append(box);return {row,box,state,note};
+});
+function data(){return {build,session:id('session').value,at:new Date().toISOString(),results:results.map(({row,state,note})=>({id:row.id,state:state.value,note:note.value}))}}
+function update(){
+ let pass=0,fail=0,blocked=0;
+ for(const {row,box,state,note} of results){
+  const recorded=note.value.trim() && state.value;
+  if(recorded==='Pass')pass++;if(recorded==='Fail')fail++;if(recorded==='Blocked')blocked++;
+  box.hidden=(id('filter').value && id('filter').value!==row.method)||(id('open').checked&&recorded==='Pass');
+ }
+ try{localStorage.setItem(key,JSON.stringify(data()))}catch{durable=false}
+ id('summary').textContent=pass+' passed · '+fail+' failed · '+blocked+' blocked · '+(50-pass-fail-blocked)+' pending'+(durable?'':' · Storage unavailable, export before closing');
+}
+document.addEventListener('input',update);update();
+id('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data(),null,2)],{type:'application/json'}));a.download='checks-'+build+'-'+Date.now()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+</script></html>

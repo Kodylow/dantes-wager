@@ -22,17 +22,23 @@ export class Reel {
   }
   get live() { return !!this.l[this.i]?.live; }
   /** The film is what is seen, so the game behind it need not be drawn. */ get hides() { return !this.live; }
+  private nextPlay = 0;
+  private play() {
+    if (!this.film.paused || document.hidden || performance.now() < this.nextPlay) return;
+    this.nextPlay = performance.now() + 1000;
+    void this.film.play().catch(() => {}); // A low-power phone may refuse autoplay.
+  }
   update(dt: number) {
     if (this.still || this.broken) { if (this.ready) this.go(this.l.findIndex(p => p.live)); return; }
     const p = this.l[this.i]; if (!p) { this.go(0); return; }
     if (p.live) { this.t += dt; if (this.t >= p.secs) this.next(); return; }
-    if (this.film.paused && !document.hidden) void this.film.play().catch(() => {}); // a phone that is saving power refuses: the still stays
+    this.play();
     if (this.film.ended || this.film.currentTime >= p.at + p.secs - 0.02) this.next();
   }
   private next() { let i = (this.i + 1) % this.l.length; while (this.l[i]!.live && !this.ready) i = (i + 1) % this.l.length; this.go(i); }
   private go(i: number) {
     if (i === this.i || i < 0) return; const was = this.l[this.i], p = this.l[i]!; this.i = i; this.t = 0; this.root.classList.toggle('live', p.live);
-    if (p.live) this.film.pause(); else { if (Math.abs(this.film.currentTime - p.at) > 0.12) this.film.currentTime = p.at + 0.01; if (was?.live) void this.film.play().catch(() => {}); } this.onCut(p);
+    if (p.live) this.film.pause(); else { if (Math.abs(this.film.currentTime - p.at) > 0.12) this.film.currentTime = p.at + 0.01; if (was?.live) { this.nextPlay = 0; this.play(); } } this.onCut(p);
   }
   /** For tools that take one picture at a time: shows second `t`, and waits until it is there. Gives how far into a live piece it is, or -1. */
   async show(t: number): Promise<number> {

@@ -1,3 +1,4 @@
+import { POWERS } from '../sim/arsenal/powers.ts';
 import { circle } from '../levels/order.ts';
 import { SINS } from '../sim/arsenal/sins.ts';
 import { offered } from '../sim/offer.ts';
@@ -106,7 +107,12 @@ export class Hud {
       // Its sin, and what has just opened it. Said once for each sin: the fight is behind the words.
       case 'answered': if (e.left <= 0 && !this.named.has(e.sin)) { this.named.add(e.sin); const S = SINS[e.sin]; this.sin.replaceChildren(h('p', { class: 'big' }, S.name), art('rule', rule()), h('p', {}, `Answered with ${S.virtue.toLowerCase()}`)); this.t.sin = HOLD.sin; } break;
       case 'special': if (e.phase === 'refused') this.t.idle = HOLD.idle; break;
-      case 'unheard': if (this.doom) { this.doom.classList.remove('refused'); void this.doom.offsetWidth; this.doom.classList.add('refused'); } this.t.idle = HOLD.idle; break;
+      case 'ask':
+        if (e.answer === 'short') this.shortOf(POWERS[e.power].cost);
+        if (e.answer === 'wrath') this.tell('Let your wrath subside before you pray.', 2.6);
+        if (e.answer === 'dread') this.tell('Step out of the fallen angels’ shadow to pray.', 2.6);
+        break;
+      case 'unheard': this.shortOf(DOOM.cost); if (this.doom) { this.doom.classList.remove('refused'); void this.doom.offsetWidth; this.doom.classList.add('refused'); } this.t.idle = HOLD.idle; break;
       case 'arm': this.tell(WEAPONS[e.weapon].name, 1.6); break;
       case 'verb': this.tell(LOST[e.verb][e.on ? 1 : 0], 5); break;
       case 'respawn': this.t.obj = HOLD.objective; this.chart.redraw(); break;
@@ -148,6 +154,7 @@ export class Hud {
   /** How much of what a level needs has come, 0 to 1, under the words on the black. */
   progress(share: number) { this.onProgress(share); this.curtain.style.setProperty('--got', share.toFixed(3)); }
 
+  private skipAge = 0;
   update(s: Sim, dt: number) {
     if (s !== this.sim) { this.sim = s; this.way = new Way(s.level); this.coach.begin(); this.lessons.begin(); this.recall = ''; this.wantCard = this.cards && !Object.keys(s.level.doors ?? {}).some(d => s.fired.has(d)); /* out of the guardian's ground he is still in the same canto */ this.t.card = this.t.hint = this.t.saved = this.t.sin = 0; this.t.obj = HOLD.objective; this.objective = ''; this.cold = 0; this.rivals.clear(); this.closePick(); if (this.cards && !this.curtain.classList.contains('on')) { /* a cover already there belongs to whoever put it up: the level behind it is still being readied, and hears nobody */ this.curtain.classList.add('cut', 'on'); this.curtain.replaceChildren(); void this.curtain.offsetWidth; this.curtain.classList.remove('cut', 'on'); } }
     if (this.halted) return; const P = s.player, t = this.t, scene = !!s.cutscene, dead = P.state === 'dead', ire = s.level.ire, fight = s.inCombat; for (const k of Object.keys(t) as (keyof typeof t)[]) if (k !== 'hint' || t.card <= 0 && !this.saying) t[k] -= dt; // a hint waits for the title to clear, and for a lesson of the fight, which takes its place
@@ -177,7 +184,8 @@ export class Hud {
     this.cues.update(s, this.eye, this.label, dt, this.seat); { const m = momentOf(s); this.guide.update({ ...m, fight: m.fight || t.card > 0, busy: m.busy || t.hint > 0 }, dt); } this.gloss.update(this.guide, scene || dead || fray || !this.cards);
 
     if (dead && this.cards && !this.death.classList.contains('on')) { const [a, b] = s.words ?? DEATH[s.cause] ?? DEATH['']; this.death.replaceChildren(h('p', { class: 'big' }, a), art('rule', rule()), h('p', {}, b), h('p', { class: 'rise' }, this.key('jump', 'Jump'), h('span', {}, 'Rise'))); } this.on(this.death, dead && this.cards);
-    const long = !scene && !dead && this.long(s), sk = scene && !this.choosing || long ? `${long}${this.label('skip')}` : ''; if (this.memo.get(this.skip) !== sk) { if (sk) this.skip.replaceChildren(...long ? [this.go('all', 'Skip')] : [this.go('line', 'Next line'), this.go('all', 'Skip scene')]); this.memo.set(this.skip, sk); } this.on(this.skip, !!sk); this.skip.classList.toggle('low', long && this.held0 <= 0);
+    const long = !scene && !dead && this.long(s), sk = scene && !this.choosing || long ? `${long}${this.label('skip')}` : ''; if (this.memo.get(this.skip) !== sk) { if (sk) this.skip.replaceChildren(...long ? [this.go('all', 'Skip')] : [this.go('line', 'Next line'), this.go('all', 'Skip scene')]); this.memo.set(this.skip, sk); } this.on(this.skip, !!sk); this.skipAge = sk && this.held0 <= 0 ? this.skipAge + dt : 0;
+    this.skip.classList.toggle('low', (long || this.skipAge > 4) && this.held0 <= 0);
   }
   /** What is held, and how long it will stand it: the ring runs round to the moment it turns on him. */
   private hand(s: Sim, off: boolean) {
@@ -187,6 +195,11 @@ export class Hud {
   }
   /** What he may ask for here, what it costs, and whether he has been given enough. Nothing where nothing is given. */
   private doom!: HTMLElement; private doomName!: HTMLElement;
+  private shortOf(cost: number) {
+    if (!this.sim) return;
+    const need = Math.ceil(cost - this.sim.arsenal.grace.have);
+    if (need > 0) this.tell(`You need ${need} more grace. Parry or spare a foe.`, 2.6);
+  }
   private prayers(s: Sim) {
     const own = s.calling.own, wrath = s.calling.has('wrath'), key = `${own.length > 0}${wrath ? this.label('judge') : ''}`; this.gifts.classList.toggle('on', own.length > 0);
     if (this.memo.get(this.gifts) !== key) { this.memo.set(this.gifts, key); this.gifts.replaceChildren(this.grace, ...(wrath ? [this.doom = h('div', { class: 'ask doom' }, this.key('judge', 'G'), this.doomName = h('span', {}, ''))] : [])); }

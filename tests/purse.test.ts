@@ -19,6 +19,15 @@ describe('the squanderers and their purses', () => {
   it('comes with his hands when he has nothing left', () => { const s = pit([he()]); s.breeds.purses['of'](s.enemies[0]).left = 0; const log = run(s, 12, () => ({}), well); expect(log.some(e => e.t === 'windup' && e.move === 'snatch')).toBe(true); expect(had(log, 'throw')).toBe(0); expect(log.some(e => e.t === 'hurt' && 'by' in e)).toBe(true); });
   it('a parry sends it home', () => { const s = pit([he()]), hp = (run(s, 0.1), s.enemies[0].hp), log = run(s, 10, q => ({ parry: until(q) < 0.1 }), well); expect(had(log, 'back')).toBeGreaterThan(0); expect(had(log, 'home')).toBeGreaterThan(0); expect(s.enemies[0].hp).toBeLessThan(hp); });
   it('one that strikes nobody leaves its gold on the floor, for a while', () => { const s = pit([he()]); let gold = 0; run(s, 10, q => ({ dodge: until(q) < 0.12, mx: until(q) < 0.12 ? (q.player.p.x > 0 ? -1 : 1) : 0 }), q => { well(q); gold = Math.max(gold, q.breeds.purses.gold.length); }); expect(gold).toBeGreaterThan(0); s.enemies[0].state = 'dead'; run(s, C.lies + 2); expect(s.breeds.purses.gold.length).toBe(0); });
+  it.each([false, true])('a thin wall resolves before contact in the same tick (return %s)', back => {
+    const z = back ? -8 : 0, dir = back ? -1 : 1;
+    const s = pit([he()], [box('foil', 0, 1, z - dir * 0.34, 2, 2, 0.02)]);
+    const victim = back ? s.enemies[0]! : s.player, hp = victim.hp;
+    s.breeds.purses.air.push({ id: 90, who: 'q', p: at(0, 1.1, z - dir * 0.4), v: at(0, 0, dir * C.speed), t: 0, back });
+    s.breeds.purses.step();
+    expect(victim.hp).toBe(hp); expect(s.breeds.purses.air).toHaveLength(0);
+    expect(s.breeds.purses.gold[0]?.p.z).toBeCloseTo(z - dir * 0.35);
+  });
   it('a wall stops it', () => { const s = pit([he()], [box('w', 0, 1, -4, 12, 0.2, 0.4), box('w2', 0, 1.5, -3, 12, 3, 0.4)]); run(s, 0.1); s.breeds.purses.air.push({ id: 90, who: 'q', p: at(0, 1.4, -6), v: { x: 0, y: 2, z: 13 }, t: 0, back: false }); const hp = s.player.hp; run(s, 1); expect(s.player.hp).toBe(hp); });
   it('a hoarder lets go of his weight for gold, and lies open while he gathers it', () => {
     const s = pit([hoarder()]); run(s, 0.2); expect(s.breeds.rolls.holds(s.enemies[0])).toBe(true); s.breeds.purses.gold.push({ id: 91, p: at(3, 0, -7), t: 0, eats: 0 }); const log = run(s, 2.4, () => ({}), well), e = s.enemies[0]; expect(had(log, 'greed')).toBe(1); expect(s.breeds.rolls.holds(e)).toBe(false); expect(s.breeds.purses.grubs(e)).toBe(true); expect(s.breeds.rolls.shields(e)).toBe(false);

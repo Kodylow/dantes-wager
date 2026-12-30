@@ -65,7 +65,7 @@ export interface Player {
   /** Id of the foe the player has fixed on. */
   lock: string | null;
   /** What is left of the guard, ticks this body holds still at contact, and seconds for which a foe just evaded lies open to a riposte. */
-  guard: number; still: number; edge: number; /** The way the last blow parried was coming. */ met: Hit['way'] | null; /** What he has taken up. */ hand: Hand | null; sinceGuard: number; sinceDodge: number; plunge: boolean; /** Fighting in the air. */ sky: Aloft | null;
+  guard: number; still: number; edge: number; counterFoe?: string; /** The way the last blow parried was coming. */ met: Hit['way'] | null; /** What he has taken up. */ hand: Hand | null; sinceGuard: number; sinceDodge: number; plunge: boolean; /** Fighting in the air. */ sky: Aloft | null;
   /** What he fights with, what he is asking for, and the last move that met a foe. */
   /** Kills without a pause, seconds until it is lost, the step reached (0 to 3), and the best so far. */
   streak: { n: number; t: number; tier: number; best: number };
@@ -820,7 +820,7 @@ export class Sim {
   }
   get parryWindow() { return this.tired ? T.parryStale : this.level.ire && this.band === 'righteous' ? T.parryWinRight : T.parryWin; }
   parried(from: V3, way: Hit['way'] = 'thrust', by?: string) {
-    const P = this.player; this.hitstop = T.stop.parry; this.stale = 0; this.buf.parry = 0; this.sure = T.sure; P.met = way; this.rites.gain('parry'); this.emit({ t: 'parry', p: { ...P.p }, way, by }); this.set('ground'); P.edge = T.edge; P.yaw = yawOf(from.x - P.p.x, from.z - P.p.z);
+    const P = this.player; this.hitstop = T.stop.parry; this.stale = 0; this.buf.parry = 0; this.sure = T.sure; P.met = way; this.rites.gain('parry'); this.emit({ t: 'parry', p: { ...P.p }, way, by }); this.set('ground'); P.edge = T.edge; P.counterFoe = by; P.yaw = yawOf(from.x - P.p.x, from.z - P.p.z);
     if (this.level.ire) P.ire += (T.ire.parry - P.ire) * 0.6;
   }
   /** Nothing can touch him now. */
