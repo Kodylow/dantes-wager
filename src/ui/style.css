@@ -278,8 +278,11 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
   /* How he did stands over the four keys, where he looks to see what is ready. */
   .timed { left: auto; top: auto; translate: none; right: calc(var(--edge) + 140px); bottom: calc(var(--foot) + 166px); width: 168px; text-align: center; font-size: 22px }
   #ui.spoken > .hint { bottom: 17% }
+  /* The ground may be snow or fire: the words stand on their own dark, which fades out to both sides. */
+  .hint, .lesson { background: linear-gradient(90deg, #0000, #05070b90 34%, #05070b90 66%, #0000); padding-block: .25em }
 }
 @media (max-width: 760px), (pointer: coarse) { .sin { top: 12% } }
+@media (max-width: 760px) { .hint { top: 34%; left: 16px; right: 16px; width: auto; translate: none; font-size: 18px; line-height: 1.35; text-align: center } }
 /* A fight: a foe is awake, or a guardian not yet beaten (then `boss` stands beside it). hud.ts puts the map, the star and the notes on the poem away; what is left keeps to the edges. */
 #ui.fray .names span:not(.on) { opacity: 0 }
 #ui.fray .toll { top: max(22px, env(safe-area-inset-top)) }
