@@ -2,6 +2,8 @@ import { Group, Matrix4, Mesh, type Material } from 'three/webgpu';
 import level from '../../../levels/styx.ts';
 import type { Solid } from '../../../sim/types.ts';
 import { fbm, ID, noise, Soup, V } from './build.ts';
+import { flank, mast } from './hulls.ts';
+import { clad, plated } from './sculpt.ts';
 import { hotMat, ironMat, stoneMat, woodMat } from './mats.ts';
 
 /** Draws every solid of the level from the kind in its id, merged by material and by stretch of road. */
@@ -34,7 +36,7 @@ const frame = (s: Solid) => new Matrix4().makeRotationY(s.yaw).setPosition(s.c.x
 
 export function stone(b: Bank, s: Solid, r: () => number) {
   const top = s.c.y + s.h.y, bot = Math.max(FLOOR, s.c.y - s.h.y), big = s.h.x * s.h.z > 30 ? 1.35 : 1, base = 0xa89c90;
-  b.stone.box(frame(s), 0, -0.12, 0, s.h.x - 0.16, s.h.y - 0.12, s.h.z - 0.16, 0x17141a);
+  const done = clad(s), inn = done ? 0.45 : 0.16; b.stone.box(frame(s), 0, -0.12, 0, s.h.x - inn, s.h.y - 0.12, s.h.z - inn, 0x17141a);
   for (const { m, w } of sides(s)) {
     let y = top - 0.24, row = 0;
     while (y > bot) {
@@ -42,7 +44,7 @@ export function stone(b: Bank, s: Solid, r: () => number) {
       for (let x = -w - (row % 2 ? 0.4 * r() : 0); x < w - 0.05;) {
         const l = Math.min(w - x, (0.7 + r() * 0.8) * big), x0 = Math.max(-w, x), x1 = x + l; x = x1;
         if (x1 - x0 < 0.08 || !cap && r() < 0.035) continue;
-        const grip = s.climb && r() < 0.13, out = cap || (grip ? 0.2 : r() * 0.09), k = 0.6 + r() * 0.45;
+        const grip = s.climb && r() < (done && !cap ? 0.24 : 0.13); if (done && !cap) { /* The same pale broken ledges as on rock: here a hand holds. */ if (grip) b.stone.box(m, (x0 + x1) / 2, y - ch / 2, 0.12, Math.min(0.42, (x1 - x0) / 2), 0.05 + r() * 0.03, 0.15, 0xc6bba6, 0.9, (r() - 0.5) * 0.16); continue; } const out = cap || (grip ? 0.24 : r() * 0.09), k = 0.6 + r() * 0.45;
         b.stone.box(m, (x0 + x1) / 2, y - ch / 2, out / 2 - 0.14, (x1 - x0) / 2 - 0.018, ch / 2 - 0.018, 0.14 + out / 2, grip ? 0xc6bba6 : base, grip ? 1 : k, (r() - 0.5) * 0.012);
       }
       y -= ch; row++;
@@ -53,17 +55,18 @@ export function stone(b: Bank, s: Solid, r: () => number) {
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) b.stone.box(f, -s.h.x + (2 * i + 1) * wx, s.h.y - 0.12 - r() * 0.03, -s.h.z + (2 * j + 1) * wz, wx - 0.018, 0.12, wz - 0.018, base, 0.62 + r() * 0.45, (r() - 0.5) * 0.02);
 }
 export function wood(b: Bank, s: Solid, r: () => number) {
+  if (s.climb && s.h.x < 1.4 && s.h.z < 1.4) return mast(b.wood, s, r);
   const f = frame(s), top = s.h.y, col = 0x94785f, thin = s.h.y < 0.7, alongX = s.h.x >= s.h.z, L = alongX ? s.h.x : s.h.z, W = alongX ? s.h.z : s.h.x, bot = Math.max(FLOOR - 4, s.c.y - s.h.y) - s.c.y;
   const put = (l: number, y: number, w: number, hl: number, hy: number, hw: number, c: number, k: number, tw = 0) => alongX ? b.wood.box(f, l, y, w, hl, hy, hw, c, k, tw) : b.wood.box(f, w, y, l, hw, hy, hl, c, k, tw);
   const planks = Math.max(1, Math.round(W * 2 / 0.38)), pw = W / planks;
   for (let i = 0; i < planks; i++) { const w = -W + (2 * i + 1) * pw; for (let l = -L; l < L - 0.05;) { const n = Math.min(L - l, 2.4 + r() * 3), end = l + n >= L - 0.05 && !thin ? r() * r() * 0.7 : 0; put(l + (n + end) / 2, top - 0.06 - r() * 0.025, w, (n + end) / 2 - 0.012, 0.06, pw - 0.014, col, 0.5 + r() * 0.6); l += n; } }
   if (thin) { put(0, 0, 0, L - 0.05, s.h.y - 0.13, Math.min(W, 0.34) * 0.8, 0x5f4d40, 0.8); return; }
   b.wood.box(f, 0, (top - 0.14 + bot) / 2, 0, s.h.x - 0.14, (top - 0.14 - bot) / 2, s.h.z - 0.14, 0x120e10);
+  /* A mooring block is only a block; whatever is as big as a ship is a ship. The two long walls of the drowned hull swell outward alone, for he walks between them. */
+  const wall = Math.min(s.h.x, s.h.z) < 0.8, ship = Math.max(s.h.x, s.h.z) >= 3.5 && !wall;
   for (const { m, w } of sides(s)) {
-    for (let y = s.c.y + top - 0.13; y > s.c.y + bot; y -= 0.34) for (let x = -w; x < w - 0.05;) { const n = Math.min(w - x, 1.8 + r() * 2.6); if (r() > 0.03) b.wood.box(m, x + n / 2, y - 0.17, -0.06 + r() * 0.04, n / 2 - 0.012, 0.158, 0.07, col, 0.42 + r() * 0.5, (r() - 0.5) * 0.012); x += n; }
-    const ribs = Math.max(2, Math.round(w * 2 / 1.7)); for (let i = 0; i <= ribs; i++) b.wood.box(m, -w + 0.1 + (w - 0.1) * 2 * i / ribs, s.c.y + (top - 0.1 + bot) / 2, 0.06, 0.1, (top - 0.1 - bot) / 2, 0.08, 0x6f5a48, 0.7);
-    // Rope ladders and ratlines mark a side that can be climbed.
-    if (s.climb) for (let x = -w + 0.5; x <= w - 0.3; x += Math.max(1.4, (w * 2 - 1) / 4)) for (const q of [-0.32, 0.32]) { b.wood.box(m, x + q, s.c.y + (top + Math.max(bot, -s.c.y - 0.5)) / 2, 0.17, 0.022, (top - Math.max(bot, -s.c.y - 0.5)) / 2, 0.022, pale, 1); if (q > 0) for (let y = Math.max(s.c.y + bot, -6); y < s.c.y + top; y += 0.42) b.wood.box(m, x, y, 0.18, 0.36, 0.026, 0.03, pale, 0.95, (r() - 0.5) * 0.12); }
+    const e = m.elements, outside = !wall || w > 3 && e[8]! * (s.c.x - 30) > 0, out = outside && !s.climb ? wall ? 1.5 : ship ? 0.85 : 0.18 : ship ? 0.2 : 0.06;
+    flank(b.wood, m, w, s.c.y + bot, s.c.y + top - 0.02, out, r, { torn: outside ? ship || wall ? 0.05 : 0.02 : 0.012, ladder: s.climb, windows: s.climb && ship });
   }
 }
 export function iron(b: Bank, s: Solid, r: () => number) {
@@ -71,7 +74,7 @@ export function iron(b: Bank, s: Solid, r: () => number) {
   core.box(f, 0, -0.1, 0, s.h.x - 0.13, s.h.y - 0.1, s.h.z - 0.13, 0x101014);
   for (const { m, w } of sides(s)) {
     const nx = Math.max(1, Math.round(w * 2 / 1.15)), px = w / nx, ny = Math.max(1, Math.round((top - bot) / 2.7)), py = (top - bot) / ny / 2;
-    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+    if (!plated(s)) for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
       const x = -w + (2 * i + 1) * px, y = bot + (2 * j + 1) * py, gap = tall ? 0.03 + r() * 0.05 : 0.012, o = r() * 0.05; b.iron.box(m, x, y, -0.05 + o, px - gap, py - gap, 0.055, col, 0.5 + r() * 0.45, (r() - 0.5) * 0.02);
       for (const [a, c] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) if (y > -1) b.iron.stud(m, x + a * (px - 0.18), y + c * (py - 0.18), 0.03 + o, 0.045, 0.045, 0.035, 0x7b7780, 0.9);
     }
@@ -82,6 +85,7 @@ export function iron(b: Bank, s: Solid, r: () => number) {
   }
   const nx = Math.max(1, Math.round(s.h.x * 2 / 1.9)), nz = Math.max(1, Math.round(s.h.z * 2 / 1.9)), wx = s.h.x / nx, wz = s.h.z / nz;
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) b.iron.box(f, -s.h.x + (2 * i + 1) * wx, s.h.y - 0.05 - r() * 0.02, -s.h.z + (2 * j + 1) * wz, wx - (tall ? 0.03 : 0.014), 0.05, wz - (tall ? 0.03 : 0.014), 0x7d7882, 0.55 + r() * 0.5, (r() - 0.5) * 0.008);
+  const lid = f.clone().multiply(new Matrix4().makeRotationX(-Math.PI / 2)); if (s.h.y >= 0.7) for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) for (const [a, c] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) b.iron.stud(lid, -s.h.x + (2 * i + 1) * wx + a * (wx - 0.16), -(-s.h.z + (2 * j + 1) * wz) + c * (wz - 0.16), s.h.y - 0.01, 0.045, 0.045, 0.02, 0x8d8078, 0.8);
 }
 export function boat(b: Bank, r: () => number) {
   // The antique prow (8.29). Origin at the middle of the deck, prow towards -Z.

@@ -8,7 +8,8 @@ import { readScan } from '../skins/scans.ts';
 
 /** Stones, trees and ironwork grown as whole figures from pictures of our own (tools/places/figure.py), one glb and two pictures each, in public/assets/places/<circle>/pieces.
  *  Each comes twice, near and far. A level names what it uses here, and its loading screen waits for them. */
-const SETS: Record<string, string[]> = { lust: ['float-a', 'float-b', 'menhir-a', 'menhir-b', 'menhir-c', 'menhir-d', 'brazier', 'arch', 'buttress', 'corner', 'wall', 'tooth-a', 'tooth-b'], violence: ['cliff-a', 'cliff-b', 'foot', 'nest'] };
+const SETS: Record<string, string[]> = { lust: ['float-a', 'float-b', 'menhir-a', 'menhir-b', 'menhir-c', 'menhir-d', 'brazier', 'arch', 'buttress', 'corner', 'wall', 'tooth-a', 'tooth-b'], violence: ['cliff-a', 'cliff-b', 'foot', 'nest'],
+  /* A name with a stroke in it is another circle's stone, fetched from where that circle keeps it. */ styx: ['boat', 'mooring', 'mud', 'block', 'leaf', 'spikes', 'malebolge/pier1', 'malebolge/pier2', 'malebolge/masonry1', 'malebolge/masonry2', 'malebolge/galley'] };
 interface Piece { near: BufferGeometry; far: BufferGeometry; colour: Texture; relief: Texture }
 const got = new Map<string, Piece>(), asked = new Map<string, Promise<void>>();
 type A = any; const T = TSL as unknown as Record<keyof typeof TSL, A>;
@@ -20,7 +21,7 @@ function plain(m: Mesh): BufferGeometry {
   m.updateWorldMatrix(true, false); g.applyMatrix4(m.matrixWorld); g.computeBoundingBox(); g.computeBoundingSphere(); return g;
 }
 async function fetchOne(circle: string, name: string) {
-  const at = new URL(`assets/places/${circle}/pieces/${name}`, new URL(import.meta.env.BASE_URL, document.baseURI)).href, tl = new TextureLoader();
+  const at = new URL(name.includes('/') ? `assets/places/${name}` : `assets/places/${circle}/pieces/${name}`, new URL(import.meta.env.BASE_URL, document.baseURI)).href, tl = new TextureLoader();
   const [g, colour, relief] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${at}.glb`), tl.loadAsync(`${at}-c.webp`), tl.loadAsync(`${at}-n.webp`)]);
   let near: BufferGeometry | null = null, far: BufferGeometry | null = null; g.scene.traverse(o => { if ((o as Mesh).isMesh) { const own = `${o.name} ${o.parent?.name ?? ''}`; if (/-far/.test(own)) far = plain(o as Mesh); else near = plain(o as Mesh); } });
   if (!near) throw new Error(`${name} has no mesh in it`); for (const t of [colour, relief]) { t.flipY = false; t.anisotropy = 8; } colour.colorSpace = SRGBColorSpace; got.set(name, { near, far: far ?? near, colour, relief });
