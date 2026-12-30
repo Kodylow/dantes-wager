@@ -78,7 +78,8 @@ export class Fight {
     const r = this.s.rand(), q = this.s.rand(); if (way === 'thrust') return []; if (way !== 'down' && way !== 'up' && this.s.rivals.neck) return ['head'];
     // Cut from his right to his left it meets first the arm that hangs there: the left one of a man who faces him.
     const right = way === 'right' || way !== 'left' && q < 0.5, near: 'L' | 'R' = right === (side !== 'back') ? 'R' : 'L', arm: Lost = `arm${near}`, sway = (r - 0.5) * 0.52, through = strong || q < 0.35 + this.s.player.streak.tier * 0.2;
-    if (way === 'down') return r < 0.3 ? through ? [arm, 'head'] : ['head'] : r < 0.85 ? through && r > 0.6 ? [arm, `leg${near}`] : [arm] : through ? ['half'] : [arm];
+    // The great blow comes down through him to the hips, and most often there is nothing left to hold him together.
+    if (way === 'down') return through ? r < 0.2 ? [arm, 'head'] : r < 0.4 ? [arm, `leg${near}`] : ['half'] : r < 0.3 ? ['head'] : [arm];
     const enter = line[0] + sway, mid = (line[0] + line[1]) / 2 + sway, out: Lost[] = []; if (enter > 0.95 && enter < 1.42) out.push(arm);
     if (mid > 1.4 && mid < 1.72) out.push('head'); else if (mid > 0.85 && mid <= 1.4) { if (through) { /* clean in two: the arm goes with the half it hangs from */ out.length = 0; out.push('half'); } } else if (mid <= 0.85) out.push(...(through ? ['legL', 'legR'] as const : [`leg${near}`] as const));
     if (!out.length) out.push(mid > 1.4 ? 'head' : arm); return out;
@@ -530,10 +531,14 @@ export class Fight {
   private stranded(e: Enemy, d: number, to: number) {
     if (e.spawn.kind === 'archer' || e.spawn.kind === 'brute' || e.common && this.s.level.horde || e.state !== 'chase' || d < 5 || e.act || e.speed > 0.2 && !this.brim(e, to)) { e.marooned = Math.max(0, e.marooned - DT * 2); return; }
     const s = this.s, V = T.vault, r = T.enemy[e.spawn.kind].r; e.marooned += DT; if (e.speed > 0.2) e.marooned = Math.min(e.marooned, V.maroon * 2); if (e.marooned < V.maroon) return;
+    // To where he stands, if a leap goes so far; into the hollow between only when there is nothing else.
+    let best = Infinity, on: V3 | null = null, way = 0, secs = 0;
     for (const turned of [0, 0.4, -0.4, 0.8, -0.8]) { const f = fwd(to + turned); for (let l = 2; l <= Math.min(d - 1, V.gap); l += 0.5) {
-      const x = e.p.x + f.x * l, z = e.p.z + f.z * l, g = s.world.ground(x, z, e.p.y + V.up, 0.3); if (!g || g.y < e.p.y - V.down || g.y < s.level.killY + 2) continue; const n = { x, y: g.y, z }; s.world.push(n, r, 1.8, T.step); if (Math.hypot(n.x - x, n.z - z) > 0.05) continue;
-      if (s.world.ray({ x: e.p.x, y: Math.max(e.p.y, g.y) + 1.4, z: e.p.z }, { x, y: Math.max(e.p.y, g.y) + 1.4, z }) < 1) break; e.marooned = 0; const secs = V.secs + l * 0.06; e.state = 'vault'; e.t = secs; e.vault = { from: { ...e.p }, to: n, secs }; e.yaw = to + turned; return;
+      const x = e.p.x + f.x * l, z = e.p.z + f.z * l, g = s.world.ground(x, z, e.p.y + V.up, 0.3); if (!g || g.y < e.p.y - V.down || g.y < s.level.killY + 2) continue; const score = Math.max(0, Math.abs(g.y - s.player.p.y) - 1.2) * 10 + l * 0.2 + Math.abs(turned); if (score >= best) continue;
+      const n = { x, y: g.y, z }; s.world.push(n, r, 1.8, T.step); if (Math.hypot(n.x - x, n.z - z) > 0.05) continue;
+      if (s.world.ray({ x: e.p.x, y: Math.max(e.p.y, g.y) + 1.4, z: e.p.z }, { x, y: Math.max(e.p.y, g.y) + 1.4, z }) < 1) break; best = score; on = n; way = to + turned; secs = V.secs + l * 0.06;
     } }
+    if (on) { e.marooned = 0; e.state = 'vault'; e.t = secs; e.vault = { from: { ...e.p }, to: on, secs }; e.yaw = way; return; }
     if (e.marooned > V.maroon * 2.5) this.slay(e, 'ledge', e.hp, 'down');
   }
   /** Up and then over, or out and then down. */
