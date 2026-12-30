@@ -101,10 +101,13 @@ export class Minos extends Being<MinosSpec> {
   /** After the end: the tail comes out from between his teeth, and he girds himself for the next of the dead, as many times as that one's circle. */
   private judging() { const t = this.pt - 3.2; if (t < 0) return; const n = [2, 5, 3, 7][Math.floor(t / 6) % 4], u = t % 6; this.girds = u < 4.4 ? n * smooth(u / 2.4) : n * (1 - smooth((u - 4.4) / 1.4)); this.bitten = Math.max(0, this.bitten - DT); }
 
+  /** Not to be fought: he sits in some other hall and judges, as he does at the end. One tick, with the place of whoever he looks at. Such a Minos is made by the picture alone (`minosJudging`) and never listed in a level. */
+  sit(at: V3) { if (this.phase !== 'won') { this.phase = 'won'; this.won = true; this.pt = 6; } this.pt += DT; this.judging(); this.pose({ player: { p: at } }); }
+
   // --- the body follows its orders ----
   private limbTo(g: Hand, q: V3, rate: number, o: Partial<Omit<Limb, 'p'>> = {}) { const l = this.frame[g], k = 1 - Math.exp(-DT * rate), s = shoulderOf(this.frame, g); l.p.x += (q.x - l.p.x) * k; l.p.y += (q.y - l.p.y) * k; l.p.z += (q.z - l.p.z) * k; l.pitch += ((o.pitch ?? 0) - l.pitch) * k; l.roll += ((o.roll ?? 0) - l.roll) * k; l.curl += ((o.curl ?? 0.35) - l.curl) * k; l.yaw += ((o.yaw ?? clamp(Math.atan2(l.p.x - s.x, Math.max(4, l.p.z - s.z)), -1.3, 1.3)) - l.yaw) * k; }
   private tipTo(q: V3, d: V3, rate: number) { const k = 1 - Math.exp(-DT * rate), T = this.tip; T.p.x += (q.x - T.p.x) * k; T.p.y += (q.y - T.p.y) * k; T.p.z += (q.z - T.p.z) * k; T.d.x += (d.x - T.d.x) * k; T.d.y += (d.y - T.d.y) * k; T.d.z += (d.z - T.d.z) * k; }
-  private pose(h: Host) {
+  private pose(h: { player: { p: V3 } }) {
     const F = this.frame, P = this.mine(h.player.p), a = this.act, B = this.carry?.id ?? '', t = this.pt, k = (r: number) => 1 - Math.exp(-DT * r); let base = v(0, 3, -4), lean = 1 + Math.sin(t * 0.9) * 0.4, jaw = 0.12 + 0.08 * Math.sin(t * 2.1), yaw = clamp(Math.atan2(P.x, Math.max(10, P.z)), -0.5, 0.5) * 0.7, look = v(P.x, P.y + 1.5, P.z);
     // He goes on his tail: towards whoever is before him, and never quite straight.
     if (this.phase === 'wake') { const u = smooth((t - 1.2) / 2.2); base = v(0, lerp(1, 7, u), lerp(-6, 4, u)); lean = lerp(7, 0, u); jaw = t > 2.8 ? 1 : 0.1; look = t < 2.6 ? v(0, 4, 40) : look; }

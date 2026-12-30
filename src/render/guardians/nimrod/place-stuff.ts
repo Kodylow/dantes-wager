@@ -76,7 +76,13 @@ export const ember = (h: Q) => vec3(smoothstep(0, 0.45, h).mul(3.2), pow(h.clamp
 /** What a mover returns: where the point is, the piece's own x and y axes, the place in the pattern, a number for the thing, its heat, and how hot its niches burn. */
 export interface Moved { pos: Q; X: Q; Y: Q; P?: Q; seed: Q; heat?: Q; fire?: Q; /** How worn its lips are, in place of what the shape says. */ edge?: Q }
 /** Burnt brick and pale stone, jointed with pitch. `move` runs on the graphics card for every point, so thousands of pieces fly with nothing done here. */
-export function burnt(move: () => Moved, o: { name: string; deep?: number; /** How much light it gives back. */ dim?: number; /** Blood runs on it, as much as the mover's `fire` says. */ gore?: boolean; /** Stands so far off that the fog of the level would swallow it: it keeps a thin haze of its own and its blacks. */ far?: boolean; /** Snow lies on it. */ snow?: boolean; /** Its darkest places are held up, so that a dark figure reads against it. */ lift?: boolean } = { name: 'burnt' }): MeshStandardNodeMaterial {
+/** Dante's breast, in the world. */ export const man = T.uniform(new Vector3()) as Q;
+/** What stands or flies between the lens and Dante thins out round him, grain by grain; his shadow and theirs stay whole. */
+export function gap(near = 1.5, wide = 3): Q {
+  const D = T.cameraViewMatrix.mul(vec4(man, 1)).xyz, P = T.positionView, t = T.dot(P, D).div(T.dot(D, D).max(1)), off = T.length(P.sub(D.mul(t))).div(t.clamp(0.05, 1)), clear = max(smoothstep(near, wide, off), max(smoothstep(0.8, 0.45, T.length(D).mul(t.oneMinus())), smoothstep(0.02, 0, t)));
+  return clear.greaterThan(T.interleavedGradientNoise(T.screenCoordinate.xy).mul(0.92).add(0.04));
+}
+export function burnt(move: () => Moved, o: { name: string; deep?: number; /** How much light it gives back. */ dim?: number; /** Blood runs on it, as much as the mover's `fire` says. */ gore?: boolean; /** Stands so far off that the fog of the level would swallow it: it keeps a thin haze of its own and its blacks. */ far?: boolean; /** Snow lies on it. */ snow?: boolean; /** It gives way to the eye where it stands before Dante. */ thin?: boolean; /** Its darkest places are held up, so that a dark figure reads against it. */ lift?: boolean } = { name: 'burnt' }): MeshStandardNodeMaterial {
   void loadScans(); const m = new MeshStandardNodeMaterial({ roughness: 0.9 }), vP = varyingProperty('vec4', 'vP'), vN = varyingProperty('vec3', 'vNl'), vX = varyingProperty('vec3', 'vXa'), vY = varyingProperty('vec3', 'vYa'), vM = varyingProperty('vec4', 'vMt'), vW = varyingProperty('vec4', 'vWo');
   const aMt = attribute('aMt', 'vec3'), pos = attribute('position', 'vec3'), nor = attribute('normal', 'vec3');
   m.positionNode = Fn(() => { const q = move(), p = q.pos.toVar(); vP.assign(vec4(q.P ?? pos, floor(q.seed.mul(256)).div(256))); vN.assign(nor); vX.assign(q.X); vY.assign(q.Y); vM.assign(vec4(aMt.xy, q.edge ?? aMt.z, q.heat ?? 0)); vW.assign(vec4(p, q.fire ?? 0)); return p; })();
@@ -113,5 +119,5 @@ export function burnt(move: () => Moved, o: { name: string; deep?: number; /** H
   m.emissiveNode = ember(max(heat, blaze)).mul(select(hole.or(is(FIRE)), float(1), dark)).add(c.mul(vec3(0.62, 0.78, 1)).mul(sky).mul(ao)).add(c.mul(vec3(1, 0.36, 0.09)).mul(face).mul(ao).mul(kiln).mul(pulse).mul(float(7).div(far.div(15).pow(2.4).add(1))).mul(grime.mul(0.8).add(0.2)).mul(smoothstep(52, 8, y).mul(0.85).add(0.15)).mul(smoothstep(-45, -5, y)));
   if (o.lift) m.emissiveNode = (m.emissiveNode as Q).add(c.mul(vec3(0.2, 0.25, 0.33)).mul(ao).mul(kiln).mul(dark));
   if (o.far) { m.fog = false; m.emissiveNode = (m.emissiveNode as Q).add(rgb(0x20242c).mul(smoothstep(20, 85, y).mul(0.3).add(0.08))); }
-  m.name = `nimrod:${o.name}`; return m;
+  if (o.thin) { m.maskNode = gap(); m.maskShadowNode = T.bool(true); } m.name = `nimrod:${o.name}`; return m;
 }

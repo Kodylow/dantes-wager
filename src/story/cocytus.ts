@@ -149,5 +149,14 @@ const unkept: Scene = {
     shot(7, ice(ALBERIGO.a + 8.5, ALBERIGO.r - 0.8, 1.2), ice(ALBERIGO.a + 9.3, ALBERIGO.r - 0.6, 1.4), ice(ALBERIGO.a - 8, ALBERIGO.r - 3, 1.4), ice(ALBERIGO.a - 12, ALBERIGO.r - 5, 1.6), { fov: 38, cast: [cast('dante', fD, mid, 'stand', ice(ALBERIGO.a - 9, ALBERIGO.r - 4)), cast('virgil', ice(ALBERIGO.a - 9, ALBERIGO.r - 2), mid, 'stand', ice(ALBERIGO.a - 14, ALBERIGO.r - 6))], line: say('Dante', 33, 150, 150, 'And to be rude to him was courtesy.') }),
   ],
 };
-const scenes: Scene[] = [towers, nimrod, briareus, antaeus, mast, brothers, bocca, ugolino, branca, alberigo, unkept];
+// The hall before the first voice, seen as he comes in: the ice stands on its head here, as the people in it soon will.
+const inD = ice(313.5, 65.2), inV = ice(311.8, 63.6), deepIn = ice(329, 66.5);
+const reversed: Scene = {
+  id: 'cocytus-fangs', canto: 'Canto XXXIII', teach: { point: 'Here the dead lie face up in the ice, so that their tears freeze over their eyes. Everything in this place is turned the wrong way.', source: 'Inferno 33.91–99' },
+  shots: [
+    shot(4.5, ice(311, 68.2, 1.2), ice(312.4, 67.4, 1.5), ice(326, 66, 9.5), ice(330, 66, 11), { fov: 58, cast: [cast('dante', inD, deepIn), cast('virgil', inV, deepIn)], line: say('Dante', 33, 91, 93, 'We passed still farther onward, where the ice Another people ruggedly enswathes, Not downward turned, but all of them reversed.') }),
+    shot(3.5, ice(322, 62, 0.7), ice(324.5, 62.6, 0.9), ice(331, 67.5, 9), ice(343, 66, 7), { fov: 64, cast: [cast('dante', inD, deepIn), cast('virgil', inV, deepIn)], on: true }),
+  ],
+};
+const scenes: Scene[] = [towers, nimrod, briareus, antaeus, mast, brothers, bocca, ugolino, branca, reversed, alberigo, unkept];
 export default scenes;
