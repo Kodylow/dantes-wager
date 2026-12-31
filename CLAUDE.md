@@ -3,6 +3,8 @@ Third-person action-adventure through Dante's Hell, in the browser. TypeScript, 
 
 ## Commands
 - `npm run check`: types and tests. Must pass before any commit.
+- `npm run typecheck`: tsrs, about a second. Run it after every edit.
+- `npm run test:changed`: tests that reach uncommitted edits, leaving out files timed at 20 s or more in `tests/share.ts`. `npm run test:fast`: every file but those.
 - `node tools/bot.ts <level|all> [seeds]`: the bot plays it. This is how you prove a level can be finished.
 - `node tools/shot.mjs <level> --at 0,3 --port 53xx --out shots/<you>`: bot-plays to those route points and photographs them. `--scene id:shot` photographs a cutscene. Open the images and look at them.
 - `node tools/resume.ts <level|all>`: goes on from every save of a level, as after closing the page. State a guardian or a system must keep past a checkpoint goes in `src/sim/keep.ts`.
