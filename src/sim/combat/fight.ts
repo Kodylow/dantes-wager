@@ -524,7 +524,9 @@ export class Fight {
   foes() {
     const s = this.s, P = s.player; if (P.state === 'finish') this.ended = s.time; s.horde.tick(); this.direct(); s.breeds.direct();
     for (const e of s.enemies) {
-      if (e.pain) e.pain.t += DT; if (e.still > 0) { e.still--; continue; } if (s.breeds.tick(e)) continue;
+      if (e.pain) e.pain.t += DT; if (e.still > 0) { e.still--; continue; }
+      // Special movement belongs to breeds and winged enemies. Leave ordinary foes on the common path.
+      if ((e.spawn.breed || e.wing) && s.breeds.tick(e)) continue;
       if (e.state === 'dead') { e.t += DT; this.flung(e); if (e.hurled === 2 && e.t < 4) this.aloft(e); continue; } if (e.state === 'dormant' || e.state === 'held') continue; if (e.rival?.friend) { s.rivals.friend(e); continue; }
       const K = T.enemy[e.spawn.kind], d = hdist(e.p, P.p), to = yawOf(P.p.x - e.p.x, P.p.z - e.p.z); e.calm += DT; if (e.calm > T.poise.rest && e.state !== 'broken') { const most = e.rival?.stance ?? K.poise; e.poise = Math.min(most, e.poise + T.poise.back * most * DT); }
       if (e.state !== 'launch' && e.state !== 'fall') { const g = this.floor(e), over = e.p.y - g; if (over > 0.01 && over < T.stepDown) e.p.y = Math.max(g, e.p.y - 0.14); else if (over > T.stepDown && e.state !== 'idle' && e.state !== 'vault') { this.cease(e); e.act = null; e.state = 'fall'; e.vy = 0; e.from = e.p.y; } /* nothing under it any more */ }

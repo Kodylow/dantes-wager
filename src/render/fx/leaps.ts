@@ -23,6 +23,7 @@ export function signs(sim: Sim): Sign[] {
  *  When a press of jump would take him, they hurry and take the light. Placed once at load; only the shaders move them. */
 export class Leaps {
   meshes: Mesh[] = []; private signs: Sign[]; private flow = uniform(0); private live = uniform(0); private which = uniform(-1); private spot = uniform(new Vector3(0, -1e4, 0)); private shown = uniform(0); private n = 0; private to = new Vector3(); private over: V3 | null = null; private env: Env; private pic: Texture; private all: Mesh | null = null;
+  dispose() { this.pic.dispose(); }
   constructor(env: Env, sim: Sim) {
     this.env = env; this.pic = this.litter(); this.signs = signs(sim);
     this.all = drawn(this.leaves(), this.leafMaterial(), 0); this.all.receiveShadow = true; this.meshes = [this.all]; if (!this.signs.length) return; const heap = drawn(this.heaps(sim), this.heapMaterial(), 0); heap.receiveShadow = true;

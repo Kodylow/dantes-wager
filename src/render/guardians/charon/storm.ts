@@ -28,7 +28,7 @@ class Storm implements CharonPart {
     this.meshes = [this.bits.mesh, this.gale.streaks, this.gale.front, this.tells.mesh, this.shock.mesh, this.arms.mesh, this.marks.mesh]; this.free.add(this.bits.mesh, this.gale.streaks, this.gale.front, this.tells.mesh, this.shock.mesh, this.flash, this.rim, this.eyes, this.red); this.root.add(this.low, this.free, this.arms.mesh); this.root.name = 'charon-storm';
     const { p, yaw } = g.spec; this.free.rotation.y = -yaw; this.free.position.set(-(p.x * Math.cos(yaw) - p.z * Math.sin(yaw)), -p.y, -(p.x * Math.sin(yaw) + p.z * Math.cos(yaw)));
   }
-  dispose() { SADDLE.now = null; QUAKE.hum = 0; QUAKE.kicks.length = 0; for (const m of this.meshes) { m.geometry.dispose(); (m.material as Material).dispose(); } for (const l of [this.flash, this.eyes, this.rim, this.red]) l.dispose(); }
+  dispose() { this.marks.dispose(); SADDLE.now = null; QUAKE.hum = 0; QUAKE.kicks.length = 0; for (const m of this.meshes) { m.geometry.dispose(); (m.material as Material).dispose(); } for (const l of [this.flash, this.eyes, this.rim, this.red]) l.dispose(); }
 
   // --- matter thrown ----
   private bit(kind: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, size: number, grow: number, c: RGB, a: number, gravity: number, drag: number, stretch: number, floor = -1e4, delay = 0) { const q = this.bits.p; q.kind = kind; q.x = x; q.y = y; q.z = z; q.vx = vx; q.vy = vy; q.vz = vz; q.life = life; q.size = size; q.grow = grow; q.r = c[0]; q.g = c[1]; q.b = c[2]; q.a = a; q.gravity = gravity; q.drag = drag; q.stretch = stretch; q.floor = floor; q.delay = delay; this.bits.emit(); }

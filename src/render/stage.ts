@@ -184,6 +184,11 @@ export function buildSolids(l: Level, budget = 10): Group {
 }
 
 /** Small painted sky for reflections: dark vault, a band of accent at the horizon, a hot patch where the key light stands. */
+// All the inputs used to build the reflection map below.
+function reflectionKey(m: Mood) {
+  const { x, y, z } = m.keyDir;
+  return [m.sky, m.accent, m.key, m.ambient, x, y, z].join('/');
+}
 function surround(m: Mood) {
   const w = 64, h = 32, d = new Uint8Array(w * h * 4), sky = new Color(m.sky), acc = new Color(m.accent), key = new Color(m.key), amb = new Color(m.ambient), k = new Vector3(m.keyDir.x, m.keyDir.y, m.keyDir.z).normalize(), v = new Vector3(), c = new Color(), add = (q: Color, f: number) => { c.r += q.r * f; c.g += q.g * f; c.b += q.b * f; };
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -196,15 +201,23 @@ function surround(m: Mood) {
 
 /** Static world for one level: solids, props, lights, fog. */
 export class Stage {
-  scene = new Scene(); sun: DirectionalLight; private ticks: Tick[] = []; private env: DataTexture; readonly moving: Moving;
+  scene = new Scene(); sun: DirectionalLight; private ticks: Tick[] = []; private env: DataTexture | undefined; private readonly skyKey: string; readonly moving: Moving;
   /** Fires that light the world this frame. Whoever draws a fire keeps its entry here; the nearest four become lamps. `power` in candela, about 70 for a brazier. */
   readonly fires: { p: { x: number; y: number; z: number }; colour: number; power: number; radius: number }[] = []; private lamps: PointLight[] = [];
   /** A place built from scans and baked light, in place of the boxes. */ readonly place: Place | null = null;
   private pendingProps: { g: Group; l: Level } | null = null;
-  constructor(l: Level, opts?: { deferProps?: boolean }) {
+  /** Move ownership to the next stage only when it will draw the same sky. */
+  takeReflection(next: Mood) {
+    if (this.skyKey !== reflectionKey(next)) return;
+    const map = this.env;
+    this.env = undefined;
+    return map;
+  }
+  constructor(l: Level, opts?: { deferProps?: boolean; reflection?: DataTexture }) {
     this.moving = new Moving(l);
     const m = l.mood; this.scene.background = new Color(m.sky); this.scene.fog = new FogExp2(m.fog, m.fogDensity);
-    this.scene.environment = this.env = surround(m); this.scene.environmentIntensity = 0.9;
+    this.skyKey = reflectionKey(m);
+    this.scene.environment = this.env = opts?.reflection ?? surround(m); this.scene.environmentIntensity = 0.9;
     wetness.value = m.weather === 'storm' ? 0.7 : 0; settled.value = m.weather === 'snow' ? 0.8 : m.weather === 'ash' ? 0.3 : 0; settledColor.value.setHex(m.weather === 'snow' ? 0xc6d6e2 : 0x857a74);
     // Cool fill from above and a breath of accent from the pit; the key does the drawing.
     this.scene.add(new HemisphereLight(m.ambient, new Color(m.accent).multiplyScalar(0.35), 1.25));
@@ -246,5 +259,5 @@ export class Stage {
   /** True until everything stands. Nothing should move before then. */ get loading() { return this.awaited > 0 || !!this.place?.loading; }
   /** Props still fetching their files: any object in a prop may carry the promise as `userData.ready`. */ private awaited = 0;
   /** Needed only by places that photograph their own reflections. */ renderer: WebGPURenderer | undefined;
-  dispose() { this.place?.dispose(); this.scene.traverse(o => { if ((o as Mesh).isMesh) (o as Mesh).geometry.dispose(); }); this.env.dispose(); this.sun.dispose(); }
+  dispose() { this.place?.dispose(); this.scene.traverse(o => { if ((o as Mesh).isMesh) (o as Mesh).geometry.dispose(); }); this.scene.environment = null; this.env?.dispose(); this.env = undefined; this.sun.dispose(); }
 }

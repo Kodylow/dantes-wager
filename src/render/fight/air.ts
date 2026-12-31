@@ -10,10 +10,21 @@ export type Air = keyof typeof KINDS;
 /** Dust, mist and breath, solved once as moving air and photographed under six lamps, from every side; here lit by whatever light stands in the place. One draw for all. */
 export class Airs {
   readonly mesh: Mesh; private data = new Float32Array(CAP * S); private buf = new InstancedInterleavedBuffer(this.data, S, 1); private i = 0; private until = 0; private env: Env; private clock = uniform(0); private A = texture(new Texture()); private B = texture(new Texture()); private on = false;
+  private retired = false;
+  dispose() {
+    if (this.retired) return;
+    this.retired = true;
+    this.A.value.dispose();
+    this.B.value.dispose();
+  }
   constructor(env: Env) {
     this.env = env; this.buf.setUsage(DynamicDrawUsage); for (let i = 0; i < CAP; i++) this.data[i * S + 3] = -1e4; const g = strip(); g.instanceCount = CAP; ['aAt', 'aWay', 'aForm', 'aTint'].forEach((n, i) => g.setAttribute(n, new InterleavedBufferAttribute(this.buf, 4, i * 4))); this.mesh = drawn(g, this.matter(), 21); this.mesh.name = 'solved air'; this.mesh.visible = false;
   }
-  async fetch(dir: string) { const L = new TextureLoader(), get = async (n: string) => { const t = await L.loadAsync(`${dir}air-${n}.webp`); t.colorSpace = NoColorSpace; t.generateMipmaps = true; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.flipY = false; t.needsUpdate = true; return t; }; const [a, b] = await Promise.all([get('a'), get('b')]); this.A.value = a; this.B.value = b; this.on = true; }
+  async fetch(dir: string) { const L = new TextureLoader(), get = async (n: string) => { const t = await L.loadAsync(`${dir}air-${n}.webp`); t.colorSpace = NoColorSpace; t.generateMipmaps = true; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.flipY = false; t.needsUpdate = true; return t; }; const [a, b] = await Promise.all([get('a'), get('b')]);
+    if (this.retired) { a.dispose(); b.dispose(); return; }
+    this.A.value.dispose(); this.B.value.dispose();
+    this.A.value = a; this.B.value = b; this.on = true;
+  }
   /** `d`: the way it is blown; of no matter to a falling body. `k`: how thick, 1 as solved. `tint`: what is in it. `floor`: the ground it may not be cut off by. */
   puff(kind: Air, p: V3, d: V3, k: number, size: number, tint: readonly [number, number, number], floor: number, rate = 1, wait = 0) {
     if (!this.on || k < 0.02) return; const K = KINDS[kind], l = Math.hypot(d.x, d.y, d.z) || 1, i = this.i * S, o = this.data; this.i = (this.i + 1) % CAP; o[i] = p.x; o[i + 1] = p.y; o[i + 2] = p.z; o[i + 3] = this.clock.value + wait; o[i + 4] = d.x / l; o[i + 5] = K.stands ? 0 : d.y / l; o[i + 6] = d.z / l; o[i + 7] = K.at; o[i + 8] = K.wide * size; o[i + 9] = K.secs / rate; o[i + 10] = K.from + (K.stands ? 10 : 0); o[i + 11] = floor; o[i + 12] = tint[0]; o[i + 13] = tint[1]; o[i + 14] = tint[2]; o[i + 15] = k; this.buf.needsUpdate = true; this.until = Math.max(this.until, this.clock.value + wait + K.secs / rate);

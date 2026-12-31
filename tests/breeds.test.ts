@@ -14,6 +14,14 @@ const foe = (id: string, o: Partial<EnemySpawn>): EnemySpawn => ({ id, kind: 'um
 const run = (s: Sim, secs: number, act: (s: Sim, i: number) => Partial<Input> = () => ({}), each?: (s: Sim, ev: SimEvent[]) => void) => { const log: SimEvent[] = []; for (let i = 0; i < secs * 60; i++) { const ev = s.step({ ...NO_INPUT, look: 0, ...act(s, i) }); log.push(...ev); each?.(s, ev); } return log; };
 const due = (s: Sim, id: string) => { const e = s.enemies.find(q => q.act?.id === id && flying(q)); return e ? (id === 'whirl' ? BREED_MOVES.clasped : BREED_MOVES.carried)[id]!.hits[0]!.from - e.act!.t : 9; };
 
+it('checks special movement only for a breed or a wing', () => {
+  const s = crown([foe('ordinary', {}), foe('grounded', { breed: 'sullen' }), ...carried(1)]);
+  const calls: string[] = [], tick = s.breeds.tick.bind(s.breeds);
+  s.breeds.tick = e => { calls.push(e.id); return tick(e); };
+  s.step({ ...NO_INPUT });
+  expect(calls.sort()).toEqual(['c0', 'grounded']);
+});
+
 describe('the Carried', () => {
   it('come out of the storm, ride over his head out of reach, and never stand still', () => {
     const s = crown(carried(4)); let high = 0, slow = 0, n = 0; run(s, 9, () => ({}), q => { q.player.hp = 100; if (q.time > 4) for (const e of q.enemies) if (flying(e) && !e.act) { n++; if (e.p.y > q.player.p.y + 2.2) high++; if (Math.hypot(e.wing!.v.x, e.wing!.v.y, e.wing!.v.z) < 1) slow++; } });

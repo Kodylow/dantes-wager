@@ -6,7 +6,7 @@ import { KINDS, PLAYERS } from '../../tools/lab/players.ts';
 import { Sim } from '../../src/sim/sim.ts';
 import { NO_INPUT } from '../../src/sim/types.ts';
 import { Bot } from '../../src/bot/bot.ts';
-import { observe, type Run } from '../../tools/lab/observe.ts';
+import { checkpointHasGround, observe, type Run } from '../../tools/lab/observe.ts';
 import { problems, spots, standIn, type Pictures } from '../../tools/lab/problems.ts';
 import { facts, pace, quiet } from '../../tools/lab/pace.ts';
 import { wiring } from '../../tools/lab/wiring.ts';
@@ -44,6 +44,23 @@ describe('what bots walk past', () => {
     const l = build(k, { triggers: [{ id: 'cp', zone: zone(0, 1, -8, 4, 6, 1), actions: [{ do: 'checkpoint' }] }, exit(-20)] }); k.go('run', 0, 0, -20);
     const plain = observe(l, 'expert', 1), drill = observe(l, 'expert', 1, 240, undefined, true); expect(plain.ok).toBe(true); expect(says(l, [plain])).not.toContain('a checkpoint was saved over a drop');
     expect(drill.ok, drill.why).toBe(true); expect(drill.faults).toEqual([]);
+  });
+  it('checks a moving platform where the checkpoint puts it back, including the missing-platform case', () => {
+    const s = new Sim(LEVELS['arena-geryon'], 2), player = new PLAYERS.expert(s, 2);
+    for (let tick = 0; tick < 60 * 40; tick++) {
+      if (s.cutscene) s.endCutscene();
+      if (!s.step(player.think()).some(e => e.t === 'checkpoint')) continue;
+      const p = s.checkpoint;
+      if (s.world.ground(p.x, p.z, p.y + 0.5)) continue;
+      const saved = s.keep()!;
+      expect(checkpointHasGround(s, 2)).toBe(true);
+      s.keep = () => ({ ...saved, guardians: {} });
+      expect(checkpointHasGround(s, 2)).toBe(false);
+      s.keep = () => null;
+      expect(checkpointHasGround(s, 2)).toBe(false);
+      return;
+    }
+    throw new Error('Never saw Geryon move the platform during a checkpoint tick');
   });
   it('a checkpoint nobody can live at is broken', () => {
     const l = field({ strikes: [{ id: 's', zone: zone(0, 1, -16, 10, 6, 14), every: 0.2, warn: 0.2, radius: 9, damage: 999 }], triggers: [{ id: 'cp', zone: zone(0, 1, -16, 4, 4, 2), actions: [{ do: 'checkpoint' }, { do: 'strikes', id: 's', on: true }] }, exit(-36)] });

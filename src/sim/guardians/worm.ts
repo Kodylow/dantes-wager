@@ -16,6 +16,12 @@ export const K = {
   shake: { tell: 0.9, dur: 2.1, push: 8, brace: 0.12 }, answer: 2,
 } as const;
 export type Phase = 'sleep' | 'wake' | 'field' | 'throat' | 'stand' | 'chain' | 'back' | 'won';
+const directions = {
+  field: 'You are standing on him. Make them bite each other',
+  throat: 'He has eaten you. Get to the light',
+  chain: 'He is up. Climb the chain of Hercules',
+  back: 'Two of them still wake. Make them bite each other',
+} satisfies Partial<Record<Phase, string>>;
 export type ActKind = 'bite' | 'sweep' | 'dive' | 'swallow' | 'fangs' | 'snap' | 'yank' | 'shake';
 /** The blow he is dealing. `head`: whose it is. `dir`: the side it comes from. `u`: how far a thing that travels has gone: the angle of a neck, metres along the gullet or the chain. */
 export interface Act { kind: ActKind; t: number; at: V3; hit: boolean; head: number; dir: number; u: number; from: V3; /** What it bit, if not what it meant to. */ got: number }
@@ -34,6 +40,7 @@ const head = (i: number): Head => ({ p: v(M.roots[i].x, -9, M.roots[i].z + 2), d
 
 /** "When Cerberus perceived us, the great worm!" (6.22). Dante has been walking on him since he came in. */
 export class Worm extends Being<WormSpec> {
+  readonly restartDirections = directions;
   phase: Phase = 'sleep'; pt = 0; frame: Frame = { heads: HEADS.map(head), roots: M.roots.map(q => ({ ...q })), up: 0, tail: v(0, -20, -80) };
   /** Two may strike at once: the first, and the one that means to have him while the first is fast. */ acts: Act[] = []; ride: { id: RideId; step: number; t: number; go: boolean; wait: number; n: number; from: V3; answered: boolean } | null = null;
   /** Bites they have dealt each other in this part of the fight. */ torn = 0; cuts = 0; /** Who tears at whom, and for how much longer. */ quarrel: { a: number; b: number; t: number } | null = null;
@@ -132,7 +139,7 @@ export class Worm extends Being<WormSpec> {
   // --- I. "Nor had he a limb that he kept still" (6.24) ----
   private waking(h: Host) {
     const t = this.pt, on = (s: number) => t > s && t - DT <= s; if (on(0.5)) { this.buck = 1; h.cue('bucks', this.world(v(0, 0, 10))); } for (const i of HEADS) if (on(1.4 + i * 0.5 * (i === 1 ? 2.4 : 1))) { this.buck = 1; h.cue('neck', this.world(v(M.roots[i].x, 0, M.roots[i].z)), i); } if (on(3.5)) h.cue('cry', this.world(this.frame.heads[1].p));
-    if (t > K.wake) { this.go(h, 'field'); h.say('objective', 'You are standing on him. Make them bite each other'); }
+    if (t > K.wake) { this.go(h, 'field'); h.say('objective', directions.field); }
   }
   private fighting(h: Host, list: readonly ActKind[], inp: Input) {
     const P = this.mine(h.player.p), high = this.phase === 'back', pen = (q: V3) => high ? onBack(q, 1.2) : inField(q, 1.2), live = this.live(), f = this.floor(); if (high && P.y < f - 3) { h.release(); h.place(this.world(v(0, f + 0.05, M.back.c.z))); h.hurt(K.slip, null); return; }
@@ -188,7 +195,7 @@ export class Worm extends Being<WormSpec> {
   private chain(h: Host, inp: Input) {
     const P = this.mine(h.player.p), i = linkOf(P), on = i >= 0 && h.player.state !== 'air'; if (on) this.best = Math.max(this.best, i); this.once(h, 'chain', 'The kennel falls, and the chain after it. {jump} Up the links');
     const was = Math.floor(this.gone); this.gone = Math.min(M.chain.n, Math.max(0, (this.pt - K.fall.lag) / K.fall.every)); if (Math.floor(this.gone) > was) { h.cue('link-falls', this.world(LINKS[Math.min(was, LINKS.length - 1)])); this.renew(h); }
-    if (P.z > M.back.c.z - M.back.l + 1.4 && P.y > M.back.y - 1) { this.go(h, 'back'); h.say('objective', 'Two of them still wake. Make them bite each other'); return; }
+    if (P.z > M.back.c.z - M.back.l + 1.4 && P.y > M.back.y - 1) { this.go(h, 'back'); h.say('objective', directions.back); return; }
     if (P.y < LINKS[Math.max(0, this.best - 1)].y - 7) { h.cue('caught', h.player.p); h.release(); this.gone = Math.min(this.gone, Math.max(0, this.best - 1)); this.pt = Math.min(this.pt, K.fall.lag + this.gone * K.fall.every); this.renew(h); this.onLink(h, this.best); h.hurt(K.slip, null); return; }
     if ((this.next -= DT) < 0 && !this.acts.length) { const yank = this.n++ % 3 === 2; if (yank) { this.begin(h, 'yank', 0, LINKS[LINKS.length - 1]); this.once(h, 'yank', 'He pulls. {parry} Hold fast'); } else if (on) { const j = Math.min(LINKS.length - 1, i + 1), t = this.n % 2 ? i : j, side = this.n % 4 < 2 ? 1 : -1; this.begin(h, 'snap', 0, LINKS[t], { dir: side, from: { ...this.frame.tail } }); this.once(h, 'tail', 'Behind he is a serpent. Watch where it rises'); } this.next = K.snap.every; }
     for (const a of [...this.acts]) {
@@ -216,7 +223,7 @@ export class Worm extends Being<WormSpec> {
   }
   private riding(h: Host) {
     const R = this.ride!, L = RIDES[R.id], B = L[R.step];
-    if (this.say !== R.step) { this.say = R.step; R.go = !B.ask; R.t = R.wait = R.n = 0; R.answered = false; this.leapFrom = this.mine(h.player.p); if (B.hint) h.say('hint', B.hint); if (B.fuse) h.cue(`${B.cue}-tell`, h.player.p, B.fuse); if (B.cue === 'stands') h.say('objective', 'He is up. Climb the chain of Hercules'); if (R.go) this.strikeBeat(h, B); }
+    if (this.say !== R.step) { this.say = R.step; R.go = !B.ask; R.t = R.wait = R.n = 0; R.answered = false; this.leapFrom = this.mine(h.player.p); if (B.hint) h.say('hint', B.hint); if (B.fuse) h.cue(`${B.cue}-tell`, h.player.p, B.fuse); if (B.cue === 'stands') h.say('objective', directions.chain); if (R.go) this.strikeBeat(h, B); }
     if (!R.go) {
       R.wait += DT;
       if (B.fuse) { if (h.pressed(B.ask!) && R.wait > B.fuse - 0.6) R.answered = true; if (R.wait >= B.fuse) { if (!R.answered) { h.cue('caught', h.player.p); h.hurt(K.slip + 8, null); if (h.player.hp <= 0 || h.player.state === 'dead') return; } else h.addIre(6); R.go = true; this.strikeBeat(h, B); } }
@@ -227,7 +234,7 @@ export class Worm extends Being<WormSpec> {
     if (c === 'out' && this.phase === 'throat') { this.phase = 'stand'; this.to('stand'); this.pt = 0; this.renew(h); } if (c === 'stands') { this.pt = 0.6 + 4.6 * u; this.buck = 1 - 0.6 * u; const g = this.ground; this.ground = 1 - smooth((R.t - 0.4) / 2.6); if (g > 0.5 && this.ground <= 0.5) { h.cue('field-goes', this.world(v(0, 0, 20))); this.renew(h); } } else if (this.phase === 'stand') this.pt = Math.min(this.pt, 0.6);
     if (c === 'sinks') { this.ground = smooth(u * 1.3 - 0.3); this.buck = 0.6 * (1 - u); } if (c === 'quiet') this.ground = 1;
     const s = this.saddle(); h.seat(this.world(s.p), s.yaw + this.spec.yaw); if (R.t < B.dur) return; if (++R.step < L.length) return; const id = R.id; this.ride = null; h.release();
-    if (id === 'gulp') { h.place(this.world(v(0, M.throat.y + 0.05, M.throat.from)), Math.PI + this.spec.yaw); this.go(h, 'throat'); h.say('objective', 'He has eaten you. Get to the light'); }
+    if (id === 'gulp') { h.place(this.world(v(0, M.throat.y + 0.05, M.throat.from)), Math.PI + this.spec.yaw); this.go(h, 'throat'); h.say('objective', directions.throat); }
     else if (id === 'burst') { this.ground = 0; this.gone = 0; this.best = 2; this.next = 1.4; this.go(h, 'chain'); this.onLink(h, 2); }
     else { this.ground = 1; this.go(h, 'won'); this.win(); this.phase = 'won'; h.say('objective', 'Such as that dog is, who by barking craves, / And quiet grows soon as his food he gnaws'); }
   }

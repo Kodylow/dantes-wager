@@ -49,6 +49,22 @@ function wayBack(level: Level, kind: Kind, seed: number, log: (Input | 'fell')[]
   }
   return null;
 }
+/** A platform can move in the guardian tick after the checkpoint was made
+ *  but before step() returns. If it has, require a real save/restore at
+ *  those same coordinates, with the usual floor and headroom checks. */
+export function checkpointHasGround(sim: Sim, seed: number): boolean {
+  const c = sim.checkpoint, floor = sim.world.ground(c.x, c.z, c.y + 0.5);
+  if (floor && floor.y >= c.y - 3) return true;
+  const saved = sim.keep();
+  if (!saved) return false;
+  const copy = new Sim(sim.level, seed);
+  if (!copy.resume(JSON.parse(JSON.stringify(saved)))) return false;
+  const p = copy.player.p;
+  // Reject a relocation to a different part of the level. Allow only the
+  // millimetre rounding and floor clearance in a serialized position.
+  return Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) < 0.003;
+}
+
 /** With `drill`, the player is killed once after every checkpoint, to prove that each one can be played on from. */
 export function observe(level: Level, kind: Kind, seed: number, limit = LIMITS.seconds, trace?: (s: string) => void, drill = false): Run {
   const run: Run = { level: level.id, kind, seed, ok: false, why: 'time limit', time: 0, reached: 0, total: level.route.length, end: pos(level.spawn), hash: '', deaths: [], stalls: [], faults: [], hurts: 0, kills: 0, parries: 0, wrath: 0, fired: [], scenes: [], woken: [], beats: [], news: [], fights: 0, climbs: 0, leaps: 0 };
@@ -83,7 +99,8 @@ export function observe(level: Level, kind: Kind, seed: number, limit = LIMITS.s
       if (P.state === 'climb') foot ??= P.p.y; else if (foot !== null && P.state !== 'move') { if (P.p.y - foot > 1.5 && P.state === 'ground') run.climbs++; foot = null; }
       if (pl.bot.i !== last) { last = pl.bot.i; since = sim.time; if (last > run.reached) { run.reached = last; further = sim.time; } say(mark(level.route[last]?.mode ?? 'end of route'), 'next'); }
       for (const e of events) {
-        if (e.t === 'checkpoint') { armed = drill; again = 0; const c = sim.checkpoint, g = sim.world.ground(c.x, c.z, c.y + 0.5); if (!g || g.y < c.y - 3) fault('a checkpoint was saved over a drop'); } if (e.t === 'respawn') { reborn = since = sim.time; }
+        if (e.t === 'checkpoint') { armed = drill; again = 0; if (!checkpointHasGround(sim, seed)) fault('a checkpoint was saved over a drop'); }
+        if (e.t === 'respawn') { reborn = since = sim.time; }
         if (e.t === 'death' && felled) felled = false;
         else if (e.t === 'death') { if (drill && sim.time - reborn < 3 && ++again > 1) fault('dying again and again on return to a checkpoint'); const m = mark(deathCause(sim, events), stood); run.deaths.push(m); stage.deaths++; say(m, 'DEATH'); }
         else if (e.t === 'hurt') run.hurts++; else if (e.t === 'kill') run.kills++; else if (e.t === 'parry') run.parries++; else if (e.t === 'wrath') run.wrath++;

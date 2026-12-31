@@ -25,7 +25,12 @@ describe('feel contract', () => {
   it('buffers an attack pressed early', () => { const s = settled(); s.step({ ...NO_INPUT, attack: true }); while (s.player.t < heroMove('light1').light - 0.1) s.step(NO_INPUT); s.step({ ...NO_INPUT, attack: true }); for (let i = 0; i < 8; i++) s.step(NO_INPUT); expect(s.player.act?.id).toBe('light2'); });
 });
 describe.each(ORDER)('level %s', id => {
-  it('is finished by the bot on 5 seeds', () => { for (let s = 1; s <= 5; s++) { const r = play(new Sim(LEVELS[id], s), EXPERT, s); expect(r.ok, JSON.stringify(r)).toBe(true); } });
+  // Each full playthrough has its own result, so a timeout identifies the seed
+  // and the runner still exercises the remaining seeds.
+  it.each([1, 2, 3, 4, 5])('is finished by the bot on seed %i', s => {
+    const r = play(new Sim(LEVELS[id], s), EXPERT, s);
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+  });
   it('only names scenes that exist', () => { for (const t of LEVELS[id].triggers) for (const a of t.actions) if (a.do === 'cutscene') expect(SCENES[a.id], a.id).toBeDefined(); });
 });
 describe('fidelity', () => it('every quoted line is really in Longfellow', () => {

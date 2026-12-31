@@ -14,13 +14,18 @@ import { attic } from './notes/attic.ts';
 import { NotePad } from './ui/note.ts';
 import { codeName } from './ui/input.ts';
 import { circle } from './levels/order.ts';
-import { readKnown, readSave, writeKnown, type Save } from './save.ts';
+import { parseSave, readKnown, readSave, writeKnown, type Save } from './save.ts';
 import { Journeys, type Reach, type Shelf as Drawer } from './journeys/journeys.ts';
 import { loadPrefs, savePrefs, type Prefs } from './ui/prefs.ts';
 
-const q = new URLSearchParams(location.search), test = q.has('test'), ui = document.getElementById('ui')!, view = document.getElementById('view') as HTMLCanvasElement;
+const friends = import.meta.env.MODE === 'friends';
+const q = new URLSearchParams(location.search);
+// A shared studio link should still open the player's own Journey in a playtest.
+if (friends) { q.delete('level'); q.delete('test'); }
+const opening = document.getElementById('opening');
+const test = q.has('test'), ui = document.getElementById('ui')!, view = document.getElementById('view') as HTMLCanvasElement;
 /** A build to try things in: every canto is open, and the training ground is listed. `VITE_PREVIEW=1 npm run build`. */
-const preview = !!import.meta.env.VITE_PREVIEW;
+const preview = !friends && !!import.meta.env.VITE_PREVIEW;
 const prefs = loadPrefs(), set = (p: Partial<Prefs>) => { Object.assign(prefs, p); savePrefs(prefs); show(); };
 const g = new Game(view, ui, q.has('gl')), hud = g.hud; hud.cover(true); hud.eye = g.rail.cam; hud.label = a => g.ctl.label(a); hud.cards = !test;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, still = () => g.rail.opts?.reducedMotion ?? calm;
@@ -44,7 +49,7 @@ const J = new Journeys(drawer()), reach = (): Reach => ({ reached: prefs.reached
 let played = 0;
 /** Writes on the card of this journey where it stands. With a picture only when play has just stopped, because taking one holds up a frame. */
 function mark(picture = false) {
-  const s = readSave(); if (!g.saves || !g.sim || !s || g.opening) return; let pic = J.now.pic;
+  const s = parseSave(g.checkpoints.queued) ?? readSave(); if (!g.saves || !g.sim || !s || g.opening) return; let pic = J.now.pic;
   if (picture && g.id === s.level && !g.sim.cutscene) { const v = g.r.domElement, c = document.createElement('canvas'), w = 480, h = 270, k = Math.max(w / v.width, h / v.height); c.width = w; c.height = h; g.frame(0); c.getContext('2d')?.drawImage(v, (w - v.width * k) / 2, (h - v.height * k) / 2, v.width * k, v.height * k); pic = c.toDataURL('image/jpeg', 0.72); }
   J.tell({ at: Date.now(), level: circle(s.level), place: g.id === s.level ? g.sim.objective ?? '' : J.now.place, lines: g.book.written, secs: J.now.secs + played, pic }); played = 0;
 }
@@ -54,6 +59,24 @@ const loadedSlots = () => { prefs.slots = loadPrefs().slots; }; // through the s
 /** Everything of the one being played is written down before it is put away. */
 const putAway = () => { g.save(); g.shelve(); mark(); return !g.checkpoints.pending; };
 function toFile(name: string, text: string) { const a = document.createElement('a'), url = a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
+/** A backup is also the way out when a browser refuses to store progress.
+ * Never consume a pending checkpoint or export practice as the story. */
+function saveJourney(id: string): boolean {
+  const active = id === J.now.id && g.saves && !!g.sim;
+  if (active && !putAway() && !g.checkpoints.queued) return false;
+  const checkpoint = g.checkpoints.queued;
+  const t = J.pack(id, reach(), active ? {
+    ...(checkpoint && { 'inferno.save': checkpoint }),
+    'inferno.book': g.book.text(),
+    'inferno.known': JSON.stringify(g.sim.known.keep()),
+    'inferno.choices': JSON.stringify(g.sim.choices),
+    'inferno.rivals': JSON.stringify(g.sim.rivals.list),
+  } : undefined);
+  if (!t) return false;
+  const card = J.list.find(c => c.id === id);
+  toFile(`dantes-wager-${card?.level || 'wood'}-${new Date().toISOString().slice(0, 10)}.json`, t);
+  return true;
+}
 function fromFile(done: (words: string) => void) {
   document.querySelector('input.from')?.remove(); const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.className = 'from'; i.hidden = true; document.body.append(i); /* on the page, or the browser may forget it while the player is choosing */ i.addEventListener('change', async () => { i.remove(); const f = i.files?.[0]; if (!f) return; const c = f.size < 8e6 ? J.unpack(await f.text()) : null; done(c ? `${LEVELS[c.level]?.title ?? 'The journey'} is here, beside the others.` : J.full ? 'There is only room for nine. Erase one first.' : 'That file is not a journey of this game.'); }); i.click();
 }
@@ -93,11 +116,12 @@ const noting = !test || q.has('notes'), taker = noting ? new Moment(g) : null;
 /** B, or the next one along if the player has given B a use of its own. */
 const noteKey = () => ['KeyB', 'KeyN', 'KeyH', 'KeyY'].find(c => !Object.values(g.ctl.bindings).some(l => l.includes(c))) ?? '';
 const host: Host = {
-  cantos: () => [...ORDER, ...(preview ? ['slaughter', 'lake', 'arena-nimrod', 'arena-asterion', 'arena-minos', 'arena-charon', 'arena-worm', 'arena-cacus', 'yard', 'arena', 'proving', 'elements', 'gym'] : [])].map(id => ({ id, tier: ORDER.indexOf(id), title: id === 'gym' ? 'Training ground' : LEVELS[id].title, canto: LEVELS[id].canto, open: preview || ORDER.indexOf(id) <= Math.max(0, prefs.reached) })), here: () => g.circle, objective: () => g.sim.objective, started: () => !g.sim.done && (prefs.reached > 0 || g.sim.tick > 0 || g.resumed), finished: () => prefs.finished, still, settings, rivals: () => g.sim?.rivals.list.length ? roll(g.sim.rivals.list, id => LEVELS[id]?.title ?? id) : null,
+  cantos: () => [...ORDER, ...(preview ? ['slaughter', 'lake', 'arena-nimrod', 'arena-asterion', 'arena-minos', 'arena-charon', 'arena-worm', 'arena-cacus', 'yard', 'arena', 'proving', 'elements', 'gym'] : [])].map(id => ({ id, tier: ORDER.indexOf(id), title: id === 'gym' ? 'Training ground' : LEVELS[id].title, canto: LEVELS[id].canto, open: preview || ORDER.indexOf(id) <= Math.max(0, prefs.reached) })), here: () => g.circle, objective: () => g.sim.objective, started: () => !g.sim.done && (g.sim.tick > 0 || g.resumed || prefs.reached > 0 && (!prefs.finished || g.id !== ORDER[0])), finished: () => prefs.finished, still, settings, rivals: () => g.sim?.rivals.list.length ? roll(g.sim.rivals.list, id => LEVELS[id]?.title ?? id) : null,
   binder: typeof g.ctl.listen === 'function' ? { codes: a => g.ctl.bindings[a], listen: () => g.ctl.listen(), bind: (a, c, r) => g.ctl.bind(a, c, r), unbind: (a, c) => g.ctl.unbind(a, c), reset: () => g.ctl.reset() } : null,
   shelf: { book: g.book, title: id => LEVELS[id]?.title ?? id, canto: id => LEVELS[id]?.canto ?? '', open: id => preview || ORDER.indexOf(id) <= Math.max(0, prefs.reached), rest: () => !g.sim.inCombat || g.sim.done, worn: () => { g.dress(); g.shelve(); }, tried: g.tried, learned: c => { g.book.learn(c); g.shelve(); } },
   note: !noting ? null : { get key() { return codeName(noteKey()); }, open: () => { pad?.open(); }, get waiting() { return post?.waiting.length ?? 0; }, get unfiled() { return post?.unfiled ?? 0; }, save: () => { void saveNotes(); }, watch: f => { if (post) post.onChange = f; } },
-  journeys: { list: () => J.list, now: () => J.now.id, full: () => J.full, go: id => { return putAway() && taken(J.go(id, reach())); }, fresh: () => { return putAway() && taken(J.fresh(reach())); }, erase: id => { J.erase(id); }, save: id => { if (!putAway()) return; const t = J.pack(id, reach()), c = J.list.find(c => c.id === id); if (t) toFile(`dantes-wager-${c?.level || 'wood'}-${new Date().toISOString().slice(0, 10)}.json`, t); }, open: fromFile, told: l => ({ title: LEVELS[l]?.title ?? l, canto: LEVELS[l]?.canto ?? '' }) },
+  retryOnly: () => g.retryOnly,
+  journeys: { list: () => J.list, now: () => J.now.id, full: () => J.full, go: id => { return putAway() && taken(J.go(id, reach())); }, fresh: () => { return putAway() && taken(J.fresh(reach())); }, erase: id => { J.erase(id); }, save: saveJourney, open: fromFile, told: l => ({ title: LEVELS[l]?.title ?? l, canto: LEVELS[l]?.canto ?? '' }) },
   resume: () => play(), giveUp: () => { g.sim.giveUp(); play(); }, gauge: () => measure(), home: () => behind('Returning', async () => { g.saves = beforeGauge; if (beforeGauge) g.turn(); await upon(whence); menus.title(); }),
   map: (lift, w, h) => { hud.coach.mapped(); return hud.way && !g.sim.done ? hud.chart.great(g.sim, hud.way, lift, w, h) : null; }, mapKey: () => { const c = g.ctl.bindings.map.find(c => !c.startsWith('Pad')); return c ? codeName(c) : ''; },
   story: () => { const s = readSave(); return s && s.level !== g.id ? circle(s.level) : null; }, follow: () => { const s = readSave(); if (s) begin(s.level, s); },
@@ -117,12 +141,34 @@ function begin(id: string, from: Save | null = null) {
   if (!kept && !met && g.id === id && g.sim?.tick === 0 && !g.resumed && !g.opening) { play(); return; } // it lies open already, untouched
   descend(id, from, story);
 }
-function descend(id: string, from: Save | null, story = !test) { reaching = g.saves = story; menus.close(); hud.halted = true; g.audio.start(); grab(); hud.cover(true, 'Descending'); setTimeout(async () => { await g.load(id, 1, from?.kept, from?.way); hud.cover(false); play(false); }, 60); }
+function descend(id: string, from: Save | null, story = !test) {
+  reaching = g.saves = story; g.audio.start();
+  behind('Descending', async () => { await g.load(id, 1, from?.kept, from?.way); play(false); });
+  grab();
+}
 /** Loads a canto where the story left it, if this is the one it stands in. */
 const upon = (id: string) => { const s = readSave(); return g.load(id, 1, s?.level === id ? s.kept : null, s?.level === id ? s.way : null); };
 /** The speed test, and the way back from it to the canto he was in. */
 let gauge: Gauge | null = null, whence = 'wood', beforeGauge = false;
-const behind = (words: string, work: () => Promise<void>) => { menus.close(); hud.halted = true; hud.cover(true, words); setTimeout(async () => { await work(); hud.cover(false); }, 60); };
+function behind(words: string, work: () => Promise<void>) {
+  menus.close(); hud.halted = true; hud.cover(true, words);
+  setTimeout(() => { void work().then(() => hud.cover(false), loadFailed); }, 60);
+}
+/** Stop on a failed transition. The last good checkpoint must survive a reload. */
+function loadFailed(error: unknown) {
+  console.error('Could not open the game', error);
+  g.paused = hud.halted = true;
+  if (document.pointerLockElement) document.exitPointerLock();
+  menus.close();
+  const message = 'The scene could not open. Check your connection and enable graphics acceleration in your browser.';
+  if (!opening) { hud.cover(true, message); return; }
+  ui.inert = true;
+  opening.hidden = false;
+  opening.classList.add('failed');
+  document.getElementById('opening-error')!.textContent = message;
+  document.getElementById('retry-opening')!.focus();
+}
+if (!test) g.onLoadError = loadFailed;
 function measure() {
   if (g.saves && !putAway()) return;
   whence = g.sim.level.id; beforeGauge = g.saves; g.saves = false; g.audio.start();
@@ -134,7 +180,7 @@ let hushed = false; hud.nav.onHand = did => g.audio.menu(did); const menus = new
 
 const { post, pad } = taker ? notes(taker) : { post: null, pad: null };
 function notes(taker: Moment) {
-  const claude = (window as unknown as { claude?: { use(name: string): Promise<unknown> } }).claude, use = async <T>(name: string) => { try { return (await claude?.use(name) ?? null) as T | null; } catch { return null; } }, build = import.meta.env.VITE_BUILD ?? 'dev';
+  const claude = friends ? undefined : (window as unknown as { claude?: { use(name: string): Promise<unknown> } }).claude, use = async <T>(name: string) => { try { return (await claude?.use(name) ?? null) as T | null; } catch { return null; } }, build = import.meta.env.VITE_BUILD ?? 'dev';
   const post = new Post(use<Store>('db'), use<Shelf>('assets'), attic()); let back: (() => void) | null = null, moment: unknown, pictures: Promise<Pictures> = Promise.resolve({});
   const pad = new NotePad(ui, hud.nav, {
     open: () => {
@@ -182,7 +228,7 @@ addEventListener('keydown', e => { if (menus.page === 'map' && !e.repeat && !hud
 hud.chart.root.addEventListener('click', map); g.ctl.onMap = map; g.ctl.onPause = pause; hud.onBack = pause;
 
 g.warms = !test || q.has('warm'); g.fits = !test || q.has('fits');
-if (test) { hud.cover(false); await g.init(); await g.load(q.get('level') ?? 'wood'); Object.assign(window, { __g: g, __ui: { menus, hud, prefs, set, post, pad, taker } }); g.paused = false; }
+if (test) { if (opening) opening.hidden = true; hud.cover(false); await g.init(); await g.load(q.get('level') ?? 'wood'); Object.assign(window, { __g: g, __ui: { menus, hud, prefs, set, post, pad, taker } }); g.paused = false; }
 else {
   if (import.meta.env.DEV && q.has('playtest')) (await import('./notes/session.ts')).session(g);
   if (q.has('open')) Object.assign(window, { __g: g }); // tools/journey.mjs plays the real page, menus and saves and all
@@ -196,7 +242,7 @@ else {
   addEventListener('keydown', e => { if (!menus.page && !hud.choosing && !e.repeat && (e.code === 'Escape' || g.sim?.cutscene && g.ctl.bindings.pause.includes(e.code))) pause(); });
   try {
     // The name is up before anything has been fetched, and its film plays while the level is built behind it.
-    menus.splash(); const front = (now: number) => { if (level) return; menus.home?.update(Math.min(0.1, (now - was) / 1000)); g.audio.title(true); g.audio.theme((now - was) / 1000); was = now; requestAnimationFrame(front); }; let was = performance.now(), level = false; requestAnimationFrame(front);
+    menus.splash(); if (opening) opening.hidden = true; const front = (now: number) => { if (level || !menus.home) return; menus.home?.update(Math.min(0.1, (now - was) / 1000)); g.audio.title(true); g.audio.theme((now - was) / 1000); was = now; requestAnimationFrame(front); }; let was = performance.now(), level = false; requestAnimationFrame(front);
     const gaps: number[] = []; for (let i = 0, was = 0; i < 24; i++) { const t = await new Promise<number>(requestAnimationFrame); if (was) gaps.push(t - was); was = t; } g.beat.tune(gaps); // before there is anything to draw
     await g.init(); let start = q.get('level') ?? ''; if (!start) { start = readSave()?.level ?? 'wood'; g.saves = true; addEventListener('pagehide', () => { g.save(); mark(); }); }
     // Saves from before there was a list of cantos.
@@ -205,15 +251,18 @@ else {
     warning.className = 'save-warning'; warning.setAttribute('role', 'alert');
     warning.hidden = true; document.body.append(warning);
     g.r.setAnimationLoop(t => {
-      if (g.checkpoints.pending) g.checkpoints.retry();
+      if (g.checkpoints.pending) {
+        g.checkpoints.retry();
+        if (!g.checkpoints.pending && !g.retryOnly && !g.paused) hud.checkpoint(true);
+      }
       if (warning.hidden === g.checkpoints.pending) {
         warning.hidden = !g.checkpoints.pending;
-        warning.textContent = warning.hidden ? '' : 'Progress unsaved. Check browser storage. Retrying…';
+        warning.textContent = warning.hidden ? '' : 'Progress unsaved. Retrying… Back up from Pause → Journeys → Save to a file.';
       }
       const p9 = !!navigator.getGamepads?.().some(p => p?.buttons[9]?.pressed); if (p9 && !start9 && g.sim.cutscene) pause(); start9 = p9; if (gauge) gauge.frame(t - last); else {
         // Every picture stands equally long (pace.ts). A press is read as the picture that answers it is begun, never earlier.
         const film = !!g.sim?.cutscene, live = !g.paused && !g.stage?.loading; if (live && !g.beat.due(t, last, film)) return;
         const home = menus.home, dt = (t - last) / 1000; home?.update(Math.min(0.1, dt)); g.audio.title(!!home); if (home) g.audio.theme(dt, hushed); if (!g.paused && dt < 1) played += dt;
         if (live) { g.beat.shown(t - last, g.busy, film); if (g.pace.frame(g.busy > 0 ? g.busy : t - last)) g.resize(); } /* While the film hides it the game is not drawn. */ if (!home?.hides) { g.frame(dt); g.clock(); taker?.frame(t - last); } } last = t; });
-  } catch (e) { console.error(e); hud.cover(true, 'This browser could not open the way down. Try a current version of Chrome, Edge, Firefox or Safari with graphics acceleration turned on.'); }
+  } catch (e) { loadFailed(e); }
 }

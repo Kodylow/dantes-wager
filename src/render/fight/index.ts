@@ -70,7 +70,7 @@ export class Fight {
   set matter(m: Matter) { this.hold.matter = m; }
   /** Whether this dead man's own body is no longer to be drawn: he lies among the rest, or has gone into the ground. */
   buried(id: string) { return this.gore.buried(id); }
-  dispose(scene: Scene) { STIR.off(); LAMP.glow.value.setRGB(0, 0, 0); this.plume.drop(); this.vise.drop(); this.globe.drop(); this.coin.drop(); this.coils.drop(); this.weight.drop(); this.shaft.drop(); this.gore.dispose(); scene.remove(this.lamp); this.lamp.dispose(); }
+  dispose(scene: Scene) { this.airs.dispose(); this.turf.dispose(); STIR.off(); LAMP.glow.value.setRGB(0, 0, 0); this.plume.drop(); this.vise.drop(); this.globe.drop(); this.coin.drop(); this.coils.drop(); this.weight.drop(); this.shaft.drop(); this.gore.dispose(); scene.remove(this.lamp); this.lamp.dispose(); }
 
   /** The dead and the wreckage, where they struck the floor and how far they slid. */
   fell(knocks: readonly Knock[], drags: readonly (V3 & { dx: number; dz: number })[]) { let n = 0; for (const k of knocks) if (k.speed > 2.6 && n++ < 8) this.touch.knock(k); for (const d of drags) this.touch.drag(d, d.dx, d.dz); }

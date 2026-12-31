@@ -6,7 +6,7 @@ import { LOZENGE } from './ornament.ts';
 export interface Travels {
   list(): readonly Card[]; /** The one being played. */ now(): string; /** No room for another. */ full(): boolean;
   /** Each returns false when the browser had no room for it, and then nothing has changed. */ go(id: string): boolean; fresh(): boolean;
-  erase(id: string): void; /** As a file to keep. */ save(id: string): void; /** Out of a file. Says how it went. */ open(done: (words: string) => void): void;
+  erase(id: string): void; /** True once a download was requested. */ save(id: string): boolean; /** Out of a file. Says how it went. */ open(done: (words: string) => void): void;
   told(level: string): { title: string; canto: string };
 }
 /** Hours and minutes, in words short enough for a card. */
@@ -27,7 +27,9 @@ export function savesPage(T: Travels, play: () => void, item: Item, back: HTMLEl
         h('span', { class: 'view' }, c.pic ? h('img', { src: c.pic, alt: '' }) : null, here ? h('span', { class: 'badge' }, 'You are here') : null),
         h('span', { class: 'title' }, art('mark', LOZENGE), begun ? t.title : 'Not yet begun'), h('span', { class: 'canto' }, begun ? t.canto : ''), h('span', { class: 'facts' }, [c.lines ? `${c.lines.toLocaleString('en')} lines` : '', span(c.secs), when(c.at)].filter(Boolean).join(' · ')));
       let sure = false; const wipe = h('button', { type: 'button', class: 'small', 'data-key': `${c.id}x`, click: () => { if (sure) { T.erase(c.id); draw(T.now()); say.textContent = 'It is gone.'; } else { sure = true; wipe.textContent = 'Erase it for good?'; wipe.classList.add('sure'); } }, blur: () => { sure = false; wipe.textContent = 'Erase'; wipe.classList.remove('sure'); } }, 'Erase');
-      return h('div', { class: 'slot9' }, go, h('div', { class: 'acts' }, h('button', { type: 'button', class: 'small', 'data-key': `${c.id}f`, 'aria-label': `Save ${t.title} to a file`, click: () => { T.save(c.id); say.textContent = 'Saved to a file, among your downloads.'; } }, 'Save to a file'), here ? null : wipe));
+      return h('div', { class: 'slot9' }, go, h('div', { class: 'acts' }, h('button', { type: 'button', class: 'small', 'data-key': `${c.id}f`, 'aria-label': `Save ${t.title} to a file`, click: () => {
+        say.textContent = T.save(c.id) ? 'Check your downloads for the journey file.' : 'Could not prepare this journey. Keep the page open and try again.';
+      } }, 'Save to a file'), here ? null : wipe));
     }), ...T.full() ? [] : [h('div', { class: 'slot9' }, h('button', { type: 'button', class: 'journey new', 'data-key': 'new', click: () => { if (!T.fresh()) say.textContent = NO; } }, h('span', { class: 'view' }, h('span', { class: 'plus', 'aria-hidden': 'true' })), h('span', { class: 'title' }, art('mark', LOZENGE), 'Begin a new journey'), h('span', { class: 'canto' }, 'From the dark wood'), h('span', { class: 'facts' }, 'The others stay as they are')))]);
     if (focus) grid.querySelector<HTMLElement>(`[data-key="${focus}"]`)?.focus();
   };

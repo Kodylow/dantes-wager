@@ -77,7 +77,7 @@ export class Hud {
     this.held = art('held', '<svg viewBox="-30 -30 60 60"><circle class="disc" r="26"/><circle class="bed" r="26"/><circle class="heat" r="26" pathLength="1" transform="rotate(-90)"/><path class="what"/></svg>'); this.heldPath = this.held.querySelector('.what')!; this.heldName = h('span'); this.held.append(this.heldName); root.append(this.held, this.rivals.root, this.ink.root, this.arms.root, this.arms.card, this.slots.root, this.slots.verdict); this.sin = el('sin', root, { role: 'status' }); this.lesson = el('lesson', root);
     this.count = h('span', { class: 'cut' }); this.blood = h('b', {}); this.word = h('p', {}); this.toll = el('toll', root, { 'aria-hidden': 'true' }); this.shade = h('span', { class: 'shade' }); this.flash = h('span', { class: 'flash' }); this.vein = h('span', { class: 'blood' }, this.blood); this.drip = h('i', { class: 'drip' }); this.toll.append(h('div', { class: 'num' }, this.shade, this.count, this.vein, this.flash), this.drip, this.word);
     this.obj = el('obj', root); this.obj.append(art('mark', LOZENGE)); this.objText = h('span'); this.obj.append(this.objText, this.objNote);
-    this.hint = el('hint', root, { role: 'status' }); this.prompt = el('prompt', root); this.ward = art('ward', '<svg viewBox="-90 -8 180 16"><path class="bed" d="M-88 0L-82-3.5H82L88 0 82 3.5H-82z"/><path class="fill" d="M-85 0L-81-2H81L85 0 81 2H-81z"/><path class="boss" d="M0-7L7 0 0 7-7 0z"/></svg>'); root.append(this.ward); this.saved = el('saved', root, { 'aria-hidden': 'true' }); this.saved.append(art('mark', LOZENGE), h('span', {}, 'Your place is kept'));
+    this.hint = el('hint', root, { role: 'status' }); this.prompt = el('prompt', root); this.ward = art('ward', '<svg viewBox="-90 -8 180 16"><path class="bed" d="M-88 0L-82-3.5H82L88 0 82 3.5H-82z"/><path class="fill" d="M-85 0L-81-2H81L85 0 81 2H-81z"/><path class="boss" d="M0-7L7 0 0 7-7 0z"/></svg>'); root.append(this.ward); this.saved = el('saved', root, { 'aria-hidden': 'true' }); this.saved.append(art('mark', LOZENGE), this.saveLabel);
     this.card = el('card', root); this.death = el('death', root, { role: 'status' }); this.sub = el('sub', root, { 'aria-live': 'polite', 'aria-atomic': 'true' }); this.skip = el('skip', root); this.pick = el('pick', root); this.curtain = el('curtain', root); this.say = el('unseen', root, { 'aria-live': 'polite' });
     this.fit(); addEventListener('resize', this.fit);
   }
@@ -89,6 +89,12 @@ export class Hud {
   /** No flicker, drift or slow fades. */
   set still(v: boolean) { this.flame.still = v; this.root.classList.toggle('still', v); }
 
+  private saveLabel = h('span');
+  checkpoint(stored: boolean) {
+    if (!this.cards || (this.sim?.time ?? 0) <= 1) return;
+    this.t.saved = HOLD.saved;
+    this.saveLabel.textContent = this.say.textContent = stored ? 'Your place is kept' : 'Retry point · this visit only';
+  }
   event(e: SimEvent) {
     this.arms.event(e, a => this.label(a));
     this.rivals.event(e, this.sim); if (this.sim) { this.coach.event(e, this.sim); this.lessons.event(e, this.sim); } this.slots.event(e, this.sim); if (e.t === 'given') this.arms.show(newCard(e.id, e.key, a => this.label(a)), 7);
@@ -99,7 +105,7 @@ export class Hud {
       case 'parry': this.flame.tug(); break;
       case 'last': this.again(this.last, 'burst'); this.tell('Grace holds you up. It will not do so twice in this fight.', 3.4); break;
       case 'guardbreak': this.ward.classList.remove('burst'); void this.ward.offsetWidth; this.ward.classList.add('burst'); break;
-      case 'checkpoint': if (this.cards && (this.sim?.time ?? 0) > 1) { this.t.saved = HOLD.saved; this.say.textContent = 'Checkpoint'; } break;
+      case 'checkpoint': this.checkpoint(false); break;
       case 'kill': if (e.streak && this.sim && this.sim.player.streak.n > 0) this.strike(this.sim.player.streak.n); break;
       case 'streak': if (e.n > e.was && e.tier) { this.word.textContent = STEP[e.tier] ?? ''; this.t.word = HOLD.word; this.again(this.toll, 'step'); this.say.textContent = `${STEP[e.tier]}: ${e.n}`; } else if (e.n < e.was) { this.t.word = 0; if (e.n) this.strike(e.n); else this.again(this.toll, 'lost'); } break;
       case 'grasp': if (e.element === 'foe') this.taught.seize++; break;

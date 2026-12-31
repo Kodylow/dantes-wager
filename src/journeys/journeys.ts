@@ -59,8 +59,14 @@ export class Journeys {
   fresh(reach: Reach): Reach | null { if (this.full) return null; const c = this.blank(); c.at = Date.now(); this.cards.push(c); const r = this.over(c.id, { keys: {}, reach: { ...FRESH } }, reach); if (!r) this.cards = this.cards.filter(x => x !== c); return r; }
   /** For good. Not the one being played. */
   erase(id: string): boolean { if (id === this.live || !this.cards.some(c => c.id === id)) return false; this.cards = this.cards.filter(c => c.id !== id); this.drop(ONE + id); try { this.write(); } catch { /* blocked */ } return true; }
-  /** One journey as the text of a file, to be kept outside the browser or taken to another one. */
-  pack(id: string, reach: Reach): string | null { const c = this.cards.find(c => c.id === id), k = id === this.live ? this.copy(reach) : kept(json(this.get(ONE + id))); return c && k ? JSON.stringify({ format: FORMAT, v: 1, card: c, ...k }) : null; }
+  /** Build a file without writing it to the shelf. The active journey may
+   * have newer values in memory when storage was full. Never mix slots. */
+  pack(id: string, reach: Reach, current?: Partial<Record<typeof LIVE[number], string>>): string | null {
+    const c = this.cards.find(c => c.id === id), k = id === this.live ? this.copy(reach) : kept(json(this.get(ONE + id)));
+    if (!c || !k) return null;
+    if (id === this.live && current) Object.assign(k.keys, current);
+    return JSON.stringify({ format: FORMAT, v: 1, card: c, ...k });
+  }
   /** A journey out of such a file goes beside the others. Null when it is not one, or there is no room. */
   unpack(file: string): Card | null {
     const o = json(file) as { format?: unknown; card?: unknown } | null; if (o?.format !== FORMAT || this.full) return null; const k = kept(o), c = card(o.card); if (!k || !c) return null; c.id = this.blank().id; this.cards.push(c);

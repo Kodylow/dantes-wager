@@ -5,6 +5,21 @@ class Box implements Shelf { m = new Map<string, string>(); room = 1e6; getItem(
 const live = (b: Box) => LIVE.map(k => b.getItem(k)), reach = { reached: 3, finished: false, slots: ['nine'] };
 const played = () => { const b = new Box(); b.setItem('inferno.save', '{"level":"limbo","kept":null}'); b.setItem('inferno.book', '{"v":1}'); b.setItem('inferno.rivals', '[1]'); return b; };
 describe('journeys', () => {
+  it('exports the pending checkpoint from a full browser without overwriting either slot', () => {
+    const b = played(), j = new Journeys(b);
+    j.fresh(reach);
+    b.setItem('inferno.save', '{"level":"wood","kept":null}');
+    const before = [...b.m], current = { 'inferno.save': '{"level":"gate","kept":{"p":[7,1,9]}}', 'inferno.book': '{"lines":12}' };
+    b.room = 0;
+    const file = j.pack(j.now.id, reach, current)!;
+    expect(JSON.parse(file).keys).toMatchObject(current);
+    expect(JSON.parse(j.pack('j1', reach, current)!).keys['inferno.save']).toContain('limbo');
+    expect([...b.m]).toEqual(before);
+    const other = new Box(), restored = new Journeys(other);
+    expect(restored.go(restored.unpack(file)!.id, FRESH)).toEqual(reach);
+    expect(other.getItem('inferno.save')).toBe(current['inferno.save']);
+    expect(other.getItem('inferno.book')).toBe(current['inferno.book']);
+  });
   it('takes a save from before there were several as the first, and does not touch it', () => { const b = played(), was = live(b), j = new Journeys(b); expect(j.list).toHaveLength(1); expect(j.now.id).toBe('j1'); expect(live(b)).toEqual(was); });
   it('begins another from nothing and goes back to the first with nothing lost', () => {
     const b = played(), was = live(b), j = new Journeys(b); j.tell({ level: 'limbo', at: 5 }); expect(j.fresh(reach)).toEqual(FRESH); expect(live(b).every(x => x === null)).toBe(true);

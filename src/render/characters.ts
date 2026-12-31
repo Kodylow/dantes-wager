@@ -1,4 +1,4 @@
-import { Group, type Object3D } from 'three/webgpu';
+import { Group, type Object3D, type Skeleton, type SkinnedMesh, type Texture } from 'three/webgpu';
 import type { Enemy, Player } from '../sim/sim.ts';
 import type { BreedId } from '../sim/breeds/moves.ts';
 import type { EnemyKind } from '../sim/types.ts';
@@ -22,6 +22,23 @@ export interface Rig { root: Object3D; player?(p: Player, dt: number): void; ene
 export type How = Heed;
 
 export const makePlayer = (): Rig => new Actor(CAST.player());
+
+/** The player and shadow stand-ins share skeletons and cloth maps. Retire each once.
+ *  Keep the material library and source models available for the next load. */
+export function releasePlayer(player: Rig) {
+  const skin = new Set<Skeleton>(), maps = new Set<Texture>();
+  player.root.traverse(o => {
+    const m = o as SkinnedMesh;
+    if (!m.isMesh) return;
+    if (m.isSkinnedMesh && m.skeleton) skin.add(m.skeleton);
+    const cloth = m.userData.cloth as { tex: Texture; back: Texture } | undefined;
+    if (cloth) { maps.add(cloth.tex); maps.add(cloth.back); }
+    m.dispose();
+  });
+  for (const s of skin) s.dispose();
+  for (const map of maps) map.dispose();
+}
+
 /** Umbrae come in three makes, chosen by their name in the level so that each is always itself; without one they are dealt in turn. The sim knows only the one kind. */
 const UMBRAE = ['umbra', 'umbra-headsman', 'umbra-reaper']; let dealt = 0;
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h ^ h >>> 13) >>> 0); };

@@ -110,6 +110,8 @@ export interface SiegeState { id: string; siege: Siege; on: boolean; t: number; 
 /** `s` and `u`: metres along the path of the pursuer and the player. */
 export interface ChaseState { id: string; chase: Chase; on: boolean; s: number; u: number; p: V3; yaw: number; path: Path }
 export interface Snap {
+  /** True if p already includes the clearance in a stored checkpoint. Never serialized. */
+  raised?: boolean;
   p: V3; yaw: number; clock: number; fired: Set<string>; seen: Set<string>; armed: Map<string, number>; off: Set<string>; strikes: Map<string, number>;
   woken: Set<string>; taken: Set<Verb>; objective: string; movers: [number, number][]; sieges: [number, number][]; ground: ReturnType<Ground['save']>; matter: ReturnType<Matter['save']>; forms: Forms; /** Prayers he has been given. */ prayers: PowerId[]; /** Ways to move that he has won. */ ways: WayId[];
 }
@@ -206,18 +208,22 @@ export class Sim {
   /** The save as plain JSON, or null during a scene, and where the fight with a guardian leaves none that could be taken up again: the last one then stands, and this can be asked again later. It is what he would wake to if he died now. */
   keep(): Kept | null {
     const guardians = this.guardians.keep(); if (!guardians || this.done || this.cutscene) return null; const horde = this.level.horde?.group;
-    return pack(this.level, this.snap, { viewed: [...this.viewed], dead: this.enemies.filter(e => e.state === 'dead' && (e.spawn.group === horde || this.groupCleared(e.spawn.group))).map(e => e.id), slain: this.horde.dead, grace: this.arsenal.grace.have, weapon: this.player.weapon, guardians });
+    const kept = pack(this.level, this.snap, { viewed: [...this.viewed], dead: this.enemies.filter(e => e.state === 'dead' && (e.spawn.group === horde || this.groupCleared(e.spawn.group))).map(e => e.id), slain: this.horde.dead, grace: this.arsenal.grace.have, weapon: this.player.weapon, guardians });
+    kept.objective = this.guardians.restartObjective(guardians) ?? kept.objective;
+    return kept;
   }
   /** Takes up a save from another day in a sim just made. False if it does not fit the level as it is built now: then throw this sim away and make another. */
   resume(kept: unknown): boolean {
     const got = unpack(kept, this.level, this.snap); if (!got) return false; const { snap, rest } = got;
+    // A save from an earlier build can have a new phase and the previous instruction.
+    snap.objective = this.guardians.restartObjective(rest.guardians) ?? snap.objective;
     this.snap = snap; this.cp = { p: { ...snap.p }, yaw: snap.yaw }; this.viewed = new Set(rest.viewed); if (rest.weapon in WEAPONS) this.player.weapon = rest.weapon; this.arsenal.grace.have = rest.grace; this.horde.dead = rest.slain;
     // Whoever had fallen lies out of sight: nobody saw it happen today.
     const dead = new Set(rest.dead); for (const e of this.enemies) if (dead.has(e.id)) { e.state = 'dead'; e.hp = 0; e.t = 99; e.p = { ...e.p, y: this.level.killY - 60 }; }
     this.breeds.tombs.reset(); /* whoever is gone for good lies under his lid, or his group would count as living */ this.respawn(); this.guardians.restore(rest.guardians); this.events = []; this.mercy = 2;
     // The level may have been rebuilt since. If there is nothing under his feet, or something about his ears, the save is worth nothing.
     // A guardian whose place has been rebuilt sets him down himself, and there he comes back to from now on.
-    const p = this.player.p; if (Math.hypot(p.x - snap.p.x, p.y - snap.p.y, p.z - snap.p.z) > 0.5) { snap.p = { ...p }; this.cp = { p: { ...p }, yaw: this.player.yaw }; }
+    const p = this.player.p; if (Math.hypot(p.x - snap.p.x, p.y - snap.p.y, p.z - snap.p.z) > 0.5) { snap.p = { ...p }; snap.raised = false; this.cp = { p: { ...p }, yaw: this.player.yaw }; }
     const under = this.world.ground(p.x, p.z, p.y + 0.5); return !!under && under.y > p.y - 3 && !this.world.blocked(p.x, p.y + T.step + 0.1, p.z, 0.2, 1);
   }
   /** What goes with him out of here. */

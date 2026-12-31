@@ -67,6 +67,10 @@ Prefix every scene id with its level (`lust-francesca`): two scenes with one id 
 
 No bot can say it is fun. Do not claim it.
 
+## A full playthrough with friends
+
+Use [the friends build](FRIENDS-PLAYTEST.md) for a public link with normal progression and portable saves. `npm run build:friends` makes a self-contained `dist`. The studio preview below has separate asset storage and a different chapter menu.
+
 ## The preview
 One version of the preview page may hold 256 MiB and 512 files. Beside it the page has a store of its own for uploaded pictures and films (WebP, JPEG, PNG, MP4, WebM): 1 GiB, 5,000 files, 32 MiB a file. So **pictures need not be shrunk to make room**; models (without their pictures), sound and code are what counts. To build:
 1. Take the list of what the store holds. It is kept in the project's files, `graphics-cards/store/held.json`; add the answer of each upload to it (any text with their `opaque_id` and `sha256` does, one after the other). `list_assets` of the preview gives the same, but is long. Never put in what another page's store answered: the ids are that page's own.

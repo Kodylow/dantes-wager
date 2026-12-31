@@ -25,6 +25,9 @@ export class CheckpointWriter {
   private delay = 1000;
   private invalid = false;
   get pending() { return this.invalid || this.text !== null; }
+  /** A file export can still use this checkpoint when local storage is full.
+   * Reading it must leave retries and the last successful save alone. */
+  get queued() { return this.text; }
   submit(save: Save, now = performance.now()) {
     try { this.text = JSON.stringify(save); }
     catch { this.text = null; this.invalid = true; return; }

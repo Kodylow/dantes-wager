@@ -10,10 +10,17 @@ const start = (x: number, y: number, z: number, on: string[] = []) => { const s 
 const run = (s: Sim, seconds: number, f: (t: number) => Partial<Input>) => { for (let t = 0; t < seconds; t += DT) s.step({ ...NO_INPUT, ...f(t) }); return s; };
 
 describe('violence', () => {
-  it.each([1, 5, 9, 13, 17])('is finished by the bot on 20 of 20 seeds, four from %i', a => { for (let i = a; i < a + 4; i++) { const r = play(new Sim(level, i), EXPERT, i); expect(r.ok, JSON.stringify(r)).toBe(true); } }, 120_000);
+  it.each(Array.from({ length: 20 }, (_, i) => i + 1))('is finished by the expert on seed %i', i => {
+    const r = play(new Sim(level, i), EXPERT, i);
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+  }, 120_000);
   // Six days of play told more of luck than of the level: over forty, a weak player falls 1.8 to 1.9 times, and one day in forty is a very bad one. So: every day ends, and the bar is set on twenty-four.
   const falls: number[] = [];
-  it.each([1, 7, 13, 19])('does not trap a novice, six days from %i', a => { for (let i = a; i < a + 6; i++) { const r = play(new Sim(level, i), NOVICE, i); expect(r.ok, JSON.stringify(r)).toBe(true); falls.push(r.deaths); } }, 120_000);
+  it.each(Array.from({ length: 24 }, (_, i) => i + 1))('does not trap a novice on seed %i', i => {
+    const r = play(new Sim(level, i), NOVICE, i);
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    falls.push(r.deaths);
+  }, 120_000);
   it('fells the novice less than 2.5 times on average, and six times or more on two days of twenty-four at most', () => { expect(falls.length).toBe(24); expect(falls.reduce((a, d) => a + d, 0) / 24, falls.join()).toBeLessThan(2.5); expect(falls.filter(d => d >= 6).length, falls.join()).toBeLessThanOrEqual(2); });
   it('has Nessus wait to be called, wait again behind the quay, and then carry you over (12.93-99)', () => {
     const at = (x: number, y: number, z: number, fired: string[] = []) => { const s = new Sim({ ...level, spawn: { x, y, z }, enemies: [], strikes: [] }); fired.forEach(f => s.fired.add(f)); return s; }, wait = (s: Sim, secs: number) => { for (let t = 0; t < secs; t += DT) { while (s.cutscene) s.endCutscene(); s.step(NO_INPUT); } return s; };
