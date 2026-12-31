@@ -34,3 +34,109 @@ describe('journeys', () => {
   it('takes no rubbish', () => { const b = new Box(), j = new Journeys(b); for (const s of ['', '{', 'null', '7', '{"format":"dantes-wager-journey"}', '{"format":"dantes-wager-journey","keys":{},"card":{"id":"<b>"}}']) expect(j.unpack(s)).toBeNull(); b.setItem('inferno.journeys', '{"now":"x","cards":[7,{"id":"a b"},{"id":"j1","pic":"javascript:1","at":"soon"}]}'); const k = new Journeys(b); expect(k.list.find(c => c.id === 'j1')).toMatchObject({ pic: '', at: 0 }); });
   it('takes only the keys of a journey out of a file', () => { const j = new Journeys(new Box()), f = JSON.parse(j.pack('j1', FRESH)!); f.keys['inferno.notes'] = 'x'; const b = new Box(), k = new Journeys(b); k.go(k.unpack(JSON.stringify(f))!.id, FRESH); expect(b.getItem('inferno.notes')).toBeNull(); });
 });
+
+describe('managing journeys', () => {
+  it('carries names and protection through new cards, switches, reopening and backups', () => {
+    const b = played(), j = new Journeys(b);
+    expect(j.rename('j1', '  All\n  the   stars  ')).toBe(true);
+    expect(j.protect('j1')).toBe(true);
+    j.tell({ level: 'limbo', at: 44, lines: 120 });
+    j.fresh(reach);
+    const seen = new Journeys(b);
+    expect(seen.list[1]).toMatchObject({ name: 'All the stars', protected: true, lines: 120 });
+    expect(seen.erase('j1')).toBe(false);
+    const other = new Journeys(new Box());
+    expect(other.unpack(seen.pack('j1', FRESH)!)).toMatchObject({ name: 'All the stars', protected: true });
+    expect(seen.go('j1', FRESH)).toEqual(reach);
+    expect(seen.now.name).toBe('All the stars');
+    expect(seen.rename('j1', '  ')).toBe(true);
+    expect(seen.now.name).toBeUndefined();
+    expect(seen.protect('j1')).toBe(true);
+    seen.go('j2', reach);
+    expect(seen.erase('j1')).toBe(true);
+  });
+
+  it('reads a guardian checkpoint and its unlocks even when the card is older', () => {
+    const b = played(), j = new Journeys(b);
+    j.tell({ level: 'limbo', place: 'Go to the castle' });
+    b.setItem('inferno.save', JSON.stringify({ level: 'arena-worm', kept: { objective: 'Climb the chain' } }));
+    const expected = { level: 'arena-worm', objective: 'Climb the chain', unlocked: 5, finished: false };
+    expect(j.progress('j1', reach)).toEqual(expected);
+    j.fresh(reach);
+    expect(j.progress('j1', { ...reach, finished: true })).toEqual(expected);
+    expect(j.progress('j2', { ...reach, finished: true })).toMatchObject({ unlocked: 12, finished: true });
+    expect(j.progress('missing', FRESH)).toBeNull();
+  });
+
+  it('branches a checkpoint, Book and rivals without writing to live keys', () => {
+    const b = played(), was = live(b), j = new Journeys(b);
+    j.rename('j1', 'Poet'); j.protect('j1');
+    expect(j.duplicate('j1', reach)).toMatchObject({ id: 'j2', name: 'Copy of Poet' });
+    expect(j.now.id).toBe('j1');
+    expect(live(b)).toEqual(was);
+    b.setItem('inferno.save', '{"level":"dis","kept":null}');
+    b.setItem('inferno.book', 'more');
+    const branch = j.duplicate('j2', FRESH)!;
+    expect(branch.protected).toBeUndefined();
+    expect(j.go(branch.id, FRESH)).toEqual(reach);
+    expect(live(b)).toEqual(was);
+    expect(j.go('j1', reach)).toEqual(FRESH);
+    expect(b.getItem('inferno.book')).toBe('more');
+  });
+
+  it('restores multiple erasures in reverse order even when a new journey reused the ID', () => {
+    const b = played(), was = live(b), j = new Journeys(b);
+    j.rename('j1', 'First');
+    j.fresh(reach);
+    j.rename('j2', 'Second');
+    j.fresh(FRESH);
+    expect(j.erase('j1')).toBe(true);
+    expect(j.erase('j2')).toBe(true);
+    expect(j.erased?.name).toBe('Second');
+    j.fresh(FRESH);
+    expect(j.now.id).toBe('j1');
+    expect(j.undo()?.name).toBe('Second');
+    const first = j.undo()!;
+    expect(first.name).toBe('First');
+    expect(first.id).not.toBe('j1');
+    expect(j.erased).toBeNull();
+    expect(j.undo()).toBeNull();
+    expect(new Journeys(b).go(first.id, FRESH)).toEqual(reach);
+    expect(live(b)).toEqual(was);
+  });
+
+  it('keeps cards, checkpoints and undo data when storage fails', () => {
+    const b = played(), j = new Journeys(b);
+    j.rename('j1', 'Saved');
+    j.fresh(reach);
+    const before = [...b.m];
+    b.room = 0;
+    expect(j.rename('j1', 'Lost')).toBe(false);
+    expect(j.protect('j1')).toBe(false);
+    expect(j.duplicate('j1', reach)).toBeNull();
+    expect(j.erase('j1')).toBe(false);
+    expect(j.erased).toBeNull();
+    expect(j.list[1]!.name).toBe('Saved');
+    expect(j.list[1]!.protected).toBeUndefined();
+    expect([...b.m]).toEqual(before);
+    b.room = 1e6;
+    expect(j.erase('j1')).toBe(true);
+    b.room = 0;
+    expect(j.undo()).toBeNull();
+    expect(j.erased?.name).toBe('Saved');
+    b.room = 1e6;
+    expect(j.undo()?.name).toBe('Saved');
+  });
+
+  it('never overwrites a ninth slot when copying or undoing', () => {
+    const b = played(), j = new Journeys(b);
+    j.fresh(reach);
+    j.erase('j1');
+    while (!j.full) expect(j.fresh(FRESH)).toEqual(FRESH);
+    const before = [...b.m];
+    expect(j.duplicate(j.now.id, FRESH)).toBeNull();
+    expect(j.undo()).toBeNull();
+    expect([...b.m]).toEqual(before);
+    expect(j.erased).not.toBeNull();
+  });
+});

@@ -30,9 +30,9 @@ export const RIDES: Record<RideId, Beat[]> = {
   // "He rends the spirits, flays, and quarters them" (6.18). The ground under him opens, and has teeth.
   gulp: [{ dur: 1.5, cue: 'open' }, { dur: 1.1, cue: 'shut' }, { dur: 1.9, cue: 'down' }],
   // Out by the hole his own brothers bit; and the field goes up with him.
-  burst: [{ dur: 1, ask: 'attack', n: 5, cue: 'slit', hint: '{attack} {attack} {attack} Out through the side of him' }, { dur: 1.5, cue: 'out' }, { dur: 5.4, cue: 'stands' }],
+  burst: [{ dur: 1, ask: 'attack', n: 5, cue: 'slit', hint: '{attack} × 5   Cut through his side' }, { dur: 1.5, cue: 'out' }, { dur: 5.4, cue: 'stands' }],
   // "Took of the earth, and with his fists well filled, / He threw it into those rapacious gullets" (6.26-27). Virgil the first, Dante the last.
-  earth: [{ dur: 1.3, ask: 'interact', cue: 'scoop', hint: '{interact} Take the earth he wore' }, { dur: 2.4, cue: 'first' }, { dur: 1.1, ask: 'jump', cue: 'leap', hint: '{jump} Into the storm' }, { dur: 2.8, cue: 'whirl' }, { dur: 0.9, ask: 'dodge', fuse: 1.15, cue: 'miss', hint: '{dodge} Its jaws' }, { dur: 0.8, ask: 'attack', cue: 'dive', hint: '{attack} Down on it' }, { dur: 1.2, ask: 'attack', n: 5, cue: 'ram', hint: '{attack} {attack} {attack} Earth, down its throat' }, { dur: 4.6, cue: 'sinks' }, { dur: 3.8, cue: 'quiet' }],
+  earth: [{ dur: 1.3, ask: 'interact', cue: 'scoop', hint: '{interact} Take the earth he wore' }, { dur: 2.4, cue: 'first' }, { dur: 1.1, ask: 'jump', cue: 'leap', hint: '{jump} Into the storm' }, { dur: 2.8, cue: 'whirl' }, { dur: 0.9, ask: 'dodge', fuse: 1.15, cue: 'miss', hint: '{dodge} Its jaws' }, { dur: 0.8, ask: 'attack', cue: 'dive', hint: '{attack} Down on it' }, { dur: 1.2, ask: 'attack', n: 5, cue: 'ram', hint: '{attack} × 5   Force the earth down its throat' }, { dur: 4.6, cue: 'sinks' }, { dur: 3.8, cue: 'quiet' }],
 };
 const FIELD = ['bite', 'bite', 'sweep', 'bite', 'dive', 'bite'] as const, BACK = ['bite', 'shake', 'bite', 'sweep'] as const;
 const mixV = (a: V3, b: V3, k: number) => v(lerp(a.x, b.x, k), lerp(a.y, b.y, k), lerp(a.z, b.z, k)), smooth = (u: number) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, unit = (a: V3) => { const l = Math.hypot(a.x, a.y, a.z) || 1; return v(a.x / l, a.y / l, a.z / l); }, to = (a: V3, b: V3) => unit(v(b.x - a.x, b.y - a.y, b.z - a.z));
@@ -208,7 +208,9 @@ export class Worm extends Being<WormSpec> {
 
   // --- on him, and in him ----
   /** Where he stood when it began. */ seat0 = v(0, 0, 26); private lay0 = v(0, 0, 26); /** Where he wakes when it is over. */ get bed() { return this.lay0; } private leapFrom = v(); /** The head that swallows Virgil's handful. */ fed = -1;
-  private begins(h: Host, id: RideId, at: V3) { this.ride = { id, step: 0, t: 0, go: true, wait: 0, n: 0, from: { ...at }, answered: false }; this.say = -1; this.acts = []; this.quarrel = null; this.seat0 = { ...at }; if (id === 'gulp') { this.seat0 = inField(at, 5); h.say('objective', 'The ground has teeth'); } if (id === 'earth') { this.fed = this.live().at(-1) ?? 2; h.say('objective', 'Do as Virgil does. Fill his throats with earth'); } h.flag(`${this.spec.id}.${id}`); }
+  private begins(h: Host, id: RideId, at: V3) {
+    h.say('objective', id === 'burst' ? 'Cut your way out' : id === 'earth' ? 'Silence the heads with earth' : 'Survive the fall');
+    this.ride = { id, step: 0, t: 0, go: true, wait: 0, n: 0, from: { ...at }, answered: false }; this.say = -1; this.acts = []; this.quarrel = null; this.seat0 = { ...at }; if (id === 'gulp') { this.seat0 = inField(at, 5); h.say('objective', 'The ground has teeth'); } if (id === 'earth') { this.fed = this.live().at(-1) ?? 2; h.say('objective', 'Do as Virgil does. Fill his throats with earth'); } h.flag(`${this.spec.id}.${id}`); }
   /** Where Dante is held in a ride, and which way he looks. */
   saddle(): { p: V3; yaw: number } {
     const R = this.ride!, B = RIDES[R.id][R.step], c = B.cue, u = R.go ? clamp(R.t / B.dur, 0, 1) : 0, S = this.seat0, hop = (a: V3, b: V3, up: number) => { const m = mixV(a, b, smooth(u)); m.y += Math.sin(u * Math.PI) * up; return m; };
@@ -228,14 +230,14 @@ export class Worm extends Being<WormSpec> {
       R.wait += DT;
       if (B.fuse) { if (h.pressed(B.ask!) && R.wait > B.fuse - 0.6) R.answered = true; if (R.wait >= B.fuse) { if (!R.answered) { h.cue('caught', h.player.p); h.hurt(K.slip + 8, null); if (h.player.hp <= 0 || h.player.state === 'dead') return; } else h.addIre(6); R.go = true; this.strikeBeat(h, B); } }
       else if (h.pressed(B.ask!)) { R.n++; R.wait = Math.min(R.wait, 0.4); if (R.n >= (B.n ?? 1)) { R.go = true; this.leapFrom = this.mine(h.player.p); this.strikeBeat(h, B); } else h.cue(`${R.id}-heave`, h.player.p, R.n / B.n!); }
-      else if (R.wait > K.answer) { h.cue('shaken', h.player.p); R.wait = 0; R.n = Math.max(0, R.n - 2); h.hurt(K.slip, null); if (h.player.hp <= 0 || h.player.state === 'dead') return; }
+      else if (R.wait > K.answer) { h.cue('shaken', h.player.p); if (B.hint) h.say('hint', B.hint); R.wait = 0; R.n = Math.max(0, R.n - 2); h.hurt(K.slip, null); if (h.player.hp <= 0 || h.player.state === 'dead') return; }
     } else R.t += DT;
     const c = B.cue, u = R.go ? clamp(R.t / B.dur, 0, 1) : 0; if (c === 'open') this.buck = Math.max(this.buck, 0.5); if (c === 'down' && this.phase === 'field') { this.phase = 'throat'; this.to('throat'); this.pt = 0; this.bile = -M.throat.l; this.stood = M.throat.from; this.swallowed = 0; this.renew(h); }
     if (c === 'out' && this.phase === 'throat') { this.phase = 'stand'; this.to('stand'); this.pt = 0; this.renew(h); } if (c === 'stands') { this.pt = 0.6 + 4.6 * u; this.buck = 1 - 0.6 * u; const g = this.ground; this.ground = 1 - smooth((R.t - 0.4) / 2.6); if (g > 0.5 && this.ground <= 0.5) { h.cue('field-goes', this.world(v(0, 0, 20))); this.renew(h); } } else if (this.phase === 'stand') this.pt = Math.min(this.pt, 0.6);
     if (c === 'sinks') { this.ground = smooth(u * 1.3 - 0.3); this.buck = 0.6 * (1 - u); } if (c === 'quiet') this.ground = 1;
     const s = this.saddle(); h.seat(this.world(s.p), s.yaw + this.spec.yaw); if (R.t < B.dur) return; if (++R.step < L.length) return; const id = R.id; this.ride = null; h.release();
     if (id === 'gulp') { h.place(this.world(v(0, M.throat.y + 0.05, M.throat.from)), Math.PI + this.spec.yaw); this.go(h, 'throat'); h.say('objective', directions.throat); }
-    else if (id === 'burst') { this.ground = 0; this.gone = 0; this.best = 2; this.next = 1.4; this.go(h, 'chain'); this.onLink(h, 2); }
+    else if (id === 'burst') { this.ground = 0; this.gone = 0; this.best = 2; this.next = 1.4; this.go(h, 'chain'); this.onLink(h, 2); h.say('objective', directions.chain); }
     else { this.ground = 1; this.go(h, 'won'); this.win(); this.phase = 'won'; h.say('objective', 'Such as that dog is, who by barking craves, / And quiet grows soon as his food he gnaws'); }
   }
   private strikeBeat(h: Host, B: Beat) { const R = this.ride!; h.cue(`${R.id}-${B.cue}`, h.player.p, R.step); if (B.ask === 'attack') h.addIre(10); if (R.id === 'earth') h.flag(`${this.spec.id}.${B.cue}`); }

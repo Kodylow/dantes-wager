@@ -33,6 +33,8 @@ Other static hosts can serve the same directory. Keep `index.html` at the root a
 | Advance dialogue or skip a scene | Tap or hold Enter |
 | Pause, make a note | P or Escape, B |
 
+* **[Replay a canto](SECOND-DESCENT.md)** to practice without replacing your checkpoint. To make a chapter your new starting point, choose **Move my Journey here** and confirm.
+* **[Guardian trials](GUARDIAN-TRIALS.md)** open under **Choose a canto** when you reach Limbo. Try the no-wound wager or replay Charon. Cerberus and the four-part series unlock at Avarice. See [the full unlock list](SECOND-DESCENT.md#unlocks).
 * **The training yard** lets you practice. **Settings** has control bindings, subtitles, reduced motion, graphics quality and easier combat options.
 * Progress resumes from checkpoints in the same browser profile at the same address. Private browsing can discard saves. Under **Journeys**, choose **Save to a file** to keep a backup. This also works while a checkpoint is waiting for room in the browser. If you see an unsaved-progress warning, keep the tab open until you have the file or the warning clears. Use **Bring one in from a file** to add a backup alongside the other journeys.
 * **Your place is kept** confirms a save. **Retry point · this visit only** means you can retry after a fall, but leaving now takes you back to the previous save. During the Malebranche chase, finish the slide before you quit.
@@ -48,19 +50,27 @@ npm ci --include=dev
 npm run package:friends
 ```
 
-This creates `dist/` and `shots/dantes-wager-playtest.zip`. Each build has a fresh ID in the page metadata and in reports. To launch an already built copy locally, run `npx vite preview --host 127.0.0.1 --port 4173 --strictPort` and open [the local game](http://127.0.0.1:4173/). Replit’s Run command rebuilds and serves port 5000. The studio command `npm run play` is for development.
+This creates `dist/` and `shots/dantes-wager-playtest.zip`. Each build has a fresh ID in the page metadata and in reports. On a Mac with this checkout and dependencies installed, double-click **Play Dante.command** in Finder to open the local playtest. Keep its Terminal window open. To launch an already built copy from the command line, run `npx vite preview --host 127.0.0.1 --port 4173 --strictPort` and open [the local game](http://127.0.0.1:4173/). Replit’s Run command rebuilds and serves port 5000. The studio command `npm run play` is for development.
 
-For release checks, install Playwright or playwright-core for the two browser scripts. With local Chrome, run the following against the build or substitute the path to the extracted ZIP.
+For release checks, install Playwright or playwright-core for the browser scripts. With local Chrome, run the following against the build or substitute the path to the extracted ZIP.
 
 ```sh
 npm run check
 node tools/friends.mjs --verify dist
 node tools/resume.ts all
 INFERNO_BROWSER=chrome node tools/check-friends.mjs dist
+INFERNO_BROWSER=chrome node tools/check-wager.mjs dist
+INFERNO_BROWSER=chrome node tools/check-idle.mjs dist
+INFERNO_BROWSER=chrome node tools/check-replay.mjs dist
+INFERNO_BROWSER=chrome node tools/check-yard.mjs dist
+INFERNO_BROWSER=chrome node tools/check-book.mjs dist
+INFERNO_BROWSER=chrome node tools/check-journeys.mjs dist
 INFERNO_BROWSER=chrome node tools/journey.mjs dist wood
 CONTINUOUS=1 INFERNO_BROWSER=chrome node tools/journey.mjs dist wood shots/continuous
 ```
 
-The first browser check uses keyboard input and fresh profiles. Set `INFERNO_SLOW=1` on that command to simulate a 20 Mbps first visit with 70 ms of latency and check that an early key press opens the menu once the game is ready. It tests ordinary play, a Journey transfer, notes, a broken download and a full browser store. The second accelerates play with the game’s bot, closes and reopens each chapter, checks both guardian detours, verifies completion on a new visit and starts a second descent. The last command repeats that journey in one tab through the ending. A human playthrough still matters for difficulty, legibility and enjoyment.
+The first browser check uses keyboard input and fresh profiles. Set `INFERNO_SLOW=1` on that command to simulate a 20 Mbps first visit with 70 ms of latency and check that an early key press opens the menu once the game is ready. It tests ordinary play, a Journey transfer, notes, a broken download and a full browser store. The wager check covers the four trials and eight rematches. The idle check measures menu rendering. The replay check covers both guardian detours. The journey script accelerates play with the game’s bot, closes and reopens each chapter, checks both guardian detours, verifies completion on a new visit and starts a second descent. The last command repeats that journey in one tab through the ending. A human playthrough still matters for difficulty, legibility and enjoyment.
 
 **Before sending the link**, start with no data, enter the Wood, move, pause, reload, choose Continue and export a note. Check the browser console for missing files. If an update breaks the game, restore the previous complete upload to the same address. Avoid mixing assets from different builds. Ask testers to back up their Journeys before switching versions.
+
+For the latest practice options, Journey management, reading tools and sound settings, see [The third descent](THIRD-DESCENT.md).

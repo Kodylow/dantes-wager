@@ -21,6 +21,7 @@ import { Music } from './music.ts';
 import { scoreOf } from './score/scores.ts';
 import { Bank } from './sfx/bank.ts';
 import { bedNames, Beds } from './sfx/beds.ts';
+import type { Listening } from './listening.ts';
 import { Mixer, type PlayOpt } from './sfx/mixer.ts';
 import { surfaceOf } from './sfx/surface.ts';
 import { Verdicts } from './sfx/verdicts.ts';
@@ -50,7 +51,7 @@ export class Audio {
   /** Safe to call again: resumes after the browser has suspended us. A context can be passed in for offline rendering. */
   start(ctx?: AudioContext) {
     if (this.k) { if (this.k.ctx.state === 'suspended') void this.k.ctx.resume(); return; }
-    const own = !ctx; ctx ??= new AudioContext({ latencyHint: 'interactive' }); const bank = this.bank = own ? this.bank ?? new Bank() : new Bank(false), mix = new Mixer(ctx, bank), beds = new Beds(mix), voices = new Voices(mix), dante = new Verdicts(mix), speech = new Speech(mix), music = new Music(ctx, mix.bus.music); this.k = { ctx, mix, fight: new Fight(mix), beds, voices, dante, speech, music }; mix.volume(this.vol); void bank.record(ctx); void dante.fetch(); this.enter();
+    const own = !ctx; ctx ??= new AudioContext({ latencyHint: 'interactive' }); const bank = this.bank = own ? this.bank ?? new Bank() : new Bank(false), mix = new Mixer(ctx, bank), beds = new Beds(mix), voices = new Voices(mix), dante = new Verdicts(mix), speech = new Speech(mix), music = new Music(ctx, mix.bus.music); this.k = { ctx, mix, fight: new Fight(mix), beds, voices, dante, speech, music }; mix.balance(this.settings); mix.volume(this.vol); void bank.record(ctx); void dante.fetch(); this.enter();
     if (!own) return; const live = ctx; if (live.state === 'suspended') void live.resume(); document.addEventListener('visibilitychange', () => void (document.hidden ? live.suspend() : live.resume()));
   }
   level(id: string) { this.id = id; this.key = tune(id); this.queue = []; this.foes.clear(); this.rolling.clear(); this.state = ''; this.streak = 0; this.tick = -1; this.beasts = []; this.film = null; this.fought = 0; this.lastDanger = -99; this.warmed = ''; this.cued = false; this.stalker.reset(); this.bank ??= new Bank(); this.enter(); }
@@ -61,6 +62,11 @@ export class Audio {
   guardian(e: GuardianEvent) { this.told = true; if (this.k && this.beasts.length < 64) this.beasts.push(e); }
   /** Where the camera looks (Rail.yaw), and optionally where the ear is. Without it, left and right follow the hero's heading. */
   listen(yaw: number, p?: V3) { this.look = { yaw, p }; }
+  private settings: Listening = {};
+  balance(settings: Listening) {
+    this.settings = settings;
+    this.k?.mix.balance(settings);
+  }
   setVolume(v: number) { this.vol = v; this.k?.mix.volume(v); }
   /** A line of dialogue: breath and tone in the speaker's colour, and everything else steps back while it is read. */
   line(who: string, text: string) {

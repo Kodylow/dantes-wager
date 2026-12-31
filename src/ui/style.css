@@ -350,3 +350,14 @@ html, body { margin: 0; height: 100%; background: var(--night); color: var(--ink
     max-width: min(40vw, 420px);
   }
 }
+
+.guide-range, .air-options {
+  position: absolute; white-space: nowrap; color: #ffedc7; font-size: clamp(16px, 1.7vw, 21px);
+  background: #140e0be0; padding: .18em .6em; pointer-events: none; border-bottom: 1px solid #af8758;
+}
+.guide-range { top: 26px; left: 0; transform-origin: top center }
+.guide-range:empty, .air-options:empty, .covered .air-options, .scene .air-options { display: none }
+.air-options { left: 50%; top: 65%; transform: translateX(-50%); white-space: pre }
+.guide-arrow { position: absolute; left: -8px; top: -12px; width: 16px; height: 24px; font-size: 19px; line-height: 24px; color: #ffe2a0; text-shadow: var(--dark) }
+/* Active threats explicitly set visibility on their children. Hide the whole layer in menus. */
+#ui.covered > .cues { display: none }

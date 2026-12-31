@@ -134,6 +134,10 @@ try {
   await press('m');
   await page.waitForSelector('.menu.map');
   await shot('map');
+  await item('Higher').click();
+  assert.match(await page.locator('.menu.map .where').innerText(), /6 metres above/i);
+  await item('My floor').click();
+  assert.match(await page.locator('.menu.map .where').innerText(), /floor you stand on/i);
   await page.waitForTimeout(400);
   await press('m');
   await page.waitForSelector('.menu', { state: 'detached' });
@@ -141,6 +145,18 @@ try {
   await page.waitForSelector('.menu.pause');
   await page.waitForTimeout(420);
   await shot('paused');
+  await item('Field notes').click();
+  await page.waitForSelector('.menu.field');
+  await page.waitForTimeout(420);
+  await shot('field-notes');
+  assert.equal(await page.locator('.field-counts dd').count(), 6);
+  await item('Show the way').click();
+  // The guide itself is a zero-size positioning anchor. Its SVG is the visible star.
+  await page.waitForSelector('.guide.on svg');
+  await page.waitForFunction(() => Number(document.querySelector('.guide').style.opacity) > 0.5);
+  await press('p');
+  await page.waitForSelector('.menu.pause');
+  await page.waitForTimeout(420);
   assert(await page.evaluate(() => {
     const note = document.querySelector('.noted.on');
     return !note || note.getBoundingClientRect().top >= document.querySelector('.tabs').getBoundingClientRect().bottom;

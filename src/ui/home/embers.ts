@@ -15,7 +15,13 @@ export class Embers {
   stop() { this.size.disconnect(); }
   private rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
   private born(first: boolean): Spark { const near = this.rnd() ** 3; return { x: this.rnd(), y: first ? this.rnd() : 1.04, vy: 0.035 + 0.1 * this.rnd() + near * 0.12, s: 0.3 + this.rnd(), p: this.rnd() * 6.28, r: 0.7 + near * 2.6, life: 5 + this.rnd() * 7, age: first ? this.rnd() * 5 : 0 }; }
+  private elapsed = 0;
   update(dt: number) {
+    // Keep the lightweight overlay at film cadence even on 120 Hz displays.
+    this.elapsed += dt;
+    if (this.elapsed < 1 / 30 - 0.001) return;
+    dt = this.elapsed;
+    this.elapsed = 0;
     const w = this.w, H = this.hgt; if (!w || !H) return; this.t += dt; while (this.l.length < this.n) this.l.push(this.born(this.t < 0.2));
     const g = this.g; g.clearRect(0, 0, w, H); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
     this.l.forEach((q, i) => {

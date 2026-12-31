@@ -1,0 +1,106 @@
+/* An index in the left column and two facing pages. Keep the controls in reach
+   while the verse, notes and index scroll independently. */
+.menu.book .open.reader {
+  grid-template-columns: minmax(260px, 28%) minmax(0, 1fr);
+  gap: 0 clamp(20px, 3vw, 42px);
+}
+.reader > div, .reader-panel {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.reader-panel, .reader .reader-rows, .reader .list {
+  flex: 1;
+  min-height: 0;
+}
+.reader .reader-rows, .reader .list {
+  overflow: auto;
+  pointer-events: auto;
+  scrollbar-width: thin;
+  padding: 3px 7px 3px 4px;
+}
+.reader .list .item { font-size: clamp(17px, 2.6vh, 21px) !important }
+.reader .list .aside { white-space: nowrap }
+.menu.book .reader .reader-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 clamp(12px, 1.4vw, 24px);
+  border-bottom: 1px solid #deb07144;
+  margin-bottom: 10px;
+}
+#ui .reader-bar button {
+  min-height: 35px;
+  color: var(--dim);
+  font-size: clamp(16px, 1.26vw, 19px);
+  border-bottom: 2px solid transparent;
+}
+#ui .reader-bar button[aria-pressed=true] { border-color: var(--ember); color: var(--gold) }
+#ui .reader-bar button:is(:focus, :hover):enabled, #ui .reader-link:is(:focus, :hover) { color: #fff3da; background: #ff9a4d1e }
+#ui .reader-bar button:disabled { opacity: .48; cursor: default }
+.reader-count { margin-right: auto; color: var(--gold); font-style: italic }
+.reader-note, .reader-goal { margin: .3em 0 .6em !important; font-style: italic; color: var(--dim) }
+.reader textarea {
+  display: block;
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 8px;
+  resize: none;
+  font: 17px var(--serif);
+  color: var(--ink);
+  border: 1px solid #c9ae8055;
+  background: #0005;
+  pointer-events: auto;
+}
+.reader textarea:focus { outline: 1px solid var(--ember) }
+.reader textarea::placeholder { color: var(--dim) }
+#ui .reader-link {
+  display: block;
+  width: 100%;
+  padding: 8px 4px;
+  border-bottom: 1px solid #c9ae8033;
+  font-size: 17px;
+  line-height: 1.25;
+  color: var(--ink);
+}
+.reader-link small { display: block; color: var(--gold); margin-bottom: 3px }
+.menu.book .reader :is(.leaf, .margin) { min-height: 0; height: auto; padding-right: 8px; scrollbar-width: thin }
+.reader .leaf mark { color: #ffe1a0; background: #d7752840; box-shadow: 0 0 0 2px #d7752840 }
+.menu.book .reader .hands { display: grid; grid-template-columns: 1fr; gap: 16px; margin-top: 0 }
+.reader .hands h2 { font-size: 19px }
+.reader .hands .says { min-height: 0; font-size: 16px }
+.menu.book .reader nav.turn { display: flex; gap: 0 18px; margin-top: 8px; align-items: baseline }
+.menu.book .reader nav.turn .item { font-size: 19px !important; min-height: 34px }
+.menu.book .reader .turn .ref { min-width: 135px }
+.menu.book .reader nav.foot { margin-top: 4px !important }
+
+@media (max-width: 910px), (max-height: 480px) {
+  .menu.book .sheet { overflow: auto; pointer-events: auto }
+  .menu.book .open.reader { grid-template-columns: minmax(0, 1fr); gap: 16px; flex: none }
+  .menu.book .reader-panel { flex: none; height: clamp(150px, 26vh, 240px) }
+  .menu.book .reader .spreadleaf { grid-template-columns: minmax(0, 1fr); gap: 14px; flex: none }
+  .menu.book .reader .margin { border-left: 0; border-top: 1px solid #c9ae8033; padding: 12px 0 0; max-height: 46vh }
+  .menu.book .reader .leaf { font-size: 17px; max-height: 54vh }
+}
+
+.reader-column { display: flex; flex-direction: column; min-height: 0; min-width: 0 }
+.reader-column > :is(.leaf, .margin) { flex: 1; min-width: 0 }
+#ui .reader-column .reader-more {
+  flex: none;
+  width: 100%;
+  min-height: 26px;
+  border-top: 1px solid #deb07144;
+  color: var(--gold);
+  font-size: 15px;
+  font-style: italic;
+}
+#ui .reader-column .reader-more:is(:focus, :hover) { color: #fff6e4; background: #ff9a4d1e }
+@media (max-width: 910px), (max-height: 480px) {
+  .reader-column > :is(.leaf, .margin) { flex: 0 1 auto }
+  .reader-column { max-height: 54vh }
+  .reader-column:has(.margin) { max-height: 46vh }
+}
+/* The older Book used a multi-column flow. A constrained height caused the
+   last tercet to move horizontally, beyond the vertical scroll controls. */
+.menu.book .reader .leaf { columns: auto; overflow-wrap: anywhere }

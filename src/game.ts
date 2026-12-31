@@ -1,3 +1,4 @@
+import { trainingYard } from './levels/yard.ts';
 import { Beat, Pace } from './render/pace.ts';
 import { readQuality } from './render/post/quality.ts';
 import { Vector3, WebGPURenderer, type InstancedBufferGeometry, type InstancedMesh, type Light, type LOD, type Mesh, type Object3D, type PointLight, type Texture } from 'three/webgpu';
@@ -90,6 +91,8 @@ const SLOWS: Record<DoomKind, Partial<Record<DoomPhase, [number, number]>>> = { 
 const BOOK = 'inferno.book', shelved = (): string | null => { try { return localStorage.getItem(BOOK); } catch { return null; } };
 /** Owns the loop and joins the systems. Systems never import each other. */
 export class Game {
+  yardDrill = "";
+  onStep?: (sim: Sim) => void;
   onIntent?: (input: import('./sim/types.ts').Input, tick: number) => void;
   readonly checkpoints = new CheckpointWriter();
   r: WebGPURenderer; sim!: Sim; stage!: Stage; rail = new Rail(); fx!: Fx; post!: Post; audio = new Audio(); private judge = new Judge(); private saying: string | null = null; hud: Hud; ctl: Controls; bot: Bot | null = null; paused = true; id = '';
@@ -109,17 +112,18 @@ export class Game {
   }
   /** Lines have been written: say so, at the edge of the picture. */ private wrote(l: Won[]) { for (const w of l) this.hud.ink.won(this.book, w); }
   /** Keeps the book. In a slaughter it changes many times a second, so it is not written down oftener than once in one. */
-  shelve(dt = 9) { if (!this.saves) return; this.dried += dt; if (!this.blot || this.dried < 1) return; this.blot = false; this.dried = 0; try { localStorage.setItem(BOOK, this.book.text()); } catch { /* private mode */ } }
+  shelve(dt = 9) { if (!this.saves) return; this.dried += dt; if (!this.blot || this.dried < 1) return; this.dried = 0; try { localStorage.setItem(BOOK, this.book.text()); this.blot = false; } catch { /* retry after the next second of play */ } }
   /** Another journey now lies under the browser keys: its book, and whom it has met. The rest is read when a canto is loaded. */ turn() { this.checkpoints.clear(); this.book.take(shelved()); this.blot = false; this.known = rememberMet(); }
   /** How many pixels are drawn, so that the game keeps up. The page's own loop tells it how long frames take; tools that call `frame` themselves do not. */ readonly pace = new Pace(); /** How long each picture stands. */ readonly beat = new Beat(); /** What the last finished picture took, from the start of our work to the end of the card's, in ms. 0: not known. */ busy = 0; private began = 0; private asked = false;
   /** Asks the card to say when the picture just handed over is done. */
   clock() { const q = (this.r.backend as unknown as { device?: GPUDevice }).device?.queue; if (!q) { this.busy = performance.now() - this.began; return; } if (this.asked) return; const t = this.began; this.asked = true; void q.onSubmittedWorkDone().then(() => { this.asked = false; this.busy = performance.now() - t; }, () => { this.asked = false; }); }
-  async init() { void loadPoem(); await this.r.init(); mail(this.r); press(this.r); this.resize(); addEventListener('resize', () => this.resize()); addEventListener('pagehide', () => this.shelve()); }
+  async init() { void loadPoem(); await this.r.init(); mail(this.r); press(this.r); this.resize(); addEventListener('resize', () => this.resize()); }
   resize() { const q = this.post?.quality ?? readQuality(), drawn = this.pace.ratio(innerWidth, innerHeight, devicePixelRatio, q), shown = Post.steady ? this.pace.screen(innerWidth, innerHeight, devicePixelRatio, q) : drawn; this.r.setPixelRatio(shown); if (this.post) this.post.share = drawn / shown; this.r.setSize(innerWidth, innerHeight, false); this.rail.cam.aspect = innerWidth / innerHeight; this.rail.cam.updateProjectionMatrix(); }
   private wanted = 0;
   /** Fetch what the level needs, then build it. The last one asked for wins. Nothing moves meanwhile. */
   async load(id: string, seed = 1, kept: unknown = null, way: Way | null = null) {
-    const l = LEVELS[id] ?? LEVELS.gym, me = ++this.wanted; this.opening = true;
+    this.hud.transcript.recent.length = 0;
+    const l = id === 'yard' ? trainingYard(this.yardDrill) : LEVELS[id] ?? LEVELS.gym, me = ++this.wanted; this.opening = true;
     if (!DRESSED && this.book.dress !== wearing()) await wear(this.book.dress);
     try { await prepare(l, k => this.hud.progress(k)); } catch (e) { console.error('some of the picture could not be fetched', e); }
     if (me === this.wanted) { await this.build(l, seed, kept, way, me); if (me === this.wanted && this.warms) try { await this.warm(); } catch (e) { console.error('the picture could not be readied ahead', e); } if (me === this.wanted) this.opening = false; }
@@ -278,7 +282,7 @@ export class Game {
     else if (e.t === 'rival') this.man(e.phase, e.p);
     else if (e.t === 'respawn') { this.slow.stop(); this.rail.snap(s.player.p, s.player.yaw); this.mark(); }
     else if (e.t === 'checkpoint') { this.owed = true; if (s.time > 1) this.me.pray?.(); } else if (e.t === 'kill') this.me.slew?.(); else if (e.t === 'set') this.book.win(e.id); else if (e.t === 'won') this.book.hold([e.weapon]);
-    else if (e.t === 'next') { const n = e.level, way = leave(s, this.way), here = this.circle; this.goes = !!way; this.owed = false; if (this.saves && told(n)) this.checkpoints.submit({ level: n, kept: null, ...way ? { way } : {} }); this.shelve(); queueMicrotask(() => { if (!this.saves && this.onTrialEnd) this.onTrialEnd(); else if (n === 'end') this.onEnd(); else if (!way && this.onWritten && here in CANTOS) this.onWritten(here, this.stood, n); else { this.hud.cover(true, n in PART ? LEVELS[n]!.title : 'Descending'); void this.load(n, 1, null, way).then(() => this.hud.cover(false), this.onLoadError); } }); }
+    else if (e.t === 'next') { const n = e.level, way = leave(s, this.way), here = this.circle; this.goes = !!way; this.owed = false; if (this.saves && told(n)) this.checkpoints.submit({ level: n, kept: null, ...way ? { way } : {} }); this.shelve(); queueMicrotask(() => { if (!this.saves && this.onTrialEnd && !(this.replay === here && way)) this.onTrialEnd(); else if (n === 'end') this.onEnd(); else if (!way && this.onWritten && here in CANTOS) this.onWritten(here, this.stood, n); else { this.hud.cover(true, n in PART ? LEVELS[n]!.title : 'Descending'); void this.load(n, 1, null, way).then(() => this.hud.cover(false), this.onLoadError); } }); }
   }
   /** One of the men who come back has done something. */
   private man(what: RivalPhase, p: V3) {
@@ -300,9 +304,10 @@ export class Game {
         const inp = this.bot ? null : { ...this.ctl.read(this.rail.squared(s.player), run, dt, s.inCombat && !s.player.lock ? this.rail.turned : null), look: this.rail.yaw };
         if (inp) this.hud.lessons.press(inp);
         while (this.acc >= DT && !s.cutscene) { if (this.hurry && !this.killing(s)) { this.acc = 0; this.hurry = false; break; } this.acc -= DT; this.mark(); const free = s.hitstop <= 0, long = SHOW.rows(s); if (inp) this.onIntent?.(inp, s.tick + 1); for (const e of s.step(inp ?? this.bot!.think())) this.tell(e);
+          this.onStep?.(s);
           if (long && !s.player.fin) this.mark(); // he stands where it took him, all at once
           if (inp && free) inp.swap = this.ctl.swap = 0; // one flick, one tick; the sim is deaf while the world holds still
-          for (const e of s.guardians.events) { this.guardians.event(e); this.audio.guardian(e); const k = HELD[e.what]; if (k && !SHOW.on) this.slow.begin(...k); } }
+          if (free) for (const e of s.guardians.events) { this.guardians.event(e); this.audio.guardian(e); const k = HELD[e.what]; if (k && !SHOW.on) this.slow.begin(...k); } }
       }
     }
     if (!s.cutscene && !this.bot && !this.paused) { const m = this.meets.look(); if (m) s.cutscene = m.id; }
@@ -351,6 +356,8 @@ export class Game {
   /** Dante's words over the foe he is ending, heard and read. */
   private speak(dt: number) { const id = this.judge.update(this.sim, dt); if (id) this.audio.verdict(id); if (this.judge.now === this.saying) return; this.saying = this.judge.now; if (this.saying) this.hud.verdict(VERDICTS[this.saying]); else { this.audio.verdict(null); if (!this.sim.cutscene) this.hud.verdict(null); } }
   onLoadError?: (error: unknown) => void;
+  /** A replay can cross a guardian detour, but cannot cross into the next canto. */
+  replay: string | null = null;
   onTrialEnd?: () => void;
   onEnd() { this.paused = true; }
   /** The world holds its breath while a peril of the flight waits for his answer, and lets it go when he has given it. */

@@ -9,6 +9,9 @@ import { poemLine } from '../story/verse.ts';
 import { art, h } from './dom.ts';
 import { LOZENGE, rule } from './ornament.ts';
 import { cite } from './verses.ts';
+import { LEAF, lastPage, Reading } from './book-reader.ts';
+import { bookIndex, readerButton, readerColumn } from './book-index.ts';
+import './book-reader.css';
 
 /** What the pages of the book may ask of the game. */
 export interface Shelf { book: Book; title(level: string): string; canto(level: string): string; open(level: string): boolean; /** Nobody is upon him, so what he wears may be changed. */ rest(): boolean; /** Cantos that have had their one try this visit. */ tried: Set<number>; /** He has put something on or taken it off. */ worn(): void; /** He has answered rightly what this canto asks. */ learned(canto: number): void }
@@ -86,27 +89,118 @@ export function setsPage(s: Shelf, foot: HTMLElement) {
   draw(); return [top, h('div', { class: 'dressing' }, list, told, figure), foot];
 }
 
-/** Lines on one opening of the book: five tercets. */
-const LEAF = 15;
-/** The book itself: every canto, as far as he has written it. `from`: the level it opens at. */
+/** The book itself. Return to the last page read in each chapter. */
 export function bookPage(s: Shelf, from: string, item: Item, ask: (level: string) => void, foot: HTMLElement) {
-  const b = s.book, levels = Object.keys(CANTOS).filter(l => s.open(l) || b.lines(l) > 0); let level = levels.includes(from) ? from : levels[0]!, leaf = 0;
+  const b = s.book, levels = Object.keys(CANTOS).filter(l => s.open(l) || b.lines(l) > 0);
+  const reading = new Reading();
+  let level = levels.includes(from) ? from : levels[0]!, leaf = reading.resume(level, b.lines(level));
+  let ledger = false, highlight = -1;
   const text = h('div', { class: 'leaf', role: 'status' }), margin = h('div', { class: 'margin' }), turn = h('nav', { class: 'turn' });
-  const draw = (focus = '') => {
-    const n = b.lines(level), all = pool(level), most = Math.max(0, Math.ceil(n / LEAF) - 1); leaf = Math.min(leaf, most); const out: HTMLElement[] = []; let verse: string[] = [];
-    const close = () => { if (verse.length) out.push(h('p', {}, verse.join('\n'))); verse = []; };
-    for (let k = leaf * LEAF; k < Math.min(n, (leaf + 1) * LEAF); k++) { const at = lineAt(level, k)!; if (at.line === 1 || k === leaf * LEAF) { close(); out.push(h('h2', {}, `${over(at.canto)}${canto(at.canto) ? `. ${canto(at.canto)!.title}` : ''}`, h('small', {}, `line ${at.line}`))); } verse.push(poemLine(at.canto, at.line) ?? ''); if (at.line % 3 === 0 && at.line < LINES[at.canto - 1]! - 1) close(); } close();
-    if (!n) out.push(h('p', { class: 'none' }, 'Nothing is written here yet. What you do in this canto writes it, from its first line.')); else if (leaf === most && n < all) out.push(h('p', { class: 'none' }, `${lines(all - n)} still to be written.`));
-    // Beside the lines, what was said of them: ours, or owed to the podcast and signed with its episode.
-    const from = n ? lineAt(level, leaf * LEAF) : null, to = n ? lineAt(level, Math.min(n, (leaf + 1) * LEAF) - 1) : null, by = from && to ? Object.keys(CANTOS).includes(level) ? CANTOS[level]!.filter(c => c >= from.canto && c <= to.canto) : [] : [];
-    margin.replaceChildren(...by.flatMap(c => { const C = canto(c), top = from!.canto < c || from!.line === 1; return [...top && C ? [h('p', { class: 'argument' }, C.argument)] : [], ...(NOTES[c] ?? []).filter(x => (!x.scene || b.met(x.scene)) && (c > from!.canto || x.ref[1] >= from!.line) && (c < to!.canto || x.ref[1] <= to!.line)).map(x => h('div', { class: x.source }, h('p', {}, x.note, x.quote ? ` “${x.quote}”` : ''), h('p', { class: 'ref' }, `${cite([x.ref[0], x.ref[1], x.ref[2]])}. `, x.source === 'ours' ? 'Ours' : x.url ? h('a', { href: x.url, target: '_blank', rel: 'noopener' }, x.credit ?? 'Ascend') : x.credit ?? 'Ascend')))]; }));
-    text.replaceChildren(...out); const next = b.next(level);
-    turn.replaceChildren(...[leaf > 0 ? item('Turn back', () => { leaf--; draw('Turn back'); }) : null, leaf < most ? item('Turn the page', () => { leaf++; draw('Turn the page'); }) : null, asked(s, level).length ? item('What it asks', () => ask(level)) : null].filter(x => !!x), h('p', { class: 'ref' }, next ? `Next: ${next.says}` : 'This canto is whole.'));
-    if (focus) (turn.querySelector<HTMLElement>(`[data-key="${focus}"]`) ?? turn.querySelector<HTMLElement>('button') ?? list.querySelector<HTMLElement>(`[data-key="${level}"]`))?.focus();
+  const poem = readerColumn(text, 'verse'), notes = readerColumn(margin, 'margin');
+  const page = h('span', { class: 'reader-count' });
+  const warning = h('span', { role: 'status' });
+  const first = readerButton('First', () => go(0));
+  const latest = readerButton('Latest', () => go(lastPage(b.lines(level))));
+  const mark = readerButton('Bookmark', () => {
+    if (!reading.toggle(level, leaf)) localOnly();
+    updateMark();
+    index.updateMarks();
+  });
+  const showDeeds = readerButton('Deeds', () => { ledger = !ledger; drawMargin(); });
+  const tools = h('nav', { class: 'reader-bar', 'aria-label': 'Reading controls' }, page, first, latest, mark, showDeeds);
+
+  function localOnly() { warning.textContent = ' · Reading changes last only while the Book is open.'; }
+  function updateMark() {
+    const marked = reading.marked(level, leaf) && b.lines(level) > 0;
+    mark.setAttribute('aria-pressed', String(marked));
+    mark.textContent = marked ? 'Bookmarked' : 'Bookmark';
+  }
+  function go(to: number, focus = '', offset = -1) {
+    leaf = to;
+    highlight = offset;
+    if (!reading.remember(level, leaf)) localOnly();
+    draw(focus);
+  }
+  function drawMargin() {
+    showDeeds.setAttribute('aria-pressed', String(ledger));
+    margin.scrollTop = 0;
+    notes.refresh();
+    if (ledger) {
+      margin.replaceChildren(h('p', { class: 'reader-goal' }, s.title(level) + ' · ' + b.lines(level) + ' of ' + pool(level)), deeds(b, level));
+      return;
+    }
+    // Beside the lines, what was said of them. Every podcast note carries its credit.
+    const n = b.lines(level);
+    const start = lineAt(level, leaf * LEAF), end = lineAt(level, Math.min(n, (leaf + 1) * LEAF) - 1);
+    margin.replaceChildren();
+    if (start && end) for (const c of CANTOS[level]!) {
+      if (c < start.canto || c > end.canto) continue;
+      const C = canto(c);
+      if (C && (c > start.canto || start.line === 1)) margin.append(h('p', { class: 'argument' }, C.argument));
+      for (const x of NOTES[c] ?? []) {
+        if (x.scene && !b.met(x.scene) || c === start.canto && x.ref[1] < start.line || c === end.canto && x.ref[1] > end.line) continue;
+        margin.append(h('div', { class: x.source }, h('p', {}, x.note, x.quote ? ' “' + x.quote + '”' : ''),
+          h('p', { class: 'ref' }, cite(x.ref) + '. ', x.source === 'ours' ? 'Ours' :
+            x.url ? h('a', { href: x.url, target: '_blank', rel: 'noopener' }, x.credit ?? 'Ascend') : x.credit ?? 'Ascend')));
+      }
+    }
+    if (!margin.childElementCount) margin.append(h('p', { class: 'argument' }, 'Choose Deeds to see how to write more of this chapter.'));
+  }
+  function draw(focus = '') {
+    const n = b.lines(level), all = pool(level), most = lastPage(n);
+    page.textContent = n ? 'Page ' + (leaf + 1) + ' of ' + (most + 1) : 'Unwritten';
+    first.disabled = mark.disabled = latest.disabled = !n;
+    updateMark();
+    const out: HTMLElement[] = [];
+    let verse: HTMLElement | undefined;
+    for (let k = leaf * LEAF; k < Math.min(n, (leaf + 1) * LEAF); k++) {
+      const at = lineAt(level, k)!;
+      if (at.line === 1 || k === leaf * LEAF) {
+        const C = canto(at.canto);
+        out.push(h('h2', {}, over(at.canto) + (C ? '. ' + C.title : ''), h('small', {}, 'line ' + at.line)));
+        verse = undefined;
+      }
+      if (!verse) { verse = h('p'); out.push(verse); }
+      else verse.append('\n');
+      const value = poemLine(at.canto, at.line) ?? '';
+      verse.append(k === highlight ? h('mark', {}, value) : value);
+      if (at.line % 3 === 0 && at.line < LINES[at.canto - 1]! - 1) verse = undefined;
+    }
+    if (!n) out.push(h('p', { class: 'none' }, 'Nothing is written here yet. What you do in this canto writes it, from its first line.'));
+    else if (leaf === most && n < all) out.push(h('p', { class: 'none' }, lines(all - n) + ' still to be written.'));
+    text.replaceChildren(...out);
+    text.scrollTop = 0;
+    poem.refresh();
+    drawMargin();
+    const next = b.next(level);
+    turn.replaceChildren(...[leaf > 0 ? item('Turn back', () => go(leaf - 1, 'Turn back')) : null,
+      leaf < most ? item('Turn the page', () => go(leaf + 1, 'Turn the page')) : null,
+      asked(s, level).length ? item('What it asks', () => ask(level)) : null].filter(x => !!x),
+      h('p', { class: 'ref' }, next ? 'Next: ' + next.says : 'This canto is whole.'));
+    if (focus) (turn.querySelector<HTMLElement>('[data-key="' + focus + '"]') ?? turn.querySelector<HTMLElement>('button') ?? mark).focus();
     for (const li of list.querySelectorAll('button')) li.classList.toggle('here', li.dataset.key === level);
-  };
-  const list = h('ol', { class: 'list' }, ...levels.map(l => { const n = b.lines(l), all = pool(l), show = () => { if (level === l) return; level = l; leaf = 0; draw(); }; return h('li', {}, h('button', { type: 'button', class: 'item', 'data-key': l, 'data-first': l === level, focus: show, click: show }, art('mark', LOZENGE), h('span', { class: 'word' }, s.title(l)), h('span', { class: 'aside' }, n >= all ? 'Whole' : `${n} of ${all}`))); }));
-  draw(); return [h('p', { class: 'where' }, `${b.written.toLocaleString('en')} of the ${lines(b.of)} of the Inferno`), h('div', { class: 'open' }, h('div', {}, list, foot), h('div', {}, h('div', { class: 'spreadleaf' }, text, margin), turn))];
+    text.querySelector('mark')?.scrollIntoView({ block: 'nearest' });
+  }
+  const list = h('ol', { class: 'list' }, ...levels.map(l => {
+    const n = b.lines(l), all = pool(l);
+    const show = () => {
+      if (level === l) return;
+      level = l;
+      leaf = reading.resume(l, n);
+      highlight = -1;
+      draw();
+    };
+    return h('li', {}, h('button', { type: 'button', class: 'item', 'data-key': l, 'data-first': l === level, focus: show, click: show },
+      art('mark', LOZENGE), h('span', { class: 'word' }, s.title(l)), h('span', { class: 'aside' }, n >= all ? 'Whole' : n + ' of ' + all)));
+  }));
+  const index = bookIndex(list, levels, l => b.lines(l), reading, p => {
+    level = p.level;
+    go(Math.floor(p.offset / LEAF), '', p.offset);
+  });
+  draw();
+  return [h('p', { class: 'where' }, b.written.toLocaleString('en') + ' of the ' + lines(b.of) + ' of the Inferno', warning),
+    h('div', { class: 'open reader' }, h('div', {}, index.tabs, index.panel, foot),
+      h('div', {}, tools, h('div', { class: 'spreadleaf' }, poem.column, notes.column), turn))];
 }
 
 /** Seconds that lines go on gathering before they are said, that they stay, and that a deed stays. */

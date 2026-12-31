@@ -1,6 +1,7 @@
 import type { V3 } from '../../sim/types.ts';
 import type { Bank, Space } from './bank.ts';
 import type { Layer } from './blows.ts';
+import { trimDb, type Listening } from '../listening.ts';
 import { db } from './dsp.ts';
 
 export type Bus = 'foley' | 'sfx' | 'blow' | 'amb' | 'music' | 'voice';
@@ -32,15 +33,30 @@ export class Mixer {
   ctx: BaseAudioContext; bank: Bank; bus = {} as Record<Bus, GainNode>; /** The same buses on their way into the room, so ducking and pausing take the echo down too. */ wetBus = {} as Record<Bus, GainNode>; send: GainNode; ear: V3 = { x: 0, y: 0, z: 0 }; yaw = 0; talk: false | 'scene' | 'speech' | 'hush' | 'verdict' | 'prayer' = false; paused = false; sense = false; /** 0..1, how much of the place itself is heard. The story hushes it. */ air = 1; /** dB the music steps back while something is listened for. */ quiet = 0;
   /** Set by the owner to ask whether stone stands between the ear and a point. */
   blocked: ((p: V3) => boolean) | null = null;
+  private settings: Listening = {};
+  private limiter: DynamicsCompressorNode;
+  private trim: GainNode;
   private sum: GainNode; private vol: GainNode; private rooms: { c: ConvolverNode; g: GainNode }[] = []; private stunT = 0; private live = 0; private wet = 0.2; private cur: Partial<Record<Bus, number>> = {};
   constructor(ctx: BaseAudioContext, bank: Bank) {
     this.ctx = ctx; this.bank = bank; this.sum = ctx.createGain(); this.send = ctx.createGain(); this.vol = ctx.createGain();
     // Chrome adds makeup gain of (1/reduction at 0 dBFS)^0.6; `trim` takes it back out so quiet sounds pass at unity.
-    const lim = ctx.createDynamicsCompressor(), th = -9, ratio = 12; lim.threshold.value = th; lim.ratio.value = ratio; lim.knee.value = 4; lim.attack.value = 0.002; lim.release.value = 0.16;
-    const trim = ctx.createGain(); trim.gain.value = db(0.6 * th * (1 - 1 / ratio));
+    const lim = this.limiter = ctx.createDynamicsCompressor(), th = -9, ratio = 12; lim.threshold.value = th; lim.ratio.value = ratio; lim.knee.value = 4; lim.attack.value = 0.002; lim.release.value = 0.16;
+    const trim = this.trim = ctx.createGain(); trim.gain.value = db(0.6 * th * (1 - 1 / ratio));
     const clip = ctx.createWaveShaper(), curve = new Float32Array(4097); for (let i = 0; i < 4097; i++) { const x = i / 2048 - 1, a = Math.abs(x); curve[i] = a < 0.7 ? x : Math.sign(x) * (0.7 + 0.27 * Math.tanh((a - 0.7) / 0.27)); } clip.curve = curve;
     this.sum.connect(lim).connect(trim).connect(clip).connect(this.vol).connect(ctx.destination);
     for (const b of Object.keys(BASE) as Bus[]) { const g = this.bus[b] = ctx.createGain(); g.gain.value = db(BASE[b]); g.connect(this.sum); const w = this.wetBus[b] = ctx.createGain(); w.gain.value = db(BASE[b]); w.connect(this.send); }
+  }
+  balance(settings: Listening) {
+    const changed = !!settings.night !== !!this.settings.night;
+    this.settings = settings;
+    if (changed) {
+      // Lower the peak ceiling. Compensate for the browser's compressor makeup
+      // so quiet details stay at the authored level in either mode.
+      const threshold = settings.night ? -23 : -9, time = this.ctx.currentTime;
+      this.limiter.threshold.setTargetAtTime(threshold, time, 0.045);
+      this.trim.gain.setTargetAtTime(db(0.6 * threshold * (1 - 1 / 12)), time, 0.045);
+    }
+    this.update(0);
   }
   volume(v: number) { this.vol.gain.setTargetAtTime(Math.max(0, v) ** 1.6, this.ctx.currentTime, 0.03); }
   room(s: Space, seed: number) {
@@ -58,7 +74,7 @@ export class Mixer {
   update(dt: number) {
     this.stunT = Math.max(0, this.stunT - dt); const t = this.ctx.currentTime, alone = t < this.gap.until;
     for (const b of Object.keys(BASE) as Bus[]) {
-      const want = BASE[b] + (this.talk ? { scene: TALK, speech: SPEECH, hush: HUSH, verdict: VERDICT, prayer: PRAYER }[this.talk][b] : 0) + (this.stunT > 0 ? STUN[b] : 0) - (alone && b !== 'blow' && b !== 'voice' ? this.gap.db : 0) + (this.paused ? -16 : 0) + (this.sense && b !== 'sfx' && b !== 'blow' ? -6 : 0) - (b === 'music' ? this.quiet : 0) + (b === 'amb' ? 20 * Math.log10(Math.max(0.01, this.air)) : 0); if (this.cur[b] === want) continue;
+      const want = BASE[b] + trimDb(this.settings, b, !!this.talk) + (this.talk ? { scene: TALK, speech: SPEECH, hush: HUSH, verdict: VERDICT, prayer: PRAYER }[this.talk][b] : 0) + (this.stunT > 0 ? STUN[b] : 0) - (alone && b !== 'blow' && b !== 'voice' ? this.gap.db : 0) + (this.paused ? -16 : 0) + (this.sense && b !== 'sfx' && b !== 'blow' ? -6 : 0) - (b === 'music' ? this.quiet : 0) + (b === 'amb' ? 20 * Math.log10(Math.max(0.01, this.air)) : 0); if (this.cur[b] === want) continue;
       const down = want < (this.cur[b] ?? 0); this.cur[b] = want; const tau = down ? alone ? 0.004 : this.stunT > 0 ? 0.012 : this.talk === 'prayer' ? 0.16 : this.talk === 'hush' ? 0.3 : 0.09 : t - this.gap.until < 0.1 ? 0.09 : 0.35; for (const g of [this.bus[b], this.wetBus[b]]) g.gain.setTargetAtTime(db(want), t, tau);
     }
   }

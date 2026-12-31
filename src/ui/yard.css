@@ -1,0 +1,32 @@
+.drill-index {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(265px, 1fr);
+  gap: 4vw;
+  margin-block: auto;
+  padding-block: 20px;
+  max-width: 1320px;
+  align-items: center;
+}
+.drill-list { display: grid; grid-template-rows: repeat(8, auto); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); column-gap: 2vw }
+#ui .drill-list .item { font-size: clamp(18px, 1.8vw, 26px) !important; min-height: clamp(42px, 6.2vh, 62px); line-height: 1.15 }
+.drill-number { color: var(--dim); width: 1.4em; font-size: .72em; font-variant-numeric: lining-nums tabular-nums }
+.drill-list :focus .drill-number, .drill-list [data-first] .word { color: var(--ember) }
+.drill-preview { text-align: center; text-wrap: balance; line-height: 1.42 }
+.drill-kind { font-size: 16px; color: var(--ember); letter-spacing: .18em; text-transform: uppercase }
+#ui .drill-preview h2 { font-size: clamp(28px, 3vw, 42px); line-height: 1.1; margin: .35em auto; color: #fff3da }
+.drill-instruction { font-size: clamp(19px, 1.7vw, 24px) }
+.drill-preview .rule { margin-bottom: 1em }
+#ui .drill-quiet { color: var(--dim); margin-top: 1.6em; font-size: 17px; font-style: italic }
+@media (max-width: 820px) {
+  .drill-index { grid-template-columns: 1fr; padding-block: 10px; margin: 0; gap: 12px }
+  .drill-preview { grid-row: 1; position: sticky; top: 0; background: #0b0605fa; padding-block: 10px; z-index: 1; border-bottom: 1px solid #c9ae8055 }
+  .drill-preview .rule, .drill-quiet { display: none }
+  #ui .drill-preview h2 { font-size: 23px }
+  .drill-instruction { font-size: 17px }
+  .drill-list .item { scroll-margin-top: min(45vh, 260px) }
+}
+@media (max-width: 530px) {
+  .drill-list { grid-template-rows: none; grid-auto-flow: row }
+  #ui .drill-list .item { min-height: 46px }
+}
+@media (max-height: 460px) { .drill-preview { position: static } }

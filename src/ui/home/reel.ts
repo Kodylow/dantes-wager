@@ -31,10 +31,15 @@ export class Reel {
   readonly still: boolean;
   constructor(still = false) {
     this.still = still;
-    this.film = h('video', { muted: true, playsinline: true, preload: 'auto', poster: 'assets/home/reel.jpg', disablepictureinpicture: true, tabindex: '-1', src: still ? null : 'assets/home/reel.mp4', error: () => { this.broken = true; } }); this.film.muted = true; this.root.append(this.film);
+    this.film = h('video', { muted: true, playsinline: true, preload: 'auto', poster: 'assets/home/reel.jpg', disablepictureinpicture: true, tabindex: '-1', error: () => { this.broken = true; } }); this.film.muted = true; this.root.append(this.film);
   }
   get live() { return !!this.l[this.i]?.live; }
   /** The film is what is seen, so the game behind it need not be drawn. */ get hides() { return !this.live; }
+  private waiting = 0;
+  private connect() {
+    if (!this.still && !this.film.hasAttribute('src')) this.film.src = 'assets/home/reel.mp4';
+  }
+  suspend() { this.film.pause(); this.nextPlay = 0; }
   private nextPlay = 0;
   private play() {
     if (!this.film.paused || document.hidden || performance.now() < this.nextPlay) return;
@@ -43,6 +48,11 @@ export class Reel {
   }
   update(dt: number) {
     if (this.still) return;
+    // Reserve the first download for play. A quick Continue never needs the movie.
+    if (!this.film.hasAttribute('src')) {
+      if (!this.ready || (this.waiting += dt) < 2) return;
+      this.connect();
+    }
     if (this.broken) { if (this.ready) this.go(this.l.findIndex(p => p.live)); return; }
     const p = this.l[this.i]; if (!p) { this.go(0); return; }
     if (p.live) { this.t += dt; if (this.t >= p.secs) this.next(); return; }
@@ -56,6 +66,8 @@ export class Reel {
   }
   /** For tools that take one picture at a time: shows second `t`, and waits until it is there. Gives how far into a live piece it is, or -1. */
   async show(t: number): Promise<number> {
+    if (this.still) return -1;
+    this.connect();
     const { i, u } = place(this.l, t, this.ready), p = this.l[i]!; if (i !== this.i) { this.i = i; this.root.classList.toggle('live', p.live); this.onCut(p); } if (p.live) return u;
     const at = p.at + u + 0.005; if (Math.abs(this.film.currentTime - at) > 0.004) await new Promise<void>(r => { this.film.addEventListener('seeked', () => r(), { once: true }); this.film.currentTime = at; }); return -1;
   }

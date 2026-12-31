@@ -1,5 +1,10 @@
+import { readField } from './ui/field.ts';
 import './ui/style.css';
 import './ui/pages.css';
+import { attemptFor, startPoint } from './sim/trials.ts';
+import { Worm } from './sim/guardians/worm.ts';
+import { advice, available, instruction, Records, rematches, seconds, titles, TrialRun, type Contest } from './ui/trials.ts';
+import { Charon } from './sim/guardians/charon.ts';
 import { Game } from './game.ts';
 import { Gauge, type Place, type Verdict, WAYS, written } from './gauge.ts';
 import { LEVELS, ORDER } from './levels/index.ts';
@@ -16,6 +21,7 @@ import { codeName } from './ui/input.ts';
 import { circle } from './levels/order.ts';
 import { parseSave, readKnown, readSave, writeKnown, type Save } from './save.ts';
 import { Journeys, type Reach, type Shelf as Drawer } from './journeys/journeys.ts';
+import type { Listening, Channel } from './audio/listening.ts';
 import { loadPrefs, savePrefs, type Prefs } from './ui/prefs.ts';
 
 const friends = import.meta.env.MODE === 'friends';
@@ -28,11 +34,12 @@ const test = q.has('test'), ui = document.getElementById('ui')!, view = document
 const preview = !friends && !!import.meta.env.VITE_PREVIEW;
 const prefs = loadPrefs(), set = (p: Partial<Prefs>) => { Object.assign(prefs, p); savePrefs(prefs); show(); };
 const g = new Game(view, ui, q.has('gl')), hud = g.hud; hud.cover(true); hud.eye = g.rail.cam; hud.label = a => g.ctl.label(a); hud.cards = !test;
+let yardSlots: Prefs['slots'] | undefined;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, still = () => g.rail.opts?.reducedMotion ?? calm;
 
 /** Put the saved choices into effect. Safe at any time, and needed again after a level loads, because the image is rebuilt with it. */
 function show() {
-  ui.dataset.text = prefs.text; ui.classList.toggle('plate', prefs.plate); hud.always = prefs.hud === 'always'; hud.chart.mode = prefs.map; hud.chart.turns = prefs.turns; hud.coach.on = prefs.hints; hud.lessons.on = prefs.hints || g.id === 'yard'; if (g.sim) g.sim.calling.wear(prefs.slots); hud.guide.on = prefs.glosses; hud.still = still(); g.audio.setVolume?.(prefs.volume); g.help = { hurt: prefs.hurt, aim: prefs.aim, pace: prefs.pace };
+  ui.dataset.text = prefs.text; ui.classList.toggle('plate', prefs.plate); hud.airKeys = !!prefs.airKeys; hud.cues.warnings = prefs.warnings; hud.always = prefs.hud === 'always'; hud.chart.mode = prefs.map; hud.chart.turns = prefs.turns; hud.coach.on = prefs.hints; hud.lessons.on = prefs.hints || g.id === 'yard'; if (g.sim) g.sim.calling.wear(g.id === 'yard' ? yardSlots ?? prefs.slots : prefs.slots); hud.guide.on = prefs.glosses; hud.still = still(); g.audio.setVolume?.(prefs.volume); g.audio.balance(prefs.mix ?? {}); g.help = { hurt: prefs.hurt, aim: prefs.aim, pace: prefs.pace };
   // The image keeps its heartbeat still when the system asks for it; carry the in-game switch across too.
   const feel = g.post?.feel as unknown as { still?: boolean } | undefined; if (feel && 'still' in feel) feel.still = still(); if (g.post) g.post.sweep = !still();
 }
@@ -78,22 +85,36 @@ function saveJourney(id: string): boolean {
   return true;
 }
 function fromFile(done: (words: string) => void) {
-  document.querySelector('input.from')?.remove(); const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.className = 'from'; i.hidden = true; document.body.append(i); /* on the page, or the browser may forget it while the player is choosing */ i.addEventListener('change', async () => { i.remove(); const f = i.files?.[0]; if (!f) return; const c = f.size < 8e6 ? J.unpack(await f.text()) : null; done(c ? `${LEVELS[c.level]?.title ?? 'The journey'} is here, beside the others.` : J.full ? 'There is only room for nine. Erase one first.' : 'That file is not a journey of this game.'); }); i.click();
+  document.querySelector('input.from')?.remove(); const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.className = 'from'; i.hidden = true; document.body.append(i); /* on the page, or the browser may forget it while the player is choosing */ i.addEventListener('change', async () => { i.remove(); const f = i.files?.[0]; if (!f) return;
+    if (f.size >= 8e6) { done('That file is too large. Choose a Journey backup under 8 MB.'); return; }
+    let words: string;
+    try { words = await f.text(); }
+    catch { done('The browser could not read that file. Choose the backup again.'); return; }
+    const c = J.unpack(words);
+    done(c ? `${LEVELS[c.level]?.title ?? 'The journey'} is here, beside the others.` : J.full ? 'There is only room for nine. Erase one first.' : 'That file is not a journey of this game.'); }); i.click();
 }
 
 const percent = (v: number) => `${Math.round(v * 100)}%`, times = (v: number) => `${v.toFixed(1)}×`;
 /** Only systems that offer a setting get a line for it. */
 function settings(): Group[] {
   const o = g.ctl.options, c = g.ctl.setOptions?.bind(g.ctl), rail = g.rail.opts, cam = g.rail.setOptions?.bind(g.rail), post = g.post, on = (...r: (Row | false | undefined)[]) => r.filter(x => !!x) as Row[];
+  const mix = (patch: Listening) => set({ mix: { ...prefs.mix, ...patch } });
+  const channel = (label: string, key: Channel): Row => ({ kind: 'range', label, min: 0, max: 1, step: 0.05,
+    get: () => prefs.mix?.[key] ?? 1, set: v => mix({ [key]: v }), show: percent });
   const speed = (label: string, k: 'mouseSensitivity' | 'padSensitivity' | 'touchSensitivity'): Row => ({ kind: 'range', label, min: OPTION_RANGE[k][0], max: 3, step: 0.1, get: () => o[k], set: v => c({ [k]: v }), show: times });
   return [
-    { name: 'Sound', rows: on(typeof g.audio.setVolume === 'function' && { kind: 'range', label: 'Volume', min: 0, max: 1, step: 0.05, get: () => prefs.volume, set: v => set({ volume: v }), show: percent }) },
+    { name: 'Sound', rows: on(typeof g.audio.setVolume === 'function' && { kind: 'range', label: 'Volume', min: 0, max: 1, step: 0.05, get: () => prefs.volume, set: v => set({ volume: v }), show: percent },
+      channel('Voices', 'voice'), channel('Music', 'music'), channel('Effects', 'effects'), channel('Ambience', 'amb'),
+      { kind: 'toggle', label: 'Dialogue focus', note: 'Lower the world and score further while someone speaks.', get: () => !!prefs.mix?.focus, set: v => mix({ focus: v }) },
+      { kind: 'toggle', label: 'Night listening', note: 'Soften sudden loud sounds while keeping quiet details audible.', get: () => !!prefs.mix?.night, set: v => mix({ night: v }) }) },
     { name: 'Looking', rows: on(...(c ? [speed('Mouse speed', 'mouseSensitivity'), speed('Stick speed', 'padSensitivity'), g.ctl.device === 'touch' && speed('Touch speed', 'touchSensitivity'),
       { kind: 'toggle', label: 'Invert up and down', get: () => o.invertY, set: v => c({ invertY: v }) } as Row, { kind: 'toggle', label: 'Invert left and right', get: () => o.invertX, set: v => c({ invertX: v }) } as Row,
       { kind: 'toggle', label: 'Tap to sprint', note: 'Tap once and keep running until you stop.', get: () => o.toggleSprint, set: v => c({ toggleSprint: v }) } as Row] : [])) },
     { name: 'Help', rows: on(
       { kind: 'pick', label: 'Small map', options: [['way', 'With the way'], ['map', 'Without it'], ['off', 'Off']], get: () => prefs.map, set: v => set({ map: v as Prefs['map'] }) },
       { kind: 'toggle', label: 'Small map turns with you', get: () => prefs.turns, set: v => set({ turns: v }) },
+      { kind: 'pick', label: 'Incoming blows', note: 'Show the timing ring and the key for the nearest threat.', options: [['auto', 'Learn'], ['always', 'Always'], ['quiet', 'Symbols only']], get: () => prefs.warnings ?? 'auto', set: v => set({ warnings: v === 'always' || v === 'quiet' ? v : undefined }) },
+      { kind: 'toggle', label: 'Air controls', note: 'Show the keys for a second leap or dash while you can still use them.', get: () => !!prefs.airKeys, set: v => set({ airKeys: v }) },
       { kind: 'toggle', label: 'Hints', note: 'How to do a thing, at the moment it can be done, and how to get on when you are held up.', get: () => prefs.hints, set: v => set({ hints: v }) },
       { kind: 'pick', label: 'How hard blows land', options: [['0.5', 'Gently'], ['1', 'As made'], ['1.4', 'Harder']], get: () => String(prefs.hurt), set: v => set({ hurt: +v }) },
       { kind: 'pick', label: 'Speed of a fight', options: [['0.7', 'Slow'], ['0.85', 'A little slower'], ['1', 'Full']], get: () => String(prefs.pace), set: v => set({ pace: +v }) },
@@ -115,19 +136,96 @@ function settings(): Group[] {
 const noting = !test || q.has('notes'), taker = noting ? new Moment(g) : null;
 /** B, or the next one along if the player has given B a use of its own. */
 const noteKey = () => ['KeyB', 'KeyN', 'KeyH', 'KeyY'].find(c => !Object.values(g.ctl.bindings).some(l => l.includes(c))) ?? '';
+const records = new Records();
+const seal = document.createElement('div');
+seal.className = 'keel-seal';
+seal.setAttribute('role', 'status');
+seal.hidden = true;
+ui.append(seal);
+let wager: TrialRun | null = null;
+function startWager(contest: Contest) {
+  if (g.saves && !putAway()) return;
+  reaching = g.saves = false;
+  g.audio.start();
+  wager = new TrialRun(contest);
+  playLeg(wager);
+  grab();
+}
+function playLeg(run: TrialRun) {
+  const id = run.id, point = startPoint(id);
+  g.paused = true;
+  behind(run.prefix + titles[id], async () => {
+    await g.load(point.level, 1, point);
+    const boss = g.sim.guardians.all[0];
+    if (!(boss instanceof Charon || boss instanceof Worm) || !g.resumed) throw new Error('Trial unavailable');
+    if (boss instanceof Charon) boss.shortEnding = true;
+    const attempt = attemptFor(id);
+    const key = (a: Parameters<typeof g.ctl.label>[0]) => g.ctl.label(a);
+    const draw = () => {
+      const text = run.prefix + attempt.marks + '   ' + instruction(boss, id, key);
+      if (seal.textContent !== text) seal.textContent = text;
+    };
+    draw(); seal.hidden = false;
+    g.onStep = s => {
+      attempt.observe(s);
+      if (!attempt.result) { draw(); return; }
+      g.onStep = undefined;
+      seal.hidden = true;
+      let outcome: string;
+      if (attempt.result === 'won') {
+        const prior = records.get(run.contest);
+        records.bank(id, attempt.ticks);
+        const total = run.complete(attempt.ticks);
+        if (total === null) { queueMicrotask(() => playLeg(run)); return; }
+        if (run.contest === 'crossing') records.bank(run.contest, total);
+        const diff = prior ? total - prior : 0;
+        outcome = 'Wager won · ' + seconds(total) + (diff < 0 ? ' · Faster by ' + seconds(-diff)
+          : diff > 0 ? ' · ' + seconds(diff) + ' behind your best' : '');
+      } else outcome = attempt.result === 'short' ? 'Turn both fists before sheathing your sword.'
+        : run.prefix + 'Wounded. ' + advice(id, 'turns' in attempt ? attempt.turns : 0);
+      queueMicrotask(() => {
+        if (document.pointerLockElement) document.exitPointerLock();
+        menus.verdict(outcome);
+      });
+    };
+    play(false);
+  });
+}
+function leaveWager() {
+  wager = null;
+  g.onStep = undefined;
+  seal.hidden = true;
+  g.onTrialEnd?.();
+}
+function replay(id: string) {
+  if (!ORDER.includes(id) || (g.saves && !putAway())) return;
+  g.replay = id;
+  descend(id, null, false);
+}
 const host: Host = {
+  replay: !preview && !test ? replay : undefined,
+  dialogue: () => hud.transcript.recent,
+  field: () => readField(g.sim, hud.way, hud.notes, hud.label, prefs.map === 'way'),
+  guide: () => { play(); hud.chart.show(12); },
+  practice: { active: () => !test && !g.saves && !!g.sim && (!!g.replay || rematches.some(([id]) => id === g.id)),
+    restart: () => g.replay ? replay(g.replay) : begin(g.id), leave: () => g.onTrialEnd?.(), list: () => available(preview ? ORDER.length : prefs.reached, preview || prefs.finished) },
+  wager: { unlocked: () => !test && (preview || prefs.reached >= ORDER.indexOf('limbo')), active: () => !!wager,
+    current: () => wager?.contest ?? 'keel', leg: () => wager?.id ?? 'keel',
+    best: (id = 'keel') => records.get(id) ? '◆ ◆   Best · ' + seconds(records.get(id)) : '', start: startWager, leave: leaveWager },
   cantos: () => [...ORDER, ...(preview ? ['slaughter', 'lake', 'arena-nimrod', 'arena-asterion', 'arena-minos', 'arena-charon', 'arena-worm', 'arena-cacus', 'yard', 'arena', 'proving', 'elements', 'gym'] : [])].map(id => ({ id, tier: ORDER.indexOf(id), title: id === 'gym' ? 'Training ground' : LEVELS[id].title, canto: LEVELS[id].canto, open: preview || ORDER.indexOf(id) <= Math.max(0, prefs.reached) })), here: () => g.circle, objective: () => g.sim.objective, started: () => !g.sim.done && (g.sim.tick > 0 || g.resumed || prefs.reached > 0 && (!prefs.finished || g.id !== ORDER[0])), finished: () => prefs.finished, still, settings, rivals: () => g.sim?.rivals.list.length ? roll(g.sim.rivals.list, id => LEVELS[id]?.title ?? id) : null,
   binder: typeof g.ctl.listen === 'function' ? { codes: a => g.ctl.bindings[a], listen: () => g.ctl.listen(), bind: (a, c, r) => g.ctl.bind(a, c, r), unbind: (a, c) => g.ctl.unbind(a, c), reset: () => g.ctl.reset() } : null,
   shelf: { book: g.book, title: id => LEVELS[id]?.title ?? id, canto: id => LEVELS[id]?.canto ?? '', open: id => preview || ORDER.indexOf(id) <= Math.max(0, prefs.reached), rest: () => !g.sim.inCombat || g.sim.done, worn: () => { g.dress(); g.shelve(); }, tried: g.tried, learned: c => { g.book.learn(c); g.shelve(); } },
   note: !noting ? null : { get key() { return codeName(noteKey()); }, open: () => { pad?.open(); }, get waiting() { return post?.waiting.length ?? 0; }, get unfiled() { return post?.unfiled ?? 0; }, save: () => { void saveNotes(); }, watch: f => { if (post) post.onChange = f; } },
   retryOnly: () => g.retryOnly,
-  journeys: { list: () => J.list, now: () => J.now.id, full: () => J.full, go: id => { return putAway() && taken(J.go(id, reach())); }, fresh: () => { return putAway() && taken(J.fresh(reach())); }, erase: id => { J.erase(id); }, save: saveJourney, open: fromFile, told: l => ({ title: LEVELS[l]?.title ?? l, canto: LEVELS[l]?.canto ?? '' }) },
+  journeys: { list: () => J.list, now: () => J.now.id, full: () => J.full, go: id => { return putAway() && taken(J.go(id, reach())); }, fresh: () => { return putAway() && taken(J.fresh(reach())); }, rename: (id, name) => J.rename(id, name), protect: id => J.protect(id),
+    duplicate: id => id === J.now.id && !putAway() ? null : J.duplicate(id, reach()),
+    undo: () => J.undo(), erased: () => J.erased, progress: id => J.progress(id, reach()), erase: id => J.erase(id), save: saveJourney, open: fromFile, told: l => ({ title: LEVELS[l]?.title ?? l, canto: LEVELS[l]?.canto ?? '' }) },
   resume: () => play(), giveUp: () => { g.sim.giveUp(); play(); }, gauge: () => measure(), home: () => behind('Returning', async () => { g.saves = beforeGauge; if (beforeGauge) g.turn(); await upon(whence); menus.title(); }),
   map: (lift, w, h) => { hud.coach.mapped(); return hud.way && !g.sim.done ? hud.chart.great(g.sim, hud.way, lift, w, h) : null; }, mapKey: () => { const c = g.ctl.bindings.map.find(c => !c.startsWith('Pad')); return c ? codeName(c) : ''; },
   story: () => { const s = readSave(); return s && s.level !== g.id ? circle(s.level) : null; }, follow: () => { const s = readSave(); if (s) begin(s.level, s); },
-  begin: id => begin(id), yard: () => begin('yard'),
+  begin: id => begin(id), yard: (drill = '') => { g.yardDrill = drill; begin('yard'); },
   front: { live: on => { g.viewed = on; }, woke: () => g.audio.start(), hush: on => { hushed = on; } },
-  quiver: { slots: () => g.sim.calling.slots, has: id => g.sim.calling.has(id), put: (i, id) => { g.sim.calling.put(i, id); set({ slots: [...g.sim.calling.slots] }); }, title: id => LEVELS[id]?.title ?? id, label: a => g.ctl.label(a) },
+  quiver: { slots: () => g.sim.calling.slots, has: id => g.sim.calling.has(id), put: (i, id) => { g.sim.calling.put(i, id); if (g.id === 'yard') yardSlots = [...g.sim.calling.slots]; else set({ slots: [...g.sim.calling.slots] }); }, title: id => LEVELS[id]?.title ?? id, label: a => g.ctl.label(a) },
 };
 /** The page is painted black before the work of building a level holds up the browser. */
 function begin(id: string, from: Save | null = null) {
@@ -136,9 +234,10 @@ function begin(id: string, from: Save | null = null) {
   // launched directly is practice, even if the story visits it later.
   const story = !test && (!!from || ORDER.includes(id));
   if (g.saves && !story && !putAway()) return;
+  if (id === 'yard' && g.id !== 'yard') yardSlots = undefined;
   if (!g.saves && story) g.turn();
   reaching = g.saves = story; const anew = g.saves && id === ORDER[0] && !kept, met = anew && readKnown().met.length > 0; if (anew) writeKnown(null); // a new story: nobody has been met
-  if (!kept && !met && g.id === id && g.sim?.tick === 0 && !g.resumed && !g.opening) { play(); return; } // it lies open already, untouched
+  if (id !== 'yard' && !kept && !met && g.id === id && g.sim?.tick === 0 && !g.resumed && !g.opening) { play(); return; } // it lies open already, untouched
   descend(id, from, story);
 }
 function descend(id: string, from: Save | null, story = !test) {
@@ -151,6 +250,7 @@ const upon = (id: string) => { const s = readSave(); return g.load(id, 1, s?.lev
 /** The speed test, and the way back from it to the canto he was in. */
 let gauge: Gauge | null = null, whence = 'wood', beforeGauge = false;
 function behind(words: string, work: () => Promise<void>) {
+  g.opening = true;
   menus.close(); hud.halted = true; hud.cover(true, words);
   setTimeout(() => { void work().then(() => hud.cover(false), loadFailed); }, 60);
 }
@@ -211,8 +311,9 @@ function grab() {
 }
 /** The press that closed the menu must not also act in the game. `take: false` when the mouse has just been asked for: two requests at once cancel each other. */
 function play(take = true) { g.enter(); menus.close(); g.ctl.release?.(); g.ctl.lookX = g.ctl.lookY = 0; g.ctl.skip = false; hud.halted = false; g.paused = false; g.audio.start(); if (take) grab(); }
-function pause() { if (g.paused || menus.page) return; if (document.pointerLockElement) document.exitPointerLock(); menus.pause(); }
+function pause() { if (g.paused || menus.page || g.opening) return; if (document.pointerLockElement) document.exitPointerLock(); menus.pause(); }
 if (!test) g.onTrialEnd = () => {
+  g.replay = null;
   g.paused = true;
   if (document.pointerLockElement) document.exitPointerLock();
   behind('Returning', async () => {
@@ -223,7 +324,7 @@ if (!test) g.onTrialEnd = () => {
 g.onEnd = () => { if (g.saves) g.checkpoints.submit({ level: 'wood', kept: null }); g.paused = true; hud.halted = true; if (g.saves) set({ finished: true }); if (document.pointerLockElement) document.exitPointerLock(); hud.cover(true); setTimeout(() => { menus.end(); hud.cover(false); }, still() ? 100 : 1400); };
 if (!test) g.onWritten = (level, was, next) => { reaching = true; const n = ORDER.indexOf(next); if (n > prefs.reached) set({ reached: n }); if (document.pointerLockElement) document.exitPointerLock(); menus.written(level, was, next); };
 /** The great map, from the middle of play. The key that opened it closes it. */
-function map() { if (g.paused || menus.page || g.sim.cutscene || g.sim.player.state === 'dead') return; if (document.pointerLockElement) document.exitPointerLock(); menus.map(); }
+function map() { if (wager || (!g.replay && host.practice?.active()) || g.paused || menus.page || g.sim.cutscene || g.sim.player.state === 'dead') return; if (document.pointerLockElement) document.exitPointerLock(); menus.map(); }
 addEventListener('keydown', e => { if (menus.page === 'map' && !e.repeat && !hud.nav.idle && !pad?.up && g.ctl.bindings.map.includes(e.code)) { e.preventDefault(); menus.back(); } }, true);
 hud.chart.root.addEventListener('click', map); g.ctl.onMap = map; g.ctl.onPause = pause; hud.onBack = pause;
 
@@ -234,7 +335,12 @@ else {
   if (q.has('open')) Object.assign(window, { __g: g }); // tools/journey.mjs plays the real page, menus and saves and all
   let held = false; // a refused request also reports a change, and must not pause
   document.addEventListener('pointerlockchange', () => { const was = held; held = !!document.pointerLockElement; if (held) { if (menus.page) document.exitPointerLock(); } else if (was && !hud.choosing) pause(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); g.save(); } }); addEventListener('gamepaddisconnected', () => { if (g.ctl.device === 'pad') pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { menus.home?.reel.suspend(); pause(); g.save(); g.shelve(); } }); addEventListener('gamepaddisconnected', () => { if (g.ctl.device === 'pad') pause(); });
+  addEventListener('blur', () => {
+    if (gauge || g.paused || !g.sim || g.opening || menus.page) return;
+    g.ctl.release();
+    pause();
+  });
   view.addEventListener('click', () => { if (!g.paused) grab(); });
   // Sound may only start inside a real key press or click, which a gamepad button is not.
   for (const t of ['pointerdown', 'keydown'] as const) addEventListener(t, () => { if (!g.paused) g.audio.start(); }, true);
@@ -244,12 +350,13 @@ else {
     // The name is up before anything has been fetched, and its film plays while the level is built behind it.
     menus.splash(); if (opening) opening.hidden = true; const front = (now: number) => { if (level || !menus.home) return; menus.home?.update(Math.min(0.1, (now - was) / 1000)); g.audio.title(true); g.audio.theme((now - was) / 1000); was = now; requestAnimationFrame(front); }; let was = performance.now(), level = false; requestAnimationFrame(front);
     const gaps: number[] = []; for (let i = 0, was = 0; i < 24; i++) { const t = await new Promise<number>(requestAnimationFrame); if (was) gaps.push(t - was); was = t; } g.beat.tune(gaps); // before there is anything to draw
-    await g.init(); let start = q.get('level') ?? ''; if (!start) { start = readSave()?.level ?? 'wood'; g.saves = true; addEventListener('pagehide', () => { g.save(); mark(); }); }
+    await g.init(); let start = q.get('level') ?? ''; if (!start) { start = readSave()?.level ?? 'wood'; g.saves = true; addEventListener('pagehide', () => { g.save(); g.shelve(); mark(); }); }
     // Saves from before there was a list of cantos.
     if (reaching && prefs.reached < 0) prefs.reached = ORDER.indexOf(circle(start)); await upon(start in LEVELS ? start : 'wood'); level = true; hud.cover(false); menus.home?.arrived(); let last = performance.now(), start9 = false;
     const warning = document.createElement('div');
     warning.className = 'save-warning'; warning.setAttribute('role', 'alert');
     warning.hidden = true; document.body.append(warning);
+    let lastBackdrop = -Infinity;
     g.r.setAnimationLoop(t => {
       if (g.checkpoints.pending) {
         g.checkpoints.retry();
@@ -259,10 +366,18 @@ else {
         warning.hidden = !g.checkpoints.pending;
         warning.textContent = warning.hidden ? '' : 'Progress unsaved. Retrying… Back up from Pause → Journeys → Save to a file.';
       }
+      if (document.hidden) { last = t; return; }
       const p9 = !!navigator.getGamepads?.().some(p => p?.buttons[9]?.pressed); if (p9 && !start9 && g.sim.cutscene) pause(); start9 = p9; if (gauge) gauge.frame(t - last); else {
         // Every picture stands equally long (pace.ts). A press is read as the picture that answers it is begun, never earlier.
         const film = !!g.sim?.cutscene, live = !g.paused && !g.stage?.loading; if (live && !g.beat.due(t, last, film)) return;
-        const home = menus.home, dt = (t - last) / 1000; home?.update(Math.min(0.1, dt)); g.audio.title(!!home); if (home) g.audio.theme(dt, hushed); if (!g.paused && dt < 1) played += dt;
-        if (live) { g.beat.shown(t - last, g.busy, film); if (g.pace.frame(g.busy > 0 ? g.busy : t - last)) g.resize(); } /* While the film hides it the game is not drawn. */ if (!home?.hides) { g.frame(dt); g.clock(); taker?.frame(t - last); } } last = t; });
+        const home = menus.home, dt = Math.max(0, (t - last) / 1000); home?.update(Math.min(0.1, dt)); g.audio.title(!!home); if (home) g.audio.theme(dt, hushed); if (g.saves && live && dt < 1) played += dt;
+        if (live) { g.beat.shown(t - last, g.busy, film); if (g.pace.frame(g.busy > 0 ? g.busy : t - last)) g.resize(); } /* While the film hides it the game is not drawn. */ const backdrop = g.paused && !!menus.page;
+        // DOM navigation polls independently. Only the live title orbit needs motion.
+        const gap = home ? 1000 / 30 - 1 : 250;
+        if (!home?.hides && !g.opening && (!backdrop || t - lastBackdrop >= gap)) {
+          g.frame(backdrop ? Math.min(0.067, (t - lastBackdrop) / 1000) : dt);
+          lastBackdrop = t;
+          if (!backdrop) { g.clock(); taker?.frame(t - last); }
+        } } last = t; });
   } catch (e) { loadFailed(e); }
 }

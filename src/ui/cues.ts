@@ -28,6 +28,23 @@ export function doomed(s: Sim): Enemy | null {
   const P = s.player; if (P.state === 'finish' || P.state === 'dead' || !s.can('attack')) return null; const e = s.fight.target(0, 0, T.finish.range); return e && s.fight.finishable(e) ? e : null;
 }
 const put = (el: HTMLElement, x: number, y: number) => { el.style.transform = `translate(${(x * innerWidth).toFixed(1)}px,${(y * innerHeight).toFixed(1)}px)`; };
+// Put imminent attacks ahead of awareness markers, even in a crowded fight.
+// Reuse the output array. Only one attacker from the common crowd gets a ring.
+export function prioritize(enemies: readonly Enemy[], out: Enemy[]) {
+  let common: Enemy | undefined;
+  for (const e of enemies) {
+    if (e.state !== 'windup') continue;
+    if (!e.common) out.push(e);
+    else if (!common || e.t < common.t) common = e;
+  }
+  if (common) out.push(common);
+  if (out.length > 1) out.sort((a, b) => a.t - b.t);
+  if (out.length < 6) for (const e of enemies) {
+    if (!e.common && e.state === 'idle' && e.seen > 0.06) out.push(e);
+    if (out.length >= 6) break;
+  }
+}
+
 /** Three still pictures: the mark, the ring that closes on it, and the blade that points off the screen. They are moved, scaled and faded, and never drawn anew: redrawn in every frame, one mark cost a fifth of the frame rate. */
 interface Mark { el: HTMLElement; face: SVGElement; ring: SVGElement; way: SVGElement; key: HTMLElement; cls: string }
 interface Plate { el: HTMLElement; word: HTMLElement; ring: HTMLElement; id: string; cls: string; text: string; up: number }
@@ -36,6 +53,9 @@ interface Plate { el: HTMLElement; word: HTMLElement; ring: HTMLElement; id: str
  *  Once a mark has been taught, one in plain sight is only its small lozenge or cross: the blade itself then tells the time.
  *  Whoever is fixed on: a small lozenge at the chest. Whoever was struck of late: how much life and poise is left, and the word when it is broken. */
 export class Cues {
+  warnings?: 'always' | 'quiet';
+  private sim: Sim | null = null;
+  private incoming: Enemy[] = [];
   root = h('div', { class: 'cues', 'aria-hidden': 'true' }); private pool: Mark[] = []; private told = { parry: 0, dodge: 0 }; private was = new Map<string, number>();
   private plates: Plate[] = []; private lock = art('fix', '<svg viewBox="-12 -12 24 24"><path class="rim" d="M0-9L9 0 0 9-9 0z"/><path class="pip" d="M0-2.6L2.6 0 0 2.6-2.6 0z"/></svg>'); private locked: string | null = null; private lockUp = 0;
   /** Whom a throw would meet: four short strokes that close on it as the thing in the hand grows restless. */
@@ -60,18 +80,20 @@ export class Cues {
   update(s: Sim, eye: Eye | null, label: (a: ControlAction) => string, dt = 1 / 60, seat: (id: string) => V3 | null = () => null) {
     let n = 0, taught: boolean = false; const live = !!eye && !s.cutscene && s.player.state !== 'dead', at0 = (e: Enemy) => seat(e.id) ?? e.p;
     // Of the many, only the one whose blow lands next is marked, and small: a crowd under signs is a crowd nobody can see.
-    let first: Enemy | null = null; if (live) for (const e of s.enemies) if (e.common && e.state === 'windup' && (!first || e.t < first.t)) first = e;
-    if (eye && live) for (const e of s.enemies) {
-      if (e.common && e !== first) continue;
+    if (s !== this.sim) { this.sim = s; this.was.clear(); this.told = { parry: 0, dodge: 0 }; }
+    const incoming = this.incoming;
+    incoming.length = 0;
+    if (live) prioritize(s.enemies, incoming);
+    if (eye && live) for (const e of incoming) {
       if (n >= this.pool.length) break; const near = threat(e), up = !!near, wary = e.state === 'idle' && e.seen > 0.06, bad = !!near && (near.red || !this.parry(s));
       // Counted once a blow, however many hits it has.
       if (near && this.was.get(e.id) !== e.last) { this.told[bad ? 'dodge' : 'parry']++; this.was.set(e.id, e.last); } if (!up && !wary) continue;
       const o = at0(e), m = this.pool[n++], at = place(eye, { x: o.x, y: o.y + HEAD[e.spawn.kind], z: o.z }), u = near ? near.u : e.seen;
-      const cls = `cue on ${up ? bad ? 'bad' : 'good' : 'wary'}${at.out ? ' out' : ''}${up && u > 0.72 ? ' soon' : ''}${up && !at.out && (e.common || this.told[bad ? 'dodge' : 'parry'] > 5) ? ' known' : ''}`; if (cls !== m.cls) m.el.className = m.cls = cls;
+      const cls = `cue on ${up ? bad ? 'bad' : 'good' : 'wary'}${at.out ? ' out' : ''}${up && u > 0.72 ? ' soon' : ''}${up && this.warnings !== 'always' && !at.out && (e.common || this.told[bad ? 'dodge' : 'parry'] > 5) ? ' known' : ''}`; if (cls !== m.cls) m.el.className = m.cls = cls;
       put(m.el, at.x, at.out ? at.y : Math.max(at.y, 104 / innerHeight)); const fade = (e: SVGElement, least: number) => { e.style.opacity = (least + (1 - least) * u).toFixed(2); };
       if (!up) fade(m.face, 0.3); else if (cls.endsWith(' known')) fade(m.face, 0.35); else m.face.style.opacity = '1';
       if (at.out) { m.way.style.transform = `rotate(${at.turn.toFixed(2)}rad)`; fade(m.way, 0.45); } else if (up) { m.ring.style.transform = `scale(${((13 + 24 * (1 - u)) / 20).toFixed(3)})`; fade(m.ring, 0.25); }
-      const teach: boolean = up && !taught && this.told[bad ? 'dodge' : 'parry'] <= 5, does = bad ? 'dodge' : 'parry', key = teach ? label(does) : '', text = teach ? key + (bad ? 'Dodge' : 'Parry') : '';
+      const teach: boolean = up && !taught && this.warnings !== 'quiet' && (this.warnings === 'always' || this.told[bad ? 'dodge' : 'parry'] <= 5), does = bad ? 'dodge' : 'parry', key = teach ? label(does) : '', text = teach ? key + (bad ? 'Dodge' : 'Parry') : '';
       taught ||= teach; if (m.key.textContent !== text) m.key.replaceChildren(...(text ? [h('kbd', {}, key), bad ? 'Dodge' : 'Parry'] : []));
     }
     for (; n < this.pool.length; n++) if (this.pool[n].cls) this.pool[n].el.className = 'cue', this.pool[n].cls = '';

@@ -1,5 +1,7 @@
+import { circle, ORDER, told } from '../levels/order.ts';
+
 /** The player's journeys, up to nine of them. The one being played lives under the browser keys the game has always used, so that a save from before there were several opens as it did. The others lie beside it as whole copies of those keys.
- *  Nothing in here knows the game: the page tells it when to put a copy away and when to bring another out. */
+ *  The page tells us when to put a copy away and when to bring another out. */
 export interface Shelf { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void }
 /** All that belongs to one journey and not to the player. */
 export const LIVE = ['inferno.save', 'inferno.level', 'inferno.known', 'inferno.met', 'inferno.book', 'inferno.choices', 'inferno.rivals'] as const;
@@ -7,13 +9,21 @@ export const LIVE = ['inferno.save', 'inferno.level', 'inferno.known', 'inferno.
 export interface Reach { reached: number; finished: boolean; slots: unknown[] }
 export const FRESH: Reach = { reached: 0, finished: false, slots: [] };
 /** What the page of journeys shows of one. */
-export interface Card { id: string; /** When it was last played. */ at: number; level: string; /** What he was about. */ place: string; lines: number; /** Seconds played. */ secs: number; /** A small picture, as a data address. */ pic: string }
+export interface Card { id: string; name?: string; protected?: boolean; /** When it was last played. */ at: number; level: string; /** What he was about. */ place: string; lines: number; /** Seconds played. */ secs: number; /** A small picture, as a data address. */ pic: string }
+export interface Progress { level: string; objective: string; unlocked: number; finished: boolean }
 interface Kept { keys: Record<string, string>; reach: Reach }
 export const MOST = 9;
 const INDEX = 'inferno.journeys', ONE = 'inferno.journey.', FORMAT = 'dantes-wager-journey';
 const text = (x: unknown, d = '', most = 200) => typeof x === 'string' ? x.slice(0, most) : d, count = (x: unknown) => typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : 0;
 const picture = (x: unknown) => typeof x === 'string' && x.length < 200000 && /^data:image\/(jpeg|webp|png);base64,[\w+/=]+$/.test(x) ? x : '';
-function card(x: unknown): Card | null { if (!x || typeof x !== 'object') return null; const c = x as Record<string, unknown>, id = text(c.id, '', 40); return /^\w+$/.test(id) ? { id, at: count(c.at), level: text(c.level, '', 40), place: text(c.place), lines: Math.round(count(c.lines)), secs: count(c.secs), pic: picture(c.pic) } : null; }
+export const NAME_LENGTH = 32;
+const nameOf = (x: unknown) => Array.from(text(x).trim().replace(/\s+/g, ' ')).slice(0, NAME_LENGTH).join('');
+function card(x: unknown): Card | null {
+  if (!x || typeof x !== 'object') return null;
+  const c = x as Record<string, unknown>, id = text(c.id, '', 40), name = nameOf(c.name);
+  return /^\w+$/.test(id) ? { id, ...(name && { name }), ...(c.protected === true && { protected: true }),
+    at: count(c.at), level: text(c.level, '', 40), place: text(c.place), lines: Math.round(count(c.lines)), secs: count(c.secs), pic: picture(c.pic) } : null;
+}
 function kept(x: unknown): Kept | null {
   if (!x || typeof x !== 'object') return null; const o = x as { keys?: unknown; reach?: unknown }, keys: Record<string, string> = {}; if (!o.keys || typeof o.keys !== 'object') return null;
   for (const k of LIVE) { const v = (o.keys as Record<string, unknown>)[k]; if (typeof v === 'string') keys[k] = v; }
@@ -23,6 +33,9 @@ const json = (t: string | null): unknown => { try { return JSON.parse(t ?? 'null
 
 export class Journeys {
   private S: Shelf; private cards: Card[] = []; private live = '';
+  // Keep the last few erasures in this tab only. Erasing must free space on
+  // the shelf, even when no more checkpoints can be written.
+  private removed: { card: Card; kept: Kept }[] = [];
   constructor(S: Shelf) {
     this.S = S; const o = json(this.get(INDEX)) as { now?: unknown; cards?: unknown } | null; if (Array.isArray(o?.cards)) for (const c of o.cards) { const x = card(c); if (x && !this.cards.some(y => y.id === x.id)) this.cards.push(x); }
     // Whoever played before there were several has one: the one he is in.
@@ -57,8 +70,66 @@ export class Journeys {
   private drop(k: string) { try { this.S.removeItem(k); } catch { /* blocked */ } }
   /** Puts the one being played away and begins another from nothing. */
   fresh(reach: Reach): Reach | null { if (this.full) return null; const c = this.blank(); c.at = Date.now(); this.cards.push(c); const r = this.over(c.id, { keys: {}, reach: { ...FRESH } }, reach); if (!r) this.cards = this.cards.filter(x => x !== c); return r; }
-  /** For good. Not the one being played. */
-  erase(id: string): boolean { if (id === this.live || !this.cards.some(c => c.id === id)) return false; this.cards = this.cards.filter(c => c.id !== id); this.drop(ONE + id); try { this.write(); } catch { /* blocked */ } return true; }
+  /** Write a change to the index without touching any of the seven save keys. */
+  private change(id: string, edit: (c: Card) => void) {
+    const i = this.cards.findIndex(c => c.id === id);
+    if (i < 0) return false;
+    const before = this.cards[i]!, after = { ...before };
+    edit(after);
+    this.cards[i] = after;
+    try { this.write(); return true; } catch { this.cards[i] = before; return false; }
+  }
+  rename(id: string, name: string) {
+    return this.change(id, c => { const n = nameOf(name); if (n) c.name = n; else delete c.name; });
+  }
+  protect(id: string) {
+    return this.change(id, c => { if (c.protected) delete c.protected; else c.protected = true; });
+  }
+  /** The captured picture can be ahead of the actual restart point. Use the
+   * checkpoint itself for the next objective and the guardian's own level. */
+  progress(id: string, reach: Reach): Progress | null {
+    const c = this.cards.find(c => c.id === id);
+    if (!c) return null;
+    const stored = id === this.live ? null : kept(json(this.get(ONE + id)));
+    if (!stored && id !== this.live) return null;
+    const value = (key: string) => stored ? stored.keys[key] ?? null : this.get(key);
+    const s = json(value('inferno.save')) as { level?: unknown; kept?: { objective?: unknown } } | null;
+    const level = [text(s?.level), value('inferno.level'), c.level].find(l => l && told(l)) || '';
+    const r = stored?.reach ?? reach;
+    const unlocked = r.finished ? ORDER.length : Math.min(ORDER.length, 1 + Math.max(ORDER.indexOf(circle(level)), r.reached));
+    return { level, objective: text(s?.kept?.objective), unlocked, finished: r.finished };
+  }
+  /** A branch starts at the last checkpoint and is independent immediately. */
+  duplicate(id: string, reach: Reach): Card | null {
+    if (this.full) return null;
+    const source = this.cards.find(c => c.id === id);
+    const k = id === this.live ? this.copy(reach) : kept(json(this.get(ONE + id)));
+    if (!source || !k) return null;
+    const branch = { ...source, name: nameOf(source.name ? 'Copy of ' + source.name : 'Copy') };
+    delete branch.protected;
+    return this.insert(branch, k);
+  }
+  erase(id: string): boolean {
+    const c = this.cards.find(c => c.id === id);
+    if (!c || c.protected || id === this.live) return false;
+    const snapshot = kept(json(this.get(ONE + id)));
+    if (!snapshot) return false;
+    const before = this.cards;
+    this.cards = before.filter(x => x !== c);
+    try { this.write(); } catch { this.cards = before; return false; }
+    this.removed.push({ card: c, kept: snapshot });
+    if (this.removed.length > MOST) this.removed.shift();
+    this.drop(ONE + id);
+    return true;
+  }
+  get erased(): Card | null { return this.removed.at(-1)?.card ?? null; }
+  undo(): Card | null {
+    const last = this.removed.at(-1);
+    if (!last) return null;
+    const restored = this.insert(last.card, last.kept);
+    if (restored) this.removed.pop();
+    return restored;
+  }
   /** Build a file without writing it to the shelf. The active journey may
    * have newer values in memory when storage was full. Never mix slots. */
   pack(id: string, reach: Reach, current?: Partial<Record<typeof LIVE[number], string>>): string | null {
@@ -69,7 +140,16 @@ export class Journeys {
   }
   /** A journey out of such a file goes beside the others. Null when it is not one, or there is no room. */
   unpack(file: string): Card | null {
-    const o = json(file) as { format?: unknown; card?: unknown } | null; if (o?.format !== FORMAT || this.full) return null; const k = kept(o), c = card(o.card); if (!k || !c) return null; c.id = this.blank().id; this.cards.push(c);
+    const o = json(file) as { format?: unknown; card?: unknown } | null;
+    if (o?.format !== FORMAT || this.full) return null;
+    const k = kept(o), c = card(o.card);
+    return k && c ? this.insert(c, k) : null;
+  }
+  /** Copies, file imports and restored cards all go into a free slot. */
+  private insert(source: Card, k: Kept): Card | null {
+    if (this.full) return null;
+    const c = { ...source, id: this.blank().id };
+    this.cards.push(c);
     try { this.S.setItem(ONE + c.id, JSON.stringify(k)); this.write(); return c; } catch { this.cards = this.cards.filter(x => x !== c); this.drop(ONE + c.id); return null; }
   }
 }

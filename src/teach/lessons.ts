@@ -15,7 +15,7 @@ export interface Lesson {
 /** What has happened of late. Seconds since, and counts. */
 export interface Seen { fought: number; cuts: number; turned: number; parried: number; opened: string }
 /** Seconds until this foe's next blow can land, and whether it can be turned. */
-export function due(e: Enemy): { left: number; red: boolean } | null { const m = actOf(e); if (!m || e.state !== 'windup') return null; const n = e.act!.n, h = m.hits[n]; if (!h) return null; return { left: h.from - (n ? m.hits[n - 1]!.to : 0) - e.t, red: m.tell === 'red' }; }
+export function due(e: Enemy): { left: number; red: boolean } | null { const m = actOf(e); if (!m || e.state !== 'windup') return null; if (!m.hits[e.act!.n]) return null; return { left: e.t, red: m.tell === 'red' }; }
 const at = (s: Sim, r: number) => s.fight.live().filter(e => e.state !== 'idle' && hdist(e.p, s.player.p) < r && Math.abs(e.p.y - s.player.p.y) < 1.6);
 const coming = (s: Sim, red: boolean, secs: number) => at(s, 4.2).some(e => { const d = due(e); return !!d && d.red === red && d.left < secs && d.left > 0; });
 /** Whether something is about to come down where he will be, or run him over, and how soon. */
@@ -34,6 +34,10 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'peril-brink', must: true, slow: 1, times: Infinity, say: '{jump} Leap | Now', when: s => s.perils.ask === 'jump' && s.perils.now!.peril.kind === 'brink', did: e => e.t === 'peril' && e.phase === 'clear' },
   { id: 'strike', slow: 1, times: 3, say: '{attack} Strike | Again as each blow lands, and they run together', when: (s, n) => n.cuts === 0 && at(s, 5).length > 0, did: e => e.t === 'swing' },
   { id: 'answer', slow: 0.07, times: 3, say: s => { const id = s.calling.going?.id, i = id ? s.calling.slots.indexOf(id) : -1; return `${id === 'wrath' ? '{judge}' : `{ask${i + 1}}`} Now, again | ${id ? SPECIALS[id].answer : ''}`; }, when: s => { const G = s.calling.going; return !!G && G.open >= 0 && !G.answered && !G.spoilt; }, did: e => e.t === 'special' && e.phase === 'answer' },
+  { id: 'perfect', slow: 0.12, times: 2, say: '{dodge} Through the blow | Time gives way only if you dodge at the last instant',
+    when: s => !!s.level.yard && !!s.level.teaches?.[0]?.only.includes('perfect') && idle(s) &&
+      (coming(s, true, T.fine - 0.03) || coming(s, false, T.fine - 0.03)),
+    did: (e, s) => !!s.level.yard && e.t === 'evade' && !!s.level.teaches?.[0]?.only.includes('perfect') },
   { id: 'dodge', slow: 0.12, times: 2, say: '{dodge} Go through it | A red blow cannot be turned. At the last moment, time itself gives way', when: s => idle(s) && coming(s, true, 0.2), did: e => e.t === 'dodge' || e.t === 'evade' },
   { id: 'parry', slow: 0.12, times: 3, say: '{parry} Turn it | A white blow, met as the ring closes, throws him wide open', when: s => idle(s) && s.can('parry') && s.player.wrath <= 0 && coming(s, false, 0.16), did: e => e.t === 'parry' },
   { id: 'spring', slow: 0.12, times: 2, say: '{dodge} Out from under | It lands where you were going', when: s => idle(s) && under(s, 0.26), did: (e, s) => e.t === 'dodge' && s.strikes.length > 0 },
@@ -67,18 +71,32 @@ export class Lessons {
   knows(id: string) { return this.known.has(`fight.${id}`); }
   event(e: SimEvent, s: Sim) {
     const n = this.n; if (e.t === 'swing') n.cuts++; else if (e.t === 'arm') n.cuts = 0; else if (e.t === 'parry') n.parried = 0; else if (e.t === 'hit') n.turned = e.blocked ? n.turned + 1 : 0;
-    for (const l of LESSONS) if (!this.known.has(this.key(l)) && l.did(e, s)) { const k = (this.did.get(l.id) ?? 0) + 1; this.did.set(l.id, k); if (this.now === l) this.drop(TEACH.soon); if (k >= l.times) { this.known.add(this.key(l)); this.learned(); } }
+    for (const l of LESSONS) {
+      const known = this.known.has(this.key(l));
+      if ((known && this.now !== l) || !l.did(e, s)) continue;
+      if (this.now === l) this.drop(s.level.yard && this.only ? 0 : TEACH.soon);
+      if (known) continue;
+      const k = (this.did.get(l.id) ?? 0) + 1;
+      this.did.set(l.id, k);
+      if (k >= l.times) { this.known.add(this.key(l)); this.learned(); }
+    }
   }
-  private wants(q: Lesson, s: Sim) { if (q.must) return q.when(s, this.n); return !this.known.has(this.key(q)) && !(this.only && !this.only.includes(q.id)) && (!!this.only || (this.offered.get(q.id) ?? 0) < TEACH.offers) && q.when(s, this.n); }
+  private wants(q: Lesson, s: Sim) { if (q.must) return q.when(s, this.n); return (!!s.level.yard && !!this.only || !this.known.has(this.key(q))) && !(this.only && !this.only.includes(q.id)) && (!!this.only || (this.offered.get(q.id) ?? 0) < TEACH.offers) && q.when(s, this.n); }
   private drop(rest: number) { this.now = null; this.rest = rest; this.up = 0; this.gone = 0; }
   /** Once a frame, in real seconds. `free`: nothing else is being said to him. */
   update(s: Sim, free: boolean, dt: number): string {
     const n = this.n, P = s.player; n.parried += dt; if (s.inCombat) n.fought += dt; this.rest -= dt; this.haste -= dt; if (s.perils.ask && this.now && !this.now.must) this.drop(0); if (!this.on && !s.perils.ask || !free || P.state === 'dead' || s.cutscene || P.state === 'finish') { if (this.now) this.drop(TEACH.soon); return ''; }
-    this.only = s.level.teaches?.find(q => s.enemies.some(e => e.spawn.group === q.foes && e.state !== 'dormant' && e.state !== 'idle' && e.state !== 'dead'))?.only ?? null;
+    // A chosen drill owns the whole visit, even between waves. Keep coaching
+    // until its own target is met, which may exceed the story's target.
+    const drill = s.level.yard && s.level.teaches?.[0];
+    if (drill && !s.step1) { if (this.now) this.drop(0); return ''; }
+    this.only = drill ? drill.only : s.level.teaches?.find(q => s.enemies.some(e => e.spawn.group === q.foes && e.state !== 'dormant' && e.state !== 'idle' && e.state !== 'dead'))?.only ?? null;
     // A word that keeps nobody waiting gives way to one whose moment is now.
     const l = this.now; if (l && !(l.slow === 1 && LESSONS.some(q => q.slow < 1 && this.wants(q, s)))) { this.up += dt; const still = l.when(s, n); if (still) this.kept = said(l, s); this.gone = still ? 0 : this.gone + dt; if (this.up > TEACH.up || this.gone > 0.35) this.drop(l.slow === 1 ? TEACH.soon : TEACH.rest); return this.now ? this.kept : ''; }
     for (const q of LESSONS) {
-      if (l && q.slow === 1 || !q.must && q.id !== 'answer' && this.rest > 0 || !this.wants(q, s)) continue;
+      // In a drill the opening blow can come before the usual two seconds of quiet.
+      const follow = q.id === 'answer' || drill && !this.offered.has(q.id);
+      if (l && q.slow === 1 || !q.must && !follow && this.rest > 0 || !this.wants(q, s)) continue;
       this.now = q; this.up = this.gone = 0; this.offered.set(q.id, (this.offered.get(q.id) ?? 0) + 1); return this.kept = said(q, s);
     }
     return '';

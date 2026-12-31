@@ -46,7 +46,7 @@ export class Way {
   private closest(p: V3, lo: number, hi: number) { let b = Infinity, k = lo; for (let j = lo; j <= hi; j++) { const d = far(this.level.route[j]!.p, p); if (d < b) { b = d; k = j; } } return { k, d: b }; }
   update(s: Sim, dt: number) {
     const R = this.level.route, P = s.player; if (!R.length) return; const idle = !!s.cutscene || P.state === 'dead';
-    if (s.deaths !== this.deaths) { this.deaths = s.deaths; this.falls++; }
+    if (s.deaths !== this.deaths) { this.deaths = s.deaths; this.falls++; this.last = null; this.n = 0; }
     const w = R[this.i]; if (!idle && !s.inCombat && !s.guardians.active && !(w && (w.mode === 'wait' || w.mode === 'ride' || w.mode === 'warm') && hdist(w.p, P.p) < 5)) this.lost += dt;
     if (idle || this.n++ % 6) return; const p = P.p, [lo, hi] = this.bounds(s), was = this.last; this.last = { ...p };
     if (!was || Math.hypot(p.x - was.x, p.y - was.y, p.z - was.z) > 9 || this.i > hi || this.i < lo) this.i = this.next(p, lo, hi); // woken, carried, taken up from a save, or something is done
@@ -83,7 +83,8 @@ export class Way {
   tip(s: Sim): string {
     const w = this.level.route[this.i], p = s.player.p; if (!w) return ''; const up = w.p.y - p.y, d = hdist(w.p, p);
     if (ladder(s, w)) return 'The ladder is down. Hold {sprint} and run at it to climb back up.';
-    if (w.dash && d > 3 && d < 14) return 'Too wide for a leap alone. Leap from the edge, and in the air press {dodge}.';
+    if (w.past) return 'Keep running. The crowd keeps coming. Follow the route past them.';
+    if (w.dash && s.can('dodge') && d > 3 && d < 14) return 'Too wide for a leap alone. Leap from the edge, and in the air press {dodge}.';
     switch (w.mode) {
       case 'interact': return d < 7 ? 'Something here answers to your hand. Go up to it and press {interact}.' : 'Something ahead waits for your hand. Follow the marks on the map to the star.';
       case 'leap': return d < 9 ? 'The way is down. Stand at the edge and press {jump}: what lies below will catch you.' : 'The way is a long leap down. Follow the marks on the map to the edge.';

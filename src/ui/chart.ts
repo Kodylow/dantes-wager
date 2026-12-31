@@ -1,3 +1,4 @@
+import { destination } from './field.ts';
 import type { Sim } from '../sim/sim.ts';
 import type { Level, Mover, Solid, V3 } from '../sim/types.ts';
 import { AHEAD, LOST, type Way } from '../teach/way.ts';
@@ -49,12 +50,15 @@ const dpr = () => Math.min(2, Math.max(1, devicePixelRatio || 1));
 /** The small map in the corner, the star that shows the way in the world, and the great map.
  *  What changes in each frame is only moved, turned and faded. The land itself is painted when he has gone a good way across it, or up or down by a floor: seldom, and never on the way to a frame that needs it. */
 export class Chart {
+  private distance = h('span', { class: 'guide-range' });
+  private arrow = h('span', { class: 'guide-arrow' }, '➤');
   root = h('div', { class: 'wayfinder', 'aria-hidden': 'true' }); /** In the world, where the way leads. */ star = art('guide', `<svg viewBox="-20 -20 40 40"><path d="${starPath(18)}"/></svg>`);
   /** What he wants to see of it. */ mode: 'way' | 'map' | 'off' = 'way'; /** Turns with the view, or keeps the same side up. */ turns = true;
   private ground = h('div', { class: 'land' }); private sheets = [h('canvas'), h('canvas')]; private front = 0; private me: HTMLElement; private goal: HTMLElement; private boss = h('i', { class: 'foe great' });
   private foes: { e: HTMLElement; on: boolean; cls: string }[] = []; private dots: HTMLElement[] = []; private decks: { e: HTMLElement; id: string }[] = [];
   private sim: Sim | null = null; private all: Block[] = []; private movers: { m: Mover; s: Solid }[] = []; private cx = 0; private cz = 0; private y = 0; private since = 9; private stale = true; private n = 0; private point = -1; private asked = 0; private shown = 0;
   constructor() {
+    this.star.append(this.distance, this.arrow);
     const disc = h('div', { class: 'disc' }, this.ground); this.ground.append(...this.sheets); for (const c of this.sheets) c.style.cssText = `width:${SIDE}px;height:${SIDE}px;left:${-SIDE / 2}px;top:${-SIDE / 2}px`;
     for (let i = 0; i < DECKS; i++) { const e = h('i', { class: 'deck' }); this.decks.push({ e, id: '' }); this.ground.append(e); } for (let i = 0; i < DOTS; i++) { const e = h('i', { class: 'dot' }); this.dots.push(e); this.ground.append(e); } for (let i = 0; i < FOES; i++) { const e = h('i', { class: 'foe' }); this.foes.push({ e, on: false, cls: 'foe' }); this.ground.append(e); } this.ground.append(this.boss);
     this.me = art('me', '<svg viewBox="-10 -10 20 20"><path d="M0-9L6.500 7 0 3.500-6.500 7z"/></svg>'); this.goal = art('goal', `<svg viewBox="-12 -20 24 40"><path class="star" d="${starPath(10)}"/><path class="up" d="M-5-12L0-18 5-12"/><path class="down" d="M-5 12L0 18 5 12"/></svg>`);
@@ -71,7 +75,7 @@ export class Chart {
   update(s: Sim, way: Way, eye: Eye | null, off: boolean, dt: number) {
     if (s !== this.sim) { this.sim = s; const own = new Set(s.level.movers.map(m => m.solid)); this.all = blocks(s.level, own); this.movers = s.level.movers.filter(m => !m.hit).flatMap(m => { const q = s.level.solids.find(x => x.id === m.solid); return q ? [{ m, s: q }] : []; }); this.stale = true; this.since = 9; this.asked = 0; for (const d of this.decks) d.id = ''; }
     const P = s.player, p = P.p, on = !off && this.mode !== 'off'; this.root.classList.toggle('on', on); this.since += dt; this.asked = Math.max(0, this.asked - dt); this.n++;
-    const target = way.star(p); this.lead(target?.p ?? null, s, eye, !off && (this.asked > 0 && this.mode === 'way' || s.sensing || this.mode === 'way' && way.lost > LOST.light && !s.inCombat && !s.guardians.active), dt); if (!on) return;
+    const target = way.star(p); this.lead(way, target?.p ?? null, s, eye, !off && (this.asked > 0 && this.mode === 'way' || s.sensing || this.mode === 'way' && way.lost > LOST.light && !s.inCombat && !s.guardians.active), dt); if (!on) return;
     // He is on a new floor once he stands on it: in the air the land keeps still beneath him.
     const footed = P.state === 'ground' || P.state === 'climb', far = Math.hypot(p.x - this.cx, p.z - this.cz); if (far > STRAY || this.since > 0.6 && (this.stale || footed && Math.abs(p.y - this.y) > 1.3)) this.paint(s);
     const m = eye?.matrixWorldInverse.elements, yaw = !this.turns ? 0 : m ? Math.atan2(m[2]!, m[10]!) : P.yaw, cos = Math.cos(yaw), sin = Math.sin(yaw), dx = p.x - this.cx, dz = p.z - this.cz;
@@ -98,14 +102,25 @@ export class Chart {
     for (const d of this.decks) if (d.id) { const c = s.world.solid(d.id); if (c) d.e.style.transform = `${this.at(c.c.x, c.c.z)} rotate(${(-c.yaw).toFixed(3)}rad)`; }
   }
   /** The star in the world. It comes and goes softly, and stands at the edge of the picture when what it marks is behind him. */
-  private lead(p: V3 | null, s: Sim, eye: Eye | null, on: boolean, dt: number) {
+  private lead(way: Way, p: V3 | null, s: Sim, eye: Eye | null, on: boolean, dt: number) {
     this.shown += ((on && p ? 1 : 0) - this.shown) * Math.min(1, dt * 6); const lit = this.shown > 0.02 && !!p && !!eye; this.star.classList.toggle('on', lit); if (!lit) return;
-    const q = place(eye!, { x: p!.x, y: p!.y + 1.4, z: p!.z }), d = Math.hypot(p!.x - s.player.p.x, p!.y - s.player.p.y, p!.z - s.player.p.z), z = Math.max(0.55, Math.min(1.25, 14 / (d + 4))); this.star.style.opacity = (this.shown * (d < 2.5 ? 0 : 0.95)).toFixed(2); this.star.style.transform = `translate(${(q.x * innerWidth).toFixed(1)}px,${(q.y * innerHeight).toFixed(1)}px) scale(${z.toFixed(3)})`;
+    const q = place(eye!, { x: p!.x, y: p!.y + 1.4, z: p!.z }), d = Math.hypot(p!.x - s.player.p.x, p!.y - s.player.p.y, p!.z - s.player.p.z), z = Math.max(0.55, Math.min(1.25, 14 / (d + 4))); const words = s.sensing ? destination(way, s.player.p) : '';
+    if (this.distance.textContent !== words) this.distance.textContent = words;
+    this.distance.style.transform = `translateX(-50%) scale(${1 / z})`;
+    this.arrow.hidden = !q.out;
+    if (q.out) this.arrow.style.transform = `rotate(${q.turn}rad) translateX(30px)`;
+    const margin = words ? Math.min(0.45, 114 / innerWidth) : 0;
+    q.x = Math.min(1 - margin, Math.max(margin, q.x));
+    if (words) q.y = Math.min(q.y, 1 - 64 / innerHeight);
+    this.star.style.opacity = (this.shown * (d < 2.5 ? 0 : 0.95)).toFixed(2); this.star.style.transform = `translate(${(q.x * innerWidth).toFixed(1)}px,${(q.y * innerHeight).toFixed(1)}px) scale(${z.toFixed(3)})`;
   }
 
   /** All he has come through, drawn at the height it was walked at, with the piece nearest to `at` on top. Null where there is nothing to draw. */
   great(s: Sim, way: Way, lift: number, w: number, ht: number): HTMLElement | null {
-    const known = way.known(); if (!known.length) return null; const p = s.player.p, y = p.y + lift, R = 21; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const q of known) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); }
+    const known = way.known(); if (!known.length) return null;
+    const target = this.mode === 'way' ? way.star(s.player.p) : null;
+    const bounds = [...known, s.player.p, s.checkpoint];
+    if (target) bounds.push(target.p); const p = s.player.p, y = p.y + lift, R = 21; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const q of bounds) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); }
     x0 -= R + 3; x1 += R + 3; z0 -= R + 3; z1 += R + 3; const lie = x1 - x0 < z1 - z0 && w > ht, W = lie ? z1 - z0 : x1 - x0, H = lie ? x1 - x0 : z1 - z0, k = dpr(), fit = Math.min(w / W, ht / H, 6), c = h('canvas', { role: 'img', 'aria-label': 'A map of the ground you have covered' }); c.width = Math.round(W * fit * k); c.height = Math.round(H * fit * k); c.style.width = `${W * fit}px`;
     const g = c.getContext('2d')!, f = fit * k, all = this.all; if (lie) g.setTransform(0, f, -f, 0, z1 * f, -x0 * f); else g.setTransform(f, 0, 0, f, -x0 * f, -z0 * f); const base = g.getTransform();
     // A disc of land for each place he has been, the furthest from this height first, so that the floor asked for lies uppermost and the rest shows round it.
@@ -113,6 +128,7 @@ export class Chart {
     const mix = (top: number) => { const u = Math.min(1, Math.max(0, Math.abs(top - y) - 1) / 24) ** 0.7, m = (a: number, b: number) => Math.round(a + (b - a) * u); return `rgb(${m(184, 58)},${m(158, 49)},${m(116, 46)})`; };
     for (const q of thin) { g.save(); g.beginPath(); g.arc(q.x, q.z, R, 0, 7); g.clip(); g.fillStyle = '#0d0808'; g.fill(); land(g, s, all, q.x, q.z, q.y, R, f, mix); g.restore(); }
     const dot = (q: V3, r: number, fill: string) => { g.fillStyle = fill; g.beginPath(); g.arc(q.x, q.z, r * k / f, 0, 7); g.fill(); }; for (const q of way.crumbs) dot(q, 1.4, '#f0e4cd70'); if (this.mode === 'way') for (const q of way.ahead(p, 5, 90)) dot(q, 1.7, '#ff9a4d');
-    const mark = (q: V3, d: string, z: number, turn: number, fill: string) => { g.setTransform(base); g.translate(q.x, q.z); g.rotate(turn); g.scale(z * k / f, z * k / f); const path = new Path2D(d); g.lineWidth = 4 / z; g.strokeStyle = '#0a0607'; g.stroke(path); g.fillStyle = fill; g.fill(path); }; const t = way.star(p); if (t && this.mode === 'way') mark(t.p, starPath(12), 1, 0, '#f3c969'); mark(p, 'M0-9L6.500 7 0 3.500-6.500 7z', 1.3, -s.player.yaw, '#fff8ea'); return c;
+    const mark = (q: V3, d: string, z: number, turn: number, fill: string) => { g.setTransform(base); g.translate(q.x, q.z); g.rotate(turn); g.scale(z * k / f, z * k / f); const path = new Path2D(d); g.lineWidth = 4 / z; g.strokeStyle = '#0a0607'; g.stroke(path); g.fillStyle = fill; g.fill(path); }; mark(s.checkpoint, 'M0-8L7 0 0 8-7 0Z', 1, 0, '#93d7ca');
+    if (target) mark(target.p, starPath(12), 1, 0, '#f3c969'); mark(p, 'M0-9L6.500 7 0 3.500-6.500 7z', 1.3, -s.player.yaw, '#fff8ea'); return c;
   }
 }

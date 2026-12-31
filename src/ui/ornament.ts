@@ -71,3 +71,20 @@ export function pit(): string {
   const e = tier(11).y + 26;
   return `<svg viewBox="-24 24 468 640" fill="none" stroke="currentColor" stroke-linecap="round"><path class="trees" d="${trees}" stroke-width=".75"/>${out}<path class="rock" d="${rock}" stroke-width=".6"/><path class="cut" d="M${CX - 9} ${e + 4}Q${CX - 3} ${e + 40} ${CX} ${e + 74}M${CX + 9} ${e + 4}Q${CX + 3} ${e + 40} ${CX} ${e + 74}" stroke-width=".7"/><path class="exit" transform="translate(${CX} ${e + 92})" d="${starPath(14)}" fill="currentColor" stroke="none"/></svg>`;
 }
+
+/** The snapped shaft over the Acheron. The two stars appear after a clean crossing. */
+export function brokenOar(won: boolean) {
+  const water = Array.from({ length: 4 }, (_, j) => {
+    const points: [number, number][] = [];
+    for (let x = 16 + j * 11; x <= 224 - j * 11; x++)
+      points.push([x, 74 + 5 * j + 1.6 * Math.sin(x / 6 + j)]);
+    return line(points);
+  }).join('');
+  return `<svg viewBox="0 0 240 100" fill="none" stroke="currentColor" stroke-linejoin="round">
+    <path d="${water}" opacity=".6"/>
+    <path stroke-width="2" d="M41 70L34 55Q46 45 73 45L109 32L102 40L115 38L76 53Q60 66 41 70Z
+      M125 39L135 31L124 32L188 10Q193 11 191 16Z"/>
+    <path d="M41 60L70 49L44 66M79 47L98 40M144 29L182 15M178 13L180 19M175 14L177 20"/>
+    ${won ? '<path fill="currentColor" d="M86 7l2 8 7 2-7 2-2 8-2-8-7-2 7-2Z M158 41l2 8 7 2-7 2-2 8-2-8-7-2 7-2Z"/>' : ''}
+  </svg>`;
+}
