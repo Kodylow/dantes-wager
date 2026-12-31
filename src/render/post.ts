@@ -1,3 +1,4 @@
+import { launch } from '../launch.ts';
 import { NoToneMapping, RenderPipeline, Vector2, Vector3, Vector4, Matrix4, type Texture, type Camera, type PerspectiveCamera, type Scene, type WebGPURenderer } from 'three/webgpu';
 import { nought } from './spare.ts';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -53,7 +54,7 @@ export class Post {
   private bodies = Array.from({ length: BODIES }, () => new Vector4()); private u = { split: uniform(0), ink: engraved, seed: uniform(0), level: uniform(0), sullen: uniform(0), righteous: uniform(0), wrath: uniform(0), hurt: uniform(0), low: uniform(0), dead: uniform(0), shutter: uniform(0), near: uniform(26), far: uniform(0), pulse: uniform(0), focus: uniform(0), sharp: uniform(8) };
   constructor(r: WebGPURenderer, scene: Scene, cam: Camera, quality: Quality = readQuality()) {
     this.renderer = r; this.scene = scene; this.cam = cam as PerspectiveCamera; this.q = quality; r.toneMapping = NoToneMapping; // the curve is ours, below
-    let still = false; try { still = matchMedia('(prefers-reduced-motion: reduce)').matches; const p = new URLSearchParams(location.search).get('post'); this.split = p === 'off' ? 1 : p === 'split' ? 0.5 : 0; } catch { /* no DOM */ }
+    let still = false; try { still = matchMedia('(prefers-reduced-motion: reduce)').matches; const p = launch.query.get('post'); this.split = p === 'off' ? 1 : p === 'split' ? 0.5 : 0; } catch { /* no DOM */ }
     this.feel = new Feel(still); this.rp = new RenderPipeline(r); this.build();
   }
   get split() { return this.u.split.value; } set split(v: number) { this.u.split.value = v; }

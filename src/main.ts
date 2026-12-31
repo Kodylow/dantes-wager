@@ -1,3 +1,4 @@
+import { launch } from './launch.ts';
 import { readField } from './ui/field.ts';
 import './ui/style.css';
 import './ui/pages.css';
@@ -22,16 +23,11 @@ import { circle } from './levels/order.ts';
 import { parseSave, readKnown, readSave, writeKnown, type Save } from './save.ts';
 import { Journeys, type Reach, type Shelf as Drawer } from './journeys/journeys.ts';
 import type { Listening, Channel } from './audio/listening.ts';
-import { loadPrefs, savePrefs, type Prefs } from './ui/prefs.ts';
+import { loadPrefs, parsePrefs, savePrefs, type Prefs } from './ui/prefs.ts';
 
-const friends = import.meta.env.MODE === 'friends';
-const q = new URLSearchParams(location.search);
-// A shared studio link should still open the player's own Journey in a playtest.
-if (friends) { q.delete('level'); q.delete('test'); }
+const { query: q, preview } = launch;
 const opening = document.getElementById('opening');
 const test = q.has('test'), ui = document.getElementById('ui')!, view = document.getElementById('view') as HTMLCanvasElement;
-/** A build to try things in: every canto is open, and the training ground is listed. `VITE_PREVIEW=1 npm run build`. */
-const preview = !friends && !!import.meta.env.VITE_PREVIEW;
 const prefs = loadPrefs(), set = (p: Partial<Prefs>) => { Object.assign(prefs, p); savePrefs(prefs); show(); };
 const g = new Game(view, ui, q.has('gl')), hud = g.hud; hud.cover(true); hud.eye = g.rail.cam; hud.label = a => g.ctl.label(a); hud.cards = !test;
 let yardSlots: Prefs['slots'] | undefined;
@@ -57,12 +53,29 @@ let played = 0;
 /** Writes on the card of this journey where it stands. With a picture only when play has just stopped, because taking one holds up a frame. */
 function mark(picture = false) {
   const s = parseSave(g.checkpoints.queued) ?? readSave(); if (!g.saves || !g.sim || !s || g.opening) return; let pic = J.now.pic;
-  if (picture && g.id === s.level && !g.sim.cutscene) { const v = g.r.domElement, c = document.createElement('canvas'), w = 480, h = 270, k = Math.max(w / v.width, h / v.height); c.width = w; c.height = h; g.frame(0); c.getContext('2d')?.drawImage(v, (w - v.width * k) / 2, (h - v.height * k) / 2, v.width * k, v.height * k); pic = c.toDataURL('image/jpeg', 0.72); }
+  if (picture && g.id === s.level && !g.sim.cutscene) {
+    const v = g.r.domElement, c = document.createElement('canvas'), w = 480, h = 270;
+    c.width = w; c.height = h;
+    try {
+      const ctx = c.getContext('2d');
+      if (ctx && v.width && v.height) {
+        const k = Math.max(w / v.width, h / v.height);
+        g.frame(0); ctx.drawImage(v, (w - v.width * k) / 2, (h - v.height * k) / 2, v.width * k, v.height * k);
+        pic = c.toDataURL('image/jpeg', 0.72);
+      }
+    } catch { /* An unavailable thumbnail must never prevent pausing or saving. */ }
+  }
   J.tell({ at: Date.now(), level: circle(s.level), place: g.id === s.level ? g.sim.objective ?? '' : J.now.place, lines: g.book.written, secs: J.now.secs + played, pic }); played = 0;
 }
 /** After another journey has been laid under the browser's keys: everything that was read from them is read again, and it goes on where it stood. */
-function taken(r: Reach | null) { if (!r) return false; Object.assign(prefs, { reached: r.reached, finished: r.finished, slots: r.slots }); savePrefs(prefs); loadedSlots(); g.turn(); const s = readSave(); descend(s?.level ?? 'wood', s); return true; }
-const loadedSlots = () => { prefs.slots = loadPrefs().slots; }; // through the same sieve as at the start
+function taken(r: Reach | null) {
+  if (!r) return false;
+  // Validate the incoming slots in memory. A failed preferences write must
+  // never equip the previous journey's loadout in this one.
+  const { reached, finished, slots } = parsePrefs(JSON.stringify(r));
+  Object.assign(prefs, { reached, finished, slots }); savePrefs(prefs);
+  g.turn(); const s = readSave(); descend(s?.level ?? 'wood', s); return true;
+}
 /** Everything of the one being played is written down before it is put away. */
 const putAway = () => { g.save(); g.shelve(); mark(); return !g.checkpoints.pending; };
 function toFile(name: string, text: string) { const a = document.createElement('a'), url = a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000); }
@@ -90,8 +103,14 @@ function fromFile(done: (words: string) => void) {
     let words: string;
     try { words = await f.text(); }
     catch { done('The browser could not read that file. Choose the backup again.'); return; }
-    const c = J.unpack(words);
-    done(c ? `${LEVELS[c.level]?.title ?? 'The journey'} is here, beside the others.` : J.full ? 'There is only room for nine. Erase one first.' : 'That file is not a journey of this game.'); }); i.click();
+    const result = J.restore(words);
+    if ('card' in result) { done(`${LEVELS[result.card.level]?.title ?? 'The journey'} is here, beside the others.`); return; }
+    done({
+      full: 'All nine places are taken. Save a journey to a file before erasing it.',
+      storage: 'The browser could not store this backup. Keep the file, free some space and try again.',
+      version: 'This backup uses a different format. Try opening it in the version that made it.',
+      invalid: 'Could not read a journey in this file. Choose a different backup.',
+    }[result.error]); }); i.click();
 }
 
 const percent = (v: number) => `${Math.round(v * 100)}%`, times = (v: number) => `${v.toFixed(1)}×`;
@@ -257,6 +276,7 @@ function behind(words: string, work: () => Promise<void>) {
 /** Stop on a failed transition. The last good checkpoint must survive a reload. */
 function loadFailed(error: unknown) {
   console.error('Could not open the game', error);
+  g.opening = true; // keep visibility and pagehide handlers from saving a partial world
   g.paused = hud.halted = true;
   if (document.pointerLockElement) document.exitPointerLock();
   menus.close();
@@ -266,7 +286,17 @@ function loadFailed(error: unknown) {
   opening.hidden = false;
   opening.classList.add('failed');
   document.getElementById('opening-error')!.textContent = message;
-  document.getElementById('retry-opening')!.focus();
+  const retry = document.getElementById('retry-opening')!;
+  retry.focus();
+  // Never call saveJourney here. It would save from a partially built world.
+  const backup = J.rescue({ reached: prefs.reached, finished: prefs.finished, slots: prefs.slots }, g.checkpoints.queued);
+  if (backup && !document.getElementById('rescue-journey')) {
+    const link = document.createElement('a');
+    link.id = 'rescue-journey'; link.download = `dantes-wager-recovery-${new Date().toISOString().slice(0, 10)}.json`;
+    link.href = URL.createObjectURL(new Blob([backup], { type: 'application/json' }));
+    link.textContent = 'Save journey to a file';
+    retry.parentElement!.append(link);
+  }
 }
 if (!test) g.onLoadError = loadFailed;
 function measure() {
@@ -280,7 +310,7 @@ let hushed = false; hud.nav.onHand = did => g.audio.menu(did); const menus = new
 
 const { post, pad } = taker ? notes(taker) : { post: null, pad: null };
 function notes(taker: Moment) {
-  const claude = friends ? undefined : (window as unknown as { claude?: { use(name: string): Promise<unknown> } }).claude, use = async <T>(name: string) => { try { return (await claude?.use(name) ?? null) as T | null; } catch { return null; } }, build = import.meta.env.VITE_BUILD ?? 'dev';
+  const claude = !launch.studio ? undefined : (window as unknown as { claude?: { use(name: string): Promise<unknown> } }).claude, use = async <T>(name: string) => { try { return (await claude?.use(name) ?? null) as T | null; } catch { return null; } }, build = import.meta.env.VITE_BUILD ?? 'dev';
   const post = new Post(use<Store>('db'), use<Shelf>('assets'), attic()); let back: (() => void) | null = null, moment: unknown, pictures: Promise<Pictures> = Promise.resolve({});
   const pad = new NotePad(ui, hud.nav, {
     open: () => {

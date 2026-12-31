@@ -1,8 +1,20 @@
-import { BufferAttribute, BufferGeometry, Mesh, Sphere, Vector3, type InstancedMesh, type Material, type Matrix4, type Object3D } from 'three/webgpu';
+import { Box3, BufferAttribute, BufferGeometry, Mesh, Sphere, Vector3, type InstancedMesh, type Material, type Matrix4, type Object3D } from 'three/webgpu';
 
 /** A lump is cut until it is smaller than either: triangles, and metres across. One still twice too heavy is cut down to a third of that width. */
 const FEW = 14000, SMALL = 24;
-type Cut = { ix: Uint32Array; ball: Sphere };
+type Cut = { ix: Uint32Array; ball: Sphere; box: Box3 };
+
+// A long wall can lie entirely behind the eye while its sphere fills the picture.
+// Test the box only for survivors, against the current pass (including shadow cameras).
+const world = new Box3();
+function intersects(this: Mesh, frustum: Parameters<Mesh['intersectsFrustum']>[0]) {
+  return frustum.intersectsObject(this) && (!this.geometry.boundingBox ||
+    frustum.intersectsBox(world.copy(this.geometry.boundingBox).applyMatrix4(this.matrixWorld)));
+}
+export function boundStatic(mesh: Mesh) {
+  if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+  mesh.intersectsFrustum = intersects;
+}
 
 /** Cuts the triangles of a form into lumps that lie together: always in half, across its longest side. Every lump reads the same corners, so nothing is copied but the order. */
 export function lumps(g: BufferGeometry, few = FEW, small = SMALL): Cut[] {
@@ -14,7 +26,8 @@ export function lumps(g: BufferGeometry, few = FEW, small = SMALL): Cut[] {
     if (list.length > few && wide[axis] > small || list.length > few * 2 && wide[axis] > small / 3) { list.sort((a, b) => mid[a * 3 + axis] - mid[b * 3 + axis]); const h = list.length >> 1; cut(list.slice(0, h)); cut(list.slice(h)); return; }
     list.sort(); // the order it was drawn in
     const ix = new Uint32Array(list.length * 3), c = new Vector3((lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2); let r = 0;
-    list.forEach((t, i) => { for (let k = 0; k < 3; k++) { const v = ix[i * 3 + k] = at(t * 3 + k); r = Math.max(r, (p.getX(v) - c.x) ** 2 + (p.getY(v) - c.y) ** 2 + (p.getZ(v) - c.z) ** 2); } }); out.push({ ix, ball: new Sphere(c, Math.sqrt(r)) });
+    const box = new Box3(), corner = new Vector3();
+    list.forEach((t, i) => { for (let k = 0; k < 3; k++) { const v = ix[i * 3 + k] = at(t * 3 + k); corner.fromBufferAttribute(p, v); box.expandByPoint(corner); r = Math.max(r, corner.distanceToSquared(c)); } }); out.push({ ix, box, ball: new Sphere(c, Math.sqrt(r)) });
   };
   cut(Uint32Array.from({ length: n }, (_, i) => i)); return out;
 }
@@ -25,10 +38,10 @@ export function lumps(g: BufferGeometry, few = FEW, small = SMALL): Cut[] {
  */
 export function split(o: Mesh, few = FEW, small = SMALL): Mesh[] {
   const g = o.geometry, all = lumps(g, few, small); if (all.length < 2) return [];
-  const made = all.map(({ ix, ball }, i) => {
-    const q = new BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) q.setAttribute(k, a); q.setIndex(new BufferAttribute(ix, 1)); q.boundingSphere = ball;
+  const made = all.map(({ ix, ball, box }, i) => {
+    const q = new BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) q.setAttribute(k, a); q.setIndex(new BufferAttribute(ix, 1)); q.boundingSphere = ball; q.boundingBox = box;
     const m = new Mesh(q, o.material); m.name = `${o.name || 'form'}~${i}`; for (const k of ['material', 'castShadow', 'receiveShadow', 'renderOrder', 'customDepthMaterial'] as const) Object.defineProperty(m, k, { get: () => o[k], set: () => {}, configurable: true });
-    m.matrixAutoUpdate = false; m.layers.mask = o.layers.mask; return m;
+    boundStatic(m); m.matrixAutoUpdate = false; m.layers.mask = o.layers.mask; return m;
   });
   o.layers.mask = 0; o.add(...made); return made;
 }

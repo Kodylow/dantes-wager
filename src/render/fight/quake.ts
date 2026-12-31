@@ -1,3 +1,4 @@
+import { InstanceRing } from './instances.ts';
 import { BufferAttribute, DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, MeshStandardNodeMaterial, type Mesh } from 'three/webgpu';
 import { abs, attribute, cross, dot, exp, float, Fn, mix, normalize, positionGeometry, positionView, step, transformNormalToView, varying, vec3 } from 'three/tsl';
 import { rng } from '../../sim/math.ts';
@@ -9,9 +10,9 @@ import { drawn, Env, noise, ramp } from '../fx/env.ts';
 const CAP = 96, W = 12;
 /** The floor breaks: slabs are thrown up out of it in rings running outward, stand a moment, and go back. Real stone, one draw. */
 export class Quake {
-  mesh: Mesh; private env: Env; private data = new Float32Array(CAP * W); private buf = new InstancedInterleavedBuffer(this.data, W, 1); private i = 0; private until = 0; private rand = rng(771);
+  mesh: Mesh; private env: Env; private data = new Float32Array(CAP * W); private buf = new InstancedInterleavedBuffer(this.data, W, 1); private ring: InstanceRing; private until = 0; private rand = rng(771);
   constructor(env: Env, tone: readonly [number, number, number]) {
-    this.env = env; this.buf.setUsage(DynamicDrawUsage); for (let i = 0; i < CAP; i++) this.data[i * W + 3] = -1e4; const g = slab(); g.instanceCount = CAP; ['qAt', 'qLean', 'qForm'].forEach((n, i) => g.setAttribute(n, new InterleavedBufferAttribute(this.buf, 4, i * 4)));
+    this.env = env; this.buf.setUsage(DynamicDrawUsage); for (let i = 0; i < CAP; i++) this.data[i * W + 3] = -1e4; const g = slab(); this.ring = new InstanceRing(g, CAP); ['qAt', 'qLean', 'qForm'].forEach((n, i) => g.setAttribute(n, new InterleavedBufferAttribute(this.buf, 4, i * 4)));
     const m = new MeshStandardNodeMaterial({ metalness: 0 }), at = attribute<'vec4'>('qAt', 'vec4'), lean = attribute<'vec4'>('qLean', 'vec4'), form = attribute<'vec4'>('qForm', 'vec4'), n = varying(vec3(0)), up = varying(float(0)), age = env.clock.sub(at.w);
     m.positionNode = Fn(() => {
       // Thrown up in a tenth of a second, a little too far; it settles, stands, and sinks.
@@ -27,12 +28,13 @@ export class Quake {
   }
   /** `ok`: whether the floor there is whole. */
   hit(p: V3, r: number, floor: (x: number, z: number) => number | null) {
-    const R = this.rand, now = this.env.clock.value; for (const [k, n, tall] of [[0.36, 7, 0.3], [0.62, 12, 0.55], [0.95, 18, 0.42]] as const) for (let j = 0; j < n; j++) {
-      const a = (j + R() * 0.8) / n * 6.283 + k * 5, d = r * k * (0.88 + R() * 0.26), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, y = floor(x, z); if (y === null) continue; const i = this.i * W, o = 0.6 + R() * 1.1; this.i = (this.i + 1) % CAP;
-      this.data.set([x, y, z, now + d / 26, Math.cos(a) * o, 1, Math.sin(a) * o, 0, 0.4 + R() * R() * 0.8, tall * (0.45 + R() * 0.9), R() * 6.283, 1.5 + R() * 0.9], i);
-    } this.buf.needsUpdate = true; this.until = now + 3;
+    const R = this.rand, now = this.env.clock.value; let any = false; for (const [k, n, tall] of [[0.36, 7, 0.3], [0.62, 12, 0.55], [0.95, 18, 0.42]] as const) for (let j = 0; j < n; j++) {
+      const a = (j + R() * 0.8) / n * 6.283 + k * 5, d = r * k * (0.88 + R() * 0.26), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d, y = floor(x, z); if (y === null) continue; const i = this.ring.take() * W, o = 0.6 + R() * 1.1;
+      any = true; this.data.set([x, y, z, now + d / 26, Math.cos(a) * o, 1, Math.sin(a) * o, 0, 0.4 + R() * R() * 0.8, tall * (0.45 + R() * 0.9), R() * 6.283, 1.5 + R() * 0.9], i);
+    }
+    if (any) { this.buf.needsUpdate = true; this.until = now + 3; }
   }
-  update() { this.mesh.visible = this.env.clock.value < this.until; }
+  update() { this.mesh.visible = this.env.clock.value < this.until; if (!this.mesh.visible) this.ring.clear(); }
 }
 /** A piece broken out of a floor, one unit across and one high: worn flat above with a chipped rim, ragged below. Faces, not curves. */
 function slab() {

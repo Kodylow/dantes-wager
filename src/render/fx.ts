@@ -100,7 +100,7 @@ export class Fx {
       this.trail(sim, dt); if (P.state === 'dive' && P.move) this.hard = Math.min(45, 2 * Math.abs(P.move.from.y - P.move.to.y) / P.move.dur); else if (P.tumble > 0) { const l = this.heap(P.p, 5); if (l) this.leaves.drag(l, P.p, P.vel, dt, Math.min(1, P.tumble * 2)); }
       for (let i = 0; i < sim.hazards.length; i++) this.burning(sim.hazards[i], i, dt);
     }
-    this.weather.update(sim, dt); this.rings.update(sim); this.arrows.update(sim); this.sense.update(sim, sim.sensing, dt); this.leaps.update(sim, dt); this.hands.update(sim); this.fight.update(sim, dt, real); this.hornets?.update(dt); this.leaves.update(dt, this.warm > 0); this.irons.update(sim, dt); this.bits.flush(); this.stage.update(dt); if (this.elements) { this.elements.guests = this.stage.hearths; this.elements.lamps = this.stage.lamps; } this.elements?.update(sim, dt);
+    this.weather.update(sim, dt); this.rings.update(sim, this.warm > 0); this.arrows.update(sim); this.sense.update(sim, sim.sensing, dt); this.leaps.update(sim, dt); this.hands.update(sim); this.fight.update(sim, dt, real); this.hornets?.update(dt); this.leaves.update(dt, this.warm > 0); this.irons.update(sim, dt); this.bits.flush(); this.stage.update(dt); if (this.elements) { this.elements.guests = this.stage.hearths; this.elements.lamps = this.stage.lamps; } this.elements?.update(sim, dt);
     // Drawn once while empty, so that the first splash or arrow does not stop the game to build a shader.
     if (SHOW.on) this.rings.marks.visible = this.rings.columns.visible = false; if (this.warm > 0) { this.warm--; this.bits.mesh.visible = this.rings.marks.visible = this.rings.columns.visible = this.arrows.mesh.visible = true; }
   }

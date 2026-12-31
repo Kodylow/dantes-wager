@@ -16,6 +16,6 @@ export class Coin {
     if (k < 2) { m.position.y += 4.9 * a * (hops[k] - a); m.quaternion.copy(way).multiply(Q.setFromAxisAngle(X, 34 + s * 26)); return; }
     const flat = Math.min(1, a / 0.55), tilt = Math.PI / 2 * (1 - flat) ** 1.4; m.position.y = floor + 0.004 + R * Math.sin(tilt); m.quaternion.setFromAxisAngle(A.set(Math.cos(a * 19), 0, Math.sin(a * 19)), tilt);
   }
-  update(dt: number) { if (this.warm > 0 && --this.warm === 0 && this.lies <= 0) this.mesh.visible = false; if (this.lies > 0 && (this.lies -= dt) <= 0) this.mesh.visible = false; }
+  update(dt: number) { if (this.warm > 0 && --this.warm === 0) { this.mesh.frustumCulled = true; if (this.lies <= 0) this.mesh.visible = false; } if (this.lies > 0 && (this.lies -= dt) <= 0) this.mesh.visible = false; }
   drop() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); (this.mesh.material as MeshStandardNodeMaterial).dispose(); }
 }

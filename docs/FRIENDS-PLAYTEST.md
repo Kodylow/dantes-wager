@@ -74,3 +74,20 @@ The first browser check uses keyboard input and fresh profiles. Set `INFERNO_SLO
 **Before sending the link**, start with no data, enter the Wood, move, pause, reload, choose Continue and export a note. Check the browser console for missing files. If an update breaks the game, restore the previous complete upload to the same address. Avoid mixing assets from different builds. Ask testers to back up their Journeys before switching versions.
 
 For the latest practice options, Journey management, reading tools and sound settings, see [The third descent](THIRD-DESCENT.md).
+
+## Verify an upload
+
+Keep the verified ZIP and the extracted folder together. Upload only the contents of the extracted folder or the ZIP itself. The public root should contain `index.html` and `assets/`. Keep the previous ZIP for rollback. A fresh build produces a different ID even from the same source.
+
+Before upload, run `INFERNO_BROWSER=chrome node tools/check-recovery.mjs dist` with Playwright available. It simulates a failed renderer start in a disposable browser profile, downloads the last good Journey and checks the original save. On a failed scene load, players with a recoverable checkpoint can choose **Save journey to a file** before retrying. When importing a backup, keep the original file until the restored journey opens.
+
+After a direct upload, compare the public URL with the exact folder you uploaded. Replace the sample URL and keep the trailing slash.
+
+```sh
+node tools/check-live.mjs https://example.com/game/ dist
+node tools/check-live.mjs https://example.com/game/ dist --all
+```
+
+The first command compares HTML, scripts, workers, styles, physics, credits, the title image, trailer captions and a voice pack. The second downloads every file, including the movies. Both check response types for browser-loaded code and media. If the host builds from source, run the comparison against that host's build artifacts. A local rebuild has a different ID. If files differ, check for stale caches, automatic HTML rewriting or an incomplete upload before sharing the link.
+
+Public playtest links accept `?gl` and `?quality=low`, `medium` or `high`. They ignore developer switches, including chapter jumps. The automated campaign driver uses `?open` on loopback only.

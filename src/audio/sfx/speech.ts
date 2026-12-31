@@ -1,10 +1,11 @@
+import { launch } from '../../launch.ts';
 import { before, great, keyOf, RECORDED, STILL } from '../../story/spoken.ts';
 import type { Line, Scene } from '../../story/types.ts';
 import type { Mixer } from './mixer.ts';
 
 /** The preview and the friends build store one file per canto (tools/pack-voices.mjs).
  * Four bytes give the table length, then offsets and sizes, then the original recordings. */
-const bundled = import.meta.env.MODE === 'friends' || !!import.meta.env.VITE_PREVIEW;
+const bundled = launch.bundledVoices;
 const packs = new Map<string, Promise<(k: string) => ArrayBuffer>>();
 const bytes = async (path: string) => { const x = await fetch(new URL(`assets/sound/voices/${path}`, document.baseURI)); if (!x.ok) throw new Error(`${x.status}`); return x.arrayBuffer(); };
 function unpack(k: string) {

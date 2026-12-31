@@ -1,7 +1,8 @@
+import { launch } from '../../launch.ts';
 import { tsl, type N } from './nodes.ts';
 const { abs, ceil, dFdx, dFdy, dot, exp2, float, length, log2, max, mix, mod, round, sin, smoothstep, uniform, vec2, vec3 } = tsl;
 /** The engraving is off since 29 December: side by side it hid the form of cloth, stone and sky. Left out of the shaders entirely, which also build faster, unless the page is opened with `?ink`. */
-export const ENGRAVE = typeof location !== 'undefined' && /[?&]ink\b/.test(location.search);
+export const ENGRAVE = launch.query.has('ink');
 /** Strength of all engraving, on stone and in the sky, where it is built in. */
 export const engraved = uniform(ENGRAVE ? 1 : 0) as N;
 /**

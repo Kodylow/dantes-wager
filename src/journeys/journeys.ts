@@ -12,6 +12,7 @@ export const FRESH: Reach = { reached: 0, finished: false, slots: [] };
 export interface Card { id: string; name?: string; protected?: boolean; /** When it was last played. */ at: number; level: string; /** What he was about. */ place: string; lines: number; /** Seconds played. */ secs: number; /** A small picture, as a data address. */ pic: string }
 export interface Progress { level: string; objective: string; unlocked: number; finished: boolean }
 interface Kept { keys: Record<string, string>; reach: Reach }
+export type ImportResult = { card: Card } | { error: 'full' | 'invalid' | 'version' | 'storage' };
 export const MOST = 9;
 const INDEX = 'inferno.journeys', ONE = 'inferno.journey.', FORMAT = 'dantes-wager-journey';
 const text = (x: unknown, d = '', most = 200) => typeof x === 'string' ? x.slice(0, most) : d, count = (x: unknown) => typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : 0;
@@ -30,6 +31,14 @@ function kept(x: unknown): Kept | null {
   const r = (o.reach && typeof o.reach === 'object' ? o.reach : {}) as Record<string, unknown>; return { keys, reach: { reached: Math.round(count(r.reached)), finished: r.finished === true, slots: Array.isArray(r.slots) ? r.slots.slice(0, 4) : [] } };
 }
 const json = (t: string | null): unknown => { try { return JSON.parse(t ?? 'null'); } catch { return null; } };
+
+function checkpointLevel(keys: Record<string, string>) {
+  const s = json(keys['inferno.save']) as { level?: unknown; kept?: unknown } | null;
+  if (s?.kept != null && (typeof s.kept !== 'object' || Array.isArray(s.kept))) return null;
+  // A damaged modern checkpoint must not quietly become an older chapter.
+  const level = 'inferno.save' in keys ? text(s?.level) : keys['inferno.level'];
+  return level && told(level) ? level : null;
+}
 
 export class Journeys {
   private S: Shelf; private cards: Card[] = []; private live = '';
@@ -138,12 +147,35 @@ export class Journeys {
     if (id === this.live && current) Object.assign(k.keys, current);
     return JSON.stringify({ format: FORMAT, v: 1, card: c, ...k });
   }
-  /** A journey out of such a file goes beside the others. Null when it is not one, or there is no room. */
-  unpack(file: string): Card | null {
-    const o = json(file) as { format?: unknown; card?: unknown } | null;
-    if (o?.format !== FORMAT || this.full) return null;
+  /** A failed scene may have replaced the player and world already. Take
+   * only the last checkpoint and its saved companions, without a new save. */
+  rescue(reach: Reach, queued: string | null) {
+    const k = this.copy(reach);
+    if (queued) k.keys['inferno.save'] = queued;
+    const level = checkpointLevel(k.keys);
+    if (!level) return null;
+    const c = { ...this.now, level: circle(level) };
+    return JSON.stringify({ format: FORMAT, v: 1, card: c, ...k });
+  }
+  /** A journey from a file goes beside the others. Never silently turn a
+   * broken checkpoint or a newer format into a journey starting in the wood. */
+  restore(file: string): ImportResult {
+    const o = json(file) as { format?: unknown; card?: unknown; v?: unknown; keys?: Record<string, unknown> } | null;
+    if (this.full) return { error: 'full' };
+    if (o?.format !== FORMAT || !o.keys || typeof o.keys !== 'object' || Array.isArray(o.keys)) return { error: 'invalid' };
+    if (o.v !== undefined && o.v !== 1) return { error: 'version' };
     const k = kept(o), c = card(o.card);
-    return k && c ? this.insert(c, k) : null;
+    if (!k || !c) return { error: 'invalid' };
+    if ('inferno.save' in o.keys && typeof o.keys['inferno.save'] !== 'string') return { error: 'invalid' };
+    const level = checkpointLevel(k.keys);
+    if (level) c.level = circle(level);
+    else if (c.level || 'inferno.save' in o.keys || 'inferno.level' in o.keys) return { error: 'invalid' };
+    const added = this.insert(c, k);
+    return added ? { card: added } : { error: 'storage' };
+  }
+  unpack(file: string): Card | null {
+    const result = this.restore(file);
+    return 'card' in result ? result.card : null;
   }
   /** Copies, file imports and restored cards all go into a free slot. */
   private insert(source: Card, k: Kept): Card | null {

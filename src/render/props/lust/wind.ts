@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, DoubleSide, Group, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Mesh, MeshBasicNodeMaterial, PlaneGeometry, RepeatWrapping, RGBAFormat, type Node } from 'three/webgpu';
+import { AdditiveBlending, Box3, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, DoubleSide, Group, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, Mesh, MeshBasicNodeMaterial, PlaneGeometry, RepeatWrapping, RGBAFormat, Sphere, Vector3, type Node } from 'three/webgpu';
 import { attribute, cameraPosition, color, cos, cross, float, fract, normalize, positionLocal, positionWorld, sin, smoothstep, texture, uniform, uv, varying, vec2, vec3 } from 'three/tsl';
 import level from '../../../levels/lust.ts';
 import { AXIS } from '../../../levels/lust/plan.ts';
@@ -24,14 +24,23 @@ export function winds(r: R): Group {
     const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide }); m.positionNode = c.add(s.mul(cos(ang)).add(v.mul(sin(ang))).mul(a.z)).add(s.mul(positionLocal.x).add(v.mul(positionLocal.y)));
     const tail = varying(positionLocal.z.add(0.5)), end = varying(ends(u)), far = positionWorld.distance(cameraPosition);
     m.colorNode = color(st.off ? 0xd8d0ff : st.id === 'thread' ? 0x9db4d8 : 0xa79fd6).mul(tail.clamp(0.001, 1).pow(1.6)).mul(end).mul(open).mul(smoothstep(0.7, 4, far)).mul(float(1).sub(smoothstep(40, 150, far))).mul(st.off ? 0.75 : 0.5);
-    const threads = new Mesh(q, m); threads.frustumCulled = false; g.add(threads);
+    // The shader interpolates the packed samples, including the loop seam. Bound those
+    // exact positions, plus the widest orbit, half the ribbon and rounding error.
+    const path = new Box3(), point = new Vector3();
+    for (let i = 0; i < data.length; i += 4) path.expandByPoint(point.set(
+      DataUtils.fromHalfFloat(data[i]) + AXIS.x, DataUtils.fromHalfFloat(data[i + 1]), DataUtils.fromHalfFloat(data[i + 2]) + AXIS.z,
+    ));
+    const boundingSphere = path.getBoundingSphere(new Sphere());
+    boundingSphere.radius += R0 * 1.04 + 0.05;
+    // Object bounds leave the geometry centre used for transparent sorting untouched.
+    g.add(Object.assign(new Mesh(q, m), { boundingSphere }));
     // Skin: seen edge on, torn into strips, gone when the eye is inside it.
     const seg = Math.round(L / 1.6), ring = 14, pos: number[] = [], uvs: number[] = [], idx: number[] = [];
     for (let i = 0; i <= seg; i++) { const sm = i / seg * L, p = air.point(sm), f = air.frame(sm); for (let j = 0; j <= ring; j++) { const w = j / ring * Math.PI * 2, x = Math.cos(w) * R0, y = Math.sin(w) * R0; pos.push(p.x + f.r.x * x + f.u.x * y, p.y + f.r.y * x + f.u.y * y, p.z + f.r.z * x + f.u.z * y); uvs.push(i / seg, j / ring); if (i < seg && j < ring) { const o = i * (ring + 1) + j; idx.push(o, o + ring + 1, o + 1, o + 1, o + ring + 1, o + ring + 2); } } }
     const tube = new BufferGeometry(); tube.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); tube.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2)); tube.setIndex(idx); tube.computeVertexNormals();
     const w = uv(), wy = w.y.mul(6.2832), along = w.x.mul(L), torn = mx_noise_float(vec3(cos(wy).mul(2.6), sin(wy).mul(2.6), along.sub(clock.mul(air.speed)).mul(0.11))), fine = mx_noise_float(vec3(cos(wy).mul(7), sin(wy).mul(7), along.sub(clock.mul(air.speed * 1.3)).mul(0.2)));
     const k = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide }); k.colorNode = color(0x7f76b4).mul(smoothstep(0.05, 0.75, torn.add(fine.mul(0.5)))).mul(ends(w.x)).mul(open).mul(smoothstep(3, 14, far)).mul(float(1).sub(smoothstep(50, 140, far))).mul(st.off ? 0.34 : 0.2);
-    const skin = new Mesh(tube, k); skin.frustumCulled = false; g.add(skin); all.push({ id: st.id, open });
+    g.add(new Mesh(tube, k)); all.push({ id: st.id, open });
   }
   let first = true;
   const tick: Tick = (_t, dt, sim, scene) => {

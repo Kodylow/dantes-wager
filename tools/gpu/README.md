@@ -68,3 +68,11 @@ Every picture of 512 points a side or more that comes as a file is pressed on th
 
 ## What reading the scanned stone costs
 `node tools/gpu/scans.mjs` times `readScan` in `src/render/skins/scans.ts` against reading all three planes everywhere. On GitHub's Apple chip, four layers over a 1080p picture took 2.9, 13.7 and 6.6 ms (near, middle, far) with every plane read. Leaving out the planes that carry almost nothing takes 1.0, 1.4 and 1.0 on a face that points one way, and saves nothing beyond the near distance on one that points three ways. Telling the card how the picture shrinks (`grad`) so that the branch is strictly correct took 2.6 to 3.4, and up to 15 on a corner.
+
+## Check culling without a GPU
+
+Run `node tools/gpu/culling.ts` from the repository root. The probe builds fixed solids and selected procedural scenery for Gym, Elements, Malebolge and Cocytus. It looks in both directions at each waypoint and tests the directional shadow camera separately. For every mesh dropped by the box test after the sphere passes, it checks every referenced vertex against a common separating frustum plane. It fails if it cannot prove the rejection.
+
+The 31 December sweep covered 942 player views and 471 shadow views. Of the selected geometry it removed 243 camera submissions and nine shadow submissions. For a rendered spot check, run `node tools/shot.mjs lust --at 0 --w 640 --settle 2 --port 5387 --out shots/lust-culling`. Against main at 14c4b556 this opening frame went from 2,175,695 to 2,074,617 triangles with 442 calls in both captures. Software rendering, 640 × 360, tick 2. This does not measure frame pacing.
+
+Use the FX, combat and scenery tests for delayed particles, pool wrap, camera reversals, moving wings, wind paths, wall tiers and shadow bounds. Before tightening anything else, compare production frame times on the same hardware and inspect camera cuts and low-angle shadows. Keep moving characters, telegraphs and transparent effects visible until their complete motion can be bounded.
