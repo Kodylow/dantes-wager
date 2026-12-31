@@ -208,7 +208,7 @@ export class Severed {
       if (P.bounced > 2 && P.v.lengthSq() < 0.01 && P.w.lengthSq() < 0.06 || P.t > 6) { P.rest = true; }
     }
   }
-  dispose(scene: Scene) { scene.remove(this.caps); this.caps.dispose(); for (const k of this.kits.values()) for (const P of k.pieces) { scene.remove(P.hold); P.mesh.skeleton.dispose(); } }
+  dispose(scene: Scene) { scene.remove(this.caps); this.caps.dispose(); this.caps.geometry.dispose(); for (const k of this.kits.values()) for (const P of k.pieces) { scene.remove(P.hold); P.mesh.skeleton.dispose(); } }
 }
 const shown = (o: Object3D | null): boolean => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
 /** Out of the body, square to the cut. */

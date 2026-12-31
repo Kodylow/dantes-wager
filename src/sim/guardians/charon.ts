@@ -20,6 +20,12 @@ export const K = {
   answer: 2, slip: 12,
 } as const;
 export type Phase = 'sleep' | 'wake' | 'deck' | 'rise' | 'hull' | 'halves' | 'keel' | 'won';
+const directions = {
+  deck: 'He will not carry the living. Break his oar',
+  hull: 'He stands on the bed of the river. Keep off the holes',
+  halves: 'He has broken his own ship. Climb between the halves',
+  keel: 'Hold the keel',
+} satisfies Partial<Record<Phase, string>>;
 export type ActKind = 'sweep' | 'chop' | 'grab' | 'hurl' | 'fell' | 'pike' | 'heave' | 'swat' | 'fist' | 'rake' | 'rock';
 /** The blow he is dealing. `dir`: the side it comes from. `n`: blows still to come. `u`: how far the thing that sweeps has gone: an angle for the oar, metres along for a hand. */
 export interface Act { kind: ActKind; t: number; at: V3; hit: boolean; hand: Hand; n: number; dir: number; stuck: boolean; u: number }
@@ -42,6 +48,7 @@ const WADE = 36;
 
 /** "An old man, hoary with the hair of eld, / Crying: Woe unto you, ye souls depraved!" (3.83-84). */
 export class Charon extends Being<CharonSpec> {
+  readonly restartDirections = directions;
   phase: Phase = 'sleep'; pt = 0; frame: Frame = { base: v(0, -8, -33), lean: 2, yaw: 0, gaze: v(0, 2, 20), jaw: 0.1, L: limb('L'), R: limb('R') };
   act: Act | null = null; ride: { id: RideId; step: number; t: number; go: boolean; wait: number; n: number; from: V3; answered: boolean } | null = null;
   /** The dead aboard: at what time each was swept off her, and which way; 0 while he stands. */ souls = SOULS.map(() => ({ t: 0, x: 0, z: 0 })); /** Holes in her, and when each was made. */ holes = Array.from({ length: M.plank.cols * M.plank.rows }, () => 0);
@@ -85,7 +92,7 @@ export class Charon extends Being<CharonSpec> {
     if (this.ride) this.riding(h);
     else switch (this.phase) {
       case 'sleep': this.go(h, 'wake'); if (!this.spec.aboard) h.say('objective', 'Get aboard'); break;
-      case 'wake': if (this.pt > 1 && this.pt - DT <= 1) h.cue('cry', this.world(headOf(this.frame))); if (this.pt > K.wake && this.mine(h.player.p).z < M.ship.l - 3) { this.go(h, 'deck'); h.say('objective', 'He will not carry the living. Break his oar'); } break;
+      case 'wake': if (this.pt > 1 && this.pt - DT <= 1) h.cue('cry', this.world(headOf(this.frame))); if (this.pt > K.wake && this.mine(h.player.p).z < M.ship.l - 3) { this.go(h, 'deck'); h.say('objective', directions.deck); } break;
       case 'deck': this.deck(h); this.under(h); break;
       case 'rise': this.rising(h); this.under(h); break;
       case 'hull': this.hull(h, inp); this.under(h); break;
@@ -202,7 +209,7 @@ export class Charon extends Being<CharonSpec> {
     const t = this.pt, on = (s: number) => t > s && t - DT <= s, P = this.mine(h.player.p); if (on(0.3)) { h.cue('blade-snaps', this.world(v(0, 1, -8))); this.blade = 0; } if (on(1)) h.cue('stands', this.world(headOf(this.frame))); if (on(2.2)) h.cue('cry', this.world(headOf(this.frame)));
     if (on(3.9) && !this.felled) { this.felled = DT; h.cue('mast-falls', this.world(v(0, 6, M.mast.z))); this.renew(h); } if (on(4.5)) h.strike(this.world(v(0, 0, 0)), 4.4, 1.1, 30, 'shaft');
     if (on(5.6)) { h.cue('hull', this.world(v(0, 0, 0))); this.clear((_x, z) => Math.abs(z) < 6, 0, 0); this.hole(h, 10); this.hole(h, 13); if (cellOf(P) === 10 || cellOf(P) === 13) this.struck(h, 10, v(P.x, 0, P.z - 2), 7); }
-    this.list = 0.05 * Math.sin(t * 0.8) + (t > 3 ? 0.07 * Math.sin(t * 5) * Math.exp(-(t - 3)) : 0); if (t > K.rise) { this.go(h, 'hull'); h.say('objective', 'He stands on the bed of the river. Keep off the holes'); }
+    this.list = 0.05 * Math.sin(t * 0.8) + (t > 3 ? 0.07 * Math.sin(t * 5) * Math.exp(-(t - 3)) : 0); if (t > K.rise) { this.go(h, 'hull'); h.say('objective', directions.hull); }
   }
   private hole(h: Host, i: number) { if (i < 0 || this.holes[i]) return; this.holes[i] = this.since; h.cue('plank', this.world(cellAt(i))); this.renew(h); }
   private hull(h: Host, inp: Input) {
@@ -241,7 +248,7 @@ export class Charon extends Being<CharonSpec> {
     if (a?.kind !== 'rock') this.list += (0.06 * Math.sin(this.pt) - this.list) * 0.06;
     if (!a) {
       if ((this.lull -= DT) > 0) return; if (this.wounds >= D.wounds) { this.start(h, 'vex', P); return; } const w = KEEL[this.n++ % KEEL.length], q = onKeel(P); this.inWindow = 0;
-      if (w === 'fist') { this.begin(h, 'fist', q, { hand: P.z > this.frame.base.z ? 'R' : 'L', n: this.wounds > 5 ? 2 : this.wounds > 0 ? 1 : 0 }); this.once(h, 'fist', 'His fist. {parry} Turn it, or {dodge}, and {attack} while it is down'); } else if (w === 'rake') { this.begin(h, 'rake', q, { dir: P.z > 0 ? -1 : 1 }); this.once(h, 'rake', 'His hand, along the keel. {jump}'); } else { this.begin(h, 'rock', q, { dir: this.n % 2 ? 1 : -1 }); this.once(h, 'rock', 'He rocks her. {parry} Hold fast'); } return;
+      if (w === 'fist') { this.begin(h, 'fist', q, { hand: P.z > this.frame.base.z ? 'R' : 'L', n: this.wounds > 5 ? 2 : this.wounds > 0 ? 1 : 0 }); this.once(h, 'fist', 'His fist. {parry} Turn it, or {dodge}, and {attack} while it is down'); } else if (w === 'rake') { this.begin(h, 'rake', q, { dir: P.z > 0 ? -1 : 1 }); this.once(h, 'rake', 'His hand, along the keel. {jump} twice or {dodge} through it'); } else { this.begin(h, 'rock', q, { dir: this.n % 2 ? 1 : -1 }); this.once(h, 'rock', 'He rocks her. {parry} Hold fast'); } return;
     }
     a.t += DT;
     if (a.kind === 'fist') {
@@ -280,8 +287,8 @@ export class Charon extends Being<CharonSpec> {
     if (R.id === 'over') { if (R.step >= 2) this.over = Math.max(this.over, R.step > 2 ? 1 : smooth(u)); this.flood += (M.water - this.flood) * DT * 1.5; }
     if (R.id === 'vex') { if (c === 'word') this.stilled = smooth((u - 0.25) / 0.6); if (R.step > 2) this.stilled = 1; if (c === 'quake') this.quake = smooth(u * 1.3); if (R.step > 4) { this.quake = 1; this.sleep = smooth(u * 1.6 - 0.25); } }
     const s = this.saddle(); h.seat(this.world(s.p), s.yaw + this.spec.yaw); if (R.t < B.dur) return; if (++R.step < L.length) return; const id = R.id; if (id === 'vex') this.lay0 = R.from; else h.release(); this.ride = null;
-    if (id === 'stave') { this.best = 0; this.broken = 1; this.cuts = 0; this.go(h, 'halves'); this.onRung(h, 0); h.say('objective', 'He has broken his own ship. Climb between the halves'); }
-    else if (id === 'over') { this.over = 1; this.flood = M.water; this.go(h, 'keel'); h.release(); h.place(this.world(v(0, M.keel.y + 0.05, -4)), Math.PI / 2 + this.spec.yaw); h.say('objective', 'Hold the keel'); }
+    if (id === 'stave') { this.best = 0; this.broken = 1; this.cuts = 0; this.go(h, 'halves'); this.onRung(h, 0); h.say('objective', directions.halves); }
+    else if (id === 'over') { this.over = 1; this.flood = M.water; this.go(h, 'keel'); h.release(); h.place(this.world(v(0, M.keel.y + 0.05, -4)), Math.PI / 2 + this.spec.yaw); h.say('objective', directions.keel); }
     else { this.stilled = this.quake = this.sleep = 1; this.go(h, 'won'); this.win(); this.phase = 'won'; h.say('objective', 'It is so willed there where is power to do / That which is willed'); }
   }
   private strikeBeat(h: Host, B: Beat) { const R = this.ride!; h.cue(`${R.id}-${B.cue}`, h.player.p, R.step); if (B.ask === 'attack') h.addIre(10); if (R.id === 'vex') h.flag(`${this.spec.id}.${B.cue}`); }

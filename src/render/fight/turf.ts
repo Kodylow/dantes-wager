@@ -19,7 +19,10 @@ export type Floor = (p: V3) => { y: number; wet: number; /** The level floor of 
 
 /** Wet leaves and clods of earth. Thrown up once by the processor, which also works out where and when each comes down; the card flies them, turns them over and leaves them lying there. One draw. */
 export class Turf {
-  /** One brown until the place shows what its leaves look like. */ private pic = texture(spare(120, 82, 48));
+  /** One brown until the place shows what its leaves look like. */ private readonly fallback = spare(120, 82, 48);
+  private pic = texture(this.fallback);
+  // The level owns any litter map that replaces the fallback.
+  dispose() { this.fallback.dispose(); }
   mesh: Mesh; readonly rand = rng(6113); private data = new Float32Array(CAP * STRIDE); private buf = new InstancedInterleavedBuffer(this.data, STRIDE, 1); private i = 0; private env: Env; private floor: Floor; private until = 0; private spent = 0;
   constructor(env: Env, floor: Floor) {
     this.env = env; this.floor = floor; for (let i = 0; i < CAP; i++) this.data[i * STRIDE + 3] = -1e4; this.buf.setUsage(DynamicDrawUsage); const s = new OctahedronGeometry(1, 1); s.deleteAttribute('uv'); s.deleteAttribute('normal'); const o = mergeVertices(s), g = new InstancedBufferGeometry(); o.computeVertexNormals(); g.setAttribute('position', o.getAttribute('position')); g.setAttribute('normal', o.getAttribute('normal')); g.setIndex(o.index); g.instanceCount = CAP;

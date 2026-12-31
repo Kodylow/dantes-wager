@@ -181,6 +181,8 @@ export interface Guardian {
   reset(h: Host): void;
   /** What a save from this moment has to hold of him, as plain JSON, or null if the fight could not be taken up from it. */
   keep(h: Host): object | null;
+  /** Directions for a restart that can differ from the live fight or the last checkpoint. */
+  readonly restartDirections?: Readonly<Record<string, string>>;
   /** Newly made, and read back from a save. */
   restore(h: Host, was: Record<string, unknown>): void;
   /** Text for the interact button, when this guardian offers one here. */

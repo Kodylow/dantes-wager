@@ -127,6 +127,15 @@ export class Guardians implements Host {
   /** The checkpoint that stood when each was beaten. Some of them carry him a long way as they are, and none will carry him again: a save waits for the next one. */ private wonAt = new Map<Guardian, V3>();
   /** What to write down of each, or null while one of them is in the middle of something that cannot be. */
   keep(): Record<string, object> | null { const out: Record<string, object> = {}; for (const g of this.all) if (this.awake.has(g)) { const x = this.wonAt.get(g) === this.checkpoint ? null : g.keep(this); if (!x) return null; if (g.won || Object.keys(x).length) out[g.spec.id] = x; } return out; }
+  restartObjective(states: Record<string, unknown>): string | undefined {
+    for (const g of this.all) {
+      const saved = states[g.spec.id], text = g.restartDirections;
+      if (!text || !saved || typeof saved !== 'object' || !('phase' in saved)) continue;
+      if ('won' in saved && saved.won) continue;
+      const phase = saved.phase;
+      if (typeof phase === 'string' && Object.hasOwn(text, phase)) return text[phase];
+    }
+  }
   /** Just after the sim has gone back to a checkpoint from another day. One not yet beaten sleeps until what woke him wakes him again. */
   restore(was: Record<string, unknown>) {
     for (const g of this.all) { const x = was[g.spec.id]; if (!x || typeof x !== 'object') continue; this.cur = g; this.awake.add(g); this.flag(`${g.spec.id}.awake`); g.restore(this, x as Record<string, unknown>); if (g.won) this.flag(`${g.spec.id}.won`); }

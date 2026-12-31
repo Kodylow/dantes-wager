@@ -1,1 +1,53 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230b0d12'/><path d='M16 5l9 19H7z' fill='none' stroke='%23ff6a2b' stroke-width='2.5'/></svg>"><title>Dante’s Wager</title></head><body><canvas id="view"></canvas><div id="ui"></div><script type="module" src="/src/main.ts"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0a0607">
+  <meta name="description" content="Descend through twelve chapters of Dante’s Inferno. Run, climb and fight your way back to the stars in this browser adventure.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230b0d12'/><path d='M16 5l9 19H7z' fill='none' stroke='%23ff6a2b' stroke-width='2.5'/></svg>">
+  <title>Dante’s Wager</title>
+  <!-- Paint before the game bundle arrives. Keep recovery usable if that download fails. -->
+  <style>
+    html, body { margin: 0; background: #0a0607 }
+    #opening { position: fixed; z-index: 999; inset: 0; display: grid; place-content: center;
+      background: radial-gradient(ellipse at 50% 45%, #0a0607b8, #0a0607f5), url('/assets/home/reel.jpg') center / cover;
+      color: #f0e4cd; font: 19px/1.45 "Iowan Old Style", Palatino, Georgia, serif; text-align: center; overflow: auto; padding: 24px }
+    #opening[hidden], #opening .recovery, #opening.failed .waiting { display: none }
+    #opening.failed .recovery { display: block }
+    #opening strong { font-size: clamp(32px, 6vw, 70px); font-weight: normal; font-variant: small-caps; letter-spacing: .03em }
+    #opening p { margin: 10px auto; max-width: 39ch; color: #ddc7a3 }
+    #opening a { display: inline-block; padding: 10px; color: #ffb074; text-underline-offset: 4px }
+    #opening svg { display: block; width: min(216px, 52vw); margin: 0 auto 12px }
+  </style>
+  <script>
+    // A failed module never gets as far as the game's own error handler.
+    addEventListener('error', function (event) {
+      if (event.target instanceof HTMLScriptElement && event.target.type === 'module') {
+        document.addEventListener('DOMContentLoaded', showStartupError, { once: true });
+        showStartupError();
+      }
+    }, true);
+    function showStartupError() {
+      const opening = document.getElementById('opening');
+      if (opening && !opening.hidden) opening.classList.add('failed');
+    }
+  </script>
+</head>
+<body>
+  <div id="opening" role="status">
+    <svg viewBox="0 0 216 17" aria-hidden="true"><path d="M0 8.5H96M120 8.5H216" stroke="#d9bf92" opacity=".6"/><path d="m108 0 2.4 6.1 6.1 2.4-6.1 2.4L108 17l-2.4-6.1-6.1-2.4 6.1-2.4Z" fill="#ff9a4d"/></svg>
+    <strong>Dante’s Wager</strong>
+    <p class="waiting">Opening the way down…</p>
+    <noscript>Enable JavaScript to play.</noscript>
+    <div class="recovery">
+      <p id="opening-error">The game could not download. Check your connection and try again.</p>
+      <a href="" id="retry-opening">Try again</a>
+      <a href="?gl" id="compatibility">Use WebGL</a>
+    </div>
+  </div>
+  <canvas id="view"></canvas>
+  <div id="ui"></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

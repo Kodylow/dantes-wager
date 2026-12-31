@@ -15,9 +15,11 @@ it('keeps the previous save intact and retries an immutable checkpoint with back
   vi.stubGlobal('localStorage', { setItem, getItem: () => text });
   const writer = new CheckpointWriter(), kept = { hp: 9 };
   writer.submit({level:'wood', kept}, 0); kept.hp = 0;
+  expect(parseSave(writer.queued)).toEqual({level:'wood', kept:{hp:9}});
   expect(readSave()?.level).toBe('gate'); writer.retry(999); expect(setItem).toHaveBeenCalledTimes(1);
   writer.retry(1000); full = false; writer.retry(2999); expect(writer.pending).toBe(true);
   writer.retry(3000); expect(readSave()?.kept).toEqual({hp:9}); expect(writer.pending).toBe(false);
+  expect(writer.queued).toBeNull();
 });
 it('a failed transition cannot overwrite a newer destination or a switched journey', () => {
   const w = new CheckpointWriter(), setItem = vi.fn().mockImplementationOnce(() => { throw Error(); });

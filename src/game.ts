@@ -42,7 +42,7 @@ import type { RivalPhase } from './sim/rivals/rivals.ts';
 import { NAMES } from './sim/rivals/words.ts';
 import { thinOf } from './render/body/breeds.ts';
 import { HEAVES, HUNGRY, RAMS } from './render/body/cue.ts';
-import { foretell, makeEnemy, makePlayer, type Rig } from './render/characters.ts';
+import { foretell, makeEnemy, makePlayer, releasePlayer, type Rig } from './render/characters.ts';
 import { Steady } from './render/steady.ts';
 import { Audio } from './audio/audio.ts';
 import { Judge, VERDICTS } from './story/verdicts.ts';
@@ -220,14 +220,25 @@ export class Game {
   /** He goes on within the circle: what he has written in it is not yet reckoned up. */ private goes = false;
   /** Whether the story is written down as it goes. Off for tools and tests. */ saves = false; /** A checkpoint has been passed and is not written down yet. */ private owed = false; /** The level was taken up from a save. */ resumed = false; /** How he came into this place out of another of the same circle, as long as a save has to tell it. */ private way: Way | null = null; /** The circle he is in. */ get circle() { return circle(this.id); }
   /** Writes down where the story stands, if it can be told now: not in the middle of a scene or of some fights. */
-  save() { if (!this.saves || !this.sim || this.sim.done || this.opening || !told(this.id)) return; const kept = this.sim.keep(); if (kept) { if (!(this.id in PART)) this.way = null; this.checkpoints.submit({ level: this.id, kept, ...this.way ? { way: this.way } : {} }); this.owed = false; } }
+  save() {
+    if (!this.saves || !this.sim || this.sim.done || this.opening || !told(this.id)) return;
+    const kept = this.sim.keep();
+    if (!kept) return;
+    if (!(this.id in PART)) this.way = null;
+    this.checkpoints.submit({ level: this.id, kept, ...this.way ? { way: this.way } : {} });
+    if (this.owed && !this.checkpoints.pending) this.hud.checkpoint(true);
+    this.owed = false;
+  }
+  /** Some runs, including the Malebranche chase, only allow a retry until the run ends. */
+  get retryOnly() { return this.saves && this.owed; }
   /** What he has met and killed goes with him from canto to canto, and is written down as it happens. */
   private know() { const k = this.sim.known = new Toll(this.saves ? readKnown() : null); if (this.saves) k.onChange = () => writeKnown(k.keep()); }
   private async build(l: Level, seed: number, kept: unknown = null, way: Way | null = null, me = this.wanted) {
-    if (this.sim) { this.director.dispose(); this.arms.dispose(); this.legion?.dispose(); this.men?.dispose(); this.fx.dispose(); FALLEN.now?.dispose(); FALLEN.now = null; this.post.dispose(); this.guardians.dispose(); this.stage.dispose(); }
+    const reflection = this.stage?.takeReflection(l.mood);
+    if (this.sim) { this.director.dispose(); this.arms.dispose(); this.legion?.dispose(); this.men?.dispose(); this.fx.dispose(); FALLEN.now?.dispose(); FALLEN.now = null; this.post.dispose(); this.guardians.dispose(); if (this.me) releasePlayer(this.me); this.stage.dispose(); }
     const on = !!way && circle(l.id) === this.circle && this.goes; this.goes = false; this.id = l.id; this.way = way; const sim = () => new Sim(l, seed, recall(), rivals()); this.sim = sim(); this.owed = false; this.resumed = !!kept && this.sim.resume(kept); if (!this.resumed) { if (kept) console.warn('the save no longer fits this level'); if (kept || way) this.sim = arrive(l, way, sim); } this.know(); this.help = this.want; if (!on) this.book.open(this.circle); this.book.hold(this.sim.warrior.arms); if (!on) { this.tried.clear(); this.stood = standing(this.book, this.circle); } this.offered = this.book.ready || this.book.apt; this.dress();
-    await yieldFrame(); if (me !== this.wanted) return;
-    this.stage = new Stage(l, { deferProps: true }); this.stage.renderer = this.r;
+    await yieldFrame(); if (me !== this.wanted) { reflection?.dispose(); return; }
+    this.stage = new Stage(l, { deferProps: true, reflection }); this.stage.renderer = this.r;
     await this.stage.buildProps(yieldFrame); if (me !== this.wanted) return;
     if (!this.sim.level.horde) FALLEN.now = new Dolls(this.sim); this.fx = new Fx(this.stage.scene, this.sim, this.r); if (this.fx.elements) this.fx.elements.eye = this.rail.cam;
     await yieldFrame(); if (me !== this.wanted) return;
@@ -267,7 +278,7 @@ export class Game {
     else if (e.t === 'rival') this.man(e.phase, e.p);
     else if (e.t === 'respawn') { this.slow.stop(); this.rail.snap(s.player.p, s.player.yaw); this.mark(); }
     else if (e.t === 'checkpoint') { this.owed = true; if (s.time > 1) this.me.pray?.(); } else if (e.t === 'kill') this.me.slew?.(); else if (e.t === 'set') this.book.win(e.id); else if (e.t === 'won') this.book.hold([e.weapon]);
-    else if (e.t === 'next') { const n = e.level, way = leave(s, this.way), here = this.circle; this.goes = !!way; this.owed = false; if (this.saves && told(n)) this.checkpoints.submit({ level: n, kept: null, ...way ? { way } : {} }); this.shelve(); queueMicrotask(() => { if (!this.saves && this.onTrialEnd) this.onTrialEnd(); else if (n === 'end') this.onEnd(); else if (!way && this.onWritten && here in CANTOS) this.onWritten(here, this.stood, n); else { this.hud.cover(true, n in PART ? LEVELS[n]!.title : 'Descending'); void this.load(n, 1, null, way).then(() => this.hud.cover(false)); } }); }
+    else if (e.t === 'next') { const n = e.level, way = leave(s, this.way), here = this.circle; this.goes = !!way; this.owed = false; if (this.saves && told(n)) this.checkpoints.submit({ level: n, kept: null, ...way ? { way } : {} }); this.shelve(); queueMicrotask(() => { if (!this.saves && this.onTrialEnd) this.onTrialEnd(); else if (n === 'end') this.onEnd(); else if (!way && this.onWritten && here in CANTOS) this.onWritten(here, this.stood, n); else { this.hud.cover(true, n in PART ? LEVELS[n]!.title : 'Descending'); void this.load(n, 1, null, way).then(() => this.hud.cover(false), this.onLoadError); } }); }
   }
   /** One of the men who come back has done something. */
   private man(what: RivalPhase, p: V3) {
@@ -339,6 +350,7 @@ export class Game {
   }
   /** Dante's words over the foe he is ending, heard and read. */
   private speak(dt: number) { const id = this.judge.update(this.sim, dt); if (id) this.audio.verdict(id); if (this.judge.now === this.saying) return; this.saying = this.judge.now; if (this.saying) this.hud.verdict(VERDICTS[this.saying]); else { this.audio.verdict(null); if (!this.sim.cutscene) this.hud.verdict(null); } }
+  onLoadError?: (error: unknown) => void;
   onTrialEnd?: () => void;
   onEnd() { this.paused = true; }
   /** The world holds its breath while a peril of the flight waits for his answer, and lets it go when he has given it. */

@@ -104,7 +104,7 @@ export class Fx {
     // Drawn once while empty, so that the first splash or arrow does not stop the game to build a shader.
     if (SHOW.on) this.rings.marks.visible = this.rings.columns.visible = false; if (this.warm > 0) { this.warm--; this.bits.mesh.visible = this.rings.marks.visible = this.rings.columns.visible = this.arrows.mesh.visible = true; }
   }
-  dispose() { this.leaves.dispose(); this.elements?.dispose(); this.sky.dispose(); this.fight.dispose(this.scene); for (const m of this.meshes) { this.scene.remove(m); m.geometry.dispose(); for (const q of Array.isArray(m.material) ? m.material : [m.material]) q.dispose(); } }
+  dispose() { this.leaps.dispose(); this.leaves.dispose(); this.elements?.dispose(); this.sky.dispose(); this.fight.dispose(this.scene); for (const m of this.meshes) { this.scene.remove(m); m.geometry.dispose(); for (const q of Array.isArray(m.material) ? m.material : [m.material]) q.dispose(); } }
 
   /** What a beat of a cutscene throws into the air, at the size of giants. */
   burstOn(b: Burst) {

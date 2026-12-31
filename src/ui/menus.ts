@@ -26,7 +26,7 @@ export interface Noting { key: string; open(): void; /** Kept in the browser, an
 export interface Host {
   cantos(): Canto[]; here(): string; objective(): string; started(): boolean; finished(): boolean; still(): boolean; settings(): Group[]; /** The men who remember him, written out, or null where there are none. */ rivals(): HTMLElement | null; binder: Binder | null;
   /** The book he writes, and what it buys. */ shelf: Shelf; /** What he can call on, and the four keys he keeps it on. */ quiver: Quiver; /** The yard, where every move is taught. */ yard(): void;
-  /** All the journeys there are. */ journeys: Travels;
+  /** All the journeys there are. */ journeys: Travels; retryOnly?(): boolean;
   resume(): void; /** Wakes him at the last checkpoint. */ giveUp(): void; begin(id: string): void; /** Plays by itself for a while and tells how fast. */ gauge(): void; /** Back to the title, and the canto that was open there. */ home(): void; /** Write down what is wrong. What could not be sent waits in the browser, to be saved to a file. */ note?: Noting | null;
   /** The ground covered so far, drawn `lift` metres above or below where he stands, to fit. Null before there is any. */ map(lift: number, w: number, h: number): HTMLElement | null; /** The key that opens it. */ mapKey(): string;
   /** The canto the story stands in, if another one is open now, and the way back to it. */ story(): string | null; follow(): void;
@@ -102,9 +102,10 @@ export class Menus {
   }
   private titleItems(watch: HTMLElement) {
     const H = this.host, here = H.cantos().find(c => c.id === H.here()), going = H.started() && !!here, tale = H.cantos().find(c => c.id === H.story()); watch.classList.add('watch');
+    const completed = H.finished() && !going && (!tale || tale.id === 'wood');
     const b = H.shelf.book, gift = (b.ready && b.offers.length) || b.apt;
-    return [going ? this.item('Continue', () => H.resume(), `${here!.canto}. ${here!.title}`, true) : this.item('Descend', () => H.begin('wood'), '', true),
-      tale ? this.item('Go on with the story', () => H.follow(), `${tale.canto}. ${tale.title}`) : null, this.item('Journeys', () => this.open('saves'), H.journeys.list().length > 1 ? String(H.journeys.list().length) : ''), H.cantos().filter(c => c.open).length > 1 ? this.item('Choose a canto', () => this.open('cantos')) : null, watch,
+    return [going ? this.item('Continue', () => H.resume(), `${here!.canto}. ${here!.title}`, true) : this.item(completed ? 'Descend again' : 'Descend', () => H.begin('wood'), '', true),
+      completed ? this.item('Read the book', () => this.open('book')) : tale ? this.item('Go on with the story', () => H.follow(), `${tale.canto}. ${tale.title}`) : null, this.item('Journeys', () => this.open('saves'), H.journeys.list().length > 1 ? String(H.journeys.list().length) : ''), H.cantos().filter(c => c.open).length > 1 ? this.item('Choose a canto', () => this.open('cantos')) : null, watch,
       this.item('The warrior', () => this.open('sets'), gift ? 'Something to learn is waiting' : ''), this.item('The training yard', () => H.yard()), this.item('Settings', () => this.open('settings'))];
   }
   /** What the cantos of a level ask, one after another. He can leave whenever he likes, and what is left stays in the book. */
@@ -124,7 +125,8 @@ export class Menus {
   private pausePage(n: HTMLElement) {
     const H = this.host, c = H.cantos().find(x => x.id === H.here()), o = H.objective();
     const fire = this.sure('Back to the last checkpoint', 'Lose what you did since?', () => H.giveUp()), again = this.sure('Restart this canto', 'Lose this canto’s progress?', () => H.begin(H.here()));
-    n.append(this.sheet('Paused', h('p', { class: 'where' }, c ? [c.canto, c.title].filter(Boolean).join('. ') : ''), o ? h('p', { class: 'now' }, h('span', {}, 'Now'), o) : null, h('nav', {}, this.item('Return', () => H.resume(), '', true), H.rivals() ? this.item('Those who remember you', () => this.open('rivals')) : null, ...this.noting(), this.item('Choose a canto', () => this.open('cantos')), fire, again, this.item('Leave to the title', () => this.title()))));
+    const retry = H.retryOnly?.() ? h('p', { class: 'ahead', role: 'status' }, 'This retry point lasts for this visit. Wait for “Your place is kept” before leaving.') : null;
+    n.append(this.sheet('Paused', h('p', { class: 'where' }, c ? [c.canto, c.title].filter(Boolean).join('. ') : ''), o ? h('p', { class: 'now' }, h('span', {}, 'Now'), o) : null, retry, h('nav', {}, this.item('Return', () => H.resume(), '', true), H.rivals() ? this.item('Those who remember you', () => this.open('rivals')) : null, ...this.noting(), this.item('Choose a canto', () => this.open('cantos')), fire, again, this.item('Leave to the title', () => this.title()))));
   }
   /** What he has walked, floor by floor. */
   private mapPage(n: HTMLElement) {
