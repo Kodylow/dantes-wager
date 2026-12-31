@@ -26,7 +26,7 @@ export class Leaps {
   dispose() { this.pic.dispose(); }
   constructor(env: Env, sim: Sim) {
     this.env = env; this.pic = this.litter(); this.signs = signs(sim);
-    this.all = drawn(this.leaves(), this.leafMaterial(), 0); this.all.receiveShadow = true; this.meshes = [this.all]; if (!this.signs.length) return; const heap = drawn(this.heaps(sim), this.heapMaterial(), 0); heap.receiveShadow = true;
+    this.all = drawn(this.leaves(), this.leafMaterial(), 0); this.all.receiveShadow = true; this.meshes = [this.all]; if (!this.signs.length) return; const heap = drawn(this.heaps(sim), this.heapMaterial(), 0); heap.receiveShadow = true; heap.frustumCulled = true; // static world-space vertices
     this.meshes = [this.all, heap]; 
   }
   update(sim: Sim, dt: number) {

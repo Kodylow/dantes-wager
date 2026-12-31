@@ -1,3 +1,4 @@
+import { InstanceRing } from './instances.ts';
 import { DoubleSide, DynamicDrawUsage, InstancedInterleavedBuffer, InterleavedBufferAttribute, MeshPhysicalNodeMaterial, type Mesh } from 'three/webgpu';
 import { attribute, cameraPosition, cameraViewMatrix, exp, float, Fn, max, min, mix, normalize, output, positionGeometry, select, step, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { rng } from '../../sim/math.ts';
@@ -16,19 +17,22 @@ const buffer = (n: number, stride: number) => { const data = new Float32Array(n 
 /** Blood in the air and on stone. Both are solid matter under the level's own lamps, thick and wet, and neither is a sprite: what flies is a ribbon laid along its own fall, and what lands is a stain drawn out the way it was going.
  *  Three draws. The GPU moves everything; the CPU writes each thing once, and works out where it will come down as it does so. */
 export class Blood {
-  jets: Mesh; stains: Mesh; veils: Mesh; private c = buffer(VEILS, VS); private n = 0; private over = 0; readonly rand = rng(4177); /** How high loose leaves lie on this ground, in metres. */ readonly litter = uniform(0); private env: Env; private world: Ground; private a = buffer(JETS, J); private b = buffer(STAINS, S); private i = 0; private k = 0; private until = 0; private any = false;
+  jets: Mesh; stains: Mesh; veils: Mesh; private c = buffer(VEILS, VS); private sheets: InstanceRing; private over = 0; readonly rand = rng(4177); /** How high loose leaves lie on this ground, in metres. */ readonly litter = uniform(0); private env: Env; private world: Ground; private a = buffer(JETS, J); private b = buffer(STAINS, S); private ribbons: InstanceRing; private marksRing: InstanceRing; private until = 0;
   /** Its own time. A long finisher slows everything else to a crawl; what is thrown in the air must not hang there. */ readonly clock = uniform(0); /** In a finisher, seen from near: a third of the size, and finer. */ near = false;
   constructor(env: Env, world: Ground) {
     this.env = env; this.world = world; for (let i = 0; i < JETS; i++) this.a.data[i * J + 3] = -1e4; for (let i = 0; i < STAINS; i++) this.b.data[i * S + 3] = 1e9;
-    const g = strip(12); g.instanceCount = JETS; ['bAt', 'bFrom', 'bTo', 'bForm', 'bFlat'].forEach((n, i) => g.setAttribute(n, new InterleavedBufferAttribute(this.a.buf, 4, i * 4))); this.jets = drawn(g, this.air(), 0);
-    const f = strip(); f.instanceCount = STAINS; ['sAt', 'sAlong', 'sUp', 'sForm'].forEach((n, i) => f.setAttribute(n, new InterleavedBufferAttribute(this.b.buf, 4, i * 4))); this.stains = drawn(f, this.stone(), 6); for (let i = 0; i < VEILS; i++) this.c.data[i * VS + 3] = -1e4; const h = strip(16, 6); h.instanceCount = VEILS; ['vAt', 'vA', 'vB', 'vForm'].forEach((n, i) => h.setAttribute(n, new InterleavedBufferAttribute(this.c.buf, 4, i * 4))); this.veils = drawn(h, this.skin(), 0); this.veils.receiveShadow = true; this.veils.visible = false; this.jets.receiveShadow = this.stains.receiveShadow = true; this.jets.visible = this.stains.visible = false;
+    const g = strip(12); this.ribbons = new InstanceRing(g, JETS); ['bAt', 'bFrom', 'bTo', 'bForm', 'bFlat'].forEach((n, i) => g.setAttribute(n, new InterleavedBufferAttribute(this.a.buf, 4, i * 4))); this.jets = drawn(g, this.air(), 0);
+    const f = strip(); this.marksRing = new InstanceRing(f, STAINS); ['sAt', 'sAlong', 'sUp', 'sForm'].forEach((n, i) => f.setAttribute(n, new InterleavedBufferAttribute(this.b.buf, 4, i * 4))); this.stains = drawn(f, this.stone(), 6); for (let i = 0; i < VEILS; i++) this.c.data[i * VS + 3] = -1e4; const h = strip(16, 6); this.sheets = new InstanceRing(h, VEILS); ['vAt', 'vA', 'vB', 'vForm'].forEach((n, i) => h.setAttribute(n, new InterleavedBufferAttribute(this.c.buf, 4, i * 4))); this.veils = drawn(h, this.skin(), 0); this.veils.receiveShadow = true; this.veils.visible = false; this.jets.receiveShadow = this.stains.receiveShadow = true; this.jets.visible = this.stains.visible = false;
   }
-  update(dt: number) { this.clock.value += dt; this.jets.visible = this.clock.value < this.until; this.stains.visible = this.any; this.veils.visible = this.clock.value < this.over; }
+  update(dt: number) { this.clock.value += dt; this.jets.visible = this.clock.value < this.until; this.stains.visible = this.marksRing.count > 0; this.veils.visible = this.clock.value < this.over;
+    if (!this.jets.visible) this.ribbons.clear();
+    if (!this.veils.visible) this.sheets.clear();
+  }
 
   // --- in the air -------------------------------------------------------------
   /** One ribbon. Its head leaves `p` with `u`, its tail `dur` seconds later with `w`, from `run` further on: where the steel it came off had got to by then. `sway`: strands that carry each other on must waver as one. */
   private jet(p: V3, ux: number, uy: number, uz: number, wx: number, wy: number, wz: number, dur: number, life: number, width: number, floor: number, run: V3 | null, wait = 0, sway = this.rand()) {
-    const d = this.a.data, i = this.i * J, now = this.clock.value + wait; this.i = (this.i + 1) % JETS; d[i] = p.x; d[i + 1] = p.y; d[i + 2] = p.z; d[i + 3] = now; d[i + 4] = ux; d[i + 5] = uy; d[i + 6] = uz; d[i + 7] = dur; d[i + 8] = wx; d[i + 9] = wy; d[i + 10] = wz; d[i + 11] = life; d[i + 12] = width; d[i + 13] = sway; d[i + 14] = floor; d[i + 15] = this.rand(); d[i + 16] = run?.x ?? 0; d[i + 17] = run?.y ?? 0; d[i + 18] = run?.z ?? 0; d[i + 19] = 0; this.a.buf.needsUpdate = true; this.until = Math.max(this.until, now + dur + life);
+    const d = this.a.data, i = this.ribbons.take() * J, now = this.clock.value + wait; d[i] = p.x; d[i + 1] = p.y; d[i + 2] = p.z; d[i + 3] = now; d[i + 4] = ux; d[i + 5] = uy; d[i + 6] = uz; d[i + 7] = dur; d[i + 8] = wx; d[i + 9] = wy; d[i + 10] = wz; d[i + 11] = life; d[i + 12] = width; d[i + 13] = sway; d[i + 14] = floor; d[i + 15] = this.rand(); d[i + 16] = run?.x ?? 0; d[i + 17] = run?.y ?? 0; d[i + 18] = run?.z ?? 0; d[i + 19] = 0; this.a.buf.needsUpdate = true; this.until = Math.max(this.until, now + dur + life);
   }
   /** Follows one drop down and leaves its mark where it lands. */
   private land(p: V3, vx: number, vy: number, vz: number, size: number, wait: number) {
@@ -63,7 +67,7 @@ export class Blood {
   drip(p: V3, floor: number, size = 1) { const R = this.rand; this.jet(p, (R() - 0.5) * 0.1, -0.1, (R() - 0.5) * 0.1, 0, -0.05, 0, 0.02 + R() * 0.03, 1, (0.0035 + R() * 0.0035) * size, floor, null); this.land(p, 0, -0.1, 0, (0.045 + R() * 0.05) * size, 0); }
   /** A sheet thrown off the blade: one skin of blood from the wound out along the whole sweep of the edge, which stretches as it flies, tears into strings, and falls. `d`: the way the edge was going. `out`: from the one who struck to the one struck. */
   sheet(p: V3, d: V3, out: V3, speed: number, wide: number, floor: number, wait = 0) {
-    const R = this.rand, D = this.c.data, i = this.n * VS, now = this.clock.value + wait, unit = (x: number, y: number, z: number) => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l] as const; }, late = 0.2 + R() * 0.25, tilt = (R() - 0.35) * 0.3, A = unit(out.x + d.x * late, out.y + d.y * late + 0.22 + tilt, out.z + d.z * late), B = unit(d.x + out.x * 0.12, d.y + 0.12 - tilt * 0.6, d.z + out.z * 0.12), life = this.near ? 0.36 + R() * 0.08 : 0.42 + R() * 0.1; if (this.near) { speed *= 0.75; wide *= 0.7; } this.n = (this.n + 1) % VEILS;
+    const R = this.rand, D = this.c.data, i = this.sheets.take() * VS, now = this.clock.value + wait, unit = (x: number, y: number, z: number) => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l] as const; }, late = 0.2 + R() * 0.25, tilt = (R() - 0.35) * 0.3, A = unit(out.x + d.x * late, out.y + d.y * late + 0.22 + tilt, out.z + d.z * late), B = unit(d.x + out.x * 0.12, d.y + 0.12 - tilt * 0.6, d.z + out.z * 0.12), life = this.near ? 0.36 + R() * 0.08 : 0.42 + R() * 0.1; if (this.near) { speed *= 0.75; wide *= 0.7; }
     D.set([p.x, p.y, p.z, now, ...A, speed * 0.95, ...B, life, floor, R(), wide, 0], i); this.c.buf.needsUpdate = true; this.over = Math.max(this.over, now + life);
     // What the skin comes apart into: marks where it lands, and a haze of drops too fine to follow.
     const go = (k: number, v: number) => unit(A[0] + (B[0] - A[0]) * k, A[1] + (B[1] - A[1]) * k, A[2] + (B[2] - A[2]) * k).map(x => x * v) as [number, number, number]; const n = Math.round(3 + wide * 9); for (let k = 0; k < n; k++) { const [x, y, z] = go(R(), speed * (0.35 + R() * 0.6)); this.land(p, x, y, z, 0.12 + R() * R() * 0.34, wait); }
@@ -82,7 +86,7 @@ export class Blood {
   private laid(kind: number, x: number, y: number, z: number, tx: number, tz: number, long: number, wide: number, wait: number, grow: number) {
     const e = 0.14, h = (a: number, b: number) => { const f = this.world.floor(x + a, y + 0.1, z + b); return f === null || Math.abs(f - y) > 0.12 ? y : f; }, nx = (h(-e, 0) - h(e, 0)) / (2 * e), nz = (h(0, -e) - h(0, e)) / (2 * e), l = Math.hypot(nx, 1, nz), ty = -(tx * nx + tz * nz), m = Math.hypot(tx, ty, tz) || 1; this.stain(kind, { x, y, z }, tx / m, ty / m, tz / m, nx / l, 1 / l, nz / l, long, wide, wait, grow);
   }
-  stain(kind: number, p: V3, tx: number, ty: number, tz: number, nx: number, ny: number, nz: number, long: number, wide: number, wait = 0, grow = 0) { const d = this.b.data, i = this.k * S; this.k = (this.k + 1) % STAINS; d.set([p.x, p.y, p.z, this.clock.value + wait, tx, ty, tz, long, nx, ny, nz, wide, kind, grow, this.rand(), 0.006 + 0.012 * this.rand()], i); this.b.buf.needsUpdate = true; this.any = true; }
+  stain(kind: number, p: V3, tx: number, ty: number, tz: number, nx: number, ny: number, nz: number, long: number, wide: number, wait = 0, grow = 0) { const d = this.b.data, i = this.marksRing.take() * S; d.set([p.x, p.y, p.z, this.clock.value + wait, tx, ty, tz, long, nx, ny, nz, wide, kind, grow, this.rand(), 0.006 + 0.012 * this.rand()], i); this.b.buf.needsUpdate = true; }
   /** On a wall it runs down. */
   wall(at: V3, n: V3, size: number, wait = 0) {
     // It must have stone behind the whole of it, or it would hang in the air past an edge.

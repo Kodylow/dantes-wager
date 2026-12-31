@@ -1,3 +1,5 @@
+import { launch } from '../../launch.ts';
+
 export type Quality = 'low' | 'medium' | 'high';
 export interface PostSettings {
   /** Scene resolution relative to the canvas. */
@@ -26,7 +28,10 @@ export const SETTINGS: Record<Quality, PostSettings> = {
 const KEY = 'inferno.quality', known = (q: string | null): q is Quality => q === 'low' || q === 'medium' || q === 'high';
 /** `?quality=` wins, then the saved choice, then medium. Safe without a DOM. */
 export function readQuality(): Quality {
-  try { const q = new URLSearchParams(location.search).get('quality'); if (known(q)) return q; const s = localStorage.getItem(KEY); if (known(s)) return s; } catch { /* no DOM, or private mode */ }
+  const q = launch.query.get('quality');
+  if (known(q)) return q;
+  if (typeof location === 'undefined') return 'medium';
+  try { const s = localStorage.getItem(KEY); if (known(s)) return s; } catch { /* no DOM, or private mode */ }
   return 'medium';
 }
 export function saveQuality(q: Quality) { try { localStorage.setItem(KEY, q); } catch { /* private mode */ } }

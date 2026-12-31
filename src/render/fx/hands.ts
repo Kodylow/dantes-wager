@@ -1,4 +1,4 @@
-import { DataTexture, DoubleSide, InstancedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, MeshStandardNodeMaterial, RGFormat, type Mesh } from 'three/webgpu';
+import { Box3, Sphere, Vector3, DataTexture, DoubleSide, InstancedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, MeshStandardNodeMaterial, RGFormat, type Mesh } from 'three/webgpu';
 import { attribute, cameraPosition, Fn, mix, normalize, positionGeometry, texture, transformNormalToView, uv, varying, vec2, vec3, float } from 'three/tsl';
 import type { Sim } from '../../sim/sim.ts';
 import type { Solid } from '../../sim/types.ts';
@@ -50,7 +50,15 @@ export class Hands {
   private look(sim: Sim, all = false) {
     const P = sim.player.p; let moved = all; this.of.forEach((s, i) => { const r = Math.hypot(s.h.x, s.h.z), d = Math.hypot(P.x - s.c.x, P.z - s.c.z, Math.max(0, Math.abs(P.y - s.c.y) - s.h.y)), on = sim.world.present(s.id) && d < r + (this.here[i] ? 44 : 40); if (on !== this.here[i]) { this.here[i] = on; moved = true; } });
     if (!moved) return; let n = 0; const at = this.at!, way = this.way!; this.runs.forEach(([a, b], i) => { if (!this.here[i]) return; at.array.set(this.all.at.subarray(a * 4, b * 4), n * 4); way.array.set(this.all.way.subarray(a * 4, b * 4), n * 4); n += b - a; });
-    at.needsUpdate = way.needsUpdate = true; this.shape!.instanceCount = n;
+    this.mesh!.visible = n > 0; this.shape!.instanceCount = n;
+    if (!n) return;
+    // Only rebuild when the active wall set changes. At most 0.8m across
+    // after distance scaling, then shifted up to 0.95m toward the viewer.
+    const box = new Box3(), handPoint = new Vector3();
+    for (let i = 0; i < n; i++) box.expandByPoint(handPoint.fromBufferAttribute(at, i));
+    const sphere = box.getBoundingSphere(this.shape!.boundingSphere ??= new Sphere());
+    sphere.radius += 1.55; this.mesh!.frustumCulled = true;
+    at.needsUpdate = way.needsUpdate = true;
   }
   update(sim: Sim) { if (this.at && this.n++ % 20 === 0) this.look(sim); }
   private material(E: Env) {

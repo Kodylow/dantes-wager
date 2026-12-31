@@ -1,3 +1,4 @@
+import { launch } from '../../launch.ts';
 import { BoxGeometry, type DirectionalLight, Group, HemisphereLight, type Light, Mesh, MeshStandardNodeMaterial, PointLight, TetrahedronGeometry, Vector2, Vector3, type BufferGeometry, type Camera, type Object3D } from 'three/webgpu';
 import { float, positionGeometry, sin, step, vec3 } from 'three/tsl';
 import type { PropSet, Tick } from './types.ts';
@@ -67,7 +68,7 @@ function masonry(rand: () => number): { shore: Group; boat: Group; rock: ReturnT
     if (s.climb && look !== 'gate' && look !== 'rock') for (const h of holds(s, rand)) add(look === 'hull' ? 'iron' : look, h);
   }
   for (const [k, gs] of bins) { const [bin, look] = k.split('|'), m = new Mesh(merge(gs), look === 'rock' || look === 'road' ? ground(look) : matter(look)); m.castShadow = m.receiveShadow = true; m.name = `${look}|${bin}`; (bin === 'boat' ? boat : shore).add(m); }
-  for (const [k, m] of laid) for (const far of [false, true]) { const o = new Mesh(m.build(far), ashlar(k.startsWith('gate') ? 'gate' : 'masonry')); o.receiveShadow = true; o.name = far ? k + '|far' : k; o.geometry.computeBoundingBox(); shore.add(o); if (!far && location.search.includes('count')) console.warn('laid', k, m.triangles); }
+  for (const [k, m] of laid) for (const far of [false, true]) { const o = new Mesh(m.build(far), ashlar(k.startsWith('gate') ? 'gate' : 'masonry')); o.receiveShadow = true; o.name = far ? k + '|far' : k; o.geometry.computeBoundingBox(); shore.add(o); if (!far && launch.query.has('count')) console.warn('laid', k, m.triangles); }
   const oak = new Mesh(boards.build(), ashlar('timber')); oak.receiveShadow = true; oak.name = 'timber'; boat.add(oak);
   shore.add(shadows(FAST.filter(s => !s.id.startsWith('road') && !(s.id.startsWith('rock') && s.c.z > -20 && s.h.x > 30))));
   const rocks = FAST.filter(s => s.id.startsWith('rock') && !(s.h.x > 30 && s.c.z > -20)), rock = crags(rocks, FAST); shore.add(rock.g);

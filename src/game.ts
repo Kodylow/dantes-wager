@@ -1,3 +1,4 @@
+import { launch } from './launch.ts';
 import { trainingYard } from './levels/yard.ts';
 import { Beat, Pace } from './render/pace.ts';
 import { readQuality } from './render/post/quality.ts';
@@ -86,7 +87,7 @@ class Slow {
 }
 /** How deep and how long time drops as the wrath of God falls: enough to see it, and not so much that what was thrown seems to hang. */
 const SLOWS: Record<DoomKind, Partial<Record<DoomPhase, [number, number]>>> = { wind: { let: [0.42, 0.24] }, fire: { let: [0.4, 0.22] }, water: { let: [0.4, 0.22], burst: [0.35, 0.25] }, earth: { let: [0.4, 0.2], fall: [0.42, 0.2] }, ice: { fall: [0.35, 0.16], burst: [0.2, 0.42] } };
-/** The page's address says what he wears: for tools and trials. */ const DRESSED = typeof location !== 'undefined' && new URLSearchParams(location.search).has('suit');
+/** The page's address says what he wears: for tools and trials. */ const DRESSED = launch.query.has('suit');
 /** The book he writes, as it was left. */
 const BOOK = 'inferno.book', shelved = (): string | null => { try { return localStorage.getItem(BOOK); } catch { return null; } };
 /** Owns the loop and joins the systems. Systems never import each other. */

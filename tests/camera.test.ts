@@ -228,6 +228,16 @@ describe('controls', () => {
   });
   afterEach(() => { vi.unstubAllGlobals(); });
   const F = 1 / 144;
+  it('accepts another pause or map tap on the first frame back from a menu', () => {
+    const c = new Controls(el);
+    let pauses = 0, maps = 0;
+    c.onPause = () => { pauses++; }; c.onMap = () => { maps++; };
+    for (const code of ['KeyP', 'KeyM']) for (let i = 0; i < 2; i++) {
+      key('keydown', code); c.read(0, DT); c.read(0, DT);
+      key('keyup', code); c.release();
+    }
+    expect([pauses, maps]).toEqual([2, 2]);
+  });
   it('turns keys into world directions', () => { const c = new Controls(el); key('keydown', 'KeyW'); const a = c.read(0, DT), b = c.read(Math.PI / 2, DT); expect(a.mz).toBeCloseTo(-1); expect(b.mx).toBeCloseTo(-1); key('keydown', 'KeyD'); const d = c.read(0, DT); expect(Math.hypot(d.mx, d.mz)).toBeCloseTo(1); });
   it('keeps a tap that falls between frames for a whole tick, then lets go', () => { const c = new Controls(el); key('keydown', 'Space'); key('keyup', 'Space'); let held = 0; for (let i = 0; i < 20; i++) if (c.read(0, F).jump) held++; expect(held * F).toBeGreaterThanOrEqual(DT); expect(held).toBeLessThan(6); });
   it('shows a gap when a key is released and pressed again within one frame', () => { const c = new Controls(el); key('keydown', 'KeyJ'); expect(c.read(0, DT).attack).toBe(true); key('keyup', 'KeyJ'); key('keydown', 'KeyJ'); const s = [0, 1, 2, 3].map(() => c.read(0, DT).attack); expect(s[0]).toBe(false); expect(s.at(-1)).toBe(true); });

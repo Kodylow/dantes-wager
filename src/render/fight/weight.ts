@@ -25,6 +25,6 @@ export class Weight {
     /* What touches the ground at `over[0]` is the angle the smear begins at, in the stone's own space. */ this.band.value = ((z0 / w.r) % 6.2832 + 6.2832) % 6.2832; this.wet.value = ease((t - w.over[0]) / 0.1);
   }
   /** Left alone it goes back into the ground it was pulled out of. */
-  update(dt: number) { const m = this.mesh; if (this.warm > 0 && --this.warm === 0 && this.held <= 0) m.visible = false; if (!m.visible || this.warm > 0 || (this.held -= dt) > 0) return; this.sink += dt; if (this.sink < 1.5) return; m.position.y -= dt * 0.7; if (m.position.y < this.y - this.r * 1.2) m.visible = false; }
+  update(dt: number) { const m = this.mesh; if (this.warm > 0 && --this.warm === 0) { m.frustumCulled = true; if (this.held <= 0) m.visible = false; } if (!m.visible || this.warm > 0 || (this.held -= dt) > 0) return; this.sink += dt; if (this.sink < 1.5) return; m.position.y -= dt * 0.7; if (m.position.y < this.y - this.r * 1.2) m.visible = false; }
   drop() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); (this.mesh.material as MeshStandardNodeMaterial).dispose(); }
 }

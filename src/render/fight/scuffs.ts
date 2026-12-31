@@ -1,3 +1,4 @@
+import { InstanceRing } from './instances.ts';
 import { DynamicDrawUsage, InstancedInterleavedBuffer, InterleavedBufferAttribute, type Mesh } from 'three/webgpu';
 import { attribute, exp, float, Fn, mix, positionGeometry, positionWorld, select, step, texture, uv, varying, vec2, vec3, vec4 } from 'three/tsl';
 import type { V3 } from '../../sim/types.ts';
@@ -9,16 +10,16 @@ export const MARK = { scrape: 0, crack: 1, stain: 2, wave: 3, score: 4, turf: 5 
 const CAP = 220, STRIDE = 16;
 /** What the fight leaves on stone, floor or wall. One pooled draw; the oldest mark goes first. */
 export class Scuffs {
-  mesh: Mesh; private data = new Float32Array(CAP * STRIDE); private buf = new InstancedInterleavedBuffer(this.data, STRIDE, 1); private i = 0; private until = 0; private env: Env;
+  mesh: Mesh; private data = new Float32Array(CAP * STRIDE); private buf = new InstancedInterleavedBuffer(this.data, STRIDE, 1); private ring: InstanceRing; private seed = 0; private until = 0; private env: Env;
   constructor(env: Env) {
-    this.env = env; for (let i = 0; i < CAP; i++) this.data[i * STRIDE + 3] = -1e4; this.buf.setUsage(DynamicDrawUsage); const g = strip(); g.instanceCount = CAP;
+    this.env = env; for (let i = 0; i < CAP; i++) this.data[i * STRIDE + 3] = -1e4; this.buf.setUsage(DynamicDrawUsage); const g = strip(); this.ring = new InstanceRing(g, CAP);
     ['mAt', 'mAlong', 'mUp', 'mForm'].forEach((n, i) => g.setAttribute(n, new InterleavedBufferAttribute(this.buf, 4, i * 4))); this.mesh = drawn(g, this.material(), 7); this.mesh.visible = false;
   }
   /** `t`: along the mark. `n`: out of the surface. `long`, `wide`: whole size in metres. */
   put(kind: number, p: V3, tx: number, ty: number, tz: number, nx: number, ny: number, nz: number, long: number, wide: number, life: number, a = 1) {
-    const d = this.data, i = this.i * STRIDE, now = this.env.clock.value; this.i = (this.i + 1) % CAP; d.set([p.x, p.y, p.z, now, tx, ty, tz, long, nx, ny, nz, wide, kind, life, a, (this.i * 0.377) % 1], i); this.until = Math.max(this.until, now + life); this.buf.needsUpdate = true;
+    const d = this.data, i = this.ring.take() * STRIDE, now = this.env.clock.value; this.seed = (this.seed + 1) % CAP; d.set([p.x, p.y, p.z, now, tx, ty, tz, long, nx, ny, nz, wide, kind, life, a, (this.seed * 0.377) % 1], i); this.until = Math.max(this.until, now + life); this.buf.needsUpdate = true;
   }
-  update() { this.mesh.visible = this.env.clock.value < this.until; }
+  update() { this.mesh.visible = this.env.clock.value < this.until; if (!this.mesh.visible) this.ring.clear(); }
   private material() {
     const E = this.env, m = glaze(), at = attribute<'vec4'>('mAt', 'vec4'), t = attribute<'vec4'>('mAlong', 'vec4'), n = attribute<'vec4'>('mUp', 'vec4'), form = attribute<'vec4'>('mForm', 'vec4'), f = varying(form), age = E.clock.sub(at.w), u = varying(age.div(form.y)), secs = varying(age), size = varying(vec2(t.w, n.w));
     m.polygonOffset = true; m.polygonOffsetFactor = -5; m.polygonOffsetUnits = -5;

@@ -140,3 +140,43 @@ describe('managing journeys', () => {
     expect(j.erased).not.toBeNull();
   });
 });
+
+describe('journey recovery', () => {
+  it('rescues a queued guardian transition after a failed load without writing the partial scene', () => {
+    const b = played(), j = new Journeys(b), before = [...b.m];
+    const queued = JSON.stringify({ level: 'arena-worm', kept: null, way: { held: { hp: 7 } } });
+    b.room = 0;
+    const file = j.rescue(reach, queued)!;
+    expect([...b.m]).toEqual(before);
+    expect(JSON.parse(file).card.level).toBe('gluttony');
+    const other = new Box(), restored = new Journeys(other);
+    const c = restored.unpack(file)!;
+    expect(restored.go(c.id, FRESH)).toEqual(reach);
+    expect(other.getItem('inferno.save')).toBe(queued);
+    expect(other.getItem('inferno.book')).toBe(b.getItem('inferno.book'));
+  });
+  it('offers a recovery file only for a known destination, including older single-level saves', () => {
+    const b = new Box(), j = new Journeys(b);
+    expect(j.rescue(FRESH, null)).toBeNull();
+    b.setItem('inferno.save', '{');
+    expect(j.rescue(FRESH, null)).toBeNull();
+    b.setItem('inferno.level', 'lust');
+    expect(j.rescue(FRESH, null)).toBeNull();
+    b.removeItem('inferno.save');
+    expect(j.unpack(j.rescue(FRESH, null)!)).toMatchObject({ level: 'lust' });
+  });
+  it('distinguishes an unsupported format, corrupt checkpoint, lack of space and full list', () => {
+    const b = played(), j = new Journeys(b), file = j.pack('j1', reach)!, raw = JSON.parse(file);
+    const before = [...b.m];
+    expect(j.restore(JSON.stringify({ ...raw, v: 2 }))).toEqual({ error: 'version' });
+    for (const bad of ['{', 'null', JSON.stringify({ level: 'yard' }), JSON.stringify({ level: 'wood', kept: 'broken' }), 7]) {
+      expect(j.restore(JSON.stringify({ ...raw, keys: { 'inferno.save': bad, 'inferno.level': 'lust' } }))).toEqual({ error: 'invalid' });
+    }
+    b.room = 0;
+    expect(j.restore(file)).toEqual({ error: 'storage' });
+    expect([...b.m]).toEqual(before);
+    b.room = 1e6;
+    while (!j.full) expect(j.restore(file)).toHaveProperty('card');
+    expect(j.restore(file)).toEqual({ error: 'full' });
+  });
+});

@@ -6,7 +6,7 @@ import type { OnScreen, Tick } from './props/types.ts';
 import { clamp, rng } from '../sim/math.ts';
 import { settled, settledColor, SKINS, solidSkin, wetness } from './materials.ts';
 import { PROPS } from './props/index.ts';
-import { lighten } from './split.ts';
+import { boundStatic, lighten } from './split.ts';
 import { SUN } from './body/shade.ts';
 import { positionWorld } from 'three/tsl';
 import { Place, UNSEEN } from './arena/place.ts';
@@ -178,7 +178,7 @@ export function buildSolids(l: Level, budget = 10): Group {
       const near = all.filter(o => o !== b && o.s.skin !== 'none' && Math.hypot(o.s.c.x - b.s.c.x, o.s.c.z - b.s.c.z) < o.r + b.r + 1.5 && Math.abs(o.s.c.y - b.s.c.y) < o.s.h.y + b.s.h.y + 1.5);
       shell(B, b, near, hang(b, all, l), cell); if (b.s.climb) blocks(B, b, near, grow, spread);
     }
-    const m = new Mesh(B.geometry(), solidSkin(q.skin)); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = `solids:${q.skin}`; g.add(m);
+    const m = new Mesh(B.geometry(), solidSkin(q.skin)); boundStatic(m); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.name = `solids:${q.skin}`; g.add(m);
   }
   return g;
 }

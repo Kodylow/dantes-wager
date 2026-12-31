@@ -16,7 +16,13 @@ export function stirring(scene: Object3D, eye: Camera): { at: Sphere[]; bodies: 
       const places = m.userData.places as ((put: (x: number, y: number, z: number) => void) => void) | undefined;
       if (m.userData.still) out.still++; else if (places) places((x, y, z) => { out.at.push(new Sphere(new Vector3(x, y, z), REACH)); });
       else if (b) { if (!out.bodies.some(q => q[0] === b)) { const s = new Sphere(b.position.clone(), REACH * Math.max(1, b.scale.x)); out.at.push(s); out.bodies.push([b, s]); } }
-      else if (m.frustumCulled) { if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere(); out.at.push(m.geometry.boundingSphere!.clone().applyMatrix4(m.matrixWorld)); } else out.anywhere = true;
+      else if (m.frustumCulled) {
+        // Match Three's frustum test. Instances and shader-driven meshes can supply
+        // object bounds far from the centre of their shared prototype.
+        const bounds = 'boundingSphere' in m ? m as Mesh & { boundingSphere: Sphere | null; computeBoundingSphere(): void } : m.geometry;
+        if (!bounds.boundingSphere) bounds.computeBoundingSphere();
+        out.at.push(bounds.boundingSphere!.clone().applyMatrix4(m.matrixWorld));
+      } else out.anywhere = true;
     }
     for (const c of o.children) look(c, b);
   };

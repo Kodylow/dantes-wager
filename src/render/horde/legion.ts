@@ -1,3 +1,4 @@
+import { launch } from '../../launch.ts';
 /** Draws the many. Each of them is read as any foe is (body/cue.ts says which motion, body/skin.ts which moment of it), but all are drawn together: near ones whole, far ones plain, the dead wherever they have tumbled.
  *  A body that Dante has in his hands is a full figure until it is done with. */
 import { BufferAttribute, Group, Matrix4, Object3D, Quaternion, Vector3, type Light, type Mesh, type MeshStandardMaterial, type MeshStandardNodeMaterial, type Scene, type SkinnedMesh } from 'three/webgpu';
@@ -84,7 +85,7 @@ export class Legion {
   /** What tumbles the dead is a megabyte of its own and comes a moment later. Until then they fall as statues do. */
   private async tumble() { await this.thin().catch((e: unknown) => console.warn('horde: the simpler bodies could not be fetched', e)); const F = { names: this.F.names, parents: this.F.parents, inverses: this.F.inverses }, solids = this.sim.level.solids, most = 48, water = this.sim.level.horde?.water ?? (this.sim.ice ? this.sim.ice.spec.y - WATER_DOWN : undefined);
     // Beside the game where that is allowed. `?here` keeps them in it, for tools that step many frames without drawing breath: a letter is only read between two of them.
-    let w: Tumbler | null = !this.aside || new URLSearchParams(globalThis.location?.search).has('here') ? null : await (await import('./afar.ts')).Afar.open(solids, F, most, undefined, water); if (!w) { const m = await import('./wreck.ts'); await m.Wreck.load(); await m.Wreck.warm(F, () => this.over); const k = new m.Wreck(solids, F, { most, water }); k.patience = 3; w = k; }
+    let w: Tumbler | null = !this.aside || launch.query.has('here') ? null : await (await import('./afar.ts')).Afar.open(solids, F, most, undefined, water); if (!w) { const m = await import('./wreck.ts'); await m.Wreck.load(); await m.Wreck.warm(F, () => this.over); const k = new m.Wreck(solids, F, { most, water }); k.patience = 3; w = k; }
     if (this.over) { w.dispose(); return; } this.wreck = w; const I = this.sim.ice; if (I) w.frozen({ ids: I.spec.sheet, y: I.spec.y, plate: ICE.plate, i0: I.i0, j0: I.j0, w: I.w, d: I.d, px: I.px, pz: I.pz });
     const things = this.sim.level.horde?.things; if (!things?.length || this.over) return; const q = await import('./scenery.ts'); await q.Scenery.load(); if (!this.over) { this.scenery = new q.Scenery(this.scene, this.wreck!, things); this.scenery.fallen = i => this.sim.horde.fallen(i); if (this.lit) for (const m of this.scenery.meshes.values()) { const k = m.material as MeshStandardNodeMaterial; k.lightsNode = this.lit; k.needsUpdate = true; } } }
   /** Null for a foe that is not one of the many. The game moves `root` and calls `enemy`, as for any figure. */

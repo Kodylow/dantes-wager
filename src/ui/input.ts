@@ -183,7 +183,11 @@ export class Controls {
   passing(play = false) { return [...this.down].some(c => !play || this.bindings.skip.includes(c)) || this.pad.some((x, i) => x && (play ? this.bindings.skip.includes(`Pad${i}`) : this.passes(`Pad${i}`))) || !play && !!this.touch?.passing; }
   set skip(v: boolean) { this.wantSkip = v; }
   /** Let go of everything. */
-  release() { this.latch.clear(); this.down.clear(); this.touch?.release(); this.running = false; }
+  release() {
+    this.latch.clear(); this.down.clear(); this.touch?.release(); this.running = false;
+    // Menus stop polling. A new tap can arrive before the next neutral frame.
+    this.pauseWas = this.mapWas = this.sprintWas = false;
+  }
   private get locked() { return document.pointerLockElement === this.el; }
   private of(code: string) { return ACTIONS.filter(a => this.bindings[a].includes(code)); }
   private get(code: string) { let l = this.latch.get(code); if (!l) { l = new Latch(); this.latch.set(code, l); } return l; }

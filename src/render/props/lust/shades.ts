@@ -1,4 +1,4 @@
-import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Vector3, type Node } from 'three/webgpu';
+import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Sphere, Vector3, type Node } from 'three/webgpu';
 import { attribute, cameraPosition, color, cos, cross, float, mix, mod, normalLocal, positionLocal, positionWorld, sin, smoothstep, step, transformNormalToView, uniform, varying, vec3, vec4 } from 'three/tsl';
 import level from '../../../levels/lust.ts';
 import { MINOS } from '../../../levels/lust/plan.ts';
@@ -94,5 +94,8 @@ function rags(r: R): Mesh {
 export function rain(r: R): Mesh {
   const A: number[] = [], B: number[] = []; for (let i = 0; i < 900; i++) { A.push(-84 - r() * 44, -58, -302 + (r() - 0.5) * 34, r() * 40); B.push(0, 0.1 + r() * 0.12, 0.35 + r() * 0.4, 0); }
   const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending }); m.colorNode = color(0x6d7088).mul(smoothstep(1.5, 9, positionWorld.distance(cameraPosition)).mul(0.3));
-  return flock(new BoxGeometry(0.02, 0.02, 3), { aA: A, aB: B }, m, at => { const a = at('aA'), b = at('aB'), d = mod(a.w.add(idle.mul(19)), 40); return { p: vec3(a.x.add(d.mul(b.y)), a.y.add(40).sub(d), a.z), f: vec3(b.y, -1, 0), roll: float(0), size: b.z.mul(1.4) }; });
+  const drops = flock(new BoxGeometry(0.02, 0.02, 3), { aA: A, aB: B }, m, at => { const a = at('aA'), b = at('aB'), d = mod(a.w.add(idle.mul(19)), 40); return { p: vec3(a.x.add(d.mul(b.y)), a.y.add(40).sub(d), a.z), f: vec3(b.y, -1, 0), roll: float(0), size: b.z.mul(1.4) }; });
+  // Forty metres down with up to 8.8 metres of drift, plus the longest half-streak.
+  drops.frustumCulled = true;
+  return Object.assign(drops, { boundingSphere: new Sphere(new Vector3(-101.6, -38, -302), Math.hypot(26.4, 20, 17) + 1.6) });
 }

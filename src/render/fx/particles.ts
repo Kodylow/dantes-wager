@@ -24,10 +24,10 @@ export interface Puff {
 export class Particles {
   mesh: Mesh; readonly rand = rng(9091);
   readonly p: Puff = { kind: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 1, size: 1, grow: 1, r: 1, g: 1, b: 1, a: 1, floor: -1e4, gravity: 0, drag: 0.01, stretch: 0, delay: 0 };
-  private cap: number; private data: Float32Array; private buf: InstancedInterleavedBuffer; private head = 0; private from = 0; private fresh = 0; private until = 0; private env: Env; /** Its own paint, whose sparks skip. */ private own: boolean;
+  private geometry: ReturnType<typeof strip>; private used = 0; private cap: number; private data: Float32Array; private buf: InstancedInterleavedBuffer; private head = 0; private from = 0; private fresh = 0; private until = 0; private env: Env; /** Its own paint, whose sparks skip. */ private own: boolean;
   constructor(env: Env, cap = CAP, order = 20, material: (env: Env) => MeshBasicNodeMaterial = paint) { this.own = material === paint;
     this.cap = cap; this.data = new Float32Array(cap * STRIDE); this.buf = new InstancedInterleavedBuffer(this.data, STRIDE, 1); this.env = env; for (let i = 0; i < cap; i++) this.data[i * STRIDE + 3] = -1e4;
-    this.buf.setUsage(DynamicDrawUsage); const g = strip(); g.instanceCount = cap;
+    this.buf.setUsage(DynamicDrawUsage); const g = this.geometry = strip();
     ['pBorn', 'pVel', 'pForm', 'pTint', 'pBody'].forEach((n, i) => g.setAttribute(n, new InterleavedBufferAttribute(this.buf, 4, i * 4)));
     this.mesh = drawn(g, material(env), order); this.mesh.visible = false;
   }
@@ -44,7 +44,19 @@ export class Particles {
   }
   /** Upload only what was written since last frame, and draw nothing when nothing is alive. */
   flush() {
-    this.mesh.visible = this.env.clock.value < this.until; if (!this.fresh) return;
+    // Preserve blend order and ring overwrite semantics. Only trim the suffix,
+    // never holes inside it. Pending births (including spark reflections) count.
+    const now = Math.fround(this.env.clock.value);
+    if (this.fresh) this.used = Math.max(this.used, Math.min(this.cap, this.from + this.fresh));
+    while (this.used) {
+      const i = (this.used - 1) * STRIDE;
+      if (Math.fround(now - this.data[i + 3]) <= this.data[i + 7]) break;
+      this.used--;
+    }
+    this.mesh.visible = this.used > 0 && this.env.clock.value < this.until;
+    this.geometry.instanceCount = Math.max(1, this.used); // one inert card for shader warmup
+    if (!this.used) { this.head = this.from = this.fresh = 0; return; }
+    if (!this.fresh) return;
     if (this.fresh < this.cap) { const n = Math.min(this.fresh, this.cap - this.from); this.buf.addUpdateRange(this.from * STRIDE, n * STRIDE); if (this.fresh > n) this.buf.addUpdateRange(0, (this.fresh - n) * STRIDE); }
     else this.buf.clearUpdateRanges();
     this.buf.needsUpdate = true; this.from = this.head; this.fresh = 0;

@@ -61,7 +61,7 @@ const GATES = [0, 0, 0, 135, 0, 0, 0, 0]; for (const [n, a, r, t] of PORTALS) if
 const apart = (a: number, b: number) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
 const bare = (i: number, a: number) => apart(a, GATES[i]) < (i === 1 ? 20 : 13) || i < 6 && apart(a, DOWN) < 8.5;
 
-interface Set { at: Vector3; half: number; m: Matrix4 }
+interface Set { at: Vector3; half: number; m: Matrix4; inverse: Matrix4; close?: boolean }
 export function walls() {
   const g = new Group(), sorts: { near: InstancedMesh[]; far: InstancedMesh[]; sets: Set[] }[] = []; g.name = 'limbo:walls';
   const build = async () => {
@@ -69,16 +69,37 @@ export function walls() {
     const pieces = new Map<string, Mesh[]>(); scene.traverse((o: Object3D) => { const m = o as Mesh; if (!m.isMesh) return; let top: Object3D = m; while (top.parent && top.parent !== scene) top = top.parent; const l = pieces.get(top.name) ?? []; l.push(m); pieces.set(top.name, l); });
     for (const i of [1, 11, 2, 3, 4, 5, 6, 7]) for (const kind of ['w', 'c']) {
       const ring = i === 11 ? 1 : i, sets: Set[] = [], half = i === 11 ? 33 : R[ring] * Math.tan(Math.PI / SIDES); if (!pieces.has(`${kind}${i}-near`)) continue;
-      for (let j = 0; j < SIDES; j++) { const a = j * 360 / SIDES; if (i === 11 ? j > 0 : ring === 1 && !j) continue; if (kind === 'c' && bare(ring, a)) continue; const p = pol(a, R[ring] - THICK / 2 - (i === 11 ? 0.05 : 0), 0, H[ring - 1]); sets.push({ at: new Vector3(p.x, H[ring], p.z), half, m: new Matrix4().makeRotationY(rad(a)).setPosition(p.x, p.y, p.z) }); }
+      for (let j = 0; j < SIDES; j++) { const a = j * 360 / SIDES; if (i === 11 ? j > 0 : ring === 1 && !j) continue; if (kind === 'c' && bare(ring, a)) continue; const p = pol(a, R[ring] - THICK / 2 - (i === 11 ? 0.05 : 0), 0, H[ring - 1]), m = new Matrix4().makeRotationY(rad(a)).setPosition(p.x, p.y, p.z); sets.push({ at: new Vector3(p.x, H[ring], p.z), half, m, inverse: m.clone().invert() }); }
       if (!sets.length) continue; const make = async (w: string) => Promise.all((pieces.get(`${kind}${i}-${w}`) ?? []).map(async m => {
-        const geo = floats(m.geometry as BufferGeometry, ['position', 'normal', 'color']).applyMatrix4(m.matrixWorld), q = new InstancedMesh(geo, await take((m.material as MeshStandardNodeMaterial).name), sets.length); q.frustumCulled = false; q.castShadow = q.receiveShadow = true; q.name = `limbo:${kind}${i}-${w}`; sets.forEach((s, k) => q.setMatrixAt(k, s.m)); g.add(q); return q; }));
+        const geo = floats(m.geometry as BufferGeometry, ['position', 'normal', 'color']).applyMatrix4(m.matrixWorld), q = new InstancedMesh(geo, await take((m.material as MeshStandardNodeMaterial).name), sets.length); q.castShadow = q.receiveShadow = true; q.name = `limbo:${kind}${i}-${w}`; sets.forEach((s, k) => q.setMatrixAt(k, s.m)); g.add(q); return q; }));
       const [near, far] = await Promise.all([make('near'), make('far')]); sorts.push({ near, far, sets });
     }
     g.add(...await floors());
   };
-  let was = new Vector3(1e6, 0, 0); const local = new Vector3(), back = new Matrix4(), part = (at: { x: number; y: number; z: number }) => {
+  const was = new Vector3(1e6, 0, 0), local = new Vector3(), part = (at: { x: number; y: number; z: number }) => {
     if (was.distanceToSquared(at as Vector3) < 4) return; was.set(at.x, at.y, at.z);
-    for (const { near, far, sets } of sorts) { let a = 0, b = 0; for (const s of sets) { local.set(at.x, at.y, at.z).applyMatrix4(back.copy(s.m).invert()); const d = Math.hypot(Math.max(0, Math.abs(local.x) - s.half), local.z, Math.max(0, Math.abs(at.y - s.at.y) - 9)) < NEAR; for (const q of d ? near : far) q.setMatrixAt(d ? a : b, s.m); if (d) a++; else b++; } for (const [l, n] of [[near, a], [far, b]] as const) for (const q of l) { q.count = n; q.visible = n > 0; q.instanceMatrix.needsUpdate = true; } }
+    for (const { near, far, sets } of sorts) {
+      // Most stretches stay in the same tier even when Dante crosses a whole court.
+      let changed = false;
+      for (const s of sets) {
+        local.set(at.x, at.y, at.z).applyMatrix4(s.inverse);
+        const close = Math.hypot(Math.max(0, Math.abs(local.x) - s.half), local.z, Math.max(0, Math.abs(at.y - s.at.y) - 9)) < NEAR;
+        if (s.close !== close) { s.close = close; changed = true; }
+      }
+      if (!changed) continue;
+      for (const [batch, close] of [[near, true], [far, false]] as const) {
+        let n = 0;
+        for (const s of sets) if (s.close === close) {
+          for (const q of batch) q.setMatrixAt(n, s.m);
+          n++;
+        }
+        for (const q of batch) {
+          q.count = n; q.visible = n > 0;
+          // Refit after compaction. Each camera (including the light) tests its own frustum.
+          if (n) { q.instanceMatrix.needsUpdate = true; q.computeBoundingSphere(); }
+        }
+      }
+    }
   };
   const tick: Tick = (_t, _dt, sim) => part(sim.player.p); g.userData.tick = tick; g.userData.ready = build(); return g;
 }
